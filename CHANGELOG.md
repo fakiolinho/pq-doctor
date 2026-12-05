@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-05
+
 ### Added
 
 - Telephony: `sudo pq-doctor` reads Asterisk (`pjsip.conf` with includes), FreeSWITCH (`vars.xml`, SIP profiles) and Kamailio (`kamailio.cfg`, `tls.cfg`) configs. It flags plaintext SIP, TLS pinned below 1.3, TLS on an OpenSSL without ML-KEM, unencrypted RTP, and SDES or DTLS media keys, with exact config fixes in `heal`. `--config-root` reads configs from another directory.
