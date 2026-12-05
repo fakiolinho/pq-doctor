@@ -65,12 +65,4 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 - **Branch protection on `main`:** requires the "All checks passed" status, linear history and resolved conversations, and blocks force pushes and deletion (done).
 - **Private vulnerability reporting:** enabled in Settings → Security, so that [SECURITY.md](SECURITY.md) works.
 - **Container visibility:** after the first image push, make the `pq-doctor` package public in its package settings if it isn't already.
-- **crates.io (trusted publishing).** Trusted publishing can only be configured on a crate that already exists, so the first version was published by hand (0.3.0). To switch the workflow on:
-    1. On [crates.io](https://crates.io/crates/pq-doctor/settings), open the crate's Settings → Trusted Publishing, and add a GitHub publisher: owner `fakiolinho`, repository `pq-doctor`, workflow `release.yml`, no environment.
-    2. Turn the job on:
-
-        ```bash
-        gh variable set CRATES_PUBLISH --body true --repo fakiolinho/pq-doctor
-        ```
-
-    From the next release on, the workflow publishes the crate with a short-lived OIDC token. No crates.io token is stored in the repository.
+- **crates.io (trusted publishing)** (done). 0.3.0 was published by hand, because trusted publishing can only be configured on a crate that already exists. The crate's Settings → Trusted Publishing on crates.io lists GitHub: owner `fakiolinho`, repository `pq-doctor`, workflow `release.yml`, no environment. The `CRATES_PUBLISH` repository variable is `true`, so every release publishes the crate with a short-lived OIDC token. No crates.io token is stored in the repository. To pause publishing: `gh variable set CRATES_PUBLISH --body false --repo fakiolinho/pq-doctor`.
