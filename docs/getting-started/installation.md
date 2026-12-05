@@ -100,7 +100,11 @@ For `probe` and `k8s`, on linux/amd64 and linux/arm64:
 docker run --rm ghcr.io/fakiolinho/pq-doctor:latest probe example.com
 ```
 
-The image is distroless and runs as non-root. Its default command is `k8s`. The host audit is meant to run on the host itself, so use the binary for that.
+The image is about 6 MB: a static binary on distroless, non-root, with `k8s` as the default command. It's signed with cosign and carries an SBOM (see [Verify a download](verify.md)). To audit containers, run `pq-doctor docker` on the host (see [Docker](../guides/docker.md)). To add pq-doctor to your own images:
+
+```dockerfile
+COPY --from=ghcr.io/fakiolinho/pq-doctor:latest /usr/local/bin/pq-doctor /usr/local/bin/pq-doctor
+```
 
 ## From source
 

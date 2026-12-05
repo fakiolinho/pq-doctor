@@ -69,7 +69,7 @@ The unit tests include real TLS handshakes against local rustls servers: one tha
 1. **Evidence over inference.** Prefer a real handshake or request to a version check. When a row is inferred, its detail says "inferred".
 2. **Never a false green.** When pq-doctor can't tell, the row is unknown, not post-quantum. A connection failure is never reported as not PQ or post-quantum.
 3. **Test both directions.** Every new check needs a test where it reports PQ and one where it doesn't. Parsers of untrusted input (banners, replies, logs, API bodies) need malformed-input tests too.
-4. **Read-only, always.** Checks run version commands, read config and perform handshakes. They never authenticate, send application data, change configuration or need write access. Kubernetes RBAC stays at `list` on Services and Ingresses.
+4. **Read-only, always.** Checks run version commands, read config and perform handshakes. They never authenticate, send application data, change configuration or need write access. The one documented exception is `docker` mode's temporary copy of itself at `/tmp/.pq-doctor`, which it must always remove. Kubernetes RBAC stays at `list` on Services and Ingresses.
 5. **No new outside contact** without a flag to turn it off and a line in the README's Safety section.
 6. **Explain every row.** The detail column says what was seen and, for not PQ, what to change.
 7. **Every not PQ gets a remedy.** A new check adds its fix to `src/heal.rs`, with a test. Remedies print instructions; they never run them.

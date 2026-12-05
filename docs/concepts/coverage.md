@@ -125,11 +125,11 @@ There are two unrelated questions:
 |---|---|---|
 | Docker Engine API over TCP (2376) | Go (Go 1.24+ builds) | probe |
 | Registry pulls and pushes | The registry's edge, and the Docker or containerd client (Go) | probe the registry host |
-| Container to container on a bridge network | Plaintext: there's no encryption | — |
+| Container to container on a bridge network | Plaintext: there's no encryption | `docker run --network <net> ghcr.io/fakiolinho/pq-doctor probe ...` shows which services offer TLS |
 | **Swarm control plane** (2377, mTLS) | Go: PQ with Go 1.24+ builds of dockerd | probe, k8s port list |
 | **Swarm overlay data** | **Plaintext by default.** With `--opt encrypted`, IPsec ESP is used with AES-GCM keys distributed by the managers over the control plane, so it's as PQ as 2377. | — |
 | Swarm gossip (7946) | Symmetric-key encryption (memberlist), which is not a key exchange | — |
-| Inside the image | Each image's own OpenSSL, PHP, Node, ... | Run the host audit inside the image (see [kubernetes.md](../guides/kubernetes.md#checking-your-images)) |
+| Inside each container | Each image's own OpenSSL, PHP, Node, ... | `pq-doctor docker` from the host (see [Docker](../guides/docker.md)) |
 
 ## VPNs and tunnels
 

@@ -30,6 +30,33 @@ The ClusterRole or ClusterRoleBinding is missing. Apply `deploy/k8s/pq-doctor.ya
 
 You built your own image from an old Dockerfile. Current images run as UID 65532, and the manifest sets `runAsUser: 65532`.
 
+## Homebrew: "Your Command Line Tools (CLT) does not support macOS ..."
+
+Homebrew refuses to install any formula, even a prebuilt one like pq-doctor, while the Command Line Tools are older than your macOS. Update them in **System Settings → General → Software Update**. If no update is offered, reinstall them:
+
+```bash
+sudo rm -rf /Library/Developer/CommandLineTools
+sudo xcode-select --install
+```
+
+If full Xcode is installed and current, pointing at it also works: `sudo xcode-select -s /Applications/Xcode.app`. Or skip Homebrew and use the install script: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh`.
+
+## Homebrew installs an old version
+
+Your local tap is cached. Run `brew update && brew upgrade pq-doctor`. The tap itself updates within a few hours of each release.
+
+## `rpm -i` says "does not verify: no signature"
+
+New Fedora and RHEL releases refuse unsigned packages with plain `rpm`. Install with dnf instead, which accepts local packages: `sudo dnf install ./pq-doctor-*.rpm`. Integrity is covered by `SHA256SUMS` and build provenance (see [Verify a download](getting-started/verify.md)).
+
+## `pq-doctor docker`: a container shows "couldn't copy pq-doctor into the container"
+
+The container has a read-only root filesystem. Probe its services from another container on the same network instead (`docker run --network ... ghcr.io/fakiolinho/pq-doctor probe ...`).
+
+## `pq-doctor docker`: "can't reach the Docker daemon"
+
+Your user can't talk to Docker. On Linux, run it with `sudo` or add yourself to the `docker` group. On macOS, start Docker Desktop (or your runtime) first.
+
 ## A server I know supports ML-KEM shows not PQ
 
 Check with OpenSSL 3.5+:

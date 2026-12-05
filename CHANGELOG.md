@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Docs
+
+- Safety and security pages describe `docker` mode's temporary copy. RELEASING lists every channel (packages, Homebrew, SBOM, cosign). Troubleshooting covers Homebrew's Command Line Tools error, unsigned rpm and `docker` mode errors. New `llms.txt` for coding agents.
+
 ## 0.4.0 - 2026-12-05
 
 ### Added

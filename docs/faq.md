@@ -1,7 +1,7 @@
 # FAQ
 
 **Does pq-doctor change anything on my server?**
-No. It runs version commands, reads config and performs handshakes. `heal` prints instructions; you run them.
+No. It runs version commands, reads config and performs handshakes. `heal` prints instructions; you run them. The one exception is `pq-doctor docker`: it copies its own binary to `/tmp/.pq-doctor` inside each container, runs it, and deletes it afterwards.
 
 **Is it safe to run in production?**
 Yes. Probes are ordinary TLS/SSH handshakes that are closed straight away, with no login and no application data. The heaviest thing it does is `nginx -T`.
@@ -25,7 +25,13 @@ Its WireGuard tunnels don't use a PQ key exchange yet, and there's no switch for
 It reports the handshake signature scheme on every TLS row, but doesn't grade it, and probes don't validate certificates. That's deliberate: they must work against `127.0.0.1` and internal CAs.
 
 **Windows?**
-`probe` works anywhere Rust builds. The host audit targets Linux and macOS servers. There's no Windows binary yet.
+`probe` works anywhere Rust builds. The host audit targets Linux and macOS servers. There's no Windows binary yet. On Windows with Docker Desktop, `docker run --rm ghcr.io/fakiolinho/pq-doctor probe <target>` works.
+
+**Can I check my Docker containers?**
+Yes: `pq-doctor docker` audits every running container from the host, each with its own OpenSSL and runtimes. See [Docker](guides/docker.md).
+
+**How do I know the download is genuine?**
+Images are signed with cosign (keyless), binaries and packages have GitHub build provenance, and everything is in `SHA256SUMS`. See [Verify a download](getting-started/verify.md).
 
 **How is this different from testssl.sh, ssh-audit or SSL Labs?**
 Those grade a server from outside, and none of them grade PQ key exchange. pq-doctor also checks the inside: outbound runtimes, localhost databases, pinned config. It also measures what real clients negotiated, and tells you how to fix each red row.
