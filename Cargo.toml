@@ -30,3 +30,16 @@ rcgen = "0.14"
 lto = true
 codegen-units = 1
 strip = true
+
+# `cargo binstall pq-doctor` downloads the release binary instead of compiling.
+# Linux binaries are static (musl), so glibc targets use them too.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/pq-doctor-{ target }.tar.gz"
+pkg-fmt = "tgz"
+bin-dir = "pq-doctor{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/pq-doctor-aarch64-unknown-linux-musl.tar.gz"

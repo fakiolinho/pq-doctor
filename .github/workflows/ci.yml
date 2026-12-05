@@ -53,6 +53,17 @@ jobs:
         env:
           NO_MKDOCS_2_WARNING: "1"
 
+  install-script:
+    name: install.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD/install.sh:/install.sh:ro" koalaman/shellcheck:stable /install.sh
+      - name: Installs the latest release on Alpine and Ubuntu
+        run: |
+          docker run --rm -v "$PWD/install.sh:/i.sh:ro" alpine:latest sh -c 'apk add -q curl && sh /i.sh && pq-doctor --version'
+          docker run --rm -v "$PWD/install.sh:/i.sh:ro" ubuntu:24.04 sh -c 'apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null && sh /i.sh && pq-doctor --version'
+
   package:
     name: Package
     runs-on: ubuntu-latest
@@ -64,7 +75,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, e2e, docs, package]
+    needs: [test, e2e, docs, install-script, package]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

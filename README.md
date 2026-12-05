@@ -68,16 +68,12 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 ## Install
 
 ```bash
-cargo install pq-doctor
+curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh   # Linux, macOS: verified static binary
+brew install fakiolinho/tap/pq-doctor                               # Homebrew (macOS, Linux)
+cargo binstall pq-doctor                                            # or: cargo install pq-doctor
 ```
 
-Or grab a static binary from [Releases](https://github.com/fakiolinho/pq-doctor/releases) (Linux x86_64/arm64, macOS):
-
-```bash
-curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
-```
-
-Or use the container image, `ghcr.io/fakiolinho/pq-doctor`. See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/).
+There are also `.deb` and `.rpm` packages, static binaries and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/).
 
 ## Quick start
 
@@ -150,8 +146,8 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 ```yaml
 - name: Post-quantum gate
   run: |
-    curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
-    ./pq-doctor probe --strict --fix https://staging.example.com postgres://staging-db.internal
+    curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
+    pq-doctor probe --strict --fix https://staging.example.com postgres://staging-db.internal
 ```
 
 ## Safety

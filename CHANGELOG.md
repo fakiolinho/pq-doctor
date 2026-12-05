@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- More ways to install: `install.sh` (verifies the checksum; also served at `https://fakiolinho.github.io/pq-doctor/install.sh`), Homebrew (`brew install fakiolinho/tap/pq-doctor`), `.deb` and `.rpm` packages for x86_64 and arm64 in every release (test-installed on Ubuntu and Fedora by the release workflow), and `cargo binstall pq-doctor`.
+
 ## 0.3.1 - 2026-12-05
 
 ### Changed

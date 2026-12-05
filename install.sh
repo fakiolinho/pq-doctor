@@ -1,0 +1,103 @@
+#!/bin/sh
+# Install pq-doctor from GitHub Releases.
+#
+#   curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
+#
+# Options (environment variables):
+#   PQ_DOCTOR_VERSION   a version like 0.3.1 (default: the latest release)
+#   PQ_DOCTOR_DIR       where to install (default: /usr/local/bin if writable
+#                       or with sudo, otherwise ~/.local/bin)
+#
+# The download is checked against the release's SHA256SUMS before anything is
+# installed. Linux binaries are static, so this works on any distribution and
+# inside containers (Alpine, distroless with a shell, ...).
+
+set -eu
+
+REPO="fakiolinho/pq-doctor"
+
+say() { printf 'pq-doctor: %s\n' "$*" >&2; }
+die() { say "error: $*"; exit 1; }
+
+need() { command -v "$1" >/dev/null 2>&1 || die "needs '$1'"; }
+
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -sSfL "$1" -o "$2"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q "$1" -O "$2"
+    else
+        die "needs curl or wget"
+    fi
+}
+
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d' ' -f1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl dgst -sha256 "$1" | sed 's/.*= //'
+    else
+        die "needs sha256sum, shasum or openssl to verify the download"
+    fi
+}
+
+os=$(uname -s)
+arch=$(uname -m)
+case "$arch" in
+    x86_64 | amd64) arch=x86_64 ;;
+    aarch64 | arm64) arch=aarch64 ;;
+    *) die "no prebuilt binary for $arch; try: cargo install pq-doctor" ;;
+esac
+case "$os" in
+    Linux) target="$arch-unknown-linux-musl" ;;
+    Darwin) target="$arch-apple-darwin" ;;
+    *) die "no prebuilt binary for $os; try: cargo install pq-doctor" ;;
+esac
+
+if [ -n "${PQ_DOCTOR_VERSION:-}" ]; then
+    base="https://github.com/$REPO/releases/download/v${PQ_DOCTOR_VERSION#v}"
+else
+    base="https://github.com/$REPO/releases/latest/download"
+fi
+file="pq-doctor-$target.tar.gz"
+
+need tar
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT INT TERM
+
+say "downloading $file"
+download "$base/$file" "$tmp/$file" || die "download failed: $base/$file"
+download "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "download failed: $base/SHA256SUMS"
+
+want=$(grep " $file\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)
+[ -n "$want" ] || die "$file is not listed in SHA256SUMS"
+got=$(sha256 "$tmp/$file")
+[ "$want" = "$got" ] || die "checksum mismatch for $file (expected $want, got $got)"
+say "checksum verified"
+
+tar -xzf "$tmp/$file" -C "$tmp" pq-doctor
+
+dir="${PQ_DOCTOR_DIR:-}"
+sudo=""
+if [ -z "$dir" ]; then
+    if [ -w /usr/local/bin ]; then
+        dir=/usr/local/bin
+    elif command -v sudo >/dev/null 2>&1 && { sudo -n true 2>/dev/null || (: </dev/tty) 2>/dev/null; }; then
+        # sudo asks for a password on the terminal even under `curl | sh`.
+        dir=/usr/local/bin
+        sudo=sudo
+    else
+        dir="$HOME/.local/bin"
+    fi
+fi
+mkdir -p "$dir" 2>/dev/null || $sudo mkdir -p "$dir"
+$sudo install -m 0755 "$tmp/pq-doctor" "$dir/pq-doctor"
+
+say "installed $("$dir/pq-doctor" --version) to $dir/pq-doctor"
+case ":$PATH:" in
+    *":$dir:"*) ;;
+    *) say "note: $dir is not on your PATH" ;;
+esac
+say "next: sudo pq-doctor   (then: sudo pq-doctor heal)"

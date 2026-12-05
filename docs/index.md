@@ -67,17 +67,31 @@ pq-doctor finds those layers and tells you how to fix each one.
 
 ## Get started
 
+=== "Script"
+
+    ```bash
+    curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
+    sudo pq-doctor
+    ```
+
+=== "Homebrew"
+
+    ```bash
+    brew install fakiolinho/tap/pq-doctor
+    ```
+
+=== "apt / dnf"
+
+    ```bash
+    sudo apt install ./pq-doctor_amd64.deb     # or: sudo dnf install ./pq-doctor.x86_64.rpm
+    ```
+
+    Packages are on every [release](https://github.com/fakiolinho/pq-doctor/releases).
+
 === "cargo"
 
     ```bash
-    cargo install pq-doctor
-    ```
-
-=== "Linux binary"
-
-    ```bash
-    curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
-    sudo ./pq-doctor
+    cargo binstall pq-doctor
     ```
 
 === "Docker"

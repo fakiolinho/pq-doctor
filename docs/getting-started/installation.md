@@ -2,6 +2,48 @@
 
 pq-doctor is a single binary with no runtime dependencies. Pick whichever install suits the machine.
 
+## Quick install
+
+=== "Linux / macOS (script)"
+
+    ```bash
+    curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
+    ```
+
+    Picks the right binary, verifies it against `SHA256SUMS`, and installs to `/usr/local/bin` (with sudo if needed) or `~/.local/bin`. Pin a version with `PQ_DOCTOR_VERSION=0.3.2`, or choose the directory with `PQ_DOCTOR_DIR`. [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.sh) first if you like; it's short.
+
+=== "Homebrew"
+
+    ```bash
+    brew install fakiolinho/tap/pq-doctor
+    ```
+
+    macOS (Apple silicon and Intel) and Homebrew on Linux. `brew upgrade` picks up new releases.
+
+=== "Debian / Ubuntu"
+
+    ```bash
+    curl -sSfLO https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor_amd64.deb
+    sudo apt install ./pq-doctor_amd64.deb
+    ```
+
+    Use `arm64` instead of `amd64` on ARM servers. See [Packages](#packages) for exact file names.
+
+=== "RHEL / Fedora / Rocky"
+
+    ```bash
+    sudo dnf install https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor.x86_64.rpm
+    ```
+
+    Use `aarch64` instead of `x86_64` on ARM servers.
+
+=== "Rust (cargo)"
+
+    ```bash
+    cargo binstall pq-doctor   # downloads the release binary, seconds
+    cargo install pq-doctor    # compiles from source (needs a C compiler)
+    ```
+
 ## From crates.io
 
 ```bash
@@ -9,6 +51,19 @@ cargo install pq-doctor
 ```
 
 Needs Rust 1.85+ and a C compiler, because the TLS library (aws-lc-rs) builds from C.
+
+## Packages
+
+Every release has `.deb` and `.rpm` packages for x86_64 and arm64. They install `/usr/bin/pq-doctor` plus docs, with no dependencies, since the binary is static.
+
+| Distribution | Files in each release |
+|---|---|
+| Debian, Ubuntu | `pq-doctor_<version>_amd64.deb`, `pq-doctor_<version>_arm64.deb` |
+| RHEL, Rocky, Alma, Fedora, Amazon Linux | `pq-doctor-<version>-1.x86_64.rpm`, `pq-doctor-<version>-1.aarch64.rpm` |
+
+For a stable "latest" link without the version number, each release also carries `pq-doctor_amd64.deb`, `pq-doctor_arm64.deb`, `pq-doctor.x86_64.rpm` and `pq-doctor.aarch64.rpm`.
+
+The packages aren't GPG-signed yet. Their checksums are in `SHA256SUMS` and they carry build provenance (`gh attestation verify`). `apt install ./file.deb` and `dnf install ./file.rpm` accept them as they are.
 
 ## Prebuilt binaries
 

@@ -1,0 +1,29 @@
+# .deb and .rpm packages, built by the release workflow from the static
+# binaries: NFPM_ARCH (amd64|arm64) and NFPM_VERSION are set, and the
+# binary for that architecture is copied to ./pkg/pq-doctor first.
+name: pq-doctor
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${NFPM_VERSION}
+section: admin
+priority: optional
+maintainer: Marios Fakiolas <fakiolinho@users.noreply.github.com>
+description: |
+  Post-quantum readiness audit for servers.
+  Checks TLS, SSH, outbound runtimes, databases, tunnels and Kubernetes
+  services for hybrid ML-KEM key exchange, and prints a fix plan for every
+  layer that is still classical.
+vendor: pq-doctor
+homepage: https://fakiolinho.github.io/pq-doctor/
+license: MIT
+contents:
+  - src: ./pkg/pq-doctor
+    dst: /usr/bin/pq-doctor
+    file_info:
+      mode: 0755
+  - src: ./README.md
+    dst: /usr/share/doc/pq-doctor/README.md
+  - src: ./LICENSE
+    dst: /usr/share/doc/pq-doctor/copyright
+  - src: ./CHANGELOG.md
+    dst: /usr/share/doc/pq-doctor/CHANGELOG.md

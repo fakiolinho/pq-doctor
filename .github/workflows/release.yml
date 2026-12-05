@@ -1,12 +1,13 @@
 # Pushing a tag like v0.3.0 publishes a release:
 #   1. the tag must match Cargo.toml, and every CI check runs;
 #   2. static Linux (musl) and macOS binaries are built and smoke-tested;
-#   3. a GitHub Release is created with the binaries, SHA256SUMS, build
-#      provenance and the CHANGELOG section as notes;
-#   4. the container image is pushed to ghcr.io (linux/amd64, linux/arm64);
-#   5. the crate is published to crates.io with trusted publishing (OIDC),
+#   3. .deb and .rpm packages are built and test-installed (Ubuntu, Fedora);
+#   4. a GitHub Release is created with the binaries, packages, install.sh,
+#      SHA256SUMS, build provenance and the CHANGELOG section as notes;
+#   5. the container image is pushed to ghcr.io (linux/amd64, linux/arm64);
+#   6. the crate is published to crates.io with trusted publishing (OIDC),
 #      once CRATES_PUBLISH is "true" (see RELEASING.md);
-#   6. the documentation site is redeployed.
+#   7. the documentation site is redeployed.
 name: Release
 
 on:
@@ -87,9 +88,50 @@ jobs:
           name: bin-${{ matrix.target }}
           path: out/*
 
+  packages:
+    name: .deb and .rpm
+    needs: [version, binaries]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-*-linux-musl
+          path: bins
+          merge-multiple: true
+      - name: Build packages
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p out
+          for pair in x86_64:amd64 aarch64:arm64; do
+            arch=${pair%%:*}; deb=${pair##*:}
+            rm -rf pkg && mkdir pkg
+            tar -xzf "bins/pq-doctor-$arch-unknown-linux-musl.tar.gz" -C pkg pq-doctor
+            for packager in deb rpm; do
+              docker run --rm -v "$PWD:/work" -w /work \
+                -e NFPM_ARCH="$deb" -e NFPM_VERSION="$VERSION" \
+                goreleaser/nfpm:latest package --config nfpm.yaml --packager "$packager" --target out/
+            done
+          done
+          # Stable names, so /releases/latest/download/<name> always works.
+          cp out/pq-doctor_*_amd64.deb out/pq-doctor_amd64.deb
+          cp out/pq-doctor_*_arm64.deb out/pq-doctor_arm64.deb
+          cp out/pq-doctor-*.x86_64.rpm out/pq-doctor.x86_64.rpm
+          cp out/pq-doctor-*.aarch64.rpm out/pq-doctor.aarch64.rpm
+          ls -l out
+      - name: Install test (Ubuntu, Fedora)
+        run: |
+          docker run --rm -v "$PWD/out:/out:ro" ubuntu:24.04 sh -c 'dpkg -i /out/pq-doctor_amd64.deb && pq-doctor --version && pq-doctor --offline --brief'
+          docker run --rm -v "$PWD/out:/out:ro" fedora:latest sh -c 'dnf install -y -q /out/pq-doctor.x86_64.rpm && pq-doctor --version && pq-doctor --offline --brief'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: out/*
+
   github-release:
     name: GitHub Release
-    needs: [version, checks, binaries]
+    needs: [version, checks, binaries, packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -102,11 +144,20 @@ jobs:
           pattern: bin-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+      - name: install.sh
+        run: cp install.sh dist/
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-path: dist/*.tar.gz
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
       - name: Release notes from CHANGELOG.md
         env:
           VERSION: ${{ needs.version.outputs.version }}
