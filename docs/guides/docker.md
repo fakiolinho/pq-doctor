@@ -1,0 +1,98 @@
+# Docker
+
+Containers carry their own OpenSSL, PHP, Node or Python, often older than the host's. A post-quantum host can run classical containers. pq-doctor checks them three ways.
+
+## Audit running containers from the host
+
+```bash
+pq-doctor docker                 # every running container
+pq-doctor docker web worker db   # just these
+pq-doctor docker --fix           # with the fix plan
+```
+
+```
+pq-doctor · docker · 17 layers checked
+
+  x app · System OpenSSL            not PQ
+  x app · HTTPS on this box (:443)  not PQ
+  x app · nginx config              not PQ
+  + app · SSH client (outbound)     post-quantum
+  x app · curl outbound             not PQ
+  x app · PHP outbound (curl ext)   not PQ
+  x app · PostgreSQL (:5432)        not PQ
+  + api · System OpenSSL            post-quantum
+  + api · HTTPS on this box (:443)  post-quantum
+  + api · curl outbound             post-quantum
+  x cache · Redis (:6379)           not PQ
+  ? sidecar                         unknown
+
+  7 post-quantum · 9 not PQ · 1 unknown
+```
+
+For each container, pq-doctor:
+
+1. takes a **static Linux pq-doctor** for that container's CPU architecture from `ghcr.io/fakiolinho/pq-doctor:<version>` (or `--binary`);
+2. copies it to `/tmp/.pq-doctor` inside the container (`docker cp`);
+3. runs the host audit **inside** (`docker exec`, as root, read-only), so it sees that container's own TLS library, runtimes, config and listening services;
+4. reads the JSON back, then **removes the copy**. That works even in distroless images without `rm`.
+
+Your images, Compose files and running processes aren't changed. It needs the `docker` CLI and access to the Docker daemon, which on Linux usually means root or the `docker` group.
+
+| Option | Effect |
+|---|---|
+| `[CONTAINERS]...` | Names or IDs. Default: every running container. |
+| `--image <ref>` | Where to take the static binary from (default: the matching pq-doctor release image) |
+| `--binary <path>` | Use this static Linux binary instead (e.g. from a release `.tar.gz`) |
+| `--offline` | No outbound requests from inside the containers |
+| `--fix`, `--json`, `--strict`, `--brief` | As everywhere |
+
+**The fix plan knows it's a container.** Instead of `do-release-upgrade`, it tells you to rebuild on a newer base image: `ubuntu:26.04`, the `trixie` variants of `php`, `node` and `python`, or an EL10 UBI. Upgrading packages inside a running container doesn't survive a redeploy.
+
+!!! note "Containers that can't be audited"
+    A row stays unknown when the container has a read-only root filesystem (pq-doctor can't copy itself in), or when it has nothing to check: no TLS library, runtimes or services. Use `probe` from another container for those.
+
+## Probe services on a Docker network
+
+To check what your services *offer* other containers (a database, Redis, an internal API), run the image on the same network:
+
+```bash
+docker run --rm --network myapp_default ghcr.io/fakiolinho/pq-doctor probe postgres://db redis://cache:6379 https://api:8443
+```
+
+Or as a Compose service you run on demand:
+
+```yaml
+services:
+  pq-doctor:
+    image: ghcr.io/fakiolinho/pq-doctor:latest
+    command: ["probe", "postgres://db", "redis://cache:6379", "--fix"]
+    profiles: ["audit"]   # only runs with: docker compose run --rm pq-doctor
+```
+
+## Bake it into your images (CI gates)
+
+The image's binary is static, so you can copy it into any base, Debian, Ubuntu, Alpine or distroless, and fail the build if the image is classical:
+
+```dockerfile
+FROM php:8.4-fpm-trixie
+COPY --from=ghcr.io/fakiolinho/pq-doctor:latest /usr/local/bin/pq-doctor /usr/local/bin/pq-doctor
+RUN pq-doctor --offline --strict --brief
+```
+
+Or check the finished image in CI without changing it:
+
+```bash
+docker run -d --name candidate my-app:"$GIT_SHA"
+pq-doctor docker candidate --strict --fix
+```
+
+## The image
+
+| | |
+|---|---|
+| Name | `ghcr.io/fakiolinho/pq-doctor:<version>` and `:latest` |
+| Platforms | linux/amd64, linux/arm64 |
+| Base | `gcr.io/distroless/static-debian12:nonroot`, about 6 MB |
+| User | 65532 (non-root) |
+| Entrypoint | `pq-doctor`; default command `k8s` |
+| Signed | cosign keyless, with SBOM and provenance; see [Verify a download](../getting-started/verify.md) |

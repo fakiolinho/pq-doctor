@@ -41,6 +41,40 @@ jobs:
       - run: docker build -f e2e/Dockerfile.${{ matrix.distro }} -t pq-doctor-e2e .
       - run: docker run --rm pq-doctor-e2e
 
+  docker-mode:
+    name: pq-doctor docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the binary and the static image
+        run: |
+          cargo build --locked
+          docker build -t pq-doctor:static .
+          docker build -f e2e/Dockerfile.ubuntu2404 -t pq-doctor-e2e-2404 .
+      - name: Audit live containers from the host
+        run: |
+          docker run -d --name t-ubuntu pq-doctor-e2e-2404 sh -c 'service postgresql start && nginx && sleep 600'
+          docker run -d --name t-redis redis:8
+          docker run -d --name t-alpine alpine:latest sleep 600
+          sleep 8
+          ./target/debug/pq-doctor docker t-ubuntu t-redis t-alpine --image pq-doctor:static --json > out.json
+          ./target/debug/pq-doctor docker t-ubuntu t-redis t-alpine --image pq-doctor:static --fix
+          python3 - <<'PY'
+          import json
+          f = json.load(open("out.json"))["findings"]
+          layers = {x["layer"]: x for x in f}
+          assert layers["t-ubuntu · System OpenSSL"]["status"] == "not_pq", layers
+          assert "Rebuild the image" in json.dumps(layers["t-ubuntu · System OpenSSL"]["fix"])
+          assert layers["t-redis · Redis (:6379)"]["status"] == "not_pq"
+          assert layers["t-alpine"]["status"] == "unknown"
+          print("ok:", len(f), "rows")
+          PY
+          for c in t-ubuntu t-redis t-alpine; do
+            if docker exec "$c" test -e /tmp/.pq-doctor; then echo "copy left in $c"; exit 1; fi
+          done
+
   docs:
     name: Docs
     runs-on: ubuntu-latest
@@ -75,7 +109,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, e2e, docs, install-script, package]
+    needs: [test, e2e, docker-mode, docs, install-script, package]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

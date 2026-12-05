@@ -12,6 +12,7 @@ With no command, pq-doctor audits the host it runs on.
 |---|---|---|
 | *(none)* | Audit this host | [Audit a server](../guides/host-audit.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
+| `docker [CONTAINERS]...` | Audit running containers from the host | [Docker](../guides/docker.md) |
 | `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
 | `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
@@ -33,7 +34,7 @@ With no command, pq-doctor audits the host it runs on.
 
 | Option | Default | Effect |
 |---|---|---|
-| `--offline` | off | No outbound requests. Outbound rows are inferred from library versions. |
+| `--offline` | off | No outbound requests (also inside containers with `docker`). Outbound rows are inferred from library versions. |
 | `--ssh-port <PORT>` | 22 | Local SSH port |
 | `--https-port <PORT>` | 443 | Local HTTPS port |
 
@@ -55,6 +56,14 @@ With no command, pq-doctor audits the host it runs on.
 | `--parallel <N>` | 16 | Concurrent probes |
 | `--services-json <FILE>` | | Use `kubectl get svc -A -o json` output instead of the API |
 | `--ingresses-json <FILE>` | | Use `kubectl get ingress -A -o json` output instead of the API |
+
+## `docker`
+
+| Option | Default | Effect |
+|---|---|---|
+| `[CONTAINERS]...` | all running | Names or IDs to audit |
+| `--image <REF>` | `ghcr.io/fakiolinho/pq-doctor:<version>` | Image to take the static Linux binary from |
+| `--binary <PATH>` | | Use this static Linux binary instead |
 
 ## `heal`
 

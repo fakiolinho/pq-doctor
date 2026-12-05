@@ -4,6 +4,17 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- `pq-doctor docker`: audits running containers from the host. For each one it copies a static pq-doctor in (for that container's architecture), runs the audit inside, reads the result and removes the copy, so images and Compose files are untouched.
+- `heal` knows when it runs in a container and says to rebuild on a newer base image instead of upgrading the OS.
+- The container image is now a static (musl) binary on `distroless/static`, about 6 MB, so `COPY --from=ghcr.io/fakiolinho/pq-doctor` works in any image, Alpine included.
+- Supply chain: the image is signed with cosign (keyless) and carries an SBOM and SLSA provenance. Each release has a CycloneDX 1.6 SBOM of the crate (`pq-doctor.cdx.json`), with build provenance. New page: Verify a download.
+
+### Changed
+
+- `--offline` works on every command.
+
 ## 0.3.2 - 2026-12-05
 
 ### Added

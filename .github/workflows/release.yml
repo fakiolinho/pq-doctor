@@ -4,7 +4,8 @@
 #   3. .deb and .rpm packages are built and test-installed (Ubuntu, Fedora);
 #   4. a GitHub Release is created with the binaries, packages, install.sh,
 #      SHA256SUMS, build provenance and the CHANGELOG section as notes;
-#   5. the container image is pushed to ghcr.io (linux/amd64, linux/arm64);
+#   5. the container image is pushed to ghcr.io (linux/amd64, linux/arm64),
+#      with an SBOM and provenance, and signed with cosign (keyless);
 #   6. the crate is published to crates.io with trusted publishing (OIDC),
 #      once CRATES_PUBLISH is "true" (see RELEASING.md);
 #   7. the documentation site is redeployed.
@@ -150,6 +151,12 @@ jobs:
           path: dist
       - name: install.sh
         run: cp install.sh dist/
+      - uses: dtolnay/rust-toolchain@stable
+      - name: SBOM (CycloneDX) of the crate and its dependencies
+        run: |
+          cargo install cargo-cyclonedx --locked --quiet
+          cargo cyclonedx --format json --spec-version 1.6 --override-filename pq-doctor.cdx
+          cp pq-doctor.cdx.json dist/
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/attest-build-provenance@v4
@@ -158,6 +165,7 @@ jobs:
             dist/*.tar.gz
             dist/*.deb
             dist/*.rpm
+            dist/pq-doctor.cdx.json
       - name: Release notes from CHANGELOG.md
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -180,8 +188,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
+      - uses: sigstore/cosign-installer@v3
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -196,12 +207,28 @@ jobs:
           flavor: latest=${{ needs.version.outputs.prerelease == 'false' }}
           tags: type=semver,pattern={{version}}
       - uses: docker/build-push-action@v7
+        id: push
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # BuildKit attaches an SPDX SBOM and SLSA provenance to the image.
+          sbom: true
+          provenance: mode=max
+      # Keyless: cosign signs with a short-lived certificate for this workflow's
+      # GitHub identity (OIDC), recorded in the public Rekor log. No key to keep.
+      - name: Sign the image (cosign, keyless)
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
   # Skipped until the owner has published once, added a trusted publisher on
   # crates.io and set CRATES_PUBLISH to "true" (see RELEASING.md).

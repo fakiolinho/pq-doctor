@@ -54,6 +54,8 @@ pub enum Os {
     Other(String),
     /// A remote target: its OS isn't known.
     Remote,
+    /// Running inside a container with this OS: fix the image, not the box.
+    Container(Box<Os>),
 }
 
 impl Os {
@@ -61,9 +63,14 @@ impl Os {
         if cfg!(target_os = "macos") {
             return Os::Mac;
         }
-        match std::fs::read_to_string("/etc/os-release") {
+        let os = match std::fs::read_to_string("/etc/os-release") {
             Ok(s) => Os::from_os_release(&s),
             Err(_) => Os::Other(std::env::consts::OS.to_string()),
+        };
+        if crate::docker::in_container() {
+            Os::Container(Box::new(os))
+        } else {
+            os
         }
     }
 
@@ -95,6 +102,21 @@ impl Os {
     /// The step that gets this OS a system OpenSSL 3.5+.
     fn openssl_upgrade(&self) -> Step {
         match self {
+            Os::Container(inner) => {
+                let base = match inner.as_ref() {
+                    Os::Ubuntu(..) => "ubuntu:26.04",
+                    Os::Debian(_) => "debian:trixie (13), or php:*-trixie / node:*-trixie / python:*-trixie",
+                    Os::Alpine(..) => "an alpine release whose openssl package is 3.5+",
+                    Os::RhelLike(_) | Os::Fedora(_) => "an EL10 base (e.g. registry.access.redhat.com/ubi10, almalinux:10, rockylinux:10)",
+                    _ => "a base with OpenSSL 3.5+ (ubuntu:26.04, debian:trixie)",
+                };
+                code(
+                    format!(
+                        "This is a container: don't upgrade packages inside it. Rebuild the image on a newer base: {base}. Then redeploy."
+                    ),
+                    "# in the Dockerfile\nFROM ubuntu:26.04   # or the debian:trixie variant of your runtime image",
+                )
+            }
             Os::Ubuntu(maj, min) if (*maj, *min) < (26, 4) => code(
                 format!(
                     "Upgrade Ubuntu {maj}.{min:02} to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so the upgrade is the supported route."
@@ -584,10 +606,14 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
     }
 }
 
-/// Fill in `fix` on every finding that needs one.
+/// Fill in `fix` on every finding that needs one. Fixes already present
+/// (computed inside a container by `pq-doctor docker`, or in a saved report)
+/// are kept: they were made where the OS was known.
 pub fn attach(findings: &mut [Finding], os: &Os) {
     for f in findings {
-        f.fix = remedy(f, os);
+        if f.fix.is_none() {
+            f.fix = remedy(f, os);
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 //! pq-doctor: is this host post-quantum, layer by layer?
 
+mod docker;
 mod heal;
 mod host;
 mod k8s;
@@ -59,7 +60,7 @@ struct Cli {
     timeout: u64,
 
     /// Skip outbound checks that contact pq.cloudflareresearch.com; infer from versions instead.
-    #[arg(long)]
+    #[arg(long, global = true)]
     offline: bool,
 
     /// Local SSH port to probe.
@@ -105,6 +106,17 @@ enum Cmd {
         /// Read Ingresses from `kubectl get ingress -A -o json` output instead of the API.
         #[arg(long)]
         ingresses_json: Option<PathBuf>,
+    },
+    /// Audit running Docker containers from the host: each one's TLS library, runtimes and services.
+    Docker {
+        /// Containers to audit (names or IDs). Default: every running container.
+        containers: Vec<String>,
+        /// Image to take the static Linux pq-doctor from.
+        #[arg(long, default_value = concat!("ghcr.io/fakiolinho/pq-doctor:", env!("CARGO_PKG_VERSION")))]
+        image: String,
+        /// Use this static Linux pq-doctor binary instead of pulling the image.
+        #[arg(long)]
+        binary: Option<PathBuf>,
     },
     /// Print a step-by-step fix plan for this host (or for a saved --json report). Changes nothing.
     Heal {
@@ -198,6 +210,10 @@ const FOOTER: &str = "Post-quantum = key exchange (protects recorded traffic). \
 Certificates and SSH host keys are still classical almost everywhere.";
 
 fn real_main() -> Result<ExitCode> {
+    // Inside a container, after `pq-doctor docker` ran us: remove this copy.
+    if docker::remove_self_if_asked() {
+        return Ok(ExitCode::SUCCESS);
+    }
     let cli = Cli::parse();
     let timeout = Duration::from_secs(cli.timeout.max(1));
 
@@ -286,6 +302,21 @@ fn real_main() -> Result<ExitCode> {
                 ));
             }
             emit(&cli, "k8s", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Docker {
+            containers,
+            image,
+            binary,
+        }) => {
+            let opts = docker::Options {
+                containers: containers.clone(),
+                offline: cli.offline,
+                timeout_secs: cli.timeout.max(1),
+                image: image.clone(),
+                binary: binary.clone(),
+            };
+            let findings = docker::audit(&opts)?;
+            emit(&cli, "docker", findings, FOOTER, &heal::Os::Remote)
         }
         Some(Cmd::Heal { from }) => {
             let (mut findings, os) = match from {

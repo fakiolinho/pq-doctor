@@ -32,11 +32,11 @@ Every command except `logs` prints the same shape with `--json`:
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
-| `scope` | string | `host`, `probe`, `k8s`, `logs` or `heal` |
+| `scope` | string | `host`, `probe`, `docker`, `k8s`, `logs` or `heal` |
 | `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
 | `findings[].status` | string | `pq`, `partial`, `not_pq` or `unknown` |
 | `findings[].detail` | string | What was seen |
-| `findings[].check` | string | Which check made the row: `system-openssl`, `https-local`, `nginx`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `redis`, `smtp`, `tls`, `ssh`, `ingress`, `maybe-tls:<service>` |
+| `findings[].check` | string | Which check made the row: `system-openssl`, `https-local`, `nginx`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `redis`, `smtp`, `tls`, `ssh`, `ingress`, `maybe-tls:<service>`, `docker` |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
 | `fix.summary` | string | Why it matters |
 | `fix.steps[]` | array | `text`, and optionally `code` (commands or config) |

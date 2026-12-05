@@ -101,18 +101,11 @@ pq-doctor k8s --services-json svc.json --ingresses-json ing.json
 | Service mesh mTLS (Istio, Linkerd, Consul) | The sidecar or ztunnel's TLS stack and mesh config | **Not visible to pq-doctor**: the mesh wraps traffic between sidecars, and pq-doctor's pod talks to the app port. See [coverage.md](../concepts/coverage.md#kubernetes). |
 | CNI encryption (Cilium/Calico WireGuard, IPsec) | WireGuard has no PQ key exchange without a PSK | Not probed: check CNI docs |
 | Ingress (outside to cluster) | Ingress controller's TLS stack and config (e.g. ingress-nginx `ssl-ecdh-curve`), or the cloud load balancer's TLS policy | Ingress rows; also `pq-doctor probe` from outside |
-| Egress (cluster to the internet) | Each workload's runtime: PHP, Node, Java, ... | Run `pq-doctor` (host mode) *inside the image* in CI, see below |
+| Egress (cluster to the internet) | Each workload's runtime: PHP, Node, Java, ... | Check the image with `pq-doctor docker` or a CI gate, see below |
 
 ### Checking your images
 
-The host audit checks the runtimes it finds, so running it inside your application image shows what that image's PHP, Node or Ruby negotiates outbound:
-
-```bash
-curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
-docker run --rm -v "$PWD/pq-doctor:/pq-doctor:ro" your-app:latest /pq-doctor --brief --fix
-```
-
-The Linux release binaries are static (musl), so this works in any image: Debian, Ubuntu, Alpine or distroless.
+See the [Docker guide](docker.md): `pq-doctor docker` audits running containers from the host, and the static binary can be copied into any image for a CI gate.
 
 ## Limits
 
