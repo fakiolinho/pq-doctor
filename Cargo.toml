@@ -1,0 +1,26 @@
+[package]
+name = "pq-doctor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Post-quantum readiness audit for a single host: TLS, SSH, outbound runtimes, tunnels, databases, and what real connections actually negotiated."
+license = "MIT"
+readme = "README.md"
+keywords = ["post-quantum", "tls", "ssh", "ml-kem", "audit"]
+categories = ["command-line-utilities", "cryptography"]
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4.5", features = ["derive"] }
+# Default features include aws_lc_rs (ML-KEM) and prefer-post-quantum.
+rustls = { version = "0.23.47" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+rcgen = "0.14"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

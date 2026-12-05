@@ -1,0 +1,598 @@
+//! Checks for the machine pq-doctor runs on. Everything here is read-only:
+//! version commands, config dumps, and TLS/SSH handshakes to local ports.
+//! The only outside contact is the optional outbound check against
+//! Cloudflare's public trace endpoint, which `--offline` turns off.
+
+use std::process::Command;
+use std::time::Duration;
+
+use crate::report::{Finding, Status};
+use crate::ssh;
+use crate::tls::{self, is_pq_group, StartTls, TlsProbe};
+use crate::version::{self, TlsLib};
+
+/// Returns `kex=<group>` for whatever client fetched it.
+pub const TRACE_URL: &str = "https://pq.cloudflareresearch.com/cdn-cgi/trace";
+
+pub struct Options {
+    pub offline: bool,
+    pub timeout: Duration,
+    pub ssh_port: u16,
+    pub https_port: u16,
+}
+
+/// Run a command; stdout and stderr together. `None` if it isn't installed.
+fn run(cmd: &str, args: &[&str], offline: bool) -> Option<String> {
+    let mut c = Command::new(cmd);
+    c.args(args);
+    if offline {
+        c.env("PQD_OFFLINE", "1");
+    }
+    let out = c.output().ok()?;
+    let mut s = String::from_utf8_lossy(&out.stdout).into_owned();
+    s.push_str(&String::from_utf8_lossy(&out.stderr));
+    Some(s)
+}
+
+fn first_line(s: &str) -> &str {
+    s.lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim()
+}
+
+/// `kex=` value from a Cloudflare trace body.
+pub fn trace_kex(body: &str) -> Option<String> {
+    body.lines()
+        .find_map(|l| l.trim().strip_prefix("kex="))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// `key=value` line from snippet output.
+fn field<'a>(out: &'a str, key: &str) -> Option<&'a str> {
+    out.lines()
+        .find_map(|l| l.trim().strip_prefix(key)?.strip_prefix('='))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Classify an outbound client from what it negotiated (if we could test)
+/// or from its TLS library version.
+pub fn outbound_finding(layer: &str, lib_text: Option<&str>, trace: Option<&str>) -> Finding {
+    let lib = lib_text.and_then(version::tls_lib);
+    let lib_desc = lib
+        .as_ref()
+        .map(TlsLib::describe)
+        .or_else(|| lib_text.map(str::to_string))
+        .unwrap_or_else(|| "unknown TLS library".into());
+
+    if let Some(kex) = trace.and_then(trace_kex) {
+        return if is_pq_group(&kex) {
+            Finding::new(layer, Status::Pq, format!("negotiated {kex} ({lib_desc})"))
+        } else {
+            Finding::new(
+                layer,
+                Status::NotPq,
+                format!("negotiated {kex}, classical ({lib_desc})"),
+            )
+        };
+    }
+    match lib.as_ref().and_then(TlsLib::pq_by_default) {
+        Some(true) => Finding::new(
+            layer,
+            Status::Pq,
+            format!("{lib_desc} offers X25519MLKEM768 by default (inferred, not tested)"),
+        ),
+        Some(false) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{lib_desc} has no ML-KEM; needs OpenSSL 3.5+"),
+        ),
+        None => Finding::new(
+            layer,
+            Status::Unknown,
+            format!("{lib_desc}: cannot tell from the version alone"),
+        ),
+    }
+}
+
+pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
+    let p = match r {
+        Ok(p) => p,
+        Err(e) => return Finding::new(layer, Status::Unknown, format!("{e:#}")),
+    };
+    let auth = match (&p.auth_scheme, p.auth_is_pq()) {
+        (Some(s), true) => format!("auth {s} (PQ)"),
+        (Some(s), false) => format!("auth {s} (classical)"),
+        (None, _) => "auth unknown".into(),
+    };
+    let default = p.default_group.clone().unwrap_or_else(|| "?".into());
+    let proto = p
+        .protocol
+        .as_deref()
+        .map(|v| v.replace("TLSv1_", "TLS 1."))
+        .unwrap_or_else(|| "TLS".into());
+    match &p.pq_only {
+        Ok(group) => {
+            if p.default_group.as_deref().is_some_and(|g| !is_pq_group(g)) {
+                Finding::new(
+                    layer,
+                    Status::Partial,
+                    format!("accepts {group} but chose {default} when offered both; {auth}"),
+                )
+            } else {
+                Finding::new(
+                    layer,
+                    Status::Pq,
+                    format!("{proto}, negotiates {group}; {auth}"),
+                )
+            }
+        }
+        Err(why) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{proto}, only classical ({default}): {why}; {auth}"),
+        ),
+    }
+}
+
+pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
+    match r {
+        Err(e) => Finding::new(layer, Status::Unknown, format!("{e:#}")),
+        Ok(p) => {
+            let pq = p.pq_kex();
+            let hk = p
+                .host_keys
+                .iter()
+                .take(3)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(",");
+            if pq.is_empty() {
+                let offered = p.kex.iter().take(3).cloned().collect::<Vec<_>>().join(",");
+                Finding::new(
+                    layer,
+                    Status::NotPq,
+                    format!("{}: offers only classical kex ({offered}…)", p.banner),
+                )
+            } else {
+                Finding::new(
+                    layer,
+                    Status::Pq,
+                    format!(
+                        "{}: offers {}; host keys classical ({hk})",
+                        p.banner,
+                        pq.join(",")
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/// OpenSSH client version from `ssh -V`, e.g. "OpenSSH_9.6p1 Ubuntu-3ubuntu13, OpenSSL 3.0.13".
+pub fn ssh_client_finding(out: &str) -> Finding {
+    let layer = "SSH client (outbound)";
+    match version::triple_after(out, "OpenSSH_") {
+        Some((maj, min, _)) if (maj, min) >= (9, 9) => Finding::new(
+            layer,
+            Status::Pq,
+            format!(
+                "{}: offers mlkem768x25519-sha256 by default",
+                first_line(out)
+            ),
+        ),
+        Some((maj, _, _)) if maj >= 9 => Finding::new(
+            layer,
+            Status::Pq,
+            format!(
+                "{}: offers sntrup761x25519 by default (ML-KEM needs 9.9+)",
+                first_line(out)
+            ),
+        ),
+        Some(_) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{}: no PQ kex before OpenSSH 9.0", first_line(out)),
+        ),
+        None => Finding::new(layer, Status::Unknown, first_line(out).to_string()),
+    }
+}
+
+/// `ssl_ecdh_curve` values from `nginx -T`, ignoring comments.
+pub fn nginx_curves(config_dump: &str) -> Vec<String> {
+    // Directives can share a line (`server { ...; ssl_ecdh_curve X; }`), so
+    // split statements on ; { } after dropping comments.
+    config_dump
+        .lines()
+        .map(|l| l.split('#').next().unwrap_or(""))
+        .flat_map(|l| l.split([';', '{', '}']))
+        .map(str::trim)
+        .filter_map(|stmt| stmt.strip_prefix("ssl_ecdh_curve"))
+        .filter(|rest| rest.starts_with(char::is_whitespace))
+        .map(|rest| rest.trim().to_string())
+        .collect()
+}
+
+pub fn nginx_finding(v_out: &str, t_out: Option<&str>) -> Finding {
+    let layer = "nginx config";
+    // Prefer the library nginx is running with over the one it was built with.
+    let lib_line = v_out
+        .lines()
+        .find(|l| l.contains("running with"))
+        .or_else(|| v_out.lines().find(|l| l.contains("built with")))
+        .unwrap_or("");
+    let lib = version::tls_lib(lib_line);
+    let lib_desc = lib
+        .as_ref()
+        .map(TlsLib::describe)
+        .unwrap_or_else(|| "unknown TLS library".into());
+
+    let config_readable = t_out.is_some_and(|t| t.contains("configuration file"));
+    let curves = t_out.map(nginx_curves).unwrap_or_default();
+    let pinned_classical: Vec<&String> = curves
+        .iter()
+        .filter(|c| !c.eq_ignore_ascii_case("auto") && !is_pq_group(c))
+        .collect();
+
+    if !pinned_classical.is_empty() {
+        return Finding::new(
+            layer,
+            Status::NotPq,
+            format!(
+                "ssl_ecdh_curve pins classical groups ({}); add X25519MLKEM768",
+                pinned_classical
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" | ")
+            ),
+        );
+    }
+    let cfg_note = if config_readable {
+        if curves.is_empty() {
+            "no ssl_ecdh_curve override"
+        } else {
+            "ssl_ecdh_curve includes a PQ group"
+        }
+    } else {
+        "config not readable (run as root to check ssl_ecdh_curve)"
+    };
+    match lib.as_ref().and_then(TlsLib::pq_by_default) {
+        Some(true) => Finding::new(layer, Status::Pq, format!("{lib_desc}; {cfg_note}")),
+        Some(false) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{lib_desc} has no ML-KEM; {cfg_note}"),
+        ),
+        None => Finding::new(layer, Status::Unknown, format!("{lib_desc}; {cfg_note}")),
+    }
+}
+
+fn year_of(s: &str) -> Option<u32> {
+    s.split(|c: char| !c.is_ascii_digit())
+        .find(|t| t.len() == 4 && t.starts_with("20"))
+        .and_then(|t| t.parse().ok())
+}
+
+pub fn cloudflared_finding(out: &str) -> Finding {
+    let layer = "cloudflared tunnel";
+    let first = first_line(out);
+    let line = first.split(" (built").next().unwrap_or(first);
+    match year_of(line) {
+        Some(y) if y >= 2024 => Finding::new(
+            layer,
+            Status::Pq,
+            format!("{line}: PQ key agreement to Cloudflare by default; auth classical"),
+        ),
+        Some(_) => Finding::new(
+            layer,
+            Status::Partial,
+            format!("{line}: old release, PQ only with --post-quantum; update"),
+        ),
+        None => Finding::new(layer, Status::Unknown, line.to_string()),
+    }
+}
+
+pub fn java_finding(out: &str) -> Finding {
+    let layer = "Java (JSSE)";
+    let major = out
+        .split("version \"")
+        .nth(1)
+        .and_then(|r| r.split(['.', '"', '-']).next())
+        .and_then(|m| m.parse::<u32>().ok());
+    match major {
+        Some(m) if m >= 27 => Finding::new(
+            layer,
+            Status::Pq,
+            format!("JDK {m}: X25519MLKEM768 on by default (JEP 527) unless jdk.tls.namedGroups overrides it"),
+        ),
+        Some(m) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("JDK {m}: no ML-KEM in TLS before JDK 27"),
+        ),
+        None => Finding::new(layer, Status::Unknown, first_line(out).to_string()),
+    }
+}
+
+const PHP_SNIPPET: &str = r#"
+$v = function_exists('curl_version') ? curl_version()['ssl_version'] : '';
+echo "ssl=$v\n";
+echo "openssl=" . (defined('OPENSSL_VERSION_TEXT') ? OPENSSL_VERSION_TEXT : '') . "\n";
+if (!getenv('PQD_OFFLINE') && function_exists('curl_init')) {
+  $c = curl_init('__URL__');
+  curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
+  curl_setopt($c, CURLOPT_TIMEOUT, 8);
+  $b = curl_exec($c);
+  if ($b !== false) echo $b;
+}
+"#;
+
+const NODE_SNIPPET: &str = r#"
+console.log('openssl=OpenSSL ' + process.versions.openssl);
+if (!process.env.PQD_OFFLINE) {
+  require('https').get('__URL__', { timeout: 8000 }, r => {
+    let d = ''; r.on('data', c => d += c); r.on('end', () => console.log(d));
+  }).on('error', e => console.log('error=' + e.message));
+}
+"#;
+
+const PY_SNIPPET: &str = r#"
+import os, ssl, urllib.request
+print('openssl=' + ssl.OPENSSL_VERSION)
+if not os.environ.get('PQD_OFFLINE'):
+    try:
+        print(urllib.request.urlopen('__URL__', timeout=8).read().decode())
+    except Exception as e:
+        print('error=' + str(e))
+"#;
+
+fn snippet(s: &str) -> String {
+    s.replace("__URL__", TRACE_URL)
+}
+
+pub fn audit(opts: &Options) -> Vec<Finding> {
+    let mut f = Vec::new();
+    let off = opts.offline;
+    let t = opts.timeout;
+
+    // System TLS library.
+    if let Some(out) = run("openssl", &["version"], off) {
+        f.push(outbound_finding(
+            "System OpenSSL",
+            Some(first_line(&out)),
+            None,
+        ));
+    }
+
+    // Inbound HTTPS on this box.
+    if tls::port_open("127.0.0.1", opts.https_port) {
+        f.push(tls_finding(
+            &format!("HTTPS on this box (:{})", opts.https_port),
+            tls::probe(
+                "127.0.0.1",
+                opts.https_port,
+                Some("localhost"),
+                StartTls::None,
+                t,
+            ),
+        ));
+    }
+    if let Some(v) = run("nginx", &["-V"], off) {
+        let t_out = run("nginx", &["-T"], off);
+        f.push(nginx_finding(&v, t_out.as_deref()));
+    }
+
+    // SSH.
+    if tls::port_open("127.0.0.1", opts.ssh_port) {
+        f.push(ssh_finding(
+            &format!("SSH server (:{})", opts.ssh_port),
+            ssh::probe("127.0.0.1", opts.ssh_port, t),
+        ));
+    }
+    if let Some(out) = run("ssh", &["-V"], off) {
+        f.push(ssh_client_finding(&out));
+    }
+
+    // Outbound clients.
+    if let Some(v) = run("curl", &["-V"], off) {
+        let trace = if off {
+            None
+        } else {
+            run("curl", &["-s", "--max-time", "8", TRACE_URL], off)
+        };
+        f.push(outbound_finding(
+            "curl outbound",
+            Some(first_line(&v)),
+            trace.as_deref(),
+        ));
+    }
+    if let Some(out) = run("php", &["-r", &snippet(PHP_SNIPPET)], off) {
+        if out.contains("openssl=") {
+            let lib = field(&out, "ssl").or_else(|| field(&out, "openssl"));
+            f.push(outbound_finding("PHP outbound (curl ext)", lib, Some(&out)));
+        }
+    }
+    if let Some(out) = run("node", &["-e", &snippet(NODE_SNIPPET)], off) {
+        if out.contains("openssl=") {
+            f.push(outbound_finding(
+                "Node.js outbound",
+                field(&out, "openssl"),
+                Some(&out),
+            ));
+        }
+    }
+    for py in ["python3", "python"] {
+        if let Some(out) = run(py, &["-c", &snippet(PY_SNIPPET)], off) {
+            if out.contains("openssl=") {
+                f.push(outbound_finding(
+                    "Python outbound",
+                    field(&out, "openssl"),
+                    Some(&out),
+                ));
+                break;
+            }
+        }
+    }
+    if let Some(out) = run("java", &["-version"], off) {
+        if out.contains("version \"") {
+            f.push(java_finding(&out));
+        }
+    }
+
+    // Tunnels and VPNs.
+    if let Some(out) = run("cloudflared", &["--version"], off) {
+        f.push(cloudflared_finding(&out));
+    }
+    if let Some(out) = run("tailscale", &["version"], off) {
+        f.push(Finding::new(
+            "Tailscale",
+            Status::Partial,
+            format!(
+                "{}: WireGuard data plane is not PQ (no PSK yet, per Tailscale docs); control-plane TLS can be",
+                first_line(&out)
+            ),
+        ));
+    }
+
+    // Data stores and mail.
+    if tls::port_open("127.0.0.1", 5432) {
+        f.push(tls_finding(
+            "PostgreSQL (:5432)",
+            tls::probe("127.0.0.1", 5432, Some("localhost"), StartTls::Postgres, t),
+        ));
+    }
+    if tls::port_open("127.0.0.1", 3306) {
+        let v = run("mysqld", &["--version"], off)
+            .or_else(|| run("mariadbd", &["--version"], off))
+            .map(|s| first_line(&s).to_string())
+            .unwrap_or_else(|| "MySQL/MariaDB".into());
+        f.push(Finding::new(
+            "MySQL/MariaDB (:3306)",
+            Status::Unknown,
+            format!("{v}: not probed yet; PQ needs a build on OpenSSL 3.5+ (MySQL: force_pqc)"),
+        ));
+    }
+    for port in [6380u16, 6379] {
+        if tls::port_open("127.0.0.1", port) {
+            let r = tls::probe("127.0.0.1", port, Some("localhost"), StartTls::None, t);
+            let finding = match r {
+                Ok(p) => tls_finding(&format!("Redis (:{port})"), Ok(p)),
+                Err(_) => Finding::new(
+                    format!("Redis (:{port})"),
+                    Status::NotPq,
+                    "no TLS on this port (plaintext; fine only if it never leaves the box)",
+                ),
+            };
+            f.push(finding);
+        }
+    }
+    for port in [25u16, 587] {
+        if tls::port_open("127.0.0.1", port) {
+            f.push(tls_finding(
+                &format!("SMTP STARTTLS (:{port})"),
+                tls::probe("127.0.0.1", port, Some("localhost"), StartTls::Smtp, t),
+            ));
+        }
+    }
+
+    f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trace_parsing() {
+        assert_eq!(
+            trace_kex("fl=1\ntls=TLSv1.3\nkex=X25519MLKEM768\n").as_deref(),
+            Some("X25519MLKEM768")
+        );
+        assert_eq!(trace_kex("tls=TLSv1.3\n"), None);
+    }
+
+    #[test]
+    fn outbound_uses_negotiated_group_first() {
+        let f = outbound_finding("curl", Some("OpenSSL/3.0.13"), Some("kex=X25519MLKEM768"));
+        assert_eq!(f.status, Status::Pq);
+        let f = outbound_finding("curl", Some("OpenSSL/3.5.1"), Some("kex=X25519"));
+        assert_eq!(f.status, Status::NotPq);
+        let f = outbound_finding("curl", Some("OpenSSL/3.5.1"), None);
+        assert_eq!(f.status, Status::Pq);
+        let f = outbound_finding("curl", Some("OpenSSL/3.0.13"), Some("error=timeout"));
+        assert_eq!(f.status, Status::NotPq);
+        let f = outbound_finding("curl", Some("LibreSSL/3.3.6"), None);
+        assert_eq!(f.status, Status::Unknown);
+    }
+
+    #[test]
+    fn nginx_curve_pinning() {
+        let dump = "# configuration file /etc/nginx/nginx.conf:\n\
+                    ssl_ecdh_curve prime256v1:secp384r1;\n\
+                    # ssl_ecdh_curve X25519MLKEM768;\n";
+        assert_eq!(nginx_curves(dump), ["prime256v1:secp384r1"]);
+        let one_line = "server { listen 8443 ssl; ssl_ecdh_curve prime256v1; }\n";
+        assert_eq!(nginx_curves(one_line), ["prime256v1"]);
+        let f = nginx_finding("built with OpenSSL 3.5.1", Some(dump));
+        assert_eq!(f.status, Status::NotPq);
+
+        let ok =
+            "# configuration file /etc/nginx/nginx.conf:\nssl_ecdh_curve X25519MLKEM768:X25519;\n";
+        assert_eq!(
+            nginx_finding("built with OpenSSL 3.5.1", Some(ok)).status,
+            Status::Pq
+        );
+        assert_eq!(
+            nginx_finding("built with OpenSSL 3.0.2", None).status,
+            Status::NotPq
+        );
+        assert_eq!(
+            nginx_finding("built with OpenSSL 3.0.2\nrunning with OpenSSL 3.5.4", None).status,
+            Status::Pq
+        );
+    }
+
+    #[test]
+    fn ssh_client_versions() {
+        assert_eq!(
+            ssh_client_finding("OpenSSH_10.0p2, OpenSSL 3.5.1").status,
+            Status::Pq
+        );
+        assert_eq!(
+            ssh_client_finding("OpenSSH_9.6p1 Ubuntu-3ubuntu13").status,
+            Status::Pq
+        );
+        assert_eq!(ssh_client_finding("OpenSSH_8.9p1").status, Status::NotPq);
+    }
+
+    #[test]
+    fn java_versions() {
+        assert_eq!(
+            java_finding("openjdk version \"27\" 2026-09-15").status,
+            Status::Pq
+        );
+        assert_eq!(
+            java_finding("openjdk version \"21.0.5\" 2024-10-15").status,
+            Status::NotPq
+        );
+        assert_eq!(
+            java_finding("java version \"1.8.0_402\"").status,
+            Status::NotPq
+        );
+    }
+
+    #[test]
+    fn cloudflared_versions() {
+        assert_eq!(
+            cloudflared_finding("cloudflared version 2025.11.1 (built 2025-11-20)").status,
+            Status::Pq
+        );
+        assert_eq!(
+            cloudflared_finding("cloudflared version 2023.2.1 (built 2023-02-10)").status,
+            Status::Partial
+        );
+    }
+}
