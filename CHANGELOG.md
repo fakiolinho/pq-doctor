@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-06
+
 ### Added
 
 - **`-v` / `--verbose` drilldown**: summary rows expand into one line per item. Each installed Node.js, Python, Ruby, PHP and Java version gets its own verdict, TLS library, version manager and path (newest first, the one on `PATH` marked), and each running container its image. The items are always in `--json` under `items`.
