@@ -1,0 +1,81 @@
+name: Fix plan (heal)
+description: A step from `pq-doctor heal` doesn't work on your system, or a red row has no fix
+title: "[Heal] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The fix plan depends on your OS, so the OS field matters most here.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/fakiolinho/pq-doctor/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "I'm on the latest release (`pq-doctor --version`), or I checked that the latest release still has this problem."
+          required: true
+        - label: "I ran `pq-doctor` again after following the plan, and the row is still red (or the step failed)."
+          required: true
+  - type: input
+    id: row
+    attributes:
+      label: Row
+      description: "The layer name as printed, and its check id from `--json` if you have it."
+      placeholder: "Ruby outbound, check outbound-ruby"
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: The plan pq-doctor printed
+      description: "That item from `pq-doctor heal --color never`."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong
+      description: "Which step failed and how, or what actually fixed it for you."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: pq-doctor version
+      description: "Output of `pq-doctor --version`."
+      placeholder: "pq-doctor 0.6.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: "OS, version and architecture. On Linux, PRETTY_NAME from /etc/os-release; on Windows, the build from `winver`."
+      placeholder: "Ubuntu 26.04 x86_64 / macOS 26.1 arm64 / Windows Server 2025 build 26100.8524"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed pq-doctor
+      options:
+        - "install.sh / install.ps1"
+        - "Homebrew"
+        - "cargo install / cargo binstall"
+        - ".deb / .rpm"
+        - "Docker image (distroless)"
+        - "Docker image (alpine)"
+        - "Release archive (tar.gz / zip)"
+        - "winget / Scoop"
+        - "Built from source"
+        - "Not installed yet / not relevant"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Running as root or not, inside a container, behind a proxy, --offline, links, screenshots."

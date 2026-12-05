@@ -1,0 +1,44 @@
+name: Feature request
+description: A new mode, output format, flag or integration (for a new layer to check, use New check)
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Describe the job you're trying to do first; there may already be a way.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/fakiolinho/pq-doctor/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "I'm on the latest release (`pq-doctor --version`), or I checked that the latest release still has this problem."
+          required: true
+        - label: "I checked the [CLI reference](https://fakiolinho.github.io/pq-doctor/reference/cli/) for an existing flag or mode."
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: "The job, not the solution. e.g. fail CI when any internal service is not PQ."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: "The flag, output or behaviour you have in mind."
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What you do today
+      description: "Scripts around `--json`, other tools, nothing yet."
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Running as root or not, inside a container, behind a proxy, --offline, links, screenshots."
