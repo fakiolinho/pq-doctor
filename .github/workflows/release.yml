@@ -74,7 +74,7 @@ jobs:
           bin="target/$TARGET/release/pq-doctor"
           "$bin" --version
           "$bin" probe cloudflare.com --brief
-          if [ "${TARGET#*linux-musl}" != "$TARGET" ]; then file "$bin" | grep -q "statically linked"; fi
+          if [ "${TARGET#*linux-musl}" != "$TARGET" ]; then file "$bin" | grep -Eq "statically linked|static-pie linked"; fi
       - name: Package
         env:
           TARGET: ${{ matrix.target }}
