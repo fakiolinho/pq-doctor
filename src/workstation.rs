@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::report::{Finding, Status};
+use crate::report::{Finding, Item, Status};
 use crate::version;
 
 /// Home directories to look in: the invoking user's (also under sudo).
@@ -83,6 +83,11 @@ const RUBY: Family = Family {
         "puts OpenSSL::OPENSSL_LIBRARY_VERSION + ' ' + RUBY_VERSION",
     ],
 };
+const JAVA: Family = Family {
+    name: "Java",
+    check: "versions-java",
+    args: &["-version"],
+};
 const PHP: Family = Family {
     name: "PHP",
     check: "versions-php",
@@ -131,6 +136,16 @@ fn candidates(f: &Family) -> Vec<PathBuf> {
                     }
                 }
             }
+            "Java" => {
+                for base in [".sdkman/candidates/java", ".asdf/installs/java", ".jdks"] {
+                    for d in subdirs(&h.join(base)) {
+                        v.push(d.join("bin/java"));
+                    }
+                }
+                for d in subdirs(&h.join("Library/Java/JavaVirtualMachines")) {
+                    v.push(d.join("Contents/Home/bin/java"));
+                }
+            }
             "PHP" => {
                 let herd = h.join("Library/Application Support/Herd/bin");
                 if let Ok(rd) = std::fs::read_dir(&herd) {
@@ -154,6 +169,7 @@ fn candidates(f: &Family) -> Vec<PathBuf> {
             "Node.js" => "node",
             "Python" => "python@",
             "Ruby" => "ruby",
+            "Java" => "openjdk",
             _ => "php",
         };
         if let Ok(rd) = std::fs::read_dir(&opt) {
@@ -168,6 +184,7 @@ fn candidates(f: &Family) -> Vec<PathBuf> {
                     "Node.js" => "bin/node",
                     "Python" => "bin/python3",
                     "Ruby" => "bin/ruby",
+                    "Java" => "bin/java",
                     _ => "bin/php",
                 };
                 v.push(d.join(exe));
@@ -178,9 +195,19 @@ fn candidates(f: &Family) -> Vec<PathBuf> {
         "Node.js" => vec![],
         "Python" => vec!["/usr/bin/python3"],
         "Ruby" => vec!["/usr/bin/ruby"],
+        // Not /usr/bin/java: on macOS it's a stub that offers to install a JDK.
+        "Java" => vec![],
         _ => vec!["/usr/bin/php"],
     };
     v.extend(system.into_iter().map(PathBuf::from));
+    if f.name == "Java" {
+        for d in subdirs(Path::new("/Library/Java/JavaVirtualMachines")) {
+            v.push(d.join("Contents/Home/bin/java"));
+        }
+        for d in subdirs(Path::new("/usr/lib/jvm")) {
+            v.push(d.join("bin/java"));
+        }
+    }
     v.retain(|p| p.is_file());
     // The same binary can be reachable through several paths.
     let mut seen = BTreeSet::new();
@@ -194,6 +221,9 @@ pub struct Installed {
     pub runtime_version: String,
     pub lib: String,
     pub pq: Option<bool>,
+    /// Where it is, and whether it's the one first on PATH.
+    pub path: Option<PathBuf>,
+    pub on_path: bool,
 }
 
 /// Parse "OpenSSL 3.5.4 v22.22.0" / "LibreSSL 2.8.3 3.9.6" style output:
@@ -210,7 +240,105 @@ pub fn parse_installed(out: &str) -> Option<Installed> {
         runtime_version,
         lib: lib.describe(),
         pq: lib.pq_by_default(),
+        path: None,
+        on_path: false,
     })
+}
+
+/// Parse `java -version` output ('openjdk version "21.0.2" 2024-01-16').
+/// JSSE has ML-KEM on by default from JDK 27 (JEP 527).
+pub fn parse_java(out: &str) -> Option<Installed> {
+    let full = out
+        .split("version \"")
+        .nth(1)?
+        .split('"')
+        .next()?
+        .to_string();
+    let major: u32 = full
+        .trim_start_matches("1.")
+        .split(['.', '-', '+'])
+        .next()?
+        .parse()
+        .ok()?;
+    Some(Installed {
+        runtime_version: full,
+        lib: "JSSE".into(),
+        pq: Some(major >= 27),
+        path: None,
+        on_path: false,
+    })
+}
+
+/// Which version manager (or package manager) a runtime came from, by path.
+pub fn manager(path: &Path) -> &'static str {
+    let p = path.to_string_lossy();
+    const BY_PATH: &[(&str, &str)] = &[
+        ("/.nvm/", "nvm"),
+        ("/fnm/", "fnm"),
+        ("/.volta/", "Volta"),
+        ("/.asdf/", "asdf"),
+        ("/.pyenv/", "pyenv"),
+        ("/uv/python/", "uv"),
+        ("/.rbenv/", "rbenv"),
+        ("/.rubies/", "chruby"),
+        ("/.rvm/", "rvm"),
+        ("/.sdkman/", "SDKMAN!"),
+        ("/.jdks/", "IntelliJ"),
+        ("/Herd/", "Herd"),
+        ("/homebrew/", "Homebrew"),
+        ("/usr/local/opt/", "Homebrew"),
+        ("/linuxbrew/", "Homebrew"),
+        ("JavaVirtualMachines", "JDK installer"),
+        ("/usr/lib/jvm/", "system"),
+        ("/usr/bin/", "system"),
+    ];
+    BY_PATH
+        .iter()
+        .find(|(k, _)| p.contains(k))
+        .map(|(_, m)| *m)
+        .unwrap_or("other")
+}
+
+/// `/Users/me/.nvm/...` as `~/.nvm/...`.
+fn tilde(path: &Path) -> String {
+    let p = path.to_string_lossy().to_string();
+    match std::env::var("HOME") {
+        Ok(h) if !h.is_empty() && p.starts_with(&h) => format!("~{}", &p[h.len()..]),
+        _ => p,
+    }
+}
+
+/// "22.13.0" / "21.0.2+13" as numbers, for sorting newest first.
+fn version_key(v: &str) -> Vec<u64> {
+    v.split(|c: char| !c.is_ascii_digit())
+        .filter_map(|p| p.parse().ok())
+        .collect()
+}
+
+fn version_items(found: &[Installed]) -> Vec<Item> {
+    let mut found: Vec<&Installed> = found.iter().collect();
+    found.sort_by_key(|i| std::cmp::Reverse(version_key(&i.runtime_version)));
+    found
+        .into_iter()
+        .map(|i| {
+            let mut detail = i.lib.clone();
+            if let Some(p) = &i.path {
+                detail.push_str(&format!(" · {} · {}", manager(p), tilde(p)));
+            }
+            if i.on_path {
+                detail.push_str(" · first on PATH");
+            }
+            Item {
+                name: i.runtime_version.clone(),
+                status: Some(match i.pq {
+                    Some(true) => Status::Pq,
+                    Some(false) => Status::NotPq,
+                    None => Status::Unknown,
+                }),
+                detail,
+            }
+        })
+        .collect()
 }
 
 /// One row summarising every installed version of a runtime, when there is
@@ -228,9 +356,12 @@ pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
             .collect::<Vec<_>>()
             .join(", ")
     };
+    // Partial only when some versions really are PQ.
     let status = if classical.is_empty() && unknown == 0 {
         Status::Pq
-    } else if pq.is_empty() && unknown == 0 {
+    } else if pq.is_empty() && classical.is_empty() {
+        Status::Unknown
+    } else if pq.is_empty() {
         Status::NotPq
     } else {
         Status::Partial
@@ -240,18 +371,45 @@ pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
         detail.push_str(&format!("; classical: {}", list(&classical)));
     }
     if unknown > 0 {
-        detail.push_str(&format!("; {unknown} unknown (LibreSSL/BoringSSL)"));
+        let why = if f.name == "Java" {
+            ""
+        } else {
+            " (BoringSSL or LibreSSL 4+: varies by build)"
+        };
+        detail.push_str(&format!("; {unknown} unknown{why}"));
     }
-    Some(Finding::new(format!("{} versions installed", f.name), status, detail).with_check(f.check))
+    Some(
+        Finding::new(format!("{} versions installed", f.name), status, detail)
+            .with_check(f.check)
+            .with_items(version_items(found)),
+    )
 }
 
 fn runtimes() -> Vec<Finding> {
-    [NODE, PYTHON, RUBY, PHP]
+    [NODE, PYTHON, RUBY, PHP, JAVA]
         .iter()
         .filter_map(|f| {
+            let exe = match f.name {
+                "Node.js" => "node",
+                "Python" => "python3",
+                "Ruby" => "ruby",
+                "Java" => "java",
+                _ => "php",
+            };
+            let first = which(exe).and_then(|p| std::fs::canonicalize(p).ok());
             let found: Vec<Installed> = candidates(f)
                 .iter()
-                .filter_map(|p| output(p, f.args).and_then(|o| parse_installed(&o)))
+                .filter_map(|p| {
+                    let out = output(p, f.args)?;
+                    let mut i = if f.name == "Java" {
+                        parse_java(&out)?
+                    } else {
+                        parse_installed(&out)?
+                    };
+                    i.on_path = first.is_some() && std::fs::canonicalize(p).ok() == first;
+                    i.path = Some(p.clone());
+                    Some(i)
+                })
                 .collect();
             summarize(f, &found)
         })
@@ -613,8 +771,8 @@ fn ssh_keys() -> Option<Finding> {
         } else {
             Finding::new(
                 "SSH keys (~/.ssh)",
-                Status::Partial,
-                format!("{list}: authentication is classical (OpenSSH has no PQ keys yet); nothing to switch on, see the plan"),
+                Status::Info,
+                format!("{list}: used for authentication, not key exchange; OpenSSH has no PQ keys yet, so there's nothing to switch on"),
             )
         }
         .with_check("ssh-keys"),
@@ -623,27 +781,47 @@ fn ssh_keys() -> Option<Finding> {
 
 fn docker_hint() -> Option<Finding> {
     let docker = which("docker")?;
-    let out = Command::new(docker).args(["ps", "-q"]).output().ok()?;
+    let out = Command::new(docker)
+        .args(["ps", "--format", "{{.Names}}\t{{.Image}}\t{{.Status}}"])
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
-    let n = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter(|l| !l.is_empty())
-        .count();
+    let items = container_items(&String::from_utf8_lossy(&out.stdout));
+    let n = items.len();
     if n == 0 {
         return None;
     }
     Some(
         Finding::new(
             "Docker containers",
-            Status::Unknown,
+            Status::Info,
             format!(
-                "{n} running, each with its own TLS library: audit them with `pq-doctor docker`"
+                "{n} running, each with its own TLS library: audit them with `pq-doctor docker` (or one: `pq-doctor docker <name>`)"
             ),
         )
-        .with_check("docker-hint"),
+        .with_check("docker-hint")
+        .with_items(items),
     )
+}
+
+/// `docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}'` lines as items.
+pub fn container_items(out: &str) -> Vec<Item> {
+    out.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            let mut p = l.split('\t');
+            let name = p.next().unwrap_or("").trim().to_string();
+            let image = p.next().unwrap_or("?").trim();
+            let state = p.next().unwrap_or("").trim();
+            Item {
+                detail: format!("image {image} · {state}"),
+                name,
+                status: None,
+            }
+        })
+        .collect()
 }
 
 /// Every workstation check.
@@ -677,7 +855,7 @@ mod tests {
         let n = parse_installed("OpenSSL 3.5.4 v22.22.0").unwrap();
         assert_eq!((n.runtime_version.as_str(), n.pq), ("22.22.0", Some(true)));
         let p = parse_installed("LibreSSL 2.8.3 3.9.6").unwrap();
-        assert_eq!(p.pq, None);
+        assert_eq!(p.pq, Some(false));
         let old = parse_installed("OpenSSL 1.1.1w v12.22.11").unwrap();
         assert_eq!(old.pq, Some(false));
     }
@@ -688,6 +866,8 @@ mod tests {
             runtime_version: v.into(),
             lib: "OpenSSL".into(),
             pq,
+            path: None,
+            on_path: false,
         };
         let f = summarize(
             &NODE,
@@ -701,6 +881,58 @@ mod tests {
         assert!(summarize(&NODE, &[i("22.22.0", Some(true))]).is_none());
         let all = summarize(&PHP, &[i("8.5.0", Some(true)), i("8.4.0", Some(true))]).unwrap();
         assert_eq!(all.status, Status::Pq);
+        assert_eq!(all.items.len(), 2);
+        let many = summarize(
+            &PHP,
+            &[
+                i("8.1.34", Some(true)),
+                i("8.10.0", Some(true)),
+                i("8.3.30", Some(true)),
+            ],
+        )
+        .unwrap();
+        let names: Vec<&str> = many.items.iter().map(|x| x.name.as_str()).collect();
+        assert_eq!(names, ["8.10.0", "8.3.30", "8.1.34"]);
+        // None PQ, one classical and one unknown: not PQ, not partial.
+        let ruby = summarize(&RUBY, &[i("2.7.5", Some(false)), i("2.6.10", None)]).unwrap();
+        assert_eq!(ruby.status, Status::NotPq);
+        assert_eq!(ruby.items[1].status, Some(Status::Unknown));
+        let unk = summarize(&RUBY, &[i("2.6.10", None), i("2.6.9", None)]).unwrap();
+        assert_eq!(unk.status, Status::Unknown);
+    }
+
+    #[test]
+    fn java_versions() {
+        let j = parse_java("openjdk version \"21.0.2\" 2024-01-16\nOpenJDK Runtime Environment")
+            .unwrap();
+        assert_eq!((j.runtime_version.as_str(), j.pq), ("21.0.2", Some(false)));
+        let j = parse_java("openjdk version \"27\" 2026-09-15").unwrap();
+        assert_eq!(j.pq, Some(true));
+        let j = parse_java("java version \"1.8.0_401\"").unwrap();
+        assert_eq!(j.pq, Some(false));
+    }
+
+    #[test]
+    fn managers_and_containers() {
+        assert_eq!(
+            manager(Path::new("/Users/me/.nvm/versions/node/v20.1.0/bin/node")),
+            "nvm"
+        );
+        assert_eq!(
+            manager(Path::new("/opt/homebrew/opt/ruby/bin/ruby")),
+            "Homebrew"
+        );
+        assert_eq!(
+            manager(Path::new(
+                "/Users/me/.local/share/uv/python/cpython-3.14/bin/python3"
+            )),
+            "uv"
+        );
+        assert_eq!(manager(Path::new("/usr/bin/python3")), "system");
+        let c = container_items("web\tnginx:1.27\tUp 2 hours\ndb\tpostgres:16\tUp 5 days\n");
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[1].name, "db");
+        assert!(c[1].detail.contains("postgres:16") && c[1].status.is_none());
     }
 
     #[test]

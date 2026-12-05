@@ -17,8 +17,9 @@ impl TlsLib {
         match self {
             // OpenSSL 3.5 made X25519MLKEM768 a default keyshare.
             TlsLib::OpenSsl(maj, min, _) => Some((*maj, *min) >= (3, 5)),
-            // LibreSSL's ML-KEM support arrived late and is not a safe default
-            // to assume; BoringSSL builds vary by vendor.
+            // LibreSSL has no ML-KEM before 4.x (macOS ships 2.8 and 3.3);
+            // from 4.x it varies, so don't guess. BoringSSL builds vary by vendor.
+            TlsLib::LibreSsl(maj, ..) if *maj < 4 => Some(false),
             TlsLib::LibreSsl(..) | TlsLib::BoringSsl | TlsLib::Other(_) => None,
             // AWS-LC ships X25519MLKEM768, but whether it is offered is the
             // caller's choice.
@@ -119,6 +120,8 @@ mod tests {
         assert_eq!(TlsLib::OpenSsl(3, 5, 0).pq_by_default(), Some(true));
         assert_eq!(TlsLib::OpenSsl(3, 4, 9).pq_by_default(), Some(false));
         assert_eq!(TlsLib::OpenSsl(4, 0, 0).pq_by_default(), Some(true));
-        assert_eq!(TlsLib::LibreSsl(3, 3, 6).pq_by_default(), None);
+        assert_eq!(TlsLib::LibreSsl(3, 3, 6).pq_by_default(), Some(false));
+        assert_eq!(TlsLib::LibreSsl(2, 8, 3).pq_by_default(), Some(false));
+        assert_eq!(TlsLib::LibreSsl(4, 1, 0).pq_by_default(), None);
     }
 }

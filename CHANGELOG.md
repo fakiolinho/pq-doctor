@@ -6,6 +6,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **`-v` / `--verbose` drilldown**: summary rows expand into one line per item. Each installed Node.js, Python, Ruby, PHP and Java version gets its own verdict, TLS library, version manager and path (newest first, the one on `PATH` marked), and each running container its image. The items are always in `--json` under `items`.
+- **Java versions installed**: every JDK under SDKMAN!, asdf, IntelliJ, Homebrew, `/Library/Java/JavaVirtualMachines` and `/usr/lib/jvm`, with a heal plan.
 - **Findings glossary** in the docs: what every check looks at, what its verdicts mean, and the usual fix. `pq-doctor heal` ends each item with a link to its entry, and a test keeps the glossary in step with the code.
 - Windows checks: **Windows Schannel** (reads `Get-TlsEccCurve` and the build: supported from Windows 11 24H2/25H2 26100.8514 and Server 2025, disabled by default), PowerShell/.NET outbound through Schannel, IIS, and RDP. It detects a Group Policy curve list (which silently overrides `Enable-TlsEccCurve`) and gives the matching fix. CI audits a Windows Server 2025 runner, applies the suggested fix, and checks that Schannel and PowerShell outbound become post-quantum.
 - `rdp://` targets and port 3389: RDP negotiation, then the TLS handshake.
@@ -26,6 +28,14 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 ### Changed
 
 - The System OpenSSL row is now tested, not inferred: pq-doctor asks the `openssl` binary to use X25519MLKEM768 (offline, no handshake), so LibreSSL, BoringSSL and patched builds get a definite answer instead of "unknown". A Homebrew OpenSSL, if installed, gets its own row. On macOS, the fix plan says to use Homebrew's OpenSSL and tools rather than the built-in LibreSSL.
+
+### Fixed
+
+- No more avoidable unknowns:
+  - LibreSSL before 4.x (macOS's system Python, Ruby and curl) counts as not PQ; it has no ML-KEM.
+  - A PostgreSQL server with SSL turned off is not PQ (plaintext), as Redis without TLS already was.
+  - A new **info** status for rows that are notes, not verdicts: SSH keys (no PQ keys exist yet) and running Docker containers (checked with `pq-doctor docker`). Info rows aren't in the fix plan and never fail `--strict`.
+- A versions row where nothing is PQ (some classical, some unknown) now says not PQ instead of partial.
 
 ## 0.5.0 - 2026-12-05
 

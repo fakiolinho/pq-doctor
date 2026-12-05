@@ -201,7 +201,7 @@ const PQ_GROUPS: &str = "X25519MLKEM768:X25519:prime256v1:secp384r1";
 
 /// The remedy for one finding, or `None` when it needs none.
 pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
-    if f.status == Status::Pq {
+    if matches!(f.status, Status::Pq | Status::Info) {
         return None;
     }
     let d = f.detail.as_str();
@@ -277,7 +277,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: Some("update-crypto-policies --show\nsudo pq-doctor".into()),
         },
 
-        "versions-node" | "versions-python" | "versions-ruby" | "versions-php" => {
+        "versions-node" | "versions-python" | "versions-ruby" | "versions-php" | "versions-java" => {
             let (what, steps) = match check {
                 "versions-node" => ("Node.js", vec![
                     code("Install a current LTS (22.20+ bundles OpenSSL 3.5) and make it the default:", "nvm install 22 && nvm alias default 22"),
@@ -294,6 +294,11 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         "brew install openssl\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl)\" rbenv install 3.4.7\nrbenv global 3.4.7",
                     ),
                     step("Rubies built against OpenSSL 1.1.1 (e.g. 2.7) are end-of-life twice over: remove them (`rbenv uninstall <version>`)."),
+                ]),
+                "versions-java" => ("Java", vec![
+                    code("Install JDK 27 or newer (ML-KEM on by default in TLS, JEP 527) and make it the default:", "sdk install java 27-tem   # or: brew install openjdk"),
+                    step("Before JDK 27, JSSE has no ML-KEM. Bouncy Castle's JSSE provider adds it if you can't move up yet."),
+                    step("Remove JDKs you no longer need; build tools (Gradle toolchains, Maven toolchains.xml) may still point at them."),
                 ]),
                 _ => ("PHP", vec![
                     code("Upgrade, and remove PHP versions you no longer use:", "brew upgrade php\nbrew uninstall php@<old>"),

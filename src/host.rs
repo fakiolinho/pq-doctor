@@ -109,7 +109,18 @@ pub fn outbound_finding(layer: &str, lib_text: Option<&str>, trace: Option<&str>
 pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
     let p = match r {
         Ok(p) => p,
-        Err(e) => return Finding::new(layer, Status::Unknown, format!("{e:#}")),
+        Err(e) => {
+            let msg = format!("{e:#}");
+            // The server answered and said no TLS: that's a verdict, not an unknown.
+            if msg.contains("SSL turned off") {
+                return Finding::new(
+                    layer,
+                    Status::NotPq,
+                    "SSL turned off: connections are plaintext (fine only if it never leaves the box)",
+                );
+            }
+            return Finding::new(layer, Status::Unknown, msg);
+        }
     };
     // Authentication: the certificate's key says more than the handshake
     // signature scheme, so prefer it.
@@ -842,7 +853,17 @@ mod tests {
         let f = outbound_finding("curl", Some("OpenSSL/3.0.13"), Some("error=timeout"));
         assert_eq!(f.status, Status::NotPq);
         let f = outbound_finding("curl", Some("LibreSSL/3.3.6"), None);
+        assert_eq!(f.status, Status::NotPq);
+        let f = outbound_finding("curl", Some("LibreSSL/4.1.0"), None);
         assert_eq!(f.status, Status::Unknown);
+        let pg = tls_finding(
+            "PostgreSQL (:5432)",
+            Err(anyhow::anyhow!(
+                "TLS handshake failed: PostgreSQL server has SSL turned off"
+            )),
+        );
+        assert_eq!(pg.status, Status::NotPq);
+        assert!(pg.detail.contains("SSL turned off"), "heal matches on this");
     }
 
     #[test]

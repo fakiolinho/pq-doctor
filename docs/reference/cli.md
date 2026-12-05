@@ -26,6 +26,7 @@ With no command, pq-doctor audits the host it runs on.
 | `--strict` | off | Exit 2 if any row is not PQ |
 | `--fix` | off | Print a fix plan after the table |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)) |
+| `-v`, `--verbose` | off | Expand summary rows: one line per installed runtime version and per running container |
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds |
