@@ -1,0 +1,160 @@
+# Coverage guide: is *this* post-quantum?
+
+**The short version:** almost every question here comes down to one thing. *Which TLS (or SSH, or VPN) library does this component use, which version, and does its configuration pin classical groups?* Application code, frameworks and HTTP versions rarely matter. The library underneath does.
+
+| If it uses... | It's PQ by default when... |
+|---|---|
+| OpenSSL | **3.5 or newer**, and nothing pins `groups`/`curves`. Ubuntu 26.04, Debian 13 and RHEL 10 ship it; Ubuntu 24.04 and Debian 12 don't. |
+| Go `crypto/tls` | Built with **Go 1.24+** |
+| Java JSSE | **JDK 27+** (JEP 527), and `jdk.tls.namedGroups` isn't overridden |
+| Rust rustls | Uses the **aws-lc-rs** provider. In 0.23.x, `prefer-post-quantum` is a default feature. The `ring` provider has no ML-KEM. |
+| BoringSSL / AWS-LC | Both implement `X25519MLKEM768`. Whether it's offered depends on the application (Chrome and Envoy builds do). |
+| Erlang/OTP `ssl` | **OTP 28.3+** supports the hybrid groups. Whether they're on by default depends on the application's `ssl` options (verify). |
+| GnuTLS, wolfSSL | Support exists in recent versions (GnuTLS 3.8.8–3.8.10+, depending on the build; wolfSSL built with `--enable-mlkem`), but not by default everywhere |
+| LibreSSL, macOS SecureTransport, mbedTLS | Treat as **not PQ** unless proven otherwise |
+| OpenSSH | **9.0+** offers sntrup761, **9.9+** offers ML-KEM, and 10.0 makes ML-KEM the default |
+| WireGuard (incl. Tailscale, Cilium/Calico encryption) | **Not PQ**, unless a pre-shared key is distributed over a PQ channel |
+
+So the method is the same everywhere: **find the library, check the version and config, then probe to confirm.** Status notes below are as of December 2026. "(verify)" marks things I couldn't confirm from a primary source.
+
+**Legend for the "pq-doctor" column:** **host** means the host audit checks it automatically, **probe** means `pq-doctor probe` can test it, **k8s** means `pq-doctor k8s` discovers it, and **—** means not checked yet.
+
+---
+
+## Languages and runtimes
+
+These matter mostly for **outbound** calls: your app talking to payment gateways, APIs, databases and queues. Inbound HTTPS is usually terminated by nginx, a CDN or a load balancer, so check that layer instead.
+
+| Runtime | What decides PQ | Notes | pq-doctor |
+|---|---|---|---|
+| **PHP / Laravel** | The OpenSSL that PHP's `curl` and `openssl` extensions link. Guzzle, the Laravel HTTP client and `file_get_contents('https://…')` all inherit it. | PHP has no group setting of its own. Upgrade the OS (or the PHP build) to OpenSSL 3.5. | host (live), probe |
+| **Ruby / Rails** | The OpenSSL `ruby/openssl` was compiled against. `Net::HTTP`, Faraday, HTTParty, ActionMailer SMTP and Puma's TLS all inherit it. | macOS system Ruby uses LibreSSL, which is not PQ. Rebuild Ruby (rbenv, ruby-build) after upgrading OpenSSL: gems with C extensions keep the old library until rebuilt. ruby/openssl has added ML-KEM/ML-DSA APIs ([ruby#22068](https://redmine.ruby-lang.org/issues/22068)). | host (live), probe |
+| **Python** | The `ssl` module's OpenSSL. Official 3.14.6+ builds bundle OpenSSL 3.5. On Linux it's the system libssl **and** the system crypto policy. | `requests`, `httpx` and `aiohttp` all use `ssl`. `grpcio` bundles its own BoringSSL. | host (live), probe |
+| **Node.js** | The bundled OpenSSL. Node 22.20+ LTS and 24.x bundle 3.5, so they're PQ by default. | Check `process.versions.openssl`. Electron apps use BoringSSL. | host (live), probe |
+| **Go** | Go 1.24+: `X25519MLKEM768` is the first default curve preference. | Binaries carry their own TLS stack, so the Go *version a binary was built with* is what matters. `GODEBUG=tlsmlkem=0` turns it off. | probe |
+| **Rust** | rustls + aws-lc-rs: PQ, and preferred by default in 0.23.x. rustls + ring: not PQ. `native-tls`: whatever the OS library is (OpenSSL on Linux; SecureTransport on macOS, which is not PQ; Schannel on Windows). | Check `cargo tree -e features -i rustls`: a crate that sets `default-features = false` on rustls can drop `prefer-post-quantum`. | probe |
+| **Java / Kotlin / Scala** | JDK 27+. Earlier JDKs (incl. 17, 21 and 25 LTS) aren't PQ in JSSE by default. Bouncy Castle JSSE can add it. | Netty with `netty-tcnative` uses BoringSSL/OpenSSL, not JSSE. | host (version) |
+| **C / C++** | Whichever library you link: see the table above. libcurl inherits its backend. | Static builds and vendored copies keep their own old OpenSSL. Check with `ldd` and `strings`. | probe |
+| **.NET** | Uses the OS library: OpenSSL on Linux, Schannel on Windows, Apple's stack on macOS. | On Linux, same rule as OpenSSL. Windows Schannel PQ status: verify. | probe |
+
+## Web protocols
+
+| Protocol | What decides PQ | pq-doctor |
+|---|---|---|
+| **HTTP/1.1, HTTP/2** | Neither: both ride on TLS. HTTP/2 over TLS (`h2`) is exactly as PQ as the TLS handshake. **`h2c`** (cleartext HTTP/2, common inside clusters and for gRPC) has no encryption at all. | probe, k8s |
+| **HTTP/3 / QUIC** | QUIC carries a TLS 1.3 handshake, so the same groups apply. Chrome and Cloudflare negotiate `X25519MLKEM768` over QUIC; quic-go inherits Go's defaults. | — (TCP only for now) |
+| **gRPC** | grpc-go: Go 1.24+ is PQ. grpc-java: JSSE or netty-tcnative. grpc C-core (Python, Ruby, C++): bundled BoringSSL (verify the default groups). Plaintext gRPC (`insecure`) is common internally. | probe, k8s (`grpcs`) |
+| **WebSockets** | `wss://` is TLS, so it's exactly as PQ as HTTPS on that endpoint. `ws://` is plaintext. | probe (as `https://`) |
+| **SMTP** | STARTTLS on 25/587, implicit TLS on 465, both using the MTA's library (Postfix and Exim use OpenSSL). Between MTAs, TLS is opportunistic and both sides must support PQ. | host, probe (`smtp://`) |
+
+## Databases and search
+
+| System | What decides PQ | Status / notes | pq-doctor |
+|---|---|---|---|
+| **PostgreSQL** | Server needs **18+** with `ssl_groups` including `X25519MLKEM768`, on OpenSSL 3.5+. Before 18, only one curve can be set (`ssl_ecdh_curve`). | **PG 17 on OpenSSL 3.5 is still classical**: verified in our e2e test. Some distros backport multi-group support (e.g. AlmaLinux PG16). PG 18's default `ssl_groups` may not include ML-KEM, so set it. Clients (libpq) need OpenSSL 3.5. | host, probe (`postgres://`), k8s |
+| **MySQL** | 26.7+ built on OpenSSL 3.5. `force_pqc` rejects non-PQ sessions. Applies to the client channel, admin interface and replication. | [MySQL docs](https://dev.mysql.com/doc/refman/en/post-quantum-crytpography-ssl.html) | host (detect) |
+| **MariaDB** | Negotiates ML-KEM automatically when linked against OpenSSL 3.5+. | [MariaDB docs](https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/post-quantum-cryptography-in-mariadb-tls) | host (detect) |
+| **Redis / Valkey** | TLS is opt-in (`tls-port`) and uses the OpenSSL it was built with. Most deployments are plaintext on 6379. | Managed Redis: probe the endpoint. | host, probe (`redis://`), k8s |
+| **MongoDB** | `mongod` uses the system OpenSSL on Linux. Drivers use their runtime's stack: the Go driver is PQ on Go 1.24+, Node and Python follow their OpenSSL, Java needs JDK 27. | Atlas: probe your cluster host. | probe (`mongodb://`), k8s |
+| **Elasticsearch / OpenSearch** | Java: the **bundled JDK** decides. JDK 27+ is needed for PQ by default. | Check `GET /` for the JDK version, or configure `ssl.supported_groups` (verify). | probe, k8s |
+| **Meilisearch** | Built-in TLS uses rustls, so it depends on its crypto provider (verify). It's usually run behind a reverse proxy, which then decides. | | probe, k8s |
+
+## Observability
+
+| System | What decides PQ | pq-doctor |
+|---|---|---|
+| **Grafana** | Go: PQ when built with Go 1.24+, both for the UI (if it terminates TLS) and for its data-source connections. | probe, k8s |
+| **Kibana** | Node.js: PQ on Node 22.20+/24. | probe, k8s |
+| **Logstash / Elasticsearch** | Bundled JDK (see above) | probe, k8s |
+| **Beats, Elastic Agent, Fluent Bit, Vector** | Beats and Agent are Go (Go 1.24+). Fluent Bit uses OpenSSL. Vector is Rust (check its TLS provider). | probe |
+| **OpenTelemetry** | The Collector is Go (Go 1.24+). SDK exporters use their language's stack (Java needs JDK 27; Python gRPC uses BoringSSL). OTLP on 4317/4318 is often plaintext inside clusters. | probe, k8s |
+| **Datadog, Observe, other SaaS** | Two legs: the **agent** (Datadog's Agent is Go) and the vendor's **intake endpoint**, which you can't change but can probe. | `pq-doctor probe <intake host>` |
+
+## Messaging and pub/sub
+
+| System | What decides PQ | pq-doctor |
+|---|---|---|
+| **Kafka** | Brokers use JSSE (JDK 27+) or OpenSSL via a provider. librdkafka clients (Python, Go-confluent, PHP) use OpenSSL. The franz-go and sarama clients use Go crypto/tls. | probe, k8s (9093) |
+| **RabbitMQ** | Erlang/OTP `ssl`: OTP 28.3+ supports the hybrid groups ([OTP 28.3](https://www.erlang.org/news/182)). Whether RabbitMQ enables them by default: verify, and set `versions`/`supported_groups` explicitly. | probe, k8s (5671) |
+| **NATS** | Go server and clients (Go 1.24+). TLS is negotiated after a plaintext `INFO` line. | — (mid-protocol upgrade not implemented) |
+| **MQTT** | Broker's library: Mosquitto uses OpenSSL, EMQX uses Erlang/OTP. | probe, k8s (8883) |
+| **Cloud pub/sub** (SNS/SQS, Google Pub/Sub, Azure Service Bus) | The provider's endpoint, and the SDK's TLS stack (e.g. the AWS SDKs follow the OS or runtime library). | `pq-doctor probe <endpoint>` |
+| **WebSockets / SSE** | See web protocols | probe |
+
+## Telephony: SIP, PBX, CCaaS
+
+Telephony has **two separate channels**, and both matter:
+
+| Channel | What decides PQ | Status / notes | pq-doctor |
+|---|---|---|---|
+| **SIP signalling over TLS** (SIPS, port 5061) | The PBX or proxy's TLS library: Asterisk, FreeSWITCH and Kamailio link OpenSSL; check its version and the `tls` cipher/group settings. | Every **hop** needs it: phone → PBX → SBC → trunk provider. Plain SIP on 5060 (UDP/TCP) has no encryption. | probe (`sips://`), k8s (5061) |
+| **Media with SDES-SRTP** | SRTP keys are sent **inside the SIP message (SDP)**. Media is only as PQ as the SIP-TLS hops that carried the keys. | So PQ SIP-TLS end to end is what protects the audio. | via SIP-TLS |
+| **Media with DTLS-SRTP** (WebRTC, softphones) | A DTLS handshake between endpoints. Hybrid ML-KEM needs DTLS 1.3 (the IETF groups are marked DTLS-OK). | Browser and SBC support for PQ DTLS is not established yet (verify): treat WebRTC media as classical. | — |
+| **ZRTP** | Classical Diffie-Hellman | Not PQ | — |
+| **STIR/SHAKEN** | ES256 signatures (authentication) | Classical, and out of scope for harvest-now-decrypt-later | — |
+| **CCaaS integrations** (Twilio, Vonage, Genesys, Five9, Amazon Connect, …) | Three legs: **your outbound API calls** (your runtime + their edge), **their webhooks into you** (your edge), and **media streams** (often `wss://` to your server, so your edge). | Probe their API hosts, and audit your own edge. | probe, host |
+
+## Consumer messaging platforms
+
+There are two unrelated questions:
+
+1. **Your integration's transport.** The WhatsApp Business / Cloud API, the Telegram Bot API, Viber's and Messenger's APIs are ordinary HTTPS. Their PQ status is the TLS on their edge, plus your outbound runtime: `pq-doctor probe graph.facebook.com api.telegram.org`, and the host audit for your side.
+2. **End-to-end encryption between users**, which you don't control:
+   - **Signal:** PQXDH since 2023, plus a post-quantum ratchet.
+   - **Apple iMessage:** PQ3 since 2024.
+   - **WhatsApp:** PQ work has been reported as in progress, but I found no primary confirmation (verify).
+   - **Telegram (MTProto), Viber, Messenger:** I found no announced PQ key exchange (verify).
+
+   For your compliance purposes, business messages through these platforms are typically **decrypted at the platform's API edge** anyway, so leg 1 is the one you own.
+
+## Kubernetes
+
+| Path | What decides PQ | pq-doctor |
+|---|---|---|
+| API server, kubelet, etcd, controller traffic | Go. Kubernetes 1.33+ is built with Go 1.24+, so it's PQ by default ([Kubernetes blog](https://kubernetes.io/blog/2025/07/18/pqc-in-k8s/)). OpenShift 4.20 documents hybrid ML-KEM for internal TLS. | k8s |
+| Pod to pod, plaintext | Nothing encrypts it unless a mesh or CNI does | k8s footer ("skipped") |
+| **Istio** | Gateways and egress: `meshConfig.tlsDefaults.ecdhCurves` can enable `X25519MLKEM768` (Istio 1.28; [Red Hat OSSM 3.3](https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install)). **Mesh-internal mTLS is not covered by that setting.** | — (sidecar traffic isn't visible to a probe) |
+| **Consul** | Supports `X25519MLKEM768` with Envoy BoringSSL builds ([HashiCorp](https://developer.hashicorp.com/consul/docs/secure/encryption/post-quantum)) | — |
+| **Linkerd** | Proxy uses rustls; the crypto provider decides (verify) | — |
+| **CNI encryption** | Cilium/Calico WireGuard is not PQ. IPsec depends on the IKE configuration. | — |
+| **Ingress** | ingress-nginx: its OpenSSL version and the `ssl-ecdh-curve` ConfigMap key. Traefik: Go. Envoy Gateway: BoringSSL. Cloud LBs: the TLS policy you choose. | k8s (Ingress hosts), probe |
+
+## Docker and Swarm
+
+| Path | What decides PQ | pq-doctor |
+|---|---|---|
+| Docker Engine API over TCP (2376) | Go (Go 1.24+ builds) | probe |
+| Registry pulls and pushes | The registry's edge, and the Docker or containerd client (Go) | probe the registry host |
+| Container to container on a bridge network | Plaintext: there's no encryption | — |
+| **Swarm control plane** (2377, mTLS) | Go: PQ with Go 1.24+ builds of dockerd | probe, k8s port list |
+| **Swarm overlay data** | **Plaintext by default.** With `--opt encrypted`, IPsec ESP is used with AES-GCM keys distributed by the managers over the control plane, so it's as PQ as 2377. | — |
+| Swarm gossip (7946) | Symmetric-key encryption (memberlist), which is not a key exchange | — |
+| Inside the image | Each image's own OpenSSL, PHP, Node, ... | Run the host audit inside the image (see [kubernetes.md](kubernetes.md#checking-your-images)) |
+
+## VPNs and tunnels
+
+| Tunnel | What decides PQ | pq-doctor |
+|---|---|---|
+| **Tailscale** | WireGuard data plane: not PQ (no PSK yet, per [Tailscale](https://tailscale.com/docs/concepts/post-quantum-cryptography)). Control plane: TLS. | host (🟡) |
+| **WireGuard** | Not PQ, unless you distribute a pre-shared key over a PQ channel (e.g. Rosenpass) | — |
+| **Cloudflare Tunnel** | PQ key agreement to Cloudflare by default; authentication is classical | host |
+| **OpenVPN** | OpenVPN 2.6+ on OpenSSL 3.5 can use hybrid groups (`tls-groups`); Access Server documents it | probe (TLS port) |
+| **IPsec / IKEv2** | RFC 9370 additional key exchanges plus ML-KEM: depends on the vendor (strongSwan 6+) | — |
+
+---
+
+## Sources
+
+- OpenSSL 3.5 release notes: <https://openssl-library.org/news/openssl-3.5-notes>
+- OpenSSH post-quantum: <https://www.openssh.com/pq.html>
+- JEP 527 (JDK 27): <https://openjdk.org/jeps/527>
+- Go `crypto/tls` defaults: <https://go.dev/src/crypto/tls/common.go>
+- rustls defaults: <https://docs.rs/crate/rustls/latest/source/src/manual/defaults.rs>
+- Cloudflare PQ support matrix: <https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-support/>
+- AWS SDK PQ-TLS details (Node, Python, PHP): <https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html>
+- RFC 10024, hybrid ML-KEM for TLS 1.3: <https://www.rfc-editor.org/rfc/rfc10024>
+- RFC 10042, PQ SSH: <https://www.rfc-editor.org/rfc/rfc10042.html>
+- Kubernetes and PQC: <https://kubernetes.io/blog/2025/07/18/pqc-in-k8s/>
+- Erlang/OTP 28.3: <https://www.erlang.org/news/182>
+
+Found something wrong or out of date? This page changes as the ecosystem moves. Please [open an issue](https://github.com/fakiolinho/pq-doctor/issues) with a link.

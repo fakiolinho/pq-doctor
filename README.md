@@ -1,77 +1,137 @@
-# pq-doctor
+<h1 align="center">pq-doctor</h1>
 
-Is this server post-quantum, layer by layer?
+<p align="center">
+  <strong>Is your stack post-quantum? Every layer, measured, in one table.</strong>
+</p>
 
-`pq-doctor` is a single binary you run **on the host**. It checks what the box offers and what it negotiates for each layer, and prints one table:
+<p align="center">
+  <a href="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+</p>
 
 ```
-┌──────────────────────────┬─────────────────┐
-│ Layer                    │ Status          │
-├──────────────────────────┼─────────────────┤
-│ System OpenSSL           │ ✅ Post-quantum │
-│ HTTPS on this box (:443) │ ✅ Post-quantum │
-│ nginx config             │ ❌ Not PQ       │
-│ SSH server (:22)         │ ✅ Post-quantum │
-│ SSH client (outbound)    │ ✅ Post-quantum │
-│ curl outbound            │ ✅ Post-quantum │
-│ PHP outbound (curl ext)  │ ✅ Post-quantum │
-│ PostgreSQL (:5432)       │ ❌ Not PQ       │
-└──────────────────────────┴─────────────────┘
+$ sudo pq-doctor
+┌──────────────────────────┬─────────────────┬──────────────────────────────────────────────────────────────┐
+│ Layer                    │ Status          │ Detail                                                       │
+├──────────────────────────┼─────────────────┼──────────────────────────────────────────────────────────────┤
+│ System OpenSSL           │ ✅ Post-quantum │ OpenSSL 3.5.10 offers X25519MLKEM768 by default              │
+│ HTTPS on this box (:443) │ ✅ Post-quantum │ TLS 1.3, negotiates X25519MLKEM768; auth RSA_PSS (classical) │
+│ nginx config             │ ❌ Not PQ       │ ssl_ecdh_curve pins classical groups (prime256v1)            │
+│ SSH server (:22)         │ ✅ Post-quantum │ OpenSSH_10.0p2: offers mlkem768x25519-sha256                 │
+│ curl outbound            │ ✅ Post-quantum │ negotiated X25519MLKEM768 (OpenSSL 3.5.10)                   │
+│ PHP outbound (curl ext)  │ ✅ Post-quantum │ negotiated X25519MLKEM768 (OpenSSL 3.5.10)                   │
+│ PostgreSQL (:5432)       │ ❌ Not PQ       │ only classical (secp256r1): server refused every PQ group    │
+└──────────────────────────┴─────────────────┴──────────────────────────────────────────────────────────────┘
 ```
 
-That is a real run on Debian 13 (OpenSSL 3.5, OpenSSH 10): see [`e2e/Dockerfile.debian`](e2e/Dockerfile.debian). PostgreSQL 17 stays classical even on OpenSSL 3.5, because PQ groups only work through `ssl_groups` in PostgreSQL 18+. The nginx row is red because one server block pins `ssl_ecdh_curve prime256v1`.
+*A real run on Debian 13. The two red rows are typical: PostgreSQL 17 can't use PQ groups even on OpenSSL 3.5, and one nginx server block pinned an old curve years ago.*
 
-"Post-quantum" here means **key exchange**: hybrid ML-KEM such as `X25519MLKEM768` or `mlkem768x25519-sha256`. That protects against harvest-now-decrypt-later. Certificates and SSH host keys are still classical almost everywhere, and every row says which signature scheme it saw.
+---
 
-## What it checks
+## Why
 
-| Layer | How |
-|---|---|
-| HTTPS on this box | Two TLS handshakes to `127.0.0.1:443`: one offering only PQ groups, one offering the usual mix with PQ first. |
-| nginx | `nginx -V` (linked OpenSSL) and `nginx -T` (`ssl_ecdh_curve` pins). Reading the config needs root. |
-| SSH server | Reads the server's KEXINIT, which is sent in the clear before authentication, and lists the PQ key exchanges offered. |
-| SSH client | `ssh -V`. OpenSSH 9.0+ offers sntrup761, 9.9+ offers ML-KEM. |
-| curl, PHP, Node.js, Python | Each runtime fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which echoes the group it negotiated (`kex=`). With `--offline`, the result is inferred from the TLS library version instead. |
-| Java | `java -version`. JDK 27+ enables X25519MLKEM768 by default (JEP 527). |
-| cloudflared, Tailscale | Version, plus what each protects. Tailscale's WireGuard data plane is not PQ yet, per Tailscale's docs. |
-| PostgreSQL, Redis, SMTP | TLS handshakes via the PostgreSQL SSLRequest, directly on the Redis TLS port, and via SMTP STARTTLS on 25/587. |
-| MySQL/MariaDB | Detected only for now. |
+"Harvest now, decrypt later" means traffic recorded today can be read once a large quantum computer exists. The fix is hybrid ML-KEM key exchange (`X25519MLKEM768` in TLS, `mlkem768x25519-sha256` in SSH). Browsers, OpenSSL 3.5, OpenSSH 10, Go and Cloudflare now turn it on by default.
 
-Certificates are not validated, because the tool has to work against `127.0.0.1` and self-signed origins. Handshake signatures still are.
+Not every layer gets it, though: an old distro, a pinned config line, a database that can't use it yet, a runtime with its own TLS library, or a tunnel. Regulators now have dates: NIST deprecates RSA/ECC after 2030 and disallows it after 2035, the EU wants high-risk systems migrated by 2030, and the UK NCSC wants an inventory by 2028.
 
-## Usage
+pq-doctor answers the practical question **layer by layer, from the inside**. It doesn't just scan what a server *offers* from outside: it tests what each component actually *negotiates*.
 
-```sh
-# Audit this host (run as root to read nginx config)
-pq-doctor
-pq-doctor --offline          # no outbound requests; infer from versions
-pq-doctor --json             # machine-readable
-pq-doctor --strict           # exit 2 if any layer is not PQ (for CI / cron)
+## What makes it different
 
-# Probe other endpoints
-pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://mx.example.com:587
+- **Inside-out.** It runs on the host and sees what an outside scanner can't: outbound calls from PHP, Ruby, Python and Node, the SSH client, the tunnel, the database on `localhost`, and pinned groups in nginx config.
+- **Negotiated, not assumed.** Every TLS row is a real handshake. Outbound rows make a real request and read back the group the server saw. Version-based guesses are clearly labelled "inferred".
+- **Delivered, not just offered.** `pq-doctor logs` counts the key exchange your *real visitors* used, from nginx's `$ssl_curve`. A client without PQ support silently falls back to classical, and only your logs show it.
+- **Kubernetes-native.** `pq-doctor k8s` discovers every Service and Ingress in a cluster and probes them, with read-only RBAC and a ready-made CronJob.
+- **Honest about authentication.** "Post-quantum" here means key exchange. Every row also shows the signature scheme, because certificates and SSH host keys are still classical almost everywhere.
 
-# What real visitors negotiated: add $ssl_curve to an nginx log_format, then
+## Install
+
+```bash
+cargo install --git https://github.com/fakiolinho/pq-doctor
+```
+
+Building needs Rust 1.85+ and a C compiler (for `aws-lc-rs`). There's also a container image for probing and Kubernetes; see [docs/kubernetes.md](docs/kubernetes.md).
+
+## Quick start
+
+```bash
+# 1. Audit this server (root lets it read nginx config)
+sudo pq-doctor
+
+# 2. Probe anything you can reach
+pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://mx.example.com:587 sips://pbx.example.com
+
+# 3. Measure what real visitors negotiated
 pq-doctor logs /var/log/nginx/pq.log
+
+# 4. Audit a whole Kubernetes cluster
+kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/pq-doctor.yaml
 ```
 
-A server that *offers* PQ isn't proof that visitors *use* it, because a client without PQ support silently falls back. The `logs` mode counts what real connections negotiated:
+## Commands
 
-```nginx
-log_format pq '$remote_addr [$time_local] "$request" $status $ssl_protocol $ssl_curve';
-access_log /var/log/nginx/pq.log pq;
+| Command | What it does |
+|---|---|
+| `pq-doctor` | Audits this host: inbound HTTPS, nginx, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
+| `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
+| `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
+| `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
+
+| Flag | Effect |
+|---|---|
+| `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`). |
+| `--strict` | Exit status 2 if any row is ❌ Not PQ: drop it into CI, cron or a deploy gate. |
+| `--brief` | Layer and status only. |
+| `--offline` | No outbound requests: outbound rows are inferred from library versions. |
+| `--timeout <s>` | Per-connection timeout (default 5). |
+
+`pq-doctor <command> --help` lists the rest, e.g. `--namespace`, `--all-ports` and `--sni`.
+
+## Reading the results
+
+| Status | Meaning |
+|---|---|
+| ✅ **Post-quantum** | A hybrid ML-KEM group was negotiated, or is offered by default by this version (rows say "inferred" when that's a guess). |
+| 🟡 **Partial** | Some of the path is PQ. For example, the server accepts ML-KEM but picks a classical group, or Tailscale's control plane is PQ while its WireGuard data plane isn't. |
+| ❌ **Not PQ** | Classical only, or no TLS at all. Each row says why and usually what to change. |
+| ❔ **Unknown** | The component is there, but pq-doctor couldn't tell. The detail column says why. |
+
+[docs/how-it-works.md](docs/how-it-works.md) explains exactly how each row is decided.
+
+## What to fix first
+
+1. **Anything that carries secrets across a network you don't control:** outbound API calls, database connections between hosts, SMTP relays, VPNs.
+2. **Long-lived data:** health, financial or legal records, anything that must stay secret for 10+ years.
+3. **Inbound HTTPS.** Usually already done by your CDN or a recent distro; just check nothing pins old curves.
+
+Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), PostgreSQL 18 with `ssl_groups`, JDK 27, or OpenSSH 10. Then remove old `ssl_ecdh_curve`, `KexAlgorithms` or `namedGroups` overrides.
+
+## Your stack
+
+[**docs/coverage.md**](docs/coverage.md) goes through the stack piece by piece: PHP, Ruby and Rails, Python, Node, Go, Rust, Java, C/C++; HTTP/2, HTTP/3, gRPC, WebSockets; PostgreSQL, MySQL, Redis, MongoDB, Elasticsearch, Meilisearch; Grafana, ELK, OpenTelemetry, Datadog; Kafka, RabbitMQ, NATS, MQTT; SIP, SRTP, WebRTC, PBX, CCaaS; WhatsApp, Telegram, Viber, Messenger; Kubernetes, service meshes, Docker and Swarm. For each one it covers what decides whether it's PQ, the status as of late 2026, and how to check it.
+
+## In CI
+
+```yaml
+- name: Post-quantum gate
+  run: |
+    cargo install --git https://github.com/fakiolinho/pq-doctor
+    pq-doctor probe --strict https://staging.example.com postgres://staging-db.internal
 ```
 
-## Network use
+## Safety
 
-Every probe pq-doctor runs is a handshake: it never authenticates, sends a request body, or changes configuration. The host audit contacts `pq.cloudflareresearch.com` once per runtime to see what it negotiates; `--offline` turns that off.
+- **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data, or changes anything.
+- **One outside contact.** Outbound rows fetch `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the negotiated group. `--offline` turns that off.
+- **Certificates are not validated by the probes**, by design: they have to work on `127.0.0.1`, self-signed origins and internal CAs. The Kubernetes API connection *is* fully verified, because it carries a token.
 
-## Build
+## Docs
 
-```sh
-cargo build --release      # needs a C compiler for aws-lc-rs
-```
+- [How it works](docs/how-it-works.md): the exact test behind every row
+- [Coverage guide](docs/coverage.md): languages, protocols, databases, observability, telephony, messaging, containers
+- [Kubernetes](docs/kubernetes.md): in-cluster audits, RBAC, CronJob, limits
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
-MIT
+[MIT](LICENSE)

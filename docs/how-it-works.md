@@ -1,0 +1,82 @@
+# How pq-doctor decides
+
+Every row in the table is one of four kinds of evidence. The detail column always tells you which kind.
+
+| Evidence | Strength | Used for |
+|---|---|---|
+| **Negotiated**: a handshake pq-doctor made, or a request a runtime made and the server reported back | Strongest: it happened | Inbound TLS, SSH server, databases, SMTP, outbound runtimes, `probe`, `k8s` |
+| **Observed**: groups recorded in your access logs | Strongest for *real* clients | `logs` |
+| **Configured**: a config dump (`nginx -T`) | Good for catching pins and overrides | nginx |
+| **Inferred**: a library or tool version (marked "inferred") | Weakest: says what the defaults would do | System OpenSSL, SSH client, Java, cloudflared, and outbound rows with `--offline` |
+
+## What "post-quantum" means here
+
+pq-doctor checks **key exchange**: whether a session key was agreed with a hybrid post-quantum mechanism.
+
+- **TLS 1.3:** `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` (RFC 10024), pure `MLKEM768`/`MLKEM1024`, or the pre-standard `X25519Kyber768Draft00`.
+- **SSH:** `mlkem768x25519-sha256` (RFC 10042), `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512`.
+
+That is what protects recorded traffic from future decryption. **Authentication** (certificates, the server's handshake signature, SSH host keys) is a separate migration. It is still classical almost everywhere: browsers have no post-quantum certificates yet, and Chrome plans Merkle Tree Certificates for 2027. Every TLS row shows the handshake signature scheme so you can see it, and the status only turns on key exchange.
+
+## TLS probes
+
+For each TLS endpoint pq-doctor makes **two handshakes** with its own TLS client (rustls with aws-lc-rs, independent of the host's OpenSSL):
+
+1. **PQ only.** It offers only `X25519MLKEM768` and `SecP256r1MLKEM768`, over TLS 1.3. If the server completes the handshake, it supports PQ. If it answers `handshake_failure`, it has no PQ group in common.
+2. **Mixed, PQ first.** It offers `X25519MLKEM768, X25519, P-256, P-384`, like a modern browser, and records which group the server picks, the TLS version, and the signature scheme.
+
+| Result | Status |
+|---|---|
+| 1 succeeds, and 2 picks a PQ group | ✅ Post-quantum |
+| 1 succeeds, but 2 picks a classical group | 🟡 Partial: the server supports PQ but prefers classical |
+| 1 fails, 2 succeeds | ❌ Not PQ |
+| Neither connects | ❔ Unknown (the connection error is shown) |
+
+Certificates and handshake signatures are **not validated**. The probe asks which key exchange is used, not who the server is, and it has to work against `127.0.0.1`, self-signed origins, internal CAs and old X.509 v1 certificates. No credentials or application data are ever sent.
+
+Protocol-specific openings, before the TLS handshake:
+
+- **PostgreSQL:** sends an `SSLRequest`. If the server answers `N`, TLS is turned off.
+- **SMTP:** `EHLO`, then `STARTTLS` (ports 25 and 587).
+- **Redis, MongoDB, Elasticsearch, Kibana, Meilisearch, OTLP, Grafana, Kafka:** a plain TLS attempt. If the handshake fails, the row reports the port as probably plaintext.
+- **MySQL/MariaDB:** TLS starts in the middle of the MySQL protocol and isn't probed yet. The row is ❔ with a hint.
+
+## SSH probe
+
+SSH servers send their list of key-exchange algorithms (`SSH_MSG_KEXINIT`) **in the clear**, before any authentication. pq-doctor sends a version banner, reads that packet, and closes the connection. If any PQ algorithm is offered, the row is ✅. The host-key algorithms are listed so you can see that they're classical.
+
+In SSH the *client's* preference decides what's used. A server that offers ML-KEM gets it from any OpenSSH 9.9+ client (sntrup761 from 9.0+). The **SSH client** row checks your client side from `ssh -V`.
+
+## Outbound runtimes
+
+Each runtime found on the host (curl, PHP's curl extension, Ruby, Node.js, Python) runs a tiny snippet that fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`. Cloudflare's response includes `kex=<group>`: the group that runtime actually negotiated, with whatever OpenSSL it links and whatever system crypto policy applies. That is the strongest evidence available. It catches, for example, a PHP built against a different OpenSSL than the system one, or a RHEL crypto policy that removes ML-KEM.
+
+With `--offline`, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. For LibreSSL, BoringSSL and the rest the row says ❔, because the version alone doesn't tell.
+
+**Java** is version-only: JDK 27+ enables `X25519MLKEM768` by default (JEP 527), unless `jdk.tls.namedGroups` overrides it.
+
+## nginx
+
+- `nginx -V` gives the OpenSSL nginx was built with, and the one it's *running* with if they differ. ≥ 3.5 means PQ by default.
+- `nginx -T` (needs root) dumps the full config. Any `ssl_ecdh_curve` that lists only classical groups makes the row ❌, even if another server block is fine, because a pinned server is not PQ for its clients.
+- The **HTTPS on this box** row is the live handshake to `127.0.0.1:443`, using SNI `localhost` (so it hits the default server).
+
+## Logs: offered vs delivered
+
+A server that supports PQ only helps clients that support it too. Old Android, Java 8 services, embedded devices and many API clients fall back to classical **silently**. `pq-doctor logs` reads access-log lines, finds the key-exchange group token on each line (named, like `X25519MLKEM768`, or hex, like `0x11ec`), and reports the PQ share and a per-group breakdown.
+
+Turn it on in nginx:
+
+```nginx
+log_format pq '$remote_addr [$time_local] "$request" $status $ssl_protocol $ssl_curve';
+access_log /var/log/nginx/pq.log pq;
+```
+
+Behind Cloudflare, your origin's clients are Cloudflare's edge (which prefers PQ), so the number shows the Cloudflare-to-origin leg. Cloudflare Radar shows the visitor-to-edge leg.
+
+## Known limits
+
+- **Key exchange only.** Signatures, certificate chains and code signing are reported, not graded.
+- **TCP only.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed.
+- **One vantage point.** A probe shows what *pq-doctor's* client gets. A path through a proxy, load balancer or mesh sidecar can differ. Run it from where the real clients are.
+- **MySQL/MariaDB and NATS** use mid-protocol TLS upgrades that aren't implemented yet.
