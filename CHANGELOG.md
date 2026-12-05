@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-05
+
 ### Added
 
 - `pq-doctor docker`: audits running containers from the host. For each one it copies a static pq-doctor in (for that container's architecture), runs the audit inside, reads the result and removes the copy, so images and Compose files are untouched.
