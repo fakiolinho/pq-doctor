@@ -8,6 +8,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 - Optional Docker Hub mirror: once configured, releases push the same signed image to Docker Hub and sync its description.
 
+### Changed
+
+- The release image now contains the exact static binaries the release built and smoke-tested (`Dockerfile.release`), instead of compiling again under emulation. The image job drops from tens of minutes to about one. `Dockerfile` still builds from source for local use.
+
 ### Docs
 
 - Safety and security pages describe `docker` mode's temporary copy. RELEASING lists every channel (packages, Homebrew, SBOM, cosign). Troubleshooting covers Homebrew's Command Line Tools error, unsigned rpm and `docker` mode errors. New `llms.txt` for coding agents.

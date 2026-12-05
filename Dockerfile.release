@@ -1,0 +1,10 @@
+# Release image: the exact static binaries the release workflow built and
+# smoke-tested, copied onto distroless. No compiling here, so no emulation.
+# The release workflow puts them at dist/linux-amd64/ and dist/linux-arm64/.
+# (Dockerfile builds from source, for local use and CI.)
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG TARGETARCH
+COPY dist/linux-${TARGETARCH}/pq-doctor /usr/local/bin/pq-doctor
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/pq-doctor"]
+CMD ["k8s"]

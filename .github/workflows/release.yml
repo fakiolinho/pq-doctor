@@ -184,7 +184,7 @@ jobs:
 
   image:
     name: Container image
-    needs: [version, checks]
+    needs: [version, checks, binaries]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -194,7 +194,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: sigstore/cosign-installer@v3
-      - uses: docker/setup-qemu-action@v4
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-*-linux-musl
+          path: bins
+          merge-multiple: true
+      - name: Lay out the release binaries for the image
+        run: |
+          for pair in x86_64:amd64 aarch64:arm64; do
+            arch=${pair%%:*}; docker_arch=${pair##*:}
+            mkdir -p "dist/linux-$docker_arch"
+            tar -xzf "bins/pq-doctor-$arch-unknown-linux-musl.tar.gz" -C "dist/linux-$docker_arch" pq-doctor
+          done
+          file dist/linux-*/pq-doctor
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -239,6 +251,7 @@ jobs:
         id: push
         with:
           context: .
+          file: Dockerfile.release
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
