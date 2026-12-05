@@ -184,6 +184,7 @@ impl Style {
                 Status::Partial => "~",
                 Status::NotPq => "x",
                 Status::Unknown => "?",
+                Status::Info => "i",
             }
             .to_string()
         }
@@ -201,6 +202,7 @@ fn status_color(s: Status) -> &'static str {
         Status::Partial => "33",
         Status::NotPq => "1;31",
         Status::Unknown => "35",
+        Status::Info => "36",
     }
 }
 
@@ -405,6 +407,7 @@ fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
                     Status::Partial => Color::Yellow,
                     Status::NotPq => Color::Red,
                     Status::Unknown => Color::Magenta,
+                    Status::Info => Color::Cyan,
                 };
                 let c = Cell::new(s.word()).fg(color);
                 if f.sub {
@@ -431,13 +434,19 @@ fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
 
 /// "5 post-quantum · 2 not PQ", counting only statuses that occur.
 pub fn summary(findings: &[Finding], st: &Style) -> String {
-    let parts: Vec<String> = [Status::Pq, Status::Partial, Status::NotPq, Status::Unknown]
-        .into_iter()
-        .filter_map(|s| {
-            let c = findings.iter().filter(|f| f.status == s).count();
-            (c > 0).then(|| format!("{c} {}", st.status(s)))
-        })
-        .collect();
+    let parts: Vec<String> = [
+        Status::Pq,
+        Status::Partial,
+        Status::NotPq,
+        Status::Unknown,
+        Status::Info,
+    ]
+    .into_iter()
+    .filter_map(|s| {
+        let c = findings.iter().filter(|f| f.status == s).count();
+        (c > 0).then(|| format!("{c} {}", st.status(s)))
+    })
+    .collect();
     if parts.is_empty() {
         st.dim("nothing found to check")
     } else {

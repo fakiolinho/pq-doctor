@@ -34,7 +34,7 @@ Every command except `logs` prints the same shape with `--json`:
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
 | `scope` | string | `host`, `probe`, `docker`, `k8s`, `logs` or `heal` |
 | `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
-| `findings[].status` | string | `pq`, `partial`, `not_pq` or `unknown` |
+| `findings[].status` | string | `pq`, `partial`, `not_pq`, `unknown` or `info` (a note, not a verdict) |
 | `findings[].detail` | string | What was seen |
 | `findings[].check` | string | Which check made the row: `system-openssl`, `https-local`, `nginx`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `redis`, `smtp`, `tls`, `ssh`, `ingress`, `maybe-tls:<service>`, `docker`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `crypto-policy`, `homebrew-openssl`, `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`, `inside-outside`, `schannel`, `rdp`. The [findings glossary](findings.md) explains each one. |
 | `findings[].fix` | object, optional | Present when the row needs fixing |

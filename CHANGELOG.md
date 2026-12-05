@@ -31,6 +31,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- No more avoidable unknowns:
+  - LibreSSL before 4.x (macOS's system Python, Ruby and curl) counts as not PQ; it has no ML-KEM.
+  - A PostgreSQL server with SSL turned off is not PQ (plaintext), as Redis without TLS already was.
+  - A new **info** status for rows that are notes, not verdicts: SSH keys (no PQ keys exist yet) and running Docker containers (checked with `pq-doctor docker`). Info rows aren't in the fix plan and never fail `--strict`.
 - A versions row where nothing is PQ (some classical, some unknown) now says not PQ instead of partial.
 
 ## 0.5.0 - 2026-12-05

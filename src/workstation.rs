@@ -374,7 +374,7 @@ pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
         let why = if f.name == "Java" {
             ""
         } else {
-            " (LibreSSL/BoringSSL)"
+            " (BoringSSL or LibreSSL 4+: varies by build)"
         };
         detail.push_str(&format!("; {unknown} unknown{why}"));
     }
@@ -771,8 +771,8 @@ fn ssh_keys() -> Option<Finding> {
         } else {
             Finding::new(
                 "SSH keys (~/.ssh)",
-                Status::Partial,
-                format!("{list}: authentication is classical (OpenSSH has no PQ keys yet); nothing to switch on, see the plan"),
+                Status::Info,
+                format!("{list}: used for authentication, not key exchange; OpenSSH has no PQ keys yet, so there's nothing to switch on"),
             )
         }
         .with_check("ssh-keys"),
@@ -796,7 +796,7 @@ fn docker_hint() -> Option<Finding> {
     Some(
         Finding::new(
             "Docker containers",
-            Status::Unknown,
+            Status::Info,
             format!(
                 "{n} running, each with its own TLS library: audit them with `pq-doctor docker` (or one: `pq-doctor docker <name>`)"
             ),
@@ -855,7 +855,7 @@ mod tests {
         let n = parse_installed("OpenSSL 3.5.4 v22.22.0").unwrap();
         assert_eq!((n.runtime_version.as_str(), n.pq), ("22.22.0", Some(true)));
         let p = parse_installed("LibreSSL 2.8.3 3.9.6").unwrap();
-        assert_eq!(p.pq, None);
+        assert_eq!(p.pq, Some(false));
         let old = parse_installed("OpenSSL 1.1.1w v12.22.11").unwrap();
         assert_eq!(old.pq, Some(false));
     }

@@ -136,6 +136,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | **partial** (`~`) | Some of the path is PQ. For example, the server accepts ML-KEM but picks a classical group, or Tailscale's control plane is PQ while its WireGuard data plane isn't. |
 | **not PQ** (`x`) | Classical only, or no TLS at all. Each row says why and usually what to change. |
 | **unknown** (`?`) | The component is there, but pq-doctor couldn't tell. The detail column says why. |
+| **info** (`i`) | A note, not a verdict: SSH keys (no PQ keys exist yet) or running containers (checked with `pq-doctor docker`). Never fails `--strict`. |
 
 [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/) explains exactly how each row is decided.
 

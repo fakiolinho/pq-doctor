@@ -51,7 +51,7 @@ In SSH the *client's* preference decides what's used. A server that offers ML-KE
 
 Each runtime found on the host (curl, PHP's curl extension, Ruby, Node.js, Python) runs a tiny snippet that fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`. Cloudflare's response includes `kex=<group>`: the group that runtime actually negotiated, with whatever OpenSSL it links and whatever system crypto policy applies. That is the strongest evidence available. It catches, for example, a PHP built against a different OpenSSL than the system one, or a RHEL crypto policy that removes ML-KEM.
 
-With `--offline`, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. For LibreSSL, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
+With `--offline`, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. LibreSSL before 4.x has no ML-KEM, so it's not PQ. For LibreSSL 4.x, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
 
 **The system OpenSSL** is tested rather than read from its version: pq-doctor runs `openssl s_client -groups X25519MLKEM768` against a closed local port. A library that doesn't know the group refuses before connecting; one that knows it gets as far as the connection error. Nothing leaves the machine.
 

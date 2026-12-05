@@ -15,6 +15,9 @@ pub enum Status {
     NotPq,
     /// Present, but pq-doctor could not tell.
     Unknown,
+    /// Not a verdict: a note about something PQ doesn't apply to yet (SSH
+    /// keys) or that another command checks (`pq-doctor docker`).
+    Info,
 }
 
 impl Status {
@@ -25,6 +28,7 @@ impl Status {
             Status::Partial => "partial",
             Status::NotPq => "not PQ",
             Status::Unknown => "unknown",
+            Status::Info => "info",
         }
     }
 }

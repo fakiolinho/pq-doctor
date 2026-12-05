@@ -143,6 +143,7 @@ fn status_word(s: Status) -> &'static str {
         Status::Partial => "partial",
         Status::NotPq => "not_pq",
         Status::Unknown => "unknown",
+        Status::Info => "info",
     }
 }
 

@@ -201,7 +201,7 @@ const PQ_GROUPS: &str = "X25519MLKEM768:X25519:prime256v1:secp384r1";
 
 /// The remedy for one finding, or `None` when it needs none.
 pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
-    if f.status == Status::Pq {
+    if matches!(f.status, Status::Pq | Status::Info) {
         return None;
     }
     let d = f.detail.as_str();

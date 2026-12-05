@@ -10,6 +10,7 @@ Every row pq-doctor prints has a **check**. It's the `check` field in [`--json`]
 | **partial** | PQ is possible or happening on part of it: an ML-KEM group is enabled but not first, some versions are PQ and others aren't, or the data path is classical while the control path is PQ. |
 | **not PQ** | Classical key exchange only. Traffic recorded today can be decrypted once a large quantum computer exists. |
 | **unknown** | pq-doctor couldn't get a verdict: it couldn't connect, couldn't read a config, or the library doesn't say. The detail says why. |
+| **info** | A note, not a verdict: something PQ doesn't apply to yet (SSH keys), or something another command checks (`pq-doctor docker`). It isn't in the fix plan and never fails `--strict`. |
 | `negotiated X25519MLKEM768` | A real handshake used that group. This is the strongest evidence pq-doctor has. |
 | `negotiated X25519, classical` | A real handshake used a classical group, either because one side has no ML-KEM or because a setting pins classical groups. |
 | `(tested)` | pq-doctor asked the library to use ML-KEM and checked whether it worked, instead of going by the version number. |
@@ -81,7 +82,7 @@ What this host's `ssh` offers when it connects out, read from `ssh -Q kex` and `
 
 ### PostgreSQL {#postgres}
 
-A real handshake using PostgreSQL's `SSLRequest`, on `localhost:5432` or a `postgres://` target. PostgreSQL uses the system OpenSSL, but before version 18 `ssl_ecdh_curve` takes a single classical curve, so it can't use PQ groups even on OpenSSL 3.5 (some distros backport multi-group support). **Fix**: PostgreSQL 18+ on OpenSSL 3.5+, with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (the default doesn't include it), then reload. Clients (libpq, psycopg, PHP's pdo_pgsql, node-postgres) need OpenSSL 3.5+ too.
+A real handshake using PostgreSQL's `SSLRequest`, on `localhost:5432` or a `postgres://` target. A server with `ssl = off` is **not PQ**: its connections are plaintext. PostgreSQL uses the system OpenSSL, but before version 18 `ssl_ecdh_curve` takes a single classical curve, so it can't use PQ groups even on OpenSSL 3.5 (some distros backport multi-group support). **Fix**: PostgreSQL 18+ on OpenSSL 3.5+, with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (the default doesn't include it), then reload. Clients (libpq, psycopg, PHP's pdo_pgsql, node-postgres) need OpenSSL 3.5+ too.
 
 ### MySQL / MariaDB {#mysql}
 
@@ -158,11 +159,11 @@ Apps that use `URLSession` or `Network.framework` offer `X25519MLKEM768` from ma
 
 ### SSH keys {#ssh-keys}
 
-The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on. The row turns **not PQ** only for keys that are weak even today: DSA, or RSA under 2048 bits. **Fix**: replace those with Ed25519.
+The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on: the row is **info**. It turns **not PQ** only for keys that are weak even today: DSA, or RSA under 2048 bits. **Fix**: replace those with Ed25519.
 
 ### Docker containers {#docker-hint}
 
-A reminder that containers bring their own OpenSSL, so the host's verdict doesn't cover them. `-v` lists each running container and its image. **Fix**: `pq-doctor docker`, which audits each container from the inside.
+An **info** row: containers bring their own OpenSSL, so the host's verdict doesn't cover them. `-v` lists each running container and its image. **Fix**: `pq-doctor docker`, which audits each container from the inside.
 
 ## Docker, Kubernetes and outside view
 
