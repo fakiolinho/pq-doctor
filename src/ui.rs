@@ -1,9 +1,10 @@
 //! Terminal output: aligned rows, a colored dot and a plain status word per
 //! layer, details wrapped to the terminal width, and a summary line.
 //!
-//! No emoji and no box borders: their width differs between fonts and
-//! terminals, which breaks alignment. Color is used only on a terminal, and
-//! never when NO_COLOR is set or with `--color never`.
+//! No emoji: their width differs between fonts and terminals, which breaks
+//! alignment. Color, and the gradient wordmark, appear only on a terminal,
+//! never when NO_COLOR is set or with `--color never`. `--style boxed` draws
+//! a bordered table with comfy-table instead of plain rows.
 
 use std::io::IsTerminal;
 
@@ -16,14 +17,25 @@ pub enum ColorChoice {
     Never,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Layout {
+    /// Aligned rows, no borders (the default).
+    Plain,
+    /// A table with rounded borders.
+    Boxed,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Style {
     pub color: bool,
+    /// 24-bit color; otherwise the 256-color palette is used.
+    pub truecolor: bool,
     pub width: usize,
+    pub layout: Layout,
 }
 
 impl Style {
-    pub fn detect(choice: ColorChoice) -> Style {
+    pub fn detect(choice: ColorChoice, layout: Layout) -> Style {
         let tty = std::io::stdout().is_terminal();
         let color = match choice {
             ColorChoice::Always => true,
@@ -38,14 +50,28 @@ impl Style {
             .or_else(|| std::env::var("COLUMNS").ok().and_then(|c| c.parse().ok()))
             .unwrap_or(100)
             .clamp(60, 160);
-        Style { color, width }
+        let truecolor = std::env::var("COLORTERM").is_ok_and(|v| v == "truecolor" || v == "24bit")
+            || std::env::var("TERM_PROGRAM").is_ok_and(|v| {
+                matches!(
+                    v.as_str(),
+                    "iTerm.app" | "WezTerm" | "vscode" | "ghostty" | "WarpTerminal"
+                )
+            });
+        Style {
+            color,
+            truecolor,
+            width,
+            layout,
+        }
     }
 
     #[cfg(test)]
     pub fn plain(width: usize) -> Style {
         Style {
             color: false,
+            truecolor: false,
             width,
+            layout: Layout::Plain,
         }
     }
 
@@ -67,17 +93,81 @@ impl Style {
         self.paint(s, "36")
     }
 
-    /// The status word, colored.
+    /// The status word, colored. "post-quantum" puts the weight on
+    /// "quantum".
     pub fn status(&self, s: Status) -> String {
-        self.paint(s.word(), status_color(s))
+        if self.color && s == Status::Pq {
+            format!(
+                "{}{}",
+                self.paint("post-", "32"),
+                self.paint("quantum", "1;32")
+            )
+        } else {
+            self.paint(s.word(), status_color(s))
+        }
     }
 
     /// The status word padded to the widest word, so columns line up even
     /// with color codes around it.
     fn status_padded(&self, s: Status) -> String {
-        let word = s.word();
-        let pad = " ".repeat(STATUS_WIDTH - word.chars().count());
-        format!("{}{pad}", self.paint(word, status_color(s)))
+        let pad = " ".repeat(STATUS_WIDTH - s.word().chars().count());
+        format!("{}{pad}", self.status(s))
+    }
+
+    /// Text in the purple-to-teal brand gradient at `t` (0 to 1).
+    fn gradient(&self, text: &str, t: f32) -> String {
+        if !self.color {
+            return text.to_string();
+        }
+        let (a, b) = (
+            (149.0f32, 117.0f32, 205.0f32),
+            (38.0f32, 198.0f32, 218.0f32),
+        );
+        let mix = |x: f32, y: f32| (x + (y - x) * t.clamp(0.0, 1.0)).round() as u8;
+        let (r, g, bl) = (mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2));
+        let code = if self.truecolor {
+            format!("1;38;2;{r};{g};{bl}")
+        } else {
+            let c = |v: u8| (u16::from(v) * 5 + 127) / 255;
+            format!("1;38;5;{}", 16 + 36 * c(r) + 6 * c(g) + c(bl))
+        };
+        format!("\x1b[{code}m{text}\x1b[0m")
+    }
+
+    /// The "pq" wordmark in the brand gradient, with title, tagline and a
+    /// subtitle beside it. Shown above results, `--help` and `--version`.
+    pub fn banner(&self, subtitle: &str) -> String {
+        let width = MARK[0].chars().count();
+        let paint_row = |row: &str| -> String {
+            row.chars()
+                .enumerate()
+                .map(|(i, ch)| {
+                    if ch == ' ' {
+                        " ".to_string()
+                    } else {
+                        self.gradient(&ch.to_string(), i as f32 / (width - 1) as f32)
+                    }
+                })
+                .collect()
+        };
+        let title = format!(
+            "{}  {}",
+            self.bold("pq-doctor"),
+            self.dim(env!("CARGO_PKG_VERSION"))
+        );
+        let tagline = format!(
+            "{}{} {}",
+            self.dim("post-"),
+            self.gradient("QUANTUM", 1.0),
+            self.dim("readiness, layer by layer")
+        );
+        format!(
+            "  {}   {title}\n  {}   {tagline}\n  {}   {}\n",
+            paint_row(MARK[0]),
+            paint_row(MARK[1]),
+            paint_row(MARK[2]),
+            self.dim(subtitle)
+        )
     }
 
     fn dot(&self, s: Status) -> String {
@@ -97,6 +187,9 @@ impl Style {
 }
 
 const STATUS_WIDTH: usize = 12; // "post-quantum"
+
+/// The wordmark: "p" and "q" in half-block letters.
+pub const MARK: [&str; 3] = ["█▀▀▄ ▄▀▀█", "█▄▄▀ ▀▄▄█", "█       █"];
 
 fn status_color(s: Status) -> &'static str {
     match s {
@@ -136,14 +229,26 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) -> String {
     let mut out = String::new();
     let n = findings.len();
-    out.push_str(&format!(
-        "{} {}\n\n",
-        st.bold("pq-doctor"),
-        st.dim(&format!(
-            "· {scope} · {n} layer{} checked",
-            if n == 1 { "" } else { "s" }
-        ))
-    ));
+    let sub = format!(
+        "{scope} · {n} layer{} checked",
+        if n == 1 { "" } else { "s" }
+    );
+    if st.color {
+        out.push_str(&st.banner(&sub));
+        out.push('\n');
+    } else {
+        out.push_str(&format!(
+            "{} {}\n\n",
+            st.bold("pq-doctor"),
+            st.dim(&format!("· {sub}"))
+        ));
+    }
+    if st.layout == Layout::Boxed {
+        out.push_str(&boxed(findings, with_detail, st));
+        out.push('\n');
+        out.push_str(&format!("  {}\n", summary(findings, st)));
+        return out;
+    }
     let lw = findings
         .iter()
         .map(|f| f.layer.chars().count())
@@ -197,6 +302,51 @@ pub fn note(text: &str, st: &Style) -> String {
         .iter()
         .map(|l| format!("  {}\n", st.dim(l)))
         .collect()
+}
+
+/// The findings as a table with rounded borders (`--style boxed`).
+fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
+    use comfy_table::presets::UTF8_FULL_CONDENSED;
+    use comfy_table::{
+        modifiers::UTF8_ROUND_CORNERS, Attribute, Cell, Color, ContentArrangement, Table,
+    };
+    let mut t = Table::new();
+    t.load_preset(UTF8_FULL_CONDENSED)
+        .apply_modifier(UTF8_ROUND_CORNERS)
+        .set_content_arrangement(ContentArrangement::Dynamic)
+        .set_width(st.width.saturating_sub(2) as u16);
+    if st.color {
+        t.enforce_styling();
+    } else {
+        t.force_no_tty();
+    }
+    let mut header = vec![
+        Cell::new("Layer").add_attribute(Attribute::Bold),
+        Cell::new("Status").add_attribute(Attribute::Bold),
+    ];
+    if with_detail {
+        header.push(Cell::new("Detail").add_attribute(Attribute::Bold));
+    }
+    t.set_header(header);
+    for f in findings {
+        let color = match f.status {
+            Status::Pq => Color::Green,
+            Status::Partial => Color::Yellow,
+            Status::NotPq => Color::Red,
+            Status::Unknown => Color::Magenta,
+        };
+        let mut row = vec![
+            Cell::new(&f.layer),
+            Cell::new(f.status.word())
+                .fg(color)
+                .add_attribute(Attribute::Bold),
+        ];
+        if with_detail {
+            row.push(Cell::new(&f.detail));
+        }
+        t.add_row(row);
+    }
+    t.to_string().lines().map(|l| format!("  {l}\n")).collect()
 }
 
 /// "5 post-quantum · 2 not PQ", counting only statuses that occur.
@@ -284,11 +434,29 @@ mod tests {
     fn color_output_is_colored() {
         let st = Style {
             color: true,
+            truecolor: false,
             width: 100,
+            layout: Layout::Plain,
         };
         let out = render(&rows(), "host", true, &st);
-        assert!(out.contains("\x1b[32mpost-quantum"));
+        assert!(
+            out.contains("\x1b[32mpost-\x1b[0m\x1b[1;32mquantum"),
+            "{out}"
+        );
+        assert!(out.contains("pq-doctor"));
         assert!(out.contains("\x1b[1;31mnot PQ"));
+    }
+
+    #[test]
+    fn boxed_layout_fits_and_has_borders() {
+        let st = Style {
+            layout: Layout::Boxed,
+            ..Style::plain(90)
+        };
+        let out = render(&rows(), "host", true, &st);
+        assert!(out.contains('╭') && out.contains('╯'), "{out}");
+        assert!(out.lines().all(|l| l.chars().count() <= 90), "{out}");
+        assert!(!out.contains('\x1b'));
     }
 
     #[test]

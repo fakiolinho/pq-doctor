@@ -116,6 +116,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--cbom` | Print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
 | `--strict` | Exit status 2 if any row is not PQ: drop it into CI, cron or a deploy gate. |
 | `--brief` | Layer and status only. |
+| `--style boxed` | A bordered table instead of plain rows. |
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
 | `--offline` | No outbound requests: outbound rows are inferred from library versions. |
 | `--timeout <s>` | Per-connection timeout (default 5). |

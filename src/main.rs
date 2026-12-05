@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
 use report::{Finding, Report, Status};
 
@@ -61,6 +61,10 @@ struct Cli {
     /// Color: auto (only on a terminal, and not when NO_COLOR is set), always or never.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     color: ui::ColorChoice,
+
+    /// Table layout: plain (aligned rows) or boxed (a bordered table).
+    #[arg(long, global = true, value_enum, default_value = "plain")]
+    style: ui::Layout,
 
     /// Per-connection timeout in seconds.
     #[arg(long, global = true, default_value_t = 5)]
@@ -180,7 +184,7 @@ fn emit(
         };
         println!("{}", serde_json::to_string_pretty(&r)?);
     } else {
-        let st = ui::Style::detect(cli.color);
+        let st = ui::Style::detect(cli.color, cli.style);
         if findings.is_empty() {
             println!("Nothing to report: no known services, ports or runtimes found.");
         } else {
@@ -230,7 +234,23 @@ fn real_main() -> Result<ExitCode> {
     if docker::remove_self_if_asked() {
         return Ok(ExitCode::SUCCESS);
     }
-    let cli = Cli::parse();
+    // The logo, like other CLIs: above --help and --version on a color
+    // terminal. Piped output (scripts, `brew test`) stays plain.
+    let st = ui::Style::detect(ui::ColorChoice::Auto, ui::Layout::Plain);
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() == 2 && matches!(args[1].as_str(), "-V" | "--version") {
+        if st.color {
+            print!("{}", st.banner("https://fakiolinho.github.io/pq-doctor/"));
+        } else {
+            println!("pq-doctor {}", env!("CARGO_PKG_VERSION"));
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    let mut cmd = Cli::command();
+    if st.color {
+        cmd = cmd.before_help(st.banner("https://fakiolinho.github.io/pq-doctor/"));
+    }
+    let cli = Cli::from_arg_matches(&cmd.get_matches())?;
     let timeout = Duration::from_secs(cli.timeout.max(1));
 
     match &cli.command {
@@ -387,7 +407,10 @@ fn real_main() -> Result<ExitCode> {
                 };
                 println!("{}", serde_json::to_string_pretty(&r)?);
             } else {
-                print!("{}", heal::render(&findings, &ui::Style::detect(cli.color)));
+                print!(
+                    "{}",
+                    heal::render(&findings, &ui::Style::detect(cli.color, cli.style))
+                );
             }
             Ok(if fail {
                 ExitCode::from(2)
