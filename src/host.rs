@@ -592,6 +592,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 
     // System TLS library, and a Homebrew OpenSSL if there is one (macOS's
     // own `openssl` is LibreSSL; Homebrew tools use their own OpenSSL).
+    crate::progress::step("Testing the system TLS library");
     let policy = crypto_policy(&opts.config_root);
     if let Some((name, has)) = &policy {
         f.push(crypto_policy_finding(name, *has));
@@ -613,6 +614,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // Inbound HTTPS on this box.
+    crate::progress::step("Checking HTTPS and nginx");
     if tls::port_open("127.0.0.1", opts.https_port) {
         f.push(tls_finding(
             &format!("HTTPS on this box (:{})", opts.https_port),
@@ -635,6 +637,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // SSH.
+    crate::progress::step("Checking SSH");
     if tls::port_open("127.0.0.1", opts.ssh_port) {
         f.push(ssh_finding(
             &format!("SSH server (:{})", opts.ssh_port),
@@ -646,6 +649,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // Outbound clients.
+    crate::progress::step("Checking outbound HTTPS from curl");
     if let Some(v) = run("curl", &["-V"], off) {
         let trace = if off {
             None
@@ -658,12 +662,14 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             trace.as_deref(),
         ));
     }
+    crate::progress::step("Checking outbound HTTPS from PHP");
     if let Some(out) = run("php", &["-r", &snippet(PHP_SNIPPET)], off) {
         if out.contains("openssl=") {
             let lib = field(&out, "ssl").or_else(|| field(&out, "openssl"));
             f.push(outbound_finding("PHP outbound (curl ext)", lib, Some(&out)));
         }
     }
+    crate::progress::step("Checking outbound HTTPS from Node.js");
     if let Some(out) = run("node", &["-e", &snippet(NODE_SNIPPET)], off) {
         if out.contains("openssl=") {
             f.push(outbound_finding(
@@ -673,6 +679,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             ));
         }
     }
+    crate::progress::step("Checking outbound HTTPS from Python");
     for py in ["python3", "python"] {
         if let Some(out) = run(py, &["-c", &snippet(PY_SNIPPET)], off) {
             if out.contains("openssl=") {
@@ -685,6 +692,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             }
         }
     }
+    crate::progress::step("Checking outbound HTTPS from Ruby");
     if let Some(out) = run("ruby", &["-e", &snippet(RUBY_SNIPPET)], off) {
         if out.contains("openssl=") {
             f.push(outbound_finding(
@@ -701,6 +709,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // Tunnels and VPNs.
+    crate::progress::step("Checking Java, tunnels and VPNs");
     if let Some(out) = run("cloudflared", &["--version"], off) {
         f.push(cloudflared_finding(&out));
     }
@@ -724,6 +733,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // Windows: Schannel groups, IIS, PowerShell outbound.
+    crate::progress::step("Checking Windows Schannel and RDP");
     f.extend(crate::windows::audit(off));
 
     // Developer machine: every runtime version, Go CLIs, browsers, OS TLS,
@@ -731,12 +741,14 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     f.extend(crate::workstation::audit());
 
     // Telephony: Asterisk, FreeSWITCH, Kamailio configs.
+    crate::progress::step("Reading telephony configs");
     let openssl_pq = run("openssl", &["version"], off)
         .and_then(|o| version::tls_lib(first_line(&o)))
         .and_then(|l| l.pq_by_default());
     f.extend(crate::telephony::audit(&opts.config_root, openssl_pq));
 
     // Data stores and mail.
+    crate::progress::step("Checking databases, Redis and mail");
     if tls::port_open("127.0.0.1", 5432) {
         f.push(tls_finding(
             "PostgreSQL (:5432)",

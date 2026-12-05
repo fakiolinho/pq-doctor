@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Progress spinner** on stderr while a scan, `heal`, `probe`, `k8s`, `docker` or `logs` runs: the current step ("Checking outbound HTTPS from Node.js", "Auditing container web (2 of 5)", "Probing 40 endpoints (16 done)") and the elapsed time. Only on a terminal, only after 300 ms, and erased before the results.
+
 ### Changed
 
 - Images are signed with cosign 3, and the release verifies every signature with the same command the docs give users. Images up to 0.6.0 were signed with cosign 2: on GHCR, verify them with `--new-bundle-format=false`.
