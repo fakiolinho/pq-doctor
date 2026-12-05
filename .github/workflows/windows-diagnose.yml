@@ -1,0 +1,32 @@
+# Temporary: find how Windows exposes and enables Schannel's ML-KEM groups.
+name: Windows Schannel diagnose
+on: workflow_dispatch
+jobs:
+  diagnose:
+    runs-on: windows-latest
+    steps:
+      - shell: pwsh
+        run: |
+          cmd /c ver
+          "--- TLS cmdlets"
+          Get-Command -Module TLS | Format-Table -AutoSize Name | Out-String -Width 200
+          "--- Get-TlsEccCurve (before)"
+          Get-TlsEccCurve
+          "--- registry (before)"
+          reg query "HKLM\SYSTEM\CurrentControlSet\Control\Cryptography\Configuration\Local\SSL\00010002" 2>&1
+          reg query "HKLM\SOFTWARE\Policies\Microsoft\Cryptography\Configuration\SSL\00010002" 2>&1
+          "--- curl.exe (before)"
+          curl.exe -s https://pq.cloudflareresearch.com/cdn-cgi/trace | Select-String kex
+          "--- Enable-TlsEccCurve X25519_MLKEM768 -Position 0"
+          try { Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0 -ErrorAction Stop; "ok" } catch { "error: $_" }
+          try { Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0 -ErrorAction Stop; "ok lowercase" } catch { "error lowercase: $_" }
+          "--- Get-TlsEccCurve (after)"
+          Get-TlsEccCurve
+          "--- registry (after)"
+          reg query "HKLM\SYSTEM\CurrentControlSet\Control\Cryptography\Configuration\Local\SSL\00010002" 2>&1
+          "--- curl.exe (after)"
+          curl.exe -s https://pq.cloudflareresearch.com/cdn-cgi/trace | Select-String kex
+          "--- Windows PowerShell 5.1 view"
+          powershell -NoProfile -Command "Get-TlsEccCurve"
+          "--- Invoke-WebRequest (after)"
+          (Invoke-WebRequest -UseBasicParsing https://pq.cloudflareresearch.com/cdn-cgi/trace).Content | Select-String kex
