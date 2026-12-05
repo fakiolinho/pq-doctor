@@ -8,7 +8,8 @@
 #      and mirrored to Docker Hub when configured, with an SBOM and
 #      provenance, and signed with cosign (keyless) in every registry;
 #   6. the crate is published to crates.io with trusted publishing (OIDC),
-#      once CRATES_PUBLISH is "true" (see RELEASING.md);
+#      once CRATES_PUBLISH is "true", and the packages go to the apt and
+#      dnf repositories on Cloudsmith once configured (see RELEASING.md);
 #   7. the documentation site is redeployed.
 name: Release
 
@@ -348,6 +349,34 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push-alpine.outputs.digest }}
           push-to-registry: true
+
+  # apt and dnf/yum repositories on Cloudsmith, which signs them. Skipped
+  # until the CLOUDSMITH_REPO variable (<owner>/<repo>) and the
+  # CLOUDSMITH_API_KEY secret exist (see RELEASING.md).
+  packages-repo:
+    name: apt and dnf repositories (Cloudsmith)
+    needs: [version, github-release]
+    if: vars.CLOUDSMITH_REPO != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: pkgs
+      - name: Push .deb and .rpm
+        env:
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+          REPO: ${{ vars.CLOUDSMITH_REPO }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          pipx install cloudsmith-cli
+          # Versioned files only; the stable "latest" copies are for direct downloads.
+          for f in pkgs/pq-doctor_"$VERSION"_*.deb; do
+            cloudsmith push deb "$REPO/any-distro/any-version" "$f" --republish
+          done
+          for f in pkgs/pq-doctor-"$VERSION"-1.*.rpm; do
+            cloudsmith push rpm "$REPO/any-distro/any-version" "$f" --republish
+          done
 
   # Skipped until the owner has published once, added a trusted publisher on
   # crates.io and set CRATES_PUBLISH to "true" (see RELEASING.md).
