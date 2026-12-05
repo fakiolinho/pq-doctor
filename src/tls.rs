@@ -28,6 +28,8 @@ pub enum StartTls {
     Postgres,
     /// SMTP EHLO + STARTTLS.
     Smtp,
+    /// RDP: X.224 connection request asking for TLS, then TLS.
+    Rdp,
 }
 
 #[derive(Debug, Clone)]
@@ -225,6 +227,24 @@ fn starttls(sock: &mut TcpStream, mode: StartTls) -> Result<()> {
                 other => bail!("unexpected SSLRequest reply byte {other:#x}"),
             }
         }
+        StartTls::Rdp => {
+            // TPKT + X.224 Connection Request + RDP_NEG_REQ asking for
+            // PROTOCOL_SSL | PROTOCOL_HYBRID (both start with a TLS handshake).
+            sock.write_all(&[
+                0x03, 0x00, 0x00, 0x13, // TPKT, length 19
+                0x0e, 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, // X.224 CR
+                0x01, 0x00, 0x08, 0x00, 0x03, 0x00, 0x00, 0x00, // RDP_NEG_REQ
+            ])?;
+            let mut hdr = [0u8; 4];
+            sock.read_exact(&mut hdr)?;
+            let len = u16::from_be_bytes([hdr[2], hdr[3]]) as usize;
+            if !(4..=512).contains(&len) {
+                bail!("not an RDP server");
+            }
+            let mut rest = vec![0u8; len - 4];
+            sock.read_exact(&mut rest)?;
+            rdp_negotiation_ok(&rest)
+        }
         StartTls::Smtp => {
             if smtp_reply(sock)? != 220 {
                 bail!("SMTP greeting was not 220");
@@ -353,6 +373,21 @@ pub fn probe(
     })
 }
 
+/// The X.224 Connection Confirm after TPKT: 7 bytes, then RDP_NEG_RSP
+/// (type 0x02) or RDP_NEG_FAILURE (type 0x03).
+pub fn rdp_negotiation_ok(cc: &[u8]) -> Result<()> {
+    if cc.get(1) != Some(&0xd0) {
+        bail!("not an RDP server (no X.224 connection confirm)");
+    }
+    match cc.get(7) {
+        Some(0x02) => Ok(()),
+        Some(0x03) => {
+            bail!("RDP server refused TLS (it only allows the legacy RDP security layer)")
+        }
+        _ => bail!("RDP server sent no negotiation response (legacy RDP security only)"),
+    }
+}
+
 fn short_error(e: &anyhow::Error) -> String {
     let s = format!("{e:#}");
     if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
@@ -449,6 +484,20 @@ mod tests {
         .unwrap();
         assert!(p.pq_only.is_err());
         assert_eq!(p.default_group.as_deref(), Some("X25519"));
+    }
+
+    #[test]
+    fn rdp_negotiation() {
+        // X.224 CC (7 bytes) + RDP_NEG_RSP selecting TLS.
+        let ok = [
+            0x0e, 0xd0, 0, 0, 0x12, 0x34, 0x00, 0x02, 0x00, 0x08, 0x00, 0x01, 0, 0, 0,
+        ];
+        assert!(rdp_negotiation_ok(&ok).is_ok());
+        let refused = [
+            0x0e, 0xd0, 0, 0, 0, 0, 0, 0x03, 0x00, 0x08, 0x00, 0x02, 0, 0, 0,
+        ];
+        assert!(rdp_negotiation_ok(&refused).is_err());
+        assert!(rdp_negotiation_ok(&[0x0e, 0xf0, 0]).is_err());
     }
 
     #[test]

@@ -15,6 +15,7 @@ mod telephony;
 mod tls;
 mod ui;
 mod version;
+mod windows;
 mod workstation;
 
 use std::path::PathBuf;

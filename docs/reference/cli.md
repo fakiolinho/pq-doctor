@@ -46,7 +46,7 @@ With no command, pq-doctor audits the host it runs on.
 
 | Option | Effect |
 |---|---|
-| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `wss://`, `turns://`, `redis://`, `mongodb://` |
+| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://` |
 | `-f, --file <FILE>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <NAME>` | SNI to send instead of the target host |
 

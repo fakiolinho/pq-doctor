@@ -19,6 +19,7 @@ pq-doctor probe <target>...
 | `sips://pbx.example.com` or `pbx:5061` | SIP over TLS |
 | `wss://pbx.example.com:8089` | WebRTC / SIP over secure WebSockets |
 | `turns://turn.example.com` | TURN over TLS (5349) |
+| `rdp://win.example.com` or `win:3389` | Remote Desktop: RDP negotiation, then TLS |
 | `redis://cache:6380`, `mongodb://mongo` | TLS, or reported as plaintext |
 | `[2001:db8::1]:443` | IPv6 |
 

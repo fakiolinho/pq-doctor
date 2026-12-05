@@ -27,6 +27,17 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **SMTP STARTTLS (:25 / :587)** | Port open | EHLO, STARTTLS, handshakes |
 | **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |
 
+### On Windows
+
+| Row | What it checks |
+|---|---|
+| **Windows Schannel** | Windows' own TLS (used by IIS, RDP, .NET, PowerShell and `curl.exe`). Reads the active group list (`Get-TlsEccCurve`) and the build. Schannel supports `X25519_MLKEM768` from Windows 11 24H2/25H2 build 26100.8514 (KB5089573) and Windows Server 2025 (KB5099536), but **leaves it disabled by default**. |
+| **PowerShell outbound (Schannel)** | A real request through `Invoke-WebRequest`, reading back the group negotiated |
+| **IIS** | When IIS is installed: it inherits the Schannel verdict; the live HTTPS row checks what it actually negotiates |
+| **RDP (:3389)** | When Remote Desktop listens: RDP's own negotiation, then a TLS handshake. Probe any server with `pq-doctor probe rdp://host`. |
+
+The fix plan uses `Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`, or the "ECC Curve Order" group policy on managed machines.
+
 ### On a developer machine
 
 These rows appear when the software is there, on macOS and Linux alike:

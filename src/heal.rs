@@ -220,6 +220,24 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
     let check = f.check.as_str();
     let r = match check {
+        "schannel" | "rdp" => Remedy {
+            summary: if check == "rdp" {
+                "Remote Desktop's TLS is Windows Schannel, which keeps ML-KEM off by default.".into()
+            } else {
+                "Windows' own TLS (Schannel: IIS, RDP, .NET, PowerShell, curl.exe) keeps ML-KEM off by default.".into()
+            },
+            steps: vec![
+                step("Install the update that adds it: Windows 11 24H2/25H2 KB5089573 or later (build 26100.8514+), Windows Server 2025 KB5099536 or later. Microsoft still calls it a preview feature."),
+                code(
+                    "Enable it, first in the list, from an elevated PowerShell:",
+                    "Enable-TlsEccCurve -Name \"X25519_MLKEM768\" -Position 0",
+                ),
+                step("Domain-joined machines: set it in Group Policy instead (Computer Configuration > Administrative Templates > Network > SSL Configuration Settings > ECC Curve Order), with X25519_MLKEM768 first. Group Policy overrides the cmdlet."),
+                step("Restart services that use TLS (IIS: `iisreset`), or reboot."),
+            ],
+            verify: Some("Get-TlsEccCurve\npq-doctor".into()),
+        },
+
         "inside-outside" => Remedy {
             summary: "Clients don't reach this box directly: something in front re-terminates TLS, and that leg has to be PQ too.".into(),
             steps: vec![

@@ -25,7 +25,7 @@ Its WireGuard tunnels don't use a PQ key exchange yet, and there's no switch for
 It reports the handshake signature scheme on every TLS row, but doesn't grade it, and probes don't validate certificates. That's deliberate: they must work against `127.0.0.1` and internal CAs.
 
 **Windows?**
-Yes: `irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex`, or the x64/ARM64 `.zip` from a release. `probe`, `--file` lists, `docker` (with Docker Desktop), `logs`, `--cbom` and `heal --from` all work. The host audit on Windows checks what it finds: Windows' own `curl.exe` (which uses Schannel, so its row shows what Windows TLS negotiates), Git's OpenSSL, Node, Python, PHP, Java, browsers and Go CLIs on PATH. Windows-specific checks (Schannel settings, IIS, RDP) are on the roadmap. Inside WSL, use the Linux install.
+Yes: `irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex`, or the x64/ARM64 `.zip` from a release. `probe`, `--file` lists, `docker` (with Docker Desktop), `logs`, `--cbom` and `heal --from` all work. The host audit on Windows checks what it finds: Windows' own `curl.exe` (which uses Schannel, so its row shows what Windows TLS negotiates), Git's OpenSSL, Node, Python, PHP, Java, browsers and Go CLIs on PATH. It also checks Windows itself: Schannel's ML-KEM setting (supported on current Windows 11 and Server 2025, but off by default), PowerShell/.NET outbound, IIS and RDP. Inside WSL, use the Linux install.
 
 **Can I check my Docker containers?**
 Yes: `pq-doctor docker` audits every running container from the host, each with its own OpenSSL and runtimes. See [Docker](guides/docker.md).

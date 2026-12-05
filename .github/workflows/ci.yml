@@ -115,6 +115,36 @@ jobs:
           ./target/debug/pq-doctor probe cloudflare.com github.com ssh://github.com --cbom > cbom.json
           uvx --with jsonschema --with referencing python scripts/validate_cbom.py schema cbom.json
 
+  windows-audit:
+    name: Windows host audit
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked
+      - name: Audit (Windows defaults)
+        shell: pwsh
+        run: |
+          cmd /c ver
+          Get-TlsEccCurve
+          ./target/debug/pq-doctor.exe --color never
+          ./target/debug/pq-doctor.exe --json | Out-File -Encoding utf8 before.json
+          $rows = (Get-Content before.json | ConvertFrom-Json).findings
+          $s = $rows | Where-Object { $_.layer -eq 'Windows Schannel' }
+          if (-not $s) { throw 'no Windows Schannel row' }
+          "Schannel before: $($s.status) - $($s.detail)"
+      - name: Enable X25519_MLKEM768 and audit again
+        shell: pwsh
+        continue-on-error: true  # needs a runner image with the 2026 Schannel update
+        run: |
+          Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0
+          Get-TlsEccCurve
+          ./target/debug/pq-doctor.exe --json | Out-File -Encoding utf8 after.json
+          $s = ((Get-Content after.json | ConvertFrom-Json).findings | Where-Object { $_.layer -eq 'Windows Schannel' })
+          "Schannel after: $($s.status) - $($s.detail)"
+          if ($s.status -ne 'pq') { throw 'expected pq after enabling' }
+
   docs:
     name: Docs
     runs-on: ubuntu-latest
@@ -149,7 +179,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, e2e, docker-mode, cbom, docs, install-script, package]
+    needs: [test, e2e, docker-mode, cbom, windows-audit, docs, install-script, package]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

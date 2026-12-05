@@ -704,6 +704,17 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         ));
     }
 
+    // Remote Desktop (RDP negotiates, then TLS).
+    if tls::port_open("127.0.0.1", 3389) {
+        f.push(tls_finding(
+            "RDP (:3389)",
+            tls::probe("127.0.0.1", 3389, Some("localhost"), StartTls::Rdp, t),
+        ));
+    }
+
+    // Windows: Schannel groups, IIS, PowerShell outbound.
+    f.extend(crate::windows::audit(off));
+
     // Developer machine: every runtime version, Go CLIs, browsers, OS TLS,
     // VPN apps, SSH keys, running containers.
     f.extend(crate::workstation::audit());

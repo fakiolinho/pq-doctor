@@ -54,6 +54,7 @@ impl Target {
             Kind::Tls(StartTls::None) => "tls",
             Kind::Tls(StartTls::Postgres) => "postgres",
             Kind::Tls(StartTls::Smtp) => "smtp",
+            Kind::Tls(StartTls::Rdp) => "rdp",
         };
         format!("{name} {}:{}", self.host, self.port)
     }
@@ -66,6 +67,7 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
     let has = |s: &str| n.contains(s);
     Some(match port {
         22 => Kind::Ssh,
+        3389 => Kind::Tls(StartTls::Rdp),
         5432 => Kind::Tls(StartTls::Postgres),
         25 | 587 => Kind::Tls(StartTls::Smtp),
         3306 => Kind::MySql,
@@ -154,6 +156,7 @@ pub fn parse_target(t: &str) -> Result<Target> {
         Some("sips") => (Kind::Tls(StartTls::None), 5061),
         Some("wss") => (Kind::Tls(StartTls::None), 443),
         Some("turns") => (Kind::Tls(StartTls::None), 5349),
+        Some("rdp") => (Kind::Tls(StartTls::Rdp), 3389),
         Some(other) => bail!("unknown scheme {other}://"),
         None => match port.and_then(|p| kind_for_port(p, "")) {
             Some(k) => (k, port.unwrap_or(443)),
@@ -178,6 +181,7 @@ pub fn check_for(t: &Target) -> String {
         Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
         Kind::Tls(StartTls::Postgres) => "postgres".into(),
         Kind::Tls(StartTls::Smtp) => "smtp".into(),
+        Kind::Tls(StartTls::Rdp) => "rdp".into(),
         Kind::Tls(StartTls::None) => "tls".into(),
     }
 }
@@ -265,6 +269,14 @@ mod tests {
         );
         assert_eq!(parse_target("sips://pbx").unwrap().port, 5061);
         assert_eq!(parse_target("turns://turn.example.com").unwrap().port, 5349);
+        assert_eq!(
+            parse_target("rdp://win.example.com").unwrap().kind,
+            Kind::Tls(StartTls::Rdp)
+        );
+        assert_eq!(
+            parse_target("win:3389").unwrap().kind,
+            Kind::Tls(StartTls::Rdp)
+        );
         assert_eq!(
             parse_target("wss://pbx.example.com:8089/ws").unwrap().port,
             8089

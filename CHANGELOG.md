@@ -6,6 +6,9 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- Windows checks: **Windows Schannel** (reads `Get-TlsEccCurve` and the build: supported from Windows 11 24H2/25H2 26100.8514 and Server 2025, disabled by default), PowerShell/.NET outbound through Schannel, IIS, and RDP. The fix plan uses `Enable-TlsEccCurve` or the "ECC Curve Order" group policy. CI runs the audit on Windows, enables ML-KEM and audits again.
+- `rdp://` targets and port 3389: RDP negotiation, then the TLS handshake.
+
 - `--domain <name>`: the host audit also checks this host from the outside, through public DNS and whatever is in front (CDN, load balancer, proxy), for HTTPS and SSH, and adds an "inside vs outside" row when the two differ, with a fix plan.
 
 - Windows: x64 and ARM64 binaries in every release, `install.ps1` (verifies the checksum, adds pq-doctor to your PATH), and Windows in CI. The release workflow installs and runs the new version on Windows.
