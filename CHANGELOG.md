@@ -8,6 +8,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 - A logo: a gradient "pq" wordmark with "post-QUANTUM readiness" above results, `--help` and `--version` on a color terminal (piped output stays plain). In post-quantum rows, "quantum" is emphasised.
 - `--style boxed`: a bordered table (comfy-table) instead of plain rows.
+- Image tags: `X.Y` and `X` aliases next to `X.Y.Z` and `latest`, and an `-alpine` flavour (`alpine`, `X.Y.Z-alpine`, ...) with a shell, `openssl`, `curl` and `jq`. Both flavours are signed and carry an SBOM and provenance.
 
 ### Changed
 

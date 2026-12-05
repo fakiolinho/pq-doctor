@@ -88,9 +88,18 @@ pq-doctor docker candidate --strict --fix
 
 ## The image
 
+Two flavours, both on GHCR and Docker Hub (`fakiolinho/pq-doctor`), for linux/amd64 and linux/arm64:
+
+| Flavour | Tags | Size | Use it for |
+|---|---|---|---|
+| **Default** (distroless) | `0.5.1`, `0.5`, `0`, `latest` | ~3 MB compressed | CI gates, Kubernetes, `COPY --from`, `docker run ... probe` |
+| **Alpine** | `0.5.1-alpine`, `0.5-alpine`, `0-alpine`, `alpine` | ~10 MB compressed | A shell next to pq-doctor: `docker run -it --entrypoint sh fakiolinho/pq-doctor:alpine`, with `openssl`, `curl` and `jq` for cross-checking and scripts |
+
+Pin `0.5` to get fixes automatically, or the full version for reproducible builds.
+
 | | |
 |---|---|
-| Name | `ghcr.io/fakiolinho/pq-doctor:<version>` and `:latest` |
+| Name | `ghcr.io/fakiolinho/pq-doctor:<tag>` or `fakiolinho/pq-doctor:<tag>` |
 | Platforms | linux/amd64, linux/arm64 |
 | Base | `gcr.io/distroless/static-debian12:nonroot`, about 6 MB |
 | User | 65532 (non-root) |

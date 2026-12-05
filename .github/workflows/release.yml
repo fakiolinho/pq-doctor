@@ -241,12 +241,51 @@ jobs:
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - uses: docker/metadata-action@v6
-        id: meta
-        with:
-          images: ${{ steps.images.outputs.list }}
-          flavor: latest=${{ needs.version.outputs.prerelease == 'false' }}
-          tags: type=semver,pattern={{version}}
+      # QEMU only for the alpine flavour's `apk add`; the default image just
+      # copies the binaries.
+      - uses: docker/setup-qemu-action@v4
+      - name: Tags for both flavours
+        id: tags
+        env:
+          IMAGES: ${{ steps.images.outputs.list }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          # 0.5.1 -> 0.5.1, 0.5, 0, latest (pre-releases get only the exact version).
+          names="$VERSION"
+          if [ "$PRERELEASE" = false ]; then
+            minor="${VERSION%.*}"; major="${VERSION%%.*}"
+            names="$VERSION $minor $major latest"
+          fi
+          default=""; alpine=""
+          for image in $IMAGES; do
+            for n in $names; do
+              default="$default$image:$n,"
+              if [ "$n" = latest ]; then alpine="$alpine$image:alpine,"; else alpine="$alpine$image:$n-alpine,"; fi
+            done
+          done
+          echo "default=${default%,}" >> "$GITHUB_OUTPUT"
+          echo "alpine=${alpine%,}" >> "$GITHUB_OUTPUT"
+          echo "default: ${default%,}"
+          echo "alpine:  ${alpine%,}"
+      - name: Image labels
+        id: labels
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "list<<EOF"
+            echo "org.opencontainers.image.title=pq-doctor"
+            echo "org.opencontainers.image.description=Post-quantum readiness audit: TLS, SSH, runtimes, databases, containers, Kubernetes"
+            echo "org.opencontainers.image.version=$VERSION"
+            echo "org.opencontainers.image.revision=$SHA"
+            echo "org.opencontainers.image.source=https://github.com/$REPO"
+            echo "org.opencontainers.image.url=https://fakiolinho.github.io/pq-doctor/"
+            echo "org.opencontainers.image.licenses=MIT"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v7
         id: push
         with:
@@ -254,20 +293,33 @@ jobs:
           file: Dockerfile.release
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.tags.outputs.default }}
+          labels: ${{ steps.labels.outputs.list }}
           # BuildKit attaches an SPDX SBOM and SLSA provenance to the image.
+          sbom: true
+          provenance: mode=max
+      - uses: docker/build-push-action@v7
+        id: push-alpine
+        with:
+          context: .
+          file: Dockerfile.release-alpine
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.alpine }}
+          labels: ${{ steps.labels.outputs.list }}
           sbom: true
           provenance: mode=max
       # Keyless: cosign signs with a short-lived certificate for this workflow's
       # GitHub identity (OIDC), recorded in the public Rekor log. No key to keep.
-      - name: Sign the image in every registry (cosign, keyless)
+      - name: Sign both flavours in every registry (cosign, keyless)
         env:
           IMAGES: ${{ steps.images.outputs.list }}
           DIGEST: ${{ steps.push.outputs.digest }}
+          DIGEST_ALPINE: ${{ steps.push-alpine.outputs.digest }}
         run: |
           for image in $IMAGES; do
             cosign sign --yes "$image@$DIGEST"
+            cosign sign --yes "$image@$DIGEST_ALPINE"
           done
       - name: Fill in the image name
         if: steps.images.outputs.hub != ''
@@ -290,6 +342,11 @@ jobs:
         with:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push-alpine.outputs.digest }}
           push-to-registry: true
 
   # Skipped until the owner has published once, added a trusted publisher on

@@ -2,7 +2,9 @@
 
 **Is your stack post-quantum?** pq-doctor checks whether each layer of your infrastructure negotiates hybrid **ML-KEM** key exchange (`X25519MLKEM768` in TLS, `mlkem768x25519-sha256` in SSH). That's the protection against "harvest now, decrypt later". It also prints a fix plan for every layer that is still classical.
 
-This image is a ~6 MB static binary on distroless, non-root, for linux/amd64 and linux/arm64. It's signed with cosign (keyless) and carries an SBOM and SLSA provenance. It's the same image as `ghcr.io/fakiolinho/pq-doctor`.
+This image is a ~6 MB static binary on distroless, non-root, for linux/amd64 and linux/arm64.
+
+**Tags:** `latest`, `0`, `0.5`, `0.5.1` (distroless). Add `-alpine` (or use `alpine`) for a flavour with a shell, `openssl`, `curl` and `jq`. It's signed with cosign (keyless) and carries an SBOM and SLSA provenance. It's the same image as `ghcr.io/fakiolinho/pq-doctor`.
 
 ## Use it
 
