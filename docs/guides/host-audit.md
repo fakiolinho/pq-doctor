@@ -36,7 +36,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **IIS** | When IIS is installed: it inherits the Schannel verdict; the live HTTPS row checks what it actually negotiates |
 | **RDP (:3389)** | When Remote Desktop listens: RDP's own negotiation, then a TLS handshake. Probe any server with `pq-doctor probe rdp://host`. |
 
-The fix plan uses `Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`, or the "ECC Curve Order" group policy on managed machines.
+The fix plan uses `Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`. **Watch out for Group Policy:** if the "ECC Curve Order" policy is set (common on managed machines and cloud images, including GitHub's Windows runners), it silently overrides `Enable-TlsEccCurve`. pq-doctor detects the policy and tells you to change it instead. Setting the policy list with `x25519_mlkem768` first takes effect for new connections without a reboot; CI checks exactly this on a Windows Server 2025 runner.
 
 ### On a developer machine
 
