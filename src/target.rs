@@ -76,10 +76,11 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         7700 => Kind::MaybeTls("meilisearch"),
         4317 | 4318 => Kind::MaybeTls("otlp"),
         // Always TLS: HTTPS, SMTPS, LDAPS, IMAPS, POP3S, Docker API, AMQPS,
-        // Kubernetes API, Kafka TLS, SIP over TLS, MQTTS, etcd, kubelet,
+        // Kubernetes API, Kafka TLS, SIP over TLS, TURN over TLS, SIP/WebRTC
+        // over secure WebSockets (7443, Asterisk 8089), MQTTS, etcd, kubelet,
         // Swarm managers.
-        443 | 465 | 636 | 993 | 995 | 2376 | 2377 | 2379 | 2380 | 5061 | 5671 | 6443 | 8443
-        | 8883 | 9093 | 9443 | 10250 => Kind::Tls(StartTls::None),
+        443 | 465 | 636 | 993 | 995 | 2376 | 2377 | 2379 | 2380 | 5061 | 5349 | 5671 | 6443
+        | 7443 | 8089 | 8443 | 8883 | 9093 | 9443 | 10250 => Kind::Tls(StartTls::None),
         _ if has("ssh") => Kind::Ssh,
         _ if has("postgres") => Kind::Tls(StartTls::Postgres),
         _ if has("mysql") || has("mariadb") => Kind::MySql,
@@ -91,7 +92,9 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         _ if has("meili") => Kind::MaybeTls("meilisearch"),
         _ if has("otlp") => Kind::MaybeTls("otlp"),
         _ if has("kafka") => Kind::MaybeTls("kafka"),
-        _ if has("sips") || has("sip-tls") => Kind::Tls(StartTls::None),
+        _ if has("sips") || has("sip-tls") || has("turns") || has("sip-wss") => {
+            Kind::Tls(StartTls::None)
+        }
         _ if has("https") || has("tls") || has("grpcs") || has("ssl") || has("wss") => {
             Kind::Tls(StartTls::None)
         }
@@ -118,6 +121,16 @@ fn split_host_port(s: &str) -> Result<(String, Option<u16>)> {
     }
 }
 
+/// Targets from a list file: one per line; text after `#` and blank lines
+/// are ignored, so lists can be commented and grouped.
+pub fn targets_from_list(text: &str) -> Vec<String> {
+    text.lines()
+        .map(|l| l.split('#').next().unwrap_or("").trim())
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
 /// `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `smtp://`,
 /// `redis://`, `rediss://`.
 pub fn parse_target(t: &str) -> Result<Target> {
@@ -139,6 +152,8 @@ pub fn parse_target(t: &str) -> Result<Target> {
         Some("redis") | Some("rediss") => (Kind::MaybeTls("redis"), 6379),
         Some("mongodb") => (Kind::MaybeTls("mongodb"), 27017),
         Some("sips") => (Kind::Tls(StartTls::None), 5061),
+        Some("wss") => (Kind::Tls(StartTls::None), 443),
+        Some("turns") => (Kind::Tls(StartTls::None), 5349),
         Some(other) => bail!("unknown scheme {other}://"),
         None => match port.and_then(|p| kind_for_port(p, "")) {
             Some(k) => (k, port.unwrap_or(443)),
@@ -249,6 +264,12 @@ mod tests {
             Kind::MaybeTls("redis")
         );
         assert_eq!(parse_target("sips://pbx").unwrap().port, 5061);
+        assert_eq!(parse_target("turns://turn.example.com").unwrap().port, 5349);
+        assert_eq!(
+            parse_target("wss://pbx.example.com:8089/ws").unwrap().port,
+            8089
+        );
+        assert_eq!(kind_for_port(5349, ""), Some(Kind::Tls(StartTls::None)));
         assert_eq!(
             parse_target("pbx:5061").unwrap().kind,
             Kind::Tls(StartTls::None)
@@ -261,6 +282,12 @@ mod tests {
         assert_eq!((v6.host.as_str(), v6.port), ("::1", 8443));
         assert!(parse_target("ftp://x").is_err());
         assert!(parse_target("h:notaport").is_err());
+    }
+
+    #[test]
+    fn list_files() {
+        let t = targets_from_list("# ASR\napi.example.com   # main\n\n  sips://pbx:5061\n#x\n");
+        assert_eq!(t, ["api.example.com", "sips://pbx:5061"]);
     }
 
     #[test]

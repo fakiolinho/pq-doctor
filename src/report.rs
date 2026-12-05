@@ -41,6 +41,39 @@ pub struct Finding {
     /// How to fix it, for rows that aren't post-quantum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fix: Option<Remedy>,
+    /// What the handshake showed: protocol, groups, signature, certificate.
+    /// The CBOM is built from this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Evidence>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Evidence {
+    /// "tls" or "ssh".
+    pub protocol: String,
+    /// host:port that was contacted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    /// Protocol version, e.g. "1.3".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Key exchange negotiated with a typical client (PQ first).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_exchange: Option<String>,
+    /// PQ group the server accepted when offered only PQ groups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_key_exchange: Option<String>,
+    /// Handshake signature scheme.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cert: Option<crate::cert::CertInfo>,
+    /// SSH: key exchanges offered by the server.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ssh_kex: Vec<String>,
+    /// SSH: host key algorithms offered by the server.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ssh_host_keys: Vec<String>,
 }
 
 impl Finding {
@@ -53,7 +86,13 @@ impl Finding {
             detail: detail.into(),
             check,
             fix: None,
+            evidence: None,
         }
+    }
+
+    pub fn with_evidence(mut self, e: Evidence) -> Self {
+        self.evidence = Some(e);
+        self
     }
 
     pub fn with_check(mut self, check: impl Into<String>) -> Self {

@@ -1,5 +1,7 @@
 //! pq-doctor: is this host post-quantum, layer by layer?
 
+mod cbom;
+mod cert;
 mod docker;
 mod heal;
 mod host;
@@ -8,6 +10,7 @@ mod logs;
 mod report;
 mod ssh;
 mod target;
+mod telephony;
 mod tls;
 mod ui;
 mod version;
@@ -39,6 +42,10 @@ struct Cli {
     #[arg(long, global = true)]
     json: bool,
 
+    /// Print a CycloneDX 1.6 CBOM (cryptography bill of materials) instead of a table.
+    #[arg(long, global = true, conflicts_with = "json")]
+    cbom: bool,
+
     /// Hide the detail column.
     #[arg(long, global = true)]
     brief: bool,
@@ -64,21 +71,27 @@ struct Cli {
     offline: bool,
 
     /// Local SSH port to probe.
-    #[arg(long, default_value_t = 22)]
+    #[arg(long, global = true, default_value_t = 22)]
     ssh_port: u16,
 
     /// Local HTTPS port to probe.
-    #[arg(long, default_value_t = 443)]
+    #[arg(long, global = true, default_value_t = 443)]
     https_port: u16,
+
+    /// Read config files (Asterisk, FreeSWITCH, Kamailio) under this directory instead of /.
+    #[arg(long, global = true, default_value = "/")]
+    config_root: PathBuf,
 }
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, smtp://, sips://, redis://, mongodb://
+    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, smtp://, sips://, wss://, turns://, redis://, mongodb://
     Probe {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
-        #[arg(required = true)]
         targets: Vec<String>,
+        /// Read more targets from a file: one per line, blank lines and # comments ignored.
+        #[arg(long = "file", short = 'f')]
+        files: Vec<PathBuf>,
         /// SNI to send instead of the target host name.
         #[arg(long)]
         sni: Option<String>,
@@ -154,7 +167,10 @@ fn emit(
 ) -> Result<ExitCode> {
     heal::attach(&mut findings, os);
     let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
-    if cli.json {
+    if cli.cbom {
+        let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
+        println!("{}", serde_json::to_string_pretty(&bom)?);
+    } else if cli.json {
         let r = Report {
             tool: "pq-doctor",
             version: env!("CARGO_PKG_VERSION"),
@@ -220,6 +236,7 @@ fn real_main() -> Result<ExitCode> {
     match &cli.command {
         None => {
             let opts = host::Options {
+                config_root: cli.config_root.clone(),
                 offline: cli.offline,
                 timeout,
                 ssh_port: cli.ssh_port,
@@ -235,10 +252,23 @@ fn real_main() -> Result<ExitCode> {
             }
             emit(&cli, "host", findings, &footer, &heal::Os::detect())
         }
-        Some(Cmd::Probe { targets, sni }) => {
+        Some(Cmd::Probe {
+            targets,
+            files,
+            sni,
+        }) => {
             let mut findings = Vec::new();
             let mut parsed = Vec::new();
-            for t in targets {
+            let mut all = targets.clone();
+            for f in files {
+                let text = std::fs::read_to_string(f)
+                    .with_context(|| format!("reading {}", f.display()))?;
+                all.extend(target::targets_from_list(&text));
+            }
+            if all.is_empty() {
+                anyhow::bail!("nothing to probe: give targets or --file");
+            }
+            for t in &all {
                 match target::parse_target(t) {
                     Ok(mut x) => {
                         x.sni = sni.clone();
@@ -336,6 +366,7 @@ fn real_main() -> Result<ExitCode> {
                 }
                 None => {
                     let opts = host::Options {
+                        config_root: cli.config_root.clone(),
                         offline: cli.offline,
                         timeout,
                         ssh_port: cli.ssh_port,

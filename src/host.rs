@@ -15,6 +15,8 @@ use crate::version::{self, TlsLib};
 pub const TRACE_URL: &str = "https://pq.cloudflareresearch.com/cdn-cgi/trace";
 
 pub struct Options {
+    /// Where to read config files from (normally `/`).
+    pub config_root: std::path::PathBuf,
     pub offline: bool,
     pub timeout: Duration,
     pub ssh_port: u16,
@@ -68,7 +70,13 @@ pub fn outbound_finding(layer: &str, lib_text: Option<&str>, trace: Option<&str>
         .unwrap_or_else(|| "unknown TLS library".into());
 
     if let Some(kex) = trace.and_then(trace_kex) {
-        return if is_pq_group(&kex) {
+        let evidence = crate::report::Evidence {
+            protocol: "tls".into(),
+            endpoint: Some("pq.cloudflareresearch.com:443".into()),
+            key_exchange: Some(kex.clone()),
+            ..Default::default()
+        };
+        let f = if is_pq_group(&kex) {
             Finding::new(layer, Status::Pq, format!("negotiated {kex} ({lib_desc})"))
         } else {
             Finding::new(
@@ -77,6 +85,7 @@ pub fn outbound_finding(layer: &str, lib_text: Option<&str>, trace: Option<&str>
                 format!("negotiated {kex}, classical ({lib_desc})"),
             )
         };
+        return f.with_evidence(evidence);
     }
     match lib.as_ref().and_then(TlsLib::pq_by_default) {
         Some(true) => Finding::new(
@@ -102,10 +111,44 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         Ok(p) => p,
         Err(e) => return Finding::new(layer, Status::Unknown, format!("{e:#}")),
     };
-    let auth = match (&p.auth_scheme, p.auth_is_pq()) {
-        (Some(s), true) => format!("auth {s} (PQ)"),
-        (Some(s), false) => format!("auth {s} (classical)"),
-        (None, _) => "auth unknown".into(),
+    // Authentication: the certificate's key says more than the handshake
+    // signature scheme, so prefer it.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let auth = match (&p.cert, &p.auth_scheme) {
+        (Some(c), _) => {
+            let days = c.days_left(now);
+            let expiry = if days < 0 {
+                format!(", EXPIRED {}", crate::cert::date(c.not_after_unix))
+            } else if days < 30 {
+                format!(", expires in {days} days")
+            } else {
+                String::new()
+            };
+            format!(
+                "cert {} ({}){expiry}",
+                c.key_label(),
+                if c.pq { "PQ" } else { "classical" }
+            )
+        }
+        (None, Some(s)) if p.auth_is_pq() => format!("auth {s} (PQ)"),
+        (None, Some(s)) => format!("auth {s} (classical)"),
+        (None, None) => "auth unknown".into(),
+    };
+    let evidence = crate::report::Evidence {
+        protocol: "tls".into(),
+        endpoint: Some(p.endpoint.clone()),
+        version: p
+            .protocol
+            .as_deref()
+            .map(|v| v.replace("TLSv1_", "1.").replace("TLSv", "")),
+        key_exchange: p.default_group.clone(),
+        pq_key_exchange: p.pq_only.as_ref().ok().cloned(),
+        signature: p.auth_scheme.clone(),
+        cert: p.cert.clone(),
+        ..Default::default()
     };
     let default = p.default_group.clone().unwrap_or_else(|| "?".into());
     let proto = p
@@ -113,7 +156,7 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         .as_deref()
         .map(|v| v.replace("TLSv1_", "TLS 1."))
         .unwrap_or_else(|| "TLS".into());
-    match &p.pq_only {
+    let f = match &p.pq_only {
         Ok(group) => {
             if p.default_group.as_deref().is_some_and(|g| !is_pq_group(g)) {
                 Finding::new(
@@ -142,13 +185,23 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
                 format!("{proto}, classical only: {default}{why}; {auth}"),
             )
         }
-    }
+    };
+    f.with_evidence(evidence)
 }
 
 pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
     match r {
         Err(e) => Finding::new(layer, Status::Unknown, format!("{e:#}")),
         Ok(p) => {
+            let evidence = crate::report::Evidence {
+                protocol: "ssh".into(),
+                endpoint: Some(p.endpoint.clone()),
+                version: Some("2.0".into()),
+                key_exchange: p.pq_kex().first().map(|s| s.to_string()),
+                ssh_kex: p.kex.clone(),
+                ssh_host_keys: p.host_keys.clone(),
+                ..Default::default()
+            };
             // "SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4" -> "OpenSSH_10.0p2"
             let server = p
                 .banner
@@ -158,7 +211,7 @@ pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
                 .unwrap_or("SSH server")
                 .to_string();
             let pq = p.pq_kex();
-            if pq.is_empty() {
+            let f = if pq.is_empty() {
                 let offered = p.kex.iter().take(2).cloned().collect::<Vec<_>>().join(", ");
                 Finding::new(
                     layer,
@@ -179,7 +232,8 @@ pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
                         p.host_keys.first().map(String::as_str).unwrap_or("?")
                     ),
                 )
-            }
+            };
+            f.with_evidence(evidence)
         }
     }
 }
@@ -494,6 +548,12 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             ),
         ));
     }
+
+    // Telephony: Asterisk, FreeSWITCH, Kamailio configs.
+    let openssl_pq = run("openssl", &["version"], off)
+        .and_then(|o| version::tls_lib(first_line(&o)))
+        .and_then(|l| l.pq_by_default());
+    f.extend(crate::telephony::audit(&opts.config_root, openssl_pq));
 
     // Data stores and mail.
     if tls::port_open("127.0.0.1", 5432) {

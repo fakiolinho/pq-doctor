@@ -87,9 +87,9 @@ Telephony has **two separate channels**, and both matter:
 
 | Channel | What decides PQ | Status / notes | pq-doctor |
 |---|---|---|---|
-| **SIP signalling over TLS** (SIPS, port 5061) | The PBX or proxy's TLS library: Asterisk, FreeSWITCH and Kamailio link OpenSSL; check its version and the `tls` cipher/group settings. | Every **hop** needs it: phone → PBX → SBC → trunk provider. Plain SIP on 5060 (UDP/TCP) has no encryption. | probe (`sips://`), k8s (5061) |
-| **Media with SDES-SRTP** | SRTP keys are sent **inside the SIP message (SDP)**. Media is only as PQ as the SIP-TLS hops that carried the keys. | So PQ SIP-TLS end to end is what protects the audio. | via SIP-TLS |
-| **Media with DTLS-SRTP** (WebRTC, softphones) | A DTLS handshake between endpoints. Hybrid ML-KEM needs DTLS 1.3 (the IETF groups are marked DTLS-OK). | Browser and SBC support for PQ DTLS is not established yet (verify): treat WebRTC media as classical. | — |
+| **SIP signalling over TLS** (SIPS, port 5061) | The PBX or proxy's TLS library: Asterisk, FreeSWITCH and Kamailio link OpenSSL; check its version and the `tls` cipher/group settings. | Every **hop** needs it: phone → PBX → SBC → trunk provider. Plain SIP on 5060 (UDP/TCP) has no encryption. | host (Asterisk, FreeSWITCH, Kamailio configs), probe (`sips://`), k8s (5061) |
+| **Media with SDES-SRTP** | SRTP keys are sent **inside the SIP message (SDP)**. Media is only as PQ as the SIP-TLS hops that carried the keys. | So PQ SIP-TLS end to end is what protects the audio. | host (`media_encryption`, `rtp_secure_media`) |
+| **Media with DTLS-SRTP** (WebRTC, softphones) | A DTLS handshake between endpoints. Hybrid ML-KEM needs DTLS 1.3 (the IETF groups are marked DTLS-OK). | Browser and SBC support for PQ DTLS is not established yet (verify): treat WebRTC media as classical. | host (reported as classical); signalling via `wss://`, TURN via `turns://` |
 | **ZRTP** | Classical Diffie-Hellman | Not PQ | — |
 | **STIR/SHAKEN** | ES256 signatures (authentication) | Classical, and out of scope for harvest-now-decrypt-later | — |
 | **CCaaS integrations** (Twilio, Vonage, Genesys, Five9, Amazon Connect, …) | Three legs: **your outbound API calls** (your runtime + their edge), **their webhooks into you** (your edge), and **media streams** (often `wss://` to your server, so your edge). | Probe their API hosts, and audit your own edge. | probe, host |

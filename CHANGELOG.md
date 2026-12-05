@@ -6,6 +6,19 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- Telephony: `sudo pq-doctor` reads Asterisk (`pjsip.conf` with includes), FreeSWITCH (`vars.xml`, SIP profiles) and Kamailio (`kamailio.cfg`, `tls.cfg`) configs. It flags plaintext SIP, TLS pinned below 1.3, TLS on an OpenSSL without ML-KEM, unencrypted RTP, and SDES or DTLS media keys, with exact config fixes in `heal`. `--config-root` reads configs from another directory.
+- `probe` understands `wss://` and `turns://`, the ports 5349, 7443 and 8089, and `--file` lists. `examples/endpoints/voice-ai.txt` lists common LLM, speech, CPaaS, messaging and payment APIs.
+- Certificate inventory: every TLS row records the server certificate (key algorithm and size, signature, subject, issuer, validity, fingerprint). The table shows the key and warns about expired or expiring certificates.
+- `--cbom`: a CycloneDX 1.6 cryptography bill of materials from any command, validated against the official schema in CI.
+- `--json` rows carry `evidence` (protocol, version, groups, signature, certificate, SSH algorithms).
+
+### Fixed
+
+- Servers that drop the connection instead of refusing a PQ-only offer are reported as a plain refusal, not "unexpected end of file".
+- `--ssh-port`, `--https-port` and `--config-root` work after a subcommand (e.g. `heal`).
+
+### Added
+
 - Optional Docker Hub mirror: once configured, releases push the same signed image to Docker Hub and sync its description.
 
 ### Changed

@@ -75,6 +75,26 @@ jobs:
             if docker exec "$c" test -e /tmp/.pq-doctor; then echo "copy left in $c"; exit 1; fi
           done
 
+  cbom:
+    name: CBOM schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.1"
+      - name: CBOM validates against CycloneDX 1.6.1
+        run: |
+          cargo build --locked
+          mkdir -p schema
+          for f in bom-1.6.schema.json spdx.schema.json jsf-0.82.schema.json; do
+            curl -sSfL -o "schema/$f" "https://raw.githubusercontent.com/CycloneDX/specification/1.6.1/schema/$f"
+          done
+          ./target/debug/pq-doctor probe cloudflare.com github.com ssh://github.com --cbom > cbom.json
+          uvx --with jsonschema --with referencing python scripts/validate_cbom.py schema cbom.json
+
   docs:
     name: Docs
     runs-on: ubuntu-latest
@@ -109,7 +129,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, e2e, docker-mode, docs, install-script, package]
+    needs: [test, e2e, docker-mode, cbom, docs, install-script, package]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

@@ -38,6 +38,7 @@ These are the checks CI runs on every pull request. Run them locally before you 
 | Linux e2e, old server + `heal` (Ubuntu 24.04) | `docker build -f e2e/Dockerfile.ubuntu2404 -t pq-doctor-e2e-2404 . && docker run --rm pq-doctor-e2e-2404` |
 | Kubernetes e2e (needs minikube) | `./e2e/k8s.sh` |
 | Docs | `uvx --with-requirements docs/requirements.txt mkdocs build --strict` |
+| CBOM schema | see the `cbom` job in `.github/workflows/ci.yml` (`scripts/validate_cbom.py`) |
 | Package | `cargo publish --dry-run` |
 
 To preview the docs site while you edit: `uvx --with-requirements docs/requirements.txt mkdocs serve`.
@@ -54,6 +55,9 @@ The unit tests include real TLS handshakes against local rustls servers: one tha
 | `src/ssh.rs` | SSH probe (reads the server's KEXINIT) |
 | `src/host.rs` | The host audit: local ports, config dumps, runtimes, tunnels |
 | `src/target.rs` | Probe targets, port-to-protocol guessing, parallel probing |
+| `src/cert.rs` | Certificate parsing for the inventory |
+| `src/cbom.rs` | CycloneDX 1.6 CBOM output |
+| `src/telephony.rs` | Asterisk, FreeSWITCH and Kamailio config checks |
 | `src/docker.rs` | `pq-doctor docker`: copies a static binary into containers, runs the audit, cleans up |
 | `src/ui.rs` | Terminal output: rows, colors, wrapping |
 | `src/heal.rs` | Remedies: OS detection and the fix plan for each check |

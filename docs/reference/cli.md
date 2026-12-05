@@ -25,6 +25,7 @@ With no command, pq-doctor audits the host it runs on.
 | `--brief` | off | Hide the detail column |
 | `--strict` | off | Exit 2 if any row is not PQ |
 | `--fix` | off | Print a fix plan after the table |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds |
 | `-h, --help` | | Help |
@@ -37,12 +38,14 @@ With no command, pq-doctor audits the host it runs on.
 | `--offline` | off | No outbound requests (also inside containers with `docker`). Outbound rows are inferred from library versions. |
 | `--ssh-port <PORT>` | 22 | Local SSH port |
 | `--https-port <PORT>` | 443 | Local HTTPS port |
+| `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory |
 
 ## `probe`
 
 | Option | Effect |
 |---|---|
-| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://`, `mongodb://` |
+| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `wss://`, `turns://`, `redis://`, `mongodb://` |
+| `-f, --file <FILE>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <NAME>` | SNI to send instead of the target host |
 
 ## `k8s`

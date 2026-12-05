@@ -17,10 +17,14 @@ pq-doctor probe <target>...
 | `postgres://db.internal` or `db.internal:5432` | PostgreSQL SSLRequest, then TLS |
 | `smtp://mx.example.com` or `mx.example.com:587` | SMTP STARTTLS (port 25 by default) |
 | `sips://pbx.example.com` or `pbx:5061` | SIP over TLS |
+| `wss://pbx.example.com:8089` | WebRTC / SIP over secure WebSockets |
+| `turns://turn.example.com` | TURN over TLS (5349) |
 | `redis://cache:6380`, `mongodb://mongo` | TLS, or reported as plaintext |
 | `[2001:db8::1]:443` | IPv6 |
 
 A bare `host:port` picks the protocol from the port: 22 is SSH, 5432 PostgreSQL, 25/587 SMTP, 5061 SIP-TLS, 6379/6380 Redis, 27017 MongoDB, 9200 Elasticsearch. Anything else is treated as TLS.
+
+Long lists go in a file, one target per line with `#` comments: `pq-doctor probe --file endpoints.txt`. See [`examples/endpoints/voice-ai.txt`](https://github.com/fakiolinho/pq-doctor/blob/main/examples/endpoints/voice-ai.txt).
 
 ## Options
 

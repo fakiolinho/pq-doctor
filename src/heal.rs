@@ -354,6 +354,93 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "redis" => maybe_tls_remedy(f, os, "redis"),
         c if c.starts_with("maybe-tls:") => maybe_tls_remedy(f, os, &c["maybe-tls:".len()..]),
 
+        "asterisk-sip" => {
+            let mut steps = Vec::new();
+            if d.contains("plaintext") {
+                steps.push(code(
+                    "Add a TLS transport in pjsip.conf (keep the UDP one only for trunks that can't do TLS yet):",
+                    "[transport-tls]\ntype=transport\nprotocol=tls\nbind=0.0.0.0:5061\ncert_file=/etc/asterisk/keys/asterisk.crt\npriv_key_file=/etc/asterisk/keys/asterisk.key\nmethod=tlsv1_3",
+                ));
+                steps.push(step("Point endpoints at it (`transport=transport-tls`) and register phones with `;transport=tls`. Ask each SIP trunk provider for SIP-TLS on 5061."));
+            }
+            if d.contains("method=") || d.contains("pinned") {
+                steps.push(code(
+                    "Let TLS reach 1.3: in each TLS transport, set the method to TLS 1.3 (or remove the line to negotiate the highest):",
+                    "method=tlsv1_3",
+                ));
+            }
+            if d.contains("no ML-KEM") || d.contains("OpenSSL version unknown") {
+                steps.push(os.openssl_upgrade());
+                steps.push(step("Asterisk uses the system OpenSSL: after the upgrade, restart Asterisk so it loads the new library."));
+            }
+            steps.push(code(
+                "Apply and check:",
+                "asterisk -rx 'module reload res_pjsip.so'\nasterisk -rx 'pjsip show transports'",
+            ));
+            Remedy {
+                summary: "SIP signalling carries call setup, and with SDES-SRTP the media keys too, so it has to be TLS 1.3 with ML-KEM.".into(),
+                steps,
+                verify: Some("sudo pq-doctor\npq-doctor probe sips://<pbx>:5061".into()),
+            }
+        }
+
+        "asterisk-media" => Remedy {
+            summary: if d.contains("unencrypted") {
+                "RTP without SRTP: anyone on the path can record the audio, today.".into()
+            } else {
+                "SRTP is on, but its keys are only as safe as the way they're agreed.".into()
+            },
+            steps: vec![
+                code(
+                    "Encrypt media on every endpoint. For phones and trunks over SIP-TLS:",
+                    "media_encryption=sdes\nmedia_encryption_optimistic=no",
+                ),
+                step("SDES puts the SRTP keys inside the SIP message, so the media is exactly as post-quantum as SIP: fix the 'Asterisk SIP signalling' row first, on every hop (phones, SBC, trunk)."),
+                step("For WebRTC endpoints use `media_encryption=dtls` (with `webrtc=yes`). DTLS-SRTP is classical in today's browsers and Asterisk; nothing to switch on yet, but it beats plaintext."),
+                code("Reload:", "asterisk -rx 'module reload res_pjsip.so'"),
+            ],
+            verify: Some("sudo pq-doctor".into()),
+        },
+
+        "freeswitch-sip" => Remedy {
+            summary: "FreeSWITCH SIP needs TLS, allowed up to 1.3, on an OpenSSL with ML-KEM.".into(),
+            steps: vec![
+                code(
+                    "In vars.xml, enable TLS and allow TLS 1.3:",
+                    "<X-PRE-PROCESS cmd=\"set\" data=\"internal_ssl_enable=true\"/>\n<X-PRE-PROCESS cmd=\"set\" data=\"external_ssl_enable=true\"/>\n<X-PRE-PROCESS cmd=\"set\" data=\"sip_tls_version=tlsv1.2,tlsv1.3\"/>",
+                ),
+                os.openssl_upgrade(),
+                code("Restart the profiles:", "fs_cli -x 'sofia profile internal restart'\nfs_cli -x 'sofia profile external restart'"),
+            ],
+            verify: Some("sudo pq-doctor\npq-doctor probe sips://<pbx>:5061".into()),
+        },
+
+        "freeswitch-media" => Remedy {
+            summary: "Without rtp_secure_media, calls fall back to plaintext RTP.".into(),
+            steps: vec![
+                code(
+                    "Require SRTP on the profiles or dialplan (vars.xml or the profile):",
+                    "<X-PRE-PROCESS cmd=\"set\" data=\"rtp_secure_media=mandatory:AES_CM_128_HMAC_SHA1_80\"/>",
+                ),
+                step("These SDES keys travel inside SIP: they're post-quantum only if every SIP hop is TLS 1.3 with ML-KEM (see 'FreeSWITCH SIP signalling')."),
+            ],
+            verify: Some("sudo pq-doctor".into()),
+        },
+
+        "kamailio-sip" => Remedy {
+            summary: "Kamailio's TLS must be on and allowed to reach 1.3, on an OpenSSL with ML-KEM.".into(),
+            steps: vec![
+                code(
+                    "kamailio.cfg: enable TLS and listen on 5061:",
+                    "#!define WITH_TLS\nenable_tls=yes\nlisten=tls:0.0.0.0:5061",
+                ),
+                code("tls.cfg: allow TLS 1.3 (TLSv1.2+ negotiates the highest):", "[server:default]\nmethod = TLSv1.2+"),
+                os.openssl_upgrade(),
+                code("Reload:", "kamcmd tls.reload"),
+            ],
+            verify: Some("sudo pq-doctor\npq-doctor probe sips://<proxy>:5061".into()),
+        },
+
         "smtp" => Remedy {
             summary: "The mail server's STARTTLS doesn't offer ML-KEM.".into(),
             steps: vec![

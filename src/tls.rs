@@ -32,6 +32,10 @@ pub enum StartTls {
 
 #[derive(Debug, Clone)]
 pub struct TlsProbe {
+    /// host:port contacted.
+    pub endpoint: String,
+    /// The server's certificate, parsed.
+    pub cert: Option<crate::cert::CertInfo>,
     /// The PQ group the server accepted when offered only PQ groups, or why
     /// the handshake failed.
     pub pq_only: Result<String, String>,
@@ -59,17 +63,19 @@ pub fn is_pq_group(name: &str) -> bool {
 struct RecordingVerifier {
     provider: Arc<CryptoProvider>,
     scheme: Mutex<Option<SignatureScheme>>,
+    leaf: Mutex<Option<Vec<u8>>>,
 }
 
 impl ServerCertVerifier for RecordingVerifier {
     fn verify_server_cert(
         &self,
-        _end_entity: &CertificateDer<'_>,
+        end_entity: &CertificateDer<'_>,
         _intermediates: &[CertificateDer<'_>],
         _server_name: &ServerName<'_>,
         _ocsp_response: &[u8],
         _now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
+        *self.leaf.lock().unwrap() = Some(end_entity.as_ref().to_vec());
         Ok(ServerCertVerified::assertion())
     }
 
@@ -130,6 +136,7 @@ fn config(
     let verifier = Arc::new(RecordingVerifier {
         provider: provider.clone(),
         scheme: Mutex::new(None),
+        leaf: Mutex::new(None),
     });
     let versions: &[&'static rustls::SupportedProtocolVersion] = if tls13_only {
         &[&rustls::version::TLS13]
@@ -239,6 +246,7 @@ struct Handshake {
     group: Option<String>,
     protocol: Option<String>,
     auth_scheme: Option<String>,
+    cert: Option<crate::cert::CertInfo>,
 }
 
 fn handshake(
@@ -264,12 +272,19 @@ fn handshake(
         .map(|g| format!("{:?}", g.name()));
     let protocol = conn.protocol_version().map(|v| format!("{v:?}"));
     let auth_scheme = verifier.scheme.lock().unwrap().map(|s| format!("{s:?}"));
+    let cert = verifier
+        .leaf
+        .lock()
+        .unwrap()
+        .as_deref()
+        .and_then(crate::cert::parse);
     conn.send_close_notify();
     let _ = conn.complete_io(&mut sock);
     Ok(Handshake {
         group,
         protocol,
         auth_scheme,
+        cert,
     })
 }
 
@@ -302,14 +317,22 @@ pub fn probe(
         }
     }
 
-    let (default_group, protocol, mut auth_scheme) = match &mixed {
-        Ok(h) => (h.group.clone(), h.protocol.clone(), h.auth_scheme.clone()),
-        Err(_) => (None, None, None),
+    let (default_group, protocol, mut auth_scheme, mut cert) = match &mixed {
+        Ok(h) => (
+            h.group.clone(),
+            h.protocol.clone(),
+            h.auth_scheme.clone(),
+            h.cert.clone(),
+        ),
+        Err(_) => (None, None, None, None),
     };
     let pq_only = match pq_only {
         Ok(h) => {
             if auth_scheme.is_none() {
                 auth_scheme = h.auth_scheme.clone();
+            }
+            if cert.is_none() {
+                cert = h.cert.clone();
             }
             Ok(h.group.unwrap_or_else(|| "unknown".into()))
         }
@@ -321,6 +344,8 @@ pub fn probe(
         }
     }
     Ok(TlsProbe {
+        endpoint: format!("{host}:{port}"),
+        cert,
         pq_only,
         default_group,
         protocol,
@@ -332,6 +357,14 @@ fn short_error(e: &anyhow::Error) -> String {
     let s = format!("{e:#}");
     if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
         "server refused every PQ group (handshake_failure)".into()
+    } else if s.contains("unexpected end of file")
+        || s.contains("Connection reset")
+        || s.contains("connection reset")
+        || s.contains("IllegalParameter")
+    {
+        // Some servers and load balancers drop the connection instead of
+        // sending an alert when no group is in common.
+        "server refused every PQ group (closed the connection)".into()
     } else if s.contains("ProtocolVersion") || s.contains("protocol_version") {
         "server does not speak TLS 1.3".into()
     } else {
@@ -398,6 +431,9 @@ mod tests {
         assert_eq!(p.default_group.as_deref(), Some("X25519MLKEM768"));
         assert_eq!(p.protocol.as_deref(), Some("TLSv1_3"));
         assert!(!p.auth_is_pq());
+        let cert = p.cert.expect("certificate parsed");
+        assert_eq!(cert.key_label(), "EC P-384");
+        assert_eq!(p.endpoint, format!("127.0.0.1:{port}"));
     }
 
     #[test]

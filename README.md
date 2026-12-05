@@ -61,6 +61,8 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Inside-out.** It runs on the host and sees what an outside scanner can't: outbound calls from PHP, Ruby, Python and Node, the SSH client, the tunnel, the database on `localhost`, and pinned groups in nginx config.
 - **Negotiated, not assumed.** Every TLS row is a real handshake. Outbound rows make a real request and read back the group the server saw. Version-based guesses are clearly labelled "inferred".
 - **Delivered, not just offered.** `pq-doctor logs` counts the key exchange your *real visitors* used, from nginx's `$ssl_curve`. A client without PQ support silently falls back to classical, and only your logs show it.
+- **Telephony-aware.** It reads Asterisk, FreeSWITCH and Kamailio configs (plaintext SIP, TLS pinned to 1.2, unencrypted or SDES media), and probes `sips://`, `wss://` and `turns://`.
+- **Audit-ready.** Every TLS row records the certificate (key, size, expiry), and `--cbom` turns any run into a CycloneDX 1.6 cryptography bill of materials.
 - **Container-aware.** `pq-doctor docker` audits every running container from the host. The image is a 6 MB static binary you can `COPY --from` into any image as a CI gate.
 - **Kubernetes-native.** `pq-doctor k8s` discovers every Service and Ingress in a cluster and probes them, with read-only RBAC and a ready-made CronJob.
 - **Heals.** `pq-doctor heal` turns every red row into exact steps for your OS: the upgrade, the config line, the reload, and the check. It changes nothing itself.
@@ -101,6 +103,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 |---|---|
 | `pq-doctor` | Audits this host: inbound HTTPS, nginx, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
+| `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself. |
 | `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
 | `pq-doctor heal` | Prints a fix plan for every row that isn't post-quantum. `--from report.json` heals a saved report. Changes nothing. |
@@ -110,6 +113,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 |---|---|
 | `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`). |
 | `--fix` | After the table, print a step-by-step fix plan for every red row. |
+| `--cbom` | Print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
 | `--strict` | Exit status 2 if any row is not PQ: drop it into CI, cron or a deploy gate. |
 | `--brief` | Layer and status only. |
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
@@ -165,6 +169,8 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 - [Quickstart](https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/): install to first fix in five minutes
 - [Fix what's red (heal)](https://fakiolinho.github.io/pq-doctor/guides/heal/): how the fix plan is built
+- [Telephony and voice AI](https://fakiolinho.github.io/pq-doctor/guides/telephony/): PBX configs, SIP/WSS/TURN, provider lists
+- [CBOM and certificate inventory](https://fakiolinho.github.io/pq-doctor/reference/cbom/)
 - [Docker](https://fakiolinho.github.io/pq-doctor/guides/docker/): audit running containers, probe Docker networks, CI gates in images
 - [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/): in-cluster audits, RBAC, CronJob
 - [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/): cosign, attestations, checksums, SBOM

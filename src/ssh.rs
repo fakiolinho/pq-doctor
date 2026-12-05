@@ -20,6 +20,8 @@ pub const PQ_KEX: &[&str] = &[
 
 #[derive(Debug, Clone)]
 pub struct SshProbe {
+    /// host:port contacted.
+    pub endpoint: String,
     pub banner: String,
     pub kex: Vec<String>,
     pub host_keys: Vec<String>,
@@ -63,6 +65,7 @@ pub fn probe(host: &str, port: u16, timeout: Duration) -> Result<SshProbe> {
     sock.read_exact(&mut packet).context("reading KEXINIT")?;
     let (kex, host_keys) = parse_kexinit_packet(&packet)?;
     Ok(SshProbe {
+        endpoint: format!("{host}:{port}"),
         banner,
         kex,
         host_keys,
@@ -149,6 +152,7 @@ mod tests {
         assert_eq!(kex, ["mlkem768x25519-sha256", "curve25519-sha256"]);
         assert_eq!(hk, ["ssh-ed25519", "rsa-sha2-512"]);
         let probe = SshProbe {
+            endpoint: String::new(),
             banner: String::new(),
             kex,
             host_keys: hk,

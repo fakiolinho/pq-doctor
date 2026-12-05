@@ -6,21 +6,23 @@ Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh`, `b
 
 ## Commands
 
-- `sudo pq-doctor`: audit this host (system OpenSSL, HTTPS :443, nginx config, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP)
+- `sudo pq-doctor`: audit this host (system OpenSSL, HTTPS :443, nginx config, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP, Asterisk/FreeSWITCH/Kamailio configs)
 - `pq-doctor heal`: fix plan for this host; `pq-doctor heal --from report.json` for a saved report
-- `pq-doctor probe <targets>`: probe endpoints (`host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://`, `mongodb://`)
+- `pq-doctor probe <targets>` or `--file list.txt`: probe endpoints (`host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `wss://`, `turns://`, `redis://`, `mongodb://`)
 - `pq-doctor docker [containers]`: audit running containers from the host
 - `pq-doctor k8s`: discover and probe Services and Ingresses (run as a pod; see deploy/k8s/pq-doctor.yaml)
 - `pq-doctor logs <files>`: post-quantum share of real connections from nginx `$ssl_curve` logs
-- Global flags: `--json`, `--fix`, `--strict` (exit 2 if any row is not PQ), `--brief`, `--offline`, `--color auto|always|never`, `--timeout`
+- Global flags: `--json`, `--cbom` (CycloneDX 1.6 CBOM with certificate inventory), `--fix`, `--strict` (exit 2 if any row is not PQ), `--brief`, `--offline`, `--color auto|always|never`, `--timeout`
 
-Statuses: `pq`, `partial`, `not_pq`, `unknown`. JSON rows have `layer`, `status`, `detail`, `check`, and `fix` (`summary`, `steps[{text, code}]`, `verify`).
+Statuses: `pq`, `partial`, `not_pq`, `unknown`. JSON rows have `layer`, `status`, `detail`, `check`, `fix` (`summary`, `steps[{text, code}]`, `verify`) and `evidence` (protocol, version, groups, signature, certificate).
 
 ## Docs
 
 - [Quickstart](https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/)
 - [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/)
 - [Fix what's red (heal)](https://fakiolinho.github.io/pq-doctor/guides/heal/)
+- [Telephony and voice AI](https://fakiolinho.github.io/pq-doctor/guides/telephony/)
+- [CBOM and certificate inventory](https://fakiolinho.github.io/pq-doctor/reference/cbom/)
 - [Docker](https://fakiolinho.github.io/pq-doctor/guides/docker/)
 - [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/)
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/)

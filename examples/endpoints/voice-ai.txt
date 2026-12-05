@@ -1,0 +1,30 @@
+# Public APIs a voice-AI / contact-center stack commonly calls.
+# Run: pq-doctor probe --file examples/endpoints/voice-ai.txt
+# Copy this file, delete what you don't use, and add your own:
+# SIP trunks (sips://host:5061), TURN servers (turns://host:5349),
+# WebRTC/SIP over WebSockets (wss://host:8089), databases, internal APIs.
+
+# LLMs
+api.openai.com
+api.anthropic.com
+generativelanguage.googleapis.com
+
+# Speech (ASR / TTS)
+speech.googleapis.com
+api.deepgram.com
+api.assemblyai.com
+api.elevenlabs.io
+
+# CPaaS / CCaaS
+api.twilio.com
+api.telnyx.com
+api.vonage.com
+api.plivo.com
+
+# Messaging channels
+graph.facebook.com     # WhatsApp Cloud API, Messenger
+api.telegram.org
+chatapi.viber.com
+
+# Payments
+api.stripe.com
