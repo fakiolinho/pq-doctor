@@ -5,7 +5,7 @@ Every command except `logs` prints the same shape with `--json`:
 ```json
 {
   "tool": "pq-doctor",
-  "version": "0.3.0",
+  "version": "0.6.0",
   "generated_at_unix": 1796489003,
   "scope": "probe",
   "findings": [
@@ -36,7 +36,7 @@ Every command except `logs` prints the same shape with `--json`:
 | `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
 | `findings[].status` | string | `pq`, `partial`, `not_pq` or `unknown` |
 | `findings[].detail` | string | What was seen |
-| `findings[].check` | string | Which check made the row: `system-openssl`, `https-local`, `nginx`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `redis`, `smtp`, `tls`, `ssh`, `ingress`, `maybe-tls:<service>`, `docker`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `crypto-policy`, `homebrew-openssl`, `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`, `inside-outside`, `schannel`, `rdp` |
+| `findings[].check` | string | Which check made the row: `system-openssl`, `https-local`, `nginx`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `redis`, `smtp`, `tls`, `ssh`, `ingress`, `maybe-tls:<service>`, `docker`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `crypto-policy`, `homebrew-openssl`, `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`, `inside-outside`, `schannel`, `rdp`. The [findings glossary](findings.md) explains each one. |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
 | `findings[].evidence` | object, optional | What the handshake showed: `protocol` (`tls`/`ssh`), `endpoint`, `version`, `key_exchange`, `pq_key_exchange`, `signature`, `cert`, `ssh_kex`, `ssh_host_keys` |
 | `evidence.cert` | object, optional | `subject`, `issuer`, `key_algorithm`, `key_size`, `curve`, `signature_algorithm`, `not_before_unix`, `not_after_unix`, `sha256`, `pq` |

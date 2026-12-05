@@ -35,7 +35,7 @@ These matter mostly for **outbound** calls: your app talking to payment gateways
 | **Rust** | rustls + aws-lc-rs: PQ, and preferred by default in 0.23.x. rustls + ring: not PQ. `native-tls`: whatever the OS library is (OpenSSL on Linux; SecureTransport on macOS, which is not PQ; Schannel on Windows). | Check `cargo tree -e features -i rustls`: a crate that sets `default-features = false` on rustls can drop `prefer-post-quantum`. | probe |
 | **Java / Kotlin / Scala** | JDK 27+. Earlier JDKs (incl. 17, 21 and 25 LTS) aren't PQ in JSSE by default. Bouncy Castle JSSE can add it. | Netty with `netty-tcnative` uses BoringSSL/OpenSSL, not JSSE. | host (version) |
 | **C / C++** | Whichever library you link: see the table above. libcurl inherits its backend. | Static builds and vendored copies keep their own old OpenSSL. Check with `ldd` and `strings`. | probe |
-| **.NET** | Uses the OS library: OpenSSL on Linux, Schannel on Windows, Apple's stack on macOS. | On Linux, same rule as OpenSSL. Windows Schannel PQ status: verify. | probe |
+| **.NET** | Uses the OS library: OpenSSL on Linux, Schannel on Windows, Apple's stack on macOS. | On Linux, same rule as OpenSSL. On Windows, Schannel has ML-KEM from Windows 11 24H2/25H2 (build 26100.8514) and Server 2025, but it's off by default: see [Windows Schannel](../reference/findings.md#schannel). | probe |
 
 ## Web protocols
 

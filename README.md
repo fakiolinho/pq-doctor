@@ -22,8 +22,8 @@
 $ sudo pq-doctor
 pq-doctor · host · 8 layers checked
 
-  + System OpenSSL            post-quantum  OpenSSL 3.5.10 offers X25519MLKEM768 by default
-                                            (inferred)
+  + System OpenSSL            post-quantum  OpenSSL 3.5.10: supports and offers X25519MLKEM768 by
+                                            default (tested)
   + HTTPS on this box (:443)  post-quantum  TLS 1.3, negotiates X25519MLKEM768; auth RSA_PSS_SHA512
                                             (classical)
   x nginx config              not PQ        ssl_ecdh_curve pins classical groups (prime256v1); add

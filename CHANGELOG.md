@@ -6,6 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Findings glossary** in the docs: what every check looks at, what its verdicts mean, and the usual fix. `pq-doctor heal` ends each item with a link to its entry, and a test keeps the glossary in step with the code.
 - Windows checks: **Windows Schannel** (reads `Get-TlsEccCurve` and the build: supported from Windows 11 24H2/25H2 26100.8514 and Server 2025, disabled by default), PowerShell/.NET outbound through Schannel, IIS, and RDP. It detects a Group Policy curve list (which silently overrides `Enable-TlsEccCurve`) and gives the matching fix. CI audits a Windows Server 2025 runner, applies the suggested fix, and checks that Schannel and PowerShell outbound become post-quantum.
 - `rdp://` targets and port 3389: RDP negotiation, then the TLS handshake.
 

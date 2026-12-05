@@ -92,10 +92,10 @@ Two flavours, both on GHCR and Docker Hub (`fakiolinho/pq-doctor`), for linux/am
 
 | Flavour | Tags | Size | Use it for |
 |---|---|---|---|
-| **Default** (distroless) | `0.5.1`, `0.5`, `0`, `latest` | ~3 MB compressed | CI gates, Kubernetes, `COPY --from`, `docker run ... probe` |
-| **Alpine** | `0.5.1-alpine`, `0.5-alpine`, `0-alpine`, `alpine` | ~10 MB compressed | A shell next to pq-doctor: `docker run -it --entrypoint sh fakiolinho/pq-doctor:alpine`, with `openssl`, `curl` and `jq` for cross-checking and scripts |
+| **Default** (distroless) | `0.6.0`, `0.6`, `0`, `latest` | ~3 MB compressed | CI gates, Kubernetes, `COPY --from`, `docker run ... probe` |
+| **Alpine** | `0.6.0-alpine`, `0.6-alpine`, `0-alpine`, `alpine` | ~10 MB compressed | A shell next to pq-doctor: `docker run -it --entrypoint sh fakiolinho/pq-doctor:alpine`, with `openssl`, `curl` and `jq` for cross-checking and scripts |
 
-Pin `0.5` to get fixes automatically, or the full version for reproducible builds.
+The alias and `-alpine` tags start with 0.6.0; 0.5.0 and earlier have only the full version and `latest`. Pin `0.6` to get fixes automatically, or the full version for reproducible builds.
 
 | | |
 |---|---|
