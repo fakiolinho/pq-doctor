@@ -358,6 +358,9 @@ jobs:
     needs: [version, github-release]
     if: vars.CLOUDSMITH_REPO != ''
     runs-on: ubuntu-latest
+    # A third-party mirror: if Cloudsmith refuses the upload (plan, key), the
+    # release itself still succeeds.
+    continue-on-error: true
     steps:
       - uses: actions/download-artifact@v8
         with:
