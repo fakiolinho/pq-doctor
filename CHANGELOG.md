@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-05
+
 ### Added
 
 - `pq-doctor k8s`: discovers Services and Ingresses through the Kubernetes API and probes every port that looks like TLS, SSH or a database. Includes read-only RBAC, a weekly CronJob (`deploy/k8s/pq-doctor.yaml`), a container image and a minikube end-to-end test.
