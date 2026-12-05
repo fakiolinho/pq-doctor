@@ -13,6 +13,8 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Improve the docs.** If something confused you, it will confuse the next person.
 - **Propose a feature** in an issue before writing a large change.
 
+Every issue starts from a form ([new issue](https://github.com/fakiolinho/pq-doctor/issues/new/choose)): **Wrong verdict**, **Bug**, **Fix plan (heal)**, **New check** or **Feature request**. Each one asks the same few questions first (searched existing issues, on the latest release) and then the version, OS and install method, so we can reproduce it without a round trip.
+
 ## Set up
 
 You need Rust (stable, 1.85+) and a C compiler (for `aws-lc-rs`). Docker is optional, for the end-to-end checks.

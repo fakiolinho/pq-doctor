@@ -1,0 +1,67 @@
+name: New check
+description: A layer pq-doctor should check, or a correction to the coverage guide
+title: "[Check] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. pq-doctor only reports what it can measure or read, so the most useful thing here is how to tell whether the component is post-quantum, with a source. The [coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/) lists what's covered today.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/fakiolinho/pq-doctor/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "I'm on the latest release (`pq-doctor --version`), or I checked that the latest release still has this problem."
+          required: true
+        - label: "It isn't already in the [findings glossary](https://fakiolinho.github.io/pq-doctor/reference/findings/) or the [coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/)."
+          required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - "Host (Linux)"
+        - "Host (macOS / workstation)"
+        - "Host (Windows)"
+        - "Docker"
+        - "Kubernetes"
+        - "Telephony / voice"
+        - "Probe (a new protocol or port)"
+        - "Coverage guide only"
+    validations:
+      required: true
+  - type: input
+    id: component
+    attributes:
+      label: Component and versions
+      placeholder: "RabbitMQ 4.x, Asterisk 22 SIP-TLS, Linkerd 2.18"
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to tell whether it's post-quantum
+      description: "Port, protocol, handshake, config key or command that reveals the key exchange."
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Primary source
+      description: "Release notes or docs that state its PQ support."
+      placeholder: "https://..."
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: How to fix it when it's classical
+      description: "The upgrade or config change `pq-doctor heal` should suggest, if you know it."
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Running as root or not, inside a container, behind a proxy, --offline, links, screenshots."

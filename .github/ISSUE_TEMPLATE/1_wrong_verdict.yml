@@ -1,0 +1,108 @@
+name: Wrong verdict
+description: A row says post-quantum, not PQ, partial or unknown, and that's wrong
+title: "[Verdict] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **If a row says post-quantum when the connection is actually classical, report it privately** instead, as described in [SECURITY.md](https://github.com/fakiolinho/pq-doctor/blob/main/SECURITY.md): people rely on that verdict.
+
+        The [findings glossary](https://fakiolinho.github.io/pq-doctor/reference/findings/) explains what each check looks at; it may already answer the question.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/fakiolinho/pq-doctor/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "I'm on the latest release (`pq-doctor --version`), or I checked that the latest release still has this problem."
+          required: true
+        - label: "I read this row's entry in the [findings glossary](https://fakiolinho.github.io/pq-doctor/reference/findings/)."
+          required: true
+  - type: input
+    id: row
+    attributes:
+      label: Row
+      description: "The layer name as printed, and its check id from `--json` if you have it."
+      placeholder: "PostgreSQL (:5432), check postgres"
+    validations:
+      required: true
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: What pq-doctor said, and what's right
+      options:
+        - "Says post-quantum, but it's classical"
+        - "Says not PQ, but it's post-quantum"
+        - "Says partial, but it's fully one or the other"
+        - "Says unknown, but it could tell"
+        - "Right verdict, wrong or misleading detail text"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - "host (pq-doctor)"
+        - "probe"
+        - "docker"
+        - "k8s"
+        - "logs"
+        - "--domain (inside vs outside)"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: "Output of the same command with `--json`. Remove hostnames or IPs you don't want to share."
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How you know the real answer
+      description: "e.g. `openssl s_client -groups X25519MLKEM768 -connect host:443`, `ssh -vv`, a packet capture, server config, versions."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: pq-doctor version
+      description: "Output of `pq-doctor --version`."
+      placeholder: "pq-doctor 0.6.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: "OS, version and architecture. On Linux, PRETTY_NAME from /etc/os-release; on Windows, the build from `winver`."
+      placeholder: "Ubuntu 26.04 x86_64 / macOS 26.1 arm64 / Windows Server 2025 build 26100.8524"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed pq-doctor
+      options:
+        - "install.sh / install.ps1"
+        - "Homebrew"
+        - "cargo install / cargo binstall"
+        - ".deb / .rpm"
+        - "Docker image (distroless)"
+        - "Docker image (alpine)"
+        - "Release archive (tar.gz / zip)"
+        - "winget / Scoop"
+        - "Built from source"
+        - "Not installed yet / not relevant"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Running as root or not, inside a container, behind a proxy, --offline, links, screenshots."
