@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- Images are signed with cosign 3, and the release verifies every signature with the same command the docs give users. Images up to 0.6.0 were signed with cosign 2: on GHCR, verify them with `--new-bundle-format=false`.
+
 ## 0.6.0 - 2026-12-06
 
 ### Added
