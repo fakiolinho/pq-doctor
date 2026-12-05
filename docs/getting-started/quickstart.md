@@ -44,7 +44,7 @@ sudo pq-doctor heal
 6 things to fix. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
 
 1. System OpenSSL  not PQ
-   Found  OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+   Found  OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
    Why    The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP,
           Postfix, ...) is classical.
    a. Upgrade Ubuntu 24.04 to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so
@@ -54,6 +54,7 @@ sudo pq-doctor heal
    Check
         openssl version   # 3.5.0 or newer
         openssl list -kem-algorithms | grep -i mlkem
+   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#system-openssl
 
 ...
 
@@ -68,6 +69,7 @@ sudo pq-doctor heal
         sudo systemctl restart php8.4-fpm
    Check
         pq-doctor   # the outbound rows should say negotiated X25519MLKEM768
+   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#outbound
 
 6. PostgreSQL (:5432)  not PQ
    Found  TLS 1.3, classical only: secp256r1; auth RSA_PSS_SHA256 (classical)
@@ -87,6 +89,7 @@ sudo pq-doctor heal
       driver on JDK 27.
    Check
         sudo pq-doctor
+   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#postgres
 ```
 
 The plan is specific to what was found and to your OS. One upgrade usually fixes several rows, and the plan points back to it instead of repeating it. Every item ends with a check command.

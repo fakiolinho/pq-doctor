@@ -103,6 +103,71 @@ impl Finding {
 
 /// The check id for the host audit's fixed row labels and `probe` labels.
 /// Kubernetes rows set theirs explicitly.
+/// The findings glossary on the docs site.
+pub const GLOSSARY_URL: &str = "https://fakiolinho.github.io/pq-doctor/reference/findings/";
+
+/// Every entry in docs/reference/findings.md, by anchor.
+pub const GLOSSARY: &[&str] = &[
+    "system-openssl",
+    "homebrew-openssl",
+    "crypto-policy",
+    "https-local",
+    "nginx",
+    "tls",
+    "ingress",
+    "ssh-server",
+    "ssh",
+    "ssh-client",
+    "postgres",
+    "mysql",
+    "redis",
+    "maybe-tls",
+    "smtp",
+    "rdp",
+    "schannel",
+    "outbound",
+    "versions",
+    "java",
+    "go-cli",
+    "cloudflared",
+    "tailscale",
+    "vpn",
+    "browser",
+    "macos-tls",
+    "ssh-keys",
+    "docker-hint",
+    "docker",
+    "inside-outside",
+    "asterisk-sip",
+    "asterisk-media",
+    "freeswitch-sip",
+    "freeswitch-media",
+    "kamailio-sip",
+];
+
+/// The glossary anchor for a check (several checks share one entry).
+pub fn glossary_anchor(check: &str) -> &str {
+    if check.starts_with("outbound-") {
+        "outbound"
+    } else if check.starts_with("versions-") {
+        "versions"
+    } else if check.starts_with("maybe-tls") {
+        "maybe-tls"
+    } else {
+        check
+    }
+}
+
+/// Link to the glossary entry for a check.
+pub fn glossary_link(check: &str) -> String {
+    let a = glossary_anchor(check);
+    if GLOSSARY.contains(&a) {
+        format!("{GLOSSARY_URL}#{a}")
+    } else {
+        GLOSSARY_URL.to_string()
+    }
+}
+
 pub fn check_for_layer(layer: &str) -> &'static str {
     const PREFIXES: &[(&str, &str)] = &[
         ("System OpenSSL", "system-openssl"),
@@ -149,4 +214,77 @@ pub struct Report {
     pub generated_at_unix: u64,
     pub scope: String,
     pub findings: Vec<Finding>,
+}
+
+#[cfg(test)]
+mod glossary_tests {
+    use super::*;
+
+    #[test]
+    fn every_check_has_a_glossary_entry() {
+        let doc = include_str!("../docs/reference/findings.md");
+        for a in GLOSSARY {
+            assert!(
+                doc.contains(&format!("{{#{a}}}")),
+                "docs/reference/findings.md has no {{#{a}}}"
+            );
+        }
+        // Every check id the code produces.
+        let src = [
+            include_str!("host.rs"),
+            include_str!("workstation.rs"),
+            include_str!("telephony.rs"),
+            include_str!("windows.rs"),
+            include_str!("docker.rs"),
+            include_str!("outside.rs"),
+            include_str!("k8s.rs"),
+            include_str!("logs.rs"),
+            include_str!("report.rs"),
+        ]
+        .concat();
+        let mut ids: Vec<String> = src
+            .split("with_check(\"")
+            .skip(1)
+            .filter_map(|r| r.split('"').next().map(str::to_string))
+            .collect();
+        ids.extend(
+            src.split("check: \"")
+                .skip(1)
+                .filter_map(|r| r.split('"').next().map(str::to_string)),
+        );
+        for layer in [
+            "System OpenSSL",
+            "Homebrew OpenSSL",
+            "System crypto policy",
+            "HTTPS on this box",
+            "nginx config",
+            "SSH server",
+            "SSH client",
+            "curl outbound",
+            "PHP outbound",
+            "Node.js outbound",
+            "Python outbound",
+            "Ruby outbound",
+            "Java",
+            "cloudflared",
+            "Tailscale",
+            "PostgreSQL",
+            "MySQL",
+            "Redis",
+            "SMTP",
+            "RDP",
+            "Windows Schannel",
+            "tls x",
+            "ssh x",
+            "ingress x",
+        ] {
+            ids.push(check_for_layer(layer).to_string());
+        }
+        for id in ids.iter().filter(|i| !i.is_empty() && !i.contains('{')) {
+            assert!(
+                GLOSSARY.contains(&glossary_anchor(id)),
+                "check {id} has no glossary entry"
+            );
+        }
+    }
 }

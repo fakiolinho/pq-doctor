@@ -942,6 +942,11 @@ pub fn render(findings: &[Finding], st: &Style) -> String {
                 out.push_str(&format!("        {}\n", st.code(line)));
             }
         }
+        out.push_str(&format!(
+            "   {}   {}\n",
+            st.dim("More"),
+            st.dim(&crate::report::glossary_link(&f.check))
+        ));
     }
     out
 }

@@ -47,13 +47,15 @@ Each row comes from a known check (`nginx`, `postgres`, `outbound-php`, ...). Th
 
 When one step fixes several rows (one OS upgrade fixes nginx, curl and PHP), the plan prints it once and the other rows say "Same as step 1a above".
 
+Each item ends with a **More** link to its entry in the [findings glossary](../reference/findings.md): what the check looks at, what each verdict means, and the usual fix.
+
 ## Example: a stock Ubuntu 24.04 server
 
 ```
 6 things to fix. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
 
 1. System OpenSSL  not PQ
-   Found  OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+   Found  OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
    Why    The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP,
           Postfix, ...) is classical.
    a. Upgrade Ubuntu 24.04 to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so
@@ -63,6 +65,7 @@ When one step fixes several rows (one OS upgrade fixes nginx, curl and PHP), the
    Check
         openssl version   # 3.5.0 or newer
         openssl list -kem-algorithms | grep -i mlkem
+   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#system-openssl
 
 ...
 
@@ -77,6 +80,7 @@ When one step fixes several rows (one OS upgrade fixes nginx, curl and PHP), the
         sudo systemctl restart php8.4-fpm
    Check
         pq-doctor   # the outbound rows should say negotiated X25519MLKEM768
+   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#outbound
 
 6. PostgreSQL (:5432)  not PQ
    Found  TLS 1.3, classical only: secp256r1; auth RSA_PSS_SHA256 (classical)
@@ -96,6 +100,7 @@ When one step fixes several rows (one OS upgrade fixes nginx, curl and PHP), the
       driver on JDK 27.
    Check
         sudo pq-doctor
+   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#postgres
 ```
 
 *(A real run: [`e2e/Dockerfile.ubuntu2404`](https://github.com/fakiolinho/pq-doctor/blob/main/e2e/Dockerfile.ubuntu2404).)*
