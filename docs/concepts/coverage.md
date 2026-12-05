@@ -129,7 +129,7 @@ There are two unrelated questions:
 | **Swarm control plane** (2377, mTLS) | Go: PQ with Go 1.24+ builds of dockerd | probe, k8s port list |
 | **Swarm overlay data** | **Plaintext by default.** With `--opt encrypted`, IPsec ESP is used with AES-GCM keys distributed by the managers over the control plane, so it's as PQ as 2377. | — |
 | Swarm gossip (7946) | Symmetric-key encryption (memberlist), which is not a key exchange | — |
-| Inside the image | Each image's own OpenSSL, PHP, Node, ... | Run the host audit inside the image (see [kubernetes.md](kubernetes.md#checking-your-images)) |
+| Inside the image | Each image's own OpenSSL, PHP, Node, ... | Run the host audit inside the image (see [kubernetes.md](../guides/kubernetes.md#checking-your-images)) |
 
 ## VPNs and tunnels
 

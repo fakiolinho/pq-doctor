@@ -1,25 +1,76 @@
+# Every pull request and push to main. "All checks passed" is the single
+# status that branch protection requires.
 name: CI
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
 jobs:
   test:
+    name: Test (${{ matrix.os }})
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
-  e2e-debian:
+
+  e2e:
+    name: E2E (${{ matrix.distro }})
+    strategy:
+      matrix:
+        # debian: Debian 13 (OpenSSL 3.5, mostly post-quantum)
+        # ubuntu2404: Ubuntu 24.04 (OpenSSL 3.0, classical) - exercises `heal`
+        distro: [debian, ubuntu2404]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: docker build -f e2e/Dockerfile.debian -t pq-doctor-e2e .
+      - uses: actions/checkout@v7
+      - run: docker build -f e2e/Dockerfile.${{ matrix.distro }} -t pq-doctor-e2e .
       - run: docker run --rm pq-doctor-e2e
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          version: "0.13.1"
+      - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo publish --dry-run --locked
+
+  all-checks:
+    name: All checks passed
+    if: always()
+    needs: [test, e2e, docs, package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+

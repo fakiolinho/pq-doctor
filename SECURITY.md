@@ -30,7 +30,7 @@ pq-doctor is pre-1.0. Only the latest release gets security fixes.
 
 ## Known limits that are not vulnerabilities
 
-These are documented in [docs/how-it-works.md](docs/how-it-works.md#known-limits):
+These are documented in [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/#known-limits):
 
 - **Key exchange only.** Certificates and signatures are reported, not graded. A classical certificate is not a wrong verdict.
 - **Certificates are not validated by probes**, on purpose. pq-doctor answers which key exchange is used, not who the server is.

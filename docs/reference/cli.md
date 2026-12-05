@@ -1,0 +1,76 @@
+# CLI reference
+
+```
+pq-doctor [OPTIONS] [COMMAND]
+```
+
+With no command, pq-doctor audits the host it runs on.
+
+## Commands
+
+| Command | What it does | Guide |
+|---|---|---|
+| *(none)* | Audit this host | [Audit a server](../guides/host-audit.md) |
+| `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
+| `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
+| `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
+| `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
+
+## Options for every command
+
+| Option | Default | Effect |
+|---|---|---|
+| `--json` | off | Print [JSON](json.md) instead of a table |
+| `--brief` | off | Hide the detail column |
+| `--strict` | off | Exit 2 if any row is ❌ Not PQ |
+| `--fix` | off | Print a fix plan after the table |
+| `--timeout <S>` | 5 | Per-connection timeout in seconds |
+| `-h, --help` | | Help |
+| `-V, --version` | | Version |
+
+## Host audit and `heal` options
+
+| Option | Default | Effect |
+|---|---|---|
+| `--offline` | off | No outbound requests. Outbound rows are inferred from library versions. |
+| `--ssh-port <PORT>` | 22 | Local SSH port |
+| `--https-port <PORT>` | 443 | Local HTTPS port |
+
+## `probe`
+
+| Option | Effect |
+|---|---|
+| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://`, `mongodb://` |
+| `--sni <NAME>` | SNI to send instead of the target host |
+
+## `k8s`
+
+| Option | Default | Effect |
+|---|---|---|
+| `-n, --namespace <NS>` | all | Only these namespaces (repeatable) |
+| `--exclude-namespace <NS>` | none | Skip these (repeatable) |
+| `--all-ports` | off | Try TLS on every TCP port |
+| `--no-ingresses` | off | Services only |
+| `--parallel <N>` | 16 | Concurrent probes |
+| `--services-json <FILE>` | | Use `kubectl get svc -A -o json` output instead of the API |
+| `--ingresses-json <FILE>` | | Use `kubectl get ingress -A -o json` output instead of the API |
+
+## `heal`
+
+| Option | Effect |
+|---|---|
+| `--from <FILE>` | Heal a report saved with `--json` instead of auditing this host |
+
+## `logs`
+
+| Option | Effect |
+|---|---|
+| `<FILES>...` | Access logs whose lines include the group (nginx `$ssl_curve`) |
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | Success (and, with `--strict`, nothing is ❌) |
+| 1 | pq-doctor failed: bad arguments, unreadable input, no Kubernetes credentials |
+| 2 | `--strict` and at least one row is ❌ (for `logs`: at least one classical connection) |

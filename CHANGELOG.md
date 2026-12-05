@@ -4,6 +4,20 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-05
+
+### Added
+
+- `pq-doctor heal`: a step-by-step fix plan for every row that isn't post-quantum, with exact commands and config lines tailored to the check, what it found and the OS (e.g. Ubuntu 24.04 → 26.04). `--from report.json` heals a saved report. Changes nothing.
+- `--fix` on every command prints the plan after the table; `--json` rows carry a `fix` object and a `check` id.
+- Releases: static Linux (musl) and macOS binaries with SHA256SUMS and build provenance, the crate on crates.io, and multi-arch container images.
+- Documentation site: https://fakiolinho.github.io/pq-doctor/
+- Ubuntu 24.04 end-to-end test.
+
+### Fixed
+
+- `logs --json --strict` now exits 2 when any connection was classical.
+
 ## 0.2.0 - 2026-12-05
 
 ### Added

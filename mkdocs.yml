@@ -1,0 +1,109 @@
+site_name: pq-doctor
+site_description: "Is your stack post-quantum? Every layer, measured, in one table, with a fix plan for every red row."
+site_url: https://fakiolinho.github.io/pq-doctor/
+repo_url: https://github.com/fakiolinho/pq-doctor
+repo_name: fakiolinho/pq-doctor
+edit_uri: edit/main/docs/
+copyright: MIT licensed. Copyright &copy; 2026 Marios Fakiolas.
+
+theme:
+  name: material
+  icon:
+    logo: material/stethoscope
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.instant
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.action.edit
+    - toc.follow
+
+plugins:
+  - search
+
+validation:
+  omitted_files: info
+  absolute_links: info
+  unrecognized_links: warn
+  anchors: warn
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/fakiolinho/pq-doctor
+    - icon: fontawesome/brands/rust
+      link: https://crates.io/crates/pq-doctor
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+  - Guides:
+      - Audit a server: guides/host-audit.md
+      - Probe endpoints: guides/probing.md
+      - Fix what's red (heal): guides/heal.md
+      - Kubernetes: guides/kubernetes.md
+      - Measure real visitors: guides/delivered-pq.md
+      - CI and monitoring: guides/ci.md
+  - Concepts:
+      - What post-quantum means: concepts/what-is-pq.md
+      - How pq-doctor decides: concepts/how-it-works.md
+      - Coverage guide: concepts/coverage.md
+  - Reference:
+      - CLI: reference/cli.md
+      - JSON output: reference/json.md
+  - Help:
+      - FAQ: faq.md
+      - Troubleshooting: troubleshooting.md
+      - Contributing: https://github.com/fakiolinho/pq-doctor/blob/main/CONTRIBUTING.md
+      - Security: https://github.com/fakiolinho/pq-doctor/blob/main/SECURITY.md
+      - Changelog: https://github.com/fakiolinho/pq-doctor/blob/main/CHANGELOG.md
+      - Releases: https://github.com/fakiolinho/pq-doctor/releases
+
+exclude_docs: |
+  requirements.txt

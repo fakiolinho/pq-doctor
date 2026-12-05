@@ -1,0 +1,189 @@
+# Pushing a tag like v0.3.0 publishes a release:
+#   1. the tag must match Cargo.toml, and every CI check runs;
+#   2. static Linux (musl) and macOS binaries are built and smoke-tested;
+#   3. a GitHub Release is created with the binaries, SHA256SUMS, build
+#      provenance and the CHANGELOG section as notes;
+#   4. the container image is pushed to ghcr.io (linux/amd64, linux/arm64);
+#   5. the crate is published to crates.io with trusted publishing (OIDC),
+#      once CRATES_PUBLISH is "true" (see RELEASING.md);
+#   6. the documentation site is redeployed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match the version in Cargo.toml ($version)"
+            exit 1
+          fi
+          grep -q "^## $version " CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $version' section"; exit 1; }
+          case "$version" in *-*) pre=true ;; *) pre=false ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  binaries:
+    name: Binary (${{ matrix.target }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, run: true }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, run: true }
+          - { os: macos-latest, target: aarch64-apple-darwin, run: true }
+          - { os: macos-latest, target: x86_64-apple-darwin, run: false }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: musl toolchain
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo build --release --locked --target "$TARGET"
+      - name: Smoke test
+        if: matrix.run
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          bin="target/$TARGET/release/pq-doctor"
+          "$bin" --version
+          "$bin" probe cloudflare.com --brief
+          if [ "${TARGET#*linux-musl}" != "$TARGET" ]; then file "$bin" | grep -q "statically linked"; fi
+      - name: Package
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p out
+          cp "target/$TARGET/release/pq-doctor" .
+          tar -czf "out/pq-doctor-$TARGET.tar.gz" pq-doctor README.md LICENSE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-${{ matrix.target }}
+          path: out/*
+
+  github-release:
+    name: GitHub Release
+    needs: [version, checks, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*.tar.gz
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          awk -v v="## $VERSION " 'index($0, v) == 1 {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
+          cat notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          flags=()
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "pq-doctor $GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
+
+  image:
+    name: Container image
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=${{ needs.version.outputs.prerelease == 'false' }}
+          tags: type=semver,pattern={{version}}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Skipped until the owner has published once, added a trusted publisher on
+  # crates.io and set CRATES_PUBLISH to "true" (see RELEASING.md).
+  crates-publish:
+    name: Publish to crates.io
+    needs: [version, github-release]
+    if: vars.CRATES_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if curl -sfo /dev/null -A "pq-doctor-release (github.com/fakiolinho/pq-doctor)" \
+              "https://crates.io/api/v1/crates/pq-doctor/$VERSION"; then
+            echo "pq-doctor@$VERSION is already published"
+            exit 0
+          fi
+          cargo publish --locked
+
+  site:
+    name: Site
+    needs: github-release
+    uses: ./.github/workflows/site.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

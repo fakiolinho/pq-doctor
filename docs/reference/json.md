@@ -1,0 +1,58 @@
+# JSON output
+
+Every command except `logs` prints the same shape with `--json`:
+
+```json
+{
+  "tool": "pq-doctor",
+  "version": "0.3.0",
+  "generated_at_unix": 1796489003,
+  "scope": "probe",
+  "findings": [
+    {
+      "layer": "tls github.com:443",
+      "status": "not_pq",
+      "detail": "TLS 1.3, only classical (X25519): server refused every PQ group (handshake_failure); auth ECDSA_NISTP256_SHA256 (classical)",
+      "check": "tls",
+      "fix": {
+        "summary": "This TLS endpoint only negotiates classical key exchange.",
+        "steps": [
+          { "text": "The server's TLS stack decides. Upgrade it to one that offers ML-KEM: ..." },
+          { "text": "If it's nginx, make sure the groups include a PQ hybrid:", "code": "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;" }
+        ],
+        "verify": "pq-doctor probe github.com:443"
+      }
+    }
+  ]
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tool` | string | Always `pq-doctor` |
+| `version` | string | pq-doctor version |
+| `generated_at_unix` | integer | When the report was made (Unix seconds) |
+| `scope` | string | `host`, `probe`, `k8s`, `logs` or `heal` |
+| `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
+| `findings[].status` | string | `pq`, `partial`, `not_pq` or `unknown` |
+| `findings[].detail` | string | What was seen |
+| `findings[].check` | string | Which check made the row: `system-openssl`, `https-local`, `nginx`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `redis`, `smtp`, `tls`, `ssh`, `ingress`, `maybe-tls:<service>` |
+| `findings[].fix` | object, optional | Present when the row needs fixing |
+| `fix.summary` | string | Why it matters |
+| `fix.steps[]` | array | `text`, and optionally `code` (commands or config) |
+| `fix.verify` | string, optional | Command that confirms the fix |
+
+`heal --from` accepts any report in this shape, including ones from older versions without `check` or `fix`.
+
+## `logs --json`
+
+```json
+{
+  "lines": 182330,
+  "with_group": 182330,
+  "pq": 166656,
+  "groups": { "P-256": 2114, "X25519": 13560, "X25519MLKEM768": 166656 }
+}
+```
+
+Field names and status values are stable within a minor version. Changes are listed in the [changelog](https://github.com/fakiolinho/pq-doctor/blob/main/CHANGELOG.md).

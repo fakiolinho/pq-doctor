@@ -1,11 +1,20 @@
 <h1 align="center">pq-doctor</h1>
 
 <p align="center">
-  <strong>Is your stack post-quantum? Every layer, measured, in one table.</strong>
+  <strong>Is your stack post-quantum? Every layer, measured, in one table, with a fix plan for every red row.</strong>
+</p>
+
+<p align="center">
+  <a href="https://fakiolinho.github.io/pq-doctor/"><strong>Documentation</strong></a> ·
+  <a href="https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/">Quickstart</a> ·
+  <a href="https://fakiolinho.github.io/pq-doctor/concepts/coverage/">Coverage guide</a> ·
+  <a href="https://github.com/fakiolinho/pq-doctor/releases">Releases</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://crates.io/crates/pq-doctor"><img alt="crates.io" src="https://img.shields.io/crates/v/pq-doctor.svg"></a>
+  <a href="https://fakiolinho.github.io/pq-doctor/"><img alt="Docs" src="https://img.shields.io/badge/docs-fakiolinho.github.io%2Fpq--doctor-7e57c2.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
@@ -42,15 +51,22 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Negotiated, not assumed.** Every TLS row is a real handshake. Outbound rows make a real request and read back the group the server saw. Version-based guesses are clearly labelled "inferred".
 - **Delivered, not just offered.** `pq-doctor logs` counts the key exchange your *real visitors* used, from nginx's `$ssl_curve`. A client without PQ support silently falls back to classical, and only your logs show it.
 - **Kubernetes-native.** `pq-doctor k8s` discovers every Service and Ingress in a cluster and probes them, with read-only RBAC and a ready-made CronJob.
+- **Heals.** `pq-doctor heal` turns every red row into exact steps for your OS: the upgrade, the config line, the reload, and the check. It changes nothing itself.
 - **Honest about authentication.** "Post-quantum" here means key exchange. Every row also shows the signature scheme, because certificates and SSH host keys are still classical almost everywhere.
 
 ## Install
 
 ```bash
-cargo install --git https://github.com/fakiolinho/pq-doctor
+cargo install pq-doctor
 ```
 
-Building needs Rust 1.85+ and a C compiler (for `aws-lc-rs`). There's also a container image for probing and Kubernetes; see [docs/kubernetes.md](docs/kubernetes.md).
+Or grab a static binary from [Releases](https://github.com/fakiolinho/pq-doctor/releases) (Linux x86_64/arm64, macOS):
+
+```bash
+curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
+```
+
+Or use the container image, `ghcr.io/fakiolinho/pq-doctor`. See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/).
 
 ## Quick start
 
@@ -58,13 +74,16 @@ Building needs Rust 1.85+ and a C compiler (for `aws-lc-rs`). There's also a con
 # 1. Audit this server (root lets it read nginx config)
 sudo pq-doctor
 
-# 2. Probe anything you can reach
+# 2. Get the fix plan for everything that's red
+sudo pq-doctor heal
+
+# 3. Probe anything you can reach (--fix works on every command)
 pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://mx.example.com:587 sips://pbx.example.com
 
-# 3. Measure what real visitors negotiated
+# 4. Measure what real visitors negotiated
 pq-doctor logs /var/log/nginx/pq.log
 
-# 4. Audit a whole Kubernetes cluster
+# 5. Audit a whole Kubernetes cluster
 kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/pq-doctor.yaml
 ```
 
@@ -75,11 +94,13 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor` | Audits this host: inbound HTTPS, nginx, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
 | `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
+| `pq-doctor heal` | Prints a fix plan for every row that isn't ✅. `--from report.json` heals a saved report. Changes nothing. |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 
 | Flag | Effect |
 |---|---|
 | `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`). |
+| `--fix` | After the table, print a step-by-step fix plan for every red row. |
 | `--strict` | Exit status 2 if any row is ❌ Not PQ: drop it into CI, cron or a deploy gate. |
 | `--brief` | Layer and status only. |
 | `--offline` | No outbound requests: outbound rows are inferred from library versions. |
@@ -96,9 +117,11 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | ❌ **Not PQ** | Classical only, or no TLS at all. Each row says why and usually what to change. |
 | ❔ **Unknown** | The component is there, but pq-doctor couldn't tell. The detail column says why. |
 
-[docs/how-it-works.md](docs/how-it-works.md) explains exactly how each row is decided.
+[How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/) explains exactly how each row is decided.
 
 ## What to fix first
+
+`pq-doctor heal` orders and writes this for you. In short:
 
 1. **Anything that carries secrets across a network you don't control:** outbound API calls, database connections between hosts, SMTP relays, VPNs.
 2. **Long-lived data:** health, financial or legal records, anything that must stay secret for 10+ years.
@@ -108,15 +131,15 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 ## Your stack
 
-[**docs/coverage.md**](docs/coverage.md) goes through the stack piece by piece: PHP, Ruby and Rails, Python, Node, Go, Rust, Java, C/C++; HTTP/2, HTTP/3, gRPC, WebSockets; PostgreSQL, MySQL, Redis, MongoDB, Elasticsearch, Meilisearch; Grafana, ELK, OpenTelemetry, Datadog; Kafka, RabbitMQ, NATS, MQTT; SIP, SRTP, WebRTC, PBX, CCaaS; WhatsApp, Telegram, Viber, Messenger; Kubernetes, service meshes, Docker and Swarm. For each one it covers what decides whether it's PQ, the status as of late 2026, and how to check it.
+[**The coverage guide**](https://fakiolinho.github.io/pq-doctor/concepts/coverage/) goes through the stack piece by piece: PHP, Ruby and Rails, Python, Node, Go, Rust, Java, C/C++; HTTP/2, HTTP/3, gRPC, WebSockets; PostgreSQL, MySQL, Redis, MongoDB, Elasticsearch, Meilisearch; Grafana, ELK, OpenTelemetry, Datadog; Kafka, RabbitMQ, NATS, MQTT; SIP, SRTP, WebRTC, PBX, CCaaS; WhatsApp, Telegram, Viber, Messenger; Kubernetes, service meshes, Docker and Swarm. For each one it covers what decides whether it's PQ, the status as of late 2026, and how to check it.
 
 ## In CI
 
 ```yaml
 - name: Post-quantum gate
   run: |
-    cargo install --git https://github.com/fakiolinho/pq-doctor
-    pq-doctor probe --strict https://staging.example.com postgres://staging-db.internal
+    curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
+    ./pq-doctor probe --strict --fix https://staging.example.com postgres://staging-db.internal
 ```
 
 ## Safety
@@ -127,10 +150,14 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 ## Docs
 
-- [How it works](docs/how-it-works.md): the exact test behind every row
-- [Coverage guide](docs/coverage.md): languages, protocols, databases, observability, telephony, messaging, containers
-- [Kubernetes](docs/kubernetes.md): in-cluster audits, RBAC, CronJob, limits
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
+**[fakiolinho.github.io/pq-doctor](https://fakiolinho.github.io/pq-doctor/)**
+
+- [Quickstart](https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/): install to first fix in five minutes
+- [Fix what's red (heal)](https://fakiolinho.github.io/pq-doctor/guides/heal/): how the fix plan is built
+- [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/): in-cluster audits, RBAC, CronJob
+- [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): languages, protocols, databases, observability, telephony, messaging, containers
+- [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/): the exact test behind every row
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md)
 
 ## License
 

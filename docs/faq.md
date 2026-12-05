@@ -1,0 +1,31 @@
+# FAQ
+
+**Does pq-doctor change anything on my server?**
+No. It runs version commands, reads config and performs handshakes. `heal` prints instructions; you run them.
+
+**Is it safe to run in production?**
+Yes. Probes are ordinary TLS/SSH handshakes that are closed straight away, with no login and no application data. The heaviest thing it does is `nginx -T`.
+
+**Why does it contact Cloudflare?**
+For the outbound rows. Each runtime fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the key exchange that runtime negotiated. That's the only way to prove what your PHP or Node actually does. `--offline` turns it off.
+
+**Everything's ✅. Am I quantum-safe?**
+Your *key exchange* is: recorded traffic can't be decrypted later. Authentication (certificates, SSH host keys) is still classical almost everywhere, and that migration hasn't started on the public web yet. See [What post-quantum means](concepts/what-is-pq.md).
+
+**My CDN says I'm post-quantum. Why is the origin red?**
+The CDN protects the visitor-to-edge leg. The edge-to-origin leg, your server's outbound calls and your databases are separate connections. pq-doctor checks those.
+
+**Why is PostgreSQL red on a brand-new OpenSSL 3.5 server?**
+PostgreSQL before 18 can set only one classical curve. Upgrade to 18 and set `ssl_groups`; `heal` has the line.
+
+**Why is Tailscale only 🟡?**
+Its WireGuard tunnels don't use a PQ key exchange yet, and there's no switch for it. Use PQ protocols inside the tunnel for sensitive traffic.
+
+**Does it check certificates?**
+It reports the handshake signature scheme on every TLS row, but doesn't grade it, and probes don't validate certificates. That's deliberate: they must work against `127.0.0.1` and internal CAs.
+
+**Windows?**
+`probe` works anywhere Rust builds. The host audit targets Linux and macOS servers. There's no Windows binary yet.
+
+**How is this different from testssl.sh, ssh-audit or SSL Labs?**
+Those grade a server from outside, and none of them grade PQ key exchange. pq-doctor also checks the inside: outbound runtimes, localhost databases, pinned config. It also measures what real clients negotiated, and tells you how to fix each red row.

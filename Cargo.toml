@@ -1,13 +1,18 @@
 [package]
 name = "pq-doctor"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Post-quantum readiness audit for a single host: TLS, SSH, outbound runtimes, tunnels, databases, and what real connections actually negotiated."
+description = "Is your stack post-quantum? Audits TLS, SSH, outbound runtimes, databases, tunnels and Kubernetes services for hybrid ML-KEM key exchange, layer by layer."
 license = "MIT"
 readme = "README.md"
-keywords = ["post-quantum", "tls", "ssh", "ml-kem", "audit"]
-categories = ["command-line-utilities", "cryptography"]
+repository = "https://github.com/fakiolinho/pq-doctor"
+homepage = "https://fakiolinho.github.io/pq-doctor/"
+documentation = "https://fakiolinho.github.io/pq-doctor/"
+authors = ["Marios Fakiolas"]
+keywords = ["post-quantum", "tls", "ssh", "ml-kem", "kubernetes"]
+categories = ["command-line-utilities", "cryptography", "network-programming"]
+include = ["src/**/*.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [dependencies]
 anyhow = "1"

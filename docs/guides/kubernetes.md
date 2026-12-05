@@ -16,7 +16,7 @@
 Skipped 1 port that looks plaintext or unknown (e.g. shop/web:80); --all-ports tries TLS on them.
 ```
 
-*(A real run on minikube: see [`e2e/k8s.sh`](../e2e/k8s.sh).)*
+*(A real run on minikube: see [`e2e/k8s.sh`](https://github.com/fakiolinho/pq-doctor/blob/main/e2e/k8s.sh).)*
 
 ## Install
 
@@ -50,7 +50,7 @@ kubectl -n pq-doctor run pq-doctor --rm -it --restart=Never \
   --overrides='{"spec":{"serviceAccountName":"pq-doctor"}}' -- k8s
 ```
 
-> The image is published to GHCR when a version tag is pushed. Until the first release, build it yourself: `docker build -t pq-doctor .` (or `minikube image build -t pq-doctor:dev .`).
+> Images are published for every release, for linux/amd64 and linux/arm64: `ghcr.io/fakiolinho/pq-doctor:<version>` and `:latest`. To try local changes, build your own: `docker build -t pq-doctor .` (or `minikube image build -t pq-doctor:dev .`).
 
 ## What gets probed
 
@@ -98,7 +98,7 @@ pq-doctor k8s --services-json svc.json --ingresses-json ing.json
 | API server, kubelet, etcd | Go version they're built with. Go 1.24+ offers `X25519MLKEM768` by default, so Kubernetes 1.33+ is PQ out of the box. | `svc default/kubernetes:443` row; etcd/kubelet ports with `--all-ports` or `probe` |
 | Pod to Service, plaintext (`http://svc`) | Nothing: it's plaintext unless a mesh or CNI encrypts it | Shows up in the "skipped" footer. Decide whether that's acceptable. |
 | Pod to Service over TLS | The *server's* TLS library and config | The service's row |
-| Service mesh mTLS (Istio, Linkerd, Consul) | The sidecar or ztunnel's TLS stack and mesh config | **Not visible to pq-doctor**: the mesh wraps traffic between sidecars, and pq-doctor's pod talks to the app port. See [coverage.md](coverage.md#kubernetes). |
+| Service mesh mTLS (Istio, Linkerd, Consul) | The sidecar or ztunnel's TLS stack and mesh config | **Not visible to pq-doctor**: the mesh wraps traffic between sidecars, and pq-doctor's pod talks to the app port. See [coverage.md](../concepts/coverage.md#kubernetes). |
 | CNI encryption (Cilium/Calico WireGuard, IPsec) | WireGuard has no PQ key exchange without a PSK | Not probed: check CNI docs |
 | Ingress (outside to cluster) | Ingress controller's TLS stack and config (e.g. ingress-nginx `ssl-ecdh-curve`), or the cloud load balancer's TLS policy | Ingress rows; also `pq-doctor probe` from outside |
 | Egress (cluster to the internet) | Each workload's runtime: PHP, Node, Java, ... | Run `pq-doctor` (host mode) *inside the image* in CI, see below |
@@ -108,10 +108,11 @@ pq-doctor k8s --services-json svc.json --ingresses-json ing.json
 The host audit checks the runtimes it finds, so running it inside your application image shows what that image's PHP, Node or Ruby negotiates outbound:
 
 ```bash
-docker run --rm -v "$(which pq-doctor):/pq-doctor:ro" your-app:latest /pq-doctor --brief
+curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
+docker run --rm -v "$PWD/pq-doctor:/pq-doctor:ro" your-app:latest /pq-doctor --brief --fix
 ```
 
-The binary links glibc. Alpine images need a musl build, which is on the roadmap.
+The Linux release binaries are static (musl), so this works in any image: Debian, Ubuntu, Alpine or distroless.
 
 ## Limits
 

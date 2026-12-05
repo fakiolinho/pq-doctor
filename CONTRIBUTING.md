@@ -8,7 +8,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - **Report a wrong verdict** with the command, the target or a minimal server config, and `--json` output.
 - **Report a security problem privately.** A false ✅, leaked credentials, or crafted input that crashes the tool all count. See [SECURITY.md](SECURITY.md). Please don't open a public issue for these.
-- **Add a check** for a layer you run: a database, broker, PBX, runtime or tunnel. [docs/coverage.md](docs/coverage.md) lists what's missing (rows marked "—").
+- **Add a check** for a layer you run: a database, broker, PBX, runtime or tunnel. [docs/concepts/coverage.md](docs/concepts/coverage.md) lists what's missing (rows marked "—").
 - **Keep the coverage guide honest.** The ecosystem moves monthly. Corrections with a link to a primary source are very welcome.
 - **Improve the docs.** If something confused you, it will confuse the next person.
 - **Propose a feature** in an issue before writing a large change.
@@ -35,7 +35,12 @@ These are the checks CI runs on every pull request. Run them locally before you 
 | Lint | `cargo clippy --all-targets -- -D warnings` |
 | Tests | `cargo test --locked` |
 | Linux e2e (nginx, sshd, PHP, PostgreSQL) | `docker build -f e2e/Dockerfile.debian -t pq-doctor-e2e . && docker run --rm pq-doctor-e2e` |
+| Linux e2e, old server + `heal` (Ubuntu 24.04) | `docker build -f e2e/Dockerfile.ubuntu2404 -t pq-doctor-e2e-2404 . && docker run --rm pq-doctor-e2e-2404` |
 | Kubernetes e2e (needs minikube) | `./e2e/k8s.sh` |
+| Docs | `uvx --with-requirements docs/requirements.txt mkdocs build --strict` |
+| Package | `cargo publish --dry-run` |
+
+To preview the docs site while you edit: `uvx --with-requirements docs/requirements.txt mkdocs serve`.
 
 The unit tests include real TLS handshakes against local rustls servers: one that offers ML-KEM and one that doesn't. No network access is needed.
 
@@ -49,12 +54,13 @@ The unit tests include real TLS handshakes against local rustls servers: one tha
 | `src/ssh.rs` | SSH probe (reads the server's KEXINIT) |
 | `src/host.rs` | The host audit: local ports, config dumps, runtimes, tunnels |
 | `src/target.rs` | Probe targets, port-to-protocol guessing, parallel probing |
+| `src/heal.rs` | Remedies: OS detection and the fix plan for each check |
 | `src/k8s.rs` | Kubernetes discovery and the minimal API client |
 | `src/logs.rs` | Access-log analysis (`$ssl_curve`) |
 | `src/version.rs` | Parsing TLS library versions from command output |
 | `e2e/` | Docker and minikube end-to-end runs |
 | `deploy/k8s/` | RBAC and CronJob manifests |
-| `docs/` | How it works, coverage guide, Kubernetes guide |
+| `docs/`, `mkdocs.yml` | The documentation site (MkDocs Material, deployed to GitHub Pages) |
 
 ## Rules for changes
 
@@ -64,8 +70,9 @@ The unit tests include real TLS handshakes against local rustls servers: one tha
 4. **Read-only, always.** Checks run version commands, read config and perform handshakes. They never authenticate, send application data, change configuration or need write access. Kubernetes RBAC stays at `list` on Services and Ingresses.
 5. **No new outside contact** without a flag to turn it off and a line in the README's Safety section.
 6. **Explain every row.** The detail column says what was seen and, for ❌, what to change.
-7. **Cite the coverage guide.** Status claims in `docs/coverage.md` link a primary source or are marked "(verify)".
-8. **Small pull requests.** One check or fix per pull request is easier to review and to revert.
+7. **Every ❌ gets a remedy.** A new check adds its fix to `src/heal.rs`, with a test. Remedies print instructions; they never run them.
+8. **Cite the coverage guide.** Status claims in `docs/concepts/coverage.md` link a primary source or are marked "(verify)".
+9. **Small pull requests.** One check or fix per pull request is easier to review and to revert.
 
 ## Commit messages and pull requests
 
@@ -76,7 +83,7 @@ The unit tests include real TLS handshakes against local rustls servers: one tha
 
 ## Releases
 
-Maintainers release by pushing a version tag (`v0.2.0`). That builds and publishes the container image to `ghcr.io/fakiolinho/pq-doctor`.
+Maintainers release by pushing a version tag. See [RELEASING.md](RELEASING.md).
 
 ## Licence
 
