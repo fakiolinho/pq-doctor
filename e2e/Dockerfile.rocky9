@@ -1,0 +1,27 @@
+# RHEL family end-to-end: Rocky Linux 9 (OpenSSL 3.5 but its DEFAULT crypto policy has no ML-KEM),
+# with nginx, PHP and sshd. Build from the repo root:
+#   docker build -f e2e/Dockerfile.rocky9 -t pq-doctor-e2e-rocky9 . && docker run --rm pq-doctor-e2e-rocky9
+FROM rust:1-bookworm AS build
+RUN apt-get update && apt-get install -y --no-install-recommends musl-tools && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+ENV CARGO_NET_RETRY=10 CARGO_HTTP_TIMEOUT=120
+COPY . .
+RUN target="$(uname -m)-unknown-linux-musl" \
+    && rustup target add "$target" \
+    && cargo build --release --locked --target "$target" \
+    && cp "target/$target/release/pq-doctor" /pq-doctor
+
+FROM rockylinux/rockylinux:9
+RUN dnf -y install --setopt=install_weak_deps=False openssl nginx php-cli openssh-server \
+    && dnf clean all \
+    && ssh-keygen -A \
+    && mkdir -p /etc/pki/nginx/private \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+       -keyout /etc/pki/nginx/private/server.key -out /etc/pki/nginx/server.crt 2>/dev/null \
+    && printf '%s\n' 'server { listen 443 ssl; ssl_certificate /etc/pki/nginx/server.crt; ssl_certificate_key /etc/pki/nginx/private/server.key; }' \
+       > /etc/nginx/conf.d/pq.conf
+COPY --from=build /pq-doctor /usr/local/bin/pq-doctor
+# start-services: used by the inside run below, and by CI's outside probe,
+# which runs this image as a target and probes it from another container.
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief && echo && pq-doctor heal"]

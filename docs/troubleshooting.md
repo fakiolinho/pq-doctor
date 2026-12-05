@@ -57,6 +57,14 @@ The container has a read-only root filesystem. Probe its services from another c
 
 Your user can't talk to Docker. On Linux, run it with `sudo` or add yourself to the `docker` group. On macOS, start Docker Desktop (or your runtime) first.
 
+## Rocky, Alma or RHEL 9 has OpenSSL 3.5 but everything is classical
+
+That's the system crypto policy: EL9's `DEFAULT` leaves ML-KEM out of the groups every OpenSSL program offers. pq-doctor shows a **System crypto policy** row. Fix it with `sudo update-crypto-policies --set DEFAULT:PQ` and restart services. EL10's `DEFAULT` already includes ML-KEM.
+
+## My Mac shows many classical rows
+
+The workstation rows list every installed runtime version (often old nvm Nodes and pyenv Pythons) and macOS's built-in LibreSSL tools. Your browsers and macOS's own TLS are usually post-quantum already. Clean up old versions and use Homebrew's `openssl` and `curl`; `pq-doctor heal` has the commands.
+
 ## A server I know supports ML-KEM shows not PQ
 
 Check with OpenSSL 3.5+:

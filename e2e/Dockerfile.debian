@@ -3,6 +3,7 @@
 #   docker build -f e2e/Dockerfile.debian -t pq-doctor-e2e . && docker run --rm pq-doctor-e2e
 FROM rust:1-trixie AS build
 WORKDIR /src
+ENV CARGO_NET_RETRY=10 CARGO_HTTP_TIMEOUT=120
 COPY . .
 RUN cargo build --release --locked
 
@@ -16,5 +17,7 @@ RUN printf '%s\n' \
   'server { listen 8443 ssl; ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem; ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key; ssl_ecdh_curve prime256v1; }' \
   > /etc/nginx/conf.d/pq.conf && mkdir -p /run/sshd
 COPY --from=build /src/target/release/pq-doctor /usr/local/bin/pq-doctor
-CMD service postgresql start >/dev/null && nginx && /usr/sbin/sshd && sleep 2 && \
-    pq-doctor; echo; pq-doctor probe localhost:8443 postgres://localhost
+# start-services: used by the inside run below, and by CI's outside probe,
+# which runs this image as a target and probes it from another container.
+RUN printf '#!/bin/sh\nservice postgresql start >/dev/null; nginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief && echo && pq-doctor heal"]

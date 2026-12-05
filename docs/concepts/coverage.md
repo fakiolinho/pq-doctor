@@ -4,7 +4,7 @@
 
 | If it uses... | It's PQ by default when... |
 |---|---|
-| OpenSSL | **3.5 or newer**, and nothing pins `groups`/`curves`. Ubuntu 26.04, Debian 13 and RHEL 10 ship it; Ubuntu 24.04 and Debian 12 don't. |
+| OpenSSL | **3.5 or newer**, and nothing pins `groups`/`curves`. Ubuntu 26.04, Debian 13 and RHEL 10 ship it; Ubuntu 24.04 and Debian 12 don't. **EL9 (Rocky, Alma, RHEL 9.x) ships 3.5 but its DEFAULT crypto policy removes ML-KEM:** run `update-crypto-policies --set DEFAULT:PQ`. |
 | Go `crypto/tls` | Built with **Go 1.24+** |
 | Java JSSE | **JDK 27+** (JEP 527), and `jdk.tls.namedGroups` isn't overridden |
 | Rust rustls | Uses the **aws-lc-rs** provider. In 0.23.x, `prefer-post-quantum` is a default feature. The `ring` provider has no ML-KEM. |

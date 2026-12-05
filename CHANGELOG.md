@@ -6,6 +6,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- RHEL family: a **System crypto policy** row. EL9 (Rocky, Alma, RHEL 9) ships OpenSSL 3.5 but its DEFAULT policy drops ML-KEM, so the System OpenSSL and nginx rows now take the policy into account instead of trusting the version. `heal` suggests `update-crypto-policies --set DEFAULT:PQ`.
+- Workstation checks: every installed Node.js, Python, Ruby and PHP version (nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, Homebrew, Herd), Go-built CLIs judged by the Go version in their binaries, browsers, macOS system TLS, VPN apps, SSH key types, and a pointer to `pq-doctor docker` when containers are running. Each has a fix plan.
+- End-to-end tests on Rocky 9 and CentOS Stream 10, and an outside probe of each test container from another container next to the inside audit.
+
 - A logo: a gradient "pq" wordmark with "post-QUANTUM readiness" above results, `--help` and `--version` on a color terminal (piped output stays plain). In post-quantum rows, "quantum" is emphasised.
 - `--style boxed`: a bordered table (comfy-table) instead of plain rows.
 - Image tags: `X.Y` and `X` aliases next to `X.Y.Z` and `latest`, and an `-alpine` flavour (`alpine`, `X.Y.Z-alpine`, ...) with a shell, `openssl`, `curl` and `jq`. Both flavours are signed and carry an SBOM and provenance.

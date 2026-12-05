@@ -14,6 +14,7 @@ mod telephony;
 mod tls;
 mod ui;
 mod version;
+mod workstation;
 
 use std::path::PathBuf;
 use std::process::ExitCode;

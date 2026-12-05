@@ -220,6 +220,97 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
     let check = f.check.as_str();
     let r = match check {
+        "crypto-policy" => Remedy {
+            summary: "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.".into(),
+            steps: vec![
+                code("See the policy and its modules:", "update-crypto-policies --show\nls /usr/share/crypto-policies/policies/modules/"),
+                code(
+                    "EL9 (Rocky, Alma, RHEL 9.x) ships a PQ module: add it to the policy:",
+                    "sudo update-crypto-policies --set DEFAULT:PQ",
+                ),
+                step("If the policy has NO-PQ in it (e.g. DEFAULT:NO-PQ), set it back without that module. On EL10 DEFAULT already includes ML-KEM."),
+                code("Restart services so they reload the policy (or reboot):", "sudo systemctl restart nginx php-fpm sshd"),
+            ],
+            verify: Some("update-crypto-policies --show\nsudo pq-doctor".into()),
+        },
+
+        "versions-node" | "versions-python" | "versions-ruby" | "versions-php" => {
+            let (what, steps) = match check {
+                "versions-node" => ("Node.js", vec![
+                    code("Install a current LTS (22.20+ bundles OpenSSL 3.5) and make it the default:", "nvm install 22 && nvm alias default 22"),
+                    code("Remove versions you no longer need (each one listed as classical):", "nvm ls\nnvm uninstall <version>"),
+                    step("Projects pinned to an old Node in .nvmrc or engines stay classical until they move up."),
+                ]),
+                "versions-python" => ("Python", vec![
+                    code("Use a Python that bundles OpenSSL 3.5:", "uv python install 3.14"),
+                    step("Remove old interpreters (pyenv uninstall, uv python uninstall) and recreate virtualenvs on the new one. macOS's /usr/bin/python3 uses LibreSSL: don't use it for anything that talks to the network."),
+                ]),
+                "versions-ruby" => ("Ruby", vec![
+                    code(
+                        "Build a current Ruby against a current OpenSSL:",
+                        "brew install openssl\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl)\" rbenv install 3.4.7\nrbenv global 3.4.7",
+                    ),
+                    step("Rubies built against OpenSSL 1.1.1 (e.g. 2.7) are end-of-life twice over: remove them (`rbenv uninstall <version>`)."),
+                ]),
+                _ => ("PHP", vec![
+                    code("Upgrade, and remove PHP versions you no longer use:", "brew upgrade php\nbrew uninstall php@<old>"),
+                ]),
+            };
+            Remedy {
+                summary: format!("Some installed {what} versions use a TLS library without ML-KEM. Any project or script that runs on them makes classical connections."),
+                steps,
+                verify: Some("pq-doctor   # the versions row".into()),
+            }
+        }
+
+        "go-cli" => {
+            let tool = f.layer.split_whitespace().next().unwrap_or("the tool");
+            Remedy {
+                summary: format!("{tool} was built with a Go release before 1.24, which has no ML-KEM."),
+                steps: vec![
+                    code("Update it (whichever way you installed it):", format!("brew upgrade {tool}   # or your package manager, or the latest release binary")),
+                    step("Any release built with Go 1.24 or newer offers X25519MLKEM768 by default."),
+                ],
+                verify: Some("pq-doctor   # the Go CLI rows".into()),
+            }
+        }
+
+        "browser" => Remedy {
+            summary: "This browser version doesn't offer post-quantum key exchange by default.".into(),
+            steps: vec![step("Update it: Chrome/Edge/Brave 131+, Firefox 132+ and Safari 26+ use X25519MLKEM768 by default. Managed browsers: check the policy doesn't disable it (Chrome's PostQuantumKeyAgreementEnabled).")],
+            verify: Some("pq-doctor".into()),
+        },
+
+        "macos-tls" => Remedy {
+            summary: "Before macOS 26, Apple's system TLS (URLSession, Network.framework, Safari) has no ML-KEM.".into(),
+            steps: vec![step("Update to macOS 26 or newer: System Settings → General → Software Update.")],
+            verify: Some("sw_vers -productVersion".into()),
+        },
+
+        "ssh-keys" => Remedy {
+            summary: "SSH keys are authentication, not key exchange. Your sessions are already protected by the post-quantum key exchange, and OpenSSH has no post-quantum keys yet. NIST deprecates RSA and elliptic curves after 2030.".into(),
+            steps: vec![
+                code("Replace RSA keys with Ed25519 (smaller and faster; still classical, so this isn't a PQ fix):", "ssh-keygen -t ed25519 -C \"$(whoami)@$(hostname)\""),
+                step("Watch for post-quantum signature keys in OpenSSH (ML-DSA) and switch when they ship."),
+            ],
+            verify: None,
+        },
+
+        "vpn" => Remedy {
+            summary: "VPN tunnels protect everything inside them, so their key exchange matters as much as TLS.".into(),
+            steps: vec![
+                step("WireGuard: add a pre-shared key distributed over a PQ channel (e.g. Rosenpass), or use a VPN with PQ key exchange."),
+                step("Commercial VPN clients: check the vendor's post-quantum setting and turn it on (Mullvad: quantum-resistant tunnel; Cloudflare WARP: on by default)."),
+            ],
+            verify: None,
+        },
+
+        "docker-hint" => Remedy {
+            summary: "Each container has its own TLS library, often older than the host's.".into(),
+            steps: vec![code("Audit them from the host:", "pq-doctor docker --fix")],
+            verify: None,
+        },
+
         "homebrew-openssl" => Remedy {
             summary: "Homebrew's OpenSSL is older than 3.5, so Homebrew builds of curl, PHP, Ruby and Python stay classical.".into(),
             steps: vec![

@@ -39,6 +39,10 @@ Each row comes from a known check (`nginx`, `postgres`, `outbound-php`, ...). Th
 | A server that **supports PQ but prefers classical** (partial) | Put the hybrid first: nginx, Apache, HAProxy and Envoy syntax |
 | An **ingress** that's classical | ingress-nginx's `ssl-ecdh-curve` ConfigMap key, plus other controllers and cloud load balancers |
 | **Tailscale** | That there's no switch yet, and what to do meanwhile |
+| A **RHEL-family crypto policy** without ML-KEM | `update-crypto-policies --set DEFAULT:PQ` on EL9, then restart services |
+| **Old runtime versions** installed | Install a current one, make it the default, remove the classical ones (`nvm`, `uv`, `rbenv`, `brew`) |
+| A **Go CLI** built before Go 1.24 | Update that tool |
+| **Inside a container** | Rebuild on a newer base image instead of upgrading the OS |
 | **Couldn't connect** (unknown) | Check reachability, firewalls and NetworkPolicies |
 
 When one step fixes several rows (one OS upgrade fixes nginx, curl and PHP), the plan prints it once and the other rows say "Same as step 1a above".

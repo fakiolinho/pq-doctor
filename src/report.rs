@@ -107,6 +107,7 @@ pub fn check_for_layer(layer: &str) -> &'static str {
     const PREFIXES: &[(&str, &str)] = &[
         ("System OpenSSL", "system-openssl"),
         ("Homebrew OpenSSL", "homebrew-openssl"),
+        ("System crypto policy", "crypto-policy"),
         ("HTTPS on this box", "https-local"),
         ("nginx config", "nginx"),
         ("SSH server", "ssh-server"),

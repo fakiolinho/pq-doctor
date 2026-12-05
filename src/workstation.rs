@@ -1,0 +1,759 @@
+//! Workstation checks: what a developer machine has beyond a server's
+//! services. These are every installed runtime version (not only the one on
+//! PATH), Go-built CLIs, browsers, the OS's own TLS, VPN clients, SSH keys,
+//! and running containers. Everything is read locally: versions, binaries,
+//! app bundles, key files. Nothing is sent anywhere.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::report::{Finding, Status};
+use crate::version;
+
+/// Home directories to look in: the invoking user's (also under sudo).
+fn homes() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if let Ok(u) = std::env::var("SUDO_USER") {
+        for base in ["/Users", "/home"] {
+            let p = Path::new(base).join(&u);
+            if p.is_dir() {
+                v.push(p);
+            }
+        }
+    }
+    if let Some(h) = std::env::var_os("HOME") {
+        let h = PathBuf::from(h);
+        if !v.contains(&h) {
+            v.push(h);
+        }
+    }
+    v
+}
+
+fn subdirs(dir: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}
+
+fn output(bin: &Path, args: &[&str]) -> Option<String> {
+    let o = Command::new(bin).args(args).output().ok()?;
+    let mut s = String::from_utf8_lossy(&o.stdout).into_owned();
+    s.push_str(&String::from_utf8_lossy(&o.stderr));
+    Some(s.trim().to_string())
+}
+
+/// A runtime family: where its versions live and how to ask one for its TLS library.
+pub struct Family {
+    name: &'static str,
+    check: &'static str,
+    args: &'static [&'static str],
+}
+
+const NODE: Family = Family {
+    name: "Node.js",
+    check: "versions-node",
+    args: &[
+        "-p",
+        "'OpenSSL ' + process.versions.openssl + ' ' + process.version",
+    ],
+};
+const PYTHON: Family = Family {
+    name: "Python",
+    check: "versions-python",
+    args: &[
+        "-c",
+        "import ssl,platform;print(ssl.OPENSSL_VERSION, platform.python_version())",
+    ],
+};
+const RUBY: Family = Family {
+    name: "Ruby",
+    check: "versions-ruby",
+    args: &[
+        "-ropenssl",
+        "-e",
+        "puts OpenSSL::OPENSSL_LIBRARY_VERSION + ' ' + RUBY_VERSION",
+    ],
+};
+const PHP: Family = Family {
+    name: "PHP",
+    check: "versions-php",
+    args: &["-r", "echo OPENSSL_VERSION_TEXT, ' ', PHP_VERSION;"],
+};
+
+fn candidates(f: &Family) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = Vec::new();
+    let brew = ["/opt/homebrew", "/usr/local", "/home/linuxbrew/.linuxbrew"];
+    for h in homes() {
+        match f.name {
+            "Node.js" => {
+                for d in subdirs(&h.join(".nvm/versions/node")) {
+                    v.push(d.join("bin/node"));
+                }
+                for d in subdirs(&h.join(".local/share/fnm/node-versions")) {
+                    v.push(d.join("installation/bin/node"));
+                }
+                for d in subdirs(&h.join(".asdf/installs/nodejs")) {
+                    v.push(d.join("bin/node"));
+                }
+                for d in subdirs(&h.join(".volta/tools/image/node")) {
+                    v.push(d.join("bin/node"));
+                }
+            }
+            "Python" => {
+                for d in subdirs(&h.join(".pyenv/versions")) {
+                    v.push(d.join("bin/python3"));
+                }
+                for d in subdirs(&h.join(".local/share/uv/python")) {
+                    v.push(d.join("bin/python3"));
+                }
+                for d in subdirs(&h.join(".asdf/installs/python")) {
+                    v.push(d.join("bin/python3"));
+                }
+            }
+            "Ruby" => {
+                for base in [
+                    ".rbenv/versions",
+                    ".rubies",
+                    ".asdf/installs/ruby",
+                    ".rvm/rubies",
+                ] {
+                    for d in subdirs(&h.join(base)) {
+                        v.push(d.join("bin/ruby"));
+                    }
+                }
+            }
+            "PHP" => {
+                let herd = h.join("Library/Application Support/Herd/bin");
+                if let Ok(rd) = std::fs::read_dir(&herd) {
+                    for e in rd.flatten() {
+                        let n = e.file_name().to_string_lossy().to_string();
+                        if n.starts_with("php") && !n.contains('.')
+                            || n.starts_with("php8")
+                            || n.starts_with("php7")
+                        {
+                            v.push(e.path());
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for b in brew {
+        let opt = Path::new(b).join("opt");
+        let prefix = match f.name {
+            "Node.js" => "node",
+            "Python" => "python@",
+            "Ruby" => "ruby",
+            _ => "php",
+        };
+        if let Ok(rd) = std::fs::read_dir(&opt) {
+            let mut es: Vec<PathBuf> = rd
+                .flatten()
+                .filter(|e| e.file_name().to_string_lossy().starts_with(prefix))
+                .map(|e| e.path())
+                .collect();
+            es.sort();
+            for d in es {
+                let exe = match f.name {
+                    "Node.js" => "bin/node",
+                    "Python" => "bin/python3",
+                    "Ruby" => "bin/ruby",
+                    _ => "bin/php",
+                };
+                v.push(d.join(exe));
+            }
+        }
+    }
+    let system = match f.name {
+        "Node.js" => vec![],
+        "Python" => vec!["/usr/bin/python3"],
+        "Ruby" => vec!["/usr/bin/ruby"],
+        _ => vec!["/usr/bin/php"],
+    };
+    v.extend(system.into_iter().map(PathBuf::from));
+    v.retain(|p| p.is_file());
+    // The same binary can be reachable through several paths.
+    let mut seen = BTreeSet::new();
+    v.retain(|p| seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone())));
+    v
+}
+
+/// One installed version: its runtime version and TLS library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Installed {
+    pub runtime_version: String,
+    pub lib: String,
+    pub pq: Option<bool>,
+}
+
+/// Parse "OpenSSL 3.5.4 v22.22.0" / "LibreSSL 2.8.3 3.9.6" style output:
+/// the library first, the runtime version last.
+pub fn parse_installed(out: &str) -> Option<Installed> {
+    let line = out.lines().last()?.trim();
+    let runtime_version = line
+        .split_whitespace()
+        .last()?
+        .trim_start_matches('v')
+        .to_string();
+    let lib = version::tls_lib(line)?;
+    Some(Installed {
+        runtime_version,
+        lib: lib.describe(),
+        pq: lib.pq_by_default(),
+    })
+}
+
+/// One row summarising every installed version of a runtime, when there is
+/// more than one (a single version is covered by the outbound row).
+pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
+    if found.len() < 2 {
+        return None;
+    }
+    let pq: Vec<&Installed> = found.iter().filter(|i| i.pq == Some(true)).collect();
+    let classical: Vec<&Installed> = found.iter().filter(|i| i.pq == Some(false)).collect();
+    let unknown = found.len() - pq.len() - classical.len();
+    let list = |v: &[&Installed]| {
+        v.iter()
+            .map(|i| format!("{} ({})", i.runtime_version, i.lib))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let status = if classical.is_empty() && unknown == 0 {
+        Status::Pq
+    } else if pq.is_empty() && unknown == 0 {
+        Status::NotPq
+    } else {
+        Status::Partial
+    };
+    let mut detail = format!("{} of {} installed versions PQ", pq.len(), found.len());
+    if !classical.is_empty() {
+        detail.push_str(&format!("; classical: {}", list(&classical)));
+    }
+    if unknown > 0 {
+        detail.push_str(&format!("; {unknown} unknown (LibreSSL/BoringSSL)"));
+    }
+    Some(Finding::new(format!("{} versions installed", f.name), status, detail).with_check(f.check))
+}
+
+fn runtimes() -> Vec<Finding> {
+    [NODE, PYTHON, RUBY, PHP]
+        .iter()
+        .filter_map(|f| {
+            let found: Vec<Installed> = candidates(f)
+                .iter()
+                .filter_map(|p| output(p, f.args).and_then(|o| parse_installed(&o)))
+                .collect();
+            summarize(f, &found)
+        })
+        .collect()
+}
+
+/// The Go toolchain version a binary was built with, from its build info
+/// (`\xff Go buildinf:`), e.g. (1, 27).
+pub fn go_version(bytes: &[u8]) -> Option<(u32, u32)> {
+    let magic = b"\xff Go buildinf:";
+    let start = bytes.windows(magic.len()).position(|w| w == magic)?;
+    let window = &bytes[start..bytes.len().min(start + 65_536)];
+    let at = window.windows(4).position(|w| w == b"go1.")?;
+    let digits: String = window[at + 4..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .map(|b| *b as char)
+        .collect();
+    Some((1, digits.parse().ok()?))
+}
+
+/// Command-line tools commonly built with Go: they carry their own TLS stack.
+const GO_CLIS: &[&str] = &[
+    "gh",
+    "kubectl",
+    "docker",
+    "helm",
+    "terraform",
+    "tofu",
+    "hugo",
+    "minikube",
+    "kind",
+    "k9s",
+    "flyctl",
+    "doctl",
+    "vault",
+    "consul",
+    "nomad",
+    "packer",
+    "caddy",
+    "traefik",
+    "etcd",
+    "rclone",
+    "restic",
+    "syncthing",
+    "glab",
+    "argocd",
+    "istioctl",
+    "linkerd",
+    "stern",
+    "skaffold",
+    "tilt",
+    "pulumi",
+    "goreleaser",
+    "lazygit",
+    "lazydocker",
+    "ngrok",
+    "act",
+    "kubectx",
+    "eksctl",
+];
+
+fn which(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|d| d.join(name))
+        .find(|p| p.is_file())
+}
+
+fn go_clis() -> Vec<Finding> {
+    GO_CLIS
+        .iter()
+        .filter_map(|name| {
+            let p = which(name)?;
+            let bytes = std::fs::read(&p).ok()?;
+            let (maj, min) = go_version(&bytes)?;
+            let layer = format!("{name} (Go CLI)");
+            Some(
+                if (maj, min) >= (1, 24) {
+                    Finding::new(
+                        layer,
+                        Status::Pq,
+                        format!("built with go{maj}.{min}: X25519MLKEM768 by default (inferred)"),
+                    )
+                } else {
+                    Finding::new(
+                        layer,
+                        Status::NotPq,
+                        format!("built with go{maj}.{min}: no ML-KEM before Go 1.24"),
+                    )
+                }
+                .with_check("go-cli"),
+            )
+        })
+        .collect()
+}
+
+fn plist_version(app: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(app.join("Contents/Info.plist")).ok()?;
+    let i = text.find("<key>CFBundleShortVersionString</key>")?;
+    let rest = &text[i..];
+    let s = rest.find("<string>")? + 8;
+    let e = rest[s..].find("</string>")?;
+    Some(rest[s..s + e].trim().to_string())
+}
+
+fn major(v: &str) -> Option<u32> {
+    v.split('.').next()?.trim().parse().ok()
+}
+
+/// Browsers and the minimum major version that offers X25519MLKEM768 by default.
+pub fn browser_verdict(name: &str, ver: &str) -> Option<bool> {
+    let m = major(ver)?;
+    Some(match name {
+        "Google Chrome" | "Brave Browser" | "Microsoft Edge" | "Chromium" | "Vivaldi" | "Opera" => {
+            // Brave's major tracks Chromium's (1.x versions use the Chromium build number).
+            m >= 131 || (name == "Brave Browser" && m == 1)
+        }
+        "Firefox" => m >= 132,
+        "Safari" => m >= 26,
+        _ => return None,
+    })
+}
+
+fn browsers() -> Vec<Finding> {
+    let mut out = Vec::new();
+    if cfg!(target_os = "macos") {
+        for name in [
+            "Google Chrome",
+            "Safari",
+            "Firefox",
+            "Brave Browser",
+            "Microsoft Edge",
+            "Chromium",
+            "Vivaldi",
+            "Opera",
+        ] {
+            let app = Path::new("/Applications").join(format!("{name}.app"));
+            let app = if app.exists() {
+                app
+            } else if name == "Safari" {
+                PathBuf::from(
+                    "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+                )
+            } else {
+                continue;
+            };
+            let Some(ver) = plist_version(&app) else {
+                continue;
+            };
+            let layer = format!("{name} (browser)");
+            out.push(
+                match browser_verdict(name, &ver) {
+                    Some(true) => Finding::new(
+                        layer,
+                        Status::Pq,
+                        format!("{ver}: X25519MLKEM768 by default"),
+                    ),
+                    Some(false) => Finding::new(
+                        layer,
+                        Status::NotPq,
+                        format!("{ver}: too old for PQ by default; update"),
+                    ),
+                    None => Finding::new(layer, Status::Unknown, ver),
+                }
+                .with_check("browser"),
+            );
+        }
+    } else {
+        for (bin, name) in [
+            ("google-chrome", "Google Chrome"),
+            ("chromium", "Chromium"),
+            ("firefox", "Firefox"),
+            ("brave-browser", "Brave Browser"),
+        ] {
+            let Some(p) = which(bin) else { continue };
+            let Some(o) = output(&p, &["--version"]) else {
+                continue;
+            };
+            let ver: String = o
+                .split_whitespace()
+                .find(|t| t.chars().next().is_some_and(|c| c.is_ascii_digit()))
+                .unwrap_or("")
+                .to_string();
+            let layer = format!("{name} (browser)");
+            out.push(
+                match browser_verdict(name, &ver) {
+                    Some(true) => Finding::new(
+                        layer,
+                        Status::Pq,
+                        format!("{ver}: X25519MLKEM768 by default"),
+                    ),
+                    Some(false) => Finding::new(
+                        layer,
+                        Status::NotPq,
+                        format!("{ver}: too old for PQ by default; update"),
+                    ),
+                    None => Finding::new(layer, Status::Unknown, o),
+                }
+                .with_check("browser"),
+            );
+        }
+    }
+    out
+}
+
+fn macos_tls() -> Option<Finding> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let v = output(Path::new("/usr/bin/sw_vers"), &["-productVersion"])?;
+    let m = major(&v)?;
+    Some(
+        if m >= 26 {
+            Finding::new(
+                "macOS system TLS",
+                Status::Pq,
+                format!("macOS {v}: apps using URLSession / Network.framework offer X25519MLKEM768 by default"),
+            )
+        } else {
+            Finding::new(
+                "macOS system TLS",
+                Status::NotPq,
+                format!("macOS {v}: system TLS has no ML-KEM before macOS 26"),
+            )
+        }
+        .with_check("macos-tls"),
+    )
+}
+
+fn vpn_apps() -> Vec<Finding> {
+    let mut out = Vec::new();
+    let apps: &[(&str, Status, &str)] = &[
+        ("Cloudflare WARP", Status::Pq, "WARP uses post-quantum key agreement to Cloudflare by default"),
+        ("WireGuard", Status::NotPq, "WireGuard has no PQ key exchange unless a pre-shared key is added (e.g. via Rosenpass)"),
+        ("OpenVPN Connect", Status::Unknown, "depends on the server: OpenVPN with OpenSSL 3.5+ can use hybrid groups (tls-groups)"),
+        ("Cisco Secure Client", Status::Unknown, "vendor-dependent: check Cisco's PQ status for your ASA/FTD"),
+        ("FortiClient", Status::Unknown, "vendor-dependent: check Fortinet's PQ status for your FortiGate"),
+        ("NordVPN", Status::Unknown, "vendor-dependent: check NordVPN's post-quantum setting"),
+        ("ProtonVPN", Status::Unknown, "vendor-dependent: check Proton's post-quantum status"),
+        ("Mullvad VPN", Status::Unknown, "Mullvad offers a quantum-resistant tunnel setting; check it's on"),
+    ];
+    if !cfg!(target_os = "macos") {
+        return out;
+    }
+    for (name, status, detail) in apps {
+        if Path::new("/Applications")
+            .join(format!("{name}.app"))
+            .exists()
+        {
+            out.push(Finding::new(format!("{name} (VPN)"), *status, *detail).with_check("vpn"));
+        }
+    }
+    out
+}
+
+/// Key type and size from an OpenSSH public key line (or a bare base64 blob).
+pub fn ssh_key_type(line: &str) -> Option<(String, Option<u32>)> {
+    let mut parts = line.split_whitespace();
+    let first = parts.next()?;
+    let blob = if first.starts_with("AAAA") {
+        first
+    } else {
+        parts.next()?
+    };
+    let raw = base64_decode(blob)?;
+    let (kind, rest) = ssh_string(&raw)?;
+    let kind = String::from_utf8_lossy(kind).to_string();
+    let bits = if kind == "ssh-rsa" {
+        let (_e, rest) = ssh_string(rest)?;
+        let (n, _) = ssh_string(rest)?;
+        let n = if n.first() == Some(&0) { &n[1..] } else { n };
+        Some((n.len() * 8) as u32)
+    } else {
+        None
+    };
+    Some((kind, bits))
+}
+
+fn ssh_string(b: &[u8]) -> Option<(&[u8], &[u8])> {
+    let n = u32::from_be_bytes(b.get(..4)?.try_into().ok()?) as usize;
+    let body = b.get(4..4 + n)?;
+    Some((body, &b[4 + n..]))
+}
+
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let mut out = Vec::new();
+    let mut acc = 0u32;
+    let mut bits = 0;
+    for c in s.bytes().take_while(|c| *c != b'=') {
+        acc = (acc << 6) | val(c)?;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+fn ssh_keys() -> Option<Finding> {
+    let mut kinds: Vec<String> = Vec::new();
+    let mut weak = false;
+    for h in homes() {
+        let Ok(rd) = std::fs::read_dir(h.join(".ssh")) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            if !e.file_name().to_string_lossy().ends_with(".pub") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(e.path()) else {
+                continue;
+            };
+            let Some((kind, bits)) = ssh_key_type(&text) else {
+                continue;
+            };
+            if kind == "ssh-dss" || bits.is_some_and(|b| b < 2048) {
+                weak = true;
+            }
+            kinds.push(match bits {
+                Some(b) => format!("{kind} {b}"),
+                None => kind,
+            });
+        }
+    }
+    if kinds.is_empty() {
+        return None;
+    }
+    kinds.sort();
+    let mut counted: Vec<String> = Vec::new();
+    for k in kinds.iter().collect::<BTreeSet<_>>() {
+        let n = kinds.iter().filter(|x| *x == k).count();
+        counted.push(if n > 1 {
+            format!("{k} ×{n}")
+        } else {
+            k.clone()
+        });
+    }
+    let list = counted.join(", ");
+    Some(
+        if weak {
+            Finding::new("SSH keys (~/.ssh)", Status::NotPq, format!("{list}: weak even today (DSA or RSA under 2048 bits)"))
+        } else {
+            Finding::new(
+                "SSH keys (~/.ssh)",
+                Status::Partial,
+                format!("{list}: authentication is classical (OpenSSH has no PQ keys yet); nothing to switch on, see the plan"),
+            )
+        }
+        .with_check("ssh-keys"),
+    )
+}
+
+fn docker_hint() -> Option<Finding> {
+    let docker = which("docker")?;
+    let out = Command::new(docker).args(["ps", "-q"]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let n = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| !l.is_empty())
+        .count();
+    if n == 0 {
+        return None;
+    }
+    Some(
+        Finding::new(
+            "Docker containers",
+            Status::Unknown,
+            format!(
+                "{n} running, each with its own TLS library: audit them with `pq-doctor docker`"
+            ),
+        )
+        .with_check("docker-hint"),
+    )
+}
+
+/// Every workstation check.
+pub fn audit() -> Vec<Finding> {
+    let mut f = runtimes();
+    f.extend(go_clis());
+    f.extend(macos_tls());
+    f.extend(browsers());
+    f.extend(vpn_apps());
+    f.extend(ssh_keys());
+    f.extend(docker_hint());
+    f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn go_buildinfo() {
+        let mut b = vec![0u8; 100];
+        b.extend_from_slice(b"\xff Go buildinf:\x08\x02");
+        b.extend_from_slice(&[0u8; 16]);
+        b.extend_from_slice(b"\x08go1.27.4");
+        assert_eq!(go_version(&b), Some((1, 27)));
+        assert_eq!(go_version(b"no build info here"), None);
+    }
+
+    #[test]
+    fn installed_versions() {
+        let n = parse_installed("OpenSSL 3.5.4 v22.22.0").unwrap();
+        assert_eq!((n.runtime_version.as_str(), n.pq), ("22.22.0", Some(true)));
+        let p = parse_installed("LibreSSL 2.8.3 3.9.6").unwrap();
+        assert_eq!(p.pq, None);
+        let old = parse_installed("OpenSSL 1.1.1w v12.22.11").unwrap();
+        assert_eq!(old.pq, Some(false));
+    }
+
+    #[test]
+    fn summary_counts() {
+        let i = |v: &str, pq| Installed {
+            runtime_version: v.into(),
+            lib: "OpenSSL".into(),
+            pq,
+        };
+        let f = summarize(
+            &NODE,
+            &[i("22.22.0", Some(true)), i("18.19.1", Some(false))],
+        )
+        .unwrap();
+        assert_eq!(f.status, Status::Partial);
+        assert!(f
+            .detail
+            .starts_with("1 of 2 installed versions PQ; classical: 18.19.1"));
+        assert!(summarize(&NODE, &[i("22.22.0", Some(true))]).is_none());
+        let all = summarize(&PHP, &[i("8.5.0", Some(true)), i("8.4.0", Some(true))]).unwrap();
+        assert_eq!(all.status, Status::Pq);
+    }
+
+    #[test]
+    fn browsers_by_version() {
+        assert_eq!(
+            browser_verdict("Google Chrome", "158.0.8127.108"),
+            Some(true)
+        );
+        assert_eq!(browser_verdict("Google Chrome", "120.0"), Some(false));
+        assert_eq!(browser_verdict("Firefox", "131.0"), Some(false));
+        assert_eq!(browser_verdict("Safari", "27.2"), Some(true));
+        assert_eq!(browser_verdict("Brave Browser", "1.100.59"), Some(true));
+    }
+
+    #[test]
+    fn ssh_key_types() {
+        // ssh-ed25519 public key blob (type + 32-byte key).
+        let mut blob = Vec::new();
+        blob.extend(11u32.to_be_bytes());
+        blob.extend(b"ssh-ed25519");
+        blob.extend(32u32.to_be_bytes());
+        blob.extend([7u8; 32]);
+        let b64 = |b: &[u8]| {
+            const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut s = String::new();
+            for c in b.chunks(3) {
+                let n = (c[0] as u32) << 16
+                    | (*c.get(1).unwrap_or(&0) as u32) << 8
+                    | *c.get(2).unwrap_or(&0) as u32;
+                for i in 0..4 {
+                    if i <= c.len() {
+                        s.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+                    } else {
+                        s.push('=');
+                    }
+                }
+            }
+            s
+        };
+        let line = format!("ssh-ed25519 {} me@host", b64(&blob));
+        assert_eq!(ssh_key_type(&line), Some(("ssh-ed25519".into(), None)));
+        // A bare blob without the type prefix (seen in the wild).
+        assert_eq!(
+            ssh_key_type(&b64(&blob)),
+            Some(("ssh-ed25519".into(), None))
+        );
+        // RSA with a 2048-bit modulus.
+        let mut rsa = Vec::new();
+        rsa.extend(7u32.to_be_bytes());
+        rsa.extend(b"ssh-rsa");
+        rsa.extend(3u32.to_be_bytes());
+        rsa.extend([1, 0, 1]);
+        rsa.extend(257u32.to_be_bytes());
+        rsa.push(0);
+        rsa.extend([0xab; 256]);
+        assert_eq!(
+            ssh_key_type(&b64(&rsa)),
+            Some(("ssh-rsa".into(), Some(2048)))
+        );
+    }
+}

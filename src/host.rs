@@ -311,8 +311,43 @@ pub fn classify_group_test(text: &str) -> Option<bool> {
     }
 }
 
+/// The RHEL-family system crypto policy (Rocky, Alma, CentOS, RHEL, Oracle,
+/// Fedora): its name and whether its OpenSSL group list includes ML-KEM.
+/// `None` where there are no crypto policies.
+pub fn crypto_policy(root: &std::path::Path) -> Option<(String, bool)> {
+    let name = std::fs::read_to_string(root.join("etc/crypto-policies/state/current"))
+        .or_else(|_| std::fs::read_to_string(root.join("etc/crypto-policies/config")))
+        .ok()?
+        .trim()
+        .to_string();
+    let backend =
+        std::fs::read_to_string(root.join("etc/crypto-policies/back-ends/opensslcnf.config"))
+            .ok()?;
+    let groups = backend
+        .lines()
+        .find(|l| l.trim_start().to_ascii_lowercase().starts_with("groups"))?;
+    Some((name, groups.to_ascii_uppercase().contains("MLKEM")))
+}
+
+pub fn crypto_policy_finding(name: &str, has_mlkem: bool) -> Finding {
+    if has_mlkem {
+        Finding::new(
+            "System crypto policy",
+            Status::Pq,
+            format!("{name}: OpenSSL group list includes ML-KEM hybrids"),
+        )
+    } else {
+        Finding::new(
+            "System crypto policy",
+            Status::NotPq,
+            format!("{name}: OpenSSL group list has no ML-KEM, so every program using the system policy stays classical"),
+        )
+    }
+    .with_check("crypto-policy")
+}
+
 /// A row for an `openssl` binary: tested when possible, inferred otherwise.
-fn openssl_finding(layer: &str, bin: &str) -> Option<Finding> {
+fn openssl_finding(layer: &str, bin: &str, policy: Option<&(String, bool)>) -> Option<Finding> {
     let out = Command::new(bin).arg("version").output().ok()?;
     let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
     let lib = version::tls_lib(&line);
@@ -326,6 +361,16 @@ fn openssl_finding(layer: &str, bin: &str) -> Option<Finding> {
         String::new()
     };
     let by_default = lib.as_ref().and_then(TlsLib::pq_by_default);
+    if let (Some((name, false)), Some(true)) = (policy, openssl_knows_mlkem(bin)) {
+        return Some(
+            Finding::new(
+                layer,
+                Status::NotPq,
+                format!("{desc}{where_} supports X25519MLKEM768, but the crypto policy {name} doesn't offer it"),
+            )
+            .with_check("crypto-policy"),
+        );
+    }
     Some(match (openssl_knows_mlkem(bin), by_default) {
         (Some(false), _) => Finding::new(
             layer,
@@ -361,7 +406,16 @@ pub fn nginx_curves(config_dump: &str) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
 pub fn nginx_finding(v_out: &str, t_out: Option<&str>) -> Finding {
+    nginx_finding_with_policy(v_out, t_out, None)
+}
+
+pub fn nginx_finding_with_policy(
+    v_out: &str,
+    t_out: Option<&str>,
+    policy: Option<&(String, bool)>,
+) -> Finding {
     let layer = "nginx config";
     // Prefer the library nginx is running with over the one it was built with.
     let lib_line = v_out
@@ -405,6 +459,14 @@ pub fn nginx_finding(v_out: &str, t_out: Option<&str>) -> Finding {
     } else {
         "config not readable (run as root to check ssl_ecdh_curve)"
     };
+    if let (Some((name, false)), true) = (policy, curves.is_empty()) {
+        return Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{lib_desc}; the crypto policy {name} removes ML-KEM and nginx sets no groups of its own"),
+        )
+        .with_check("crypto-policy");
+    }
     match lib.as_ref().and_then(TlsLib::pq_by_default) {
         Some(true) => Finding::new(layer, Status::Pq, format!("{lib_desc}; {cfg_note}")),
         Some(false) => Finding::new(
@@ -519,7 +581,11 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 
     // System TLS library, and a Homebrew OpenSSL if there is one (macOS's
     // own `openssl` is LibreSSL; Homebrew tools use their own OpenSSL).
-    if let Some(row) = openssl_finding("System OpenSSL", "openssl") {
+    let policy = crypto_policy(&opts.config_root);
+    if let Some((name, has)) = &policy {
+        f.push(crypto_policy_finding(name, *has));
+    }
+    if let Some(row) = openssl_finding("System OpenSSL", "openssl", policy.as_ref()) {
         f.push(row);
     }
     for brew in [
@@ -528,7 +594,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         "/home/linuxbrew/.linuxbrew/opt/openssl/bin/openssl",
     ] {
         if std::path::Path::new(brew).exists() {
-            if let Some(row) = openssl_finding("Homebrew OpenSSL", brew) {
+            if let Some(row) = openssl_finding("Homebrew OpenSSL", brew, None) {
                 f.push(row);
             }
             break;
@@ -550,7 +616,11 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
     if let Some(v) = run("nginx", &["-V"], off) {
         let t_out = run("nginx", &["-T"], off);
-        f.push(nginx_finding(&v, t_out.as_deref()));
+        f.push(nginx_finding_with_policy(
+            &v,
+            t_out.as_deref(),
+            policy.as_ref(),
+        ));
     }
 
     // SSH.
@@ -634,6 +704,10 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         ));
     }
 
+    // Developer machine: every runtime version, Go CLIs, browsers, OS TLS,
+    // VPN apps, SSH keys, running containers.
+    f.extend(crate::workstation::audit());
+
     // Telephony: Asterisk, FreeSWITCH, Kamailio configs.
     let openssl_pq = run("openssl", &["version"], off)
         .and_then(|o| version::tls_lib(first_line(&o)))
@@ -687,6 +761,37 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crypto_policies() {
+        let root = std::env::temp_dir().join(format!("pqd-policy-{}", std::process::id()));
+        let d = root.join("etc/crypto-policies/back-ends");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::create_dir_all(root.join("etc/crypto-policies/state")).unwrap();
+        std::fs::write(root.join("etc/crypto-policies/state/current"), "DEFAULT\n").unwrap();
+        // Rocky 9.9: OpenSSL 3.5, but DEFAULT has no ML-KEM.
+        std::fs::write(
+            d.join("opensslcnf.config"),
+            "CipherString = @SECLEVEL=2:...\nGroups = *X25519:secp256r1:X448\n",
+        )
+        .unwrap();
+        assert_eq!(crypto_policy(&root), Some(("DEFAULT".into(), false)));
+        let nginx = nginx_finding_with_policy(
+            "built with OpenSSL 3.5.9",
+            None,
+            Some(&("DEFAULT".into(), false)),
+        );
+        assert_eq!(nginx.status, Status::NotPq);
+        assert_eq!(nginx.check, "crypto-policy");
+        // CentOS Stream 10: ML-KEM first.
+        std::fs::write(
+            d.join("opensslcnf.config"),
+            "Groups = *?X25519MLKEM768:?x25519_mlkem768/*?X25519\n",
+        )
+        .unwrap();
+        assert_eq!(crypto_policy(&root), Some(("DEFAULT".into(), true)));
+        assert!(crypto_policy(std::path::Path::new("/nonexistent-pqd")).is_none());
+    }
 
     #[test]
     fn group_test_outputs() {

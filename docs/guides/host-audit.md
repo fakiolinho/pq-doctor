@@ -10,7 +10,9 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 
 | Row | Appears when | What it tests |
 |---|---|---|
-| **System OpenSSL** | `openssl` is installed | Its version: 3.5+ offers `X25519MLKEM768` by default *(inferred)* |
+| **System crypto policy** | RHEL family (Rocky, Alma, CentOS, RHEL, Oracle, Fedora) | Whether the policy's OpenSSL group list includes ML-KEM. **EL9 ships OpenSSL 3.5 with a DEFAULT policy that drops it.** |
+| **System OpenSSL** | `openssl` is installed | Tested: asks it to use `X25519MLKEM768` (offline), so LibreSSL, BoringSSL and patched builds get a definite answer |
+| **Homebrew OpenSSL** | Homebrew's `openssl` is installed | Same test |
 | **HTTPS on this box (:443)** | Something listens on 443 | Two real handshakes to `127.0.0.1:443` |
 | **nginx config** | `nginx` is installed | The OpenSSL nginx runs with, and any `ssl_ecdh_curve` that pins classical groups (needs root) |
 | **SSH server (:22)** | Something listens on 22 | The key exchanges the server offers (from its KEXINIT) |
@@ -23,6 +25,21 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **MySQL/MariaDB (:3306)** | Port 3306 is open | Detected only, for now |
 | **Redis (:6379 / :6380)** | Port open | TLS handshake, or reported as plaintext |
 | **SMTP STARTTLS (:25 / :587)** | Port open | EHLO, STARTTLS, handshakes |
+| **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |
+
+### On a developer machine
+
+These rows appear when the software is there, on macOS and Linux alike:
+
+| Row | What it checks |
+|---|---|
+| **Node.js / Python / Ruby / PHP versions installed** | *Every* installed version, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, Homebrew and Herd. Shows how many are PQ and lists the classical ones. |
+| **`<tool>` (Go CLI)** | `gh`, `kubectl`, `docker`, `helm`, `terraform`, `hugo`, `minikube` and ~30 more. Reads the Go version embedded in the binary: Go 1.24+ means PQ by default. |
+| **Browsers** | Chrome, Safari, Firefox, Brave, Edge, ...: their version against the first release with PQ by default |
+| **macOS system TLS** | macOS 26+: URLSession and Network.framework offer X25519MLKEM768 |
+| **VPN apps** | WARP, WireGuard, OpenVPN Connect, AnyConnect, FortiClient, Nord, Proton, Mullvad |
+| **SSH keys (~/.ssh)** | Key types and sizes (authentication: classical everywhere for now) |
+| **Docker containers** | A pointer to `pq-doctor docker` when containers are running |
 
 ## Options
 
@@ -43,6 +60,20 @@ Only one row needs it: **nginx config** reads the full configuration with `nginx
 ## Outbound requests
 
 The outbound rows are the strongest evidence pq-doctor has: they show what your app's runtime *actually* negotiates, including any crypto policy and the exact library it loads. Each runtime makes one HTTPS GET to `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which echoes `kex=<group>`. Nothing else is sent. If your servers mustn't contact third parties, use `--offline`.
+
+## Inside and outside
+
+A host audit is the **inside** view: what this machine's software negotiates, including outbound calls and local services. Check the **outside** view too, from another machine, the way clients see you:
+
+```bash
+pq-doctor probe your-domain.com ssh://your-domain.com postgres://db.your-domain.com
+```
+
+They can differ, and the difference is a finding:
+
+- **Behind a CDN or load balancer:** outside shows the edge (Cloudflare, an AWS ALB), inside shows your origin. Both legs need PQ.
+- **A firewall or proxy in between:** a TLS-inspecting proxy re-terminates connections, often with classical groups.
+- **Several servers behind one name:** probing from outside can land on a different backend each time.
 
 ## Run it inside your images
 

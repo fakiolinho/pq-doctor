@@ -53,6 +53,12 @@ Each runtime found on the host (curl, PHP's curl extension, Ruby, Node.js, Pytho
 
 With `--offline`, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. For LibreSSL, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
 
+**The system OpenSSL** is tested rather than read from its version: pq-doctor runs `openssl s_client -groups X25519MLKEM768` against a closed local port. A library that doesn't know the group refuses before connecting; one that knows it gets as far as the connection error. Nothing leaves the machine.
+
+**RHEL-family crypto policies** sit between OpenSSL and every program. pq-doctor reads the active policy's OpenSSL group list (`/etc/crypto-policies/back-ends/opensslcnf.config`). If it has no ML-KEM, the OpenSSL and nginx rows say so, even when the version would suggest otherwise.
+
+**Go-built CLIs** are judged from the Go toolchain version embedded in each binary's build info, so nothing is executed. **Browsers** are judged from their version (app bundle on macOS, `--version` on Linux), and **installed runtimes** by asking each one which TLS library it uses.
+
 **Java** is version-only: JDK 27+ enables `X25519MLKEM768` by default (JEP 527), unless `jdk.tls.namedGroups` overrides it.
 
 ## nginx

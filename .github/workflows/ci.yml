@@ -34,12 +34,32 @@ jobs:
       matrix:
         # debian: Debian 13 (OpenSSL 3.5, mostly post-quantum)
         # ubuntu2404: Ubuntu 24.04 (OpenSSL 3.0, classical) - exercises `heal`
-        distro: [debian, ubuntu2404]
+        # rocky9: Rocky 9 (OpenSSL 3.5, but the DEFAULT crypto policy drops ML-KEM)
+        # centos10: CentOS Stream 10 (DEFAULT crypto policy includes ML-KEM)
+        distro: [debian, ubuntu2404, rocky9, centos10]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f e2e/Dockerfile.${{ matrix.distro }} -t pq-doctor-e2e .
-      - run: docker run --rm pq-doctor-e2e
+      - name: Inside (host audit in the container)
+        run: docker run --rm pq-doctor-e2e
+      - name: Outside (probe the same services from another container)
+        run: |
+          docker network create e2e
+          docker run -d --name target --network e2e pq-doctor-e2e sh -c 'start-services && sleep 600'
+          sleep 8
+          docker run --rm --network e2e pq-doctor-e2e pq-doctor probe target:443 ssh://target postgres://target --sni localhost
+      - name: Rocky 9 must flag the crypto policy
+        if: matrix.distro == 'rocky9'
+        run: |
+          docker run --rm pq-doctor-e2e sh -c 'start-services && pq-doctor --json' > inside.json
+          python3 - <<'PY'
+          import json
+          f = {x["layer"]: x for x in json.load(open("inside.json"))["findings"]}
+          assert f["System crypto policy"]["status"] == "not_pq", f.get("System crypto policy")
+          assert "DEFAULT:PQ" in json.dumps(f["System crypto policy"]["fix"])
+          print("crypto policy flagged, fix suggests DEFAULT:PQ")
+          PY
 
   docker-mode:
     name: pq-doctor docker
