@@ -63,7 +63,21 @@ The outbound rows are the strongest evidence pq-doctor has: they show what your 
 
 ## Inside and outside
 
-A host audit is the **inside** view: what this machine's software negotiates, including outbound calls and local services. Check the **outside** view too, from another machine, the way clients see you:
+A host audit is the **inside** view: what this machine's software negotiates, including outbound calls and local services. Add `--domain` to check the **outside** view in the same run. pq-doctor connects to that public name the way clients do (DNS, CDN, load balancer, proxy) for HTTPS and SSH, and compares the two:
+
+```bash
+sudo pq-doctor --domain shop.example.com --domain api.example.com
+```
+
+```
+  + HTTPS on this box (:443)           post-quantum  TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical)
+  x outside https://shop.example.com   not PQ        TLS 1.3, classical only: X25519; cert RSA-2048 (classical)
+  + outside ssh://shop.example.com     post-quantum  not reachable from outside (closed or firewalled)
+  x HTTPS: inside vs outside           not PQ        inside negotiates X25519MLKEM768, outside gets X25519: something
+                                                     in front (CDN, load balancer, TLS proxy) terminates HTTPS classically
+```
+
+SSH that isn't reachable from the internet counts as good. You can also check from any other machine with `probe`:
 
 ```bash
 pq-doctor probe your-domain.com ssh://your-domain.com postgres://db.your-domain.com

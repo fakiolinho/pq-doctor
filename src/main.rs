@@ -7,6 +7,7 @@ mod heal;
 mod host;
 mod k8s;
 mod logs;
+mod outside;
 mod report;
 mod ssh;
 mod target;
@@ -86,6 +87,11 @@ struct Cli {
     /// Read config files (Asterisk, FreeSWITCH, Kamailio) under this directory instead of /.
     #[arg(long, global = true, default_value = "/")]
     config_root: PathBuf,
+
+    /// Also check this host from the outside: connect to this public name the way clients do
+    /// (DNS, CDN, load balancer) for HTTPS and SSH, and compare with the inside view (repeatable).
+    #[arg(long = "domain", global = true)]
+    domains: Vec<String>,
 }
 
 #[derive(Subcommand)]
@@ -263,7 +269,13 @@ fn real_main() -> Result<ExitCode> {
                 ssh_port: cli.ssh_port,
                 https_port: cli.https_port,
             };
-            let findings = host::audit(&opts);
+            let mut findings = host::audit(&opts);
+            if !cli.domains.is_empty() {
+                let outside = outside::probe(&cli.domains, timeout);
+                let compared = outside::compare(&findings, &outside);
+                findings.extend(outside);
+                findings.extend(compared);
+            }
             let mut footer = FOOTER.to_string();
             if !cli.offline {
                 footer.push_str(&format!(

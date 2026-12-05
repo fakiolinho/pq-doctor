@@ -220,6 +220,16 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
     let check = f.check.as_str();
     let r = match check {
+        "inside-outside" => Remedy {
+            summary: "Clients don't reach this box directly: something in front re-terminates TLS, and that leg has to be PQ too.".into(),
+            steps: vec![
+                step("Find what's in front: `dig +short <domain>` and the response headers (`curl -sI https://<domain>`) usually show the CDN or load balancer."),
+                step("Cloudflare: PQ to visitors and to origins is on by default; check the zone isn't on a legacy TLS setting. AWS ALB/NLB/CloudFront: choose a TLS security policy with ML-KEM. Nginx/HAProxy/Envoy as a reverse proxy: run `pq-doctor` on that machine too."),
+                step("If the edge is PQ but this box isn't, the edge-to-origin leg is classical: fix this box (see its HTTPS row)."),
+            ],
+            verify: Some("sudo pq-doctor --domain <domain>".into()),
+        },
+
         "crypto-policy" => Remedy {
             summary: "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.".into(),
             steps: vec![

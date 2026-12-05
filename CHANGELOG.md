@@ -6,6 +6,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- `--domain <name>`: the host audit also checks this host from the outside, through public DNS and whatever is in front (CDN, load balancer, proxy), for HTTPS and SSH, and adds an "inside vs outside" row when the two differ, with a fix plan.
+
 - Windows: x64 and ARM64 binaries in every release, `install.ps1` (verifies the checksum, adds pq-doctor to your PATH), and Windows in CI. The release workflow installs and runs the new version on Windows.
 
 - RHEL family: a **System crypto policy** row. EL9 (Rocky, Alma, RHEL 9) ships OpenSSL 3.5 but its DEFAULT policy drops ML-KEM, so the System OpenSSL and nginx rows now take the policy into account instead of trusting the version. `heal` suggests `update-crypto-policies --set DEFAULT:PQ`.

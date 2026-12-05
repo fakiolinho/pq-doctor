@@ -39,6 +39,7 @@ With no command, pq-doctor audits the host it runs on.
 | `--offline` | off | No outbound requests (also inside containers with `docker`). Outbound rows are inferred from library versions. |
 | `--ssh-port <PORT>` | 22 | Local SSH port |
 | `--https-port <PORT>` | 443 | Local HTTPS port |
+| `--domain <NAME>` | | Also check this host's public name from the outside (HTTPS, SSH) and compare with the inside view (repeatable) |
 | `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory |
 
 ## `probe`
