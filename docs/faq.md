@@ -9,7 +9,7 @@ Yes. Probes are ordinary TLS/SSH handshakes that are closed straight away, with 
 **Why does it contact Cloudflare?**
 For the outbound rows. Each runtime fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the key exchange that runtime negotiated. That's the only way to prove what your PHP or Node actually does. `--offline` turns it off.
 
-**Everything's ✅. Am I quantum-safe?**
+**Everything's post-quantum. Am I quantum-safe?**
 Your *key exchange* is: recorded traffic can't be decrypted later. Authentication (certificates, SSH host keys) is still classical almost everywhere, and that migration hasn't started on the public web yet. See [What post-quantum means](concepts/what-is-pq.md).
 
 **My CDN says I'm post-quantum. Why is the origin red?**
@@ -18,7 +18,7 @@ The CDN protects the visitor-to-edge leg. The edge-to-origin leg, your server's 
 **Why is PostgreSQL red on a brand-new OpenSSL 3.5 server?**
 PostgreSQL before 18 can set only one classical curve. Upgrade to 18 and set `ssl_groups`; `heal` has the line.
 
-**Why is Tailscale only 🟡?**
+**Why is Tailscale only partial?**
 Its WireGuard tunnels don't use a PQ key exchange yet, and there's no switch for it. Use PQ protocols inside the tunnel for sensitive traffic.
 
 **Does it check certificates?**

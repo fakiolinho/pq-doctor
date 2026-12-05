@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::report::{Finding, Status};
+use crate::ui::Style;
 use crate::version::{self, TlsLib};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -591,44 +592,75 @@ pub fn attach(findings: &mut [Finding], os: &Os) {
 }
 
 /// The plan as text for a terminal.
-pub fn render(findings: &[Finding]) -> String {
+pub fn render(findings: &[Finding], st: &Style) -> String {
     let todo: Vec<&Finding> = findings.iter().filter(|f| f.fix.is_some()).collect();
     if todo.is_empty() {
-        return "Nothing to heal: every layer pq-doctor checked is post-quantum. ✅\n".into();
+        return format!(
+            "{} every layer pq-doctor checked is post-quantum.\n",
+            st.status(Status::Pq)
+        );
     }
     let mut out = String::new();
     out.push_str(&format!(
-        "{} thing{} to fix. pq-doctor changes nothing; run these yourself, then re-run pq-doctor.\n",
-        todo.len(),
-        if todo.len() == 1 { "" } else { "s" }
+        "{} {}\n",
+        st.bold(&format!(
+            "{} thing{} to fix.",
+            todo.len(),
+            if todo.len() == 1 { "" } else { "s" }
+        )),
+        st.dim("pq-doctor changes nothing: run these yourself, then run pq-doctor again.")
     ));
     // The same step often fixes several rows (one OS upgrade fixes nginx,
     // curl and PHP). Print it once and point back to it.
     let mut seen: std::collections::HashMap<&Step, String> = std::collections::HashMap::new();
     for (i, f) in todo.iter().enumerate() {
         let r = f.fix.as_ref().unwrap();
-        out.push_str(&format!("\n{}. {} {}\n", i + 1, f.status.label(), f.layer));
-        out.push_str(&format!("   Found: {}\n", f.detail));
-        out.push_str(&format!("   Why:   {}\n", r.summary));
+        out.push_str(&format!(
+            "\n{} {}  {}\n",
+            st.bold(&format!("{}.", i + 1)),
+            st.bold(&f.layer),
+            st.status(f.status)
+        ));
+        let w = st.width.saturating_sub(10);
+        for (k, line) in crate::ui::wrap(&f.detail, w).iter().enumerate() {
+            let label = if k == 0 { "Found" } else { "     " };
+            out.push_str(&format!("   {}  {}\n", st.dim(label), line));
+        }
+        for (k, line) in crate::ui::wrap(&r.summary, w).iter().enumerate() {
+            let label = if k == 0 { "Why  " } else { "     " };
+            out.push_str(&format!("   {}  {}\n", st.dim(label), line));
+        }
         for (j, s) in r.steps.iter().enumerate() {
             let id = format!("{}{}", i + 1, (b'a' + j as u8) as char);
             let letter = (b'a' + j as u8) as char;
             if let Some(first) = seen.get(s) {
-                out.push_str(&format!("   {letter}. Same as step {first} above.\n"));
+                out.push_str(&format!(
+                    "   {letter}. {}\n",
+                    st.dim(&format!("Same as step {first} above."))
+                ));
                 continue;
             }
             seen.insert(s, id);
-            out.push_str(&format!("   {letter}. {}\n", s.text));
+            for (k, line) in crate::ui::wrap(&s.text, st.width.saturating_sub(6))
+                .iter()
+                .enumerate()
+            {
+                if k == 0 {
+                    out.push_str(&format!("   {letter}. {line}\n"));
+                } else {
+                    out.push_str(&format!("      {line}\n"));
+                }
+            }
             if let Some(c) = &s.code {
                 for line in c.lines() {
-                    out.push_str(&format!("        {line}\n"));
+                    out.push_str(&format!("        {}\n", st.code(line)));
                 }
             }
         }
         if let Some(v) = &r.verify {
-            out.push_str("   Check:\n");
+            out.push_str(&format!("   {}\n", st.dim("Check")));
             for line in v.lines() {
-                out.push_str(&format!("        {line}\n"));
+                out.push_str(&format!("        {}\n", st.code(line)));
             }
         }
     }
@@ -811,7 +843,7 @@ mod tests {
             ),
         ];
         attach(&mut fs, &Os::Debian(13));
-        let out = render(&fs);
+        let out = render(&fs, &Style::plain(100));
         assert!(out.starts_with("1 thing to fix"));
         assert!(out.contains("Tailscale") && !out.contains("SSH server"));
         // A shared step is printed once.
@@ -828,10 +860,10 @@ mod tests {
             ),
         ];
         attach(&mut two, &Os::Ubuntu(24, 4));
-        let out = render(&two);
+        let out = render(&two, &Style::plain(100));
         assert_eq!(out.matches("do-release-upgrade").count(), 1, "{out}");
         assert!(out.contains("Same as step 1a above."));
-        let none = render(&fs[..1]);
-        assert!(none.starts_with("Nothing to heal"));
+        let none = render(&fs[..1], &Style::plain(100));
+        assert!(none.starts_with("post-quantum every layer"));
     }
 }

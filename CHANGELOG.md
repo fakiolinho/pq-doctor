@@ -4,6 +4,13 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- New terminal output: aligned rows with a colored dot and a status word (post-quantum, partial, not PQ, unknown), details wrapped to the terminal width, and a summary line. No emoji or box borders, which rendered unevenly across fonts and terminals. Without color the rows are marked `+`, `~`, `x` and `?`.
+- `--color auto|always|never`; `NO_COLOR` is respected.
+- Shorter details: SSH rows show the server version and one PQ algorithm, and classical TLS rows show only the group and signature.
+- The `heal` plan uses the same style and wraps to the terminal width.
+
 ## 0.3.0 - 2026-12-05
 
 ### Added

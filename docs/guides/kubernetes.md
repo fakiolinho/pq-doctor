@@ -3,17 +3,17 @@
 `pq-doctor k8s` runs as a pod. It lists every Service and Ingress through the Kubernetes API, and probes each port that looks like TLS, SSH or a database from *inside* the cluster, the way your workloads see them.
 
 ```
-┌────────────────────────────┬─────────────────┐
-│ Layer                      │ Status          │
-├────────────────────────────┼─────────────────┤
-│ svc default/kubernetes:443 │ ✅ Post-quantum │
-│ svc shop/cache:6379        │ ❌ Not PQ       │   plaintext Redis
-│ svc shop/pg17:5432         │ ❌ Not PQ       │   PostgreSQL 17: classical only
-│ svc shop/pg18:5432         │ ✅ Post-quantum │   PostgreSQL 18 with ssl_groups
-│ svc shop/web:443           │ ✅ Post-quantum │
-│ svc shop/web:8443          │ ❌ Not PQ       │   nginx pinned to prime256v1
-└────────────────────────────┴─────────────────┘
-Skipped 1 port that looks plaintext or unknown (e.g. shop/web:80); --all-ports tries TLS on them.
+pq-doctor · k8s · 6 layers checked
+
+  + svc default/kubernetes:443  post-quantum  TLS 1.3, negotiates X25519MLKEM768
+  x svc shop/cache:6379         not PQ        no TLS handshake on this port (plaintext redis?)
+  x svc shop/pg17:5432          not PQ        TLS 1.3, classical only: secp256r1
+  + svc shop/pg18:5432          post-quantum  TLS 1.3, negotiates X25519MLKEM768
+  + svc shop/web:443            post-quantum  TLS 1.3, negotiates X25519MLKEM768
+  x svc shop/web:8443           not PQ        TLS 1.3, classical only: secp256r1
+
+  3 post-quantum · 3 not PQ
+  Skipped 1 port that looks plaintext or unknown (e.g. shop/web:80); --all-ports tries TLS on them.
 ```
 
 *(A real run on minikube: see [`e2e/k8s.sh`](https://github.com/fakiolinho/pq-doctor/blob/main/e2e/k8s.sh).)*
@@ -117,5 +117,5 @@ The Linux release binaries are static (musl), so this works in any image: Debian
 ## Limits
 
 - No node-level audit yet. A DaemonSet that audits each node's sshd, kubelet and OpenSSL is on the roadmap.
-- NetworkPolicies can block the probe pod. Rows then show connection timeouts (❔), not ❌.
+- NetworkPolicies can block the probe pod. Rows then show connection timeouts (unknown), not not PQ.
 - Ingress probes from inside the cluster may take a different path than real users do (hairpin NAT, internal load balancers).

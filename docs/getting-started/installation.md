@@ -62,4 +62,4 @@ pq-doctor --version
 pq-doctor probe cloudflare.com
 ```
 
-`cloudflare.com` negotiates `X25519MLKEM768`, so that row should be ✅.
+`cloudflare.com` negotiates `X25519MLKEM768`, so that row should be post-quantum.

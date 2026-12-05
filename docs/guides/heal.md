@@ -4,7 +4,7 @@
 sudo pq-doctor heal
 ```
 
-`heal` runs the host audit and turns every row that isn't ✅ into a fix plan: what's wrong, why it matters, the exact commands and config lines, and how to confirm the fix.
+`heal` runs the host audit and turns every row that isn't post-quantum into a fix plan: what's wrong, why it matters, the exact commands and config lines, and how to confirm the fix.
 
 !!! note "heal changes nothing"
     pq-doctor is read-only by design. `heal` prints instructions; you decide what to run. Upgrading an OS or reloading a database is not something a tool should do to your production server behind your back.
@@ -36,46 +36,62 @@ Each row comes from a known check (`nginx`, `postgres`, `outbound-php`, ...). Th
 | **OpenSSH older than 9.9** | Upgrade. **9.9 or newer** but no PQ: a `KexAlgorithms` line is excluding it; here's the line |
 | **Redis, MongoDB, Elasticsearch, Kibana, Grafana, OTLP, Kafka, Meilisearch in plaintext** | That product's TLS config block |
 | A **remote TLS endpoint** that's classical | The library and config to change, and to ask the provider if it isn't yours |
-| A server that **supports PQ but prefers classical** (🟡) | Put the hybrid first: nginx, Apache, HAProxy and Envoy syntax |
+| A server that **supports PQ but prefers classical** (partial) | Put the hybrid first: nginx, Apache, HAProxy and Envoy syntax |
 | An **ingress** that's classical | ingress-nginx's `ssl-ecdh-curve` ConfigMap key, plus other controllers and cloud load balancers |
 | **Tailscale** | That there's no switch yet, and what to do meanwhile |
-| **Couldn't connect** (❔) | Check reachability, firewalls and NetworkPolicies |
+| **Couldn't connect** (unknown) | Check reachability, firewalls and NetworkPolicies |
 
 When one step fixes several rows (one OS upgrade fixes nginx, curl and PHP), the plan prints it once and the other rows say "Same as step 1a above".
 
 ## Example: a stock Ubuntu 24.04 server
 
 ```
-6 things to fix. pq-doctor changes nothing; run these yourself, then re-run pq-doctor.
+6 things to fix. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
 
-1. ❌ Not PQ System OpenSSL
-   Found: OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
-   Why:   The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP, Postfix, ...) is classical.
-   a. Upgrade Ubuntu 24.04 to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so the upgrade is the supported route.
+1. System OpenSSL  not PQ
+   Found  OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+   Why    The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP,
+          Postfix, ...) is classical.
+   a. Upgrade Ubuntu 24.04 to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so
+      the upgrade is the supported route.
         sudo do-release-upgrade
    b. Restart services after the upgrade so they load the new library.
-   Check:
+   Check
         openssl version   # 3.5.0 or newer
         openssl list -kem-algorithms | grep -i mlkem
 
 ...
 
-5. ❌ Not PQ PHP outbound (curl ext)
-   Found: negotiated X25519, classical (OpenSSL 3.0.13)
-   Why:   Outbound PHP calls use a TLS library without ML-KEM.
+5. PHP outbound (curl ext)  not PQ
+   Found  negotiated X25519, classical (OpenSSL 3.0.13)
+   Why    Outbound PHP calls use a TLS library without ML-KEM.
    a. Same as step 1a above.
-   b. PHP's curl and openssl extensions use the system OpenSSL. After upgrading, reinstall or restart PHP-FPM so it loads the new library. PPAs that ship newer PHP on an old OS (e.g. ondrej/php on 24.04) still link the old OpenSSL, so the OS upgrade is what fixes it.
+   b. PHP's curl and openssl extensions use the system OpenSSL. After upgrading, reinstall or
+      restart PHP-FPM so it loads the new library. PPAs that ship newer PHP on an old OS (e.g.
+      ondrej/php on 24.04) still link the old OpenSSL, so the OS upgrade is what fixes it.
    c. Restart PHP-FPM (adjust the version):
         sudo systemctl restart php8.4-fpm
+   Check
+        pq-doctor   # the outbound rows should say negotiated X25519MLKEM768
 
-6. ❌ Not PQ PostgreSQL (:5432)
-   Why:   PostgreSQL negotiates only classical groups. Before version 18 it can't use PQ groups at all, even on OpenSSL 3.5.
+6. PostgreSQL (:5432)  not PQ
+   Found  TLS 1.3, classical only: secp256r1; auth RSA_PSS_SHA256 (classical)
+   Why    PostgreSQL negotiates only classical groups. Before version 18 it can't use PQ groups at
+          all, even on OpenSSL 3.5.
    a. Check the server version:
         psql -c 'SHOW server_version;'
-   b. PostgreSQL 17 or older: upgrade to 18 (pg_upgrade or a dump/restore). ...
-   c. PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it), then reload:
+   b. PostgreSQL 17 or older: upgrade to 18 (pg_upgrade or a dump/restore). Before 18,
+      `ssl_ecdh_curve` takes a single classical curve. Some distros backport multi-group support
+      (e.g. AlmaLinux's PostgreSQL 16).
+   c. PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it),
+      then reload:
         ssl_groups = 'X25519MLKEM768:X25519:prime256v1'
         sudo systemctl reload postgresql
+   d. Same as step 1a above.
+   e. Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC
+      driver on JDK 27.
+   Check
+        sudo pq-doctor
 ```
 
 *(A real run: [`e2e/Dockerfile.ubuntu2404`](https://github.com/fakiolinho/pq-doctor/blob/main/e2e/Dockerfile.ubuntu2404).)*

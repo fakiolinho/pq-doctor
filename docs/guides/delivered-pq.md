@@ -7,14 +7,14 @@ pq-doctor logs /var/log/nginx/pq.log
 ```
 
 ```
-┌────────────────────┬─────────────────┬────────────────────────────────┐
-│ Layer              │ Status          │ Detail                         │
-├────────────────────┼─────────────────┼────────────────────────────────┤
-│ Post-quantum share │ 🟡 Partial      │ 91.4% of 182,330 TLS connections │
-│   P-256            │ ❌ Not PQ       │ 2,114 connections              │
-│   X25519           │ ❌ Not PQ       │ 13,560 connections             │
-│   X25519MLKEM768   │ ✅ Post-quantum │ 166,656 connections            │
-└────────────────────┴─────────────────┴────────────────────────────────┘
+pq-doctor · logs · 4 layers checked
+
+  ~ Post-quantum share  partial       91.4% of 182330 TLS connections
+  x   P-256             not PQ        2114 connections
+  x   X25519            not PQ        13560 connections
+  +   X25519MLKEM768    post-quantum  166656 connections
+
+  1 post-quantum · 1 partial · 2 not PQ
 ```
 
 ## Turn it on in nginx

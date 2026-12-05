@@ -135,7 +135,7 @@ There are two unrelated questions:
 
 | Tunnel | What decides PQ | pq-doctor |
 |---|---|---|
-| **Tailscale** | WireGuard data plane: not PQ (no PSK yet, per [Tailscale](https://tailscale.com/docs/concepts/post-quantum-cryptography)). Control plane: TLS. | host (🟡) |
+| **Tailscale** | WireGuard data plane: not PQ (no PSK yet, per [Tailscale](https://tailscale.com/docs/concepts/post-quantum-cryptography)). Control plane: TLS. | host (partial) |
 | **WireGuard** | Not PQ, unless you distribute a pre-shared key over a PQ channel (e.g. Rosenpass) | — |
 | **Cloudflare Tunnel** | PQ key agreement to Cloudflare by default; authentication is classical | host |
 | **OpenVPN** | OpenVPN 2.6+ on OpenSSL 3.5 can use hybrid groups (`tls-groups`); Access Server documents it | probe (TLS port) |

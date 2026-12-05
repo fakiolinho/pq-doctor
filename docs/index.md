@@ -9,18 +9,28 @@ hide:
 
 ```
 $ sudo pq-doctor
-┌──────────────────────────┬─────────────────┬──────────────────────────────────────────────────────────────┐
-│ Layer                    │ Status          │ Detail                                                       │
-├──────────────────────────┼─────────────────┼──────────────────────────────────────────────────────────────┤
-│ System OpenSSL           │ ✅ Post-quantum │ OpenSSL 3.5.10 offers X25519MLKEM768 by default              │
-│ HTTPS on this box (:443) │ ✅ Post-quantum │ TLS 1.3, negotiates X25519MLKEM768; auth RSA_PSS (classical) │
-│ nginx config             │ ❌ Not PQ       │ ssl_ecdh_curve pins classical groups (prime256v1)            │
-│ SSH server (:22)         │ ✅ Post-quantum │ OpenSSH_10.0p2: offers mlkem768x25519-sha256                 │
-│ curl outbound            │ ✅ Post-quantum │ negotiated X25519MLKEM768 (OpenSSL 3.5.10)                   │
-│ PHP outbound (curl ext)  │ ✅ Post-quantum │ negotiated X25519MLKEM768 (OpenSSL 3.5.10)                   │
-│ PostgreSQL (:5432)       │ ❌ Not PQ       │ only classical (secp256r1): server refused every PQ group    │
-└──────────────────────────┴─────────────────┴──────────────────────────────────────────────────────────────┘
-Add --fix for a step-by-step fix plan.
+pq-doctor · host · 8 layers checked
+
+  + System OpenSSL            post-quantum  OpenSSL 3.5.10 offers X25519MLKEM768 by default
+                                            (inferred)
+  + HTTPS on this box (:443)  post-quantum  TLS 1.3, negotiates X25519MLKEM768; auth RSA_PSS_SHA512
+                                            (classical)
+  x nginx config              not PQ        ssl_ecdh_curve pins classical groups (prime256v1); add
+                                            X25519MLKEM768
+  + SSH server (:22)          post-quantum  OpenSSH_10.0p2: offers mlkem768x25519-sha256 (+2 more
+                                            PQ); host key rsa-sha2-512 (classical)
+  + SSH client (outbound)     post-quantum  OpenSSH_10.0p2: offers mlkem768x25519-sha256 by default
+  + curl outbound             post-quantum  negotiated X25519MLKEM768 (OpenSSL 3.5.10)
+  + PHP outbound (curl ext)   post-quantum  negotiated X25519MLKEM768 (OpenSSL 3.5.10)
+  x PostgreSQL (:5432)        not PQ        TLS 1.3, classical only: secp256r1; auth RSA_PSS_SHA256
+                                            (classical)
+
+  6 post-quantum · 2 not PQ
+  Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
+  classical almost everywhere.
+  Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
+
+  Fix plan: sudo pq-doctor heal
 ```
 
 Traffic recorded today can be decrypted once a large quantum computer exists ("harvest now, decrypt later"). The fix is hybrid **ML-KEM** key exchange, which browsers, OpenSSL 3.5, OpenSSH 10, Go and Cloudflare now turn on by default. But not every layer gets it. An old distro, a config line pinned years ago, a database that can't use it yet, or a runtime with its own TLS library quietly stays classical.

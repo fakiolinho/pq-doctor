@@ -22,8 +22,9 @@ With no command, pq-doctor audits the host it runs on.
 |---|---|---|
 | `--json` | off | Print [JSON](json.md) instead of a table |
 | `--brief` | off | Hide the detail column |
-| `--strict` | off | Exit 2 if any row is ❌ Not PQ |
+| `--strict` | off | Exit 2 if any row is not PQ |
 | `--fix` | off | Print a fix plan after the table |
+| `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds |
 | `-h, --help` | | Help |
 | `-V, --version` | | Version |
@@ -71,6 +72,6 @@ With no command, pq-doctor audits the host it runs on.
 
 | Status | Meaning |
 |---|---|
-| 0 | Success (and, with `--strict`, nothing is ❌) |
+| 0 | Success (and, with `--strict`, nothing is not PQ) |
 | 1 | pq-doctor failed: bad arguments, unreadable input, no Kubernetes credentials |
-| 2 | `--strict` and at least one row is ❌ (for `logs`: at least one classical connection) |
+| 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection) |

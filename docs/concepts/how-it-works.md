@@ -27,10 +27,10 @@ For each TLS endpoint pq-doctor makes **two handshakes** with its own TLS client
 
 | Result | Status |
 |---|---|
-| 1 succeeds, and 2 picks a PQ group | ✅ Post-quantum |
-| 1 succeeds, but 2 picks a classical group | 🟡 Partial: the server supports PQ but prefers classical |
-| 1 fails, 2 succeeds | ❌ Not PQ |
-| Neither connects | ❔ Unknown (the connection error is shown) |
+| 1 succeeds, and 2 picks a PQ group | post-quantum |
+| 1 succeeds, but 2 picks a classical group | partial: the server supports PQ but prefers classical |
+| 1 fails, 2 succeeds | not PQ |
+| Neither connects | unknown (the connection error is shown) |
 
 Certificates and handshake signatures are **not validated**. The probe asks which key exchange is used, not who the server is, and it has to work against `127.0.0.1`, self-signed origins, internal CAs and old X.509 v1 certificates. No credentials or application data are ever sent.
 
@@ -39,11 +39,11 @@ Protocol-specific openings, before the TLS handshake:
 - **PostgreSQL:** sends an `SSLRequest`. If the server answers `N`, TLS is turned off.
 - **SMTP:** `EHLO`, then `STARTTLS` (ports 25 and 587).
 - **Redis, MongoDB, Elasticsearch, Kibana, Meilisearch, OTLP, Grafana, Kafka:** a plain TLS attempt. If the handshake fails, the row reports the port as probably plaintext.
-- **MySQL/MariaDB:** TLS starts in the middle of the MySQL protocol and isn't probed yet. The row is ❔ with a hint.
+- **MySQL/MariaDB:** TLS starts in the middle of the MySQL protocol and isn't probed yet. The row is unknown with a hint.
 
 ## SSH probe
 
-SSH servers send their list of key-exchange algorithms (`SSH_MSG_KEXINIT`) **in the clear**, before any authentication. pq-doctor sends a version banner, reads that packet, and closes the connection. If any PQ algorithm is offered, the row is ✅. The host-key algorithms are listed so you can see that they're classical.
+SSH servers send their list of key-exchange algorithms (`SSH_MSG_KEXINIT`) **in the clear**, before any authentication. pq-doctor sends a version banner, reads that packet, and closes the connection. If any PQ algorithm is offered, the row is post-quantum. The host-key algorithms are listed so you can see that they're classical.
 
 In SSH the *client's* preference decides what's used. A server that offers ML-KEM gets it from any OpenSSH 9.9+ client (sntrup761 from 9.0+). The **SSH client** row checks your client side from `ssh -V`.
 
@@ -51,14 +51,14 @@ In SSH the *client's* preference decides what's used. A server that offers ML-KE
 
 Each runtime found on the host (curl, PHP's curl extension, Ruby, Node.js, Python) runs a tiny snippet that fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`. Cloudflare's response includes `kex=<group>`: the group that runtime actually negotiated, with whatever OpenSSL it links and whatever system crypto policy applies. That is the strongest evidence available. It catches, for example, a PHP built against a different OpenSSL than the system one, or a RHEL crypto policy that removes ML-KEM.
 
-With `--offline`, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. For LibreSSL, BoringSSL and the rest the row says ❔, because the version alone doesn't tell.
+With `--offline`, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. For LibreSSL, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
 
 **Java** is version-only: JDK 27+ enables `X25519MLKEM768` by default (JEP 527), unless `jdk.tls.namedGroups` overrides it.
 
 ## nginx
 
 - `nginx -V` gives the OpenSSL nginx was built with, and the one it's *running* with if they differ. ≥ 3.5 means PQ by default.
-- `nginx -T` (needs root) dumps the full config. Any `ssl_ecdh_curve` that lists only classical groups makes the row ❌, even if another server block is fine, because a pinned server is not PQ for its clients.
+- `nginx -T` (needs root) dumps the full config. Any `ssl_ecdh_curve` that lists only classical groups makes the row not PQ, even if another server block is fine, because a pinned server is not PQ for its clients.
 - The **HTTPS on this box** row is the live handshake to `127.0.0.1:443`, using SNI `localhost` (so it hits the default server).
 
 ## Logs: offered vs delivered

@@ -2,7 +2,7 @@
 
 People use pq-doctor to decide whether their traffic is protected, so **a wrong verdict is a security bug**, not just a bug. Examples:
 
-- a row says ✅ Post-quantum when that connection actually negotiates a classical key exchange;
+- a row says post-quantum when that connection actually negotiates a classical key exchange;
 - a pinned classical configuration (nginx `ssl_ecdh_curve`, `KexAlgorithms`, ...) is missed and the row stays green;
 - pq-doctor sends anything beyond a handshake or its documented trace request (credentials, tokens, application data);
 - the Kubernetes mode needs, or uses, more than `list` on Services and Ingresses, or leaks the service-account token;

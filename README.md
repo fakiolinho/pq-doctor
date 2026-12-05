@@ -20,17 +20,28 @@
 
 ```
 $ sudo pq-doctor
-┌──────────────────────────┬─────────────────┬──────────────────────────────────────────────────────────────┐
-│ Layer                    │ Status          │ Detail                                                       │
-├──────────────────────────┼─────────────────┼──────────────────────────────────────────────────────────────┤
-│ System OpenSSL           │ ✅ Post-quantum │ OpenSSL 3.5.10 offers X25519MLKEM768 by default              │
-│ HTTPS on this box (:443) │ ✅ Post-quantum │ TLS 1.3, negotiates X25519MLKEM768; auth RSA_PSS (classical) │
-│ nginx config             │ ❌ Not PQ       │ ssl_ecdh_curve pins classical groups (prime256v1)            │
-│ SSH server (:22)         │ ✅ Post-quantum │ OpenSSH_10.0p2: offers mlkem768x25519-sha256                 │
-│ curl outbound            │ ✅ Post-quantum │ negotiated X25519MLKEM768 (OpenSSL 3.5.10)                   │
-│ PHP outbound (curl ext)  │ ✅ Post-quantum │ negotiated X25519MLKEM768 (OpenSSL 3.5.10)                   │
-│ PostgreSQL (:5432)       │ ❌ Not PQ       │ only classical (secp256r1): server refused every PQ group    │
-└──────────────────────────┴─────────────────┴──────────────────────────────────────────────────────────────┘
+pq-doctor · host · 8 layers checked
+
+  + System OpenSSL            post-quantum  OpenSSL 3.5.10 offers X25519MLKEM768 by default
+                                            (inferred)
+  + HTTPS on this box (:443)  post-quantum  TLS 1.3, negotiates X25519MLKEM768; auth RSA_PSS_SHA512
+                                            (classical)
+  x nginx config              not PQ        ssl_ecdh_curve pins classical groups (prime256v1); add
+                                            X25519MLKEM768
+  + SSH server (:22)          post-quantum  OpenSSH_10.0p2: offers mlkem768x25519-sha256 (+2 more
+                                            PQ); host key rsa-sha2-512 (classical)
+  + SSH client (outbound)     post-quantum  OpenSSH_10.0p2: offers mlkem768x25519-sha256 by default
+  + curl outbound             post-quantum  negotiated X25519MLKEM768 (OpenSSL 3.5.10)
+  + PHP outbound (curl ext)   post-quantum  negotiated X25519MLKEM768 (OpenSSL 3.5.10)
+  x PostgreSQL (:5432)        not PQ        TLS 1.3, classical only: secp256r1; auth RSA_PSS_SHA256
+                                            (classical)
+
+  6 post-quantum · 2 not PQ
+  Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
+  classical almost everywhere.
+  Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
+
+  Fix plan: sudo pq-doctor heal
 ```
 
 *A real run on Debian 13. The two red rows are typical: PostgreSQL 17 can't use PQ groups even on OpenSSL 3.5, and one nginx server block pinned an old curve years ago.*
@@ -94,15 +105,16 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor` | Audits this host: inbound HTTPS, nginx, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
 | `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
-| `pq-doctor heal` | Prints a fix plan for every row that isn't ✅. `--from report.json` heals a saved report. Changes nothing. |
+| `pq-doctor heal` | Prints a fix plan for every row that isn't post-quantum. `--from report.json` heals a saved report. Changes nothing. |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 
 | Flag | Effect |
 |---|---|
 | `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`). |
 | `--fix` | After the table, print a step-by-step fix plan for every red row. |
-| `--strict` | Exit status 2 if any row is ❌ Not PQ: drop it into CI, cron or a deploy gate. |
+| `--strict` | Exit status 2 if any row is not PQ: drop it into CI, cron or a deploy gate. |
 | `--brief` | Layer and status only. |
+| `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
 | `--offline` | No outbound requests: outbound rows are inferred from library versions. |
 | `--timeout <s>` | Per-connection timeout (default 5). |
 
@@ -112,10 +124,10 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 | Status | Meaning |
 |---|---|
-| ✅ **Post-quantum** | A hybrid ML-KEM group was negotiated, or is offered by default by this version (rows say "inferred" when that's a guess). |
-| 🟡 **Partial** | Some of the path is PQ. For example, the server accepts ML-KEM but picks a classical group, or Tailscale's control plane is PQ while its WireGuard data plane isn't. |
-| ❌ **Not PQ** | Classical only, or no TLS at all. Each row says why and usually what to change. |
-| ❔ **Unknown** | The component is there, but pq-doctor couldn't tell. The detail column says why. |
+| **post-quantum** (`+`) | A hybrid ML-KEM group was negotiated, or is offered by default by this version (rows say "inferred" when that's a guess). |
+| **partial** (`~`) | Some of the path is PQ. For example, the server accepts ML-KEM but picks a classical group, or Tailscale's control plane is PQ while its WireGuard data plane isn't. |
+| **not PQ** (`x`) | Classical only, or no TLS at all. Each row says why and usually what to change. |
+| **unknown** (`?`) | The component is there, but pq-doctor couldn't tell. The detail column says why. |
 
 [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/) explains exactly how each row is decided.
 

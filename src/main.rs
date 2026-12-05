@@ -8,6 +8,7 @@ mod report;
 mod ssh;
 mod target;
 mod tls;
+mod ui;
 mod version;
 
 use std::path::PathBuf;
@@ -48,6 +49,10 @@ struct Cli {
     /// After the table, print a step-by-step fix plan for every row that isn't post-quantum.
     #[arg(long, global = true)]
     fix: bool,
+
+    /// Color: auto (only on a terminal, and not when NO_COLOR is set), always or never.
+    #[arg(long, global = true, value_enum, default_value = "auto")]
+    color: ui::ColorChoice,
 
     /// Per-connection timeout in seconds.
     #[arg(long, global = true, default_value_t = 5)]
@@ -147,18 +152,29 @@ fn emit(
         };
         println!("{}", serde_json::to_string_pretty(&r)?);
     } else {
+        let st = ui::Style::detect(cli.color);
         if findings.is_empty() {
             println!("Nothing to report: no known services, ports or runtimes found.");
         } else {
-            print!("{}", report::render_table(&findings, !cli.brief));
+            print!("{}", ui::render(&findings, scope, !cli.brief, &st));
         }
         if !footer.is_empty() {
-            println!("{footer}");
+            for line in footer.lines() {
+                print!("{}", ui::note(line, &st));
+            }
         }
         if cli.fix {
-            println!("\n{}", heal::render(&findings));
+            println!("\n{}", heal::render(&findings, &st));
         } else if findings.iter().any(|f| f.fix.is_some()) {
-            println!("Add --fix for a step-by-step fix plan.");
+            println!(
+                "\n  {} {}",
+                st.dim("Fix plan:"),
+                st.code(if scope == "host" {
+                    "sudo pq-doctor heal"
+                } else {
+                    "add --fix"
+                })
+            );
         }
     }
     Ok(if fail {
@@ -178,7 +194,7 @@ fn main() -> ExitCode {
     }
 }
 
-const FOOTER: &str = "\"Post-quantum\" here means key exchange (harvest-now-decrypt-later). \
+const FOOTER: &str = "Post-quantum = key exchange (protects recorded traffic). \
 Certificates and SSH host keys are still classical almost everywhere.";
 
 fn real_main() -> Result<ExitCode> {
@@ -197,7 +213,7 @@ fn real_main() -> Result<ExitCode> {
             let mut footer = FOOTER.to_string();
             if !cli.offline {
                 footer.push_str(&format!(
-                    "\nOutbound rows were tested against {}.",
+                    "\nOutbound rows made one request each to {}.",
                     host::TRACE_URL
                 ));
             }
@@ -309,7 +325,7 @@ fn real_main() -> Result<ExitCode> {
                 };
                 println!("{}", serde_json::to_string_pretty(&r)?);
             } else {
-                print!("{}", heal::render(&findings));
+                print!("{}", heal::render(&findings, &ui::Style::detect(cli.color)));
             }
             Ok(if fail {
                 ExitCode::from(2)

@@ -82,7 +82,7 @@ pub fn outbound_finding(layer: &str, lib_text: Option<&str>, trace: Option<&str>
         Some(true) => Finding::new(
             layer,
             Status::Pq,
-            format!("{lib_desc} offers X25519MLKEM768 by default (inferred, not tested)"),
+            format!("{lib_desc} offers X25519MLKEM768 by default (inferred)"),
         ),
         Some(false) => Finding::new(
             layer,
@@ -129,11 +129,19 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
                 )
             }
         }
-        Err(why) => Finding::new(
-            layer,
-            Status::NotPq,
-            format!("{proto}, only classical ({default}): {why}; {auth}"),
-        ),
+        Err(why) => {
+            // The usual refusal needs no explanation; anything else does.
+            let why = if why.contains("refused every PQ group") {
+                String::new()
+            } else {
+                format!(" ({why})")
+            };
+            Finding::new(
+                layer,
+                Status::NotPq,
+                format!("{proto}, classical only: {default}{why}; {auth}"),
+            )
+        }
     }
 }
 
@@ -141,29 +149,34 @@ pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
     match r {
         Err(e) => Finding::new(layer, Status::Unknown, format!("{e:#}")),
         Ok(p) => {
+            // "SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4" -> "OpenSSH_10.0p2"
+            let server = p
+                .banner
+                .trim_start_matches("SSH-2.0-")
+                .split_whitespace()
+                .next()
+                .unwrap_or("SSH server")
+                .to_string();
             let pq = p.pq_kex();
-            let hk = p
-                .host_keys
-                .iter()
-                .take(3)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(",");
             if pq.is_empty() {
-                let offered = p.kex.iter().take(3).cloned().collect::<Vec<_>>().join(",");
+                let offered = p.kex.iter().take(2).cloned().collect::<Vec<_>>().join(", ");
                 Finding::new(
                     layer,
                     Status::NotPq,
-                    format!("{}: offers only classical kex ({offered}…)", p.banner),
+                    format!("{server}: only classical key exchange ({offered}, ...)"),
                 )
             } else {
+                let more = match pq.len() {
+                    1 => String::new(),
+                    n => format!(" (+{} more PQ)", n - 1),
+                };
                 Finding::new(
                     layer,
                     Status::Pq,
                     format!(
-                        "{}: offers {}; host keys classical ({hk})",
-                        p.banner,
-                        pq.join(",")
+                        "{server}: offers {}{more}; host key {} (classical)",
+                        pq[0],
+                        p.host_keys.first().map(String::as_str).unwrap_or("?")
                     ),
                 )
             }
@@ -174,29 +187,32 @@ pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
 /// OpenSSH client version from `ssh -V`, e.g. "OpenSSH_9.6p1 Ubuntu-3ubuntu13, OpenSSL 3.0.13".
 pub fn ssh_client_finding(out: &str) -> Finding {
     let layer = "SSH client (outbound)";
+    // "OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.10 1 Dec 2026" -> "OpenSSH_10.0p2"
+    let short = first_line(out)
+        .split([',', ' '])
+        .next()
+        .unwrap_or("")
+        .to_string();
     match version::triple_after(out, "OpenSSH_") {
         Some((maj, min, _)) if (maj, min) >= (9, 9) => Finding::new(
             layer,
             Status::Pq,
-            format!(
-                "{}: offers mlkem768x25519-sha256 by default",
-                first_line(out)
-            ),
+            format!("{}: offers mlkem768x25519-sha256 by default", short),
         ),
         Some((maj, _, _)) if maj >= 9 => Finding::new(
             layer,
             Status::Pq,
             format!(
                 "{}: offers sntrup761x25519 by default (ML-KEM needs 9.9+)",
-                first_line(out)
+                short
             ),
         ),
         Some(_) => Finding::new(
             layer,
             Status::NotPq,
-            format!("{}: no PQ kex before OpenSSH 9.0", first_line(out)),
+            format!("{}: no PQ kex before OpenSSH 9.0", short),
         ),
-        None => Finding::new(layer, Status::Unknown, first_line(out).to_string()),
+        None => Finding::new(layer, Status::Unknown, short.to_string()),
     }
 }
 

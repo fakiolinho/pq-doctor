@@ -18,7 +18,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **curl / PHP / Ruby / Node.js / Python outbound** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
 | **Java (JSSE)** | `java` is installed | Version: JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
-| **Tailscale** | `tailscale` is installed | Always 🟡: the WireGuard data plane isn't PQ yet |
+| **Tailscale** | `tailscale` is installed | Always partial: the WireGuard data plane isn't PQ yet |
 | **PostgreSQL (:5432)** | Port 5432 is open | SSLRequest, then handshakes |
 | **MySQL/MariaDB (:3306)** | Port 3306 is open | Detected only, for now |
 | **Redis (:6379 / :6380)** | Port open | TLS handshake, or reported as plaintext |
@@ -33,7 +33,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | `--https-port <port>` | 443 | Probe HTTPS on another port |
 | `--fix` | off | Print the [fix plan](heal.md) after the table |
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
-| `--strict` | off | Exit 2 if any row is ❌ |
+| `--strict` | off | Exit 2 if any row is not PQ |
 | `--brief` | off | Hide the detail column |
 
 ## Why root?

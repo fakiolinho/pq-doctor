@@ -1,13 +1,13 @@
 # Contributing to pq-doctor
 
-Thanks for helping. People use pq-doctor to decide whether their traffic is protected against harvest-now-decrypt-later, so a wrong ✅ is worse than no tool at all. That shapes how we work: every verdict is backed by evidence, every check is tested in both directions, and anything uncertain says so.
+Thanks for helping. People use pq-doctor to decide whether their traffic is protected against harvest-now-decrypt-later, so a wrong post-quantum is worse than no tool at all. That shapes how we work: every verdict is backed by evidence, every check is tested in both directions, and anything uncertain says so.
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Ways to help
 
 - **Report a wrong verdict** with the command, the target or a minimal server config, and `--json` output.
-- **Report a security problem privately.** A false ✅, leaked credentials, or crafted input that crashes the tool all count. See [SECURITY.md](SECURITY.md). Please don't open a public issue for these.
+- **Report a security problem privately.** A false post-quantum, leaked credentials, or crafted input that crashes the tool all count. See [SECURITY.md](SECURITY.md). Please don't open a public issue for these.
 - **Add a check** for a layer you run: a database, broker, PBX, runtime or tunnel. [docs/concepts/coverage.md](docs/concepts/coverage.md) lists what's missing (rows marked "—").
 - **Keep the coverage guide honest.** The ecosystem moves monthly. Corrections with a link to a primary source are very welcome.
 - **Improve the docs.** If something confused you, it will confuse the next person.
@@ -65,12 +65,12 @@ The unit tests include real TLS handshakes against local rustls servers: one tha
 ## Rules for changes
 
 1. **Evidence over inference.** Prefer a real handshake or request to a version check. When a row is inferred, its detail says "inferred".
-2. **Never a false green.** When pq-doctor can't tell, the row is ❔ Unknown, not ✅. A connection failure is never reported as ❌ or ✅.
+2. **Never a false green.** When pq-doctor can't tell, the row is unknown, not post-quantum. A connection failure is never reported as not PQ or post-quantum.
 3. **Test both directions.** Every new check needs a test where it reports PQ and one where it doesn't. Parsers of untrusted input (banners, replies, logs, API bodies) need malformed-input tests too.
 4. **Read-only, always.** Checks run version commands, read config and perform handshakes. They never authenticate, send application data, change configuration or need write access. Kubernetes RBAC stays at `list` on Services and Ingresses.
 5. **No new outside contact** without a flag to turn it off and a line in the README's Safety section.
-6. **Explain every row.** The detail column says what was seen and, for ❌, what to change.
-7. **Every ❌ gets a remedy.** A new check adds its fix to `src/heal.rs`, with a test. Remedies print instructions; they never run them.
+6. **Explain every row.** The detail column says what was seen and, for not PQ, what to change.
+7. **Every not PQ gets a remedy.** A new check adds its fix to `src/heal.rs`, with a test. Remedies print instructions; they never run them.
 8. **Cite the coverage guide.** Status claims in `docs/concepts/coverage.md` link a primary source or are marked "(verify)".
 9. **Small pull requests.** One check or fix per pull request is easier to review and to revert.
 
