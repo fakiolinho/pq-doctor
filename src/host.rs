@@ -270,6 +270,82 @@ pub fn ssh_client_finding(out: &str) -> Finding {
     }
 }
 
+/// Does this `openssl` binary know the X25519MLKEM768 group? Asks it to set
+/// the group for a connection to a closed local port: a library that doesn't
+/// know the group refuses before connecting. No network, no handshake.
+pub fn openssl_knows_mlkem(bin: &str) -> Option<bool> {
+    let out = std::process::Command::new(bin)
+        .args([
+            "s_client",
+            "-groups",
+            "X25519MLKEM768",
+            "-connect",
+            "127.0.0.1:9",
+        ])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    classify_group_test(&text)
+}
+
+/// Read the output of `openssl s_client -groups X25519MLKEM768 ...`.
+pub fn classify_group_test(text: &str) -> Option<bool> {
+    let t = text.to_ascii_lowercase();
+    if t.contains("failed to set groups")
+        || t.contains("ssl_conf_cmd(-groups")
+        || t.contains("unknown group")
+        || t.contains("error setting groups")
+        || t.contains("unknown option")
+    {
+        Some(false)
+    } else if t.contains("connect") || t.contains("refused") || t.contains("errno") {
+        // It got as far as connecting, so the group was accepted.
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// A row for an `openssl` binary: tested when possible, inferred otherwise.
+fn openssl_finding(layer: &str, bin: &str) -> Option<Finding> {
+    let out = Command::new(bin).arg("version").output().ok()?;
+    let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let lib = version::tls_lib(&line);
+    let desc = lib
+        .as_ref()
+        .map(TlsLib::describe)
+        .unwrap_or_else(|| line.clone());
+    let where_ = if bin.contains('/') {
+        format!(" at {bin}")
+    } else {
+        String::new()
+    };
+    let by_default = lib.as_ref().and_then(TlsLib::pq_by_default);
+    Some(match (openssl_knows_mlkem(bin), by_default) {
+        (Some(false), _) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{desc}{where_}: doesn't support X25519MLKEM768 (tested)"),
+        ),
+        (Some(true), Some(true)) => Finding::new(
+            layer,
+            Status::Pq,
+            format!("{desc}{where_}: supports and offers X25519MLKEM768 by default (tested)"),
+        ),
+        (Some(true), _) => Finding::new(
+            layer,
+            Status::Partial,
+            format!("{desc}{where_}: supports X25519MLKEM768, but doesn't offer it by default"),
+        ),
+        (None, _) => outbound_finding(layer, Some(&line), None),
+    })
+}
+
 /// `ssl_ecdh_curve` values from `nginx -T`, ignoring comments.
 pub fn nginx_curves(config_dump: &str) -> Vec<String> {
     // Directives can share a line (`server { ...; ssl_ecdh_curve X; }`), so
@@ -441,13 +517,22 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     let off = opts.offline;
     let t = opts.timeout;
 
-    // System TLS library.
-    if let Some(out) = run("openssl", &["version"], off) {
-        f.push(outbound_finding(
-            "System OpenSSL",
-            Some(first_line(&out)),
-            None,
-        ));
+    // System TLS library, and a Homebrew OpenSSL if there is one (macOS's
+    // own `openssl` is LibreSSL; Homebrew tools use their own OpenSSL).
+    if let Some(row) = openssl_finding("System OpenSSL", "openssl") {
+        f.push(row);
+    }
+    for brew in [
+        "/opt/homebrew/opt/openssl/bin/openssl",
+        "/usr/local/opt/openssl/bin/openssl",
+        "/home/linuxbrew/.linuxbrew/opt/openssl/bin/openssl",
+    ] {
+        if std::path::Path::new(brew).exists() {
+            if let Some(row) = openssl_finding("Homebrew OpenSSL", brew) {
+                f.push(row);
+            }
+            break;
+        }
     }
 
     // Inbound HTTPS on this box.
@@ -602,6 +687,24 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn group_test_outputs() {
+        // Real outputs: macOS LibreSSL 3.3.6, OpenSSL 3.6.1, OpenSSL with an unknown name.
+        assert_eq!(
+            classify_group_test("Failed to set groups 'X25519MLKEM768'\n"),
+            Some(false)
+        );
+        assert_eq!(
+            classify_group_test("0013A3FD:error:8000003D:system library:BIO_connect:Connection refused\nconnect:errno=61\n"),
+            Some(true)
+        );
+        assert_eq!(
+            classify_group_test("Call to SSL_CONF_cmd(-groups, X25519MLKEM768) failed\n"),
+            Some(false)
+        );
+        assert_eq!(classify_group_test(""), None);
+    }
 
     #[test]
     fn trace_parsing() {

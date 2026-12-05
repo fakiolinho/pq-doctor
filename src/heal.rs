@@ -135,7 +135,7 @@ impl Os {
             ),
             Os::Mac => code(
                 "macOS's own tools use LibreSSL. Install a current OpenSSL with Homebrew and use Homebrew builds of the tools that matter (curl, Ruby, Python).",
-                "brew install openssl@3 curl",
+                "brew install openssl curl",
             ),
             Os::Remote => step(
                 "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), Go 1.24+, JDK 27+, or rustls with aws-lc-rs.",
@@ -220,6 +220,38 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
     let check = f.check.as_str();
     let r = match check {
+        "homebrew-openssl" => Remedy {
+            summary: "Homebrew's OpenSSL is older than 3.5, so Homebrew builds of curl, PHP, Ruby and Python stay classical.".into(),
+            steps: vec![
+                code("Upgrade it, then the tools that link it:", "brew update && brew upgrade openssl curl php ruby python"),
+            ],
+            verify: Some("$(brew --prefix openssl)/bin/openssl version   # 3.5.0 or newer".into()),
+        },
+
+        "system-openssl" if f.status == Status::Partial => Remedy {
+            summary: "This OpenSSL knows ML-KEM but doesn't offer it unless configured (versions before 3.5, or a provider like oqsprovider).".into(),
+            steps: vec![
+                os.openssl_upgrade(),
+                code(
+                    "Or, until you can upgrade, offer it in openssl.cnf (system_default section):",
+                    "[system_default_sect]\nGroups = X25519MLKEM768:X25519:P-256:P-384",
+                ),
+            ],
+            verify: Some("openssl version   # 3.5.0 or newer\nsudo pq-doctor".into()),
+        },
+
+        "system-openssl" if cfg!(target_os = "macos") && f.detail.contains("LibreSSL") => Remedy {
+            summary: "macOS's built-in openssl is LibreSSL without ML-KEM. Your servers matter more than this Mac, but local tools that use it (system curl, Python, Ruby) are classical.".into(),
+            steps: vec![
+                code(
+                    "Use Homebrew's OpenSSL and tools instead of the system ones:",
+                    "brew install openssl curl\nexport PATH=\"$(brew --prefix openssl)/bin:$(brew --prefix curl)/bin:$PATH\"   # add to ~/.zshrc",
+                ),
+                step("Leave /usr/bin/openssl alone: macOS needs it, and it can't be upgraded."),
+            ],
+            verify: Some("openssl version   # should now say OpenSSL 3.5+\npq-doctor".into()),
+        },
+
         "system-openssl" => Remedy {
             summary: if f.status == Status::Unknown {
                 "pq-doctor can't confirm ML-KEM support from this library's version, and everything that links it (nginx, curl, PHP, Postfix, ...) depends on it.".into()
@@ -558,7 +590,7 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             match os {
                 Os::Mac => code(
                     "macOS's system Ruby uses LibreSSL. Build Ruby against Homebrew's OpenSSL:",
-                    "brew install openssl@3\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl@3)\" rbenv install 3.4.7",
+                    "brew install openssl\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl)\" rbenv install 3.4.7",
                 ),
                 _ => os.openssl_upgrade(),
             },

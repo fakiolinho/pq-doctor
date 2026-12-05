@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- The System OpenSSL row is now tested, not inferred: pq-doctor asks the `openssl` binary to use X25519MLKEM768 (offline, no handshake), so LibreSSL, BoringSSL and patched builds get a definite answer instead of "unknown". A Homebrew OpenSSL, if installed, gets its own row. On macOS, the fix plan says to use Homebrew's OpenSSL and tools rather than the built-in LibreSSL.
+
 ## 0.5.0 - 2026-12-05
 
 ### Added
