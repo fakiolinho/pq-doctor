@@ -65,6 +65,10 @@ struct Cli {
     #[arg(long, global = true, value_enum, default_value = "auto")]
     color: ui::ColorChoice,
 
+    /// Expand summary rows: list each installed runtime version and each container.
+    #[arg(short = 'v', long, global = true)]
+    verbose: bool,
+
     /// Table layout: plain (aligned rows) or boxed (a bordered table).
     #[arg(long, global = true, value_enum, default_value = "plain")]
     style: ui::Layout,
@@ -192,11 +196,15 @@ fn emit(
         };
         println!("{}", serde_json::to_string_pretty(&r)?);
     } else {
-        let st = ui::Style::detect(cli.color, cli.style);
+        let mut st = ui::Style::detect(cli.color, cli.style);
+        st.verbose = cli.verbose;
         if findings.is_empty() {
             println!("Nothing to report: no known services, ports or runtimes found.");
         } else {
             print!("{}", ui::render(&findings, scope, !cli.brief, &st));
+            if let Some(h) = ui::verbose_hint(&findings, &st) {
+                print!("{}", ui::note(&h, &st));
+            }
         }
         if !footer.is_empty() {
             for line in footer.lines() {

@@ -124,7 +124,7 @@ Rows like `curl outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound`
 
 ### Installed runtime versions {#versions}
 
-Rows like `Node.js versions installed`. These cover every version pq-doctor finds under nvm, fnm, Volta, pyenv, uv, rbenv, rvm, asdf, Homebrew and Herd, not only the one on your `PATH`. **partial** means some are PQ and some aren't. **Fix**: remove the old versions, or point projects at a PQ one (`.nvmrc`, `.python-version`, `.ruby-version`).
+Rows like `Node.js versions installed` or `Java versions installed`. These cover every version pq-doctor finds under nvm, fnm, Volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs, not only the one on your `PATH`. **partial** means some are PQ and some aren't; **not PQ** means none are. Add `-v` to list each version with its verdict, TLS library, version manager and path. **Fix**: remove the old versions, or point projects at a PQ one (`.nvmrc`, `.python-version`, `.ruby-version`).
 
 ### Java (JSSE) {#java}
 
@@ -162,7 +162,7 @@ The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSS
 
 ### Docker containers {#docker-hint}
 
-A reminder that containers bring their own OpenSSL, so the host's verdict doesn't cover them. **Fix**: `pq-doctor docker`, which audits each container from the inside.
+A reminder that containers bring their own OpenSSL, so the host's verdict doesn't cover them. `-v` lists each running container and its image. **Fix**: `pq-doctor docker`, which audits each container from the inside.
 
 ## Docker, Kubernetes and outside view
 

@@ -121,6 +121,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--strict` | Exit status 2 if any row is not PQ: drop it into CI, cron or a deploy gate. |
 | `--brief` | Layer and status only. |
 | `--style boxed` | A bordered table instead of plain rows. |
+| `-v` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version and each running container. |
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
 | `--offline` | No outbound requests: outbound rows are inferred from library versions. |
 | `--timeout <s>` | Per-connection timeout (default 5). |

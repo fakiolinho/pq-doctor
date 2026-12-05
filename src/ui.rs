@@ -32,6 +32,8 @@ pub struct Style {
     pub truecolor: bool,
     pub width: usize,
     pub layout: Layout,
+    /// Expand summary rows into their items (`--verbose`).
+    pub verbose: bool,
 }
 
 impl Style {
@@ -62,6 +64,7 @@ impl Style {
             truecolor,
             width,
             layout,
+            verbose: false,
         }
     }
 
@@ -72,6 +75,7 @@ impl Style {
             truecolor: false,
             width,
             layout: Layout::Plain,
+            verbose: false,
         }
     }
 
@@ -249,27 +253,34 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
         out.push_str(&format!("  {}\n", summary(findings, st)));
         return out;
     }
-    let lw = findings
+    let rows = expand(findings, st.verbose);
+    let lw = rows
         .iter()
-        .map(|f| f.layer.chars().count())
+        .map(|r| r.layer.chars().count())
         .max()
         .unwrap_or(0);
     // "  ● " + layer + "  " + status + "  "
     let detail_col = 4 + lw + 2 + STATUS_WIDTH + 2;
     let room = st.width.saturating_sub(detail_col);
-    for f in findings {
+    for f in &rows {
         let layer_pad = " ".repeat(lw - f.layer.chars().count());
         let beside = with_detail && !f.detail.is_empty() && room >= 30;
-        out.push_str(&format!(
-            "  {} {}{layer_pad}  {}",
-            st.dot(f.status),
-            f.layer,
-            if beside {
-                st.status_padded(f.status)
-            } else {
-                st.status(f.status)
-            }
-        ));
+        let mark = match (f.sub, f.status) {
+            (false, Some(s)) => st.dot(s),
+            _ => " ".into(),
+        };
+        let status = match f.status {
+            Some(s) if beside => st.status_padded(s),
+            Some(s) => st.status(s),
+            None if beside => " ".repeat(STATUS_WIDTH),
+            None => String::new(),
+        };
+        let layer = if f.sub {
+            st.dim(&f.layer)
+        } else {
+            f.layer.clone()
+        };
+        out.push_str(&format!("  {mark} {layer}{layer_pad}  {status}"));
         if !with_detail || f.detail.is_empty() {
             out.push('\n');
             continue;
@@ -294,6 +305,64 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
     out.push('\n');
     out.push_str(&format!("  {}\n", summary(findings, st)));
     out
+}
+
+/// A line of the table: a finding, or (with `--verbose`) one of its items.
+struct Row {
+    layer: String,
+    status: Option<Status>,
+    detail: String,
+    sub: bool,
+}
+
+fn expand(findings: &[Finding], verbose: bool) -> Vec<Row> {
+    let mut rows = Vec::new();
+    for f in findings {
+        // Expanded, the summary keeps only its headline ("3 of 12 installed
+        // versions PQ"): the item rows below carry the rest.
+        let detail = if verbose && !f.items.is_empty() {
+            f.detail.split("; ").next().unwrap_or(&f.detail).to_string()
+        } else {
+            f.detail.clone()
+        };
+        rows.push(Row {
+            layer: f.layer.clone(),
+            status: Some(f.status),
+            detail,
+            sub: false,
+        });
+        if verbose {
+            for i in &f.items {
+                rows.push(Row {
+                    layer: format!("  └ {}", i.name),
+                    status: i.status,
+                    detail: i.detail.clone(),
+                    sub: true,
+                });
+            }
+        }
+    }
+    rows
+}
+
+/// The hint under the table when some rows can be expanded.
+pub fn verbose_hint(findings: &[Finding], st: &Style) -> Option<String> {
+    let n: usize = findings.iter().map(|f| f.items.len()).sum();
+    (!st.verbose && n > 0).then(|| {
+        let rows: Vec<&str> = findings
+            .iter()
+            .filter(|f| !f.items.is_empty())
+            .map(|f| f.layer.as_str())
+            .collect();
+        format!(
+            "Add -v to list the {n} items behind {}.",
+            if rows.len() == 1 {
+                rows[0].to_string()
+            } else {
+                format!("{} rows", rows.len())
+            }
+        )
+    })
 }
 
 /// Dim, wrapped lines indented by two spaces (footers and hints).
@@ -328,19 +397,30 @@ fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
         header.push(Cell::new("Detail").add_attribute(Attribute::Bold));
     }
     t.set_header(header);
-    for f in findings {
-        let color = match f.status {
-            Status::Pq => Color::Green,
-            Status::Partial => Color::Yellow,
-            Status::NotPq => Color::Red,
-            Status::Unknown => Color::Magenta,
+    for f in expand(findings, st.verbose) {
+        let status = match f.status {
+            Some(s) => {
+                let color = match s {
+                    Status::Pq => Color::Green,
+                    Status::Partial => Color::Yellow,
+                    Status::NotPq => Color::Red,
+                    Status::Unknown => Color::Magenta,
+                };
+                let c = Cell::new(s.word()).fg(color);
+                if f.sub {
+                    c
+                } else {
+                    c.add_attribute(Attribute::Bold)
+                }
+            }
+            None => Cell::new(""),
         };
-        let mut row = vec![
-            Cell::new(&f.layer),
-            Cell::new(f.status.word())
-                .fg(color)
-                .add_attribute(Attribute::Bold),
-        ];
+        let layer = if f.sub {
+            Cell::new(&f.layer).add_attribute(Attribute::Dim)
+        } else {
+            Cell::new(&f.layer)
+        };
+        let mut row = vec![layer, status];
         if with_detail {
             row.push(Cell::new(&f.detail));
         }
@@ -437,6 +517,7 @@ mod tests {
             truecolor: false,
             width: 100,
             layout: Layout::Plain,
+            verbose: false,
         };
         let out = render(&rows(), "host", true, &st);
         assert!(

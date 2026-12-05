@@ -45,6 +45,22 @@ pub struct Finding {
     /// The CBOM is built from this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
+    /// What a summary row is made of: each installed version, each
+    /// container. Shown with `--verbose`; always in `--json`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<Item>,
+}
+
+/// One part of a summary row (an installed version, a container).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Item {
+    pub name: String,
+    /// None when the item has no verdict of its own (a container before
+    /// `pq-doctor docker` has looked inside it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<Status>,
+    #[serde(default)]
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -87,6 +103,7 @@ impl Finding {
             check,
             fix: None,
             evidence: None,
+            items: Vec::new(),
         }
     }
 
@@ -97,6 +114,11 @@ impl Finding {
 
     pub fn with_check(mut self, check: impl Into<String>) -> Self {
         self.check = check.into();
+        self
+    }
+
+    pub fn with_items(mut self, items: Vec<Item>) -> Self {
+        self.items = items;
         self
     }
 }

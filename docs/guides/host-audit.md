@@ -44,13 +44,31 @@ These rows appear when the software is there, on macOS and Linux alike:
 
 | Row | What it checks |
 |---|---|
-| **Node.js / Python / Ruby / PHP versions installed** | *Every* installed version, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, Homebrew and Herd. Shows how many are PQ and lists the classical ones. |
+| **Node.js / Python / Ruby / PHP / Java versions installed** | *Every* installed version, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs. Shows how many are PQ and lists the classical ones. Add `-v` for one line per version. |
 | **`<tool>` (Go CLI)** | `gh`, `kubectl`, `docker`, `helm`, `terraform`, `hugo`, `minikube` and ~30 more. Reads the Go version embedded in the binary: Go 1.24+ means PQ by default. |
 | **Browsers** | Chrome, Safari, Firefox, Brave, Edge, ...: their version against the first release with PQ by default |
 | **macOS system TLS** | macOS 26+: URLSession and Network.framework offer X25519MLKEM768 |
 | **VPN apps** | WARP, WireGuard, OpenVPN Connect, AnyConnect, FortiClient, Nord, Proton, Mullvad |
 | **SSH keys (~/.ssh)** | Key types and sizes (authentication: classical everywhere for now) |
-| **Docker containers** | A pointer to `pq-doctor docker` when containers are running |
+| **Docker containers** | A pointer to `pq-doctor docker` when containers are running. Add `-v` for one line per container. |
+
+Add `-v` to see what's behind a summary row. Each version gets its own verdict, TLS library, version manager and path, newest first, and the one first on your `PATH` is marked:
+
+```
+$ pq-doctor -v
+  ~ Node.js versions installed  partial       3 of 12 installed versions PQ
+      └ 22.23.5                 post-quantum  OpenSSL 3.5.9 · nvm · ~/.nvm/versions/node/v22.23.5/bin/node
+      └ 22.13.0                 not PQ        OpenSSL 3.0.15 · nvm · ~/.nvm/versions/node/v22.13.0/bin/node
+      ...
+  x Ruby versions installed     not PQ        0 of 2 installed versions PQ
+      └ 2.7.5                   not PQ        OpenSSL 1.1.1 · rbenv · ~/.rbenv/versions/2.7.5/bin/ruby
+      └ 2.6.10                  unknown       LibreSSL 3.3.6 · system · /usr/bin/ruby · first on PATH
+  ? Docker containers           unknown       2 running, each with its own TLS library: ...
+      └ web                                   image nginx:1.27 · Up 2 hours
+      └ cache                                 image redis:7-alpine · Up 5 days
+```
+
+The same items are always in `--json`, under `items`.
 
 ## Options
 
@@ -63,6 +81,7 @@ These rows appear when the software is there, on macOS and Linux alike:
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
 | `--strict` | off | Exit 2 if any row is not PQ |
 | `--brief` | off | Hide the detail column |
+| `-v`, `--verbose` | off | Expand summary rows: one line per installed version and per running container |
 
 ## Why root?
 
