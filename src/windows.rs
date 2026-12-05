@@ -19,6 +19,26 @@ pub fn parse_curves(out: &str) -> Vec<String> {
         .collect()
 }
 
+/// The `EccCurves` list from `reg query ... /v EccCurves` output
+/// ("EccCurves    REG_MULTI_SZ    NistP384\0NistP256"), if set.
+pub fn parse_reg_curves(out: &str) -> Option<Vec<String>> {
+    let line = out
+        .lines()
+        .find(|l| l.contains("EccCurves") && l.contains("REG_MULTI_SZ"))?;
+    let data = line.split("REG_MULTI_SZ").nth(1)?.trim();
+    let v: Vec<String> = data
+        .split("\\0")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// Group Policy key that overrides the local curve list (and Enable-TlsEccCurve).
+pub const POLICY_KEY: &str =
+    r"HKLM\SOFTWARE\Policies\Microsoft\Cryptography\Configuration\SSL\00010002";
+
 /// (build, revision) from `cmd /c ver`: "Microsoft Windows [Version 10.0.26100.8524]".
 pub fn parse_build(ver: &str) -> Option<(u32, u32)> {
     let inside = ver.split("Version").nth(1)?;
@@ -45,7 +65,16 @@ fn is_mlkem(name: &str) -> bool {
     name.to_ascii_lowercase().contains("mlkem")
 }
 
-pub fn schannel_finding(curves: Option<&[String]>, build: Option<(u32, u32)>) -> Finding {
+pub fn schannel_finding(
+    curves: Option<&[String]>,
+    build: Option<(u32, u32)>,
+    policy: Option<&[String]>,
+) -> Finding {
+    let by_policy = if policy.is_some() {
+        " The curve list is set by Group Policy, which overrides Enable-TlsEccCurve."
+    } else {
+        ""
+    };
     let build_s = build
         .map(|(b, r)| format!("build {b}.{r}"))
         .unwrap_or_else(|| "unknown build".into());
@@ -59,7 +88,7 @@ pub fn schannel_finding(curves: Option<&[String]>, build: Option<(u32, u32)>) ->
             "Windows Schannel",
             Status::Partial,
             format!(
-                "{build_s}: an ML-KEM group is enabled but not first ({}), so clients may still get {}",
+                "{build_s}: an ML-KEM group is enabled but not first ({}), so clients may still get {}.{by_policy}",
                 c.join(", "),
                 c.first().map(String::as_str).unwrap_or("?")
             ),
@@ -67,7 +96,7 @@ pub fn schannel_finding(curves: Option<&[String]>, build: Option<(u32, u32)>) ->
         Some(_) if build.is_some_and(build_supports_mlkem) => Finding::new(
             "Windows Schannel",
             Status::NotPq,
-            format!("{build_s}: supports X25519_MLKEM768, but it's disabled (Windows' default)"),
+            format!("{build_s}: supports X25519_MLKEM768, but it's disabled (Windows' default).{by_policy}"),
         ),
         _ => Finding::new(
             "Windows Schannel",
@@ -99,7 +128,9 @@ pub fn audit(offline: bool) -> Vec<Finding> {
     )
     .map(|o| parse_curves(&o))
     .filter(|c| !c.is_empty());
-    let schannel = schannel_finding(curves.as_deref(), build);
+    let policy =
+        run("reg", &["query", POLICY_KEY, "/v", "EccCurves"]).and_then(|o| parse_reg_curves(&o));
+    let schannel = schannel_finding(curves.as_deref(), build, policy.as_deref());
     let schannel_status = schannel.status;
     let schannel_detail = schannel.detail.clone();
     f.push(schannel);
@@ -162,20 +193,31 @@ mod tests {
     #[test]
     fn verdicts() {
         let default = parse_curves("curve25519\r\nNistP256\r\nNistP384\r\n");
-        let f = schannel_finding(Some(&default), Some((26100, 8524)));
+        let f = schannel_finding(Some(&default), Some((26100, 8524)), None);
         assert_eq!(f.status, Status::NotPq);
-        assert!(f.detail.contains("disabled"));
-        let old = schannel_finding(Some(&default), Some((22631, 4460)));
+        assert!(f.detail.contains("disabled") && !f.detail.contains("Group Policy"));
+        let old = schannel_finding(Some(&default), Some((22631, 4460)), None);
         assert!(old.detail.contains("needs an update"));
-        let on = parse_curves("X25519_MLKEM768\r\ncurve25519\r\nNistP256\r\n");
+        // Real output from a Windows Server 2025 runner, before and after.
+        let pinned = parse_curves("NistP384\r\nNistP256\r\n");
+        let policy = parse_reg_curves("\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Cryptography\\Configuration\\SSL\\00010002\r\n    EccCurves    REG_MULTI_SZ    NistP384\\0NistP256\r\n").unwrap();
+        assert_eq!(policy, ["NistP384", "NistP256"]);
+        let f = schannel_finding(Some(&pinned), Some((26100, 33828)), Some(&policy));
+        assert_eq!(f.status, Status::NotPq);
+        assert!(f.detail.contains("Group Policy"));
+        let on = parse_curves("x25519_mlkem768\r\ncurve25519\r\nNistP256\r\nNistP384\r\n");
         assert_eq!(
-            schannel_finding(Some(&on), Some((26100, 8524))).status,
+            schannel_finding(Some(&on), Some((26100, 33828)), Some(&policy)).status,
             Status::Pq
         );
         let second = parse_curves("curve25519\r\nX25519_MLKEM768\r\n");
         assert_eq!(
-            schannel_finding(Some(&second), Some((26100, 8524))).status,
+            schannel_finding(Some(&second), Some((26100, 8524)), None).status,
             Status::Partial
+        );
+        assert_eq!(
+            parse_reg_curves("ERROR: The system was unable to find the specified registry key"),
+            None
         );
     }
 }

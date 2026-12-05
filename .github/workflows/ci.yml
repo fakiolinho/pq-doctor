@@ -134,16 +134,22 @@ jobs:
           $s = $rows | Where-Object { $_.layer -eq 'Windows Schannel' }
           if (-not $s) { throw 'no Windows Schannel row' }
           "Schannel before: $($s.status) - $($s.detail)"
-      - name: Enable X25519_MLKEM768 and audit again
+      - name: Apply the fix pq-doctor suggests, then audit again
         shell: pwsh
-        continue-on-error: true  # needs a runner image with the 2026 Schannel update
         run: |
-          Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0
-          Get-TlsEccCurve
+          # The runner image pins the curves by Group Policy, so set the policy
+          # value (what `pq-doctor heal` says to do here) and check the result.
+          ./target/debug/pq-doctor.exe heal --color never | Select-String -Context 0,6 'Windows Schannel'
+          reg add "HKLM\SOFTWARE\Policies\Microsoft\Cryptography\Configuration\SSL\00010002" /v EccCurves /t REG_MULTI_SZ /d "x25519_mlkem768\0curve25519\0NistP256\0NistP384" /f
+          ./target/debug/pq-doctor.exe --color never
           ./target/debug/pq-doctor.exe --json | Out-File -Encoding utf8 after.json
-          $s = ((Get-Content after.json | ConvertFrom-Json).findings | Where-Object { $_.layer -eq 'Windows Schannel' })
+          $rows = (Get-Content after.json | ConvertFrom-Json).findings
+          $s = $rows | Where-Object { $_.layer -eq 'Windows Schannel' }
+          $o = $rows | Where-Object { $_.layer -like 'PowerShell outbound*' }
           "Schannel after: $($s.status) - $($s.detail)"
-          if ($s.status -ne 'pq') { throw 'expected pq after enabling' }
+          "PowerShell outbound after: $($o.status) - $($o.detail)"
+          if ($s.status -ne 'pq') { throw 'Schannel should be post-quantum after the fix' }
+          if ($o -and $o.status -ne 'pq') { throw 'PowerShell outbound should negotiate ML-KEM after the fix' }
 
   docs:
     name: Docs

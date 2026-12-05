@@ -226,15 +226,30 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             } else {
                 "Windows' own TLS (Schannel: IIS, RDP, .NET, PowerShell, curl.exe) keeps ML-KEM off by default.".into()
             },
-            steps: vec![
-                step("Install the update that adds it: Windows 11 24H2/25H2 KB5089573 or later (build 26100.8514+), Windows Server 2025 KB5099536 or later. Microsoft still calls it a preview feature."),
-                code(
-                    "Enable it, first in the list, from an elevated PowerShell:",
-                    "Enable-TlsEccCurve -Name \"X25519_MLKEM768\" -Position 0",
-                ),
-                step("Domain-joined machines: set it in Group Policy instead (Computer Configuration > Administrative Templates > Network > SSL Configuration Settings > ECC Curve Order), with X25519_MLKEM768 first. Group Policy overrides the cmdlet."),
-                step("Restart services that use TLS (IIS: `iisreset`), or reboot."),
-            ],
+            steps: if d.contains("needs an update") {
+                vec![
+                    step("Install the update that adds it: Windows 11 24H2/25H2 KB5089573 or later (build 26100.8514+), Windows Server 2025 KB5099536 or later. Microsoft still calls it a preview feature."),
+                    step("Then run pq-doctor again: it will say how to enable it on this machine."),
+                ]
+            } else if d.contains("Group Policy") {
+                vec![
+                    step("A Group Policy sets this machine's curve list, so Enable-TlsEccCurve has no effect. Change the policy: Computer Configuration > Administrative Templates > Network > SSL Configuration Settings > ECC Curve Order, with x25519_mlkem768 first (domain-joined machines: in the GPO that applies)."),
+                    code(
+                        "On a standalone machine you can set the policy value directly, from an elevated prompt (takes effect for new connections; no reboot needed):",
+                        "reg add \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Cryptography\\Configuration\\SSL\\00010002\" /v EccCurves /t REG_MULTI_SZ /d \"x25519_mlkem768\\0curve25519\\0NistP256\\0NistP384\" /f",
+                    ),
+                    step("Restart services that use TLS (IIS: `iisreset`)."),
+                ]
+            } else {
+                vec![
+                    code(
+                        "Enable it, first in the list, from an elevated PowerShell:",
+                        "Enable-TlsEccCurve -Name \"X25519_MLKEM768\" -Position 0",
+                    ),
+                    step("If Get-TlsEccCurve doesn't show it afterwards, a Group Policy (ECC Curve Order) is overriding it: change the policy instead."),
+                    step("Restart services that use TLS (IIS: `iisreset`)."),
+                ]
+            },
             verify: Some("Get-TlsEccCurve\npq-doctor".into()),
         },
 
