@@ -226,7 +226,9 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@v7
-      - uses: sigstore/cosign-installer@v3
+      # cosign 3: signatures in the Sigstore bundle format, which current
+      # `cosign verify` looks for by default.
+      - uses: sigstore/cosign-installer@v4
       - uses: actions/download-artifact@v8
         with:
           pattern: bin-*-linux-musl
@@ -353,6 +355,23 @@ jobs:
           for image in $IMAGES; do
             cosign sign --yes "$image@$DIGEST"
             cosign sign --yes "$image@$DIGEST_ALPINE"
+          done
+      # Check every signature the way docs/getting-started/verify.md tells
+      # users to, so a signature they can't verify fails the release.
+      - name: Verify the signatures like a user would
+        env:
+          IMAGES: ${{ steps.images.outputs.list }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          DIGEST_ALPINE: ${{ steps.push-alpine.outputs.digest }}
+          IDENTITY: ^https://github.com/${{ github.repository }}/\.github/workflows/release\.yml@refs/tags/v
+        run: |
+          for image in $IMAGES; do
+            for digest in "$DIGEST" "$DIGEST_ALPINE"; do
+              cosign verify "$image@$digest" \
+                --certificate-identity-regexp "$IDENTITY" \
+                --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+              echo "verified $image@$digest"
+            done
           done
       - name: Fill in the image name
         if: steps.images.outputs.hub != ''

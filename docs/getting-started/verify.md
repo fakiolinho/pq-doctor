@@ -10,7 +10,9 @@ cosign verify ghcr.io/fakiolinho/pq-doctor:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-This succeeds only for images signed by this repository's release workflow, from a version tag.
+This succeeds only for images signed by this repository's release workflow, from a version tag. The release workflow runs exactly this check on every image it publishes.
+
+Use cosign 3 or newer (`brew install cosign`). Images up to 0.6.0 were signed with cosign 2: on GHCR, add `--new-bundle-format=false` to verify those.
 
 To enforce it in Kubernetes, use a [Kyverno](https://kyverno.io/) or [Sigstore policy-controller](https://docs.sigstore.dev/policy-controller/overview/) policy with the same identity and issuer.
 
