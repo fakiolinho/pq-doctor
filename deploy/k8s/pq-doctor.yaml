@@ -1,0 +1,75 @@
+# pq-doctor in-cluster audit: read-only access to Services and Ingresses,
+# then a TLS/SSH handshake to each port that looks like TLS, SSH or a database.
+#   kubectl apply -f deploy/k8s/pq-doctor.yaml
+#   kubectl -n pq-doctor create job --from=cronjob/pq-doctor pq-doctor-now
+#   kubectl -n pq-doctor logs job/pq-doctor-now
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pq-doctor
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pq-doctor
+  namespace: pq-doctor
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pq-doctor
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["list"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: pq-doctor
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pq-doctor
+subjects:
+  - kind: ServiceAccount
+    name: pq-doctor
+    namespace: pq-doctor
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pq-doctor
+  namespace: pq-doctor
+spec:
+  schedule: "0 6 * * 1" # Mondays 06:00
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 604800
+      template:
+        spec:
+          serviceAccountName: pq-doctor
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pq-doctor
+              image: ghcr.io/fakiolinho/pq-doctor:latest
+              args: ["k8s", "--json"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }

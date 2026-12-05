@@ -1,9 +1,11 @@
 //! pq-doctor: is this host post-quantum, layer by layer?
 
 mod host;
+mod k8s;
 mod logs;
 mod report;
 mod ssh;
+mod target;
 mod tls;
 mod version;
 
@@ -11,11 +13,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{bail, Result};
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 
 use report::{Finding, Report, Status};
-use tls::StartTls;
 
 #[derive(Parser)]
 #[command(
@@ -62,7 +63,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Probe remote endpoints: host[:port], https://, tls://, ssh://, postgres://, smtp://
+    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, smtp://, sips://, redis://, mongodb://
     Probe {
         #[arg(required = true)]
         targets: Vec<String>,
@@ -70,74 +71,35 @@ enum Cmd {
         #[arg(long)]
         sni: Option<String>,
     },
+    /// Discover Services and Ingresses in a Kubernetes cluster and probe them (run as a pod).
+    K8s {
+        /// Only these namespaces (repeatable).
+        #[arg(long = "namespace", short = 'n')]
+        namespaces: Vec<String>,
+        /// Skip these namespaces (repeatable).
+        #[arg(long = "exclude-namespace")]
+        exclude_namespaces: Vec<String>,
+        /// Try TLS on every TCP port, not only ones that look like TLS, SSH or databases.
+        #[arg(long)]
+        all_ports: bool,
+        /// Don't probe Ingress TLS hosts.
+        #[arg(long)]
+        no_ingresses: bool,
+        /// Probes to run at once.
+        #[arg(long, default_value_t = 16)]
+        parallel: usize,
+        /// Read Services from `kubectl get svc -A -o json` output instead of the API.
+        #[arg(long)]
+        services_json: Option<PathBuf>,
+        /// Read Ingresses from `kubectl get ingress -A -o json` output instead of the API.
+        #[arg(long)]
+        ingresses_json: Option<PathBuf>,
+    },
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
     Logs {
         #[arg(required = true)]
         files: Vec<PathBuf>,
     },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Tls(StartTls),
-    Ssh,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct Target {
-    kind: Kind,
-    host: String,
-    port: u16,
-}
-
-fn split_host_port(s: &str) -> Result<(String, Option<u16>)> {
-    let s = s.trim_end_matches('/');
-    if let Some(rest) = s.strip_prefix('[') {
-        let (h, after) = rest
-            .split_once(']')
-            .ok_or_else(|| anyhow::anyhow!("bad IPv6 literal"))?;
-        let port = match after.strip_prefix(':') {
-            Some(p) => Some(p.parse()?),
-            None if after.is_empty() => None,
-            None => bail!("bad target {s}"),
-        };
-        return Ok((h.to_string(), port));
-    }
-    match s.rsplit_once(':') {
-        Some((h, p)) if !h.contains(':') => Ok((h.to_string(), Some(p.parse()?))),
-        _ => Ok((s.to_string(), None)),
-    }
-}
-
-fn parse_target(t: &str) -> Result<Target> {
-    let (scheme, rest) = match t.split_once("://") {
-        Some((s, r)) => (Some(s.to_ascii_lowercase()), r),
-        None => (None, t),
-    };
-    // Drop any path.
-    let rest = rest.split('/').next().unwrap_or(rest);
-    let (host, port) = split_host_port(rest)?;
-    if host.is_empty() {
-        bail!("missing host in {t}");
-    }
-    let (kind, default_port) = match scheme.as_deref() {
-        Some("https") | Some("tls") => (Kind::Tls(StartTls::None), 443),
-        Some("ssh") => (Kind::Ssh, 22),
-        Some("postgres") | Some("postgresql") | Some("pg") => (Kind::Tls(StartTls::Postgres), 5432),
-        Some("smtp") => (Kind::Tls(StartTls::Smtp), 25),
-        Some(other) => bail!("unknown scheme {other}://"),
-        None => match port {
-            Some(22) => (Kind::Ssh, 22),
-            Some(5432) => (Kind::Tls(StartTls::Postgres), 5432),
-            Some(25) | Some(587) => (Kind::Tls(StartTls::Smtp), 25),
-            _ => (Kind::Tls(StartTls::None), 443),
-        },
-    };
-    Ok(Target {
-        kind,
-        host,
-        port: port.unwrap_or(default_port),
-    })
 }
 
 fn now() -> u64 {
@@ -212,34 +174,71 @@ fn real_main() -> Result<ExitCode> {
         }
         Some(Cmd::Probe { targets, sni }) => {
             let mut findings = Vec::new();
+            let mut parsed = Vec::new();
             for t in targets {
-                let target = match parse_target(t) {
-                    Ok(x) => x,
+                match target::parse_target(t) {
+                    Ok(mut x) => {
+                        x.sni = sni.clone();
+                        parsed.push(x);
+                    }
                     Err(e) => {
-                        findings.push(Finding::new(t.clone(), Status::Unknown, format!("{e:#}")));
-                        continue;
+                        findings.push(Finding::new(t.clone(), Status::Unknown, format!("{e:#}")))
                     }
-                };
-                let label = format!("{}:{}", target.host, target.port);
-                findings.push(match target.kind {
-                    Kind::Ssh => host::ssh_finding(
-                        &format!("ssh {label}"),
-                        ssh::probe(&target.host, target.port, timeout),
-                    ),
-                    Kind::Tls(mode) => {
-                        let name = match mode {
-                            StartTls::None => "tls",
-                            StartTls::Postgres => "postgres",
-                            StartTls::Smtp => "smtp",
-                        };
-                        host::tls_finding(
-                            &format!("{name} {label}"),
-                            tls::probe(&target.host, target.port, sni.as_deref(), mode, timeout),
-                        )
-                    }
-                });
+                }
             }
+            findings.extend(target::probe_all(&parsed, timeout, 16));
             emit(&cli, "probe", findings, FOOTER)
+        }
+        Some(Cmd::K8s {
+            namespaces,
+            exclude_namespaces,
+            all_ports,
+            no_ingresses,
+            parallel,
+            services_json,
+            ingresses_json,
+        }) => {
+            let filter = k8s::Filter {
+                namespaces: namespaces.clone(),
+                exclude_namespaces: exclude_namespaces.clone(),
+                all_ports: *all_ports,
+            };
+            let read = |p: &PathBuf| -> Result<serde_json::Value> {
+                let raw = std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
+                Ok(serde_json::from_slice(&raw)?)
+            };
+            let mut d = k8s::Discovery::default();
+            if services_json.is_some() || ingresses_json.is_some() {
+                if let Some(p) = services_json {
+                    k8s::services(&read(p)?, &filter, &mut d);
+                }
+                if let Some(p) = ingresses_json {
+                    if !no_ingresses {
+                        k8s::ingresses(&read(p)?, &filter, &mut d);
+                    }
+                }
+            } else {
+                let api = k8s::InCluster::from_env(timeout)?;
+                k8s::services(&api.list("/api/v1/services")?, &filter, &mut d);
+                if !no_ingresses {
+                    match api.list("/apis/networking.k8s.io/v1/ingresses") {
+                        Ok(list) => k8s::ingresses(&list, &filter, &mut d),
+                        Err(e) => eprintln!("pq-doctor: skipping ingresses: {e:#}"),
+                    }
+                }
+            }
+            let findings = target::probe_all(&d.targets, timeout, *parallel);
+            let mut footer = FOOTER.to_string();
+            if !d.skipped.is_empty() {
+                footer.push_str(&format!(
+                    "\nSkipped {} port{} that look{} plaintext or unknown (e.g. {}); --all-ports tries TLS on them.",
+                    d.skipped.len(),
+                    if d.skipped.len() == 1 { "" } else { "s" },
+                    if d.skipped.len() == 1 { "s" } else { "" },
+                    d.skipped.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
+                ));
+            }
+            emit(&cli, "k8s", findings, &footer)
         }
         Some(Cmd::Logs { files }) => {
             let stats = logs::scan(files)?;
@@ -276,38 +275,5 @@ fn real_main() -> Result<ExitCode> {
             }
             emit(&cli, "logs", findings, "")
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn targets() {
-        let t = parse_target("example.com").unwrap();
-        assert_eq!(
-            (t.kind, t.host.as_str(), t.port),
-            (Kind::Tls(StartTls::None), "example.com", 443)
-        );
-        assert_eq!(parse_target("example.com:22").unwrap().kind, Kind::Ssh);
-        assert_eq!(parse_target("ssh://h:2222").unwrap().port, 2222);
-        assert_eq!(parse_target("https://h/path").unwrap().port, 443);
-        assert_eq!(
-            parse_target("postgres://db.internal").unwrap(),
-            Target {
-                kind: Kind::Tls(StartTls::Postgres),
-                host: "db.internal".into(),
-                port: 5432
-            }
-        );
-        assert_eq!(
-            parse_target("mx.example.com:587").unwrap().kind,
-            Kind::Tls(StartTls::Smtp)
-        );
-        let v6 = parse_target("[::1]:8443").unwrap();
-        assert_eq!((v6.host.as_str(), v6.port), ("::1", 8443));
-        assert!(parse_target("ftp://x").is_err());
-        assert!(parse_target("h:notaport").is_err());
     }
 }

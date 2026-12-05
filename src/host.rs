@@ -349,6 +349,19 @@ if not os.environ.get('PQD_OFFLINE'):
         print('error=' + str(e))
 "#;
 
+const RUBY_SNIPPET: &str = r#"
+require "openssl"
+require "net/http"
+puts "openssl=#{OpenSSL::OPENSSL_LIBRARY_VERSION}"
+unless ENV["PQD_OFFLINE"]
+  begin
+    puts Net::HTTP.get(URI("__URL__"))
+  rescue => e
+    puts "error=#{e}"
+  end
+end
+"#;
+
 fn snippet(s: &str) -> String {
     s.replace("__URL__", TRACE_URL)
 }
@@ -434,6 +447,15 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
                 ));
                 break;
             }
+        }
+    }
+    if let Some(out) = run("ruby", &["-e", &snippet(RUBY_SNIPPET)], off) {
+        if out.contains("openssl=") {
+            f.push(outbound_finding(
+                "Ruby outbound",
+                field(&out, "openssl"),
+                Some(&out),
+            ));
         }
     }
     if let Some(out) = run("java", &["-version"], off) {

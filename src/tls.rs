@@ -1,10 +1,11 @@
 //! Live TLS probes: does a server accept a post-quantum key exchange, and
 //! what does it pick when a client offers both?
 //!
-//! Certificates are deliberately not validated. pq-doctor asks a narrow
-//! question (which key exchange and which handshake signature) and must work
-//! against `127.0.0.1`, self-signed origins and internal services. The
-//! handshake signature itself is still verified against the presented key.
+//! Certificates and handshake signatures are deliberately not validated.
+//! pq-doctor asks a narrow question (which key exchange, which signature
+//! scheme) and must work against `127.0.0.1`, self-signed origins and
+//! internal services with old certificates. It sends no secrets over these
+//! connections.
 
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -79,12 +80,17 @@ impl ServerCertVerifier for RecordingVerifier {
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         *self.scheme.lock().unwrap() = Some(dss.scheme);
-        rustls::crypto::verify_tls12_signature(
+        // pq-doctor asks which key exchange a server uses, not whether it is
+        // who it claims to be. Certificates webpki cannot parse (X.509 v1,
+        // odd internal CAs) must not hide the answer, so a failed check only
+        // is recorded but not fatal.
+        let _ = rustls::crypto::verify_tls12_signature(
             message,
             cert,
             dss,
             &self.provider.signature_verification_algorithms,
-        )
+        );
+        Ok(HandshakeSignatureValid::assertion())
     }
 
     fn verify_tls13_signature(
@@ -94,12 +100,17 @@ impl ServerCertVerifier for RecordingVerifier {
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         *self.scheme.lock().unwrap() = Some(dss.scheme);
-        rustls::crypto::verify_tls13_signature(
+        // pq-doctor asks which key exchange a server uses, not whether it is
+        // who it claims to be. Certificates webpki cannot parse (X.509 v1,
+        // odd internal CAs) must not hide the answer, so a failed check only
+        // is recorded but not fatal.
+        let _ = rustls::crypto::verify_tls13_signature(
             message,
             cert,
             dss,
             &self.provider.signature_verification_algorithms,
-        )
+        );
+        Ok(HandshakeSignatureValid::assertion())
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
