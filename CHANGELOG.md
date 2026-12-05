@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-05
+
 ### Changed
 
 - New terminal output: aligned rows with a colored dot and a status word (post-quantum, partial, not PQ, unknown), details wrapped to the terminal width, and a summary line. No emoji or box borders, which rendered unevenly across fonts and terminals. Without color the rows are marked `+`, `~`, `x` and `?`.
