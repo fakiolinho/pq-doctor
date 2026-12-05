@@ -78,6 +78,8 @@ cargo binstall pq-doctor                                            # or: cargo 
 
 ```powershell
 irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex          # Windows (x64, ARM64)
+scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket  # or Scoop
+scoop install fakiolinho/pq-doctor
 ```
 
 There are also `.deb` and `.rpm` packages, static binaries and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/).
