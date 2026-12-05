@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- Optional Docker Hub mirror: once configured, releases push the same signed image to Docker Hub and sync its description.
+
 ### Docs
 
 - Safety and security pages describe `docker` mode's temporary copy. RELEASING lists every channel (packages, Homebrew, SBOM, cosign). Troubleshooting covers Homebrew's Command Line Tools error, unsigned rpm and `docker` mode errors. New `llms.txt` for coding agents.

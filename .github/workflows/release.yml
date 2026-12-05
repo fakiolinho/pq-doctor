@@ -5,7 +5,8 @@
 #   4. a GitHub Release is created with the binaries, packages, install.sh,
 #      SHA256SUMS, build provenance and the CHANGELOG section as notes;
 #   5. the container image is pushed to ghcr.io (linux/amd64, linux/arm64),
-#      with an SBOM and provenance, and signed with cosign (keyless);
+#      and mirrored to Docker Hub when configured, with an SBOM and
+#      provenance, and signed with cosign (keyless) in every registry;
 #   6. the crate is published to crates.io with trusted publishing (OIDC),
 #      once CRATES_PUBLISH is "true" (see RELEASING.md);
 #   7. the documentation site is redeployed.
@@ -200,10 +201,38 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Docker Hub mirror: on once the DOCKERHUB_USERNAME variable and the
+      # DOCKERHUB_TOKEN secret exist (see RELEASING.md). DOCKERHUB_IMAGE
+      # overrides the repository (default <username>/pq-doctor).
+      - name: Images to push
+        id: images
+        env:
+          HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+          HUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+          GHCR: ghcr.io/${{ github.repository }}
+        run: |
+          hub=""
+          if [ -n "$HUB_USER" ] && [ "$HAS_TOKEN" = true ]; then
+            hub="docker.io/${HUB_IMAGE:-$HUB_USER/pq-doctor}"
+          fi
+          echo "hub=$hub" >> "$GITHUB_OUTPUT"
+          {
+            echo "list<<EOF"
+            echo "$GHCR"
+            [ -n "$hub" ] && echo "$hub"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "Pushing to: $GHCR ${hub:-(Docker Hub mirror off)}"
+      - uses: docker/login-action@v4
+        if: steps.images.outputs.hub != ''
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: docker/metadata-action@v6
         id: meta
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ steps.images.outputs.list }}
           flavor: latest=${{ needs.version.outputs.prerelease == 'false' }}
           tags: type=semver,pattern={{version}}
       - uses: docker/build-push-action@v7
@@ -219,11 +248,28 @@ jobs:
           provenance: mode=max
       # Keyless: cosign signs with a short-lived certificate for this workflow's
       # GitHub identity (OIDC), recorded in the public Rekor log. No key to keep.
-      - name: Sign the image (cosign, keyless)
+      - name: Sign the image in every registry (cosign, keyless)
         env:
-          IMAGE: ghcr.io/${{ github.repository }}
+          IMAGES: ${{ steps.images.outputs.list }}
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: cosign sign --yes "$IMAGE@$DIGEST"
+        run: |
+          for image in $IMAGES; do
+            cosign sign --yes "$image@$DIGEST"
+          done
+      - name: Fill in the image name
+        if: steps.images.outputs.hub != ''
+        env:
+          HUB: ${{ steps.images.outputs.hub }}
+        run: sed -i "s#IMAGE#${HUB#docker.io/}#g" .github/dockerhub.md
+      - name: Docker Hub description from .github/dockerhub.md
+        if: steps.images.outputs.hub != ''
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ vars.DOCKERHUB_IMAGE || format('{0}/pq-doctor', vars.DOCKERHUB_USERNAME) }}
+          short-description: "Post-quantum readiness audit: TLS, SSH, runtimes, databases, containers, Kubernetes"
+          readme-filepath: .github/dockerhub.md
       - uses: actions/attest-build-provenance@v4
         with:
           subject-name: ghcr.io/${{ github.repository }}
