@@ -57,7 +57,12 @@ jobs:
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, run: true }
           - { os: macos-latest, target: aarch64-apple-darwin, run: true }
           - { os: macos-latest, target: x86_64-apple-darwin, run: false }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, run: true }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc, run: true }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -76,6 +81,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           bin="target/$TARGET/release/pq-doctor"
+          case "$TARGET" in *windows*) bin="$bin.exe" ;; esac
           "$bin" --version
           "$bin" probe cloudflare.com --brief
           if [ "${TARGET#*linux-musl}" != "$TARGET" ]; then file "$bin" | grep -Eq "statically linked|static-pie linked"; fi
@@ -84,8 +90,16 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           mkdir -p out
-          cp "target/$TARGET/release/pq-doctor" .
-          tar -czf "out/pq-doctor-$TARGET.tar.gz" pq-doctor README.md LICENSE
+          case "$TARGET" in
+            *windows*)
+              cp "target/$TARGET/release/pq-doctor.exe" .
+              7z a -tzip "out/pq-doctor-$TARGET.zip" pq-doctor.exe README.md LICENSE > /dev/null
+              ;;
+            *)
+              cp "target/$TARGET/release/pq-doctor" .
+              tar -czf "out/pq-doctor-$TARGET.tar.gz" pq-doctor README.md LICENSE
+              ;;
+          esac
       - uses: actions/upload-artifact@v7
         with:
           name: bin-${{ matrix.target }}
@@ -151,8 +165,8 @@ jobs:
         with:
           name: packages
           path: dist
-      - name: install.sh
-        run: cp install.sh dist/
+      - name: install.sh and install.ps1
+        run: cp install.sh install.ps1 dist/
       - uses: dtolnay/rust-toolchain@stable
       - name: SBOM (CycloneDX) of the crate and its dependencies
         run: |
@@ -165,6 +179,7 @@ jobs:
         with:
           subject-path: |
             dist/*.tar.gz
+            dist/*.zip
             dist/*.deb
             dist/*.rpm
             dist/pq-doctor.cdx.json
@@ -182,6 +197,23 @@ jobs:
           flags=()
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" dist/* --title "pq-doctor $GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
+
+  # Install the just-published release on real Windows with install.ps1.
+  windows-install:
+    name: install.ps1 on Windows
+    needs: [version, github-release]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install with install.ps1 and run
+        shell: pwsh
+        env:
+          PQ_DOCTOR_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ./install.ps1
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
+          pq-doctor --version
+          pq-doctor probe cloudflare.com --brief
 
   image:
     name: Container image

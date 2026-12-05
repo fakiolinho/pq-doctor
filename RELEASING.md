@@ -7,6 +7,7 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 | What | Where | Install |
 |---|---|---|
 | Static Linux binaries (x86_64, arm64, musl) and macOS binaries (arm64, x86_64) | [GitHub Releases](https://github.com/fakiolinho/pq-doctor/releases) | `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh \| sh` |
+| Windows binaries (x64, ARM64) as `.zip`; the release workflow installs one with `install.ps1` on Windows and runs it | GitHub Releases (`install.ps1` is also served from the docs site) | `irm https://fakiolinho.github.io/pq-doctor/install.ps1 \| iex` |
 | `.deb` and `.rpm` (x86_64, arm64), with versioned and stable `latest` names | GitHub Releases | `apt install ./pq-doctor_amd64.deb`, `dnf install ./pq-doctor.x86_64.rpm` |
 | `install.sh`, `SHA256SUMS`, CycloneDX SBOM (`pq-doctor.cdx.json`) and build provenance for every file | GitHub Releases (`install.sh` is also served from the docs site) | `gh attestation verify <file> --repo fakiolinho/pq-doctor` |
 | The crate (trusted publishing) | [crates.io](https://crates.io/crates/pq-doctor) | `cargo install pq-doctor`, `cargo binstall pq-doctor` |

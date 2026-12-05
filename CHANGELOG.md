@@ -6,6 +6,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- Windows: x64 and ARM64 binaries in every release, `install.ps1` (verifies the checksum, adds pq-doctor to your PATH), and Windows in CI. The release workflow installs and runs the new version on Windows.
+
 - RHEL family: a **System crypto policy** row. EL9 (Rocky, Alma, RHEL 9) ships OpenSSL 3.5 but its DEFAULT policy drops ML-KEM, so the System OpenSSL and nginx rows now take the policy into account instead of trusting the version. `heal` suggests `update-crypto-policies --set DEFAULT:PQ`.
 - Workstation checks: every installed Node.js, Python, Ruby and PHP version (nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, Homebrew, Herd), Go-built CLIs judged by the Go version in their binaries, browsers, macOS system TLS, VPN apps, SSH key types, and a pointer to `pq-doctor docker` when containers are running. Each has a fix plan.
 - Optional apt and dnf/yum repositories on Cloudsmith: once configured, every release publishes its `.deb` and `.rpm` there, so `apt-get install pq-doctor` and `dnf install pq-doctor` work and system upgrades pick up new versions.

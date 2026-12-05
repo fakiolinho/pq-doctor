@@ -12,6 +12,14 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
 
     Picks the right binary, verifies it against `SHA256SUMS`, and installs to `/usr/local/bin` (with sudo if needed) or `~/.local/bin`. Pin a version with `PQ_DOCTOR_VERSION=0.3.2`, or choose the directory with `PQ_DOCTOR_DIR`. [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.sh) first if you like; it's short.
 
+=== "Windows (PowerShell)"
+
+    ```powershell
+    irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex
+    ```
+
+    Picks x64 or ARM64, verifies the download against `SHA256SUMS`, installs to `%LOCALAPPDATA%\pq-doctor\bin` and adds it to your user PATH (open a new terminal afterwards). [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.ps1) first if you like.
+
 === "Homebrew"
 
     ```bash
@@ -75,6 +83,8 @@ Every [release](https://github.com/fakiolinho/pq-doctor/releases) has binaries, 
 | Linux arm64 (static, any distro) | `pq-doctor-aarch64-unknown-linux-musl.tar.gz` |
 | macOS Apple silicon | `pq-doctor-aarch64-apple-darwin.tar.gz` |
 | macOS Intel | `pq-doctor-x86_64-apple-darwin.tar.gz` |
+| Windows x64 | `pq-doctor-x86_64-pc-windows-msvc.zip` |
+| Windows ARM64 | `pq-doctor-aarch64-pc-windows-msvc.zip` |
 
 The Linux binaries are fully static, so they run on Ubuntu, Debian, RHEL, Alpine and inside distroless images.
 

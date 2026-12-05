@@ -76,6 +76,10 @@ brew install fakiolinho/tap/pq-doctor                               # Homebrew (
 cargo binstall pq-doctor                                            # or: cargo install pq-doctor
 ```
 
+```powershell
+irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex          # Windows (x64, ARM64)
+```
+
 There are also `.deb` and `.rpm` packages, static binaries and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/).
 
 ## Quick start

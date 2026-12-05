@@ -74,6 +74,12 @@ pq-doctor finds those layers and tells you how to fix each one.
     sudo pq-doctor
     ```
 
+=== "Windows"
+
+    ```powershell
+    irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex
+    ```
+
 === "Homebrew"
 
     ```bash

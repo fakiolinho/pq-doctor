@@ -5,7 +5,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "mkdocs.yml", "install.sh", "llms.txt", ".github/workflows/site.yml"]
+    paths: ["docs/**", "mkdocs.yml", "install.sh", "install.ps1", "llms.txt", ".github/workflows/site.yml"]
   workflow_call:
   workflow_dispatch:
 
@@ -30,8 +30,8 @@ jobs:
       - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict --site-dir site
         env:
           NO_MKDOCS_2_WARNING: "1"
-      - name: Serve install.sh and llms.txt from the site
-        run: cp install.sh llms.txt site/
+      - name: Serve install.sh, install.ps1 and llms.txt from the site
+        run: cp install.sh install.ps1 llms.txt site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

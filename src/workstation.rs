@@ -317,7 +317,12 @@ const GO_CLIS: &[&str] = &[
 fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
-        .map(|d| d.join(name))
+        .flat_map(|d| {
+            [
+                d.join(name),
+                d.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
+            ]
+        })
         .find(|p| p.is_file())
 }
 
