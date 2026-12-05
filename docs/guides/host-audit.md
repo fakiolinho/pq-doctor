@@ -62,8 +62,8 @@ $ pq-doctor -v
       ...
   x Ruby versions installed     not PQ        0 of 2 installed versions PQ
       └ 2.7.5                   not PQ        OpenSSL 1.1.1 · rbenv · ~/.rbenv/versions/2.7.5/bin/ruby
-      └ 2.6.10                  unknown       LibreSSL 3.3.6 · system · /usr/bin/ruby · first on PATH
-  ? Docker containers           unknown       2 running, each with its own TLS library: ...
+      └ 2.6.10                  not PQ        LibreSSL 3.3.6 · system · /usr/bin/ruby · first on PATH
+  i Docker containers           info          2 running, each with its own TLS library: ...
       └ web                                   image nginx:1.27 · Up 2 hours
       └ cache                                 image redis:7-alpine · Up 5 days
 ```
