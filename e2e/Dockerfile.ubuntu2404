@@ -1,0 +1,19 @@
+# The common "old" server: Ubuntu 24.04 (OpenSSL 3.0) with nginx, sshd,
+# PHP and PostgreSQL 16. Everything here is classical; `heal` should explain
+# each fix, starting with the upgrade to 26.04.
+#   docker build -f e2e/Dockerfile.ubuntu2404 -t pq-doctor-e2e-2404 . && docker run --rm pq-doctor-e2e-2404
+FROM rust:1-bookworm AS build
+WORKDIR /src
+COPY . .
+RUN cargo build --release --locked
+
+FROM ubuntu:24.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      nginx openssh-server php-cli php-curl postgresql ssl-cert curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN printf '%s\n' \
+  'server { listen 443 ssl; ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem; ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key; }' \
+  > /etc/nginx/conf.d/pq.conf && mkdir -p /run/sshd
+COPY --from=build /src/target/release/pq-doctor /usr/local/bin/pq-doctor
+CMD service postgresql start >/dev/null && nginx && /usr/sbin/sshd && sleep 2 && \
+    pq-doctor --brief && echo && pq-doctor heal

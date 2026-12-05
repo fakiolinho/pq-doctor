@@ -1,0 +1,837 @@
+//! `heal`: a fix plan for every row that isn't post-quantum.
+//!
+//! pq-doctor never changes anything. Remedies are instructions: what to
+//! change, the exact command or config line, and how to confirm it worked.
+//! They depend on which check produced the row, what its detail says (an old
+//! library, a pinned config, a policy), and, for the host audit, the OS.
+
+use serde::{Deserialize, Serialize};
+
+use crate::report::{Finding, Status};
+use crate::version::{self, TlsLib};
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Step {
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Remedy {
+    pub summary: String,
+    pub steps: Vec<Step>,
+    /// How to confirm the fix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verify: Option<String>,
+}
+
+fn step(text: impl Into<String>) -> Step {
+    Step {
+        text: text.into(),
+        code: None,
+    }
+}
+
+fn code(text: impl Into<String>, code: impl Into<String>) -> Step {
+    Step {
+        text: text.into(),
+        code: Some(code.into()),
+    }
+}
+
+/// The operating system of the machine being healed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Os {
+    Ubuntu(u32, u32),
+    Debian(u32),
+    /// RHEL, AlmaLinux, Rocky, CentOS Stream, Oracle Linux.
+    RhelLike(u32),
+    Fedora(u32),
+    Alpine(u32, u32),
+    Mac,
+    Other(String),
+    /// A remote target: its OS isn't known.
+    Remote,
+}
+
+impl Os {
+    pub fn detect() -> Os {
+        if cfg!(target_os = "macos") {
+            return Os::Mac;
+        }
+        match std::fs::read_to_string("/etc/os-release") {
+            Ok(s) => Os::from_os_release(&s),
+            Err(_) => Os::Other(std::env::consts::OS.to_string()),
+        }
+    }
+
+    pub fn from_os_release(s: &str) -> Os {
+        let get = |k: &str| {
+            s.lines()
+                .find_map(|l| l.strip_prefix(&format!("{k}=")))
+                .map(|v| v.trim_matches('"').to_string())
+                .unwrap_or_default()
+        };
+        let id = get("ID");
+        let like = get("ID_LIKE");
+        let ver = get("VERSION_ID");
+        let mut parts = ver.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+        let (a, b) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+        match id.as_str() {
+            "ubuntu" => Os::Ubuntu(a, b),
+            "debian" => Os::Debian(a),
+            "fedora" => Os::Fedora(a),
+            "alpine" => Os::Alpine(a, b),
+            "rhel" | "almalinux" | "rocky" | "centos" | "ol" => Os::RhelLike(a),
+            _ if like.contains("rhel") => Os::RhelLike(a),
+            _ if like.contains("ubuntu") => Os::Other(format!("{id} {ver} (Ubuntu-based)")),
+            _ if like.contains("debian") => Os::Other(format!("{id} {ver} (Debian-based)")),
+            _ => Os::Other(format!("{id} {ver}")),
+        }
+    }
+
+    /// The step that gets this OS a system OpenSSL 3.5+.
+    fn openssl_upgrade(&self) -> Step {
+        match self {
+            Os::Ubuntu(maj, min) if (*maj, *min) < (26, 4) => code(
+                format!(
+                    "Upgrade Ubuntu {maj}.{min:02} to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so the upgrade is the supported route."
+                ),
+                "sudo do-release-upgrade",
+            ),
+            Os::Debian(v) if *v < 13 => step(format!(
+                "Upgrade Debian {v} to Debian 13 (trixie), which ships OpenSSL 3.5. Follow the release notes: https://www.debian.org/releases/trixie/releasenotes"
+            )),
+            Os::RhelLike(v) if *v < 10 => step(format!(
+                "Move from EL{v} to EL10 (RHEL, AlmaLinux or Rocky 10). It ships OpenSSL 3.5 and a crypto policy that enables ML-KEM. EL9 has no supported PQ TLS by default."
+            )),
+            Os::Alpine(..) => code(
+                "Upgrade to an Alpine release whose openssl package is 3.5 or newer, then rebuild images that use it.",
+                "apk update && apk policy openssl",
+            ),
+            Os::Mac => code(
+                "macOS's own tools use LibreSSL. Install a current OpenSSL with Homebrew and use Homebrew builds of the tools that matter (curl, Ruby, Python).",
+                "brew install openssl@3 curl",
+            ),
+            Os::Remote => step(
+                "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), Go 1.24+, JDK 27+, or rustls with aws-lc-rs.",
+            ),
+            other => step(format!(
+                "Upgrade {} to a release that ships OpenSSL 3.5 or newer.",
+                match other {
+                    Os::Other(name) => name.clone(),
+                    _ => "this system".into(),
+                }
+            )),
+        }
+    }
+}
+
+/// The command that re-checks this row.
+pub fn probe_cmd(f: &Finding) -> String {
+    let l = f.layer.as_str();
+    // `svc ns/name:port` (Kubernetes) → name.ns.svc:port, from inside the cluster.
+    if let Some(rest) = l.strip_prefix("svc ") {
+        if let Some((ns, name_port)) = rest.split_once('/') {
+            if let Some((name, port)) = name_port.rsplit_once(':') {
+                return format!(
+                    "pq-doctor probe {name}.{ns}.svc:{port}   # from inside the cluster"
+                );
+            }
+        }
+    }
+    if let Some(rest) = l.strip_prefix("ingress ") {
+        if let Some(host) = rest.split_whitespace().nth(1) {
+            return format!("pq-doctor probe {host}");
+        }
+    }
+    for (prefix, scheme) in [
+        ("tls ", ""),
+        ("ssh ", "ssh://"),
+        ("postgres ", "postgres://"),
+        ("smtp ", "smtp://"),
+        ("redis ", "redis://"),
+        ("mongodb ", "mongodb://"),
+    ] {
+        if let Some(rest) = l.strip_prefix(prefix) {
+            return format!("pq-doctor probe {scheme}{rest}");
+        }
+    }
+    if l.contains(' ') && l.contains(':') && !l.contains('(') {
+        if let Some(target) = l.split_whitespace().nth(1) {
+            return format!("pq-doctor probe {target}");
+        }
+    }
+    "sudo pq-doctor".into()
+}
+
+fn lib_in(detail: &str) -> Option<TlsLib> {
+    version::tls_lib(detail)
+}
+
+fn lib_is_modern(detail: &str) -> bool {
+    lib_in(detail).and_then(|l| l.pq_by_default()) == Some(true)
+}
+
+const PQ_GROUPS: &str = "X25519MLKEM768:X25519:prime256v1:secp384r1";
+
+/// The remedy for one finding, or `None` when it needs none.
+pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
+    if f.status == Status::Pq {
+        return None;
+    }
+    let d = f.detail.as_str();
+    if f.status == Status::Unknown
+        && (d.contains("connecting to") || d.contains("resolving") || d.contains("timed out"))
+    {
+        return Some(Remedy {
+            summary: "pq-doctor couldn't reach it, so there's no verdict yet.".into(),
+            steps: vec![
+                step("Check that the host and port are right and that it's listening."),
+                step("Run pq-doctor from somewhere that can reach it: firewalls, security groups and Kubernetes NetworkPolicies often block the probe."),
+            ],
+            verify: Some(probe_cmd(f)),
+        });
+    }
+
+    let check = f.check.as_str();
+    let r = match check {
+        "system-openssl" => Remedy {
+            summary: if f.status == Status::Unknown {
+                "pq-doctor can't confirm ML-KEM support from this library's version, and everything that links it (nginx, curl, PHP, Postfix, ...) depends on it.".into()
+            } else {
+                "The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP, Postfix, ...) is classical.".into()
+            },
+            steps: vec![
+                os.openssl_upgrade(),
+                step("Restart services after the upgrade so they load the new library."),
+            ],
+            verify: Some("openssl version   # 3.5.0 or newer\nopenssl list -kem-algorithms | grep -i mlkem".into()),
+        },
+
+        "nginx" if d.contains("pins classical") => Remedy {
+            summary: "An `ssl_ecdh_curve` line restricts nginx to classical groups.".into(),
+            steps: vec![
+                code("Find the line(s):", "sudo nginx -T 2>/dev/null | grep -n ssl_ecdh_curve"),
+                code(
+                    "Put a PQ hybrid first, keeping classical groups for old clients (or delete the line to use OpenSSL's defaults):",
+                    format!("ssl_ecdh_curve {PQ_GROUPS};"),
+                ),
+                code("Test and reload:", "sudo nginx -t && sudo systemctl reload nginx"),
+            ],
+            verify: Some("sudo pq-doctor   # nginx config and HTTPS rows".into()),
+        },
+        "nginx" => Remedy {
+            summary: "nginx is linked against a TLS library without ML-KEM.".into(),
+            steps: vec![
+                os.openssl_upgrade(),
+                step("nginx links the system OpenSSL dynamically. After the OS upgrade, `nginx -V` should say OpenSSL 3.5+. If you use a vendor or custom build (OpenResty, nginx Plus, a static build), rebuild or update it against OpenSSL 3.5."),
+                code("Restart nginx so it loads the new library:", "sudo systemctl restart nginx"),
+            ],
+            verify: Some("nginx -V 2>&1 | grep -i openssl".into()),
+        },
+
+        "https-local" | "tls" | "ingress" => tls_remedy(f, os, check),
+
+        "ssh-server" | "ssh" => {
+            let version = version::triple_after(d, "OpenSSH_");
+            let mut steps = Vec::new();
+            match version {
+                Some((maj, min, _)) if (maj, min) < (9, 9) => {
+                    if f.check == "ssh-server" {
+                        steps.push(os.openssl_upgrade());
+                    }
+                    steps.push(step(format!(
+                        "OpenSSH {maj}.{min} is too old for ML-KEM. Upgrade the server to OpenSSH 9.9 or newer (10.x makes mlkem768x25519-sha256 the default)."
+                    )));
+                }
+                Some(_) => steps.push(code(
+                    "This OpenSSH supports ML-KEM, so a `KexAlgorithms` line is excluding it. Check:",
+                    "sudo sshd -T | grep -i kexalgorithms\nsudo grep -rn KexAlgorithms /etc/ssh/",
+                )),
+                None => steps.push(step(
+                    "This isn't OpenSSH (network gear, Dropbear, a Git host, ...). Check the vendor's release notes for mlkem768x25519-sha256 or sntrup761x25519-sha512.",
+                )),
+            }
+            steps.push(code(
+                "Make sure any `KexAlgorithms` line puts the PQ hybrids first, or remove it to use the defaults:",
+                "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256",
+            ));
+            steps.push(code(
+                "Test the config and reload (keep your current session open while you test a new login):",
+                "sudo sshd -t && sudo systemctl reload ssh || sudo systemctl reload sshd",
+            ));
+            Remedy {
+                summary: "The SSH server offers no post-quantum key exchange.".into(),
+                steps,
+                verify: Some(probe_cmd(f)),
+            }
+        }
+
+        "ssh-client" => Remedy {
+            summary: "This SSH client has no post-quantum key exchange.".into(),
+            steps: vec![
+                match os {
+                    Os::Mac => code("Install a current OpenSSH:", "brew install openssh"),
+                    _ => os.openssl_upgrade(),
+                },
+                step("Check ~/.ssh/config and /etc/ssh/ssh_config for `KexAlgorithms` lines that exclude mlkem768x25519-sha256."),
+            ],
+            verify: Some("ssh -V   # OpenSSH_9.9 or newer".into()),
+        },
+
+        c if c.starts_with("outbound-") => outbound_remedy(f, os, &c["outbound-".len()..]),
+
+        "java" => Remedy {
+            summary: "This JDK doesn't offer ML-KEM in TLS by default.".into(),
+            steps: vec![
+                step("Upgrade to JDK 27 or newer: X25519MLKEM768 is on by default (JEP 527). JDK 27 isn't an LTS; if you must stay on an LTS, Bouncy Castle's JSSE provider adds ML-KEM."),
+                step("Check that nothing overrides the groups: the `jdk.tls.namedGroups` system property, `SSLParameters.setNamedGroups`, or a framework's TLS settings (Spring Boot `server.ssl`, Netty `SslContextBuilder`)."),
+                step("Netty with netty-tcnative uses BoringSSL/OpenSSL instead of JSSE: update netty-tcnative too."),
+            ],
+            verify: Some("java -version && pq-doctor".into()),
+        },
+
+        "cloudflared" => Remedy {
+            summary: "This cloudflared is too old to use PQ by default.".into(),
+            steps: vec![
+                code("Update cloudflared:", "sudo cloudflared update || sudo apt-get install --only-upgrade cloudflared"),
+                step("To refuse any non-PQ connection to Cloudflare, run the tunnel with `--post-quantum`."),
+            ],
+            verify: Some("cloudflared --version".into()),
+        },
+
+        "tailscale" => Remedy {
+            summary: "Tailscale's WireGuard tunnels aren't post-quantum yet. Nothing on your side turns it on.".into(),
+            steps: vec![
+                step("Keep Tailscale up to date: Tailscale has said PQ pre-shared keys are planned."),
+                step("Until then, for traffic that must stay secret for years, use a PQ protocol inside the tunnel: TLS 1.3 with X25519MLKEM768, or SSH with mlkem768x25519-sha256."),
+                step("For plain WireGuard, Rosenpass adds a PQ pre-shared key."),
+            ],
+            verify: None,
+        },
+
+        "postgres" => postgres_remedy(f, os),
+
+        "mysql" => Remedy {
+            summary: "MySQL/MariaDB TLS isn't probed yet. Here's how to make it PQ.".into(),
+            steps: vec![
+                step("MariaDB: link it against OpenSSL 3.5+ (e.g. the OS packages on Ubuntu 26.04 or Debian 13). It then negotiates ML-KEM automatically for TLS 1.3."),
+                step("MySQL: use 26.7+ built with OpenSSL 3.5+, and require TLS 1.3 (`tls_version=TLSv1.3`)."),
+                code(
+                    "MySQL: once every client supports it, refuse classical sessions:",
+                    "SET PERSIST force_pqc = ON;",
+                ),
+                step("Clients need OpenSSL 3.5+ too: PHP's mysqlnd, the Python and Node drivers and the mysql CLI all inherit their library."),
+            ],
+            verify: Some("openssl s_client -starttls mysql -groups X25519MLKEM768 -connect <host>:3306 </dev/null 2>&1 | grep -i 'negotiated\\|group'".into()),
+        },
+
+        "redis" => maybe_tls_remedy(f, os, "redis"),
+        c if c.starts_with("maybe-tls:") => maybe_tls_remedy(f, os, &c["maybe-tls:".len()..]),
+
+        "smtp" => Remedy {
+            summary: "The mail server's STARTTLS doesn't offer ML-KEM.".into(),
+            steps: vec![
+                os.openssl_upgrade(),
+                code(
+                    "Postfix: make sure the group list doesn't exclude PQ (main.cf), then reload:",
+                    "tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1\nsudo postfix reload",
+                ),
+                step("Exim: check `tls_eccurve`. Other MTAs: their TLS group or curve setting."),
+                step("Remember that SMTP between servers is opportunistic: the other side needs PQ too."),
+            ],
+            verify: Some(probe_cmd(f)),
+        },
+
+        _ => tls_remedy(f, os, "tls"),
+    };
+    Some(r)
+}
+
+fn tls_remedy(f: &Finding, os: &Os, check: &str) -> Remedy {
+    let d = f.detail.as_str();
+    if f.status == Status::Partial {
+        return Remedy {
+            summary: "The server supports ML-KEM but picks a classical group when the client offers both.".into(),
+            steps: vec![
+                code(
+                    "Put the hybrid first in the server's group list. nginx:",
+                    format!("ssl_ecdh_curve {PQ_GROUPS};"),
+                ),
+                step("Apache: `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1`. HAProxy: `curves X25519MLKEM768:X25519:P-256` on the bind line. Envoy/Istio: `ecdh_curves` / `meshConfig.tlsDefaults.ecdhCurves`."),
+            ],
+            verify: Some(probe_cmd(f)),
+        };
+    }
+    let mut steps = Vec::new();
+    if check == "ingress" {
+        steps.push(code(
+            "ingress-nginx: set the groups in the controller ConfigMap (and use a controller image built on OpenSSL 3.5+):",
+            format!("data:\n  ssl-ecdh-curve: \"{PQ_GROUPS}\""),
+        ));
+        steps.push(step("Other controllers: Traefik is Go (PQ with Go 1.24+ builds). Envoy Gateway and Istio gateways: `ecdhCurves`. Cloud load balancers: pick a TLS policy with ML-KEM (e.g. AWS ELB PQ policies)."));
+    } else if check == "https-local" {
+        steps.push(code(
+            "Find what serves port 443 and whether it pins groups:",
+            "sudo ss -ltnp 'sport = :443'\nsudo nginx -T 2>/dev/null | grep -n ssl_ecdh_curve",
+        ));
+        steps.push(os.openssl_upgrade());
+        steps.push(code(
+            "If it's nginx, make sure the groups include a PQ hybrid:",
+            format!("ssl_ecdh_curve {PQ_GROUPS};"),
+        ));
+    } else {
+        steps.push(step("The server's TLS stack decides. Upgrade it to one that offers ML-KEM: OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC build."));
+        steps.push(step(format!(
+            "Then remove pinned group lists (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`, HAProxy `curves`, Java `jdk.tls.namedGroups`) or put {} first.",
+            "X25519MLKEM768"
+        )));
+        if d.contains("does not speak TLS 1.3") {
+            steps.insert(0, step("This server doesn't speak TLS 1.3, which every PQ group requires. Enable TLS 1.3 first."));
+        }
+        steps.push(step("If it's a service you don't run (a SaaS API, a payment gateway, a SIP trunk), ask the provider for their PQ TLS timeline."));
+    }
+    Remedy {
+        summary: "This TLS endpoint only negotiates classical key exchange.".into(),
+        steps,
+        verify: Some(probe_cmd(f)),
+    }
+}
+
+fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
+    let d = f.detail.as_str();
+    // A modern library that still negotiated classical means something pins
+    // the groups: a crypto policy or the application.
+    if lib_is_modern(d) && d.contains("negotiated") {
+        let pin = match runtime {
+            "php" => "PHP: `CURLOPT_SSL_EC_CURVES` in curl options (Guzzle `'curl' => [...]`), or `stream_context` `ssl` options.",
+            "node" => "Node.js: `ecdhCurve` in `tls`/`https` options, or `--tls-cipher-list`-style flags in NODE_OPTIONS.",
+            "python" => "Python: `SSLContext.set_ecdh_curve()` or a custom `ssl` context in requests/httpx/urllib3.",
+            "ruby" => "Ruby: `OpenSSL::SSL::SSLContext#ecdh_curves=` in your HTTP client setup.",
+            _ => "curl: `--curves` in scripts or ~/.curlrc.",
+        };
+        return Remedy {
+            summary: "The library supports ML-KEM, but something removed it from this client's groups.".into(),
+            steps: vec![
+                code(
+                    "On RHEL/Fedora, check the system crypto policy (it can drop ML-KEM):",
+                    "update-crypto-policies --show",
+                ),
+                code("Check for an OpenSSL config that sets `Groups`:", "openssl version -d   # then look at openssl.cnf\ngrep -rn -i groups \"$(openssl version -d | cut -d'\"' -f2)\"/openssl.cnf"),
+                step(pin),
+            ],
+            verify: Some("pq-doctor   # the outbound rows".into()),
+        };
+    }
+    let steps = match runtime {
+        "php" => vec![
+            os.openssl_upgrade(),
+            step("PHP's curl and openssl extensions use the system OpenSSL. After upgrading, reinstall or restart PHP-FPM so it loads the new library. PPAs that ship newer PHP on an old OS (e.g. ondrej/php on 24.04) still link the old OpenSSL, so the OS upgrade is what fixes it."),
+            code("Restart PHP-FPM (adjust the version):", "sudo systemctl restart php8.4-fpm"),
+        ],
+        "node" => vec![
+            step("Use Node.js 22.20+ (LTS) or 24.x from nodejs.org or NodeSource: they bundle OpenSSL 3.5. Distro packages built with `--shared-openssl` follow the system library instead."),
+            code("Check which OpenSSL Node uses:", "node -p process.versions.openssl"),
+        ],
+        "python" => vec![
+            step("Python's `ssl` uses the OpenSSL it was built against. Either upgrade the system OpenSSL and the distro Python with it, or install a Python build that bundles 3.5 (python.org builds 3.14.6+, or `uv python install`)."),
+            if matches!(os, Os::Mac) {
+                code("On macOS, don't use /usr/bin/python3 (LibreSSL):", "uv python install 3.14")
+            } else {
+                os.openssl_upgrade()
+            },
+            step("Then recreate virtualenvs so they use the new interpreter."),
+        ],
+        "ruby" => vec![
+            match os {
+                Os::Mac => code(
+                    "macOS's system Ruby uses LibreSSL. Build Ruby against Homebrew's OpenSSL:",
+                    "brew install openssl@3\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl@3)\" rbenv install 3.4.7",
+                ),
+                _ => os.openssl_upgrade(),
+            },
+            step("Rebuild Ruby (rbenv/ruby-build/asdf) after upgrading OpenSSL, then reinstall gems with native extensions (`bundle pristine`). Puma, Net::HTTP, Faraday and ActionMailer all inherit Ruby's OpenSSL."),
+            code("Check which library Ruby uses:", "ruby -ropenssl -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'"),
+        ],
+        _ => vec![
+            match os {
+                Os::Mac => code("macOS's curl uses LibreSSL. Use Homebrew's curl:", "brew install curl   # then put $(brew --prefix curl)/bin first in PATH"),
+                _ => os.openssl_upgrade(),
+            },
+        ],
+    };
+    Remedy {
+        summary: format!(
+            "Outbound {} calls use a TLS library without ML-KEM.",
+            runtime_name(runtime)
+        ),
+        steps,
+        verify: Some("pq-doctor   # the outbound rows should say negotiated X25519MLKEM768".into()),
+    }
+}
+
+fn runtime_name(r: &str) -> &str {
+    match r {
+        "php" => "PHP",
+        "node" => "Node.js",
+        "python" => "Python",
+        "ruby" => "Ruby",
+        "curl" => "curl",
+        other => other,
+    }
+}
+
+fn postgres_remedy(f: &Finding, os: &Os) -> Remedy {
+    let d = f.detail.as_str();
+    if d.contains("SSL turned off") {
+        return Remedy {
+            summary: "PostgreSQL has TLS turned off, so connections are plaintext.".into(),
+            steps: vec![
+                code(
+                    "Turn TLS on in postgresql.conf, with your certificate:",
+                    "ssl = on\nssl_cert_file = '/etc/ssl/certs/server.crt'\nssl_key_file = '/etc/ssl/private/server.key'\nssl_groups = 'X25519MLKEM768:X25519:prime256v1'   # PostgreSQL 18+",
+                ),
+                step("Require it for remote clients: use `hostssl` instead of `host` lines in pg_hba.conf."),
+                code("Reload:", "sudo systemctl reload postgresql"),
+            ],
+            verify: Some(probe_cmd(f)),
+        };
+    }
+    Remedy {
+        summary: "PostgreSQL negotiates only classical groups. Before version 18 it can't use PQ groups at all, even on OpenSSL 3.5.".into(),
+        steps: vec![
+            code("Check the server version:", "psql -c 'SHOW server_version;'"),
+            step("PostgreSQL 17 or older: upgrade to 18 (pg_upgrade or a dump/restore). Before 18, `ssl_ecdh_curve` takes a single classical curve. Some distros backport multi-group support (e.g. AlmaLinux's PostgreSQL 16)."),
+            code(
+                "PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it), then reload:",
+                "ssl_groups = 'X25519MLKEM768:X25519:prime256v1'\nsudo systemctl reload postgresql",
+            ),
+            if matches!(os, Os::Remote) {
+                step("The server also needs OpenSSL 3.5+. Managed databases (RDS, Cloud SQL, ...): set `ssl_groups` in the parameter group if the engine version allows it (RDS PostgreSQL 18 does).")
+            } else {
+                os.openssl_upgrade()
+            },
+            step("Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC driver on JDK 27."),
+        ],
+        verify: Some(probe_cmd(f)),
+    }
+}
+
+fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
+    if !f.detail.contains("no TLS handshake") && !f.detail.contains("plaintext") {
+        // It speaks TLS, but classical.
+        let mut r = tls_remedy(f, os, "tls");
+        r.summary = format!("{name} has TLS, but only classical key exchange.");
+        return r;
+    }
+    let (how, cfg) = match name {
+        "redis" => (
+            "Redis/Valkey: use a build with TLS (`BUILD_TLS=yes`; distro packages have it) linked to OpenSSL 3.5+, then in redis.conf:",
+            "tls-port 6380\nport 0\ntls-cert-file /etc/redis/tls/redis.crt\ntls-key-file /etc/redis/tls/redis.key\ntls-ca-cert-file /etc/redis/tls/ca.crt\ntls-protocols \"TLSv1.3\"",
+        ),
+        "mongodb" => (
+            "MongoDB: in mongod.conf:",
+            "net:\n  tls:\n    mode: requireTLS\n    certificateKeyFile: /etc/mongodb/tls/mongod.pem",
+        ),
+        "elasticsearch" => (
+            "Elasticsearch: in elasticsearch.yml (and run it on a JDK 27+ for PQ by default):",
+            "xpack.security.http.ssl.enabled: true\nxpack.security.http.ssl.keystore.path: certs/http.p12",
+        ),
+        "kibana" => (
+            "Kibana: in kibana.yml (Node 22.20+ makes it PQ by default):",
+            "server.ssl.enabled: true\nserver.ssl.certificate: /etc/kibana/tls/kibana.crt\nserver.ssl.key: /etc/kibana/tls/kibana.key",
+        ),
+        "grafana" => (
+            "Grafana: in grafana.ini (Go 1.24+ builds are PQ by default):",
+            "[server]\nprotocol = https\ncert_file = /etc/grafana/tls/grafana.crt\ncert_key = /etc/grafana/tls/grafana.key",
+        ),
+        "otlp" => (
+            "OpenTelemetry Collector: add TLS to the OTLP receiver (Go 1.24+ builds are PQ by default):",
+            "receivers:\n  otlp:\n    protocols:\n      grpc:\n        tls:\n          cert_file: /etc/otel/tls/server.crt\n          key_file: /etc/otel/tls/server.key",
+        ),
+        "kafka" => (
+            "Kafka: add an SSL listener (brokers on JDK 27+ are PQ by default):",
+            "listeners=SSL://:9093\nssl.keystore.location=/etc/kafka/tls/broker.p12\nssl.enabled.protocols=TLSv1.3",
+        ),
+        "meilisearch" => (
+            "Meilisearch: serve it behind a TLS reverse proxy (nginx with OpenSSL 3.5+), or use its built-in TLS:",
+            "meilisearch --ssl-cert-path /etc/meili/tls/cert.pem --ssl-key-path /etc/meili/tls/key.pem",
+        ),
+        _ => (
+            "Enable TLS 1.3 on this service, using a library that offers ML-KEM:",
+            "",
+        ),
+    };
+    let mut steps = vec![if cfg.is_empty() {
+        step(how)
+    } else {
+        code(how, cfg)
+    }];
+    steps.push(step(
+        "If the port never leaves the host (bound to 127.0.0.1 or a Unix socket), plaintext may be acceptable: decide, and document it. On a network, including inside a Kubernetes cluster, encrypt it.",
+    ));
+    steps.push(step("Point clients at the TLS port and give them the CA."));
+    Remedy {
+        summary: format!("{name} accepts plaintext connections, with no encryption at all."),
+        steps,
+        verify: Some(format!(
+            "{}   # once TLS is on, probe the TLS port",
+            probe_cmd(f)
+        )),
+    }
+}
+
+/// Fill in `fix` on every finding that needs one.
+pub fn attach(findings: &mut [Finding], os: &Os) {
+    for f in findings {
+        f.fix = remedy(f, os);
+    }
+}
+
+/// The plan as text for a terminal.
+pub fn render(findings: &[Finding]) -> String {
+    let todo: Vec<&Finding> = findings.iter().filter(|f| f.fix.is_some()).collect();
+    if todo.is_empty() {
+        return "Nothing to heal: every layer pq-doctor checked is post-quantum. ✅\n".into();
+    }
+    let mut out = String::new();
+    out.push_str(&format!(
+        "{} thing{} to fix. pq-doctor changes nothing; run these yourself, then re-run pq-doctor.\n",
+        todo.len(),
+        if todo.len() == 1 { "" } else { "s" }
+    ));
+    // The same step often fixes several rows (one OS upgrade fixes nginx,
+    // curl and PHP). Print it once and point back to it.
+    let mut seen: std::collections::HashMap<&Step, String> = std::collections::HashMap::new();
+    for (i, f) in todo.iter().enumerate() {
+        let r = f.fix.as_ref().unwrap();
+        out.push_str(&format!("\n{}. {} {}\n", i + 1, f.status.label(), f.layer));
+        out.push_str(&format!("   Found: {}\n", f.detail));
+        out.push_str(&format!("   Why:   {}\n", r.summary));
+        for (j, s) in r.steps.iter().enumerate() {
+            let id = format!("{}{}", i + 1, (b'a' + j as u8) as char);
+            let letter = (b'a' + j as u8) as char;
+            if let Some(first) = seen.get(s) {
+                out.push_str(&format!("   {letter}. Same as step {first} above.\n"));
+                continue;
+            }
+            seen.insert(s, id);
+            out.push_str(&format!("   {letter}. {}\n", s.text));
+            if let Some(c) = &s.code {
+                for line in c.lines() {
+                    out.push_str(&format!("        {line}\n"));
+                }
+            }
+        }
+        if let Some(v) = &r.verify {
+            out.push_str("   Check:\n");
+            for line in v.lines() {
+                out.push_str(&format!("        {line}\n"));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn f(layer: &str, status: Status, detail: &str) -> Finding {
+        Finding::new(layer, status, detail)
+    }
+
+    #[test]
+    fn os_release_parsing() {
+        assert_eq!(
+            Os::from_os_release("ID=ubuntu\nVERSION_ID=\"24.04\"\n"),
+            Os::Ubuntu(24, 4)
+        );
+        assert_eq!(
+            Os::from_os_release("ID=debian\nVERSION_ID=\"12\""),
+            Os::Debian(12)
+        );
+        assert_eq!(
+            Os::from_os_release("ID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"\nVERSION_ID=\"9.4\""),
+            Os::RhelLike(9)
+        );
+        assert_eq!(
+            Os::from_os_release("ID=alpine\nVERSION_ID=3.22.1"),
+            Os::Alpine(3, 22)
+        );
+    }
+
+    #[test]
+    fn pq_rows_need_nothing() {
+        assert!(remedy(&f("SSH server (:22)", Status::Pq, "x"), &Os::Remote).is_none());
+    }
+
+    #[test]
+    fn ubuntu_upgrade_is_os_aware() {
+        let r = remedy(
+            &f(
+                "System OpenSSL",
+                Status::NotPq,
+                "OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+",
+            ),
+            &Os::Ubuntu(24, 4),
+        )
+        .unwrap();
+        assert_eq!(r.steps[0].code.as_deref(), Some("sudo do-release-upgrade"));
+        assert!(r.steps[0].text.contains("24.04"));
+    }
+
+    #[test]
+    fn nginx_pin_gets_the_config_line() {
+        let r = remedy(
+            &f(
+                "nginx config",
+                Status::NotPq,
+                "ssl_ecdh_curve pins classical groups (prime256v1); add X25519MLKEM768",
+            ),
+            &Os::Debian(13),
+        )
+        .unwrap();
+        assert!(r.steps.iter().any(|s| s.code.as_deref()
+            == Some("ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;")));
+    }
+
+    #[test]
+    fn modern_lib_negotiating_classical_points_at_pins() {
+        let r = remedy(
+            &f(
+                "PHP outbound (curl ext)",
+                Status::NotPq,
+                "negotiated X25519, classical (OpenSSL 3.5.1)",
+            ),
+            &Os::RhelLike(10),
+        )
+        .unwrap();
+        assert!(r.summary.contains("removed it"));
+        let old = remedy(
+            &f(
+                "PHP outbound (curl ext)",
+                Status::NotPq,
+                "negotiated X25519, classical (OpenSSL 3.0.13)",
+            ),
+            &Os::Ubuntu(24, 4),
+        )
+        .unwrap();
+        assert!(old.steps[0].text.contains("26.04"));
+    }
+
+    #[test]
+    fn postgres_and_plaintext_and_unreachable() {
+        let pg = remedy(
+            &f(
+                "svc shop/db:5432",
+                Status::NotPq,
+                "TLS 1.3, only classical (secp256r1)",
+            )
+            .with_check("postgres"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(pg
+            .steps
+            .iter()
+            .any(|s| s.code.as_deref().is_some_and(|c| c.contains("ssl_groups"))));
+
+        let redis = remedy(
+            &f(
+                "redis cache:6379",
+                Status::NotPq,
+                "no TLS handshake on this port (plaintext redis?)",
+            )
+            .with_check("redis"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(redis.summary.contains("plaintext"));
+
+        let gone = remedy(
+            &f(
+                "tls x:443",
+                Status::Unknown,
+                "connecting to x:443: timed out",
+            ),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(gone.summary.contains("couldn't reach"));
+        assert_eq!(gone.verify.as_deref(), Some("pq-doctor probe x:443"));
+        assert_eq!(
+            probe_cmd(&f("svc shop/db:5432", Status::NotPq, "")),
+            "pq-doctor probe db.shop.svc:5432   # from inside the cluster"
+        );
+        assert_eq!(
+            probe_cmd(&f("ssh git.example.com:22", Status::NotPq, "")),
+            "pq-doctor probe ssh://git.example.com:22"
+        );
+        assert_eq!(
+            probe_cmd(&f("PostgreSQL (:5432)", Status::NotPq, "")),
+            "sudo pq-doctor"
+        );
+    }
+
+    #[test]
+    fn ssh_old_vs_overridden() {
+        let old = remedy(
+            &f(
+                "ssh h:22",
+                Status::NotPq,
+                "SSH-2.0-OpenSSH_8.9p1 Ubuntu: offers only classical kex",
+            ),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(old.steps[0].text.contains("8.9"));
+        let pinned = remedy(
+            &f(
+                "ssh h:22",
+                Status::NotPq,
+                "SSH-2.0-OpenSSH_10.0p2: offers only classical kex",
+            ),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(pinned.steps[0].text.contains("KexAlgorithms"));
+    }
+
+    #[test]
+    fn render_lists_every_fix() {
+        let mut fs = vec![
+            f("SSH server (:22)", Status::Pq, "ok"),
+            f(
+                "Tailscale",
+                Status::Partial,
+                "1.90: WireGuard data plane is not PQ",
+            ),
+        ];
+        attach(&mut fs, &Os::Debian(13));
+        let out = render(&fs);
+        assert!(out.starts_with("1 thing to fix"));
+        assert!(out.contains("Tailscale") && !out.contains("SSH server"));
+        // A shared step is printed once.
+        let mut two = vec![
+            f(
+                "System OpenSSL",
+                Status::NotPq,
+                "OpenSSL 3.0.13 has no ML-KEM",
+            ),
+            f(
+                "curl outbound",
+                Status::NotPq,
+                "negotiated X25519, classical (OpenSSL 3.0.13)",
+            ),
+        ];
+        attach(&mut two, &Os::Ubuntu(24, 4));
+        let out = render(&two);
+        assert_eq!(out.matches("do-release-upgrade").count(), 1, "{out}");
+        assert!(out.contains("Same as step 1a above."));
+        let none = render(&fs[..1]);
+        assert!(none.starts_with("Nothing to heal"));
+    }
+}

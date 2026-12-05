@@ -1,5 +1,6 @@
 //! pq-doctor: is this host post-quantum, layer by layer?
 
+mod heal;
 mod host;
 mod k8s;
 mod logs;
@@ -44,6 +45,10 @@ struct Cli {
     #[arg(long, global = true)]
     strict: bool,
 
+    /// After the table, print a step-by-step fix plan for every row that isn't post-quantum.
+    #[arg(long, global = true)]
+    fix: bool,
+
     /// Per-connection timeout in seconds.
     #[arg(long, global = true, default_value_t = 5)]
     timeout: u64,
@@ -65,6 +70,7 @@ struct Cli {
 enum Cmd {
     /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, smtp://, sips://, redis://, mongodb://
     Probe {
+        /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
         #[arg(required = true)]
         targets: Vec<String>,
         /// SNI to send instead of the target host name.
@@ -95,11 +101,24 @@ enum Cmd {
         #[arg(long)]
         ingresses_json: Option<PathBuf>,
     },
+    /// Print a step-by-step fix plan for this host (or for a saved --json report). Changes nothing.
+    Heal {
+        /// Heal a report saved with --json (from any command, any machine) instead of auditing this host.
+        #[arg(long)]
+        from: Option<PathBuf>,
+    },
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
     Logs {
+        /// Access-log files whose lines include the key-exchange group (nginx $ssl_curve)
         #[arg(required = true)]
         files: Vec<PathBuf>,
     },
+}
+
+/// A saved `--json` report, as `heal --from` reads it.
+#[derive(serde::Deserialize)]
+struct ReportIn {
+    findings: Vec<Finding>,
 }
 
 fn now() -> u64 {
@@ -109,7 +128,14 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
-fn emit(cli: &Cli, scope: &str, findings: Vec<Finding>, footer: &str) -> Result<ExitCode> {
+fn emit(
+    cli: &Cli,
+    scope: &str,
+    mut findings: Vec<Finding>,
+    footer: &str,
+    os: &heal::Os,
+) -> Result<ExitCode> {
+    heal::attach(&mut findings, os);
     let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
     if cli.json {
         let r = Report {
@@ -128,6 +154,11 @@ fn emit(cli: &Cli, scope: &str, findings: Vec<Finding>, footer: &str) -> Result<
         }
         if !footer.is_empty() {
             println!("{footer}");
+        }
+        if cli.fix {
+            println!("\n{}", heal::render(&findings));
+        } else if findings.iter().any(|f| f.fix.is_some()) {
+            println!("Add --fix for a step-by-step fix plan.");
         }
     }
     Ok(if fail {
@@ -170,7 +201,7 @@ fn real_main() -> Result<ExitCode> {
                     host::TRACE_URL
                 ));
             }
-            emit(&cli, "host", findings, &footer)
+            emit(&cli, "host", findings, &footer, &heal::Os::detect())
         }
         Some(Cmd::Probe { targets, sni }) => {
             let mut findings = Vec::new();
@@ -187,7 +218,7 @@ fn real_main() -> Result<ExitCode> {
                 }
             }
             findings.extend(target::probe_all(&parsed, timeout, 16));
-            emit(&cli, "probe", findings, FOOTER)
+            emit(&cli, "probe", findings, FOOTER, &heal::Os::Remote)
         }
         Some(Cmd::K8s {
             namespaces,
@@ -238,13 +269,64 @@ fn real_main() -> Result<ExitCode> {
                     d.skipped.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
                 ));
             }
-            emit(&cli, "k8s", findings, &footer)
+            emit(&cli, "k8s", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Heal { from }) => {
+            let (mut findings, os) = match from {
+                Some(p) => {
+                    let raw =
+                        std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
+                    let report: ReportIn = serde_json::from_slice(&raw).with_context(|| {
+                        format!("{} is not a pq-doctor --json report", p.display())
+                    })?;
+                    let mut fs = report.findings;
+                    for f in &mut fs {
+                        if f.check.is_empty() {
+                            f.check = report::check_for_layer(&f.layer).to_string();
+                        }
+                    }
+                    (fs, heal::Os::Remote)
+                }
+                None => {
+                    let opts = host::Options {
+                        offline: cli.offline,
+                        timeout,
+                        ssh_port: cli.ssh_port,
+                        https_port: cli.https_port,
+                    };
+                    (host::audit(&opts), heal::Os::detect())
+                }
+            };
+            heal::attach(&mut findings, &os);
+            let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
+            if cli.json {
+                let r = Report {
+                    tool: "pq-doctor",
+                    version: env!("CARGO_PKG_VERSION"),
+                    generated_at_unix: now(),
+                    scope: "heal".into(),
+                    findings,
+                };
+                println!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                print!("{}", heal::render(&findings));
+            }
+            Ok(if fail {
+                ExitCode::from(2)
+            } else {
+                ExitCode::SUCCESS
+            })
         }
         Some(Cmd::Logs { files }) => {
             let stats = logs::scan(files)?;
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&stats)?);
-                return Ok(ExitCode::SUCCESS);
+                let classical_seen = stats.pq < stats.with_group;
+                return Ok(if cli.strict && classical_seen {
+                    ExitCode::from(2)
+                } else {
+                    ExitCode::SUCCESS
+                });
             }
             let Some(pct) = stats.pq_percent() else {
                 println!(
@@ -273,7 +355,7 @@ fn real_main() -> Result<ExitCode> {
                     format!("{n} connections"),
                 ));
             }
-            emit(&cli, "logs", findings, "")
+            emit(&cli, "logs", findings, "", &heal::Os::Remote)
         }
     }
 }

@@ -148,7 +148,30 @@ pub fn parse_target(t: &str) -> Result<Target> {
     Ok(Target::new(kind, host, port.unwrap_or(default_port)))
 }
 
+/// The `heal` check id for a probe target.
+pub fn check_for(t: &Target) -> String {
+    if t.label
+        .as_deref()
+        .is_some_and(|l| l.starts_with("ingress "))
+    {
+        return "ingress".into();
+    }
+    match t.kind {
+        Kind::Ssh => "ssh".into(),
+        Kind::MySql => "mysql".into(),
+        Kind::MaybeTls("redis") => "redis".into(),
+        Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
+        Kind::Tls(StartTls::Postgres) => "postgres".into(),
+        Kind::Tls(StartTls::Smtp) => "smtp".into(),
+        Kind::Tls(StartTls::None) => "tls".into(),
+    }
+}
+
 pub fn probe(t: &Target, timeout: Duration) -> Finding {
+    probe_inner(t, timeout).with_check(check_for(t))
+}
+
+fn probe_inner(t: &Target, timeout: Duration) -> Finding {
     let label = t.label();
     let sni = t.sni.as_deref();
     match t.kind {
