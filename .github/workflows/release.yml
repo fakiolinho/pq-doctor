@@ -261,8 +261,11 @@ jobs:
         env:
           HUB: ${{ steps.images.outputs.hub }}
         run: sed -i "s#IMAGE#${HUB#docker.io/}#g" .github/dockerhub.md
+      # Needs a token with Read, Write, Delete; with Read & Write only this
+      # step fails, so it never blocks a release.
       - name: Docker Hub description from .github/dockerhub.md
         if: steps.images.outputs.hub != ''
+        continue-on-error: true
         uses: peter-evans/dockerhub-description@v4
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}

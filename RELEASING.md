@@ -78,7 +78,7 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 - **crates.io (trusted publishing)** (done). 0.3.0 was published by hand, because trusted publishing can only be configured on a crate that already exists. The crate's Settings → Trusted Publishing on crates.io lists GitHub: owner `fakiolinho`, repository `pq-doctor`, workflow `release.yml`, no environment. The `CRATES_PUBLISH` repository variable is `true`, so every release publishes the crate with a short-lived OIDC token. No crates.io token is stored in the repository. To pause publishing: `gh variable set CRATES_PUBLISH --body false --repo fakiolinho/pq-doctor`.
 - **Docker Hub mirror (optional).** The release pushes the same image, digest and signature to Docker Hub, and syncs the repository description from `.github/dockerhub.md`. To switch it on:
     1. On [hub.docker.com](https://hub.docker.com), create a public repository `pq-doctor` under your user or an organization.
-    2. Under Account settings → Personal access tokens, create a token with **Read & Write** access, limited to that repository if your plan allows.
+    2. Under Account settings → Personal access tokens, create a token with **Read & Write** access, limited to that repository if your plan allows. Read & Write is enough to push and sign. Syncing the page description needs **Read, Write, Delete**; without it that step is skipped with a warning, and you can paste `.github/dockerhub.md` by hand.
     3. Tell the workflow (the username isn't secret; the token is, and `gh` reads it from your terminal):
 
         ```bash
