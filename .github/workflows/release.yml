@@ -403,7 +403,7 @@ jobs:
       - name: Docker Hub description from .github/dockerhub.md
         if: steps.images.outputs.hub != ''
         continue-on-error: true
-        uses: peter-evans/dockerhub-description@v4
+        uses: peter-evans/dockerhub-description@v5
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
