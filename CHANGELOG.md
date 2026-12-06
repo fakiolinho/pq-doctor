@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-06
+
 ### Added
 
 - **Scoop**: `scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket`, then `scoop install fakiolinho/pq-doctor` (Windows x64 and ARM64). The bucket follows each release automatically and is install-tested on Windows.
