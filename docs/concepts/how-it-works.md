@@ -80,6 +80,27 @@ access_log /var/log/nginx/pq.log pq;
 
 Behind Cloudflare, your origin's clients are Cloudflare's edge (which prefers PQ), so the number shows the Cloudflare-to-origin leg. Cloudflare Radar shows the visitor-to-edge leg.
 
+## Coverage
+
+The verdict line counts how much of what pq-doctor judged is post-quantum: "17 of 31 layers post-quantum (54%)". It is in the terminal verdict, the HTML report and `--json` (`coverage`), and `--min-coverage` gates on it.
+
+- **What counts:** every row with a verdict: `pq`, `partial`, `not_pq` and `unknown`. Info rows (SSH keys, containers not looked inside yet, notes) are left out.
+- **Partial counts as not yet post-quantum.** Only `pq` rows are in the numerator.
+- **Unknown counts against you.** A row pq-doctor couldn't judge isn't known to be safe.
+- **Rounded down:** 99.6% is 99%, so 100% means every judged row is post-quantum.
+- **Nothing judged, no number:** with no row that has a verdict, coverage is `null` in JSON and left out of the table, never 0% or 100%. `--min-coverage` exits 3, like `--strict`.
+- **`logs` counts connections,** not rows: the share of handshakes in the log that negotiated a post-quantum group (the `Post-quantum share` row). `pcap` and `app` count their rows like every other command, and show coverage in the tally under the table.
+
+### Why coverage and not a score
+
+Coverage is a count, never a score. Every judged row weighs the same, and there is no grade.
+
+- **A score hides the one row that matters.** A weighted number can look good while the public HTTPS endpoint that every client uses is still classical. "Fix first" in the verdict says which rows matter most, servers before clients, and that list is where to start, whatever the percentage says.
+- **A grade reads like a certification.** pq-doctor reports what it saw from one vantage point; it doesn't certify a system. "A-" invites a conclusion the evidence doesn't support.
+- **A count can be checked.** Anyone can recount 17 of 31 from the rows, chart it over time from `--json`, and see exactly which rows moved it.
+
+Use coverage to track progress and to gate CI before you reach zero red rows (`--min-coverage 80`), and `--strict` once you get there.
+
 ## Known limits
 
 - **Key exchange only.** Signatures, certificate chains and code signing are reported, not graded.

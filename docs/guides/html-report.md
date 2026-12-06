@@ -13,12 +13,12 @@ pq-doctor heal --format html -o plan.html
 pq-doctor heal --from saved.json --format html -o plan.html   # a report saved with --json
 ```
 
-With `-o`, pq-doctor prints `Wrote report.html` on stderr (and, on a terminal, the command to open it). Without `-o` the HTML goes to stdout, so `> report.html` works too. `--strict` exit codes are the same as for the table.
+With `-o`, pq-doctor prints `Wrote report.html` on stderr (and, on a terminal, the command to open it). Without `-o` the HTML goes to stdout, so `> report.html` works too. `--strict` and `--min-coverage` exit codes are the same as for the table.
 
 ## What it shows
 
 - **Header**: what was checked (host audit, probe, capture, ...), the command line, the host name for a scan, the pq-doctor version and when it ran.
-- **Verdict**: one line ("11 of 31 layers are not post-quantum"), a tile per status with its count, and a bar showing the mix. Status colours match the terminal: post-quantum green, partial yellow, not PQ red, unknown magenta, info cyan.
+- **Verdict**: one line ("11 of 31 layers are not post-quantum"), the coverage under it ("17 of 31 layers post-quantum (54%)", see [Coverage](../concepts/how-it-works.md#coverage)), a tile per status with its count, and a bar showing the mix. Status colours match the terminal: post-quantum green, partial yellow, not PQ red, unknown magenta, info cyan.
 - **Fix first**: the rows that are not PQ (then partial) that have a fix, each linking to its step in the plan.
 - **Tables by section**: TLS libraries, web servers, SSH, outbound runtimes, databases, tunnels, containers, and so on. Each row has a status badge; verdicts inferred from versions rather than tested with a handshake carry a small *inferred* marker.
 - **Expandable rows**: click a row to see its items (what `-v` lists: each installed runtime version, each container), the handshake evidence (protocol, key exchange, signature, certificate key, issuer, expiry, SHA-256; SSH key exchanges and host keys), the fix with copyable commands and the command that checks it, and a link to the row's entry in the [findings glossary](../reference/findings.md).

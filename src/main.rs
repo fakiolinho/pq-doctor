@@ -37,7 +37,7 @@ use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 
-use report::{Finding, Report, Status};
+use report::{Coverage, Finding, Report, Status};
 
 #[derive(Parser)]
 #[command(
@@ -128,6 +128,8 @@ struct Cli {
     fix: bool,
     #[arg(skip)]
     strict: bool,
+    #[arg(skip)]
+    min_coverage: Option<u8>,
     #[arg(skip = 5u64)]
     timeout: u64,
     #[arg(skip = 22u16)]
@@ -221,6 +223,7 @@ impl Cli {
         &self,
         scope: &str,
         findings: Vec<Finding>,
+        coverage: Coverage,
         summary: Option<serde_json::Value>,
     ) -> Report {
         Report {
@@ -228,6 +231,7 @@ impl Cli {
             version: env!("CARGO_PKG_VERSION"),
             generated_at_unix: now(),
             scope: scope.to_string(),
+            coverage,
             summary,
             findings,
         }
@@ -247,12 +251,17 @@ impl Cli {
     }
 }
 
-/// `--strict`: for every command that judges something.
+/// `--strict` and `--min-coverage`: for every command that judges something.
 #[derive(Args, Clone, Default)]
 struct Judge {
     /// Exit with status 2 if any row is not post-quantum, 3 if there was nothing to judge.
     #[arg(long)]
     strict: bool,
+
+    /// Exit with status 2 if less than PERCENT of the judged rows are post-quantum (partial counts as
+    /// not yet), 3 if there was nothing to judge. 0 to 100; works with or without --strict.
+    #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
+    min_coverage: Option<u8>,
 }
 
 /// The table's extras and the CBOM: for every command that prints findings.
@@ -380,6 +389,7 @@ impl Cli {
         }
         if let Some(j) = judge {
             self.strict = j.strict;
+            self.min_coverage = j.min_coverage;
         }
         if let Some(w) = wait {
             self.timeout = w.timeout;
@@ -418,6 +428,7 @@ fn merge_scan(top: &ScanArgs, sub: &ScanArgs, m: &ArgMatches) -> ScanArgs {
         },
         judge: Judge {
             strict: top.judge.strict || sub.judge.strict,
+            min_coverage: pick("min_coverage").judge.min_coverage,
         },
         wait: pick("timeout").wait.clone(),
     }
@@ -618,7 +629,7 @@ fn emit(
     footer: &str,
     os: &heal::Os,
 ) -> Result<ExitCode> {
-    emit_with(cli, scope, findings, footer, os, None)
+    emit_with(cli, scope, findings, footer, os, None, None)
 }
 
 /// A summary above the rows: text lines (headings, and entries starting
@@ -635,12 +646,14 @@ fn emit_with(
     footer: &str,
     os: &heal::Os,
     summary: Option<Summary>,
+    coverage: Option<Coverage>,
 ) -> Result<ExitCode> {
     heal::attach(&mut findings, os);
     if scope == "host" {
         report::assign_sections(&mut findings);
     }
-    let code = exit_for(cli, &findings);
+    let coverage = coverage.unwrap_or_else(|| Coverage::of(&findings));
+    let code = exit_for(cli, &findings, &coverage);
     let out = if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
         format!("{}\n", serde_json::to_string_pretty(&bom)?)
@@ -651,12 +664,17 @@ fn emit_with(
                 serde_json::to_string_pretty(&cli.report(
                     scope,
                     findings,
+                    coverage,
                     summary.map(|s| s.json)
                 ))?
             ),
             Format::Html => {
                 let summary = summary.map(|s| s.json);
-                cli.html(&cli.report(scope, findings, summary), footer, false)?
+                cli.html(
+                    &cli.report(scope, findings, coverage, summary),
+                    footer,
+                    false,
+                )?
             }
             Format::Table => table(cli, scope, &findings, footer, os, summary.as_ref()),
         }
@@ -665,21 +683,36 @@ fn emit_with(
     Ok(code)
 }
 
-/// The exit status for a command's findings: 0, or with `--strict` 2 when a
-/// row is not post-quantum and 3 when no row has a verdict at all (nothing
-/// to judge: an empty log, a capture without handshakes). The one place the
-/// exit status of a finished audit is decided.
-fn exit_for(cli: &Cli, findings: &[Finding]) -> ExitCode {
-    ExitCode::from(strict_status(cli.strict, findings))
+/// The exit status for a command's findings: 0, or 2 when `--strict` finds
+/// a row that is not post-quantum or coverage is under `--min-coverage`, and
+/// 3 when either is given and no row has a verdict at all (nothing to judge:
+/// an empty log, a capture without handshakes). The one place the exit
+/// status of a finished audit is decided.
+fn exit_for(cli: &Cli, findings: &[Finding], coverage: &Coverage) -> ExitCode {
+    ExitCode::from(strict_status(
+        cli.strict,
+        cli.min_coverage,
+        findings,
+        coverage,
+    ))
 }
 
-fn strict_status(strict: bool, findings: &[Finding]) -> u8 {
-    if !strict {
+fn strict_status(
+    strict: bool,
+    min_coverage: Option<u8>,
+    findings: &[Finding],
+    coverage: &Coverage,
+) -> u8 {
+    if !strict && min_coverage.is_none() {
         0
-    } else if findings.iter().any(|f| f.status == Status::NotPq) {
+    } else if strict && findings.iter().any(|f| f.status == Status::NotPq) {
         2
-    } else if findings.iter().all(|f| f.status == Status::Info) {
+    } else if findings.iter().all(|f| f.status == Status::Info)
+        || (min_coverage.is_some() && coverage.percent.is_none())
+    {
         3
+    } else if min_coverage.is_some_and(|m| coverage.below(m)) {
+        2
     } else {
         0
     }
@@ -1107,11 +1140,12 @@ fn real_main() -> Result<ExitCode> {
                 }
             };
             heal::attach(&mut findings, &os);
-            let code = exit_for(&cli, &findings);
+            let coverage = Coverage::of(&findings);
+            let code = exit_for(&cli, &findings, &coverage);
             let out = match cli.format() {
                 Format::Json => format!(
                     "{}\n",
-                    serde_json::to_string_pretty(&cli.report("heal", findings, None))?
+                    serde_json::to_string_pretty(&cli.report("heal", findings, coverage, None))?
                 ),
                 Format::Html => {
                     let mut footer = FOOTER.to_string();
@@ -1121,13 +1155,13 @@ fn real_main() -> Result<ExitCode> {
                             host::TRACE_URL
                         ));
                     }
-                    cli.html(&cli.report("heal", findings, None), &footer, true)?
+                    cli.html(&cli.report("heal", findings, coverage, None), &footer, true)?
                 }
                 Format::Table => {
                     let st = ui::Style::detect(cli.color(), cli.style);
                     format!(
                         "{}{}",
-                        ui::heal_header(&findings, &st),
+                        ui::heal_header(&findings, &coverage, &st),
                         heal::render(&findings, &st)
                     )
                 }
@@ -1162,9 +1196,14 @@ fn real_main() -> Result<ExitCode> {
                     ));
                 }
             }
+            // Coverage here counts connections, not rows: the share of
+            // handshakes that negotiated a post-quantum group.
+            let coverage = stats.coverage();
             if cli.format() == Format::Json {
-                cli.deliver(&format!("{}\n", serde_json::to_string_pretty(&stats)?))?;
-                return Ok(exit_for(&cli, &findings));
+                let mut json = serde_json::to_value(&stats)?;
+                json["coverage"] = serde_json::to_value(coverage)?;
+                cli.deliver(&format!("{}\n", serde_json::to_string_pretty(&json)?))?;
+                return Ok(exit_for(&cli, &findings, &coverage));
             }
             if findings.is_empty() {
                 println!(
@@ -1172,9 +1211,17 @@ fn real_main() -> Result<ExitCode> {
                     stats.lines,
                     logs::NGINX_HINT
                 );
-                return Ok(exit_for(&cli, &findings));
+                return Ok(exit_for(&cli, &findings, &coverage));
             }
-            emit(&cli, "logs", findings, "", &heal::Os::Remote)
+            emit_with(
+                &cli,
+                "logs",
+                findings,
+                "",
+                &heal::Os::Remote,
+                None,
+                Some(coverage),
+            )
         }
         Some(Cmd::Pcap { files, probe, .. }) => {
             if *probe && !cli.online {
@@ -1247,6 +1294,7 @@ fn real_main() -> Result<ExitCode> {
                 &footer,
                 &heal::Os::Remote,
                 Some(summary),
+                None,
             )
         }
         Some(Cmd::App { packages, .. }) => {

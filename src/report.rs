@@ -427,16 +427,153 @@ pub fn check_for_layer(layer: &str) -> &'static str {
         .unwrap_or("tls")
 }
 
+/// How much of what was judged is post-quantum: a plain count, never a
+/// weighted score. Only rows with a verdict count (post-quantum, partial,
+/// not PQ, unknown); info rows are left out, and partial counts as not yet
+/// post-quantum. `percent` is rounded down (99.6% is 99%, never 100%) and
+/// is `None` when nothing was judged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Coverage {
+    pub pq: u64,
+    pub partial: u64,
+    pub not_pq: u64,
+    pub unknown: u64,
+    pub total: u64,
+    pub percent: Option<u8>,
+}
+
+impl Coverage {
+    pub fn new(pq: u64, partial: u64, not_pq: u64, unknown: u64) -> Self {
+        let total = pq + partial + not_pq + unknown;
+        let percent = (total > 0).then(|| (pq * 100 / total) as u8);
+        Coverage {
+            pq,
+            partial,
+            not_pq,
+            unknown,
+            total,
+            percent,
+        }
+    }
+
+    /// Coverage over a command's rows.
+    pub fn of(findings: &[Finding]) -> Self {
+        let count = |s: Status| findings.iter().filter(|f| f.status == s).count() as u64;
+        Coverage::new(
+            count(Status::Pq),
+            count(Status::Partial),
+            count(Status::NotPq),
+            count(Status::Unknown),
+        )
+    }
+
+    /// "17 of 31 layers post-quantum (54%)", or None when nothing was
+    /// judged. `unit` is the plural noun: "layers", or "connections" for
+    /// `logs`.
+    pub fn line(&self, unit: &str) -> Option<String> {
+        let p = self.percent?;
+        let unit = if self.total == 1 {
+            unit.strip_suffix('s').unwrap_or(unit)
+        } else {
+            unit
+        };
+        Some(format!(
+            "{} of {} {unit} post-quantum ({p}%)",
+            self.pq, self.total
+        ))
+    }
+
+    /// `--min-coverage`: below the threshold? Nothing judged is not below;
+    /// the caller handles that case (exit 3).
+    pub fn below(&self, min: u8) -> bool {
+        self.percent.is_some_and(|p| p < min)
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub tool: &'static str,
     pub version: &'static str,
     pub generated_at_unix: u64,
     pub scope: String,
+    /// What share of the judged rows is post-quantum (connections, for
+    /// `logs`).
+    pub coverage: Coverage,
     /// A command's own summary (`pcap`: who to fix).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<serde_json::Value>,
     pub findings: Vec<Finding>,
+}
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+
+    #[test]
+    fn counts_only_rows_with_a_verdict() {
+        let fs = vec![
+            Finding::new("a", Status::Pq, ""),
+            Finding::new("b", Status::Pq, ""),
+            Finding::new("c", Status::Partial, ""),
+            Finding::new("d", Status::NotPq, ""),
+            Finding::new("e", Status::Unknown, ""),
+            Finding::new("f", Status::Info, ""),
+            Finding::new("g", Status::Info, ""),
+        ];
+        let c = Coverage::of(&fs);
+        assert_eq!(
+            c,
+            Coverage {
+                pq: 2,
+                partial: 1,
+                not_pq: 1,
+                unknown: 1,
+                total: 5,
+                percent: Some(40),
+            }
+        );
+        assert_eq!(
+            c.line("layers").unwrap(),
+            "2 of 5 layers post-quantum (40%)"
+        );
+    }
+
+    #[test]
+    fn partial_is_not_yet_post_quantum() {
+        let c = Coverage::new(1, 1, 0, 0);
+        assert_eq!(c.percent, Some(50));
+        assert!(c.below(51) && !c.below(50));
+    }
+
+    #[test]
+    fn rounds_down_never_up() {
+        // 249 of 250 is 99.6%: 99, not 100.
+        assert_eq!(Coverage::new(249, 0, 1, 0).percent, Some(99));
+        assert_eq!(Coverage::new(2, 0, 1, 0).percent, Some(66));
+        assert_eq!(Coverage::new(1, 0, 2, 0).percent, Some(33));
+        assert_eq!(Coverage::new(0, 0, 1, 0).percent, Some(0));
+        assert_eq!(Coverage::new(3, 0, 0, 0).percent, Some(100));
+        assert!(Coverage::new(249, 0, 1, 0).below(100));
+    }
+
+    #[test]
+    fn nothing_judged_has_no_percent() {
+        let c = Coverage::of(&[Finding::new("x", Status::Info, "")]);
+        assert_eq!((c.total, c.percent), (0, None));
+        assert_eq!(c.line("layers"), None);
+        assert!(!c.below(100));
+        assert_eq!(Coverage::of(&[]).percent, None);
+        let json = serde_json::to_value(c).unwrap();
+        assert!(json["percent"].is_null(), "{json}");
+    }
+
+    #[test]
+    fn one_layer_is_singular() {
+        assert_eq!(
+            Coverage::new(1, 0, 0, 0).line("layers").unwrap(),
+            "1 of 1 layer post-quantum (100%)"
+        );
+    }
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 
 use serde_json::Value;
 
-use crate::report::{glossary_link, Status, GLOSSARY_URL};
+use crate::report::{glossary_link, Coverage, Status, GLOSSARY_URL};
 
 /// The compiled stylesheet. Regenerate with scripts/build_report_css.sh.
 const CSS: &str = include_str!("../assets/report/report.css");
@@ -51,7 +51,7 @@ function cell(v){v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return
 d.querySelectorAll('[data-export]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.export;if(k==='pdf'){d.querySelectorAll('details').forEach(function(x){x.open=true});print();return}
 var r=data();if(!r)return;if(k==='json'){dl(base(r)+'.json','application/json',JSON.stringify(r,null,2)+'\n');return}
 var rows=[['section','layer','status','detail','check','fix']];(r.findings||[]).forEach(function(f){var s=f.section;if(s&&typeof s==='object')s=s.title||s.name||s.label||'';rows.push([s||'',f.layer,f.status,f.detail,f.check,f.fix&&f.fix.summary||''])});
-if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var o=['# pq-doctor report','',(r.scope?'Scope: '+m(r.scope)+'  ':'')+(r.host?'\nHost: '+m(r.host):''),'','| '+rows[0].slice(0,5).join(' | ')+' | fix |','|'+' --- |'.repeat(6)];rows.slice(1).forEach(function(x){o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
+if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var o=['# pq-doctor report','',(r.scope?'Scope: '+m(r.scope)+'  ':'')+(r.host?'\nHost: '+m(r.host)+'  ':'')+(r.coverage&&r.coverage.total?'\nCoverage: '+m(r.coverage.pq)+' of '+m(r.coverage.total)+' post-quantum ('+m(r.coverage.percent)+'%)':''),'','| '+rows[0].slice(0,5).join(' | ')+' | fix |','|'+' --- |'.repeat(6)];rows.slice(1).forEach(function(x){o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
 dl(base(r)+'.csv','text/csv',rows.map(function(x){return x.map(cell).join(',')}).join('\r\n')+'\r\n')})});
 (function(){var b=d.getElementById('bar');if(!b)return;var set=function(){d.documentElement.style.setProperty('--bar',b.offsetHeight+'px')};set();if(window.ResizeObserver)new ResizeObserver(set).observe(b);addEventListener('resize',set)})();
 var shut=[];
@@ -991,12 +991,39 @@ fn header(scope: &str, version: &str, generated: u64, meta: &Meta) -> String {
 
 const CARD: &str = "rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:shadow-none dark:ring-white/10";
 
+/// The report's coverage, or (for a report without one) the same count
+/// from its rows.
+fn coverage(report: &Value, c: &[usize; 5]) -> Coverage {
+    report
+        .get("coverage")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_else(|| {
+            let [not_pq, partial, unknown, pq, _info] = c.map(|n| n as u64);
+            Coverage::new(pq, partial, not_pq, unknown)
+        })
+}
+
 fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> String {
     let (line, _) = verdict(c);
     let total: usize = c.iter().sum();
+    // `logs` counts connections, every other command its rows.
+    let unit = if scope == "logs" {
+        "connections"
+    } else {
+        "layers"
+    };
+    let cov = coverage(report, c)
+        .line(unit)
+        .map(|l| {
+            format!(
+                "<p id=\"coverage\" class=\"mt-2 text-sm text-zinc-600 tabular-nums dark:text-zinc-400\" title=\"Only {unit} with a verdict count; partial counts as not yet post-quantum and info rows are left out. A count, not a score: Fix first says what matters most.\"><span class=\"font-semibold text-zinc-900 dark:text-zinc-100\">Coverage:</span> {}</p>",
+                escape(&l)
+            )
+        })
+        .unwrap_or_default();
     // The brand gradient, whatever the verdict: the status colours live in the tiles below.
     let mut out = format!(
-        "<section class=\"{CARD} relative isolate overflow-hidden\" aria-labelledby=\"verdict\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-linear-to-br from-brand-purple/20 via-brand-teal/8 to-transparent mask-b-from-20% mask-b-to-100% print:hidden\"></div><div class=\"px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1></div><div class=\"px-5 pb-6 sm:px-8\">",
+        "<section class=\"{CARD} relative isolate overflow-hidden\" aria-labelledby=\"verdict\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-linear-to-br from-brand-purple/20 via-brand-teal/8 to-transparent mask-b-from-20% mask-b-to-100% print:hidden\"></div><div class=\"px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1>{cov}</div><div class=\"px-5 pb-6 sm:px-8\">",
         plural(total, "row", "rows"),
         escape(&line)
     );
@@ -1314,6 +1341,7 @@ mod tests {
     fn page(findings: Vec<Finding>, scope: &str) -> String {
         let r = Report {
             tool: "pq-doctor",
+            coverage: Coverage::of(&findings),
             summary: None,
             version: "9.9.9",
             generated_at_unix: 1_765_000_000,
@@ -1392,6 +1420,7 @@ mod tests {
         f.check = evil.into();
         let mut v = serde_json::to_value(Report {
             tool: "pq-doctor",
+            coverage: Coverage::default(),
             summary: None,
             version: "1",
             generated_at_unix: 0,
@@ -1525,6 +1554,7 @@ mod tests {
     fn section_field_wins_and_summary_is_shown() {
         let mut v = serde_json::to_value(Report {
             tool: "pq-doctor",
+            coverage: Coverage::default(),
             summary: None,
             version: "1",
             generated_at_unix: 0,
@@ -1569,6 +1599,7 @@ mod tests {
         fs.push(php);
         let r = Report {
             tool: "pq-doctor",
+            coverage: Coverage::default(),
             summary: None,
             version: "1",
             generated_at_unix: 0,

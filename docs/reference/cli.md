@@ -50,6 +50,7 @@ Each command takes only the options that mean something for it; any other is an 
 | Option | Default | Effect | Commands |
 |---|---|---|---|
 | `--strict` | off | Exit 2 if any row is not PQ, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `completions`, `man` |
+| `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are post-quantum, 3 if no row has a verdict. Partial counts as not yet post-quantum; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--brief` | off | Hide the detail column | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
@@ -142,9 +143,9 @@ Both are generated from the same definition as `--help`, so they always match th
 
 | Status | Meaning |
 |---|---|
-| 0 | Success (and, with `--strict`, nothing is not PQ). Also `--help`, `--version` and `--plan` |
+| 0 | Success (and, with `--strict`, nothing is not PQ; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
 | 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials |
-| 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection) |
-| 3 | `--strict` and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
+| 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection), or coverage is below `--min-coverage` |
+| 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 
-Partial, unknown and info rows don't fail `--strict`. A usage error is never 2, so a typo in a CI flag can't pass for "not post-quantum".
+Partial, unknown and info rows don't fail `--strict`; partial and unknown rows do count against `--min-coverage`. A usage error is never 2, so a typo in a CI flag can't pass for "not post-quantum".
