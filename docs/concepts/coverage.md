@@ -135,9 +135,9 @@ There are two unrelated questions:
 |---|---|---|
 | API server, kubelet, etcd, controller traffic | Go. Kubernetes 1.33+ is built with Go 1.24+, so it's PQ by default ([Kubernetes blog](https://kubernetes.io/blog/2025/07/18/pqc-in-k8s/)). OpenShift 4.20 documents hybrid ML-KEM for internal TLS. | k8s |
 | Pod to pod, plaintext | Nothing encrypts it unless a mesh or CNI does | k8s footer ("skipped") |
-| **Istio** | Gateways and egress: `meshConfig.tlsDefaults.ecdhCurves` can enable `X25519MLKEM768` (Istio 1.28; [Red Hat OSSM 3.3](https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install)). **Mesh-internal mTLS is not covered by that setting.** | — (sidecar traffic isn't visible to a probe) |
-| **Consul** | Supports `X25519MLKEM768` with Envoy BoringSSL builds ([HashiCorp](https://developer.hashicorp.com/consul/docs/secure/encryption/post-quantum)). Its own HTTPS (8501, off by default) and gRPC TLS (8503) use Go defaults unless a curve list is configured. | probe (`consul://`), k8s (8501/8503; mesh sidecars —) |
-| **Linkerd** | Proxy uses rustls; the crypto provider decides (verify) | — |
+| **Istio** | Mesh mTLS: `COMPLIANCE_POLICY=pqc` on istiod (and ztunnel), Istio 1.27+ ([change notes](https://istio.io/latest/news/releases/1.27.x/announcing-1.27/change-notes/)). Gateways and egress: also `meshConfig.tlsDefaults.ecdhCurves` ([Red Hat OSSM 3.3](https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install)), which mesh-internal mTLS doesn't follow. | mesh (sidecar traffic isn't visible to a probe) |
+| **Consul** | Mesh TLS: Consul 2.1+ with `X25519MLKEM768` in the mesh's `ECDHCurves`, and an Envoy build that has it ([HashiCorp](https://developer.hashicorp.com/consul/docs/secure/encryption/post-quantum)). Its own HTTPS (8501, off by default) and gRPC TLS (8503) use Go defaults unless a curve list is configured. | mesh; probe (`consul://`), k8s (8501/8503) |
+| **Linkerd** | ML-KEM-768 by default between meshed pods from 2.19 (edge-25.10.7), when the proxy moved to aws-lc ([Linkerd 2.19](https://linkerd.io/2025/10/31/announcing-linkerd-2.19/)) | mesh |
 | **CNI encryption** | Cilium/Calico WireGuard is not PQ. IPsec depends on the IKE configuration. | — |
 | **Ingress** | ingress-nginx: its OpenSSL version and the `ssl-ecdh-curve` ConfigMap key. Traefik: Go. Envoy Gateway: BoringSSL. Cloud LBs: the TLS policy you choose. | k8s (Ingress hosts), probe |
 
@@ -149,6 +149,7 @@ There are two unrelated questions:
 | Registry pulls and pushes | The registry's edge, and the Docker or containerd client (Go) | probe the registry host |
 | Container to container on a bridge network | Plaintext: there's no encryption | `docker run --network <net> ghcr.io/fakiolinho/pq-doctor probe ...` shows which services offer TLS |
 | **Swarm control plane** (2377, mTLS) | Go: PQ with Go 1.24+ builds of dockerd | probe, k8s port list |
+| Swarm services' published ports | The service's own TLS stack, reached through the routing mesh | swarm |
 | **Swarm overlay data** | **Plaintext by default.** With `--opt encrypted`, IPsec ESP is used with AES-GCM keys distributed by the managers over the control plane, so it's as PQ as 2377. | — |
 | Swarm gossip (7946) | Symmetric-key encryption (memberlist), which is not a key exchange | — |
 | Inside each container | Each image's own OpenSSL, PHP, Node, ... | `pq-doctor docker` from the host (see [Docker](../guides/docker.md)) |

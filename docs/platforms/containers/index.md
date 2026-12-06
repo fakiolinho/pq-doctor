@@ -11,6 +11,12 @@ A post-quantum host can run classical containers. Each image brings its own Open
 | Fail a build when an image is classical | `COPY --from=ghcr.io/fakiolinho/pq-doctor` and `pq-doctor scan --strict` | [Docker](../../guides/docker.md#bake-it-into-your-images-ci-gates) |
 | Audit a whole Kubernetes cluster, weekly | `kubectl apply -f deploy/k8s/pq-doctor.yaml` | [Kubernetes](../../guides/kubernetes.md) |
 | Audit one namespace, without cluster-wide RBAC | `deploy/k8s/pq-doctor-namespaced.yaml` (a Role) | [Kubernetes](../../guides/kubernetes.md#one-namespace-no-cluster-wide-access) |
+| Audit Podman, containerd (nerdctl) or Incus containers | `pq-doctor docker --engine podman` | [Other runtimes](../../guides/orchestrators.md#podman-containerd-and-incus) |
+| Probe Docker Swarm services' published ports | `pq-doctor swarm` | [Other runtimes](../../guides/orchestrators.md#docker-swarm) |
+| Probe Nomad's services | `pq-doctor nomad` | [Other runtimes](../../guides/orchestrators.md#nomad) |
+| Audit OpenShift, Routes included | `oc apply -f deploy/k8s/pq-doctor-openshift.yaml` | [Other runtimes](../../guides/orchestrators.md#openshift) |
+| Check ECS/Fargate load balancers' TLS policies | `pq-doctor ecs --online` | [Other runtimes](../../guides/orchestrators.md#amazon-ecs-and-fargate) |
+| Check a service mesh's own mTLS (Istio, Linkerd, Consul) | `pq-doctor mesh` | [Other runtimes](../../guides/orchestrators.md#service-meshes) |
 
 ## Run the audit inside an image
 

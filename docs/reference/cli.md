@@ -15,9 +15,13 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `scan` | Audit this machine from the inside (the default when no command is given) | [Audit this machine](../guides/host-audit.md) |
 | `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
-| `docker [CONTAINERS]...` | Audit running containers from the host (`--no-exec`: without exec'ing into them) | [Docker](../guides/docker.md) |
+| `docker [CONTAINERS]...` | Audit running containers from the host: Docker, Podman, nerdctl (containerd) or Incus (`--engine`); `--no-exec`: without exec'ing into them | [Docker](../guides/docker.md), [Other runtimes](../guides/orchestrators.md#podman-containerd-and-incus) |
 | `image <REF\|FILE\|->` | Audit a container image without running it: a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has | [Container images](../guides/images.md) |
-| `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
+| `k8s` | Discover and probe a Kubernetes or OpenShift cluster: Services, Ingresses, Routes (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
+| `swarm [SERVICES]...` | Probe Docker Swarm services' published ports | [Docker Swarm](../guides/orchestrators.md#docker-swarm) |
+| `nomad` | Probe the services in Nomad's service catalog | [Nomad](../guides/orchestrators.md#nomad) |
+| `ecs` | Amazon ECS/Fargate: each load balancer listener's TLS policy, then the listener | [Amazon ECS and Fargate](../guides/orchestrators.md#amazon-ecs-and-fargate) |
+| `mesh` | Istio, Linkerd and Consul: the mesh's own mTLS between services, from version and configuration | [Service meshes](../guides/orchestrators.md#service-meshes) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
@@ -43,7 +47,7 @@ These go before or after the command name.
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed runtime version, running container, listening service, captured connection or file in an app package |
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
-| `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, and (for `docker`) pulling the image and testing outbound rows inside containers. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
+| `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, (for `docker`) pulling the image and testing outbound rows inside containers, and (for `ecs`) running the aws CLI, which contacts the AWS APIs. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
 | `--airgapped` | off | Connect to nothing but this machine (loopback and its own addresses, as literal IPs or `localhost`) and look up no names, whatever the other flags. `--online` is then an error, and a command whose targets are elsewhere stops with exit 1 before any connection. Also on with `PQ_DOCTOR_NETWORK=off`, or machine-wide (beyond any flag) with `network = "off"` in `/etc/pq-doctor/config.toml` (`%ProgramData%\pq-doctor\config.toml` on Windows). See [Air-gapped and regulated networks](../guides/air-gapped.md) |
 | `--trace-url <URL>` | Cloudflare's | The HTTPS URL the outbound checks fetch to see what each client negotiates, e.g. a [`trace-server`](../guides/air-gapped.md#a-trace-server-inside-the-network). Needs `--online` unless it is on this machine. Also set by `trace_url` in the config file; the flag wins |
 | `--redact` | off | Replace host names, IP addresses, file paths and user names in the output (every format, and the closing contact line) with stable pseudonyms, and leave out `machine_id`, for reports shared outside the team. Statuses, checks, versions and groups stay. See [Redacted reports](security.md#redacted-reports) |
@@ -60,10 +64,10 @@ Each command takes only the options that mean something for it; any other is an 
 |---|---|---|---|
 | `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `verify`, `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `completions`, `man` |
-| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `logs`, `pcap`, `app` |
-| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `logs`, `pcap`, `app` |
-| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `logs`, `pcap`, `app` |
-| `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `docker`, `pcap` |
+| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
+| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
+| `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `docker`, `pcap` |
 | `--ssh-port`, `--https-port`, `--config-root` | | [`scan` options](#scan) | `scan`, `heal` |
 | `--domain <NAME>` | | [`scan` options](#scan) | `scan` |
 
@@ -105,6 +109,7 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 | Option | Default | Effect |
 |---|---|---|
 | `[CONTAINERS]...` | all running | Names or IDs to audit |
+| `--engine <ENGINE>` | the first of `docker`, `podman`, `nerdctl` on `PATH` | The engine's CLI: `docker`, `podman` (rootless too), `nerdctl` (containerd) or `incus` (LXC system containers: needs `--binary`, no `--no-exec`; VMs are left out). See [Other runtimes](../guides/orchestrators.md#podman-containerd-and-incus) |
 | `--image <REF>` | `ghcr.io/fakiolinho/pq-doctor:<version>` | Image to take the static Linux binary from |
 | `--binary <PATH>` | | Use this static Linux binary instead |
 | `--no-exec` | off | Don't exec into containers: read each one's filesystem from the host (`docker export`, streamed, never written to disk) and judge its OS, OpenSSL, runtimes and Go binaries by version, as `image` does. No handshakes inside, listening services aren't checked. Not with `--image` or `--binary` ([Without exec](../guides/docker.md#without-exec-docker-no-exec)) |
@@ -126,11 +131,58 @@ It also takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`. The
 | `-n, --namespace <NS>` | all | Only these namespaces (repeatable) |
 | `--exclude-namespace <NS>` | none | Skip these (repeatable) |
 | `--all-ports` | off | Try TLS on every TCP port |
-| `--no-ingresses` | off | Services only |
+| `--no-ingresses` | off | Services only (no Ingresses, no OpenShift Routes) |
 | `--parallel <N>` | 16 | Concurrent probes (1 to 1024) |
 | `--rate <N>` | | At most N new connections per second across all probes ([Probing etiquette](../guides/probing.md#probing-etiquette)) |
 | `--services-json <FILE>` | | Use `kubectl get svc -A -o json` output instead of the API |
 | `--ingresses-json <FILE>` | | Use `kubectl get ingress -A -o json` output instead of the API |
+| `--routes-json <FILE>` | | Use `oc get routes -A -o json` output instead of the API |
+
+On OpenShift, `k8s` also lists Routes (`route.openshift.io/v1`) and probes each host with TLS on 443; on plain Kubernetes the Route API is absent and nothing is said. Manifest for the restricted-v2 SCC: `deploy/k8s/pq-doctor-openshift.yaml` ([OpenShift](../guides/orchestrators.md#openshift)).
+
+## `swarm`
+
+Probe the published TCP ports of Docker Swarm services (`docker service ls`, `docker service inspect`, on a manager) on one address: the routing mesh answers on every node. The report's `scope` is `swarm`; its `asset` is the swarm's cluster ID. Guide: [Docker Swarm](../guides/orchestrators.md#docker-swarm).
+
+| Option | Default | Effect |
+|---|---|---|
+| `[SERVICES]...` | all | Service names or IDs |
+| `--swarm-host <ADDR>` | the remote daemon's host, else the node's advertised address | Probe published ports on this address |
+| `--all-ports` | off | Try TLS on every published TCP port |
+| `--parallel <N>`, `--rate <N>` | 16, none | As for `k8s` |
+| `--services-json <FILE>` | | Use `docker service inspect` output instead of the docker CLI (needs `--swarm-host`) |
+
+## `nomad`
+
+Probe each registration in Nomad's service catalog (`GET /v1/services`, `GET /v1/service/<name>`, read-only) at its address and port. Reads `NOMAD_ADDR`, `NOMAD_TOKEN`, `NOMAD_CACERT`, `NOMAD_CLIENT_CERT`/`NOMAD_CLIENT_KEY`, `NOMAD_TLS_SERVER_NAME`, `NOMAD_NAMESPACE` and `NOMAD_REGION`; the API certificate is always verified. The report's `scope` is `nomad`. Guide: [Nomad](../guides/orchestrators.md#nomad).
+
+| Option | Default | Effect |
+|---|---|---|
+| `-n, --namespace <NS>` | `NOMAD_NAMESPACE`, else every namespace (`*`) | Only this namespace |
+| `--all-ports` | off | Try TLS on every registration's port |
+| `--parallel <N>`, `--rate <N>` | 16, none | As for `k8s` |
+| `--services-json <FILE>` | | Use `nomad service info -json <name>` output instead of the API (repeatable) |
+
+## `ecs`
+
+Amazon ECS (EC2 and Fargate): follow each service to its target groups, load balancers and listeners; judge each HTTPS or TLS listener's SSL policy by name (AWS's PQ policies have `PQ` in the name), then probe the listener at the load balancer's DNS name. Without `--from-json` it runs the aws CLI (read-only `list-*`/`describe-*` calls), which contacts the AWS APIs with your credentials: that needs `--online` and is refused air-gapped. The report's `scope` is `ecs`; its `asset` is the cluster ARN. Guide: [Amazon ECS and Fargate](../guides/orchestrators.md#amazon-ecs-and-fargate).
+
+| Option | Default | Effect |
+|---|---|---|
+| `--cluster <NAME>` | every cluster | ECS clusters to list (repeatable) |
+| `--region <REGION>` | `AWS_REGION`, `AWS_DEFAULT_REGION`, the CLI profile's | The aws CLI's region |
+| `--from-json <FILE>` | | Saved aws CLI JSON instead of running it: `aws ecs describe-services`, `aws elbv2 describe-target-groups`, `describe-load-balancers`, `describe-listeners` (repeatable; recognised by content) |
+| `--no-probe` | off | Only judge the TLS policies; connect to nothing |
+| `--parallel <N>`, `--rate <N>` | 16, none | As for `k8s` |
+
+## `mesh`
+
+Judge a service mesh's own mTLS between services (Istio, Linkerd, Consul), which probes never reach, from the control plane's version and configuration. Every verdict is inferred. In a pod it lists Deployments, DaemonSets, StatefulSets and Consul `meshes` in the mesh namespaces, with the opt-in RBAC in `deploy/k8s/pq-doctor-mesh.yaml`. The report's `scope` is `mesh`; its `asset` is the cluster, as for `k8s`. Guide: [Service meshes](../guides/orchestrators.md#service-meshes).
+
+| Option | Default | Effect |
+|---|---|---|
+| `-n, --namespace <NS>` | `istio-system`, `linkerd`, `consul` | Namespaces to look in (repeatable) |
+| `--from-json <FILE>` | | kubectl JSON (`kubectl get deploy,ds,sts -n istio-system -o json`, `kubectl get meshes.consul.hashicorp.com -A -o json`) or `consul config read -kind mesh -name mesh` output, instead of the API (repeatable) |
 
 ## `pcap`
 

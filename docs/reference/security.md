@@ -12,6 +12,7 @@ pq-doctor sends no telemetry and never checks for updates. Every connection it m
     pq-doctor scan --online --plan
     pq-doctor probe --file endpoints.txt --plan
     pq-doctor k8s --plan
+    pq-doctor ecs --online --plan
     ```
 
 ## Defaults
@@ -32,7 +33,7 @@ All outside contact goes through one gate in the code (`src/net.rs`): every TCP 
 
 | Policy | Allows |
 |---|---|
-| **Default** | This machine; the targets you name (`probe`, `--domain`, `k8s`, `pcap --probe`, the `push` URL); third parties (the trace endpoint, gh's API hosts, `docker pull`) only with `--online`. `scan`'s local checks can reach nothing but this machine |
+| **Default** | This machine; the targets you name (`probe`, `--domain`, `k8s`, `swarm`, `nomad`, `ecs` and `mesh` with their APIs and the targets they list, `pcap --probe`, the `push` URL); third parties (the trace endpoint, gh's API hosts, `docker pull`) only with `--online`. `scan`'s local checks can reach nothing but this machine |
 | **Air-gapped** | Only loopback and this host's own addresses, as literal IPs or `localhost`, whatever the flags. No name is looked up. `--online` is an error, and a command whose targets are elsewhere stops (exit 1) before any connection |
 
 Air-gapped mode is on when `/etc/pq-doctor/config.toml` (`%ProgramData%\pq-doctor\config.toml` on Windows) says `network = "off"`, when `PQ_DOCTOR_NETWORK=off`, or with `--airgapped`. The config file wins over everything: an administrator sets it, and no flag or variable on the command line turns it off. See [Air-gapped and regulated networks](../guides/air-gapped.md).
@@ -90,6 +91,18 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `k8s` with the namespace-scoped manifest | As `k8s`, plus the service account's `namespace` file | As `k8s`, after the cluster-wide list is refused (403): the API lists of one namespace (the pod's, or each `--namespace`), and only its Services and Ingress hosts | RBAC (a Role): `list` on `services` and `networking.k8s.io/ingresses` in that namespace only; nothing cluster-scoped |
 | `k8s --services-json/--ingresses-json` | The JSON files | Only the targets in the files; DNS | None |
 | `probe --rate <n>`, `k8s --rate <n>` | As the command | As the command, at most n new TCP connections per second (and at most `--parallel` targets at once) | As the command |
+| `k8s` on OpenShift (`deploy/k8s/pq-doctor-openshift.yaml`) | As `k8s` | As `k8s`, plus each Route host with TLS, TCP 443 (the API's `GET /apis/route.openshift.io/v1/routes`) | As `k8s`, plus RBAC `list` on `route.openshift.io/routes`; the pod runs under the `restricted-v2` SCC (no fixed UID, `runAsNonRoot`, capabilities dropped, seccomp `RuntimeDefault`, read-only root filesystem) |
+| `k8s --routes-json` | The JSON file | Only the Route hosts in it; DNS | None |
+| `swarm` | Nothing | The swarm manager's Docker daemon through the docker CLI (`docker info`, `docker service ls`, `docker service inspect`; air-gapped, a remote daemon is refused); each published TCP port that looks like TLS, SSH or a database (`--all-ports`: every one) on `--swarm-host`, the remote daemon's host or the node's advertised address; DNS for a name | Access to a manager's Docker daemon (the `docker` group or root, or `DOCKER_HOST=ssh://…`); read-only commands |
+| `swarm --services-json` | The JSON file | The published ports in it, on `--swarm-host` | None |
+| `nomad` | `NOMAD_ADDR`, `NOMAD_TOKEN`, `NOMAD_CACERT`, `NOMAD_CLIENT_CERT`/`NOMAD_CLIENT_KEY` (the files), `NOMAD_TLS_SERVER_NAME`, `NOMAD_NAMESPACE`, `NOMAD_REGION` | The Nomad API (`NOMAD_ADDR`, default `127.0.0.1:4646`): `GET /v1/services` and `GET /v1/service/<name>`, HTTP or HTTPS (certificate verified against the Mozilla roots and `NOMAD_CACERT`; `NOMAD_SKIP_VERIFY` ignored), the token in `X-Nomad-Token`; each registration's address and port that looks like TLS, SSH or a database; DNS for names. A named target: air-gapped, only an API on this machine | A Nomad ACL token with `read-job` in the namespaces listed (none without ACLs); no root |
+| `nomad --services-json` | The JSON files | The registrations in them | None |
+| `ecs --online` | Nothing itself; the aws CLI reads your AWS credentials and config | **The aws CLI**, run by pq-doctor, calls `ecs.<region>.amazonaws.com` and `elasticloadbalancing.<region>.amazonaws.com` TCP 443 with your credentials (`ecs list-clusters`, `list-services`, `describe-services`; `elbv2 describe-target-groups`, `describe-load-balancers`, `describe-listeners`; read-only). pq-doctor can't gate inside it, so it needs `--online` and is refused air-gapped. Then each HTTPS/TLS listener at the load balancer's DNS name and port (TLS handshake), unless `--no-probe` | AWS credentials allowed those read-only actions; no root |
+| `ecs --from-json` | The JSON files | The listeners in them, at the load balancers' DNS names; none with `--no-probe` (works air-gapped) | None |
+| `mesh` | The pod's service-account token and CA | The Kubernetes API: `list` of `apps/v1` deployments, daemonsets and statefulsets and `consul.hashicorp.com` meshes in `istio-system`, `linkerd`, `consul` (or each `--namespace`), `get` of namespace `kube-system`. Nothing else: the mesh's mTLS is judged, not probed | RBAC from `deploy/k8s/pq-doctor-mesh.yaml`: a separate `pq-doctor-mesh` ClusterRole (`list` only) bound by RoleBinding in each mesh namespace; the default ClusterRole isn't widened. Pod templates (env values included) are read in memory; only image tags and `COMPLIANCE_POLICY` reach the report |
+| `mesh --from-json` | The JSON files; `kubectl config current-context` (local) | None | None |
+| `docker --engine podman\|nerdctl` | As `docker` | As `docker`, through `podman` (rootless: the user's own containers; air-gapped, a remote `CONTAINER_HOST` is refused) or `nerdctl` (the local containerd socket) | Rootless Podman: none; rootful Podman or containerd: root or the socket's group |
+| `docker --engine incus` | `--binary` (required); inside each container, what `scan` reads | None from pq-doctor (no image pull); `incus file push`, `incus exec`; air-gapped, an Incus default remote on another machine is refused | Access to Incus (the `incus-admin` group or root, root-equivalent on the host); inside containers it runs as root (`--user 0`), read-only |
 | `docker` | `--binary` if given; inside each container, what `scan` reads | **None** from pq-doctor or the daemon by default: the image must already be local (`docker create --pull never`), or use `--binary`. Inside containers the scan is offline | Access to the Docker daemon (root-equivalent on the host); inside containers it runs as the container's root user, read-only |
 | `docker --no-exec` | Each container's filesystem, streamed from `docker export` and read in memory (os-release, package databases, TLS libraries, runtimes, Go build info); nothing written to disk | **None** | Access to the Docker daemon (root-equivalent on the host); nothing runs inside the containers |
 | `image <file\|dir\|->` | The archive or OCI layout, as a stream in memory, never extracted; limits against archive bombs ([Container images](../guides/images.md#limits-against-archive-bombs)) | **None** | None |
@@ -130,7 +143,13 @@ This is every place in the source that makes network contact or benefits from pr
 | `k8s.rs` discovery, then `target.rs` | Handshakes | Services and Ingress TLS hosts the API lists | `k8s` |
 | `docker.rs` | `docker pull`, through the daemon, after the gate | The image's registry | Only with `docker --online` (otherwise `docker create --pull never`) |
 | `docker.rs` | `docker exec` of pq-doctor inside the container, with `--offline` or `--online` | What `scan` contacts, from inside the container | `docker` |
-| `docker.rs` `audit_no_exec` | `docker export`, read as a stream | The local Docker daemon | `docker --no-exec` |
+| `docker.rs` `audit_no_exec` | `docker export` (or `podman`/`nerdctl export`), read as a stream | The local engine | `docker --no-exec` |
+| `docker.rs` `check_engine` | `incus remote get-default`, `incus remote list` (local config reads) | None | `docker --engine incus`, air-gapped |
+| `swarm.rs` `list` | `docker info`, `docker service ls`, `docker service inspect` | The Docker daemon (a remote one refused air-gapped) | `swarm` without `--services-json` |
+| `swarm.rs`, `nomad.rs`, `ecs.rs` discovery, then `target.rs` | Handshakes | Published ports, Nomad registrations, load balancer listeners | `swarm`, `nomad`, `ecs` (not with `--no-probe`) |
+| `nomad.rs` `Api` | HTTP(S) GET with `X-Nomad-Token`, certificate verified for HTTPS, after the gate | `NOMAD_ADDR` | `nomad` without `--services-json` |
+| `ecs.rs` `fetch` | Runs the aws CLI (read-only calls); records the AWS API hosts as contacted | `ecs.<region>.amazonaws.com`, `elasticloadbalancing.<region>.amazonaws.com`, by the aws CLI | Only `ecs --online` without `--from-json`; refused air-gapped |
+| `mesh.rs` `discover`, via `k8s.rs` `InCluster` | HTTPS GET with the service-account token | The Kubernetes API server | `mesh` without `--from-json` |
 | `image.rs` `load` | `docker image inspect`, `docker image save` (streamed); `docker pull` after the gate | The local Docker daemon (air-gapped, a remote one is refused); the image's registry only with `--online` and only if the daemon lacks the image | `image <ref>` |
 | `net.rs` `pace` | Waits for a slot before each TCP connection | | Only with `--rate` (`probe`, `k8s`) |
 | `tls.rs` `connect` | The gate, then `to_socket_addrs` | The system resolver, for names only: IP literals and `localhost` are never sent to it (the local checks use the literal `127.0.0.1`) | Every command that contacts a named host; never air-gapped |
@@ -148,7 +167,8 @@ This is every place in the source that makes network contact or benefits from pr
 | `services.rs` (Linux) | `/proc/<pid>/fd` (which process owns each listening socket), `exe`, `maps`, `environ`, `root` of other users' processes | Root or `CAP_SYS_PTRACE` (ptrace read access). `/proc/net/tcp` itself is world-readable | Those ports are counted as "owned by other users' processes" |
 | `services.rs` (macOS) | `lsof` of other users' processes | Root (macOS has no capability for it) | Only your own processes are listed |
 | `docker.rs` | The Docker daemon | Membership of the `docker` group, or root | `docker` fails with "can't reach the Docker daemon" |
-| `k8s.rs` | Services and Ingresses; the `kube-system` namespace | RBAC `list`; `get` on namespace `kube-system` (see [Kubernetes](../guides/kubernetes.md)) | `k8s` fails, or skips Ingresses; without the `get`, the asset is the API server address |
+| `k8s.rs` | Services and Ingresses (and Routes on OpenShift); the `kube-system` namespace | RBAC `list`; `get` on namespace `kube-system` (see [Kubernetes](../guides/kubernetes.md)) | `k8s` fails, or skips Ingresses or Routes; without the `get`, the asset is the API server address |
+| `mesh.rs` | Deployments, DaemonSets, StatefulSets, Consul meshes in the mesh namespaces | RBAC `list` there (`deploy/k8s/pq-doctor-mesh.yaml`) | A note per namespace refused; an error if all are |
 
 pq-doctor doesn't need `CAP_NET_ADMIN` or `CAP_NET_RAW`: it reads `/proc/net/tcp` instead of using netlink socket diagnostics (`ss -p`), and it never captures packets (`pcap` reads files you captured).
 

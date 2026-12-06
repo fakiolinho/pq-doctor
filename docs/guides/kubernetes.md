@@ -96,6 +96,8 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 
 **Ingresses:** every host under `spec.tls`, probed on 443 with that host as SNI. This tests your ingress controller and whatever is in front of it, as reached from inside the cluster. Wildcard hosts are skipped.
 
+**OpenShift Routes:** when the API serves `route.openshift.io/v1`, every Route host with TLS (edge, passthrough, re-encrypt), probed on 443 like an Ingress host. On plain Kubernetes there is no Route API, and nothing is said. See [OpenShift](orchestrators.md#openshift) for the SCC-compatible manifest.
+
 ## Options
 
 | Flag | Effect |
@@ -103,10 +105,10 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 | `-n, --namespace <ns>` | Only these namespaces (repeatable) |
 | `--exclude-namespace <ns>` | Skip these (repeatable), e.g. `kube-system` |
 | `--all-ports` | Try TLS on every TCP port |
-| `--no-ingresses` | Services only |
+| `--no-ingresses` | Services only (no Ingresses or Routes) |
 | `--parallel <n>` | Concurrent probes (default 16) |
 | `--rate <n>` | At most n new connections per second across all probes (e.g. `10`, `0.5`); default no limit. See [Probing etiquette](probing.md#probing-etiquette) |
-| `--services-json <file>`, `--ingresses-json <file>` | Read `kubectl get ... -o json` output instead of the API (see [Outside the cluster](#outside-the-cluster)) |
+| `--services-json <file>`, `--ingresses-json <file>`, `--routes-json <file>` | Read `kubectl get ... -o json` (or `oc get routes -A -o json`) output instead of the API (see [Outside the cluster](#outside-the-cluster)) |
 | `--json`, `--fix`, `--strict`, `--brief`, `--timeout` | As everywhere else |
 
 ## Outside the cluster
@@ -130,7 +132,7 @@ The report's `asset` is then the current kubeconfig context, from `kubectl confi
 | API server, kubelet, etcd | Go version they're built with. Go 1.24+ offers `X25519MLKEM768` by default, so Kubernetes 1.33+ is PQ out of the box. | `svc default/kubernetes:443` row; etcd/kubelet ports with `--all-ports` or `probe` |
 | Pod to Service, plaintext (`http://svc`) | Nothing: it's plaintext unless a mesh or CNI encrypts it | Shows up in the "skipped" footer. Decide whether that's acceptable. |
 | Pod to Service over TLS | The *server's* TLS library and config | The service's row |
-| Service mesh mTLS (Istio, Linkerd, Consul) | The sidecar or ztunnel's TLS stack and mesh config | **Not visible to pq-doctor**: the mesh wraps traffic between sidecars, and pq-doctor's pod talks to the app port. See [coverage.md](../concepts/coverage.md#kubernetes). |
+| Service mesh mTLS (Istio, Linkerd, Consul) | The sidecar or ztunnel's TLS stack and mesh config | **Not visible to the probes**: the mesh wraps traffic between sidecars, and pq-doctor's pod talks to the app port. [`pq-doctor mesh`](orchestrators.md#service-meshes) judges it from the control plane's version and configuration. |
 | CNI encryption (Cilium/Calico WireGuard, IPsec) | WireGuard has no PQ key exchange without a PSK | Not probed: check CNI docs |
 | Ingress (outside to cluster) | Ingress controller's TLS stack and config (e.g. ingress-nginx `ssl-ecdh-curve`), or the cloud load balancer's TLS policy | Ingress rows; also `pq-doctor probe` from outside |
 | Egress (cluster to the internet) | Each workload's runtime: PHP, Node, Java, ... | Check the image with `pq-doctor docker` or a CI gate, see below |

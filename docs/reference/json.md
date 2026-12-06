@@ -44,7 +44,7 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
-| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `pcap`, `app`, `logs` or `heal`. |
+| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `pcap`, `app`, `logs` or `heal`. |
 | `asset` | string | The name to file the report under: `--asset <NAME>`, or by scope when it isn't given ([below](#asset-by-scope)). |
 | `hostname` | string | The hostname of the machine pq-doctor ran on. |
 | `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container, when the OS has no machine id, and with `--redact`. |
@@ -53,13 +53,13 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `counts` | object | Rows by status: `pq`, `partial`, `not_pq`, `unknown`, `info`, and `total` (every row, info included). |
 | `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts, their `total` (info rows are left out), and `percent`, `pq` out of `total` as an integer rounded down (99.6 is 99). `percent` is `null` when `total` is 0 (nothing to judge). For `logs` it counts connections, not rows. A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
 | `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)). |
-| `contacted` | array, optional | Every host outside this machine the run contacted, as the network gate recorded it: `host`, `port`, `why` (`probe`, `--domain`, `k8s`, `Kubernetes API`, `pcap --probe`, `outbound checks`, `gh API handshake`, `docker pull`). Left out when nothing was contacted. See [the contact line](security.md#the-contact-line) |
+| `contacted` | array, optional | Every host outside this machine the run contacted, as the network gate recorded it: `host`, `port`, `why` (`probe`, `--domain`, `k8s`, `Kubernetes API`, `swarm`, `nomad`, `Nomad API`, `ecs`, `ecs: AWS API, called by the aws CLI`, `pcap --probe`, `outbound checks`, `gh API handshake`, `docker pull`). Left out when nothing was contacted. See [the contact line](security.md#the-contact-line) |
 | `findings` | array | One entry per row, in scan order |
 
 `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from. `asset` names what the report is about, which for `k8s` and a single-target `probe` is not that machine.
 
 !!! warning "`machine_id` is the scanner, not the asset"
-    Only for `scan` (scope `host`) is `machine_id` the identity of the asset. For `probe`, `k8s`, `docker`, `image`, `pcap`, `app` and `logs` it identifies the machine that made the report. Two endpoints probed from one laptop carry the same `machine_id`. A fleet tool that keys assets by `machine_id` should do so only for scope `host`, and use `asset` otherwise.
+    Only for `scan` (scope `host`) is `machine_id` the identity of the asset. For `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `docker`, `image`, `pcap`, `app` and `logs` it identifies the machine that made the report. Two endpoints probed from one laptop carry the same `machine_id`. A fleet tool that keys assets by `machine_id` should do so only for scope `host`, and use `asset` otherwise.
 
 With [`--redact`](security.md#redacted-reports), `asset` and `hostname` are pseudonyms (`host-1a2b3c4d`, `asset-…`), `machine_id` is left out, and host names, addresses, paths and user names in the rows are pseudonyms too; the shape is the same and the report still validates against the schema.
 
@@ -71,6 +71,10 @@ With [`--redact`](security.md#redacted-reports), `asset` and `hostname` are pseu
 |---|---|
 | `k8s`, in the cluster | The UID of the `kube-system` namespace (one `GET /api/v1/namespaces/kube-system`; the [manifest](../guides/kubernetes.md#install) grants `get` on that one namespace). If it can't be read (403, an older manifest), the API server address `$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, with a note on stderr. Never the pod's hostname. |
 | `k8s`, from `--services-json` / `--ingresses-json` | The current kubeconfig context, from `kubectl config current-context` (local, no network). Without kubectl or a current context: the hostname. |
+| `mesh` | As `k8s`: the `kube-system` namespace UID in the cluster, the kubectl context from `--from-json` files. |
+| `swarm` | The swarm's cluster ID (`docker info`); with `--services-json`, the `--swarm-host` address. |
+| `nomad` | `NOMAD_REGION` when set, else the API address `host:port`; from `--services-json`, the one datacenter all registrations are in (else the hostname). |
+| `ecs` | The ECS cluster ARN, when every service is in one cluster; else the hostname. |
 | `probe`, one target | That endpoint as `host:port`, without the scheme or path (`https://shop.example.com/health` is `shop.example.com:443`; IPv6 in brackets, `[2001:db8::1]:443`). |
 | `probe`, several targets | The hostname. |
 | `image` | The reference you gave (`nginx:1.27`); for an archive, its tag (`RepoTags`, or the OCI `io.containerd.image.name` annotation), else the image's config digest (`sha256:…`), else the file name. |

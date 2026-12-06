@@ -66,8 +66,8 @@ use report::{Coverage, Finding, Report, Status};
                   Network use: offline by default. `scan` connects only to this machine's own ports\n\
                   (127.0.0.1) and infers outbound runtimes from their library versions. --online adds\n\
                   one HTTPS request per runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace and\n\
-                  lets `docker` pull its image. `probe`, `k8s`, `docker` and --domain contact only the\n\
-                  targets you name or the cluster/daemon lists. pq-doctor never listens on a port,\n\
+                  lets `docker` pull its image and `ecs` run the aws CLI. `probe`, `k8s`, `swarm`, `nomad`,\n\
+                  `mesh`, `docker` and --domain contact only the targets you name or the cluster/daemon/API lists. pq-doctor never listens on a port,\n\
                   except `trace-server`, which you start explicitly. Every run ends with what it contacted.\n\n\
                   Air-gapped: `network = \"off\"` in /etc/pq-doctor/config.toml, PQ_DOCTOR_NETWORK=off or\n\
                   --airgapped: nothing but this machine is contacted, whatever the flags.\n\n\
@@ -111,7 +111,8 @@ struct Cli {
     style: ui::Layout,
 
     /// Allow outbound checks: one HTTPS request per runtime to pq.cloudflareresearch.com:443 (and a
-    /// TLS handshake with gh's API hosts); `docker` may pull its image. Off: rows are inferred from versions.
+    /// TLS handshake with gh's API hosts); `docker` may pull its image; `ecs` may run the aws CLI. Off: rows are
+    /// inferred from versions.
     #[arg(long, global = true)]
     online: bool,
 
