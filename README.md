@@ -1,4 +1,9 @@
-<h1 align="center">pq-doctor</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="pq-doctor: post-quantum readiness, layer by layer" width="520">
+  </picture>
+</p>
 
 <p align="center">
   <strong>Is your stack post-quantum? Every layer, measured, in one table, with a fix plan for every red row.</strong>
