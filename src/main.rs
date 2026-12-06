@@ -33,7 +33,9 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::error::{ContextKind, ContextValue, ErrorKind};
+use clap::parser::ValueSource;
+use clap::{ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 
 use report::{Finding, Report, Status};
 
@@ -74,25 +76,9 @@ struct Cli {
     #[arg(long, global = true, conflicts_with = "format")]
     json: bool,
 
-    /// Print a CycloneDX 1.6 CBOM (cryptography bill of materials) instead of a table.
-    #[arg(long, global = true, conflicts_with_all = ["json", "format"])]
-    cbom: bool,
-
     /// Write the output to this file instead of stdout.
     #[arg(short = 'o', long, global = true, value_name = "FILE")]
     output: Option<PathBuf>,
-
-    /// Hide the detail column.
-    #[arg(long, global = true)]
-    brief: bool,
-
-    /// Exit with status 2 if any layer is not post-quantum.
-    #[arg(long, global = true)]
-    strict: bool,
-
-    /// After the table, print a step-by-step fix plan for every row that isn't post-quantum.
-    #[arg(long, global = true)]
-    fix: bool,
 
     /// Color: auto (only on a terminal, and not when NO_COLOR is set), always or never.
     #[arg(long, global = true, value_enum, default_value = "auto")]
@@ -105,10 +91,6 @@ struct Cli {
     /// Table layout: plain (aligned rows) or boxed (a bordered table).
     #[arg(long, global = true, value_enum, default_value = "plain")]
     style: ui::Layout,
-
-    /// Per-connection timeout in seconds.
-    #[arg(long, global = true, default_value_t = 5)]
-    timeout: u64,
 
     /// Allow outbound checks: one HTTPS request per runtime to pq.cloudflareresearch.com:443 (and a
     /// TLS handshake with gh's API hosts); `docker` may pull its image. Off: rows are inferred from versions.
@@ -129,21 +111,32 @@ struct Cli {
     #[arg(long, global = true)]
     plan: bool,
 
-    /// Local SSH port to probe.
-    #[arg(long, global = true, default_value_t = 22)]
+    /// The scan options, for `pq-doctor` with no command (which runs `scan`).
+    #[command(
+        flatten,
+        next_help_heading = "Scan options (with no command, pq-doctor runs scan)"
+    )]
+    scan: ScanArgs,
+
+    // Resolved from the command's own options by [`Cli::resolve`]; the rest
+    // of the program reads these. Defaults where a command has no such option.
+    #[arg(skip)]
+    cbom: bool,
+    #[arg(skip)]
+    brief: bool,
+    #[arg(skip)]
+    fix: bool,
+    #[arg(skip)]
+    strict: bool,
+    #[arg(skip = 5u64)]
+    timeout: u64,
+    #[arg(skip = 22u16)]
     ssh_port: u16,
-
-    /// Local HTTPS port to probe.
-    #[arg(long, global = true, default_value_t = 443)]
+    #[arg(skip = 443u16)]
     https_port: u16,
-
-    /// Read config files (Asterisk, FreeSWITCH, Kamailio) under this directory instead of /.
-    #[arg(long, global = true, default_value = "/")]
+    #[arg(skip = PathBuf::from("/"))]
     config_root: PathBuf,
-
-    /// Also check this host from the outside: connect to this public name the way clients do
-    /// (DNS, CDN, load balancer) for HTTPS and SSH, and compare with the inside view (repeatable).
-    #[arg(long = "domain", global = true)]
+    #[arg(skip)]
     domains: Vec<String>,
 }
 
@@ -243,7 +236,7 @@ impl Cli {
     /// The HTML page for a report.
     fn html(&self, report: &Report, footer: &str, heal: bool) -> Result<String> {
         let local = matches!(report.scope.as_str(), "host" | "heal")
-            && !matches!(&self.command, Some(Cmd::Heal { from: Some(_) }));
+            && !matches!(&self.command, Some(Cmd::Heal { from: Some(_), .. }));
         let meta = html::Meta {
             command: html::command_line(),
             host: if local { html::hostname() } else { None },
@@ -254,10 +247,213 @@ impl Cli {
     }
 }
 
+/// `--strict`: for every command that judges something.
+#[derive(Args, Clone, Default)]
+struct Judge {
+    /// Exit with status 2 if any row is not post-quantum, 3 if there was nothing to judge.
+    #[arg(long)]
+    strict: bool,
+}
+
+/// The table's extras and the CBOM: for every command that prints findings.
+#[derive(Args, Clone, Default)]
+struct Rows {
+    /// Print a CycloneDX 1.6 CBOM (cryptography bill of materials) instead of a table.
+    #[arg(long)]
+    cbom: bool,
+
+    /// Hide the detail column.
+    #[arg(long)]
+    brief: bool,
+
+    /// After the table, print a step-by-step fix plan for every row that isn't post-quantum.
+    #[arg(long)]
+    fix: bool,
+}
+
+/// `--timeout`: for every command that connects somewhere.
+#[derive(Args, Clone)]
+struct Wait {
+    /// Per-connection timeout in seconds.
+    #[arg(long, default_value_t = 5)]
+    timeout: u64,
+}
+
+/// Where the host audit looks: `scan` and `heal`.
+#[derive(Args, Clone)]
+struct Local {
+    /// Local SSH port to probe.
+    #[arg(long, default_value_t = 22)]
+    ssh_port: u16,
+
+    /// Local HTTPS port to probe.
+    #[arg(long, default_value_t = 443)]
+    https_port: u16,
+
+    /// Read config files (Asterisk, FreeSWITCH, Kamailio) under this directory instead of /.
+    #[arg(long, default_value = "/")]
+    config_root: PathBuf,
+}
+
+/// `scan`'s options; also accepted with no command.
+#[derive(Args, Clone)]
+struct ScanArgs {
+    #[command(flatten)]
+    local: Local,
+
+    /// Also check this host from the outside: connect to this public name the way clients do
+    /// (DNS, CDN, load balancer) for HTTPS and SSH, and compare with the inside view (repeatable).
+    #[arg(long = "domain")]
+    domains: Vec<String>,
+
+    #[command(flatten)]
+    rows: Rows,
+
+    #[command(flatten)]
+    judge: Judge,
+
+    #[command(flatten)]
+    wait: Wait,
+}
+
+impl Cli {
+    /// Take the options from the command they belong to. Scan options before
+    /// the command (`pq-doctor --strict scan`) still count for `scan`; before
+    /// any other command they are an error, as they would be after it.
+    fn resolve(&mut self, m: &ArgMatches) -> Result<(), clap::Error> {
+        let top = Self::command();
+        let before: Vec<String> = top
+            .get_arguments()
+            .filter(|a| !a.is_global_set() && a.get_long().is_some())
+            .filter(|a| m.value_source(a.get_id().as_str()) == Some(ValueSource::CommandLine))
+            .filter_map(|a| a.get_long().map(|l| format!("--{l}")))
+            .collect();
+        let scan = match (&self.command, m.subcommand()) {
+            (None, _) => Some(self.scan.clone()),
+            (Some(Cmd::Scan(s)), Some((_, sm))) => Some(merge_scan(&self.scan, s, sm)),
+            (_, Some((name, _))) => {
+                if let Some(flag) = before.first() {
+                    return Err(top.clone().error(
+                        ErrorKind::ArgumentConflict,
+                        format!("{flag} is a `scan` option; `pq-doctor {name}` doesn't take it"),
+                    ));
+                }
+                None
+            }
+            _ => None,
+        };
+        let (rows, judge, wait, local) = match (&self.command, &scan) {
+            (_, Some(s)) => {
+                self.domains = s.domains.clone();
+                (Some(&s.rows), Some(&s.judge), Some(&s.wait), Some(&s.local))
+            }
+            (
+                Some(
+                    Cmd::Probe {
+                        rows, judge, wait, ..
+                    }
+                    | Cmd::K8s {
+                        rows, judge, wait, ..
+                    }
+                    | Cmd::Docker {
+                        rows, judge, wait, ..
+                    }
+                    | Cmd::Pcap {
+                        rows, judge, wait, ..
+                    },
+                ),
+                _,
+            ) => (Some(rows), Some(judge), Some(wait), None),
+            (Some(Cmd::Logs { rows, judge, .. } | Cmd::App { rows, judge, .. }), _) => {
+                (Some(rows), Some(judge), None, None)
+            }
+            (
+                Some(Cmd::Heal {
+                    local, judge, wait, ..
+                }),
+                _,
+            ) => (None, Some(judge), Some(wait), Some(local)),
+            _ => (None, None, None, None),
+        };
+        if let Some(r) = rows {
+            (self.cbom, self.brief, self.fix) = (r.cbom, r.brief, r.fix);
+        }
+        if let Some(j) = judge {
+            self.strict = j.strict;
+        }
+        if let Some(w) = wait {
+            self.timeout = w.timeout;
+        }
+        if let Some(l) = local {
+            self.ssh_port = l.ssh_port;
+            self.https_port = l.https_port;
+            self.config_root = l.config_root.clone();
+        }
+        if self.cbom && self.format() != Format::Table {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "--cbom is an output format of its own; drop --json/--format",
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// `pq-doctor [scan options] scan [scan options]`: one set of options, the
+/// ones after the command winning where both give a value.
+fn merge_scan(top: &ScanArgs, sub: &ScanArgs, m: &ArgMatches) -> ScanArgs {
+    let given = |id: &str| m.value_source(id) == Some(ValueSource::CommandLine);
+    let pick = |id: &str| if given(id) { sub } else { top };
+    ScanArgs {
+        local: Local {
+            ssh_port: pick("ssh_port").local.ssh_port,
+            https_port: pick("https_port").local.https_port,
+            config_root: pick("config_root").local.config_root.clone(),
+        },
+        domains: top.domains.iter().chain(&sub.domains).cloned().collect(),
+        rows: Rows {
+            cbom: top.rows.cbom || sub.rows.cbom,
+            brief: top.rows.brief || sub.rows.brief,
+            fix: top.rows.fix || sub.rows.fix,
+        },
+        judge: Judge {
+            strict: top.judge.strict || sub.judge.strict,
+        },
+        wait: pick("timeout").wait.clone(),
+    }
+}
+
+/// Print a command-line error and choose the exit status. `--help` and
+/// `--version` print as usual and exit 0; every usage error exits 1, never
+/// clap's 2, which is `--strict`'s "not post-quantum".
+fn usage_error(e: clap::Error) -> ExitCode {
+    let _ = e.print();
+    if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
+        return ExitCode::SUCCESS;
+    }
+    // An option that exists, on other commands: say which.
+    if let Some(ContextValue::String(arg)) = e.get(ContextKind::InvalidArg) {
+        let flag = arg.split('=').next().unwrap_or(arg);
+        let long = flag.strip_prefix("--");
+        let cmds: Vec<String> = Cli::command()
+            .get_subcommands()
+            .filter(|c| {
+                c.get_arguments()
+                    .any(|a| long.is_some() && a.get_long() == long)
+            })
+            .map(|c| c.get_name().to_string())
+            .collect();
+        if !cmds.is_empty() {
+            eprintln!("{flag} applies to: {}", cmds.join(", "));
+        }
+    }
+    ExitCode::from(1)
+}
+
 #[derive(Subcommand)]
 enum Cmd {
     /// Audit this machine from the inside: TLS libraries, servers, SSH, outbound runtimes, databases, developer tools (the default)
-    Scan,
+    Scan(ScanArgs),
     /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
     Probe {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
@@ -268,6 +464,12 @@ enum Cmd {
         /// SNI to send instead of the target host name.
         #[arg(long)]
         sni: Option<String>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
     },
     /// Discover Services and Ingresses in a Kubernetes cluster and probe them (run as a pod).
     K8s {
@@ -292,6 +494,12 @@ enum Cmd {
         /// Read Ingresses from `kubectl get ingress -A -o json` output instead of the API.
         #[arg(long)]
         ingresses_json: Option<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
     },
     /// Audit running Docker containers from the host: each one's TLS library, runtimes and services.
     Docker {
@@ -303,18 +511,34 @@ enum Cmd {
         /// Use this static Linux pq-doctor binary instead of pulling the image.
         #[arg(long)]
         binary: Option<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
     },
     /// Print a step-by-step fix plan for this host (or for a saved --json report). Changes nothing.
     Heal {
         /// Heal a report saved with --json (from any command, any machine) instead of auditing this host.
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["ssh_port", "https_port", "config_root", "timeout"])]
         from: Option<PathBuf>,
+        #[command(flatten)]
+        local: Local,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
     },
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
     Logs {
         /// Access-log files whose lines include the key-exchange group (nginx $ssl_curve)
         #[arg(required = true)]
         files: Vec<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
     },
     /// Read TLS and SSH handshakes from packet captures (tcpdump, Wireshark): a verdict per connection, for any device.
     Pcap {
@@ -324,12 +548,22 @@ enum Cmd {
         /// Contact the named servers of connections that started before the capture (TLS handshakes, no data) to judge them.
         #[arg(long)]
         probe: bool,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
     },
     /// Read a mobile app package (.apk, .aab, .ipa or an .app bundle): the TLS stacks it ships and whether they can offer ML-KEM.
     App {
         /// App packages: .apk, .aab, .ipa, or an .app directory (iOS or macOS)
         #[arg(required = true)]
         packages: Vec<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     Completions {
@@ -406,7 +640,7 @@ fn emit_with(
     if scope == "host" {
         report::assign_sections(&mut findings);
     }
-    let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
+    let code = exit_for(cli, &findings);
     let out = if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
         format!("{}\n", serde_json::to_string_pretty(&bom)?)
@@ -428,11 +662,27 @@ fn emit_with(
         }
     };
     cli.deliver(&out)?;
-    Ok(if fail {
-        ExitCode::from(2)
+    Ok(code)
+}
+
+/// The exit status for a command's findings: 0, or with `--strict` 2 when a
+/// row is not post-quantum and 3 when no row has a verdict at all (nothing
+/// to judge: an empty log, a capture without handshakes). The one place the
+/// exit status of a finished audit is decided.
+fn exit_for(cli: &Cli, findings: &[Finding]) -> ExitCode {
+    ExitCode::from(strict_status(cli.strict, findings))
+}
+
+fn strict_status(strict: bool, findings: &[Finding]) -> u8 {
+    if !strict {
+        0
+    } else if findings.iter().any(|f| f.status == Status::NotPq) {
+        2
+    } else if findings.iter().all(|f| f.status == Status::Info) {
+        3
     } else {
-        ExitCode::SUCCESS
-    })
+        0
+    }
 }
 
 /// The command under the table that leads to the fix plan. No `sudo` on any
@@ -531,13 +781,14 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         },
     };
     let p = match &cli.command {
-        None | Some(Cmd::Scan) => plan::scan(&ctx, "scan"),
-        Some(Cmd::Heal { from: None }) => plan::scan(&ctx, "heal"),
-        Some(Cmd::Heal { from: Some(f) }) => plan::files_only(&ctx, "heal --from", &[f]),
+        None | Some(Cmd::Scan(_)) => plan::scan(&ctx, "scan"),
+        Some(Cmd::Heal { from: None, .. }) => plan::scan(&ctx, "heal"),
+        Some(Cmd::Heal { from: Some(f), .. }) => plan::files_only(&ctx, "heal --from", &[f]),
         Some(Cmd::Probe {
             targets,
             files,
             sni,
+            ..
         }) => {
             // The target lists are read to say what would be contacted.
             let mut all = targets.clone();
@@ -600,9 +851,10 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             containers,
             image,
             binary,
+            ..
         }) => plan::docker(&ctx, containers, image, binary.as_deref()),
-        Some(Cmd::Logs { files }) => plan::files_only(&ctx, "logs", &paths(files)),
-        Some(Cmd::Pcap { files, probe }) => {
+        Some(Cmd::Logs { files, .. }) => plan::files_only(&ctx, "logs", &paths(files)),
+        Some(Cmd::Pcap { files, probe, .. }) => {
             if *probe && cli.online {
                 // The capture is read to list the servers it would contact.
                 let targets = pcap::probe_targets(&pcap::scan(files)?);
@@ -611,7 +863,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 plan::pcap(&ctx, &paths(files), *probe, None)
             }
         }
-        Some(Cmd::App { packages }) => plan::files_only(&ctx, "app", &paths(packages)),
+        Some(Cmd::App { packages, .. }) => plan::files_only(&ctx, "app", &paths(packages)),
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
     };
@@ -662,7 +914,17 @@ fn real_main() -> Result<ExitCode> {
     if st.color {
         cmd = cmd.before_help(st.banner("https://fakiolinho.github.io/pq-doctor/"));
     }
-    let cli = Cli::from_arg_matches(&cmd.get_matches())?;
+    let matches = match cmd.try_get_matches() {
+        Ok(m) => m,
+        Err(e) => return Ok(usage_error(e)),
+    };
+    let mut cli = match Cli::from_arg_matches(&matches) {
+        Ok(c) => c,
+        Err(e) => return Ok(usage_error(e)),
+    };
+    if let Err(e) = cli.resolve(&matches) {
+        return Ok(usage_error(e));
+    }
     let timeout = Duration::from_secs(cli.timeout.max(1));
     if cli.offline {
         use std::io::IsTerminal;
@@ -679,7 +941,7 @@ fn real_main() -> Result<ExitCode> {
             print_bytes(&shell::completions(Cli::command(), *shell))
         }
         Some(Cmd::Man) => print_bytes(&shell::man(Cli::command())?),
-        None | Some(Cmd::Scan) => {
+        None | Some(Cmd::Scan(_)) => {
             let opts = host::Options {
                 config_root: cli.config_root.clone(),
                 offline: !cli.online,
@@ -715,6 +977,7 @@ fn real_main() -> Result<ExitCode> {
             targets,
             files,
             sni,
+            ..
         }) => {
             let mut findings = Vec::new();
             let mut parsed = Vec::new();
@@ -751,6 +1014,7 @@ fn real_main() -> Result<ExitCode> {
             parallel,
             services_json,
             ingresses_json,
+            ..
         }) => {
             let filter = k8s::Filter {
                 namespaces: namespaces.clone(),
@@ -800,6 +1064,7 @@ fn real_main() -> Result<ExitCode> {
             containers,
             image,
             binary,
+            ..
         }) => {
             let opts = docker::Options {
                 containers: containers.clone(),
@@ -813,7 +1078,7 @@ fn real_main() -> Result<ExitCode> {
             drop(spin);
             emit(&cli, "docker", findings?, FOOTER, &heal::Os::Remote)
         }
-        Some(Cmd::Heal { from }) => {
+        Some(Cmd::Heal { from, .. }) => {
             let (mut findings, os) = match from {
                 Some(p) => {
                     let raw =
@@ -842,7 +1107,7 @@ fn real_main() -> Result<ExitCode> {
                 }
             };
             heal::attach(&mut findings, &os);
-            let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
+            let code = exit_for(&cli, &findings);
             let out = match cli.format() {
                 Format::Json => format!(
                     "{}\n",
@@ -868,56 +1133,50 @@ fn real_main() -> Result<ExitCode> {
                 }
             };
             cli.deliver(&out)?;
-            Ok(if fail {
-                ExitCode::from(2)
-            } else {
-                ExitCode::SUCCESS
-            })
+            Ok(code)
         }
-        Some(Cmd::Logs { files }) => {
+        Some(Cmd::Logs { files, .. }) => {
             let spin = progress::start("Reading the logs", spin_color(cli.color));
             let stats = logs::scan(files);
             drop(spin);
             let stats = stats?;
+            let mut findings = Vec::new();
+            if let Some(pct) = stats.pq_percent() {
+                findings.push(Finding::new(
+                    "Post-quantum share",
+                    if stats.pq == stats.with_group {
+                        Status::Pq
+                    } else if stats.pq > 0 {
+                        Status::Partial
+                    } else {
+                        Status::NotPq
+                    },
+                    format!("{pct:.1}% of {} TLS connections", stats.with_group),
+                ));
+                for (g, n) in &stats.groups {
+                    let pq = tls::is_pq_group(g);
+                    findings.push(Finding::new(
+                        format!("  {g}"),
+                        if pq { Status::Pq } else { Status::NotPq },
+                        format!("{n} connections"),
+                    ));
+                }
+            }
             if cli.format() == Format::Json {
                 cli.deliver(&format!("{}\n", serde_json::to_string_pretty(&stats)?))?;
-                let classical_seen = stats.pq < stats.with_group;
-                return Ok(if cli.strict && classical_seen {
-                    ExitCode::from(2)
-                } else {
-                    ExitCode::SUCCESS
-                });
+                return Ok(exit_for(&cli, &findings));
             }
-            let Some(pct) = stats.pq_percent() else {
+            if findings.is_empty() {
                 println!(
                     "Read {} lines but found no key-exchange group in them.\n{}",
                     stats.lines,
                     logs::NGINX_HINT
                 );
-                return Ok(ExitCode::SUCCESS);
-            };
-            let mut findings = vec![Finding::new(
-                "Post-quantum share",
-                if stats.pq == stats.with_group {
-                    Status::Pq
-                } else if stats.pq > 0 {
-                    Status::Partial
-                } else {
-                    Status::NotPq
-                },
-                format!("{pct:.1}% of {} TLS connections", stats.with_group),
-            )];
-            for (g, n) in &stats.groups {
-                let pq = tls::is_pq_group(g);
-                findings.push(Finding::new(
-                    format!("  {g}"),
-                    if pq { Status::Pq } else { Status::NotPq },
-                    format!("{n} connections"),
-                ));
+                return Ok(exit_for(&cli, &findings));
             }
             emit(&cli, "logs", findings, "", &heal::Os::Remote)
         }
-        Some(Cmd::Pcap { files, probe }) => {
+        Some(Cmd::Pcap { files, probe, .. }) => {
             if *probe && !cli.online {
                 anyhow::bail!(
                     "pcap --probe contacts the servers named in the capture (TLS handshakes on their ports, usually 443/tcp); \
@@ -990,7 +1249,7 @@ fn real_main() -> Result<ExitCode> {
                 Some(summary),
             )
         }
-        Some(Cmd::App { packages }) => {
+        Some(Cmd::App { packages, .. }) => {
             let spin = progress::start("Reading the app", spin_color(cli.color));
             let scan = app::scan_paths(packages);
             drop(spin);

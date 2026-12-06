@@ -114,11 +114,11 @@ Anything that also listens on another address keeps its verdict. When pq-doctor 
 | `--timeout <s>` | 5 | Per-connection timeout |
 | `--fix` | off | Print the [fix plan](heal.md) after the table |
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
-| `--strict` | off | Exit 2 if any row is not PQ |
+| `--strict` | off | Exit 2 if any row is not PQ, 3 if the scan found nothing to judge |
 | `--brief` | off | Hide the detail column |
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed version, per running container and per listening service |
 
-The [CLI reference](../reference/cli.md) lists the options every command takes (`--cbom`, `--style`, `--color`).
+The [CLI reference](../reference/cli.md) lists the options every command takes (`--style`, `--color`) and the rest of `scan`'s (`--cbom`). With no command, `pq-doctor` runs `scan` and takes these options.
 
 ## Root is optional
 

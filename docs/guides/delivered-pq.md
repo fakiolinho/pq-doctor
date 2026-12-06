@@ -45,7 +45,7 @@ You can also add `$ssl_curve` to your existing format: pq-doctor finds the group
 | Flag | Effect |
 |---|---|
 | `--json` | `{lines, with_group, pq, groups: {name: count}}` |
-| `--strict` | Exit 2 if any connection was classical |
+| `--strict` | Exit 2 if any connection was classical, 3 if no line had a key-exchange group |
 
 Several files, including rotated ones:
 
