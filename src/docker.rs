@@ -3,7 +3,10 @@
 //! For each container: copy a static Linux pq-doctor in, run the host audit
 //! inside it (so it sees that container's own OpenSSL, PHP, curl, Node, ...
 //! and the services it listens on), read the JSON back, and remove the copy.
-//! Images and Compose files are left alone. Only the `docker` CLI is used.
+//! Images and Compose files are left alone. Only the engine's CLI is used:
+//! `docker`, `podman` (rootless too) or `nerdctl` (containerd), which share
+//! `ps`, `inspect`, `create`, `cp`, `exec` and `export`; or `incus`
+//! (LXC system containers: `incus file push` and `incus exec`).
 //! Without `--online` the image is never pulled: it has to be present
 //! locally already, or `--binary` names a binary to copy in.
 
@@ -19,7 +22,56 @@ use crate::report::{Finding, Status};
 /// Where the copy goes inside each container.
 const IN_CONTAINER: &str = "/tmp/.pq-doctor";
 
+/// The container engine whose CLI `pq-doctor docker` drives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Engine {
+    Docker,
+    Podman,
+    Nerdctl,
+    Incus,
+}
+
+impl Engine {
+    /// The CLI's name.
+    pub fn cli(self) -> &'static str {
+        match self {
+            Engine::Docker => "docker",
+            Engine::Podman => "podman",
+            Engine::Nerdctl => "nerdctl",
+            Engine::Incus => "incus",
+        }
+    }
+
+    /// `--engine`, else the first of docker, podman, nerdctl on PATH
+    /// (`on_path` is the lookup, for tests). Incus is never picked unasked.
+    pub fn pick(choice: Option<Engine>, on_path: &dyn Fn(&str) -> bool) -> Engine {
+        choice.unwrap_or_else(|| {
+            [Engine::Docker, Engine::Podman, Engine::Nerdctl]
+                .into_iter()
+                .find(|e| on_path(e.cli()))
+                .unwrap_or(Engine::Docker)
+        })
+    }
+
+    /// `ps`, `inspect`, `create`, `cp`, `exec`, `export`: Docker's syntax.
+    fn docker_like(self) -> bool {
+        self != Engine::Incus
+    }
+}
+
+/// Is `prog` an executable file in a PATH directory?
+pub fn on_path(prog: &str) -> bool {
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path).any(|d| {
+        let p = d.join(prog);
+        p.is_file() || (cfg!(windows) && p.with_extension("exe").is_file())
+    })
+}
+
 pub struct Options {
+    pub engine: Engine,
     pub containers: Vec<String>,
     pub offline: bool,
     pub timeout_secs: u64,
@@ -37,14 +89,16 @@ struct ReportIn {
     contacted: Vec<crate::net::Contact>,
 }
 
-fn docker(args: &[&str]) -> Result<String> {
-    let out = Command::new("docker")
+/// Run the engine's CLI; its trimmed stdout.
+fn run(engine: Engine, args: &[&str]) -> Result<String> {
+    let cli = engine.cli();
+    let out = Command::new(cli)
         .args(args)
         .output()
-        .context("running `docker` (is the Docker CLI installed and on PATH?)")?;
+        .with_context(|| format!("running `{cli}` (is it installed and on PATH?)"))?;
     if !out.status.success() {
         bail!(
-            "docker {}: {}",
+            "{cli} {}: {}",
             args.first().unwrap_or(&""),
             String::from_utf8_lossy(&out.stderr).trim()
         );
@@ -52,20 +106,40 @@ fn docker(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// Docker reports `amd64`/`arm64`; that's also what `--platform` takes.
-fn container_arch(container: &str) -> Result<String> {
-    let image = docker(&["inspect", "--format", "{{.Image}}", container])?;
-    let arch = docker(&["image", "inspect", "--format", "{{.Architecture}}", &image])?;
-    Ok(match arch.as_str() {
+fn docker(args: &[&str]) -> Result<String> {
+    run(Engine::Docker, args)
+}
+
+/// `amd64`/`arm64`, as `--platform` takes them (engines and Incus also say
+/// `x86_64`/`aarch64`).
+fn platform_arch(arch: &str) -> String {
+    match arch {
         "x86_64" => "amd64".into(),
         "aarch64" => "arm64".into(),
         other => other.to_string(),
-    })
+    }
+}
+
+fn container_arch(engine: Engine, container: &str) -> Result<String> {
+    let image = run(engine, &["inspect", "--format", "{{.Image}}", container])?;
+    let arch = run(
+        engine,
+        &["image", "inspect", "--format", "{{.Architecture}}", &image],
+    )?;
+    Ok(platform_arch(&arch))
 }
 
 /// Copy the pq-doctor binary for `arch` out of `image` into `dir`. Only
 /// `online` pulls the image; otherwise it must be present locally.
-fn extract_binary(image: &str, arch: &str, dir: &Path, online: bool) -> Result<PathBuf> {
+fn extract_binary(
+    engine: Engine,
+    image: &str,
+    arch: &str,
+    dir: &Path,
+    online: bool,
+) -> Result<PathBuf> {
+    let cli = engine.cli();
+    let docker = |args: &[&str]| run(engine, args);
     let platform = format!("linux/{arch}");
     let id = if online {
         // The pull goes through the network gate like every outside contact.
@@ -92,7 +166,7 @@ fn extract_binary(image: &str, arch: &str, dir: &Path, online: bool) -> Result<P
         ])
         .map_err(|e| {
             anyhow::anyhow!(
-                "{e:#}; pq-doctor doesn't pull images without --online: run `docker pull --platform {platform} {image}` first, or add --online"
+                "{e:#}; pq-doctor doesn't pull images without --online: run `{cli} pull --platform {platform} {image}` first, or add --online"
             )
         })?
     };
@@ -107,54 +181,93 @@ fn extract_binary(image: &str, arch: &str, dir: &Path, online: bool) -> Result<P
     Ok(dest)
 }
 
+/// The arguments that copy `bin` into `container`.
+fn copy_in_args(engine: Engine, bin: &str, container: &str) -> Vec<String> {
+    if engine.docker_like() {
+        vec![
+            "cp".into(),
+            bin.into(),
+            format!("{container}:{IN_CONTAINER}"),
+        ]
+    } else {
+        // Incus: `file push` sets the mode itself (no `cp` preserving it).
+        vec![
+            "file".into(),
+            "push".into(),
+            "--mode".into(),
+            "0755".into(),
+            bin.into(),
+            format!("{container}{IN_CONTAINER}"),
+        ]
+    }
+}
+
+/// The arguments that run `cmd` in `container` as root, with `env`.
+fn exec_args(engine: Engine, container: &str, env: &[&str], cmd: &[&str]) -> Vec<String> {
+    let mut a: Vec<String> = vec!["exec".into()];
+    if engine.docker_like() {
+        a.extend(["-u".into(), "0".into()]);
+        for e in env {
+            a.extend(["-e".into(), (*e).into()]);
+        }
+        a.push(container.into());
+    } else {
+        // `incus exec <instance> [--env K=V] --user 0 -- <cmd>`
+        a.push(container.into());
+        for e in env {
+            a.extend(["--env".into(), (*e).into()]);
+        }
+        a.extend(["--user".into(), "0".into(), "--".into()]);
+    }
+    a.extend(cmd.iter().map(|c| c.to_string()));
+    a
+}
+
 fn audit_one(container: &str, bin: &Path, opts: &Options) -> Vec<Finding> {
+    let engine = opts.engine;
+    let run_v = |args: Vec<String>| {
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        run(engine, &refs)
+    };
     let fail = |why: String| {
         vec![Finding::new(container.to_string(), Status::Unknown, why).with_check("docker")]
     };
-    if let Err(e) = docker(&[
-        "cp",
-        &bin.to_string_lossy(),
-        &format!("{container}:{IN_CONTAINER}"),
-    ]) {
+    if let Err(e) = run_v(copy_in_args(engine, &bin.to_string_lossy(), container)) {
         return fail(format!(
             "couldn't copy pq-doctor into the container (read-only filesystem?): {e:#}"
         ));
     }
     let timeout = opts.timeout_secs.to_string();
-    let mut args = vec!["exec", "-u", "0"];
+    let mut env = vec![];
     // Air-gapped here: air-gapped in there too (0.12+ reads it; older
     // binaries run offline anyway, with --offline).
     if crate::net::gate().airgap.is_some() {
-        args.extend(["-e", "PQ_DOCTOR_NETWORK=off"]);
+        env.push("PQ_DOCTOR_NETWORK=off");
     }
-    args.extend([
-        container,
+    // `--offline` is accepted (as the default) by every release, so an
+    // older --binary still runs offline.
+    let cmd = [
         IN_CONTAINER,
         "--json",
         "--color",
         "never",
         "--timeout",
         &timeout,
-    ]);
-    // `--offline` is accepted (as the default) by every release, so an
-    // older --binary still runs offline.
-    args.push(if opts.offline {
-        "--offline"
-    } else {
-        "--online"
-    });
-    let result = docker(&args);
+        if opts.offline {
+            "--offline"
+        } else {
+            "--online"
+        },
+    ];
+    let result = run_v(exec_args(engine, container, &env, &cmd));
     // Remove the copy with the binary itself, so it works without `rm`
     // (distroless) and in a sticky /tmp.
-    let _ = docker(&[
-        "exec",
-        "-u",
-        "0",
-        "-e",
-        "PQD_REMOVE_SELF=1",
+    let _ = run_v(exec_args(
+        engine,
         container,
-        IN_CONTAINER,
-    ]);
+        &["PQD_REMOVE_SELF=1"],
+        &[IN_CONTAINER],
+    ));
 
     let raw = match result {
         Ok(r) => r,
@@ -235,24 +348,138 @@ pub fn remote_daemon_here() -> Option<(String, u16)> {
         .filter(|(h, _)| !crate::net::is_local(h))
 }
 
+/// The address of an Incus remote (`https://host:8443`), from
+/// `incus remote list --format json` output and the default remote's name.
+/// `None` for the local unix socket.
+pub fn incus_remote(list: &str, default: &str) -> Option<(String, u16)> {
+    let v: serde_json::Value = serde_json::from_str(list).ok()?;
+    let addr = v.get(default)?.get("Addr")?.as_str()?;
+    let rest = addr.strip_prefix("https://")?;
+    let authority = rest.split('/').next().unwrap_or("");
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(v6) => {
+            let (h, after) = v6.split_once(']')?;
+            (h, after.strip_prefix(':').and_then(|p| p.parse().ok()))
+        }
+        None => match authority.rsplit_once(':') {
+            Some((h, p)) => (h, p.parse().ok()),
+            None => (authority, None),
+        },
+    };
+    // No port in the address: Incus' default.
+    Some((host.to_string(), port.unwrap_or(8443)))
+}
+
+/// The engine's daemon or API, when it is on another machine: Docker's
+/// `DOCKER_HOST` or context, Podman's `CONTAINER_HOST`, Incus' default
+/// remote. nerdctl talks to a local containerd socket only.
+pub fn remote_endpoint(engine: Engine) -> Option<(String, u16)> {
+    let found = match engine {
+        Engine::Docker => return remote_daemon_here(),
+        Engine::Podman => std::env::var("CONTAINER_HOST")
+            .ok()
+            .as_deref()
+            .and_then(remote_daemon),
+        Engine::Nerdctl => None,
+        Engine::Incus => {
+            let default = run(engine, &["remote", "get-default"]).ok()?;
+            if default == "local" {
+                return None;
+            }
+            let list = run(engine, &["remote", "list", "--format", "json"]).ok()?;
+            incus_remote(&list, &default)
+        }
+    };
+    found.filter(|(h, _)| !crate::net::is_local(h))
+}
+
 /// Before any docker command: air-gapped, a daemon on another machine is
 /// outside contact too, and refused.
 pub fn check_daemon() -> Result<()> {
+    check_engine(Engine::Docker)
+}
+
+/// [`check_daemon`] for any engine.
+pub fn check_engine(engine: Engine) -> Result<()> {
     if crate::net::gate().airgap.is_some() {
-        if let Some((host, port)) = remote_daemon_here() {
+        if let Some((host, port)) = remote_endpoint(engine) {
             crate::net::refuse_targets(
                 [(host.as_str(), port)],
-                crate::net::Why::Target("Docker daemon"),
+                crate::net::Why::Target(match engine {
+                    Engine::Docker => "Docker daemon",
+                    Engine::Podman => "Podman service",
+                    Engine::Nerdctl => "containerd",
+                    Engine::Incus => "Incus remote",
+                }),
             )?;
         }
     }
     Ok(())
 }
 
-/// The containers to audit: the ones named, else every running one.
-fn containers(named: &[String]) -> Result<Vec<String>> {
-    let containers = if named.is_empty() {
-        let names = docker(&["ps", "--format", "{{.Names}}"])?;
+/// Running Incus containers and their architecture, from
+/// `incus list --format json`. Virtual machines are left out: run
+/// `pq-doctor scan` inside them.
+pub fn incus_containers(json: &str) -> Result<(Vec<(String, String)>, usize)> {
+    let v: Vec<serde_json::Value> =
+        serde_json::from_str(json).context("unexpected `incus list --format json` output")?;
+    let mut out = Vec::new();
+    let mut vms = 0;
+    for i in &v {
+        let get = |k: &str| i.get(k).and_then(serde_json::Value::as_str).unwrap_or("");
+        if get("status") != "Running" || get("name").is_empty() {
+            continue;
+        }
+        if get("type") == "virtual-machine" {
+            vms += 1;
+            continue;
+        }
+        out.push((get("name").to_string(), platform_arch(get("architecture"))));
+    }
+    out.sort();
+    Ok((out, vms))
+}
+
+/// Make sure the engine answers.
+fn reach(engine: Engine) -> Result<()> {
+    let args: &[&str] = match engine {
+        Engine::Docker => &["version", "--format", "{{.Server.Version}}"],
+        // Podman (rootless or not) and nerdctl: no daemon version to ask
+        // for that works everywhere; `ps` is the check.
+        Engine::Podman | Engine::Nerdctl => &["ps", "--quiet"],
+        Engine::Incus => &["list", "--format", "csv", "--columns", "n"],
+    };
+    match run(engine, args) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(e.context(match engine {
+            Engine::Docker => {
+                "can't reach the Docker daemon (Podman or containerd? --engine podman / nerdctl)"
+            }
+            Engine::Podman => "can't reach Podman",
+            Engine::Nerdctl => "can't reach containerd through nerdctl",
+            Engine::Incus => "can't reach Incus",
+        })),
+    }
+}
+
+/// The containers to audit: the ones named, else every running one; with
+/// each one's architecture when the listing gives it (Incus), and a note.
+fn containers(engine: Engine, named: &[String]) -> Result<(Vec<String>, Option<String>)> {
+    let mut note = None;
+    let containers = if !named.is_empty() {
+        named.to_vec()
+    } else if engine == Engine::Incus {
+        let (v, vms) = incus_containers(&run(engine, &["list", "--format", "json"])?)?;
+        if vms > 0 {
+            note = Some(format!(
+                "{vms} running Incus virtual machine{} left out: run `pq-doctor scan` inside {}.",
+                if vms == 1 { "" } else { "s" },
+                if vms == 1 { "it" } else { "them" }
+            ));
+        }
+        v.into_iter().map(|(n, _)| n).collect()
+    } else {
+        let names = run(engine, &["ps", "--format", "{{.Names}}"])?;
         let mut v: Vec<String> = names
             .lines()
             .map(str::to_string)
@@ -260,23 +487,26 @@ fn containers(named: &[String]) -> Result<Vec<String>> {
             .collect();
         v.sort();
         v
-    } else {
-        named.to_vec()
     };
     if containers.is_empty() {
         bail!("no running containers (name some, or start them first)");
     }
-    Ok(containers)
+    Ok((containers, note))
 }
 
 /// `docker --no-exec`: read each container's filesystem from the host
 /// (`docker export`, streamed, never written to disk) and judge it the way
 /// `pq-doctor image` judges an image. Nothing runs inside the containers.
-pub fn audit_no_exec(named: &[String]) -> Result<Vec<Finding>> {
-    check_daemon()?;
-    docker(&["version", "--format", "{{.Server.Version}}"])
-        .context("can't reach the Docker daemon")?;
-    let containers = containers(named)?;
+pub fn audit_no_exec(engine: Engine, named: &[String]) -> Result<Vec<Finding>> {
+    if engine == Engine::Incus {
+        bail!(
+            "--no-exec isn't available for Incus: `incus export` writes a backup of the whole instance, not a filesystem stream. \
+             Audit Incus containers with exec (the default), or export one yourself and read its rootfs with `pq-doctor scan --config-root`"
+        );
+    }
+    check_engine(engine)?;
+    reach(engine)?;
+    let (containers, _) = containers(engine, named)?;
     let mut findings = Vec::new();
     for (i, c) in containers.iter().enumerate() {
         crate::progress::step(format!(
@@ -291,10 +521,12 @@ pub fn audit_no_exec(named: &[String]) -> Result<Vec<Finding>> {
             );
             continue;
         }
-        let read = crate::image::DockerStream::start(&["export", c]).and_then(|mut s| {
-            let r = crate::image::read_flat(s.stdout(), crate::image::LIMITS);
-            s.finish(r)
-        });
+        let read = crate::image::DockerStream::start_with(engine.cli(), &["export", c]).and_then(
+            |mut s| {
+                let r = crate::image::read_flat(s.stdout(), crate::image::LIMITS);
+                s.finish(r)
+            },
+        );
         match read {
             Ok(img) => {
                 let (mut rows, _) = crate::image::findings(&img);
@@ -318,11 +550,12 @@ pub fn audit_no_exec(named: &[String]) -> Result<Vec<Finding>> {
     Ok(findings)
 }
 
-pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
-    check_daemon()?;
-    docker(&["version", "--format", "{{.Server.Version}}"])
-        .context("can't reach the Docker daemon")?;
-    let containers = containers(&opts.containers)?;
+/// The audit, and a note for under the table (Incus VMs left out).
+pub fn audit(opts: &Options) -> Result<(Vec<Finding>, Option<String>)> {
+    let engine = opts.engine;
+    check_engine(engine)?;
+    reach(engine)?;
+    let (containers, note) = containers(engine, &opts.containers)?;
 
     let tmp = std::env::temp_dir().join(format!("pq-doctor-docker-{}", std::process::id()));
     std::fs::create_dir_all(&tmp)?;
@@ -336,8 +569,11 @@ pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
         ));
         let bin = match &opts.binary {
             Some(b) => Ok(b.clone()),
+            None if engine == Engine::Incus => Err(anyhow::anyhow!(
+                "Incus has no OCI image to take it from: pass --binary with a static Linux pq-doctor (the release's pq-doctor-<arch>-unknown-linux-musl) for this container's architecture"
+            )),
             None => {
-                let arch = match container_arch(c) {
+                let arch = match container_arch(engine, c) {
                     Ok(a) => a,
                     Err(e) => {
                         findings.push(
@@ -350,7 +586,7 @@ pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
                 binaries
                     .entry(arch.clone())
                     .or_insert_with(|| {
-                        extract_binary(&opts.image, &arch, &tmp, !opts.offline)
+                        extract_binary(engine, &opts.image, &arch, &tmp, !opts.offline)
                             .map_err(|e| format!("{e:#}"))
                     })
                     .clone()
@@ -370,7 +606,7 @@ pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
         }
     }
     let _ = std::fs::remove_dir_all(&tmp);
-    Ok(findings)
+    Ok((findings, note))
 }
 
 /// Inside a container, after an audit: delete our own copy.
@@ -413,5 +649,113 @@ mod tests {
             remote_daemon("tcp://[::1]:2375"),
             Some(("::1".into(), 2375))
         );
+    }
+
+    #[test]
+    fn engine_auto_detection_order() {
+        let only = |names: &'static [&'static str]| move |p: &str| names.contains(&p);
+        assert_eq!(
+            Engine::pick(None, &only(&["docker", "podman"])),
+            Engine::Docker
+        );
+        assert_eq!(
+            Engine::pick(None, &only(&["nerdctl", "podman"])),
+            Engine::Podman
+        );
+        assert_eq!(Engine::pick(None, &only(&["nerdctl"])), Engine::Nerdctl);
+        // Incus is never picked unasked; nothing found: docker, whose error says so.
+        assert_eq!(Engine::pick(None, &only(&["incus"])), Engine::Docker);
+        assert_eq!(
+            Engine::pick(Some(Engine::Incus), &only(&["docker"])),
+            Engine::Incus
+        );
+    }
+
+    #[test]
+    fn copy_and_exec_per_engine() {
+        for e in [Engine::Docker, Engine::Podman, Engine::Nerdctl] {
+            assert_eq!(
+                copy_in_args(e, "/tmp/pqd", "web"),
+                ["cp", "/tmp/pqd", "web:/tmp/.pq-doctor"]
+            );
+            assert_eq!(
+                exec_args(
+                    e,
+                    "web",
+                    &["PQ_DOCTOR_NETWORK=off"],
+                    &[IN_CONTAINER, "--json"]
+                ),
+                [
+                    "exec",
+                    "-u",
+                    "0",
+                    "-e",
+                    "PQ_DOCTOR_NETWORK=off",
+                    "web",
+                    "/tmp/.pq-doctor",
+                    "--json"
+                ]
+            );
+        }
+        assert_eq!(
+            copy_in_args(Engine::Incus, "/tmp/pqd", "c1"),
+            [
+                "file",
+                "push",
+                "--mode",
+                "0755",
+                "/tmp/pqd",
+                "c1/tmp/.pq-doctor"
+            ]
+        );
+        assert_eq!(
+            exec_args(Engine::Incus, "c1", &["PQD_REMOVE_SELF=1"], &[IN_CONTAINER]),
+            [
+                "exec",
+                "c1",
+                "--env",
+                "PQD_REMOVE_SELF=1",
+                "--user",
+                "0",
+                "--",
+                "/tmp/.pq-doctor"
+            ]
+        );
+    }
+
+    #[test]
+    fn incus_listing_and_remotes() {
+        let list = r#"[
+          {"name": "web", "status": "Running", "status_code": 103, "type": "container", "architecture": "x86_64"},
+          {"name": "db", "status": "Running", "type": "container", "architecture": "aarch64"},
+          {"name": "old", "status": "Stopped", "type": "container", "architecture": "x86_64"},
+          {"name": "vm1", "status": "Running", "type": "virtual-machine", "architecture": "x86_64"}
+        ]"#;
+        let (c, vms) = incus_containers(list).unwrap();
+        assert_eq!(
+            c,
+            [
+                ("db".to_string(), "arm64".to_string()),
+                ("web".to_string(), "amd64".to_string())
+            ]
+        );
+        assert_eq!(vms, 1);
+        assert!(incus_containers("{}").is_err());
+
+        let remotes = r#"{"local": {"Addr": "unix://", "Protocol": "incus"},
+                          "prod": {"Addr": "https://10.0.0.9:8443", "Protocol": "incus"},
+                          "lab": {"Addr": "https://lab.internal", "Protocol": "incus"},
+                          "v6": {"Addr": "https://[fd00::9]:9443", "Protocol": "incus"}}"#;
+        assert_eq!(
+            incus_remote(remotes, "prod"),
+            Some(("10.0.0.9".into(), 8443))
+        );
+        assert_eq!(
+            incus_remote(remotes, "lab"),
+            Some(("lab.internal".into(), 8443))
+        );
+        assert_eq!(incus_remote(remotes, "v6"), Some(("fd00::9".into(), 9443)));
+        assert_eq!(incus_remote(remotes, "local"), None);
+        assert_eq!(incus_remote(remotes, "missing"), None);
     }
 }

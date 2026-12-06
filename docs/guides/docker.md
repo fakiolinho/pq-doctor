@@ -2,6 +2,8 @@
 
 Containers carry their own OpenSSL, PHP, Node or Python, often older than the host's. A post-quantum host can run classical containers. pq-doctor checks them from inside (`docker`), from the host without exec (`docker --no-exec`), from the network (`probe`), and before they run ([`image`](images.md)).
 
+Podman (rootless too), containerd through nerdctl, and Incus work the same way with `--engine`: see [Other runtimes and orchestrators](orchestrators.md#podman-containerd-and-incus). Swarm services: [`pq-doctor swarm`](orchestrators.md#docker-swarm).
+
 ## Audit running containers from the host
 
 ```bash

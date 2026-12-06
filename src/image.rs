@@ -1284,16 +1284,24 @@ pub struct DockerStream {
 
 impl DockerStream {
     pub fn start(args: &[&str]) -> Result<DockerStream> {
-        let child = std::process::Command::new("docker")
+        Self::start_with("docker", args)
+    }
+
+    /// The same with another engine's CLI (`podman`, `nerdctl`), whose
+    /// `export` and `save` write the same tar streams.
+    pub fn start_with(program: &str, args: &[&str]) -> Result<DockerStream> {
+        let child = std::process::Command::new(program)
             .args(args)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .context("running `docker` (is the Docker CLI installed and on PATH?)")?;
+            .with_context(|| format!("running `{program}` (is it installed and on PATH?)"))?;
+        let mut what = vec![program];
+        what.extend(args.iter().take(2).copied());
         Ok(DockerStream {
             child,
-            what: args.iter().take(2).copied().collect::<Vec<_>>().join(" "),
+            what: what.join(" "),
         })
     }
 
@@ -1316,9 +1324,9 @@ impl DockerStream {
         let status = self.child.wait()?;
         match read {
             Ok(v) if status.success() => Ok(v),
-            Ok(_) => bail!("docker {}: {}", self.what, err.trim()),
+            Ok(_) => bail!("{}: {}", self.what, err.trim()),
             Err(e) if !status.success() && !err.trim().is_empty() => {
-                bail!("docker {}: {} ({e:#})", self.what, err.trim())
+                bail!("{}: {} ({e:#})", self.what, err.trim())
             }
             Err(e) => Err(e),
         }

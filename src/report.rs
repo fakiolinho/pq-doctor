@@ -354,6 +354,8 @@ pub const GLOSSARY: &[&str] = &[
     "pcap",
     "app",
     "image",
+    "aws-elb-policy",
+    "mesh",
 ];
 
 /// The glossary anchor for a check (several checks share one entry).
@@ -362,6 +364,8 @@ pub fn glossary_anchor(check: &str) -> &str {
         "outbound"
     } else if check.starts_with("versions-") {
         "versions"
+    } else if check.starts_with("mesh-") {
+        "mesh"
     } else if let Some(name) = check.strip_prefix("maybe-tls:") {
         // Services with an entry of their own (Oracle); the rest share one.
         GLOSSARY

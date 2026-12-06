@@ -240,7 +240,7 @@ On Linux, seeing other users' processes needs root; without it the row counts th
 
 **Fix**: per stack: a Go 1.24+ build (and no `tlsmlkem=0`), JDK 27+, the OS's OpenSSL 3.5+ and a restart, or rustls with aws-lc-rs. `heal` names the services for each step.
 
-## Docker, Kubernetes and outside view
+## Containers, orchestrators and outside view
 
 ### Container audit {#docker}
 
@@ -249,6 +249,26 @@ Rows from `pq-doctor docker` that pq-doctor couldn't turn into a full audit: the
 ### Inside vs outside {#inside-outside}
 
 With `--domain`, pq-doctor also probes your domain the way a visitor would and compares the two results. A row is red when the inside is PQ but the outside isn't, or the other way round. This usually means a CDN, load balancer or proxy in front of the box is doing TLS with its own settings. **Fix**: upgrade or reconfigure whatever terminates TLS at the edge.
+
+### AWS load balancer TLS policy {#aws-elb-policy}
+
+Rows from `pq-doctor ecs`: one per HTTPS (ALB) or TLS (NLB) listener in front of an ECS service, judged from the listener's SSL policy name, without a connection (marked inferred). The listener itself is also probed at the load balancer's DNS name, as a [TLS endpoint](#tls) row.
+
+- **PQ ready**: one of AWS's post-quantum policies, every one with a `PQ` part in its name (`ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, the FIPS `…-FIPS-PQ-2025-09` ones, the CNSA 2.0 `…-CNSA2-…-FIPS-PQ-2026-07` ones). They offer `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` on TLS 1.3 (the CNSA 2.0 ones pure `MLKEM1024`); TLS 1.2 clients still get a classical group.
+- **not PQ ready**: any other policy, including `ELBSecurityPolicy-2016-08`, which the CLI, CloudFormation and CDK still pick when none is given.
+- **unknown**: the listener had no policy in the input.
+- **Fix**: `aws elbv2 modify-listener --listener-arn <arn> --ssl-policy <PQ policy>`; `heal` names the PQ policy with the same TLS floor (and FIPS if it was FIPS). Policy list: [ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html), [NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html).
+
+### Service mesh mTLS {#mesh}
+
+Rows from `pq-doctor mesh` (checks `mesh-istio`, `mesh-linkerd`, `mesh-consul`): the mesh's own mTLS between services, which a probe never sees. Every verdict is inferred from the control plane's version and configuration.
+
+- **PQ ready**: the version supports ML-KEM *and* it is on. Istio 1.27+ with `COMPLIANCE_POLICY=pqc` on istiod (and on ztunnel in ambient mode); Linkerd 2.19+ (`edge-25.10.7` or later, or Buoyant Enterprise 2.19+), where ML-KEM-768 is the default; Consul 2.1+ whose mesh TLS lists `X25519MLKEM768` in `ECDHCurves` (or has a TLS 1.3 minimum and no list) both ways.
+- **partly ready**: one side only: Istio with the policy on istiod but not on ztunnel; Consul with only incoming or outgoing TLS asking for it.
+- **not PQ ready**: a version without it: Istio before 1.27, Linkerd 2.18 (`edge-25.4.4`) or earlier, Consul before 2.1.
+- **unknown**: the version supports it but the configuration doesn't turn it on (Istio without `COMPLIANCE_POLICY=pqc`, Consul without `ECDHCurves`): the groups are then the proxies' build defaults, which pq-doctor can't see. Also a version pq-doctor couldn't read from an image tag, and Linkerd edge releases between 2.18 and 2.19.
+- **info**: no Istio, Linkerd or Consul control plane in the namespaces looked in.
+- **Fix**: per mesh, in the [orchestrators guide](../guides/orchestrators.md#service-meshes).
 
 ## Packet captures
 
