@@ -28,6 +28,8 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
 
     x64 and ARM64. `winget upgrade fakiolinho.pq-doctor` picks up new releases once Microsoft's review publishes them, usually within a day or two.
 
+    If winget answers "No package found", the first listing is still in [Microsoft's review](https://github.com/microsoft/winget-pkgs/pull/498206): use Scoop or `install.ps1` until it's published.
+
 === "Scoop (Windows)"
 
     ```powershell
