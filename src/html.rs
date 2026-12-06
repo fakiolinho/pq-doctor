@@ -906,7 +906,13 @@ pub fn render(report: &Value, meta: &Meta) -> String {
     );
     out.push_str("<body class=\"min-h-screen bg-zinc-50 font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100\">\n<div class=\"h-1 bg-linear-to-r from-brand-purple to-brand-teal\"></div>\n<div class=\"mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8\">\n");
 
-    out.push_str(&header(scope, version, generated, meta));
+    out.push_str(&header(
+        scope,
+        version,
+        generated,
+        meta,
+        report.get("labels"),
+    ));
     out.push_str(&summary_card(report, scope, &rows, &c));
 
     let plan = fix_plan(&rows, meta.heal);
@@ -933,7 +939,13 @@ pub fn render(report: &Value, meta: &Meta) -> String {
     out
 }
 
-fn header(scope: &str, version: &str, generated: u64, meta: &Meta) -> String {
+fn header(
+    scope: &str,
+    version: &str,
+    generated: u64,
+    meta: &Meta,
+    labels: Option<&Value>,
+) -> String {
     let (when, iso) = utc(generated);
     let mut facts = Vec::new();
     if let Some(h) = &meta.host {
@@ -941,6 +953,24 @@ fn header(scope: &str, version: &str, generated: u64, meta: &Meta) -> String {
             "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Host</dt><dd class=\"font-medium\">{}</dd></div>",
             escape(h)
         ));
+    }
+    // `--asset-label k=v`, as chips next to the host.
+    if let Some(Value::Object(m)) = labels {
+        if !m.is_empty() {
+            let chips: String = m
+                .iter()
+                .map(|(k, v)| {
+                    format!(
+                        "<span class=\"inline-flex rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-white/10\">{}={}</span>",
+                        escape(k),
+                        escape(v.as_str().unwrap_or_default())
+                    )
+                })
+                .collect();
+            facts.push(format!(
+                "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Labels</dt><dd class=\"flex flex-wrap gap-1\">{chips}</dd></div>"
+            ));
+        }
     }
     facts.push(format!(
         "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Generated</dt><dd class=\"font-medium\"><time data-local datetime=\"{iso}\">{when}</time></dd></div>"
@@ -1637,5 +1667,25 @@ mod tests {
         assert_eq!(utc(0).0, "1970-01-01 00:00 UTC");
         assert_eq!(utc(1_765_000_000).1, "2025-12-06T05:46:40Z");
         assert_eq!(utc(951_782_400).0, "2000-02-29 00:00 UTC");
+    }
+
+    #[test]
+    fn labels_show_in_the_header_escaped() {
+        let mut v = serde_json::json!({"scope": "host", "findings": [], "labels": {"env": "prod", "team": "<b>x</b>"}});
+        v["version"] = "0.12.0".into();
+        let m = Meta {
+            command: "pq-doctor scan".into(),
+            host: Some("web-1".into()),
+            footer: String::new(),
+            heal: false,
+        };
+        let html = render(&v, &m);
+        assert!(html.contains(">Labels</dt>"));
+        assert!(html.contains("env=prod"));
+        assert!(html.contains("team=&lt;b&gt;x&lt;/b&gt;"));
+        assert!(!html.contains("<b>x</b>"));
+        // No labels, no Labels field.
+        let plain = render(&serde_json::json!({"scope": "host", "findings": []}), &m);
+        assert!(!plain.contains(">Labels</dt>"));
     }
 }
