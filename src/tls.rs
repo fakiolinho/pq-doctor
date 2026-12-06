@@ -81,11 +81,82 @@ pub fn group_name(code: u16) -> String {
         0x11ed => "SecP384r1MLKEM1024".into(),
         0x6399 => "X25519Kyber768Draft00".into(),
         0x639a => "SecP256r1Kyber768Draft00".into(),
+        // GREASE (RFC 8701): values clients add so servers keep ignoring
+        // unknown ones. Never a real group.
+        c if c & 0x0f0f == 0x0a0a && c >> 8 == c & 0xff => "GREASE".into(),
         _ => rustls::NamedGroup::from(code)
             .as_str()
             .map(String::from)
+            .or_else(|| registered_group(code).map(String::from))
             .unwrap_or_else(|| format!("0x{code:04x}")),
     }
+}
+
+/// The rest of the IANA TLS Supported Groups registry: names rustls doesn't
+/// know (deprecated binary and prime curves, brainpool, GOST, SM2,
+/// standalone ML-KEM). rustls's own names win where it has one.
+fn registered_group(code: u16) -> Option<&'static str> {
+    const RFC8422: [&str; 25] = [
+        "sect163k1",
+        "sect163r1",
+        "sect163r2",
+        "sect193r1",
+        "sect193r2",
+        "sect233k1",
+        "sect233r1",
+        "sect239k1",
+        "sect283k1",
+        "sect283r1",
+        "sect409k1",
+        "sect409r1",
+        "sect571k1",
+        "sect571r1",
+        "secp160k1",
+        "secp160r1",
+        "secp160r2",
+        "secp192k1",
+        "secp192r1",
+        "secp224k1",
+        "secp224r1",
+        "secp256k1",
+        "secp256r1",
+        "secp384r1",
+        "secp521r1",
+    ];
+    Some(match code {
+        1..=25 => RFC8422[code as usize - 1],
+        0x001a => "brainpoolP256r1",
+        0x001b => "brainpoolP384r1",
+        0x001c => "brainpoolP512r1",
+        0x001d => "X25519",
+        0x001e => "X448",
+        0x001f => "brainpoolP256r1tls13",
+        0x0020 => "brainpoolP384r1tls13",
+        0x0021 => "brainpoolP512r1tls13",
+        0x0022 => "GC256A",
+        0x0023 => "GC256B",
+        0x0024 => "GC256C",
+        0x0025 => "GC256D",
+        0x0026 => "GC512A",
+        0x0027 => "GC512B",
+        0x0028 => "GC512C",
+        0x0029 => "curveSM2",
+        0x0100 => "FFDHE2048",
+        0x0101 => "FFDHE3072",
+        0x0102 => "FFDHE4096",
+        0x0103 => "FFDHE6144",
+        0x0104 => "FFDHE8192",
+        0x0200 => "MLKEM512",
+        0x0201 => "MLKEM768",
+        0x0202 => "MLKEM1024",
+        0x11eb => "SecP256r1MLKEM768",
+        0x11ec => "X25519MLKEM768",
+        0x11ed => "SecP384r1MLKEM1024",
+        0x11ee => "curveSM2MLKEM768",
+        0xff01 => "arbitrary_explicit_prime_curves",
+        0xff02 => "arbitrary_explicit_char2_curves",
+        _ => return None,
+    })
 }
 
 #[derive(Debug)]

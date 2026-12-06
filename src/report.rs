@@ -58,6 +58,10 @@ pub struct Finding {
     /// for `scan` reports; empty (and left out of JSON) elsewhere.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub section: String,
+    /// Every connection behind a `pcap` row (items group identical ones).
+    /// Only in `--json`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connections: Vec<serde_json::Value>,
 }
 
 /// One part of a summary row (an installed version, a container).
@@ -114,6 +118,7 @@ impl Finding {
             evidence: None,
             items: Vec::new(),
             section: String::new(),
+            connections: Vec::new(),
         }
     }
 
@@ -428,6 +433,9 @@ pub struct Report {
     pub version: &'static str,
     pub generated_at_unix: u64,
     pub scope: String,
+    /// A command's own summary (`pcap`: who to fix).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<serde_json::Value>,
     pub findings: Vec<Finding>,
 }
 

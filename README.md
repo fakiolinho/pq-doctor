@@ -202,7 +202,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 - **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data, or changes configuration. `heal` only prints a plan.
 - **One exception, in `docker` mode.** To see inside a container, it copies its own binary to `/tmp/.pq-doctor` there, runs it (as root, read-only), and deletes it when done. Nothing else in the container changes.
-- **Few outside contacts.** Outbound rows fetch `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the negotiated group. If `gh` is installed, pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. `--offline` turns both off.
+- **Few outside contacts.** Outbound rows fetch `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the negotiated group. If `gh` is installed, pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. `--offline` turns both off. `pcap` reads the capture file only, unless you add `--probe`: then it does TLS handshakes (no HTTP request) with the named servers of connections that started before the capture.
 - **Certificates are not validated by the probes**, by design: they have to work on `127.0.0.1`, self-signed origins and internal CAs. The Kubernetes API connection *is* fully verified, because it carries a token.
 
 ## Docs
