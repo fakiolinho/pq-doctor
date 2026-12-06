@@ -929,6 +929,10 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         }
     }
 
+    // Every other process listening on a TCP port: its TLS stack, from its
+    // binary (Go, JVM, OpenSSL, rustls, ...).
+    f.extend(crate::services::audit(opts.ssh_port));
+
     f
 }
 

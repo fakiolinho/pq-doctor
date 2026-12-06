@@ -581,6 +581,8 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         },
         c if c.starts_with("outbound-") => outbound_remedy(f, os, &c["outbound-".len()..]),
 
+        "services" => services_remedy(f, os),
+
         "java" => Remedy {
             summary: "This JDK doesn't offer ML-KEM in TLS by default.".into(),
             steps: vec![
@@ -953,6 +955,106 @@ fn runtime_name(r: &str) -> &str {
         "brew" => "Homebrew",
         "wget" => "wget",
         other => other,
+    }
+}
+
+/// Listening services: one step per kind of TLS stack among the services
+/// that aren't PQ, naming them.
+fn services_remedy(f: &Finding, os: &Os) -> Remedy {
+    // A promoted row is one service; the summary row has items.
+    let todo: Vec<(String, &str)> = if f.items.is_empty() {
+        vec![(f.layer.clone(), f.detail.as_str())]
+    } else {
+        f.items
+            .iter()
+            .filter(|i| {
+                matches!(
+                    i.status,
+                    Some(Status::NotPq | Status::Partial | Status::Unknown)
+                )
+            })
+            // Exposed, classical services have their own row and fix.
+            .filter(|i| i.status != Some(Status::NotPq) || i.detail.contains("loopback only"))
+            .map(|i| (i.name.clone(), i.detail.as_str()))
+            .collect()
+    };
+    let mut groups: Vec<(&'static str, Vec<String>)> = Vec::new();
+    for (name, d) in &todo {
+        let kind = if d.starts_with("Go:") && d.contains("GODEBUG") {
+            "go-godebug"
+        } else if d.starts_with("Go:") {
+            "go"
+        } else if d.starts_with("JVM:") {
+            "jvm"
+        } else if d.starts_with("rustls") && d.contains("with ring") {
+            "rustls-ring"
+        } else if d.starts_with("rustls") {
+            "rustls"
+        } else if d.starts_with("OpenSSL") || d.starts_with("LibreSSL") {
+            if d.contains("statically linked") {
+                "static-openssl"
+            } else {
+                "openssl"
+            }
+        } else {
+            "probe"
+        };
+        match groups.iter_mut().find(|g| g.0 == kind) {
+            Some(g) => g.1.push(name.clone()),
+            None => groups.push((kind, vec![name.clone()])),
+        }
+    }
+    let mut steps = Vec::new();
+    for (kind, names) in &groups {
+        let who = names.join(", ");
+        match *kind {
+            "go-godebug" => steps.push(code(
+                format!("{who}: a GODEBUG setting turns ML-KEM off. Remove `tlsmlkem=0` from the service's environment (systemd unit, container env), or, if it comes from the build (go.mod says `go 1.23` or older), raise the `go` line to 1.24+ or add `//go:debug tlsmlkem=1` to the main package, and rebuild:"),
+                "go version -m <binary> | grep -i godebug",
+            )),
+            "go" => steps.push(code(
+                format!("{who}: built with a Go release before 1.24, which has no ML-KEM. Upgrade to a release built with Go 1.24+ (or rebuild your own service with Go 1.24+), then restart it. Check a binary with:"),
+                "go version <binary>",
+            )),
+            "jvm" => steps.push(step(format!(
+                "{who}: runs on a JDK before 27. Move it to JDK 27+ (X25519MLKEM768 on by default, JEP 527), or add Bouncy Castle's JSSE provider if it must stay on an LTS. Apps that bundle their own runtime (Elasticsearch, IDEs) get it from a release that ships JDK 27."
+            ))),
+            "rustls-ring" => steps.push(code(
+                format!("{who}: rustls with the ring provider, which has no ML-KEM. Switch to aws-lc-rs (rustls's default provider since 0.23) and rebuild; for software you don't build, ask the vendor:"),
+                "# Cargo.toml\nrustls = { version = \"0.23\", default-features = false, features = [\"aws_lc_rs\", \"std\", \"tls12\", \"logging\"] }",
+            )),
+            "rustls" => steps.push(step(format!(
+                "{who}: upgrade rustls to 0.23.27 or newer with aws-lc-rs, which prefers X25519MLKEM768 by default, and rebuild."
+            ))),
+            "openssl" => {
+                steps.push(os.openssl_upgrade());
+                steps.push(step(format!(
+                    "{who}: links the system OpenSSL: restart it after the upgrade so it loads the new library."
+                )));
+            }
+            "static-openssl" => steps.push(step(format!(
+                "{who}: carries its own copy of OpenSSL, so an OS upgrade won't change it. Upgrade to a release built with OpenSSL 3.5+."
+            ))),
+            _ => steps.push(code(
+                format!("{who}: pq-doctor can't tell from the binary. Probe the port for a definite answer:"),
+                "pq-doctor probe localhost:<port>",
+            )),
+        }
+    }
+    if steps.is_empty() {
+        steps.push(step(
+            "Each service that isn't PQ has its own row in this plan, with its fix.",
+        ));
+    }
+    Remedy {
+        summary: if f.items.is_empty() {
+            "This service's TLS stack has no ML-KEM by default.".into()
+        } else {
+            "Some services listening on this machine use a TLS stack without ML-KEM by default."
+                .into()
+        },
+        steps,
+        verify: Some("sudo pq-doctor scan -v   # the Listening services row".into()),
     }
 }
 
@@ -1781,5 +1883,46 @@ mod tests {
         assert!(out.contains("Same as step 1a above."));
         let none = render(&fs[..1], &Style::plain(100));
         assert!(none.starts_with("post-quantum every layer"));
+    }
+    #[test]
+    fn services_remedies_by_stack() {
+        let os = Os::Ubuntu(24, 4);
+        let row = f(
+            "traefik :443 (Go)",
+            Status::NotPq,
+            "Go: built with go1.22, no ML-KEM before Go 1.24 · /usr/local/bin/traefik · pid 10",
+        )
+        .with_check("services");
+        let r = remedy(&row, &os).unwrap();
+        assert!(r.steps[0].text.contains("Go 1.24"));
+        let summary = f("Listening services", Status::NotPq, "3 listening processes")
+            .with_check("services")
+            .with_items(vec![
+                crate::report::Item {
+                    name: "haproxy :443".into(),
+                    status: Some(Status::NotPq),
+                    detail:
+                        "OpenSSL 3.0.13 (loads /usr/lib/x86_64-linux-gnu/libssl.so.3): no ML-KEM · loopback only"
+                            .into(),
+                },
+                crate::report::Item {
+                    name: "app :8443".into(),
+                    status: Some(Status::NotPq),
+                    detail: "rustls 0.21.12 with ring (inferred): ring has no ML-KEM · pid 4 · loopback only".into(),
+                },
+                crate::report::Item {
+                    name: "caddy :443".into(),
+                    status: Some(Status::Pq),
+                    detail: "Go: built with go1.25".into(),
+                },
+            ]);
+        let r = remedy(&summary, &os).unwrap();
+        let text: Vec<&str> = r.steps.iter().map(|s| s.text.as_str()).collect();
+        assert!(text.iter().any(|t| t.contains("26.04")), "{text:?}");
+        assert!(text
+            .iter()
+            .any(|t| t.starts_with("haproxy :443: links the system OpenSSL")));
+        assert!(text.iter().any(|t| t.contains("aws-lc-rs")));
+        assert!(!text.iter().any(|t| t.contains("caddy")));
     }
 }

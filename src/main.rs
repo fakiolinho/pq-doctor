@@ -12,6 +12,7 @@ mod outside;
 mod pcap;
 mod progress;
 mod report;
+mod services;
 mod ssh;
 mod target;
 mod telephony;
