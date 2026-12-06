@@ -1,11 +1,11 @@
 # JSON output
 
-Every command except `logs` prints the same shape with `--json`:
+Every command except `logs` prints the same shape with `--json` (`logs --json` has [its own shape](#logs-json)):
 
 ```json
 {
   "tool": "pq-doctor",
-  "version": "0.6.0",
+  "version": "0.10.0",
   "generated_at_unix": 1796489003,
   "scope": "probe",
   "findings": [
@@ -32,13 +32,13 @@ Every command except `logs` prints the same shape with `--json`:
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
-| `scope` | string | `host`, `probe`, `docker`, `k8s`, `logs` or `heal` |
+| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `k8s`, `pcap`, `app` or `heal`. `logs` appears only in `--cbom` output. |
 | `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
-| `findings[].status` | string | `pq`, `partial`, `not_pq`, `unknown` or `info` (a note, not a verdict) |
+| `findings[].status` | string | `pq`, `partial`, `not_pq`, `unknown` or `info` (a note, not a verdict; never fails `--strict`) |
 | `findings[].detail` | string | What was seen |
-| `findings[].check` | string | Which check made the row: `system-openssl`, `https-local`, `nginx`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `redis`, `smtp`, `tls`, `ssh`, `ingress`, `maybe-tls:<service>`, `docker`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `crypto-policy`, `homebrew-openssl`, `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`, `inside-outside`, `schannel`, `rdp`. The [findings glossary](findings.md) explains each one. |
+| `findings[].check` | string | Which check made the row. Host audit (`scan`): `system-openssl`, `homebrew-openssl`, `crypto-policy`, `https-local`, `nginx`, `apache`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-httpie`, `outbound-wget`, `outbound-brew`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `nats`, `redis`, `smtp`, `services`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `inside-outside`, and `maybe-tls:<service>` for Oracle TCPS, Kafka, RabbitMQ, etcd and Vault. Developer machines: `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `versions-java`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`. Windows: `schannel`, `rdp`. `probe` and `k8s`: `tls`, `ssh`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `yugabytedb`, `nats`, `redis`, `smtp`, `rdp`, `ingress`, and `maybe-tls:<service>` for services that may run without TLS (`maybe-tls:oracle`, `maybe-tls:kafka`, `maybe-tls:mongodb`, ...). `docker`: `docker`, plus the host-audit checks of each container. `pcap`: `pcap`. `app`: `app`. The [findings glossary](findings.md) explains each one. |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
-| `findings[].items` | array, optional | What a summary row is made of (each installed version, each container): `name`, `status` (optional), `detail`. `-v` shows them in the table. |
+| `findings[].items` | array, optional | What a summary row is made of (each installed version, each container, each listening process, each captured connection): `name`, `status` (optional), `detail`. `-v` shows them in the table. |
 | `findings[].evidence` | object, optional | What the handshake showed: `protocol` (`tls`/`ssh`), `endpoint`, `version`, `key_exchange`, `pq_key_exchange`, `signature`, `cert`, `ssh_kex`, `ssh_host_keys` |
 | `evidence.cert` | object, optional | `subject`, `issuer`, `key_algorithm`, `key_size`, `curve`, `signature_algorithm`, `not_before_unix`, `not_after_unix`, `sha256`, `pq` |
 | `fix.summary` | string | Why it matters |

@@ -6,7 +6,7 @@ Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh` (Li
 
 ## Commands
 
-- `sudo pq-doctor scan`: audit this host (system OpenSSL, HTTPS :443, nginx config, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP, Asterisk/FreeSWITCH/Kamailio configs, RHEL crypto policy; on workstations every installed runtime version, Go CLIs, browsers, macOS TLS, VPN apps, SSH keys)
+- `sudo pq-doctor scan` (also what plain `pq-doctor` runs): audit this host (system OpenSSL, HTTPS :443, nginx and Apache config, SSH server and client, outbound curl/HTTPie/wget/PHP/Ruby/Node/Python, Homebrew and git downloads, Java, cloudflared, Tailscale, PostgreSQL, MySQL, SQL Server, Oracle TCPS, CockroachDB, Redis, Kafka, RabbitMQ, NATS, etcd, Vault, SMTP, every listening service by the TLS stack in its binary, Asterisk/FreeSWITCH/Kamailio configs, RHEL crypto policy; on workstations every installed runtime version, Go CLIs, browsers, macOS TLS, VPN apps, SSH keys; on Windows Schannel, PowerShell outbound, IIS and RDP)
 - `pq-doctor heal`: fix plan for this host; `pq-doctor heal --from report.json` for a saved report
 - `pq-doctor probe <targets>` or `--file list.txt`: probe endpoints (`host[:port]`, `https://`, `ssh://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide))
 - `pq-doctor docker [containers]`: audit running containers from the host
@@ -15,9 +15,10 @@ Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh` (Li
 - `pq-doctor pcap <files>`: per-connection verdicts (TLS ClientHello/ServerHello, SSH KEXINIT) from .pcap/.pcapng captures, for devices that can't run pq-doctor (phones, TVs, IoT, payment terminals); says whether client or server was not ready
 - `pq-doctor app <packages>`: static read of a mobile app package (.apk, .aab, .ipa, .app): TLS stacks shipped (Flutter/Dart, Cronet, OkHttp → Android platform TLS, Conscrypt, bundled OpenSSL, Go, Apple system TLS vs minimum OS, Secure Transport, ATS and cleartext exceptions) and whether each can offer X25519MLKEM768
 - `pq-doctor completions <bash|zsh|fish|powershell|elvish>`, `pq-doctor man`: print a shell completion script or the man page (roff); packages, Homebrew and install.sh install both
-- Global flags: `--json`, `--cbom` (CycloneDX 1.6 CBOM with certificate inventory), `--fix`, `--strict` (exit 2 if any row is not PQ), `--brief`, `--offline`, `--color auto|always|never`, `--timeout`
+- Global flags: `--json`, `--cbom` (CycloneDX 1.6 CBOM with certificate inventory), `--fix`, `--strict` (exit 2 if any row is not PQ), `--brief`, `-v`/`--verbose` (one line per installed version, container, listening service or connection), `--style plain|boxed`, `--color auto|always|never`, `--timeout <s>`, `--offline`, `-V`/`--version`
+- Host audit flags (`scan`, `heal`): `--domain <name>` (also check the public name from outside and compare; repeatable), `--ssh-port <port>`, `--https-port <port>`, `--config-root <dir>`
 
-Statuses: `pq`, `partial`, `not_pq`, `unknown`. JSON rows have `layer`, `status`, `detail`, `check`, `fix` (`summary`, `steps[{text, code}]`, `verify`) and `evidence` (protocol, version, groups, signature, certificate).
+Statuses: `pq`, `partial`, `not_pq`, `unknown`, `info` (a note, not a verdict; never fails `--strict`). JSON `scope` is `host` (scan), `probe`, `docker`, `k8s`, `pcap`, `app` or `heal`; `logs --json` prints `{lines, with_group, pq, groups}` instead. JSON rows have `layer`, `status`, `detail`, `check`, `fix` (`summary`, `steps[{text, code}]`, `verify`) and `evidence` (protocol, version, groups, signature, certificate).
 
 ## Docs
 
@@ -30,6 +31,8 @@ Statuses: `pq`, `partial`, `not_pq`, `unknown`. JSON rows have `layer`, `status`
 - [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/)
 - [Check any device from a packet capture](https://fakiolinho.github.io/pq-doctor/guides/pcap/)
 - [Check a mobile app](https://fakiolinho.github.io/pq-doctor/guides/apps/)
+- [Audit this machine](https://fakiolinho.github.io/pq-doctor/guides/host-audit/)
+- Platforms: [Linux servers](https://fakiolinho.github.io/pq-doctor/platforms/linux/), [macOS and developer laptops](https://fakiolinho.github.io/pq-doctor/platforms/macos/), [Windows](https://fakiolinho.github.io/pq-doctor/platforms/windows/), [Containers and Kubernetes](https://fakiolinho.github.io/pq-doctor/platforms/containers/), [Mobile apps and devices](https://fakiolinho.github.io/pq-doctor/platforms/mobile/)
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/)
 - [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): what decides PQ for each language, protocol, database, broker, telephony and container platform
 - [CLI reference](https://fakiolinho.github.io/pq-doctor/reference/cli/)

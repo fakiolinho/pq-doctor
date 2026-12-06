@@ -1,10 +1,27 @@
-# Audit a server
+# Audit this machine
 
 ```bash
 sudo pq-doctor scan
 ```
 
-The host audit checks every layer it can find on the machine it runs on. Rows only appear for things that exist: no PostgreSQL row on a box without PostgreSQL.
+`scan` checks every layer it can find on the machine it runs on: its TLS libraries, the servers listening on it, SSH, the runtimes that make outbound calls, local databases and brokers, and (on a workstation) every installed runtime version and developer tool. Rows only appear for things that exist: no PostgreSQL row on a box without PostgreSQL. Plain `pq-doctor` with no command runs the same audit.
+
+It works the same way on Linux, macOS and Windows; what it finds differs. The platform pages cover what's specific to each:
+
+| You're on | Read |
+|---|---|
+| A Linux server or VM | [Linux servers](../platforms/linux.md): distros, crypto policies, root, fleets |
+| A Mac, or any developer laptop | [macOS and developer laptops](../platforms/macos.md): every installed runtime version, Go CLIs, browsers, VPNs, SSH keys |
+| Windows or Windows Server | [Windows](../platforms/windows.md): Schannel, IIS, RDP, PowerShell |
+| Containers or a cluster | [Containers and Kubernetes](../platforms/containers/index.md) |
+| A phone, a TV, an app | [Mobile apps and devices](../platforms/mobile/index.md): pq-doctor can't run there, so it reads the app package or a capture |
+
+## How it works
+
+1. **Find what's there.** pq-doctor looks for installed software (`openssl`, `nginx`, `ssh`, `php`, ...) and open local ports (443, 22, 5432, ...). Nothing it doesn't find gets a row.
+2. **Test it for real where it can.** Local servers get real TLS or SSH handshakes on `127.0.0.1`. Each runtime makes one real HTTPS request and reads back the group it negotiated (see [Outbound requests](#outbound-requests)). Configs are read for lines that pin classical groups.
+3. **Fall back to versions where it can't**, and say so: those rows are marked *inferred*.
+4. **Print one row per layer**, a summary line, and the next step. `--fix` (or `pq-doctor heal`) turns every red row into a [fix plan](heal.md) for this OS.
 
 ## The rows
 
@@ -33,32 +50,11 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |
 | **Listening services** | Any process listens on a TCP port | The TLS stack in each listening process's binary: the Go release it was built with, its JDK, the OpenSSL it loads or embeds, rustls and its provider. One `-v` line per process; a service that's clearly not PQ and listens beyond loopback also gets its own row, like `traefik :443 (Go)`. See [Listening services](../reference/findings.md#services). |
 
-### On Windows
+Platform-specific rows are on their own pages: the **System crypto policy** on the RHEL family ([Linux servers](../platforms/linux.md)), **Windows Schannel**, **PowerShell outbound**, **IIS** and **RDP** ([Windows](../platforms/windows.md)), and the workstation rows: installed runtime versions, Go CLIs, browsers, macOS system TLS, VPN apps, SSH keys and Docker containers ([macOS and developer laptops](../platforms/macos.md)).
 
-| Row | What it checks |
-|---|---|
-| **Windows Schannel** | Windows' own TLS (used by IIS, RDP, .NET, PowerShell and `curl.exe`). Reads the active group list (`Get-TlsEccCurve`) and the build. Schannel supports `X25519_MLKEM768` from Windows 11 24H2/25H2 build 26100.8514 (KB5089573) and Windows Server 2025 (KB5099536), but **leaves it disabled by default**. |
-| **PowerShell outbound (Schannel)** | A real request through `Invoke-WebRequest`, reading back the group negotiated |
-| **IIS** | When IIS is installed: it inherits the Schannel verdict; the live HTTPS row checks what it actually negotiates |
-| **RDP (:3389)** | When Remote Desktop listens: RDP's own negotiation, then a TLS handshake. Probe any server with `pq-doctor probe rdp://host`. |
+## Summary rows and `-v`
 
-The fix plan uses `Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`. **Watch out for Group Policy:** if the "ECC Curve Order" policy is set (common on managed machines and cloud images, including GitHub's Windows runners), it silently overrides `Enable-TlsEccCurve`. pq-doctor detects the policy and tells you to change it instead. Setting the policy list with `x25519_mlkem768` first takes effect for new connections without a reboot; CI checks exactly this on a Windows Server 2025 runner.
-
-### On a developer machine
-
-These rows appear when the software is there, on macOS and Linux alike:
-
-| Row | What it checks |
-|---|---|
-| **Node.js / Python / Ruby / PHP / Java versions installed** | *Every* installed version, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs. Shows how many are PQ and lists the classical ones. Add `-v` for one line per version. |
-| **`<tool>` (Go CLI)** | `gh`, `kubectl`, `docker`, `helm`, `terraform`, `hugo`, `minikube` and ~30 more. Reads the Go version embedded in the binary: Go 1.24+ means PQ by default. `gh` is also tested against the hosts it's logged in to, since the server has to accept PQ too. `GODEBUG=tlsmlkem=0` turns them all red. |
-| **Browsers** | Chrome, Firefox, Brave, Edge, ...: their version against the first release with PQ by default. Safari: the macOS version, since it uses the system TLS |
-| **macOS system TLS** | macOS 26+: URLSession and Network.framework offer X25519MLKEM768 |
-| **VPN apps** | WARP, WireGuard, OpenVPN Connect, AnyConnect, FortiClient, Nord, Proton, Mullvad |
-| **SSH keys (~/.ssh)** | Key types and sizes (authentication: classical everywhere for now); `-v` lists each key with type, size and comment |
-| **Docker containers** | A pointer to `pq-doctor docker` when containers are running. Add `-v` for one line per container. |
-
-Add `-v` to see what's behind a summary row. Each version gets its own verdict, TLS library, version manager and path, newest first, and the one first on your `PATH` is marked:
+Some rows stand for many things: every installed Node.js version, every running container, every listening process. Add `-v` to see what's behind them. Each version gets its own verdict, TLS library, version manager and path, newest first, and the one first on your `PATH` is marked:
 
 ```
 $ pq-doctor scan -v
@@ -81,19 +77,24 @@ The same items are always in `--json`, under `items`.
 | Flag | Default | Effect |
 |---|---|---|
 | `--offline` | off | No outbound requests. Outbound rows are inferred from library versions instead. |
+| `--domain <name>` | | Also check this host's public name from the outside and compare ([Inside and outside](#inside-and-outside)). Repeatable. |
 | `--ssh-port <port>` | 22 | Probe sshd on another port |
 | `--https-port <port>` | 443 | Probe HTTPS on another port |
+| `--config-root <dir>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory (e.g. a mounted image or a config backup) |
+| `--timeout <s>` | 5 | Per-connection timeout |
 | `--fix` | off | Print the [fix plan](heal.md) after the table |
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
 | `--strict` | off | Exit 2 if any row is not PQ |
 | `--brief` | off | Hide the detail column |
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed version, per running container and per listening service |
 
+The [CLI reference](../reference/cli.md) lists the options every command takes (`--cbom`, `--style`, `--color`).
+
 ## Why root?
 
-Two rows need it: **nginx config** reads the full configuration with `nginx -T`, which usually needs root to read included files and keys, and **Apache config** may hit included files only root can read. Without root those rows say the config isn't readable, and everything else works the same.
+Root lets pq-doctor read what only root can: the full nginx configuration (`nginx -T` reads included files and keys), Apache files only root can read, and other users' listening processes. Without it those rows say what they couldn't see, and everything else works the same.
 
-**Listening services** needs root on Linux to see other users' processes (`/proc/<pid>/fd` and the binary behind `/proc/<pid>/exe`): without it the row says how many listening ports it couldn't attribute. On macOS, `lsof` only lists your own processes unless you use `sudo`.
+On a laptop you rarely need it: [macOS and developer laptops](../platforms/macos.md#do-i-need-sudo). On a server, use `sudo`: [Linux servers](../platforms/linux.md#why-root).
 
 ## Outbound requests
 
@@ -127,20 +128,8 @@ They can differ, and the difference is a finding:
 - **A firewall or proxy in between:** a TLS-inspecting proxy re-terminates connections, often with classical groups.
 - **Several servers behind one name:** probing from outside can land on a different backend each time.
 
-## Run it inside your images
+## Next
 
-Your containers carry their own OpenSSL, PHP or Node. The release binary is static, so you can drop it into any image:
-
-```bash
-docker run --rm -v "$PWD/pq-doctor:/pq-doctor:ro" your-app:latest /pq-doctor --brief --fix
-```
-
-## Checking many servers
-
-The binary is a single static file, so any fleet tool can run it. With `--json` you can collect the results:
-
-```bash
-for h in web1 web2 db1; do ssh "$h" 'sudo pq-doctor scan --json' > "pq-$h.json"; done
-```
-
-Then `pq-doctor heal --from pq-web1.json` prints the plan for any of them.
+- Audit containers from the host, or run the audit inside an image in CI: [Docker](docker.md)
+- Run it on many servers and collect the JSON: [Linux servers](../platforms/linux.md#checking-many-servers)
+- Keep it from slipping back: [CI and monitoring](ci.md)

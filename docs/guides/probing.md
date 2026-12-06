@@ -40,10 +40,11 @@ Long lists go in a file, one target per line with `#` comments: `pq-doctor probe
 
 | Flag | Effect |
 |---|---|
+| `-f, --file <file>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <name>` | Send this server name instead of the target host. Useful for probing an IP, or one backend behind a load balancer. |
 | `--timeout <s>` | Per-connection timeout (default 5) |
 | `--fix` | Fix plan after the table |
-| `--json`, `--strict`, `--brief` | As everywhere |
+| `--json`, `--cbom`, `--strict`, `--brief` | As everywhere |
 
 ## Recipes
 

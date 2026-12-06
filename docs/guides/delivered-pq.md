@@ -17,6 +17,8 @@ pq-doctor · logs · 4 layers checked
   1 post-quantum · 1 partial · 2 not PQ
 ```
 
+The first row is the share of connections that used a post-quantum group. Each row under it is one group your clients negotiated, with its count: these rows are key-exchange groups, not layers of your stack.
+
 ## Turn it on in nginx
 
 nginx records the negotiated group in the `$ssl_curve` variable. Add it to a log format:

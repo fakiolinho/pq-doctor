@@ -7,7 +7,7 @@ No. It runs version commands, reads config and performs handshakes. `heal` print
 Yes. Probes are ordinary TLS/SSH handshakes that are closed straight away, with no login and no application data. The heaviest thing it does is `nginx -T`.
 
 **Why does it contact Cloudflare?**
-For the outbound rows. Each runtime fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the key exchange that runtime negotiated. That's the only way to prove what your PHP or Node actually does. `--offline` turns it off.
+For the outbound rows. Each runtime fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the key exchange that runtime negotiated. That's the only way to prove what your PHP or Node actually does. If `gh` is installed, pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. `--offline` turns both off.
 
 **Everything's post-quantum. Am I quantum-safe?**
 Your *key exchange* is: recorded traffic can't be decrypted later. Authentication (certificates, SSH host keys) is still classical almost everywhere, and that migration hasn't started on the public web yet. See [What post-quantum means](concepts/what-is-pq.md).
@@ -25,7 +25,13 @@ Its WireGuard tunnels don't use a PQ key exchange yet, and there's no switch for
 It reports the handshake signature scheme on every TLS row, but doesn't grade it, and probes don't validate certificates. That's deliberate: they must work against `127.0.0.1` and internal CAs.
 
 **Windows?**
-Yes: `irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex`, or the x64/ARM64 `.zip` from a release. `probe`, `--file` lists, `docker` (with Docker Desktop), `logs`, `--cbom` and `heal --from` all work. The host audit on Windows checks what it finds: Windows' own `curl.exe` (which uses Schannel, so its row shows what Windows TLS negotiates), Git's OpenSSL, Node, Python, PHP, Java, browsers and Go CLIs on PATH. It also checks Windows itself: Schannel's ML-KEM setting (supported on current Windows 11 and Server 2025, but off by default), PowerShell/.NET outbound, IIS and RDP. Inside WSL, use the Linux install.
+Yes: `irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex`, `winget install fakiolinho.pq-doctor`, Scoop, or the x64/ARM64 `.zip` from a release. `probe`, `--file` lists, `docker` (with Docker Desktop), `logs`, `pcap`, `app`, `--cbom` and `heal --from` all work. The host audit on Windows checks what it finds: Windows' own `curl.exe` (which uses Schannel, so its row shows what Windows TLS negotiates), Git's OpenSSL, Node, Python, PHP, Java, browsers and Go CLIs on PATH. It also checks Windows itself: Schannel's ML-KEM setting (supported on current Windows 11 and Server 2025, but off by default), PowerShell/.NET outbound, IIS and RDP. Inside WSL, use the Linux install. See [Windows](platforms/windows.md).
+
+**Can I check a phone, a TV or a mobile app?**
+Yes, from your own machine: `pq-doctor app` reads an app package (APK, AAB, IPA, `.app`), and `pq-doctor pcap` reads a packet capture of the device's traffic. See [Mobile apps and devices](platforms/mobile/index.md).
+
+**Which version do these docs describe?**
+The latest release. The site is published when a release is, so it doesn't describe features that are only on `main`. `pq-doctor --version` tells you what you have, and `pq-doctor <command> --help` is always right for your version.
 
 **Can I check my Docker containers?**
 Yes: `pq-doctor docker` audits every running container from the host, each with its own OpenSSL and runtimes. See [Docker](guides/docker.md).

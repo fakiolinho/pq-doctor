@@ -137,7 +137,8 @@ Then follow the [quickstart](getting-started/quickstart.md): about five minutes 
 
 ## Where next
 
-- **[Audit a server](guides/host-audit.md):** every row explained
+- **[Audit this machine](guides/host-audit.md):** every row explained
+- **[Platforms](platforms/index.md):** Linux servers, Macs and laptops, Windows, containers and Kubernetes, mobile apps and devices
 - **[Fix what's red](guides/heal.md):** how `heal` builds its plan
 - **[Coverage guide](concepts/coverage.md):** PHP, Ruby, Java, Rust, databases, ELK, Kafka, SIP, WhatsApp, Kubernetes, Docker... what decides each one
 - **[How pq-doctor decides](concepts/how-it-works.md):** the exact test behind every verdict

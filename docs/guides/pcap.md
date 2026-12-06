@@ -24,7 +24,7 @@ pq-doctor · pcap · 3 layers checked
   pq-doctor read only the handshakes; it wrote and sent nothing.
 ```
 
-Nothing is installed on the device, and pq-doctor doesn't need to be on the network: copy the capture to any machine with pq-doctor and read it there.
+Each row is one server the device talked to (see [What the rows mean](#what-the-rows-mean)), not a layer of your stack. Nothing is installed on the device, and pq-doctor doesn't need to be on the network: copy the capture to any machine with pq-doctor and read it there.
 
 ## Take a capture
 
