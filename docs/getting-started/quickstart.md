@@ -10,7 +10,7 @@ Run it on the server you want to check, as root so it can read the nginx config:
 sudo pq-doctor scan
 ```
 
-You get one row per layer it found. On a terminal the status words are colored:
+You get a verdict, then one row per layer it found, grouped by area with the red rows first. On a terminal the status words are colored:
 
 <!-- screenshot:scan -->
 ![pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 post-quantum, 8 not PQ, 1 info](../assets/scan.svg)

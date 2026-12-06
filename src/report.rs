@@ -53,6 +53,11 @@ pub struct Finding {
     /// container. Shown with `--verbose`; always in `--json`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
+    /// Which part of the host audit the row belongs to (`machine`,
+    /// `outbound`, `services`, `developer-tools`, `outside`, `other`). Set
+    /// for `scan` reports; empty (and left out of JSON) elsewhere.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub section: String,
 }
 
 /// One part of a summary row (an installed version, a container).
@@ -108,7 +113,13 @@ impl Finding {
             fix: None,
             evidence: None,
             items: Vec::new(),
+            section: String::new(),
         }
+    }
+
+    /// The verdict comes from a version number, not from a handshake.
+    pub fn inferred(&self) -> bool {
+        is_inferred(&self.detail)
     }
 
     pub fn with_evidence(mut self, e: Evidence) -> Self {
@@ -124,6 +135,158 @@ impl Finding {
     pub fn with_items(mut self, items: Vec<Item>) -> Self {
         self.items = items;
         self
+    }
+}
+
+/// Detail text that marks its verdict as inferred from a version.
+pub fn is_inferred(detail: &str) -> bool {
+    detail.contains("(inferred)")
+}
+
+/// The parts of the host audit, in the order the table shows them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Section {
+    /// TLS libraries, crypto policy and the servers this box runs.
+    Machine,
+    /// Connections this machine makes: curl, runtimes, brew, git, Java.
+    Outbound,
+    /// Databases, brokers, mail and every other listening service.
+    Services,
+    /// Installed versions, Go CLIs, browsers, OS TLS, VPNs, tunnels, keys.
+    DeveloperTools,
+    /// `--domain`: the box as clients on the internet see it.
+    Outside,
+    /// Anything not mapped above.
+    Other,
+}
+
+impl Section {
+    pub const ALL: [Section; 6] = [
+        Section::Machine,
+        Section::Outbound,
+        Section::Services,
+        Section::DeveloperTools,
+        Section::Outside,
+        Section::Other,
+    ];
+
+    /// The heading in the table.
+    pub fn title(self) -> &'static str {
+        match self {
+            Section::Machine => "This machine",
+            Section::Outbound => "Outbound",
+            Section::Services => "Databases and services",
+            Section::DeveloperTools => "Developer tools",
+            Section::Outside => "Outside",
+            Section::Other => "Other",
+        }
+    }
+
+    /// The `section` value in JSON.
+    pub fn id(self) -> &'static str {
+        match self {
+            Section::Machine => "machine",
+            Section::Outbound => "outbound",
+            Section::Services => "services",
+            Section::DeveloperTools => "developer-tools",
+            Section::Outside => "outside",
+            Section::Other => "other",
+        }
+    }
+
+    /// How much a classical row here matters, for the verdict's "fix
+    /// first" list: what serves others before what this machine fetches.
+    fn weight(self) -> u8 {
+        match self {
+            Section::Machine => 0,
+            Section::Services => 1,
+            Section::Outside => 2,
+            Section::Outbound => 3,
+            Section::DeveloperTools => 4,
+            Section::Other => 5,
+        }
+    }
+}
+
+/// The section a host-audit row belongs to, from its check id (and, for
+/// `--domain` rows, its label).
+pub fn section_for(f: &Finding) -> Section {
+    let c = f.check.as_str();
+    if f.layer.starts_with("outside ") || c == "inside-outside" {
+        return Section::Outside;
+    }
+    if c.starts_with("outbound-") || c == "ssh-client" || c == "java" {
+        return Section::Outbound;
+    }
+    if c.starts_with("versions-") {
+        return Section::DeveloperTools;
+    }
+    if c.starts_with("maybe-tls") {
+        return Section::Services;
+    }
+    match c {
+        // Schannel covers the box's TLS; PowerShell's row is its outbound.
+        "schannel" if f.layer.contains("outbound") => Section::Outbound,
+        "system-openssl" | "homebrew-openssl" | "crypto-policy" | "https-local" | "nginx"
+        | "apache" | "ssh-server" | "rdp" | "schannel" | "asterisk-sip" | "asterisk-media"
+        | "freeswitch-sip" | "freeswitch-media" | "kamailio-sip" => Section::Machine,
+        "postgres" | "mysql" | "mssql" | "oracle" | "cockroachdb" | "yugabytedb" | "nats"
+        | "redis" | "smtp" | "services" => Section::Services,
+        "go-cli" | "browser" | "macos-tls" | "vpn" | "ssh-keys" | "docker-hint" | "cloudflared"
+        | "tailscale" => Section::DeveloperTools,
+        _ => Section::Other,
+    }
+}
+
+/// Sort weight inside a section: classical first, then partial and
+/// unknown, then post-quantum, then notes.
+pub fn status_rank(s: Status) -> u8 {
+    match s {
+        Status::NotPq => 0,
+        Status::Partial | Status::Unknown => 1,
+        Status::Pq => 2,
+        Status::Info => 3,
+    }
+}
+
+/// The rows by section (in [`Section::ALL`] order, empty ones left out),
+/// each section sorted by [`status_rank`], scan order kept for ties.
+pub fn grouped(findings: &[Finding]) -> Vec<(Section, Vec<&Finding>)> {
+    Section::ALL
+        .iter()
+        .filter_map(|s| {
+            let mut rows: Vec<&Finding> =
+                findings.iter().filter(|f| section_for(f) == *s).collect();
+            rows.sort_by_key(|f| status_rank(f.status));
+            (!rows.is_empty()).then_some((*s, rows))
+        })
+        .collect()
+}
+
+/// Rows that need action (not PQ, then partial), most important first:
+/// servers before clients, scan order otherwise.
+pub fn needs_action(findings: &[Finding], by_section: bool) -> Vec<&Finding> {
+    let mut v: Vec<&Finding> = findings
+        .iter()
+        .filter(|f| matches!(f.status, Status::NotPq | Status::Partial))
+        .collect();
+    v.sort_by_key(|f| {
+        (
+            status_rank(f.status),
+            if by_section {
+                section_for(f).weight()
+            } else {
+                0
+            },
+        )
+    });
+    v
+}
+
+/// Fill in `section` for a `scan` report.
+pub fn assign_sections(findings: &mut [Finding]) {
+    for f in findings {
+        f.section = section_for(f).id().to_string();
     }
 }
 
@@ -266,6 +429,156 @@ pub struct Report {
     pub generated_at_unix: u64,
     pub scope: String,
     pub findings: Vec<Finding>,
+}
+
+#[cfg(test)]
+mod section_tests {
+    use super::*;
+
+    fn row(layer: &str, status: Status) -> Finding {
+        Finding::new(layer, status, "")
+    }
+
+    #[test]
+    fn rows_land_in_their_sections() {
+        let cases = [
+            (row("System OpenSSL", Status::Pq), Section::Machine),
+            (row("nginx config", Status::Pq), Section::Machine),
+            (row("SSH server (:22)", Status::Pq), Section::Machine),
+            (
+                row("Windows Schannel", Status::Pq).with_check("schannel"),
+                Section::Machine,
+            ),
+            (
+                row("PowerShell outbound (Schannel)", Status::Pq).with_check("schannel"),
+                Section::Outbound,
+            ),
+            (row("curl outbound", Status::Pq), Section::Outbound),
+            (row("SSH client (outbound)", Status::Pq), Section::Outbound),
+            (row("Java", Status::Pq), Section::Outbound),
+            (
+                row("git over HTTPS", Status::Pq).with_check("outbound-curl"),
+                Section::Outbound,
+            ),
+            (row("PostgreSQL (:5432)", Status::Pq), Section::Services),
+            (
+                row("Vault (:8200)", Status::Pq).with_check("maybe-tls:vault"),
+                Section::Services,
+            ),
+            (
+                row("Listening services", Status::Pq).with_check("services"),
+                Section::Services,
+            ),
+            (
+                row("Node.js versions installed", Status::Pq).with_check("versions-node"),
+                Section::DeveloperTools,
+            ),
+            (
+                row("gh (Go CLI)", Status::Pq).with_check("go-cli"),
+                Section::DeveloperTools,
+            ),
+            (row("Tailscale", Status::Pq), Section::DeveloperTools),
+            (
+                row("outside https://example.com", Status::Pq),
+                Section::Outside,
+            ),
+            (
+                row("example.com: inside vs outside", Status::Pq).with_check("inside-outside"),
+                Section::Outside,
+            ),
+            (
+                row("something new", Status::Pq).with_check(String::from("new-check")),
+                Section::Other,
+            ),
+        ];
+        for (f, want) in cases {
+            assert_eq!(section_for(&f), want, "{}", f.layer);
+        }
+    }
+
+    #[test]
+    fn grouped_puts_red_first_and_keeps_scan_order() {
+        let fs = vec![
+            row("curl outbound", Status::Pq),
+            row("System OpenSSL", Status::Pq),
+            row("PHP outbound", Status::Info),
+            row("Node.js outbound", Status::NotPq),
+            row("nginx config", Status::Unknown),
+            row("Python outbound", Status::Partial),
+            row("Ruby outbound", Status::NotPq),
+            row("Apache config", Status::NotPq),
+        ];
+        let g = grouped(&fs);
+        let names = |i: usize| -> Vec<&str> { g[i].1.iter().map(|f| f.layer.as_str()).collect() };
+        assert_eq!(g.len(), 2);
+        assert_eq!(g[0].0, Section::Machine);
+        assert_eq!(
+            names(0),
+            ["Apache config", "nginx config", "System OpenSSL"]
+        );
+        assert_eq!(g[1].0, Section::Outbound);
+        assert_eq!(
+            names(1),
+            [
+                "Node.js outbound",
+                "Ruby outbound",
+                "Python outbound",
+                "curl outbound",
+                "PHP outbound"
+            ]
+        );
+    }
+
+    #[test]
+    fn needs_action_puts_servers_first() {
+        let fs = vec![
+            row("curl outbound", Status::NotPq),
+            row("Tailscale", Status::Partial),
+            row("Redis (:6379)", Status::NotPq),
+            row("System OpenSSL", Status::NotPq),
+            row("Homebrew OpenSSL", Status::Pq),
+        ];
+        let v: Vec<&str> = needs_action(&fs, true)
+            .iter()
+            .map(|f| f.layer.as_str())
+            .collect();
+        assert_eq!(
+            v,
+            [
+                "System OpenSSL",
+                "Redis (:6379)",
+                "curl outbound",
+                "Tailscale"
+            ]
+        );
+        let flat: Vec<&str> = needs_action(&fs, false)
+            .iter()
+            .map(|f| f.layer.as_str())
+            .collect();
+        assert_eq!(
+            flat,
+            [
+                "curl outbound",
+                "Redis (:6379)",
+                "System OpenSSL",
+                "Tailscale"
+            ]
+        );
+    }
+
+    #[test]
+    fn sections_are_in_json() {
+        let mut fs = vec![
+            row("System OpenSSL", Status::Pq),
+            row("probe x", Status::Pq),
+        ];
+        let plain = serde_json::to_string(&fs[0]).unwrap();
+        assert!(!plain.contains("section"), "{plain}");
+        assign_sections(&mut fs);
+        assert_eq!(fs[0].section, "machine");
+        let json = serde_json::to_string(&fs[0]).unwrap();
+        assert!(json.contains("\"section\":\"machine\""), "{json}");
+    }
 }
 
 #[cfg(test)]

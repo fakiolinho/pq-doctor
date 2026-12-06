@@ -32,6 +32,8 @@ pub struct Proc {
     pub ports: BTreeSet<u16>,
     /// Listening on something other than loopback.
     pub exposed: bool,
+    /// The ports it listens on beyond loopback.
+    pub exposed_ports: BTreeSet<u16>,
     /// The executable, as the OS names it.
     pub exe: Option<String>,
     /// Shared libraries it has loaded (Linux: /proc/<pid>/maps; macOS: lsof).
@@ -128,7 +130,7 @@ pub fn environ_godebug(environ: &[u8]) -> Option<String> {
 
 /// Listening processes from /proc. The count is of listening ports whose
 /// process pq-doctor can't see (another user's, without root).
-fn linux_listeners() -> (Vec<Proc>, usize) {
+fn linux_listeners() -> (Vec<Proc>, usize, Reach) {
     let mut socks = Vec::new();
     for f in ["/proc/net/tcp", "/proc/net/tcp6"] {
         if let Ok(t) = std::fs::read_to_string(f) {
@@ -166,6 +168,9 @@ fn linux_listeners() -> (Vec<Proc>, usize) {
             });
             p.ports.insert(s.port);
             p.exposed |= !s.loopback;
+            if !s.loopback {
+                p.exposed_ports.insert(s.port);
+            }
         }
     }
     for p in procs.values_mut() {
@@ -194,7 +199,28 @@ fn linux_listeners() -> (Vec<Proc>, usize) {
         .filter(|s| !found.contains(&s.inode))
         .map(|s| s.port)
         .collect();
-    (procs.into_values().collect(), hidden.len())
+    // The kernel lists every socket, whoever owns it: reach is known even
+    // for processes pq-doctor can't see.
+    let mut reach = Reach::new();
+    for s in &socks {
+        *reach.entry(s.port).or_default() |= !s.loopback;
+    }
+    (procs.into_values().collect(), hidden.len(), reach)
+}
+
+/// Each listening TCP port, and whether anything listens on it beyond
+/// loopback (`false`: local only).
+pub type Reach = BTreeMap<u16, bool>;
+
+/// [`Reach`] from the processes pq-doctor can see.
+pub fn reach_of(procs: &[Proc]) -> Reach {
+    let mut reach = Reach::new();
+    for p in procs {
+        for port in &p.ports {
+            *reach.entry(*port).or_default() |= p.exposed_ports.contains(port);
+        }
+    }
+    reach
 }
 
 // ---------------------------------------------------------------- macOS
@@ -247,6 +273,9 @@ pub fn parse_lsof_listen(out: &str) -> Vec<Proc> {
         });
         p.ports.insert(port);
         p.exposed |= !lsof_loopback(host);
+        if !lsof_loopback(host) {
+            p.exposed_ports.insert(port);
+        }
     }
     procs.into_values().collect()
 }
@@ -319,7 +348,11 @@ pub fn parse_windows_listen(out: &str) -> Vec<Proc> {
         });
         p.ports.insert(port);
         let addr = f[1].trim();
-        p.exposed |= !(addr.starts_with("127.") || addr == "::1");
+        let local = addr.starts_with("127.") || addr == "::1";
+        p.exposed |= !local;
+        if !local {
+            p.exposed_ports.insert(port);
+        }
     }
     procs.into_values().collect()
 }
@@ -1161,24 +1194,37 @@ fn rank(s: Option<Status>) -> u8 {
         Some(Status::Partial) => 1,
         Some(Status::Unknown) => 2,
         Some(Status::Pq) => 3,
-        _ => 4,
+        Some(Status::Info) => 4,
+        None => 5,
     }
 }
 
+/// The prefix on a listener that only accepts connections from this
+/// machine: its traffic never leaves the box, so it gets no verdict.
+pub const LOCAL_ONLY: &str = "local only (loopback)";
+
 /// The summary row, its items, and a row of its own for each service that
-/// is clearly not PQ and listens beyond loopback.
+/// is clearly not PQ and listens beyond loopback. A process bound only to
+/// loopback is `info` ("local only"): what it would negotiate is kept in
+/// its detail, but it doesn't count as PQ or not PQ.
 pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Vec<Finding> {
     let mut rows: Vec<(Option<Status>, Item, &Scanned)> = scanned
         .iter()
         .map(|s| {
-            let (status, why) = s.stack.verdict();
+            let (verdict, why) = s.stack.verdict();
             let p = &s.proc_;
-            let mut detail = why;
+            let local = !p.exposed && verdict.is_some();
+            let status = if local { Some(Status::Info) } else { verdict };
+            let mut detail = if local {
+                format!("{LOCAL_ONLY}, not a verdict: {why}")
+            } else {
+                why
+            };
             if let Some(e) = &p.exe {
                 detail.push_str(&format!(" · {}", tilde(e)));
             }
             detail.push_str(&format!(" · pid {}", p.pid));
-            if !p.exposed {
+            if !p.exposed && !local {
                 detail.push_str(" · loopback only");
             }
             let name = if p.name.is_empty() { "?" } else { &p.name };
@@ -1196,11 +1242,12 @@ pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Ve
     rows.sort_by_key(|(st, i, _)| (rank(*st), i.name.clone()));
 
     let count = |s: Status| rows.iter().filter(|r| r.0 == Some(s)).count();
-    let (pq, not, partial, unknown) = (
+    let (pq, not, partial, unknown, local) = (
         count(Status::Pq),
         count(Status::NotPq),
         count(Status::Partial),
         count(Status::Unknown),
+        count(Status::Info),
     );
     let status = if not + partial > 0 {
         if pq > 0 || partial > 0 {
@@ -1218,10 +1265,40 @@ pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Ve
     let mut detail = if rows.is_empty() {
         "no listening process visible".to_string()
     } else {
+        let covered = rows
+            .iter()
+            .filter(|r| matches!(r.2.stack, Stack::Covered(_)))
+            .count();
+        let interpreted = rows
+            .iter()
+            .filter(|r| matches!(r.2.stack, Stack::Interpreted(_)))
+            .count();
+        let unscanned = rows
+            .iter()
+            .filter(|r| matches!(r.2.stack, Stack::NotScanned(_)))
+            .count();
+        let no_lib =
+            rows.len() - pq - not - partial - unknown - local - covered - interpreted - unscanned;
+        let parts: Vec<String> = [
+            (pq, "PQ"),
+            (not, "not PQ"),
+            (partial, "partial"),
+            (unknown, "unknown"),
+            (local, "local only"),
+            (covered, "covered above"),
+            (interpreted, "interpreted (see the runtime rows)"),
+            (no_lib, "with no TLS library of their own"),
+            (unscanned, "not scanned"),
+        ]
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, what)| format!("{n} {what}"))
+        .collect();
         format!(
-            "{} listening process{}: {pq} PQ, {not} not PQ, {partial} partial, {unknown} unknown",
+            "{} listening process{}: {}",
             rows.len(),
-            if rows.len() == 1 { "" } else { "es" }
+            if rows.len() == 1 { "" } else { "es" },
+            parts.join(", ")
         )
     };
     let classical: Vec<String> = rows
@@ -1232,11 +1309,10 @@ pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Ve
     if !classical.is_empty() {
         detail.push_str(&format!("; classical: {}", classical.join(", ")));
     }
-    let rest = rows.len() - pq - not - partial - unknown;
-    if rest > 0 {
-        detail.push_str(&format!(
-            "; {rest} without a verdict of their own (covered above, interpreted, or no TLS library)"
-        ));
+    if local > 0 {
+        detail.push_str(
+            "; local only = bound to loopback, its traffic never leaves this machine, so no verdict",
+        );
     }
     if skipped > 0 {
         detail.push_str(&format!("; {skipped} more not scanned (limit {MAX_PROCS})"));
@@ -1274,17 +1350,22 @@ pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Ve
     out
 }
 
-/// Every process listening on a TCP port, and its TLS stack.
-pub fn audit(ssh_port: u16) -> Vec<Finding> {
+/// Every process listening on a TCP port, and its TLS stack; and which
+/// ports are reachable beyond loopback.
+pub fn audit(ssh_port: u16) -> (Vec<Finding>, Reach) {
     crate::progress::step("Listing listening services");
-    let (mut procs, hidden) = if cfg!(target_os = "linux") {
+    let (mut procs, hidden, reach) = if cfg!(target_os = "linux") {
         linux_listeners()
-    } else if cfg!(target_os = "macos") {
-        mac_listeners()
-    } else if cfg!(windows) {
-        windows_listeners()
     } else {
-        (Vec::new(), 0)
+        let (procs, hidden) = if cfg!(target_os = "macos") {
+            mac_listeners()
+        } else if cfg!(windows) {
+            windows_listeners()
+        } else {
+            (Vec::new(), 0)
+        };
+        let reach = reach_of(&procs);
+        (procs, hidden, reach)
     };
     // lsof can't count what it can't see: say so instead.
     let hidden_note = if hidden > 0 {
@@ -1300,7 +1381,7 @@ pub fn audit(ssh_port: u16) -> Vec<Finding> {
     let me = std::process::id();
     procs.retain(|p| p.pid != me);
     if procs.is_empty() && hidden_note.is_none() {
-        return Vec::new();
+        return (Vec::new(), reach);
     }
     let skipped = procs.len().saturating_sub(MAX_PROCS);
     procs.truncate(MAX_PROCS);
@@ -1319,7 +1400,7 @@ pub fn audit(ssh_port: u16) -> Vec<Finding> {
             Scanned { proc_: p, stack }
         })
         .collect();
-    findings(&scanned, hidden_note.as_deref(), skipped)
+    (findings(&scanned, hidden_note.as_deref(), skipped), reach)
 }
 
 fn is_root() -> bool {
@@ -1641,6 +1722,114 @@ mod tests {
         assert_eq!(f[1].layer, "traefik :443 (Go)");
         assert_eq!(f[1].check, "services");
         assert_eq!(f[1].status, Status::NotPq);
+    }
+
+    #[test]
+    fn loopback_only_listeners_are_local_only() {
+        let proc_ = |pid, name: &str, port, exposed: bool| Proc {
+            pid,
+            name: name.into(),
+            ports: [port].into(),
+            exposed,
+            exposed_ports: if exposed {
+                [port].into()
+            } else {
+                BTreeSet::new()
+            },
+            exe: Some(format!("/usr/local/bin/{name}")),
+            ..Default::default()
+        };
+        let jvm = || Stack::Jvm {
+            major: Some(21),
+            home: None,
+        };
+        let scanned = vec![
+            Scanned {
+                proc_: proc_(10, "toolbox", 52829, false),
+                stack: jvm(),
+            },
+            Scanned {
+                proc_: proc_(11, "kafka", 9092, true),
+                stack: jvm(),
+            },
+            Scanned {
+                proc_: proc_(12, "postgres", 5432, false),
+                stack: Stack::Covered("PostgreSQL"),
+            },
+        ];
+        let f = findings(&scanned, None, 0);
+        // The loopback one is info with the rule in its detail; the exposed
+        // one keeps its verdict and its own row.
+        assert_eq!(f.len(), 2, "{f:?}");
+        assert_eq!(f[0].status, Status::NotPq);
+        assert_eq!(f[1].layer, "kafka :9092 (JVM)");
+        let toolbox = f[0]
+            .items
+            .iter()
+            .find(|i| i.name.starts_with("toolbox"))
+            .unwrap();
+        assert_eq!(toolbox.status, Some(Status::Info));
+        assert!(
+            toolbox
+                .detail
+                .starts_with("local only (loopback), not a verdict: JVM: JDK 21"),
+            "{}",
+            toolbox.detail
+        );
+        assert!(
+            f[0].detail.starts_with(
+                "3 listening processes: 1 not PQ, 1 local only, 1 covered above; classical: kafka :9092 (JVM); local only = bound to loopback"
+            ),
+            "{}",
+            f[0].detail
+        );
+        // Only local ones: no verdict at all.
+        let f = findings(&scanned[..1], None, 0);
+        assert_eq!(f[0].status, Status::Info);
+    }
+
+    #[test]
+    fn summary_leaves_out_zero_counts() {
+        let p = |pid, name: &str, port| Proc {
+            pid,
+            name: name.into(),
+            ports: [port].into(),
+            exposed: true,
+            exposed_ports: [port].into(),
+            ..Default::default()
+        };
+        let scanned = vec![
+            Scanned {
+                proc_: p(1, "traefik", 443),
+                stack: Stack::Go {
+                    version: (1, 22),
+                    off: None,
+                },
+            },
+            Scanned {
+                proc_: p(2, "nginx", 80),
+                stack: Stack::Covered("nginx config"),
+            },
+        ];
+        let f = findings(&scanned, None, 0);
+        assert_eq!(
+            f[0].detail,
+            "2 listening processes: 1 not PQ, 1 covered above; classical: traefik :443 (Go)"
+        );
+    }
+
+    #[test]
+    fn reach_is_per_port() {
+        let p = Proc {
+            ports: [80, 8080].into(),
+            exposed: true,
+            exposed_ports: [80].into(),
+            ..Default::default()
+        };
+        let r = reach_of(&[p]);
+        assert_eq!(r.get(&80), Some(&true));
+        assert_eq!(r.get(&8080), Some(&false));
+        assert_eq!(r.get(&443), None);
     }
 
     #[test]
