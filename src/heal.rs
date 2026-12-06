@@ -173,6 +173,7 @@ pub fn probe_cmd(f: &Finding) -> String {
         ("tls ", ""),
         ("ssh ", "ssh://"),
         ("postgres ", "postgres://"),
+        ("mysql ", "mysql://"),
         ("smtp ", "smtp://"),
         ("redis ", "redis://"),
         ("mongodb ", "mongodb://"),
@@ -198,6 +199,23 @@ fn lib_is_modern(detail: &str) -> bool {
 }
 
 const PQ_GROUPS: &str = "X25519MLKEM768:X25519:prime256v1:secp384r1";
+
+/// Check Apache's config, then reload it, the way this OS runs it.
+fn apache_reload(os: &Os) -> &'static str {
+    match os {
+        Os::Ubuntu(..) | Os::Debian(_) => {
+            "sudo apache2ctl configtest && sudo systemctl reload apache2"
+        }
+        Os::RhelLike(_) | Os::Fedora(_) => {
+            "sudo apachectl configtest && sudo systemctl reload httpd"
+        }
+        Os::Mac => "apachectl configtest && brew services restart httpd",
+        Os::Other(name) if name.contains("Debian") || name.contains("Ubuntu") => {
+            "sudo apache2ctl configtest && sudo systemctl reload apache2"
+        }
+        _ => "sudo apachectl configtest && sudo apachectl graceful",
+    }
+}
 
 /// The remedy for one finding, or `None` when it needs none.
 pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
@@ -310,6 +328,23 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 verify: Some("pq-doctor   # the versions row".into()),
             }
         }
+
+        "go-cli" if f.detail.contains("GODEBUG=tlsmlkem=0") => Remedy {
+            summary: "GODEBUG=tlsmlkem=0 turns off ML-KEM in every Go program started from this environment.".into(),
+            steps: vec![
+                code("Find where it's set and remove `tlsmlkem=0`:", "echo \"$GODEBUG\"\ngrep -rn tlsmlkem ~/.zshrc ~/.bashrc ~/.profile /etc/environment 2>/dev/null"),
+            ],
+            verify: Some("pq-doctor   # the Go CLI rows".into()),
+        },
+
+        "go-cli" if f.detail.contains("refuses PQ groups") => Remedy {
+            summary: "gh offers ML-KEM, but the server it talks to doesn't accept it yet, so there's nothing to change on this machine.".into(),
+            steps: vec![
+                step("github.com's HTTPS (api.github.com) doesn't negotiate PQ groups yet; GitHub has to enable it. Git over SSH to github.com is already post-quantum (mlkem768x25519-sha256), so prefer SSH remotes for git traffic."),
+                step("For GitHub Enterprise Server, the instance's TLS decides: ask its administrators to upgrade, or check it with `pq-doctor probe <your-ghes-host>`."),
+            ],
+            verify: Some("pq-doctor probe api.github.com".into()),
+        },
 
         "go-cli" => {
             let tool = f.layer.split_whitespace().next().unwrap_or("the tool");
@@ -426,6 +461,45 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: Some("nginx -V 2>&1 | grep -i openssl".into()),
         },
 
+        "apache" => {
+            let reload = apache_reload(os);
+            if d.contains("pins classical") {
+                Remedy {
+                    summary: "An `SSLOpenSSLConfCmd Curves` (or `Groups`) line restricts Apache to classical groups.".into(),
+                    steps: vec![
+                        code("Find the line(s):", "sudo grep -rin 'SSLOpenSSLConfCmd *\\(Curves\\|Groups\\)' /etc/apache2 /etc/httpd 2>/dev/null"),
+                        code(
+                            "Put a PQ hybrid first, keeping classical groups for old clients (or delete the line to use OpenSSL's defaults):",
+                            format!("SSLOpenSSLConfCmd Curves {PQ_GROUPS}"),
+                        ),
+                        code("Test and reload:", reload),
+                    ],
+                    verify: Some("sudo pq-doctor   # Apache config and HTTPS rows".into()),
+                }
+            } else if d.contains("excludes TLSv1.3") {
+                Remedy {
+                    summary: "Apache's protocol settings leave out TLS 1.3, and ML-KEM only exists in TLS 1.3.".into(),
+                    steps: vec![
+                        code("Find the line(s):", "sudo grep -rin 'SSLProtocol\\|MaxProtocol\\|SSLOpenSSLConfCmd *Protocol' /etc/apache2 /etc/httpd 2>/dev/null"),
+                        code("Allow TLS 1.3 (and keep TLS 1.2 for older clients):", "SSLProtocol -all +TLSv1.2 +TLSv1.3"),
+                        step("Remove any `SSLOpenSSLConfCmd MaxProtocol TLSv1.2` or `SSLOpenSSLConfCmd Protocol` line that disables TLSv1.3."),
+                        code("Test and reload:", reload),
+                    ],
+                    verify: Some("sudo pq-doctor   # Apache config and HTTPS rows".into()),
+                }
+            } else {
+                Remedy {
+                    summary: "Apache's mod_ssl is linked against a TLS library without ML-KEM.".into(),
+                    steps: vec![
+                        os.openssl_upgrade(),
+                        step("mod_ssl links the system OpenSSL dynamically (Homebrew's httpd links Homebrew's openssl@3). After the upgrade, Apache's error log shows the OpenSSL it loaded at startup; it should be 3.5+."),
+                        code("Restart Apache so it loads the new library:", reload),
+                    ],
+                    verify: Some("openssl version   # 3.5.0 or newer\nsudo pq-doctor".into()),
+                }
+            }
+        }
+
         "https-local" | "tls" | "ingress" => tls_remedy(f, os, check),
 
         "ssh-server" | "ssh" => {
@@ -475,6 +549,31 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: Some("ssh -V   # OpenSSH_9.9 or newer".into()),
         },
 
+        "outbound-curl" if f.layer == "git over HTTPS" => Remedy {
+            summary: "git's HTTPS goes through the libcurl it was built with; changing PATH for curl doesn't change it.".into(),
+            steps: vec![
+                match os {
+                    Os::Mac => code(
+                        "Apple's git uses macOS's libcurl (LibreSSL). Use Homebrew's git, which links Homebrew's curl, and put it first on PATH:",
+                        "brew install git\nwhich git   # should be $(brew --prefix)/bin/git",
+                    ),
+                    _ => os.openssl_upgrade(),
+                },
+                step("Or use SSH remotes (git@host:org/repo.git): OpenSSH 10 negotiates mlkem768x25519-sha256 by default."),
+            ],
+            verify: Some("pq-doctor   # the git over HTTPS row".into()),
+        },
+        "outbound-curl" if f.layer == "nvm downloads" => Remedy {
+            summary: "nvm downloads Node.js with the first curl on PATH, which here has no ML-KEM.".into(),
+            steps: vec![match os {
+                Os::Mac => code(
+                    "Put Homebrew's curl first on PATH (nvm picks it up in new shells):",
+                    "brew install curl\necho 'export PATH=\"$(brew --prefix curl)/bin:$PATH\"' >> ~/.zshrc",
+                ),
+                _ => os.openssl_upgrade(),
+            }],
+            verify: Some("pq-doctor   # the nvm downloads row".into()),
+        },
         c if c.starts_with("outbound-") => outbound_remedy(f, os, &c["outbound-".len()..]),
 
         "java" => Remedy {
@@ -508,19 +607,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
         "postgres" => postgres_remedy(f, os),
 
-        "mysql" => Remedy {
-            summary: "MySQL/MariaDB TLS isn't probed yet. Here's how to make it PQ.".into(),
-            steps: vec![
-                step("MariaDB: link it against OpenSSL 3.5+ (e.g. the OS packages on Ubuntu 26.04 or Debian 13). It then negotiates ML-KEM automatically for TLS 1.3."),
-                step("MySQL: use 26.7+ built with OpenSSL 3.5+, and require TLS 1.3 (`tls_version=TLSv1.3`)."),
-                code(
-                    "MySQL: once every client supports it, refuse classical sessions:",
-                    "SET PERSIST force_pqc = ON;",
-                ),
-                step("Clients need OpenSSL 3.5+ too: PHP's mysqlnd, the Python and Node drivers and the mysql CLI all inherit their library."),
-            ],
-            verify: Some("openssl s_client -starttls mysql -groups X25519MLKEM768 -connect <host>:3306 </dev/null 2>&1 | grep -i 'negotiated\\|group'".into()),
-        },
+        "mysql" => mysql_remedy(f, os),
 
         "redis" => maybe_tls_remedy(f, os, "redis"),
         c if c.starts_with("maybe-tls:") => maybe_tls_remedy(f, os, &c["maybe-tls:".len()..]),
@@ -691,6 +778,7 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             "node" => "Node.js: `ecdhCurve` in `tls`/`https` options, or `--tls-cipher-list`-style flags in NODE_OPTIONS.",
             "python" => "Python: `SSLContext.set_ecdh_curve()` or a custom `ssl` context in requests/httpx/urllib3.",
             "ruby" => "Ruby: `OpenSSL::SSL::SSLContext#ecdh_curves=` in your HTTP client setup.",
+            "httpie" => "HTTPie: a `--ssl` or custom adapter setting in ~/.config/httpie/config.json, or an `SSLContext` in a plugin.",
             _ => "curl: `--curves` in scripts or ~/.curlrc.",
         };
         return Remedy {
@@ -736,6 +824,23 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             step("Rebuild Ruby (rbenv/ruby-build/asdf) after upgrading OpenSSL, then reinstall gems with native extensions (`bundle pristine`). Puma, Net::HTTP, Faraday and ActionMailer all inherit Ruby's OpenSSL."),
             code("Check which library Ruby uses:", "ruby -ropenssl -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'"),
         ],
+        "brew" => vec![
+            code("Homebrew downloads with its own curl and talks to its API with its portable Ruby; updating Homebrew updates both:", "brew update && brew upgrade curl"),
+            step("If `brew config` shows Curl => /usr/bin/curl, Homebrew is using macOS's curl (LibreSSL): set HOMEBREW_FORCE_BREWED_CURL=1 in your shell profile so it uses Homebrew's own."),
+        ],
+        "wget" => vec![
+            step("wget uses OpenSSL or GnuTLS, whichever it was built with (`wget --version` shows +ssl/openssl or +ssl/gnutls). Upgrade wget together with that library:"),
+            code("macOS (Homebrew) / Debian-Ubuntu / RHEL-Fedora:", "brew upgrade wget\nsudo apt upgrade wget\nsudo dnf upgrade wget"),
+            os.openssl_upgrade(),
+        ],
+        "httpie" => vec![
+            step("HTTPie runs on its own Python, and that Python's `ssl` module decides the groups. Reinstall HTTPie on a Python built against OpenSSL 3.5+:"),
+            code(
+                "Homebrew, pipx or uv (whichever you used):",
+                "brew upgrade httpie        # Homebrew's Python uses its own OpenSSL\npipx reinstall httpie --python python3.14\nuv tool install --force --python 3.14 httpie",
+            ),
+            code("Check which library HTTPie's Python uses:", "head -1 \"$(command -v http)\"   # the Python it runs on\n<that python> -c 'import ssl; print(ssl.OPENSSL_VERSION)'"),
+        ],
         _ => vec![
             match os {
                 Os::Mac => code("macOS's curl uses LibreSSL. Use Homebrew's curl:", "brew install curl   # then put $(brew --prefix curl)/bin first in PATH"),
@@ -760,6 +865,9 @@ fn runtime_name(r: &str) -> &str {
         "python" => "Python",
         "ruby" => "Ruby",
         "curl" => "curl",
+        "httpie" => "HTTPie",
+        "brew" => "Homebrew",
+        "wget" => "wget",
         other => other,
     }
 }
@@ -797,6 +905,58 @@ fn postgres_remedy(f: &Finding, os: &Os) -> Remedy {
             step("Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC driver on JDK 27."),
         ],
         verify: Some(probe_cmd(f)),
+    }
+}
+
+fn mysql_remedy(f: &Finding, os: &Os) -> Remedy {
+    let d = f.detail.as_str();
+    let verify = Some(probe_cmd(f));
+    if d.contains("SSL turned off") {
+        return Remedy {
+            summary: "MySQL/MariaDB has TLS turned off, so connections are plaintext.".into(),
+            steps: vec![
+                step("MySQL 8.0+ and MariaDB 11.4+ turn TLS on by default with a self-signed certificate. If it's off, something disabled it: look for `skip_ssl`, `ssl=0` or `--skip-ssl` in my.cnf and the service's command line."),
+                code(
+                    "Turn TLS on in the [mysqld] (or [mariadbd]) section of my.cnf, with your certificate, and refuse plaintext:",
+                    "[mysqld]\nssl_cert = /etc/mysql/tls/server-cert.pem\nssl_key = /etc/mysql/tls/server-key.pem\nrequire_secure_transport = ON",
+                ),
+                code("Restart:", "sudo systemctl restart mysql   # or mariadb"),
+                step("Then run pq-doctor again: with TLS on, the next question is whether the key exchange is PQ."),
+            ],
+            verify,
+        };
+    }
+    if d.contains("refused the connection") {
+        return Remedy {
+            summary: "The MySQL/MariaDB server refused pq-doctor's connection before TLS started, so its TLS couldn't be checked.".into(),
+            steps: vec![
+                step("\"Host ... is not allowed to connect\" means no account matches this client's address. Run the probe from a host the server accepts (an app server, or the database host itself)."),
+                step("\"Too many connections\" or a blocked host: retry later, or `FLUSH HOSTS` if the server blocked this address after errors."),
+            ],
+            verify,
+        };
+    }
+    Remedy {
+        summary: "MySQL/MariaDB negotiates only classical groups.".into(),
+        steps: vec![
+            code(
+                "Check the server version and its TLS library:",
+                "mysql -e \"SELECT VERSION(); SHOW GLOBAL STATUS LIKE 'Tls_library_version'; SHOW GLOBAL VARIABLES LIKE 'version_ssl_library';\"",
+            ),
+            step("MariaDB: needs OpenSSL 3.5+ (MariaDB 10.5.17, 10.6.9, 10.8.1 or newer). It then negotiates X25519MLKEM768 for TLS 1.3 by itself; there is no group setting. The official Docker images (Ubuntu 24.04) and older distro packages use OpenSSL 3.0; the OS packages on Ubuntu 26.04 or Debian 13 use 3.5."),
+            step("MySQL before 26.7 has no setting for key-exchange groups, and 8.4 picks a classical group even on OpenSSL 3.5. Upgrade to MySQL 26.7+ built with OpenSSL 3.5+: it prefers PQ groups by default, and `tls_kex` lists the groups if you need to."),
+            code(
+                "MySQL 26.7+: require TLS 1.3, and once every client supports PQ, refuse classical sessions:",
+                "SET PERSIST tls_version = 'TLSv1.3';\nSET PERSIST force_pqc = ON;\nALTER INSTANCE RELOAD TLS;",
+            ),
+            if matches!(os, Os::Remote) {
+                step("Managed databases (RDS, Cloud SQL, Azure): the provider picks the engine build; check its engine versions for MySQL 26.7+ or a MariaDB on OpenSSL 3.5.")
+            } else {
+                os.openssl_upgrade()
+            },
+            step("Clients need OpenSSL 3.5+ too: PHP's mysqlnd, the Python and Node drivers and the mysql CLI all inherit their library."),
+        ],
+        verify,
     }
 }
 
@@ -1020,6 +1180,69 @@ mod tests {
     }
 
     #[test]
+    fn apache_remedies() {
+        let pin = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "SSLOpenSSLConfCmd Curves pins classical groups (prime256v1); add X25519MLKEM768",
+            ),
+            &Os::Debian(13),
+        )
+        .unwrap();
+        let codes: Vec<&str> = pin.steps.iter().filter_map(|s| s.code.as_deref()).collect();
+        assert!(
+            codes.contains(&"SSLOpenSSLConfCmd Curves X25519MLKEM768:X25519:prime256v1:secp384r1")
+        );
+        assert!(codes.contains(&"sudo apache2ctl configtest && sudo systemctl reload apache2"));
+
+        let proto = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "SSLProtocol TLSv1.2 excludes TLSv1.3, and ML-KEM needs TLS 1.3",
+            ),
+            &Os::RhelLike(10),
+        )
+        .unwrap();
+        let codes: Vec<&str> = proto
+            .steps
+            .iter()
+            .filter_map(|s| s.code.as_deref())
+            .collect();
+        assert!(codes.contains(&"SSLProtocol -all +TLSv1.2 +TLSv1.3"));
+        assert!(codes.contains(&"sudo apachectl configtest && sudo systemctl reload httpd"));
+
+        let lib = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "mod_ssl uses the system OpenSSL 3.0.13, which has no ML-KEM; no SSLOpenSSLConfCmd Curves/Groups override",
+            ),
+            &Os::Ubuntu(24, 4),
+        )
+        .unwrap();
+        assert_eq!(
+            lib.steps[0].code.as_deref(),
+            Some("sudo do-release-upgrade")
+        );
+        let mac = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "SSLProtocol TLSv1.2 excludes TLSv1.3",
+            ),
+            &Os::Mac,
+        )
+        .unwrap();
+        assert!(mac
+            .steps
+            .iter()
+            .any(|s| s.code.as_deref()
+                == Some("apachectl configtest && brew services restart httpd")));
+    }
+
+    #[test]
     fn modern_lib_negotiating_classical_points_at_pins() {
         let r = remedy(
             &f(
@@ -1059,6 +1282,40 @@ mod tests {
             .steps
             .iter()
             .any(|s| s.code.as_deref().is_some_and(|c| c.contains("ssl_groups"))));
+
+        let off = remedy(
+            &f(
+                "mysql db:3306",
+                Status::NotPq,
+                "SSL turned off: connections are plaintext (fine only if it never leaves the box)",
+            )
+            .with_check("mysql"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(off.summary.contains("plaintext"));
+        assert!(off.steps.iter().any(|s| s
+            .code
+            .as_deref()
+            .is_some_and(|c| c.contains("require_secure_transport"))));
+        assert_eq!(
+            off.verify.as_deref(),
+            Some("pq-doctor probe mysql://db:3306")
+        );
+        let classical = remedy(
+            &f(
+                "mysql db:3306",
+                Status::NotPq,
+                "TLS 1.3, classical only: secp256r1; cert RSA-2048 (classical); server 8.4.13",
+            )
+            .with_check("mysql"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(classical
+            .steps
+            .iter()
+            .any(|s| s.code.as_deref().is_some_and(|c| c.contains("force_pqc"))));
 
         let redis = remedy(
             &f(

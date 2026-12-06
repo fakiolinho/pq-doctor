@@ -1,5 +1,6 @@
 //! pq-doctor: is this host post-quantum, layer by layer?
 
+mod apache;
 mod cbom;
 mod cert;
 mod docker;
@@ -102,7 +103,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, smtp://, sips://, wss://, turns://, redis://, mongodb://
+    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, mysql://, smtp://, sips://, wss://, turns://, redis://, mongodb://
     Probe {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
         targets: Vec<String>,

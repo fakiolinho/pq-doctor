@@ -4,7 +4,16 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
-## 0.7.1 - 2026-12-06
+## 0.8.0 - 2026-12-06
+
+### Added
+
+- **Downloads by your tools, tested for real**: `Homebrew (brew)` (its curl and its portable Ruby), `git over HTTPS` (through the libcurl git links; Apple's git uses macOS's LibreSSL curl, so it's classical), `wget outbound` and `nvm downloads` (the first curl on PATH), each with a heal plan.
+- **HTTPie outbound**: a real request with HTTPie (`http`), and the OpenSSL of the Python it runs on.
+- **gh tested against its servers**: the `gh` row probes the hosts gh is logged in to (api.github.com, or your GitHub Enterprise Server). Today api.github.com refuses PQ groups, so gh's HTTPS calls are reported as classical even though gh offers ML-KEM. `GODEBUG=tlsmlkem=0` now marks every Go CLI not PQ.
+- **Apache config** row in the host audit: reads the Debian, RHEL or Homebrew config (following `Include`), and reports `SSLOpenSSLConfCmd Curves`/`Groups` that pin classical groups, an `SSLProtocol` without TLSv1.3, or a library without ML-KEM. `heal` gives the config line and the reload command for the OS.
+- **SSH keys drilldown**: with `-v`, the SSH keys row lists each public key in `~/.ssh` with its file name, type, size and comment, weak keys (DSA, RSA under 2048 bits) first. Also in `--json` under `items`. Private keys are never read.
+- **MySQL/MariaDB probe**: `mysql://` targets, port 3306 in the host audit and Kubernetes. pq-doctor reads the server greeting, sends an `SSLRequest` (never credentials) and does the TLS handshakes, so the row now shows the negotiated group and server version instead of "not probed yet". A server with TLS off is reported as plaintext, with its own heal plan.
 
 ### Changed
 
@@ -12,7 +21,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
-- The 0.7.0 release published no container image: the workflow referred to `sigstore/cosign-installer@v4`, a tag that doesn't exist. It's pinned to `v4.1.4` now, so 0.7.1 is the first release with the cosign 3 signatures and the image scans.
+- The 0.7.0 release published no container image: the workflow referred to `sigstore/cosign-installer@v4`, a tag that doesn't exist. It's pinned to `v4.1.4` now, so 0.8.0 is the first release with the cosign 3 signatures and the image scans.
 - The Alpine image is built on Alpine 3.25 with every package upgraded at build time, clearing the critical and high findings in Alpine 3.22's curl, zlib and BusyBox (0.6.0's Alpine image still has them). Releases now scan both images with Trivy before pushing, and a weekly scan of the published images opens an issue when a fix appears.
 
 ## 0.7.0 - 2026-12-06

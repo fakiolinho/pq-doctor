@@ -17,8 +17,6 @@ pub enum Kind {
     /// A service that may or may not have TLS on (Redis, MongoDB,
     /// Elasticsearch, ...): a failed handshake is reported as plaintext.
     MaybeTls(&'static str),
-    /// MySQL/MariaDB: TLS starts mid-protocol; detected but not probed yet.
-    MySql,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,11 +48,11 @@ impl Target {
         let name = match self.kind {
             Kind::Ssh => "ssh",
             Kind::MaybeTls(name) => name,
-            Kind::MySql => "mysql",
             Kind::Tls(StartTls::None) => "tls",
             Kind::Tls(StartTls::Postgres) => "postgres",
             Kind::Tls(StartTls::Smtp) => "smtp",
             Kind::Tls(StartTls::Rdp) => "rdp",
+            Kind::Tls(StartTls::Mysql) => "mysql",
         };
         format!("{name} {}:{}", self.host, self.port)
     }
@@ -70,7 +68,7 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         3389 => Kind::Tls(StartTls::Rdp),
         5432 => Kind::Tls(StartTls::Postgres),
         25 | 587 => Kind::Tls(StartTls::Smtp),
-        3306 => Kind::MySql,
+        3306 => Kind::Tls(StartTls::Mysql),
         6379 | 6380 => Kind::MaybeTls("redis"),
         27017..=27019 => Kind::MaybeTls("mongodb"),
         9200 => Kind::MaybeTls("elasticsearch"),
@@ -85,7 +83,7 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         | 7443 | 8089 | 8443 | 8883 | 9093 | 9443 | 10250 => Kind::Tls(StartTls::None),
         _ if has("ssh") => Kind::Ssh,
         _ if has("postgres") => Kind::Tls(StartTls::Postgres),
-        _ if has("mysql") || has("mariadb") => Kind::MySql,
+        _ if has("mysql") || has("mariadb") => Kind::Tls(StartTls::Mysql),
         _ if has("redis") || has("valkey") => Kind::MaybeTls("redis"),
         _ if has("mongo") => Kind::MaybeTls("mongodb"),
         _ if has("elastic") || has("opensearch") => Kind::MaybeTls("elasticsearch"),
@@ -133,8 +131,8 @@ pub fn targets_from_list(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `smtp://`,
-/// `redis://`, `rediss://`.
+/// `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `mysql://`,
+/// `smtp://`, `redis://`, `rediss://`.
 pub fn parse_target(t: &str) -> Result<Target> {
     let (scheme, rest) = match t.split_once("://") {
         Some((s, r)) => (Some(s.to_ascii_lowercase()), r),
@@ -157,6 +155,7 @@ pub fn parse_target(t: &str) -> Result<Target> {
         Some("wss") => (Kind::Tls(StartTls::None), 443),
         Some("turns") => (Kind::Tls(StartTls::None), 5349),
         Some("rdp") => (Kind::Tls(StartTls::Rdp), 3389),
+        Some("mysql") | Some("mariadb") => (Kind::Tls(StartTls::Mysql), 3306),
         Some(other) => bail!("unknown scheme {other}://"),
         None => match port.and_then(|p| kind_for_port(p, "")) {
             Some(k) => (k, port.unwrap_or(443)),
@@ -176,12 +175,12 @@ pub fn check_for(t: &Target) -> String {
     }
     match t.kind {
         Kind::Ssh => "ssh".into(),
-        Kind::MySql => "mysql".into(),
         Kind::MaybeTls("redis") => "redis".into(),
         Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
         Kind::Tls(StartTls::Postgres) => "postgres".into(),
         Kind::Tls(StartTls::Smtp) => "smtp".into(),
         Kind::Tls(StartTls::Rdp) => "rdp".into(),
+        Kind::Tls(StartTls::Mysql) => "mysql".into(),
         Kind::Tls(StartTls::None) => "tls".into(),
     }
 }
@@ -209,11 +208,6 @@ fn probe_inner(t: &Target, timeout: Duration) -> Finding {
                 format!("no TLS handshake on this port (plaintext {name}?)"),
             ),
         },
-        Kind::MySql => Finding::new(
-            label,
-            Status::Unknown,
-            "MySQL/MariaDB TLS probe not implemented yet; PQ needs a server on OpenSSL 3.5+",
-        ),
     }
 }
 
@@ -264,6 +258,20 @@ mod tests {
         assert_eq!(
             parse_target("postgres://db.internal").unwrap(),
             Target::new(Kind::Tls(StartTls::Postgres), "db.internal", 5432)
+        );
+        assert_eq!(
+            parse_target("mysql://db:3306").unwrap(),
+            Target::new(Kind::Tls(StartTls::Mysql), "db", 3306)
+        );
+        assert_eq!(parse_target("mariadb://db").unwrap().port, 3306);
+        assert_eq!(
+            parse_target("db.internal:3306").unwrap().kind,
+            Kind::Tls(StartTls::Mysql)
+        );
+        assert_eq!(check_for(&parse_target("mysql://db").unwrap()), "mysql");
+        assert_eq!(
+            parse_target("mysql://db:3306").unwrap().label(),
+            "mysql db:3306"
         );
         assert_eq!(
             parse_target("mx.example.com:587").unwrap().kind,
@@ -322,6 +330,11 @@ mod tests {
             Some(Kind::Tls(StartTls::Postgres))
         );
         assert_eq!(kind_for_port(2222, "ssh"), Some(Kind::Ssh));
+        assert_eq!(kind_for_port(3306, ""), Some(Kind::Tls(StartTls::Mysql)));
+        assert_eq!(
+            kind_for_port(13306, "mariadb"),
+            Some(Kind::Tls(StartTls::Mysql))
+        );
         assert_eq!(kind_for_port(27017, ""), Some(Kind::MaybeTls("mongodb")));
         assert_eq!(
             kind_for_port(3000, "grafana"),

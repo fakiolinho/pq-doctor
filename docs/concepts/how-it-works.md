@@ -39,7 +39,7 @@ Protocol-specific openings, before the TLS handshake:
 - **PostgreSQL:** sends an `SSLRequest`. If the server answers `N`, TLS is turned off.
 - **SMTP:** `EHLO`, then `STARTTLS` (ports 25 and 587).
 - **Redis, MongoDB, Elasticsearch, Kibana, Meilisearch, OTLP, Grafana, Kafka:** a plain TLS attempt. If the handshake fails, the row reports the port as probably plaintext.
-- **MySQL/MariaDB:** TLS starts in the middle of the MySQL protocol and isn't probed yet. The row is unknown with a hint.
+- **MySQL/MariaDB:** reads the server's greeting (which carries its version), then sends an `SSLRequest` with no user name or password. If the greeting doesn't offer TLS, TLS is turned off. pq-doctor never logs in.
 
 ## SSH probe
 
@@ -85,4 +85,4 @@ Behind Cloudflare, your origin's clients are Cloudflare's edge (which prefers PQ
 - **Key exchange only.** Signatures, certificate chains and code signing are reported, not graded.
 - **TCP only.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed.
 - **One vantage point.** A probe shows what *pq-doctor's* client gets. A path through a proxy, load balancer or mesh sidecar can differ. Run it from where the real clients are.
-- **MySQL/MariaDB and NATS** use mid-protocol TLS upgrades that aren't implemented yet.
+- **NATS** uses a mid-protocol TLS upgrade that isn't implemented yet.
