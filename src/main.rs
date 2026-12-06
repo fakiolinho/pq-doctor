@@ -1,5 +1,6 @@
 //! pq-doctor: is this host post-quantum, layer by layer?
 
+mod apache;
 mod cbom;
 mod cert;
 mod docker;

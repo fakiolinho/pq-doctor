@@ -7,6 +7,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 ### Added
 
 - **Scoop**: `scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket`, then `scoop install fakiolinho/pq-doctor` (Windows x64 and ARM64). The bucket follows each release automatically and is install-tested on Windows.
+- **Apache config** row in the host audit: reads the Debian, RHEL or Homebrew config (following `Include`), and reports `SSLOpenSSLConfCmd Curves`/`Groups` that pin classical groups, an `SSLProtocol` without TLSv1.3, or a library without ML-KEM. `heal` gives the config line and the reload command for the OS.
 - **Progress spinner** on stderr while a scan, `heal`, `probe`, `k8s`, `docker` or `logs` runs: the current step ("Checking outbound HTTPS from Node.js", "Auditing container web (2 of 5)", "Probing 40 endpoints (16 done)") and the elapsed time. Only on a terminal, only after 300 ms, and erased before the results.
 
 ### Changed

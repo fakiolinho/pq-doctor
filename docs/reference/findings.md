@@ -56,6 +56,15 @@ pq-doctor reads the nginx configuration (`nginx -T`, or the files under `--confi
 - **not PQ**: `ssl_ecdh_curve` pins classical groups (for example `prime256v1`), or TLS is limited below 1.3.
 - **Fix**: put `X25519MLKEM768` first in `ssl_ecdh_curve`, or remove the line to use OpenSSL's defaults, then `nginx -t && nginx -s reload`.
 
+### Apache httpd {#apache}
+
+pq-doctor reads the Apache configuration (Debian `/etc/apache2/apache2.conf`, RHEL `/etc/httpd/conf/httpd.conf`, Homebrew `$(brew --prefix)/etc/httpd/httpd.conf`, or the same paths under `--config-root`) and follows its `Include` and `IncludeOptional` lines, so only enabled sites and modules count. It looks for `SSLEngine on`, `SSLOpenSSLConfCmd Curves` / `Groups` and `SSLProtocol`. mod_ssl uses the system OpenSSL (Homebrew's httpd uses Homebrew's), so with no override the verdict follows that library and, on RHEL, the crypto policy.
+
+- **post-quantum**: TLS is on, TLS 1.3 is allowed, no group list leaves ML-KEM out, and the library is OpenSSL 3.5+.
+- **not PQ**: `SSLOpenSSLConfCmd Curves` or `Groups` pins classical groups (for example `prime256v1`), `SSLProtocol` (or `SSLOpenSSLConfCmd MaxProtocol`) leaves out TLSv1.3, or the library has no ML-KEM.
+- **info**: no `SSLEngine on` anywhere: Apache serves no TLS.
+- **Fix**: put `SSLOpenSSLConfCmd Curves X25519MLKEM768:X25519:prime256v1:secp384r1` in the TLS virtual host (or remove the line), allow TLS 1.3 with `SSLProtocol -all +TLSv1.2 +TLSv1.3`, then `apache2ctl configtest && systemctl reload apache2` (RHEL: `httpd`). Without root, included files may be unreadable and the row says so.
+
 ### TLS endpoint {#tls}
 
 The generic row for a TLS port that pq-doctor probed: from `pq-doctor probe`, a well-known port on the host, or a Kubernetes or Docker service. It's the same handshake as [HTTPS on this box](#https-local). **Fix**: upgrade the TLS library of whatever terminates TLS there (web server, load balancer, CDN, proxy), and remove any pinned group list.

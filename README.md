@@ -58,7 +58,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 
 ## What makes it different
 
-- **Inside-out.** It runs on the host and sees what an outside scanner can't: outbound calls from PHP, Ruby, Python and Node, the SSH client, the tunnel, the database on `localhost`, and pinned groups in nginx config.
+- **Inside-out.** It runs on the host and sees what an outside scanner can't: outbound calls from PHP, Ruby, Python and Node, the SSH client, the tunnel, the database on `localhost`, and pinned groups in nginx and Apache config.
 - **Negotiated, not assumed.** Every TLS row is a real handshake. Outbound rows make a real request and read back the group the server saw. Version-based guesses are clearly labelled "inferred".
 - **Delivered, not just offered.** `pq-doctor logs` counts the key exchange your *real visitors* used, from nginx's `$ssl_curve`. A client without PQ support silently falls back to classical, and only your logs show it.
 - **Telephony-aware.** It reads Asterisk, FreeSWITCH and Kamailio configs (plaintext SIP, TLS pinned to 1.2, unencrypted or SDES media), and probes `sips://`, `wss://` and `turns://`.
@@ -107,7 +107,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 | Command | What it does |
 |---|---|
-| `pq-doctor` | Audits this host. On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
+| `pq-doctor` | Audits this host. On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
 | `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself. |

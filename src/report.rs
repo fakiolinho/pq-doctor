@@ -139,6 +139,7 @@ pub const GLOSSARY: &[&str] = &[
     "crypto-policy",
     "https-local",
     "nginx",
+    "apache",
     "tls",
     "ingress",
     "ssh-server",
@@ -201,6 +202,7 @@ pub fn check_for_layer(layer: &str) -> &'static str {
         ("System crypto policy", "crypto-policy"),
         ("HTTPS on this box", "https-local"),
         ("nginx config", "nginx"),
+        ("Apache config", "apache"),
         ("SSH server", "ssh-server"),
         ("SSH client", "ssh-client"),
         ("curl outbound", "outbound-curl"),
@@ -258,6 +260,7 @@ mod glossary_tests {
         // Every check id the code produces.
         let src = [
             include_str!("host.rs"),
+            include_str!("apache.rs"),
             include_str!("workstation.rs"),
             include_str!("telephony.rs"),
             include_str!("windows.rs"),
@@ -284,6 +287,7 @@ mod glossary_tests {
             "System crypto policy",
             "HTTPS on this box",
             "nginx config",
+            "Apache config",
             "SSH server",
             "SSH client",
             "curl outbound",
