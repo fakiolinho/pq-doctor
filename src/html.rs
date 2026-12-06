@@ -1314,6 +1314,7 @@ mod tests {
     fn page(findings: Vec<Finding>, scope: &str) -> String {
         let r = Report {
             tool: "pq-doctor",
+            summary: None,
             version: "9.9.9",
             generated_at_unix: 1_765_000_000,
             scope: scope.into(),
@@ -1391,6 +1392,7 @@ mod tests {
         f.check = evil.into();
         let mut v = serde_json::to_value(Report {
             tool: "pq-doctor",
+            summary: None,
             version: "1",
             generated_at_unix: 0,
             scope: evil.into(),
@@ -1523,6 +1525,7 @@ mod tests {
     fn section_field_wins_and_summary_is_shown() {
         let mut v = serde_json::to_value(Report {
             tool: "pq-doctor",
+            summary: None,
             version: "1",
             generated_at_unix: 0,
             scope: "pcap".into(),
@@ -1566,6 +1569,7 @@ mod tests {
         fs.push(php);
         let r = Report {
             tool: "pq-doctor",
+            summary: None,
             version: "1",
             generated_at_unix: 0,
             scope: "heal".into(),
