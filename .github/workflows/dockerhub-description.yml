@@ -1,0 +1,38 @@
+# Pushes .github/dockerhub.md to the Docker Hub repository overview, with the
+# latest release's version filled in. Releases do this too; run this to fix
+# the overview between releases (e.g. after changing DOCKERHUB_TOKEN).
+name: Docker Hub description
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    if: vars.DOCKERHUB_USERNAME != ''
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fill in the image name and the latest release's version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUB: ${{ vars.DOCKERHUB_IMAGE || format('{0}/pq-doctor', vars.DOCKERHUB_USERNAME) }}
+        run: |
+          VERSION=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName | sed 's/^v//')
+          minor=${VERSION%.*}
+          major=${VERSION%%.*}
+          sed -i -e "s#IMAGE#$HUB#g" \
+                 -e "s#VERSION#$VERSION#g" -e "s#MINOR#$minor#g" -e "s#MAJOR#$major#g" \
+                 .github/dockerhub.md
+          if grep -n 'IMAGE\|VERSION\|MINOR\|MAJOR' .github/dockerhub.md; then exit 1; fi
+          echo "Overview for $HUB at $VERSION"
+      # Needs a Docker Hub token with Read, Write, Delete access.
+      - uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ vars.DOCKERHUB_IMAGE || format('{0}/pq-doctor', vars.DOCKERHUB_USERNAME) }}
+          short-description: "Post-quantum readiness audit: TLS, SSH, runtimes, databases, containers, Kubernetes"
+          readme-filepath: .github/dockerhub.md
