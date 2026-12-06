@@ -1226,7 +1226,7 @@ fn wget(offline: bool) -> Option<Finding> {
             .and_then(|h| {
                 h.lines()
                     .find(|l| l.contains("BusyBox"))
-                    .map(|l| l.trim().to_string())
+                    .map(|l| l.split(" (").next().unwrap_or(l).trim().to_string())
             })
             .map(|b| format!("{b} wget"))
             .unwrap_or_else(|| "BusyBox wget".to_string())
