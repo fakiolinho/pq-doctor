@@ -80,7 +80,7 @@ pq-doctor finds those layers and tells you how to fix each one.
     irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex
     ```
 
-    Or with Scoop: `scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket`, then `scoop install fakiolinho/pq-doctor`.
+    Or `winget install fakiolinho.pq-doctor`, or with Scoop: `scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket`, then `scoop install fakiolinho/pq-doctor`.
 
 === "Homebrew"
 
