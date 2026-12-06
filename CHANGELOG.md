@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-06
+
 ### Added
 
 - **`pq-doctor pcap <files>`**: per-connection verdicts from a packet capture (tcpdump, Wireshark; pcap and pcapng), for devices that can't run pq-doctor: phones, smart TVs, IoT devices, payment terminals. It reads each TLS ClientHello/ServerHello (including HelloRetryRequest and TLS 1.2 ServerKeyExchange) and SSH KEXINIT, groups connections by server, and says whether the client or the server held a connection back from ML-KEM, with a fix plan for each side. QUIC connections are counted but not analysed yet. Guide: [Check any device from a packet capture](https://fakiolinho.github.io/pq-doctor/guides/pcap/).
