@@ -18,8 +18,8 @@ With `-o`, pq-doctor prints `Wrote report.html` on stderr (and, on a terminal, t
 ## What it shows
 
 - **Header**: what was checked (host audit, probe, capture, ...), the command line, the host name for a scan, the pq-doctor version and when it ran.
-- **Verdict**: one line ("11 of 31 layers are not post-quantum"), the coverage under it ("17 of 31 layers post-quantum (54%)", see [Coverage](../concepts/how-it-works.md#coverage)), a tile per status with its count, and a bar showing the mix. Status colours match the terminal: post-quantum green, partial yellow, not PQ red, unknown magenta, info cyan.
-- **Fix first**: the rows that are not PQ (then partial) that have a fix, each linking to its step in the plan.
+- **Verdict**: one line ("11 of 31 layers are not PQ ready. 3 more are partly ready."), the coverage under it ("17 of 31 layers PQ ready (54%)", see [Coverage](../concepts/how-it-works.md#coverage)), a tile per status with its count, and a bar showing the mix. Status labels and colours match the terminal: PQ ready green, partly ready yellow, not PQ ready red, unknown magenta, info cyan.
+- **Fix first**: the rows that are not PQ ready (then partly ready) that have a fix, each linking to its step in the plan.
 - **Tables by section**: TLS libraries, web servers, SSH, outbound runtimes, databases, tunnels, containers, and so on. Each row has a status badge; verdicts inferred from versions rather than tested with a handshake carry a small *inferred* marker.
 - **Expandable rows**: click a row to see its items (what `-v` lists: each installed runtime version, each container), the handshake evidence (protocol, key exchange, signature, certificate key, issuer, expiry, SHA-256; SSH key exchanges and host keys), the fix with copyable commands and the command that checks it, and a link to the row's entry in the [findings glossary](../reference/findings.md).
 - **Fix plan**: every row with a fix, numbered, as a to-do list (the checkboxes are for you; they aren't saved). A step that already appeared is shown as "Same as step 1a above", like in the terminal. For `heal`, the plan comes first.
@@ -28,7 +28,7 @@ With `-o`, pq-doctor prints `Wrote report.html` on stderr (and, on a terminal, t
 
 ## Finding your way around
 
-- **Filter by status**: the chips above the tables (not PQ, partial, ...). Pick several to combine them.
+- **Filter by status**: the chips above the tables (not PQ ready, partly ready, ...). Pick several to combine them.
 - **Search**: matches layer names, details, check ids, item names (runtime versions, containers) and endpoints.
 - **Expand all / Collapse all** opens every row.
 - **Light and dark**: follows your system; the button at the top right switches (remembered in the browser).
@@ -60,4 +60,4 @@ Keep the report as a build artifact next to the gate:
     path: pq-report.html
 ```
 
-`--strict` still fails the job when a row is not PQ; the report is written first.
+`--strict` still fails the job when a row is not PQ ready; the report is written first.

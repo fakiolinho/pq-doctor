@@ -37,29 +37,36 @@ pub fn markdown(r: &Report) -> String {
     }
     if let Some(p) = r.coverage.percent {
         o.push(format!(
-            "Coverage: {} of {} post-quantum ({p}%)  ",
-            r.coverage.pq, r.coverage.total
+            "Coverage: {} of {} {} ({p}%)  ",
+            r.coverage.pq,
+            r.coverage.total,
+            Status::Pq.word()
         ));
     }
     let c = &r.counts;
     o.push(format!(
-        "Rows: {} not PQ, {} partial, {} unknown, {} post-quantum, {} info",
-        c.not_pq, c.partial, c.unknown, c.pq, c.info
+        "Rows: {} {}, {} {}, {} {}, {} {}, {} {}",
+        c.not_pq,
+        Status::NotPq.word(),
+        c.partial,
+        Status::Partial.word(),
+        c.unknown,
+        Status::Unknown.word(),
+        c.pq,
+        Status::Pq.word(),
+        c.info,
+        Status::Info.word()
     ));
     o.push(String::new());
     o.push("| section | layer | status | detail | check | fix |".into());
     o.push(format!("|{}", " --- |".repeat(6)));
     for f in &r.findings {
         let fix = f.fix.as_ref().map(|x| x.summary.as_str()).unwrap_or("");
-        let status = serde_json::to_value(f.status)
-            .ok()
-            .and_then(|v| v.as_str().map(str::to_string))
-            .unwrap_or_default();
         o.push(format!(
             "| {} | {} | {} | {} | {} | {} |",
             cell(&f.section),
             cell(&f.layer),
-            cell(&status),
+            cell(f.status.word()),
             cell(&f.detail),
             cell(&f.check),
             cell(fix)
@@ -225,9 +232,11 @@ mod tests {
     #[test]
     fn markdown_has_a_summary_and_escaped_rows() {
         let md = markdown(&report());
-        assert!(md.starts_with("# pq-doctor report\n\nScope: probe  \nAsset: web 01  \nCoverage: 1 of 4 post-quantum (25%)  \nRows: 1 not PQ, 1 partial, 1 unknown, 1 post-quantum, 1 info\n\n| section | layer | status | detail | check | fix |\n| --- | --- | --- | --- | --- | --- |\n"), "{md}");
+        assert!(md.starts_with("# pq-doctor report\n\nScope: probe  \nAsset: web 01  \nCoverage: 1 of 4 PQ ready (25%)  \nRows: 1 not PQ ready, 1 partly ready, 1 unknown, 1 PQ ready, 1 info\n\n| section | layer | status | detail | check | fix |\n| --- | --- | --- | --- | --- | --- |\n"), "{md}");
         assert!(
-            md.contains("| machine | a \\| b | not_pq | line one line two \\| \\\\ end | tls |"),
+            md.contains(
+                "| machine | a \\| b | not PQ ready | line one line two \\| \\\\ end | tls |"
+            ),
             "{md}"
         );
         // Every row has the same number of unescaped pipes.

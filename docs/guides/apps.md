@@ -10,8 +10,8 @@ pq-doctor app tusky.apk
 pq-doctor · app · 6 layers checked
 
   i app com.keylesspalace.tusky (Android)  info          version 33.1 · min SDK 24 (Android 7.0) ·
-                                                         target SDK 36 · 3 TLS findings: 1 partial,
-                                                         1 not PQ, 1 unknown
+                                                         target SDK 36 · 3 TLS findings: 1 partly
+                                                         ready, 1 not PQ ready, 1 unknown
   ? OkHttp 5.3.2 → platform TLS            unknown       OkHttp uses the device's TLS (Conscrypt),
                                                          whose X25519MLKEM768 default comes with
                                                          Conscrypt module updates (Google Play
@@ -20,19 +20,19 @@ pq-doctor · app · 6 layers checked
                                                          24)+: Android 9 and older can't get
                                                          Conscrypt updates, so they connect
                                                          classically
-  x bundled Conscrypt 2.5.3                not PQ        X25519MLKEM768 became Conscrypt's default
+  x bundled Conscrypt 2.5.3                not PQ ready  X25519MLKEM768 became Conscrypt's default
                                                          in conscrypt-android 2.7.0
   i Bouncy Castle                          info          Bouncy Castle classes are present. Its TLS
                                                          provider (BCJSSE) is used only if the app
                                                          installs it
-  ~ Cleartext HTTP allowed                 partial       the app may send unencrypted HTTP, which
+  ~ Cleartext HTTP allowed                 partly ready  the app may send unencrypted HTTP, which
                                                          has no key exchange;
                                                          cleartextTrafficPermitted for onion
                                                          (res/8G.xml)
   i Network security config                info          1 domain config (res/8G.xml). Pins and
                                                          trust anchors don't limit the key exchange
 
-  1 partial · 1 not PQ · 1 unknown · 3 info
+  1 partly ready · 1 not PQ ready · 1 unknown · 3 info
   Add -v to list the 8 items behind 5 rows.
   tusky.apk: read 117 files (10.7 MiB).
   pq-doctor read the package locally: it extracted, ran and sent nothing.
@@ -57,11 +57,11 @@ pq-doctor · app · 6 layers checked
 
 ## How it decides
 
-pq-doctor only reports post-quantum where the vendor's own sources say a version offers X25519MLKEM768 by default. Where it can't tell, the row says **unknown** and what it found.
+pq-doctor only reports PQ ready where the vendor's own sources say a version offers X25519MLKEM768 by default. Where it can't tell, the row says **unknown** and what it found.
 
 | Stack | Post-quantum when | Source |
 |---|---|---|
-| Apple system TLS (URLSession, Network.framework) | iOS, iPadOS, macOS, visionOS 26+. The row is **partial** when the app also supports older versions: those devices connect classically. | Apple, [WWDC25 "Get ahead with quantum-secure cryptography"](https://developer.apple.com/videos/play/wwdc2025/314/) and [support.apple.com/122756](https://support.apple.com/en-us/122756) |
+| Apple system TLS (URLSession, Network.framework) | iOS, iPadOS, macOS, visionOS 26+. The row is **partly ready** when the app also supports older versions: those devices connect classically. | Apple, [WWDC25 "Get ahead with quantum-secure cryptography"](https://developer.apple.com/videos/play/wwdc2025/314/) and [support.apple.com/122756](https://support.apple.com/en-us/122756) |
 | Secure Transport | Never: Apple's legacy API won't support quantum-secure TLS. | Apple, WWDC25 session 314 |
 | Android platform TLS (Conscrypt), used by OkHttp and HttpsURLConnection | Varies by device: Conscrypt's X25519MLKEM768 default is behind a flag in the Conscrypt module, which Android 10+ devices get through Google Play system updates. Always **unknown**: check real devices with `pcap`. | [Conscrypt source](https://github.com/google/conscrypt/blob/master/platform/src/main/java/org/conscrypt/Platform.java), [Android modular system](https://source.android.com/docs/core/ota/modular-system) |
 | Bundled Conscrypt (`conscrypt-android`) | 2.7.0+ | [Conscrypt 2.7.0 release notes](https://github.com/google/conscrypt/releases/tag/2.7.0) |
@@ -71,7 +71,7 @@ pq-doctor only reports post-quantum where the vendor's own sources say a version
 | Bundled OpenSSL | 3.5+ | OpenSSL 3.5 release notes |
 | OkHttp | OkHttp has no key-exchange settings of its own: it follows the TLS provider (the platform's Conscrypt, or a bundled Conscrypt installed as the first provider). | OkHttp source (`Platform.newSSLContext`) |
 
-**App Transport Security** exceptions that allow plain HTTP (`NSAllowsArbitraryLoads`, `NSExceptionAllowsInsecureHTTPLoads`) make that row **partial**: unencrypted connections have no key exchange to protect. Exceptions that only lower `NSExceptionMinimumTLSVersion` are **info**: the app still offers TLS 1.3 with ML-KEM, but a server that stops at TLS 1.2 connects classically.
+**App Transport Security** exceptions that allow plain HTTP (`NSAllowsArbitraryLoads`, `NSExceptionAllowsInsecureHTTPLoads`) make that row **partly ready**: unencrypted connections have no key exchange to protect. Exceptions that only lower `NSExceptionMinimumTLSVersion` are **info**: the app still offers TLS 1.3 with ML-KEM, but a server that stops at TLS 1.2 connects classically.
 
 ## Combine it with `pcap` and `probe`
 

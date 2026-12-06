@@ -60,7 +60,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 - A container is only as post-quantum as the TLS library in its image. Alpine and distroless images built on OpenSSL 3.5+ usually pass, and older Debian or Ubuntu bases usually don't. The fix is a base image bump.
 - `docker` needs the Docker CLI and daemon, and doesn't pull images unless you add `--online`.
 - `pq-doctor k8s` runs inside the cluster with RBAC that can only list Services and Ingresses, then handshakes with them. It has no access to Secrets or Pods and no writes. From a laptop, feed it `kubectl get ... -o json` output instead.
-- In CI, exit codes are: 0 ok, 1 error, 2 not post-quantum (or below `--min-coverage`), 3 nothing to judge.
+- In CI, exit codes are: 0 ok, 1 error, 2 not PQ ready (or below `--min-coverage`), 3 nothing to judge.
 
 **Next:** [Docker](../guides/docker.md) · [Kubernetes](../guides/kubernetes.md) · [CI and monitoring](../guides/ci.md)
 
@@ -89,13 +89,13 @@ pq-doctor logs /var/log/nginx/access.log           # what real visitors actually
 ```bash
 pq-doctor scan --format html -o host.html          # a self-contained report: export to PDF, CSV or Markdown
 pq-doctor probe --file endpoints.txt --format html -o endpoints.html
-pq-doctor scan --json | jq .coverage               # "N of M layers post-quantum", for tracking over time
+pq-doctor scan --json | jq .coverage               # "N of M layers PQ ready", for tracking over time
 pq-doctor probe --file endpoints.txt --cbom > cbom.json   # an inventory for your crypto register
 ```
 
 **What to expect**
 
-- Coverage is a count, not a score: rows judged post-quantum out of rows with a verdict. "Fix first" in the report says which rows matter most. A high percentage can still hide one exposed classical endpoint, so read the red rows.
+- Coverage is a count, not a score: rows judged PQ ready out of rows with a verdict. "Fix first" in the report says which rows matter most. A high percentage can still hide one exposed classical endpoint, so read the red rows.
 - pq-doctor is evidence for your plan, not a certification. It says what was negotiated when it ran.
 - The deadlines you'll be asked about are NIST's (classical key exchange deprecated after 2030, disallowed after 2035) and your sector's. Today the work is mostly upgrades, driven by your platform teams' release cycles.
 - For an estate, run it where the servers are (CI, a cron job, the Kubernetes CronJob) and collect the JSON.

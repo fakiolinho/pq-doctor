@@ -2156,7 +2156,7 @@ pub fn summary(actions: &[Action], st: &Style) -> String {
     out
 }
 
-/// A row name, with its status when that isn't plain "not PQ".
+/// A row name, with its status when that isn't plain "not PQ ready".
 fn row_name(f: &Finding) -> String {
     if f.status == Status::NotPq {
         f.layer.clone()
@@ -2170,7 +2170,7 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
     let actions = plan(findings);
     if actions.is_empty() {
         return format!(
-            "{} every layer pq-doctor checked is post-quantum.\n",
+            "Nothing to fix: every layer pq-doctor checked is {}.\n",
             st.status(Status::Pq)
         );
     }
@@ -2676,7 +2676,7 @@ mod tests {
             "{out}"
         );
         let none = render(&fs[..1], &Style::plain(100), false);
-        assert!(none.starts_with("post-quantum every layer"));
+        assert!(none.starts_with("Nothing to fix: every layer pq-doctor checked is PQ ready."));
     }
     #[test]
     fn services_remedies_by_stack() {

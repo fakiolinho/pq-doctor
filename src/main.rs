@@ -208,7 +208,7 @@ enum Format {
     Html,
     /// A summary and a Markdown table, for issues, PRs and wikis.
     Markdown,
-    /// SARIF 2.1.0, for GitHub code scanning (results for rows that aren't post-quantum).
+    /// SARIF 2.1.0, for GitHub code scanning (results for rows that aren't PQ ready).
     Sarif,
 }
 
@@ -307,12 +307,12 @@ impl Cli {
 /// `--strict` and `--min-coverage`: for every command that judges something.
 #[derive(Args, Clone, Default)]
 struct Judge {
-    /// Exit with status 2 if any row is not post-quantum, 3 if there was nothing to judge.
+    /// Exit with status 2 if any row is not PQ ready, 3 if there was nothing to judge.
     #[arg(long)]
     strict: bool,
 
-    /// Exit with status 2 if less than PERCENT of the judged rows are post-quantum (partial counts as
-    /// not yet), 3 if there was nothing to judge. 0 to 100; works with or without --strict.
+    /// Exit with status 2 if less than PERCENT of the judged rows are PQ ready (partly ready counts
+    /// as not yet), 3 if there was nothing to judge. 0 to 100; works with or without --strict.
     #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     min_coverage: Option<u8>,
 }
@@ -328,7 +328,7 @@ struct Rows {
     #[arg(long)]
     brief: bool,
 
-    /// After the table, print a step-by-step fix plan for every row that isn't post-quantum.
+    /// After the table, print a step-by-step fix plan for every row that isn't PQ ready.
     #[arg(long)]
     fix: bool,
 }

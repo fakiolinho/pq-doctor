@@ -73,7 +73,7 @@ That's the system crypto policy: EL9's `DEFAULT` leaves ML-KEM out of the groups
 
 The workstation rows list every installed runtime version (often old nvm Nodes and pyenv Pythons) and macOS's built-in LibreSSL tools. Your browsers and macOS's own TLS are usually post-quantum already. Clean up old versions and use Homebrew's `openssl` and `curl`; `pq-doctor heal` has the commands. See [macOS and developer laptops](platforms/macos.md).
 
-## A server I know supports ML-KEM shows not PQ
+## A server I know supports ML-KEM shows not PQ ready
 
 Check with OpenSSL 3.5+:
 

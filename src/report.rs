@@ -21,12 +21,14 @@ pub enum Status {
 }
 
 impl Status {
-    /// The word shown in the status column.
-    pub fn word(self) -> &'static str {
+    /// The label shown in the status column, the tally and the HTML
+    /// report. Display only: JSON, CSV and SARIF levels keep the snake_case
+    /// values (`pq`, `partial`, `not_pq`, ...).
+    pub const fn word(self) -> &'static str {
         match self {
-            Status::Pq => "post-quantum",
-            Status::Partial => "partial",
-            Status::NotPq => "not PQ",
+            Status::Pq => "PQ ready",
+            Status::Partial => "partly ready",
+            Status::NotPq => "not PQ ready",
             Status::Unknown => "unknown",
             Status::Info => "info",
         }
@@ -472,7 +474,7 @@ impl Coverage {
         )
     }
 
-    /// "17 of 31 layers post-quantum (54%)", or None when nothing was
+    /// "17 of 31 layers PQ ready (54%)", or None when nothing was
     /// judged. `unit` is the plural noun: "layers", or "connections" for
     /// `logs`.
     pub fn line(&self, unit: &str) -> Option<String> {
@@ -483,8 +485,10 @@ impl Coverage {
             unit
         };
         Some(format!(
-            "{} of {} {unit} post-quantum ({p}%)",
-            self.pq, self.total
+            "{} of {} {unit} {} ({p}%)",
+            self.pq,
+            self.total,
+            Status::Pq.word()
         ))
     }
 
@@ -882,10 +886,7 @@ mod coverage_tests {
                 percent: Some(40),
             }
         );
-        assert_eq!(
-            c.line("layers").unwrap(),
-            "2 of 5 layers post-quantum (40%)"
-        );
+        assert_eq!(c.line("layers").unwrap(), "2 of 5 layers PQ ready (40%)");
     }
 
     #[test]
@@ -921,7 +922,7 @@ mod coverage_tests {
     fn one_layer_is_singular() {
         assert_eq!(
             Coverage::new(1, 0, 0, 0).line("layers").unwrap(),
-            "1 of 1 layer post-quantum (100%)"
+            "1 of 1 layer PQ ready (100%)"
         );
     }
 }

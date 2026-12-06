@@ -11,7 +11,7 @@
 | BoringSSL / AWS-LC | Both implement `X25519MLKEM768`. Whether it's offered depends on the application (Chrome and Envoy builds do). |
 | Erlang/OTP `ssl` | **OTP 28.3+** supports the hybrid groups. Whether they're on by default depends on the application's `ssl` options (verify). |
 | GnuTLS, wolfSSL | Support exists in recent versions (GnuTLS 3.8.8–3.8.10+, depending on the build; wolfSSL built with `--enable-mlkem`), but not by default everywhere |
-| LibreSSL, macOS SecureTransport, mbedTLS | Treat as **not PQ** unless proven otherwise |
+| LibreSSL, macOS SecureTransport, mbedTLS | Treat as **not PQ ready** unless proven otherwise |
 | OpenSSH | **9.0+** offers sntrup761, **9.9+** offers ML-KEM, and 10.0 makes ML-KEM the default |
 | WireGuard (incl. Tailscale, Cilium/Calico encryption) | **Not PQ**, unless a pre-shared key is distributed over a PQ channel |
 
@@ -156,7 +156,7 @@ There are two unrelated questions:
 
 | Tunnel | What decides PQ | pq-doctor |
 |---|---|---|
-| **Tailscale** | WireGuard data plane: not PQ (no PSK yet, per [Tailscale](https://tailscale.com/docs/concepts/post-quantum-cryptography)). Control plane: TLS. | host (partial) |
+| **Tailscale** | WireGuard data plane: not PQ (no PSK yet, per [Tailscale](https://tailscale.com/docs/concepts/post-quantum-cryptography)). Control plane: TLS. | host (partly ready) |
 | **WireGuard** | Not PQ, unless you distribute a pre-shared key over a PQ channel (e.g. Rosenpass) | — |
 | **Cloudflare Tunnel** | PQ key agreement to Cloudflare by default; authentication is classical | host |
 | **OpenVPN** | OpenVPN 2.6+ on OpenSSL 3.5 can use hybrid groups (`tls-groups`); Access Server documents it | probe (TLS port) |

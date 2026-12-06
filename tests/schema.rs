@@ -251,7 +251,7 @@ fn markdown_has_a_summary_and_a_table() {
         md.starts_with("# pq-doctor report\n\nScope: heal  \nAsset: db  \n"),
         "{md}"
     );
-    assert!(md.contains("Rows: 1 not PQ, 2 partial, 0 unknown, 0 post-quantum, 1 info"));
+    assert!(md.contains("Rows: 1 not PQ ready, 2 partly ready, 0 unknown, 0 PQ ready, 1 info"));
     assert!(md.contains("| section | layer | status | detail | check | fix |"));
     assert!(md.contains("some \\| pipes"), "{md}");
 }

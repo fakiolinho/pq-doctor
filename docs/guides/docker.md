@@ -13,20 +13,20 @@ pq-doctor docker --fix           # with the fix plan
 ```
 pq-doctor · docker · 17 layers checked
 
-  x app · System OpenSSL            not PQ
-  x app · HTTPS on this box (:443)  not PQ
-  x app · nginx config              not PQ
-  + app · SSH client (outbound)     post-quantum
-  x app · curl outbound             not PQ
-  x app · PHP outbound (curl ext)   not PQ
-  x app · PostgreSQL (:5432)        not PQ
-  + api · System OpenSSL            post-quantum
-  + api · HTTPS on this box (:443)  post-quantum
-  + api · curl outbound             post-quantum
-  x cache · Redis (:6379)           not PQ
+  x app · System OpenSSL            not PQ ready
+  x app · HTTPS on this box (:443)  not PQ ready
+  x app · nginx config              not PQ ready
+  + app · SSH client (outbound)     PQ ready
+  x app · curl outbound             not PQ ready
+  x app · PHP outbound (curl ext)   not PQ ready
+  x app · PostgreSQL (:5432)        not PQ ready
+  + api · System OpenSSL            PQ ready
+  + api · HTTPS on this box (:443)  PQ ready
+  + api · curl outbound             PQ ready
+  x cache · Redis (:6379)           not PQ ready
   ? sidecar                         unknown
 
-  7 post-quantum · 9 not PQ · 1 unknown
+  7 PQ ready · 9 not PQ ready · 1 unknown
 ```
 
 For each container, pq-doctor:

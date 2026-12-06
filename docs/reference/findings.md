@@ -4,13 +4,15 @@ Every row pq-doctor prints has a **check**. It's the `check` field in [`--json`]
 
 ## Words you'll see in many rows
 
+The first five are the statuses. The table, the HTML report and the Markdown export show the label; `--json`, the CSV export and SARIF keep the value in brackets, so scripts and `jq` filters should use those (`select(.status == "not_pq")`), not the table text. "Ready" is about the thing in the row as it's set up today: a server or client that negotiates or offers hybrid ML-KEM key exchange, or a library that offers it by default.
+
 | In the row | What it means |
 |---|---|
-| **post-quantum** | The key exchange uses a hybrid ML-KEM group (`X25519MLKEM768` in TLS, `mlkem768x25519-sha256` in SSH). Recorded traffic stays safe. |
-| **partial** | PQ is possible or happening on part of it: an ML-KEM group is enabled but not first, some versions are PQ and others aren't, or the data path is classical while the control path is PQ. |
-| **not PQ** | Classical key exchange only. Traffic recorded today can be decrypted once a large quantum computer exists. |
-| **unknown** | pq-doctor couldn't get a verdict: it couldn't connect, couldn't read a config, or the library doesn't say. The detail says why. |
-| **info** | A note, not a verdict: something PQ doesn't apply to yet (SSH keys), or something another command checks (`pq-doctor docker`). It isn't in the fix plan and never fails `--strict`. |
+| **PQ ready** (`pq`) | The key exchange uses a hybrid ML-KEM group (`X25519MLKEM768` in TLS, `mlkem768x25519-sha256` in SSH), or this version offers one by default. Recorded traffic stays safe. |
+| **partly ready** (`partial`) | Part of the way there: an ML-KEM group is enabled but not first, some versions are PQ and others aren't, or the data path is classical while the control path is PQ. |
+| **not PQ ready** (`not_pq`) | Classical key exchange only, or no encryption at all. Traffic recorded today can be decrypted once a large quantum computer exists. |
+| **unknown** (`unknown`) | pq-doctor couldn't get a verdict: it couldn't connect, couldn't read a config, or the library doesn't say. The detail says why. |
+| **info** (`info`) | A note, not a verdict: something PQ doesn't apply to yet (SSH keys), or something another command checks (`pq-doctor docker`). It isn't in the fix plan and never fails `--strict`. |
 | `negotiated X25519MLKEM768` | A real handshake used that group. This is the strongest evidence pq-doctor has. |
 | `negotiated X25519, classical` | A real handshake used a classical group, either because one side has no ML-KEM or because a setting pins classical groups. |
 | `(tested)` | pq-doctor asked the library to use ML-KEM and checked whether it worked, instead of going by the version number. |
@@ -27,9 +29,9 @@ Every row pq-doctor prints has a **check**. It's the `check` field in [`--json`]
 
 The TLS library most things on the host link against (nginx, curl, PHP, Postfix, Ruby, Python). pq-doctor runs `openssl version` and then **tests** it: it asks the library to use `X25519MLKEM768` and checks whether it refuses.
 
-- **post-quantum**: OpenSSL 3.5+ supports ML-KEM and offers it by default.
-- **partial**: it supports ML-KEM, but the defaults don't offer it.
-- **not PQ**: the library refuses the group. Typical causes are OpenSSL 3.0–3.4, OpenSSL 1.1.1, or macOS's LibreSSL.
+- **PQ ready**: OpenSSL 3.5+ supports ML-KEM and offers it by default.
+- **partly ready**: it supports ML-KEM, but the defaults don't offer it.
+- **not PQ ready**: the library refuses the group. Typical causes are OpenSSL 3.0–3.4, OpenSSL 1.1.1, or macOS's LibreSSL.
 - **Fix**: move to a distro release with OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL/Rocky 10, Fedora 42+, Alpine 3.22+). On macOS, use Homebrew's `openssl@3` and Homebrew builds of the tools that matter.
 
 ### Homebrew OpenSSL {#homebrew-openssl}
@@ -40,7 +42,7 @@ macOS only. It's the `openssl@3` that Homebrew installed, which Homebrew's curl,
 
 RHEL, Rocky, Alma, CentOS Stream and Fedora. The system-wide crypto policy decides which groups OpenSSL, GnuTLS and NSS may offer, whatever their version.
 
-- **not PQ / partial**: the policy's `Groups` doesn't include ML-KEM. EL9 ships OpenSSL 3.5, but its `DEFAULT` policy leaves ML-KEM out.
+- **not PQ ready / partly ready**: the policy's `Groups` doesn't include ML-KEM. EL9 ships OpenSSL 3.5, but its `DEFAULT` policy leaves ML-KEM out.
 - **Fix**: `sudo update-crypto-policies --set DEFAULT:PQ`, then restart services. EL10's `DEFAULT` already includes ML-KEM.
 
 ## Servers on this host
@@ -53,7 +55,7 @@ A real TLS handshake to `127.0.0.1:443` (or `--https-port`). pq-doctor offers on
 
 pq-doctor reads the nginx configuration (`nginx -T`, or the files under `--config-root`) for `ssl_ecdh_curve` and `ssl_protocols`.
 
-- **not PQ**: `ssl_ecdh_curve` pins classical groups (for example `prime256v1`), or TLS is limited below 1.3.
+- **not PQ ready**: `ssl_ecdh_curve` pins classical groups (for example `prime256v1`), or TLS is limited below 1.3.
 - **Fix**: put `X25519MLKEM768` first in `ssl_ecdh_curve`, or remove the line to use OpenSSL's defaults, then `nginx -t && nginx -s reload`.
 
 ### Apache httpd {#apache}
@@ -62,8 +64,8 @@ pq-doctor reads the Apache configuration (Debian `/etc/apache2/apache2.conf`, RH
 
 There's no row when Apache serves no TLS at all (no `SSLEngine on`), as on macOS out of the box.
 
-- **post-quantum**: TLS is on, TLS 1.3 is allowed, no group list leaves ML-KEM out, and the library is OpenSSL 3.5+.
-- **not PQ**: `SSLOpenSSLConfCmd Curves` or `Groups` pins classical groups (for example `prime256v1`), `SSLProtocol` (or `SSLOpenSSLConfCmd MaxProtocol`) leaves out TLSv1.3, or the library has no ML-KEM.
+- **PQ ready**: TLS is on, TLS 1.3 is allowed, no group list leaves ML-KEM out, and the library is OpenSSL 3.5+.
+- **not PQ ready**: `SSLOpenSSLConfCmd Curves` or `Groups` pins classical groups (for example `prime256v1`), `SSLProtocol` (or `SSLOpenSSLConfCmd MaxProtocol`) leaves out TLSv1.3, or the library has no ML-KEM.
 - **Fix**: put `SSLOpenSSLConfCmd Curves X25519MLKEM768:X25519:prime256v1:secp384r1` in the TLS virtual host (or remove the line), allow TLS 1.3 with `SSLProtocol -all +TLSv1.2 +TLSv1.3`, then `apache2ctl configtest && systemctl reload apache2` (RHEL: `httpd`). Without root, included files may be unreadable and the row says so.
 
 ### TLS endpoint {#tls}
@@ -78,8 +80,8 @@ Kubernetes mode: the TLS entry point of an Ingress (or Gateway) host. Whether it
 
 pq-doctor reads the server's `KEXINIT` on port 22 (or `--ssh-port`) and lists the key-exchange methods it offers.
 
-- **post-quantum**: it offers a PQ method: `mlkem768x25519-sha256` (OpenSSH 9.9+, default from 10.0), `sntrup761x25519-sha512`, or the NIST-curve ML-KEM hybrids.
-- **not PQ**: only classical methods. Typical causes are OpenSSH 9.8 or older, or a `KexAlgorithms` line that leaves PQ out.
+- **PQ ready**: it offers a PQ method: `mlkem768x25519-sha256` (OpenSSH 9.9+, default from 10.0), `sntrup761x25519-sha512`, or the NIST-curve ML-KEM hybrids.
+- **not PQ ready**: only classical methods. Typical causes are OpenSSH 9.8 or older, or a `KexAlgorithms` line that leaves PQ out.
 - **Fix**: upgrade OpenSSH, or put `mlkem768x25519-sha256` first in `KexAlgorithms` and reload `sshd`.
 
 ### SSH endpoint {#ssh}
@@ -92,23 +94,23 @@ What this host's `ssh` offers when it connects out, read from `ssh -Q kex` and `
 
 ### PostgreSQL {#postgres}
 
-A real handshake using PostgreSQL's `SSLRequest`, on `localhost:5432` or a `postgres://` target. A server with `ssl = off` is **not PQ**: its connections are plaintext. PostgreSQL uses the system OpenSSL, but before version 18 `ssl_ecdh_curve` takes a single classical curve, so it can't use PQ groups even on OpenSSL 3.5 (some distros backport multi-group support). **Fix**: PostgreSQL 18+ on OpenSSL 3.5+, with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (the default doesn't include it), then reload. Clients (libpq, psycopg, PHP's pdo_pgsql, node-postgres) need OpenSSL 3.5+ too.
+A real handshake using PostgreSQL's `SSLRequest`, on `localhost:5432` or a `postgres://` target. A server with `ssl = off` is **not PQ ready**: its connections are plaintext. PostgreSQL uses the system OpenSSL, but before version 18 `ssl_ecdh_curve` takes a single classical curve, so it can't use PQ groups even on OpenSSL 3.5 (some distros backport multi-group support). **Fix**: PostgreSQL 18+ on OpenSSL 3.5+, with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (the default doesn't include it), then reload. Clients (libpq, psycopg, PHP's pdo_pgsql, node-postgres) need OpenSSL 3.5+ too.
 
 ### MySQL / MariaDB {#mysql}
 
-A real handshake on `localhost:3306` or a `mysql://` target: pq-doctor reads the server's greeting, sends an `SSLRequest` (no user name, no password; it never logs in), then does the TLS handshakes. The row shows the server version from the greeting. A server that doesn't offer TLS is **not PQ**: its connections are plaintext. MySQL 8.4 picks a classical group even on OpenSSL 3.5 and has no setting to change it. **Fix**: MariaDB linked against OpenSSL 3.5+, which negotiates `X25519MLKEM768` by itself; or MySQL 26.7+ built with OpenSSL 3.5+, which prefers PQ groups by default (`tls_kex` lists them, `force_pqc = ON` refuses classical sessions). If TLS is off, turn it on (`ssl_cert`, `ssl_key`, `require_secure_transport = ON`). Clients need OpenSSL 3.5+ too. **Unknown** with a message like "Host ... is not allowed to connect" means the server refused pq-doctor's address before TLS started.
+A real handshake on `localhost:3306` or a `mysql://` target: pq-doctor reads the server's greeting, sends an `SSLRequest` (no user name, no password; it never logs in), then does the TLS handshakes. The row shows the server version from the greeting. A server that doesn't offer TLS is **not PQ ready**: its connections are plaintext. MySQL 8.4 picks a classical group even on OpenSSL 3.5 and has no setting to change it. **Fix**: MariaDB linked against OpenSSL 3.5+, which negotiates `X25519MLKEM768` by itself; or MySQL 26.7+ built with OpenSSL 3.5+, which prefers PQ groups by default (`tls_kex` lists them, `force_pqc = ON` refuses classical sessions). If TLS is off, turn it on (`ssl_cert`, `ssl_key`, `require_secure_transport = ON`). Clients need OpenSSL 3.5+ too. **Unknown** with a message like "Host ... is not allowed to connect" means the server refused pq-doctor's address before TLS started.
 
 ### SQL Server {#mssql}
 
-A real handshake on `localhost:1433` or an `mssql://` / `sqlserver://` target. pq-doctor first tries TDS 8.0 strict encryption (TLS straight away, ALPN `tds/8.0`, SQL Server 2022+). If the server closes that connection, it falls back to TDS 7.x: a `PRELOGIN` asking for encryption, then the TLS handshake carried inside `PRELOGIN` packets. It never logs in and sends no credentials. The row shows the server version from the `PRELOGIN` response and which path worked. TDS 7.x encryption stops at TLS 1.2, which has no PQ groups, so **only strict encryption can be PQ**. A server that answers `ENCRYPT_NOT_SUP` is **not PQ** (plaintext). The strict attempt shows up in the SQL Server error log as error 17821 ("A valid TLS certificate is not configured to accept strict ... connections") on servers that aren't set up for it. **Fix**: SQL Server 2022+ with a certificate that strict encryption accepts, clients connecting with `Encrypt=Strict`, and a TLS library that offers ML-KEM with TLS 1.3: Schannel with the ML-KEM update on Windows ([Windows Schannel](#schannel)), OpenSSL 3.5+ on Linux. SQL Server 2022 on Linux rejects TLS 1.3 in `mssql-conf set network.tlsprotocols` (tested with 2022 CU27 on OpenSSL 3.0.2); Microsoft documents TLS 1.3 on by default from SQL Server 2025.
+A real handshake on `localhost:1433` or an `mssql://` / `sqlserver://` target. pq-doctor first tries TDS 8.0 strict encryption (TLS straight away, ALPN `tds/8.0`, SQL Server 2022+). If the server closes that connection, it falls back to TDS 7.x: a `PRELOGIN` asking for encryption, then the TLS handshake carried inside `PRELOGIN` packets. It never logs in and sends no credentials. The row shows the server version from the `PRELOGIN` response and which path worked. TDS 7.x encryption stops at TLS 1.2, which has no PQ groups, so **only strict encryption can be PQ**. A server that answers `ENCRYPT_NOT_SUP` is **not PQ ready** (plaintext). The strict attempt shows up in the SQL Server error log as error 17821 ("A valid TLS certificate is not configured to accept strict ... connections") on servers that aren't set up for it. **Fix**: SQL Server 2022+ with a certificate that strict encryption accepts, clients connecting with `Encrypt=Strict`, and a TLS library that offers ML-KEM with TLS 1.3: Schannel with the ML-KEM update on Windows ([Windows Schannel](#schannel)), OpenSSL 3.5+ on Linux. SQL Server 2022 on Linux rejects TLS 1.3 in `mssql-conf set network.tlsprotocols` (tested with 2022 CU27 on OpenSSL 3.0.2); Microsoft documents TLS 1.3 on by default from SQL Server 2025.
 
 ### Oracle TCPS {#oracle}
 
-A TLS handshake on `localhost:2484` or an `oracle://` / `tcps://` target (port 2484, the TCPS port in Oracle's examples). Oracle's native network encryption on 1521 is **not TLS**: it uses classical Diffie-Hellman key negotiation, and pq-doctor doesn't check it. A port without TLS is reported as plain Oracle Net, **not PQ**. **Fix**: add a TCPS endpoint to the listener with a wallet and point clients at it; check Oracle's documentation for your release for ML-KEM in TLS.
+A TLS handshake on `localhost:2484` or an `oracle://` / `tcps://` target (port 2484, the TCPS port in Oracle's examples). Oracle's native network encryption on 1521 is **not TLS**: it uses classical Diffie-Hellman key negotiation, and pq-doctor doesn't check it. A port without TLS is reported as plain Oracle Net, **not PQ ready**. **Fix**: add a TCPS endpoint to the listener with a wallet and point clients at it; check Oracle's documentation for your release for ML-KEM in TLS.
 
 ### CockroachDB {#cockroachdb}
 
-Port 26257 or a `cockroach://` target: CockroachDB speaks the PostgreSQL protocol, so pq-doctor sends a PostgreSQL `SSLRequest`, then does the TLS handshakes. A node started with `--insecure` is **not PQ** (plaintext). CockroachDB is Go and doesn't set a curve list, so releases built with Go 1.24+ negotiate `X25519MLKEM768` (tested: v26.4.2, Go 1.26). **Fix**: certificates instead of `--insecure`; a release built with Go 1.24+ (`cockroach version` shows the Go version).
+Port 26257 or a `cockroach://` target: CockroachDB speaks the PostgreSQL protocol, so pq-doctor sends a PostgreSQL `SSLRequest`, then does the TLS handshakes. A node started with `--insecure` is **not PQ ready** (plaintext). CockroachDB is Go and doesn't set a curve list, so releases built with Go 1.24+ negotiate `X25519MLKEM768` (tested: v26.4.2, Go 1.26). **Fix**: certificates instead of `--insecure`; a release built with Go 1.24+ (`cockroach version` shows the Go version).
 
 ### YugabyteDB {#yugabytedb}
 
@@ -116,11 +118,11 @@ A `yugabyte://` target (port 5433), or a Kubernetes port named `ysql`/`yugabyte`
 
 ### NATS {#nats}
 
-Port 4222 or a `nats://` target. The server speaks first with an `INFO {...}` line: pq-doctor reads it (the row shows the server version), and if it offers TLS (`tls_required` or `tls_available`), starts the TLS handshake. A server in `handshake_first` mode says nothing and waits for TLS: after 1.5 s of silence pq-doctor starts TLS. A server that doesn't offer TLS is **not PQ** (plaintext). nats-server sets its own curve list: up to 2.11 it's X25519, P-256, P-384, P-521, so it's classical even on Go 1.24+ (tested: 2.10.29); from 2.12 it starts with `X25519MLKEM768` (tested: 2.15.3). **Fix**: nats-server 2.12+, and no `curve_preferences` that leaves the hybrid out.
+Port 4222 or a `nats://` target. The server speaks first with an `INFO {...}` line: pq-doctor reads it (the row shows the server version), and if it offers TLS (`tls_required` or `tls_available`), starts the TLS handshake. A server in `handshake_first` mode says nothing and waits for TLS: after 1.5 s of silence pq-doctor starts TLS. A server that doesn't offer TLS is **not PQ ready** (plaintext). nats-server sets its own curve list: up to 2.11 it's X25519, P-256, P-384, P-521, so it's classical even on Go 1.24+ (tested: 2.10.29); from 2.12 it starts with `X25519MLKEM768` (tested: 2.15.3). **Fix**: nats-server 2.12+, and no `curve_preferences` that leaves the hybrid out.
 
 ### Redis {#redis}
 
-A TLS handshake on the Redis TLS port, when one is configured. A Redis port without TLS is reported as not PQ, because the traffic isn't encrypted at all (fine only if it never leaves the box). **Fix**: enable `tls-port` with a Redis built against OpenSSL 3.5+, or put a PQ TLS proxy in front of it.
+A TLS handshake on the Redis TLS port, when one is configured. A Redis port without TLS is reported as not PQ ready, because the traffic isn't encrypted at all (fine only if it never leaves the box). **Fix**: enable `tls-port` with a Redis built against OpenSSL 3.5+, or put a PQ TLS proxy in front of it.
 
 ### Service that may use TLS {#maybe-tls}
 
@@ -161,10 +163,10 @@ Remote Desktop on port 3389. pq-doctor completes RDP's negotiation, then the TLS
 
 Windows' own TLS, used by IIS, RDP, .NET, PowerShell and `curl.exe`. pq-doctor reads the build number, `Get-TlsEccCurve`, and the Group Policy curve list.
 
-- **not PQ, "needs an update"**: this build has no ML-KEM. It arrived in Windows 11 24H2/25H2 build 26100.8514 and in Windows Server 2025 (KB5099536).
-- **not PQ, "disabled (Windows' default)"**: the support is there, but `X25519_MLKEM768` is off. Turn it on with `Enable-TlsEccCurve -Name X25519_MLKEM768 -Position 0`.
+- **not PQ ready, "needs an update"**: this build has no ML-KEM. It arrived in Windows 11 24H2/25H2 build 26100.8514 and in Windows Server 2025 (KB5099536).
+- **not PQ ready, "disabled (Windows' default)"**: the support is there, but `X25519_MLKEM768` is off. Turn it on with `Enable-TlsEccCurve -Name X25519_MLKEM768 -Position 0`.
 - **"set by Group Policy"**: a policy value under `HKLM\SOFTWARE\Policies\Microsoft\Cryptography\Configuration\SSL\00010002` (`EccCurves`) overrides `Enable-TlsEccCurve`. Change the policy (the *ECC Curve Order* setting) instead.
-- **partial**: ML-KEM is enabled but not first.
+- **partly ready**: ML-KEM is enabled but not first.
 - The **IIS** and **PowerShell outbound (Schannel)** rows share this check. The PowerShell row is a real request.
 
 ## Outbound traffic
@@ -173,12 +175,12 @@ Windows' own TLS, used by IIS, RDP, .NET, PowerShell and `curl.exe`. pq-doctor r
 
 Rows like `curl outbound`, `HTTPie outbound`, `wget outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound` and `Ruby outbound`, plus the tools that download for you: `Homebrew (brew)` (its own curl for bottles, its portable Ruby for the API; `-v` shows both), `git over HTTPS` (the libcurl `git-remote-https` links, tested through the curl that uses the same library; Apple's git uses macOS's LibreSSL curl), and `nvm downloads` (the first curl on PATH). Each one makes a single real HTTPS request to `https://pq.cloudflareresearch.com/cdn-cgi/trace` with that runtime's own TLS stack, and reads back the group that was used (`kex=`). These requests happen only with `--online`; by default the rows are inferred from the library version.
 
-- **not PQ**: the runtime's TLS library has no ML-KEM. Node.js bundles its own OpenSSL (22.20+ and 24.x have 3.5). Python and Ruby use the OpenSSL they were built against. macOS's own curl, Python and Ruby use LibreSSL.
+- **not PQ ready**: the runtime's TLS library has no ML-KEM. Node.js bundles its own OpenSSL (22.20+ and 24.x have 3.5). Python and Ruby use the OpenSSL they were built against. macOS's own curl, Python and Ruby use LibreSSL.
 - **Fix**: upgrade the runtime, or rebuild it against OpenSSL 3.5+. Watch for code that pins curves (`CURLOPT_SSL_EC_CURVES`, `ecdhCurve`, `set_ecdh_curve`).
 
 ### Installed runtime versions {#versions}
 
-Rows like `Node.js versions installed` or `Java versions installed`. These cover every version pq-doctor finds under nvm, fnm, Volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs, not only the one on your `PATH`. **partial** means some are PQ and some aren't; **not PQ** means none are. Add `-v` to list each version with its verdict, TLS library, version manager and path. **Fix**: remove the old versions, or point projects at a PQ one (`.nvmrc`, `.python-version`, `.ruby-version`).
+Rows like `Node.js versions installed` or `Java versions installed`. These cover every version pq-doctor finds under nvm, fnm, Volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs, not only the one on your `PATH`. **partly ready** means some are PQ and some aren't; **not PQ ready** means none are. Add `-v` to list each version with its verdict, TLS library, version manager and path. **Fix**: remove the old versions, or point projects at a PQ one (`.nvmrc`, `.python-version`, `.ruby-version`).
 
 ### Java (JSSE) {#java}
 
@@ -189,15 +191,15 @@ Inferred from `java -version`. JDK 27 turns on `X25519MLKEM768` by default (JEP 
 pq-doctor reads the Go version embedded in the binaries it finds (`kubectl`, `gh`, `terraform`, `docker` and others). Go 1.24+ offers `X25519MLKEM768` by default. **Fix**: update the tool. Each one comes with its own Go.
 
 - **`gh`** gets a real test: a connection is only PQ if the server accepts it too, so pq-doctor probes the hosts gh is logged in to (`~/.config/gh/hosts.yml`; `api.github.com` for github.com, the instance itself for GitHub Enterprise Server). `-v` lists each host. Today `api.github.com` refuses PQ groups, so gh's HTTPS calls are classical even though gh offers ML-KEM; git over SSH to github.com is already PQ. There's nothing to change on your machine.
-- **`GODEBUG=tlsmlkem=0`** in the environment turns ML-KEM off in every Go program, so pq-doctor marks every Go CLI row not PQ when it's set. **Fix**: remove it from your shell profile.
+- **`GODEBUG=tlsmlkem=0`** in the environment turns ML-KEM off in every Go program, so pq-doctor marks every Go CLI row not PQ ready when it's set. **Fix**: remove it from your shell profile.
 
 ### cloudflared {#cloudflared}
 
-The Cloudflare Tunnel daemon. Releases from 2024 on use PQ key agreement to Cloudflare by default; older ones are **partial** (PQ only with `--post-quantum`). **Fix**: update `cloudflared`.
+The Cloudflare Tunnel daemon. Releases from 2024 on use PQ key agreement to Cloudflare by default; older ones are **partly ready** (PQ only with `--post-quantum`). **Fix**: update `cloudflared`.
 
 ### Tailscale {#tailscale}
 
-The control connection can be PQ, but the WireGuard data path has no PQ key exchange, so the row is **partial**. **Fix**: nothing in Tailscale today. Treat the tunnel as classical for traffic that must stay secret for years.
+The control connection can be PQ, but the WireGuard data path has no PQ key exchange, so the row is **partly ready**. **Fix**: nothing in Tailscale today. Treat the tunnel as classical for traffic that must stay secret for years.
 
 ### VPN apps {#vpn}
 
@@ -215,7 +217,7 @@ Apps that use `URLSession` or `Network.framework` offer `X25519MLKEM768` from ma
 
 ### SSH keys {#ssh-keys}
 
-The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on: the row is **info**. It turns **not PQ** only for keys that are weak even today: DSA, or RSA under 2048 bits. With `-v`, each key gets its own line: the file name, type, size and comment, weak keys first. **Fix**: replace those with Ed25519.
+The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on: the row is **info**. It turns **not PQ ready** only for keys that are weak even today: DSA, or RSA under 2048 bits. With `-v`, each key gets its own line: the file name, type, size and comment, weak keys first. **Fix**: replace those with Ed25519.
 
 ### Docker containers {#docker-hint}
 
@@ -225,14 +227,14 @@ An **info** row: containers bring their own OpenSSL, so the host's verdict doesn
 
 Every process listening on a TCP port, and the TLS stack its binary carries. pq-doctor judges a service by its TLS library, not its language, so this row covers what the specific rows don't: Go services (Traefik, Caddy, Prometheus, Grafana, Vault, Consul, etcd, MinIO, ...), C and C++ daemons (HAProxy, Envoy, Postfix, your own), Rust services and anything on the JVM (Kafka, Elasticsearch, Tomcat, Spring, Scala and Kotlin apps). Nothing is contacted: it reads the socket table (Linux `/proc/net/tcp{,6}`, macOS `lsof`, Windows `Get-NetTCPConnection`), each binary, and the libraries the process has loaded.
 
-- **Go**: the Go release in the binary's build info. Go 1.24+ offers `X25519MLKEM768` by default, unless `GODEBUG=tlsmlkem=0` is in the process's environment (read on Linux) or in the build's default GODEBUG. A Go 1.24+ toolchain builds a module whose `go.mod` says `go 1.23` or older with `tlsmlkem=0`, so such a service is **not PQ** even with a new toolchain.
-- **JVM** (the `java` launcher, or anything that loads `libjvm`): the JDK's `release` file. JDK 27+ is PQ by default; earlier JDKs are **not PQ** unless a PQ provider such as Bouncy Castle is configured.
+- **Go**: the Go release in the binary's build info. Go 1.24+ offers `X25519MLKEM768` by default, unless `GODEBUG=tlsmlkem=0` is in the process's environment (read on Linux) or in the build's default GODEBUG. A Go 1.24+ toolchain builds a module whose `go.mod` says `go 1.23` or older with `tlsmlkem=0`, so such a service is **not PQ ready** even with a new toolchain.
+- **JVM** (the `java` launcher, or anything that loads `libjvm`): the JDK's `release` file. JDK 27+ is PQ by default; earlier JDKs are **not PQ ready** unless a PQ provider such as Bouncy Castle is configured.
 - **OpenSSL loaded as a shared library** (Linux `/proc/<pid>/maps`, macOS `lsof`): the version text inside the exact `libcrypto` the process loaded. 3.5+ is PQ unless the service pins its groups.
-- **Statically linked**: OpenSSL's version text, rustls's crate version and provider (from the source paths Rust keeps for panic messages), BoringSSL, AWS-LC, wolfSSL. rustls 0.23.27+ with aws-lc-rs prefers `X25519MLKEM768` (0.23.22 to 0.23.26 support it at low priority: **partial**); rustls with ring is **not PQ**. These are marked *inferred*.
+- **Statically linked**: OpenSSL's version text, rustls's crate version and provider (from the source paths Rust keeps for panic messages), BoringSSL, AWS-LC, wolfSSL. rustls 0.23.27+ with aws-lc-rs prefers `X25519MLKEM768` (0.23.22 to 0.23.26 support it at low priority: **partly ready**); rustls with ring is **not PQ ready**. These are marked *inferred*.
 - **GnuTLS, wolfSSL, mbedTLS, BoringSSL, AWS-LC**: **unknown**. GnuTLS needs a leancrypto build and a priority string that enables the hybrid groups; wolfSSL turns ML-KEM on in its default build from 5.9.1, but what a service offers depends on its build. Probe the port to know.
 - **Interpreters** (Node.js, Python, Ruby, PHP) point to their outbound and versions rows. Services with rows of their own (sshd, nginx, Apache, PostgreSQL on 5432, MySQL/MariaDB on 3306, Redis) are marked *covered above*. Binaries with no TLS library of their own are listed without a verdict: on Windows they use Schannel, on macOS Apple's TLS, or they don't do TLS at all.
 
-Add `-v` to list each process with its ports, binary, stack and verdict; `--json` always has them under `items`. A service that is clearly **not PQ** and listens beyond loopback also gets a row of its own, like `traefik :443 (Go)`, so it shows without `-v`. Loopback-only services stay in the list as `info` ("local only"), with what was found in their binary: nothing outside the machine reaches them, so they don't count as PQ or not PQ. See [Local only](../guides/host-audit.md#local-only).
+Add `-v` to list each process with its ports, binary, stack and verdict; `--json` always has them under `items`. A service that is clearly **not PQ ready** and listens beyond loopback also gets a row of its own, like `traefik :443 (Go)`, so it shows without `-v`. Loopback-only services stay in the list as `info` ("local only"), with what was found in their binary: nothing outside the machine reaches them, so they don't count as PQ or not PQ. See [Local only](../guides/host-audit.md#local-only).
 
 On Linux, seeing other users' processes needs root; without it the row counts the listening ports it couldn't attribute. pq-doctor looks at up to 64 processes, reads at most 128 MiB of each binary (Go build info is read straight from its section, whatever the size), and stops scanning after 20 seconds. Containers have their own network namespace: audit them with `pq-doctor docker`.
 
@@ -254,10 +256,10 @@ With `--domain`, pq-doctor also probes your domain the way a visitor would and c
 
 Rows from `pq-doctor pcap`: one per server and protocol (`tls <name>:<port>`, `quic <name>:<port>`, `ssh <name or ip>:<port>`; servers without a name in their handshake are named from DNS answers and other connections' SNI). QUIC handshakes are read from Initial packets, decrypted with the keys anyone can derive from the client's connection ID. Identical connections are counted, not repeated: `-v` lists each kind of connection in a row with its count, and `--json` lists every connection under `connections`. A summary above the rows lists the clients that offered only classical key exchange (by process on macOS pktap captures, else by JA4 fingerprint) and the servers that refused ML-KEM. pq-doctor reads the cleartext start of each connection: the groups the client offered (TLS `supported_groups` and `key_share`, SSH KEXINIT) and the one the server chose (ServerHello, HelloRetryRequest, TLS 1.2 ServerKeyExchange).
 
-- **post-quantum**: the server chose a hybrid ML-KEM group (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) or SSH key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`).
-- **not PQ**: at least one connection was classical. The detail says which side wasn't ready: `client offered X25519MLKEM768 but server chose X25519` (fix the server), or `client offered only classical groups` (fix the client).
+- **PQ ready**: the server chose a hybrid ML-KEM group (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) or SSH key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`).
+- **not PQ ready**: at least one connection was classical. The detail says which side wasn't ready: `client offered X25519MLKEM768 but server chose X25519` (fix the server), or `client offered only classical groups` (fix the client).
 - **unknown**: only one direction of the handshake was captured, and the client offered ML-KEM.
-- **info**: connections that started before the capture. With a handshake to the same server elsewhere in the capture, they join that server's row with its server-side verdict, marked inferred (not PQ when the server refused ML-KEM; info when it accepts it, since this connection's client wasn't seen). The rest share one `started before the capture` row; `--probe` checks their named servers directly. `quic (UDP/443)` counts QUIC connections, whose handshakes are encrypted and aren't analysed yet.
+- **info**: connections that started before the capture. With a handshake to the same server elsewhere in the capture, they join that server's row with its server-side verdict, marked inferred (not PQ ready when the server refused ML-KEM; info when it accepts it, since this connection's client wasn't seen). The rest share one `started before the capture` row; `--probe` checks their named servers directly. `quic (UDP/443)` counts QUIC connections, whose handshakes are encrypted and aren't analysed yet.
 - **info**, QUIC: `quic (UDP/443)` counts QUIC connections without a verdict, with the reason: no Initial packet in the capture (the connection started before it), an incomplete ClientHello, or a QUIC version other than 1 and 2.
 - **Fix**: server side, the same as a [TLS endpoint](#tls) or [SSH endpoint](#ssh): a TLS library with ML-KEM and no pinned group list, or OpenSSH 9.9+. Client side: update the device's OS, app or firmware, or ask the vendor. See [Check any device from a packet capture](../guides/pcap.md).
 
@@ -265,9 +267,9 @@ Rows from `pq-doctor pcap`: one per server and protocol (`tls <name>:<port>`, `q
 
 Rows from `pq-doctor app`: a summary row (`app <id> (Android)` or `(iOS)`, `(macOS)`), then one row per TLS stack the package ships or relies on, with the files where it was found as items under `-v`.
 
-- **post-quantum**: the stack offers X25519MLKEM768 by default at this version: Apple system TLS with a minimum OS of 26, Flutter with Dart 3.13.7 / 3.14+, Cronet 133+, conscrypt-android 2.7.0+, Go 1.24+, OpenSSL 3.5+.
-- **partial**: Apple system TLS when the app also supports OS versions before 26 (those devices connect classically); App Transport Security exceptions or Android cleartext settings that allow plain HTTP.
-- **not PQ**: an older version of one of those stacks, or Secure Transport (Apple's legacy TLS API, which won't support quantum-secure TLS).
+- **PQ ready**: the stack offers X25519MLKEM768 by default at this version: Apple system TLS with a minimum OS of 26, Flutter with Dart 3.13.7 / 3.14+, Cronet 133+, conscrypt-android 2.7.0+, Go 1.24+, OpenSSL 3.5+.
+- **partly ready**: Apple system TLS when the app also supports OS versions before 26 (those devices connect classically); App Transport Security exceptions or Android cleartext settings that allow plain HTTP.
+- **not PQ ready**: an older version of one of those stacks, or Secure Transport (Apple's legacy TLS API, which won't support quantum-secure TLS).
 - **unknown**: Android's platform TLS (OkHttp, HttpsURLConnection), whose ML-KEM default comes with Conscrypt module updates and varies by device; Cronet from Google Play services; Unity, .NET, Mbed TLS, wolfSSL, GnuTLS; or a version pq-doctor couldn't find.
 - **info**: the summary, the network security config (pins don't limit the key exchange), Bouncy Castle, React Native, and ATS exceptions that only lower the minimum TLS version.
 - **Fix**: update the stack in the row (Flutter, Cronet, Conscrypt, OpenSSL, Go), move Secure Transport code to URLSession or Network.framework, raise the minimum OS when you can, and remove plain-HTTP exceptions. Check real devices with `pq-doctor pcap`. See [Check a mobile app](../guides/apps.md).

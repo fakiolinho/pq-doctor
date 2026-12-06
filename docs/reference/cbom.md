@@ -5,8 +5,8 @@
 Every TLS row records the server's certificate: key algorithm and size, signature algorithm, subject, issuer, validity and SHA-256 fingerprint. The table shows the key, and flags certificates that are expired or expire within 30 days:
 
 ```
-  + tls api.example.com:443   post-quantum  TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical)
-  x tls legacy.example.com    not PQ        TLS 1.2, classical only: secp256r1; cert RSA-2048 (classical), expires in 8 days
+  + tls api.example.com:443   PQ ready      TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical)
+  x tls legacy.example.com    not PQ ready  TLS 1.2, classical only: secp256r1; cert RSA-2048 (classical), expires in 8 days
 ```
 
 NIST IR 8547 deprecates RSA and elliptic-curve keys after 2030 and disallows them after 2035, so this list is the start of the authentication migration. With `--json`, the full details are under each row's `evidence.cert`.

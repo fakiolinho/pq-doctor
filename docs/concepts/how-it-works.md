@@ -27,9 +27,9 @@ For each TLS endpoint pq-doctor makes **two handshakes** with its own TLS client
 
 | Result | Status |
 |---|---|
-| 1 succeeds, and 2 picks a PQ group | post-quantum |
-| 1 succeeds, but 2 picks a classical group | partial: the server supports PQ but prefers classical |
-| 1 fails, 2 succeeds | not PQ |
+| 1 succeeds, and 2 picks a PQ group | PQ ready |
+| 1 succeeds, but 2 picks a classical group | partly ready: the server supports PQ but prefers classical |
+| 1 fails, 2 succeeds | not PQ ready |
 | Neither connects | unknown (the connection error is shown) |
 
 Certificates and handshake signatures are **not validated**. The probe asks which key exchange is used, not who the server is, and it has to work against `127.0.0.1`, self-signed origins, internal CAs and old X.509 v1 certificates. No credentials or application data are ever sent.
@@ -51,7 +51,7 @@ In SSH the *client's* preference decides what's used. A server that offers ML-KE
 
 With `--online`, each runtime found on the host (curl, PHP's curl extension, Ruby, Node.js, Python) runs a tiny snippet that fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`. Cloudflare's response includes `kex=<group>`: the group that runtime actually negotiated, with whatever OpenSSL it links and whatever system crypto policy applies. That is the strongest evidence available. It catches, for example, a PHP built against a different OpenSSL than the system one, or a RHEL crypto policy that removes ML-KEM.
 
-By default, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. LibreSSL before 4.x has no ML-KEM, so it's not PQ. For LibreSSL 4.x, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
+By default, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. LibreSSL before 4.x has no ML-KEM, so it's not PQ ready. For LibreSSL 4.x, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
 
 **The system OpenSSL** is tested rather than read from its version: pq-doctor runs `openssl s_client -groups X25519MLKEM768` against a closed local port. A library that doesn't know the group refuses before connecting; one that knows it gets as far as the connection error. Nothing leaves the machine.
 
@@ -64,7 +64,7 @@ By default, nothing leaves the host. The row is inferred from the TLS library ve
 ## nginx
 
 - `nginx -V` gives the OpenSSL nginx was built with, and the one it's *running* with if they differ. ≥ 3.5 means PQ by default.
-- `nginx -T` (needs root) dumps the full config. Any `ssl_ecdh_curve` that lists only classical groups makes the row not PQ, even if another server block is fine, because a pinned server is not PQ for its clients.
+- `nginx -T` (needs root) dumps the full config. Any `ssl_ecdh_curve` that lists only classical groups makes the row not PQ ready, even if another server block is fine, because a pinned server is not PQ for its clients.
 - The **HTTPS on this box** row is the live handshake to `127.0.0.1:443`, using SNI `localhost` (so it hits the default server).
 
 ## Logs: offered vs delivered
@@ -82,12 +82,12 @@ Behind Cloudflare, your origin's clients are Cloudflare's edge (which prefers PQ
 
 ## Coverage
 
-The verdict line counts how much of what pq-doctor judged is post-quantum: "17 of 31 layers post-quantum (54%)". It is in the terminal verdict, the HTML report and `--json` (`coverage`), and `--min-coverage` gates on it.
+The verdict line counts how much of what pq-doctor judged is PQ ready: "17 of 31 layers PQ ready (54%)". It is in the terminal verdict, the HTML report and `--json` (`coverage`), and `--min-coverage` gates on it.
 
 - **What counts:** every row with a verdict: `pq`, `partial`, `not_pq` and `unknown`. Info rows (SSH keys, containers not looked inside yet, notes) are left out.
-- **Partial counts as not yet post-quantum.** Only `pq` rows are in the numerator.
+- **Partly ready (`partial`) counts as not yet PQ ready.** Only `pq` rows are in the numerator.
 - **Unknown counts against you.** A row pq-doctor couldn't judge isn't known to be safe.
-- **Rounded down:** 99.6% is 99%, so 100% means every judged row is post-quantum.
+- **Rounded down:** 99.6% is 99%, so 100% means every judged row is PQ ready.
 - **Nothing judged, no number:** with no row that has a verdict, coverage is `null` in JSON and left out of the table, never 0% or 100%. `--min-coverage` exits 3, like `--strict`.
 - **`logs` counts connections,** not rows: the share of handshakes in the log that negotiated a post-quantum group (the `Post-quantum share` row). `pcap` and `app` count their rows like every other command, and show coverage in the tally under the table.
 

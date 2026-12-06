@@ -1,20 +1,20 @@
 # CI and monitoring
 
-Fixes slip back: a new server from an old image, a config copied from a 2019 blog post, a provider that rolls back. `--strict` makes pq-doctor exit with status **2** when any row is not PQ, and **3** when there was nothing to judge, so it can gate a pipeline or wake someone up.
+Fixes slip back: a new server from an old image, a config copied from a 2019 blog post, a provider that rolls back. `--strict` makes pq-doctor exit with status **2** when any row is not PQ ready, and **3** when there was nothing to judge, so it can gate a pipeline or wake someone up.
 
-Not there yet? Gate on progress instead: `--min-coverage <PERCENT>` exits **2** when fewer than that share of the judged rows are post-quantum, and **3** when there was nothing to judge, so coverage can't slide back while you work through the rest:
+Not there yet? Gate on progress instead: `--min-coverage <PERCENT>` exits **2** when fewer than that share of the judged rows are PQ ready, and **3** when there was nothing to judge, so coverage can't slide back while you work through the rest:
 
 ```bash
 pq-doctor scan --min-coverage 80
 ```
 
-Coverage is the verdict line's "17 of 31 layers post-quantum (54%)": partial counts as not yet post-quantum, info rows are left out, and the percentage is rounded down. It is a count, not a score ([why](../concepts/how-it-works.md#why-coverage-and-not-a-score)). Raise the threshold as you fix rows, and switch to `--strict` when you reach zero red rows; the two work together too.
+Coverage is the verdict line's "17 of 31 layers PQ ready (54%)": partly ready counts as not yet PQ ready, info rows are left out, and the percentage is rounded down. It is a count, not a score ([why](../concepts/how-it-works.md#why-coverage-and-not-a-score)). Raise the threshold as you fix rows, and switch to `--strict` when you reach zero red rows; the two work together too.
 
 | Exit status | Meaning |
 |---|---|
-| 0 | Done; with `--strict`, nothing is not PQ; with `--min-coverage`, coverage is at or above the threshold |
+| 0 | Done; with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold |
 | 1 | pq-doctor itself failed (bad arguments, an option the command doesn't take, unreadable file, no Kubernetes credentials) |
-| 2 | `--strict` and at least one row is not PQ, or coverage below `--min-coverage` |
+| 2 | `--strict` and at least one row is not PQ ready, or coverage below `--min-coverage` |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row has a verdict (a log without `$ssl_curve`, a capture without handshakes) |
 
 Partial, unknown and info rows don't fail `--strict`: they need a human decision, not a red build. A typo in a flag exits 1, never 2, and a gate that saw nothing exits 3 instead of passing; treat anything but 0 as a failed gate.
@@ -77,7 +77,7 @@ Keep stderr out of the JSON file: an error message in it would make the file unr
 
 ## GitHub code scanning (SARIF)
 
-`--format sarif` writes SARIF 2.1.0, which GitHub code scanning reads: each row that is not post-quantum becomes an error alert, each partial or unknown row a warning, and post-quantum and info rows are left out. Each check is a rule whose help links to its [findings glossary](../reference/findings.md) entry, and each alert carries the row's [stable id](../reference/json.md#finding-ids) as its fingerprint, so an alert stays the same alert from run to run and closes when the row turns post-quantum.
+`--format sarif` writes SARIF 2.1.0, which GitHub code scanning reads: each row that is not PQ ready (`not_pq`) becomes an error alert, each partly ready or unknown row a warning, and PQ ready and info rows are left out. Each check is a rule whose help links to its [findings glossary](../reference/findings.md) entry, and each alert carries the row's [stable id](../reference/json.md#finding-ids) as its fingerprint, so an alert stays the same alert from run to run and closes when the row turns post-quantum.
 
 ```yaml
 name: Post-quantum

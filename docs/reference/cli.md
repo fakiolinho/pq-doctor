@@ -33,7 +33,7 @@ These go before or after the command name.
 
 | Option | Default | Effect |
 |---|---|---|
-| `--format <FORMAT>` | table | `table` (aligned rows for a terminal), `json` ([JSON](json.md)), `html` (a self-contained [HTML report](../guides/html-report.md)), `markdown` (a short summary and a table of every row, for issues, PRs and wikis; the same document as the HTML report's Markdown export) or `sarif` (SARIF 2.1.0 for [GitHub code scanning](../guides/ci.md#github-code-scanning-sarif): one rule per check, a result per row that is not post-quantum, partial or unknown) |
+| `--format <FORMAT>` | table | `table` (aligned rows for a terminal), `json` ([JSON](json.md)), `html` (a self-contained [HTML report](../guides/html-report.md)), `markdown` (a short summary and a table of every row with its status label, for issues, PRs and wikis; the same document as the HTML report's Markdown export) or `sarif` (SARIF 2.1.0 for [GitHub code scanning](../guides/ci.md#github-code-scanning-sarif): one rule per check, a result per row that is not PQ ready, partly ready or unknown) |
 | `-o, --output <FILE>` | stdout | Write the output to this file instead of stdout (any format, also `--cbom`). Created with mode 0600 on unix (an existing file is truncated and tightened to 0600). Prints `Wrote <FILE>` on stderr. |
 | `--json` | off | Same as `--format json` |
 | `--asset <NAME>` | the hostname | The `asset` field of the report (JSON, HTML, Markdown, SARIF): the name a fleet tool files it under. 1 to 256 characters, no control characters ([identity fields](json.md#the-envelope)) |
@@ -54,8 +54,8 @@ Each command takes only the options that mean something for it; any other is an 
 
 | Option | Default | Effect | Commands |
 |---|---|---|---|
-| `--strict` | off | Exit 2 if any row is not PQ, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `verify`, `completions`, `man` |
-| `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are post-quantum, 3 if no row has a verdict. Partial counts as not yet post-quantum; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `completions`, `man` |
+| `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `verify`, `completions`, `man` |
+| `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
@@ -172,9 +172,9 @@ Answers `GET /cdn-cgi/trace` over HTTPS with Cloudflare-style `key=value` lines,
 
 | Status | Meaning |
 |---|---|
-| 0 | Success (and, with `--strict`, nothing is not PQ; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
+| 0 | Success (and, with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
 | 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, or a contact air-gapped mode refuses (`--online`, a target elsewhere) |
-| 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify |
+| 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 
-Partial, unknown and info rows don't fail `--strict`; partial and unknown rows do count against `--min-coverage`. A usage error is never 2, so a typo in a CI flag can't pass for "not post-quantum".
+Partly ready, unknown and info rows don't fail `--strict`; partly ready and unknown rows do count against `--min-coverage`. A usage error is never 2, so a typo in a CI flag can't pass for "not PQ ready".

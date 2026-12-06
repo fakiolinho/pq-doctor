@@ -21,7 +21,7 @@ The CDN protects the visitor-to-edge leg. The edge-to-origin leg, your server's 
 **Why is PostgreSQL red on a brand-new OpenSSL 3.5 server?**
 PostgreSQL before 18 can set only one classical curve. Upgrade to 18 and set `ssl_groups`; `heal` has the line.
 
-**Why is Tailscale only partial?**
+**Why is Tailscale only partly ready?**
 Its WireGuard tunnels don't use a PQ key exchange yet, and there's no switch for it. Use PQ protocols inside the tunnel for sensitive traffic.
 
 **Does it check certificates?**
