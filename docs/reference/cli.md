@@ -27,33 +27,46 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 
 While a scan runs for more than a moment, a spinner on stderr shows what pq-doctor is checking and for how long. It appears only on a terminal (not in pipes, CI logs, or when `CI` is set), and it's erased before the results print, so `--json`, `--cbom`, `--format html` and redirected output are unchanged.
 
+These go before or after the command name.
+
 | Option | Default | Effect |
 |---|---|---|
 | `--format <FORMAT>` | table | `table` (aligned rows for a terminal), `json` ([JSON](json.md)) or `html` (a self-contained [HTML report](../guides/html-report.md)) |
 | `-o, --output <FILE>` | stdout | Write the output to this file instead of stdout (any format, also `--cbom`). Created with mode 0600 on unix (an existing file is truncated and tightened to 0600). Prints `Wrote <FILE>` on stderr. |
 | `--json` | off | Same as `--format json` |
-| `--brief` | off | Hide the detail column |
-| `--strict` | off | Exit 2 if any row is not PQ |
-| `--fix` | off | Print a fix plan after the table |
-| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)) |
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed runtime version, running container, listening service, captured connection or file in an app package |
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
-| `--timeout <S>` | 5 | Per-connection timeout in seconds |
 | `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, and (for `docker`) pulling the image and testing outbound rows inside containers. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
 | `--privileged` | off | Opt in to root-only reads (nginx and Apache config, telephony configs, other users' processes). Run as root, or on Linux with `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`; reads that still fail are reported in the closing line. Running as root opts in too |
 | `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON |
-| `-h, --help` | | Help |
+| `-h, --help` | | Help: the command's own options, then these |
 | `-V, --version` | | Version |
+
+## Options per command
+
+Each command takes only the options that mean something for it; any other is an error (exit 1) that names the commands it belongs to, e.g. `heal --cbom` or `pcap --ssh-port`. `pq-doctor <command> --help` lists the command's own options.
+
+| Option | Default | Effect | Commands |
+|---|---|---|---|
+| `--strict` | off | Exit 2 if any row is not PQ, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `completions`, `man` |
+| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
+| `--brief` | off | Hide the detail column | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
+| `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `docker`, `pcap` |
+| `--ssh-port`, `--https-port`, `--config-root` | | [Host audit options](#host-audit-and-heal-options) | `scan`, `heal` |
+| `--domain <NAME>` | | [Host audit options](#host-audit-and-heal-options) | `scan` |
+
+With no command, pq-doctor runs `scan` and takes its options: `pq-doctor --domain example.com --strict` is `pq-doctor scan --domain example.com --strict`, and `scan`'s options also work before the word `scan`. Before any other command they are an error, as after it.
 
 ## Host audit and `heal` options
 
 | Option | Default | Effect |
 |---|---|---|
-| `--ssh-port <PORT>` | 22 | Local SSH port |
-| `--https-port <PORT>` | 443 | Local HTTPS port |
-| `--domain <NAME>` | | Also check this host's public name from the outside (HTTPS, SSH) and compare with the inside view (repeatable) |
-| `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory |
+| `--ssh-port <PORT>` | 22 | Local SSH port (`scan`, `heal`) |
+| `--https-port <PORT>` | 443 | Local HTTPS port (`scan`, `heal`) |
+| `--domain <NAME>` | | `scan` only: also check this host's public name from the outside (HTTPS, SSH) and compare with the inside view (repeatable) |
+| `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory (`scan`, `heal`) |
 
 ## `probe`
 
@@ -87,7 +100,7 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 
 | Option | Effect |
 |---|---|
-| `--from <FILE>` | Heal a report saved with `--json` instead of auditing this host |
+| `--from <FILE>` | Heal a report saved with `--json` instead of auditing this host (not with the host audit options or `--timeout`: nothing is audited) |
 
 ## `logs`
 
@@ -129,6 +142,9 @@ Both are generated from the same definition as `--help`, so they always match th
 
 | Status | Meaning |
 |---|---|
-| 0 | Success (and, with `--strict`, nothing is not PQ) |
-| 1 | pq-doctor failed: bad arguments, unreadable input, no Kubernetes credentials |
+| 0 | Success (and, with `--strict`, nothing is not PQ). Also `--help`, `--version` and `--plan` |
+| 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials |
 | 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection) |
+| 3 | `--strict` and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
+
+Partial, unknown and info rows don't fail `--strict`. A usage error is never 2, so a typo in a CI flag can't pass for "not post-quantum".

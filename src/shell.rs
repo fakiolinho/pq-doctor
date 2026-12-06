@@ -51,13 +51,20 @@ pub fn man(cmd: Command) -> io::Result<Vec<u8>> {
         .text([roman("The audit ran (whatever it found).")])
         .control("TP", [])
         .text([bold("1")])
-        .text([roman("An error stopped pq-doctor.")])
+        .text([roman("An error stopped pq-doctor, including a command-line usage error.")])
         .control("TP", [])
         .text([bold("2")])
         .text([
             roman("With "),
             bold("--strict"),
-            roman(": at least one layer is not post-quantum. Also a command-line usage error."),
+            roman(": at least one layer is not post-quantum."),
+        ])
+        .control("TP", [])
+        .text([bold("3")])
+        .text([
+            roman("With "),
+            bold("--strict"),
+            roman(": nothing to judge (no row with a verdict, e.g. a log without key-exchange groups)."),
         ])
         .control("SH", ["ENVIRONMENT"])
         .control("TP", [])

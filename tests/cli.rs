@@ -1,4 +1,5 @@
-//! The output flags, end to end: `--format`, `--json`, `-o`.
+//! The command line, end to end: output flags (`--format`, `--json`, `-o`),
+//! per-command options and exit statuses.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -107,4 +108,134 @@ fn json_and_format_conflict() {
         .output()
         .unwrap();
     assert!(!o.status.success());
+}
+
+fn code(args: &[&str]) -> (Option<i32>, String, String) {
+    let o = bin().args(args).output().unwrap();
+    (
+        o.status.code(),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+        String::from_utf8_lossy(&o.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn usage_errors_exit_1_not_2() {
+    let (c, _, err) = code(&["--no-such-flag"]);
+    assert_eq!(c, Some(1), "{err}");
+    let (c, _, _) = code(&["probe", "--timeout", "soon", "example.com"]);
+    assert_eq!(c, Some(1));
+    let (c, _, _) = code(&["completions"]);
+    assert_eq!(c, Some(1), "a missing argument is a usage error too");
+}
+
+#[test]
+fn help_and_version_exit_0() {
+    for args in [
+        &["--help"][..],
+        &["-h"],
+        &["--version"],
+        &["help"],
+        &["pcap", "--help"],
+    ] {
+        let (c, out, _) = code(args);
+        assert_eq!(c, Some(0), "{args:?}");
+        assert!(!out.is_empty(), "{args:?} prints on stdout");
+    }
+}
+
+#[test]
+fn options_of_other_commands_are_errors() {
+    let (c, _, err) = code(&["heal", "--cbom"]);
+    assert_eq!(c, Some(1));
+    assert!(err.contains("'--cbom'"), "{err}");
+    assert!(err.contains("--cbom applies to: scan, probe"), "{err}");
+    let (c, _, err) = code(&["pcap", "x.pcap", "--ssh-port", "2222"]);
+    assert_eq!(c, Some(1));
+    assert!(err.contains("--ssh-port applies to: scan, heal"), "{err}");
+    // Scan options before another command are refused the same way.
+    let (c, _, err) = code(&["--domain", "example.com", "logs", "x.log"]);
+    assert_eq!(c, Some(1));
+    assert!(err.contains("--domain is a `scan` option"), "{err}");
+    let (c, _, _) = code(&["heal", "--from", "x.json", "--ssh-port", "2222"]);
+    assert_eq!(c, Some(1), "heal --from audits nothing locally");
+}
+
+#[test]
+fn help_lists_only_the_commands_options() {
+    let (_, out, _) = code(&["pcap", "--help"]);
+    assert!(!out.contains("--ssh-port"), "{out}");
+    assert!(!out.contains("--domain"), "{out}");
+    assert!(out.contains("--strict") && out.contains("--json"), "{out}");
+    let (_, out, _) = code(&["heal", "--help"]);
+    assert!(
+        !out.contains("--cbom") && !out.contains("--domain"),
+        "{out}"
+    );
+    assert!(out.contains("--ssh-port"), "{out}");
+}
+
+#[test]
+fn scan_options_still_work_without_a_command() {
+    // `pq-doctor` runs scan; its options go before or after `scan`.
+    for args in [
+        &["--domain", "example.com", "--strict", "--plan"][..],
+        &["--strict", "--ssh-port", "2222", "scan", "--plan"],
+        &["scan", "--domain", "example.com", "--strict", "--plan"],
+    ] {
+        let (c, out, err) = code(args);
+        assert_eq!(c, Some(0), "{args:?}: {err}");
+        assert!(out.contains("`scan`"), "{args:?}: {out}");
+    }
+    let (_, out, _) = code(&["--ssh-port", "2222", "scan", "--plan"]);
+    assert!(out.contains("127.0.0.1:2222"), "{out}");
+}
+
+#[test]
+fn strict_not_pq_exits_2() {
+    let from = saved_report();
+    let (c, _, err) = code(&["heal", "--from", from.to_str().unwrap(), "--strict"]);
+    assert_eq!(c, Some(2), "{err}");
+    let (c, _, _) = code(&["heal", "--from", from.to_str().unwrap()]);
+    assert_eq!(c, Some(0), "no --strict, no verdict in the status");
+}
+
+#[test]
+fn strict_with_nothing_to_judge_exits_3() {
+    let log = tmp("no-curve.log");
+    std::fs::write(
+        &log,
+        "127.0.0.1 [06/Dec/2026] \"GET / HTTP/1.1\" 200 TLSv1.3\n",
+    )
+    .unwrap();
+    let log = log.to_str().unwrap();
+    for args in [
+        &["logs", log, "--strict"][..],
+        &["logs", log, "--strict", "--json"],
+    ] {
+        let (c, _, err) = code(args);
+        assert_eq!(c, Some(3), "{args:?}: {err}");
+    }
+    let (c, _, _) = code(&["logs", log]);
+    assert_eq!(c, Some(0), "without --strict an empty log is fine");
+    let (c, _, _) = code(&["logs", log, "--strict", "--plan"]);
+    assert_eq!(c, Some(0), "--plan judges nothing");
+
+    // A capture without handshakes: a pcap header and no packets.
+    let cap = tmp("empty.pcap");
+    let mut hdr = vec![0xd4, 0xc3, 0xb2, 0xa1, 2, 0, 4, 0];
+    hdr.extend([0; 8]);
+    hdr.extend(65535u32.to_le_bytes());
+    hdr.extend(1u32.to_le_bytes());
+    std::fs::write(&cap, hdr).unwrap();
+    let (c, _, err) = code(&["pcap", cap.to_str().unwrap(), "--strict"]);
+    assert_eq!(c, Some(3), "{err}");
+}
+
+#[test]
+fn strict_with_a_pq_verdict_exits_0() {
+    let log = tmp("pq.log");
+    std::fs::write(&log, "1.2.3.4 \"GET /\" 200 TLSv1.3 X25519MLKEM768\n").unwrap();
+    let (c, _, err) = code(&["logs", log.to_str().unwrap(), "--strict"]);
+    assert_eq!(c, Some(0), "{err}");
 }

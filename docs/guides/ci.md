@@ -1,14 +1,15 @@
 # CI and monitoring
 
-Fixes slip back: a new server from an old image, a config copied from a 2019 blog post, a provider that rolls back. `--strict` makes pq-doctor exit with status **2** when any row is not PQ, so it can gate a pipeline or wake someone up.
+Fixes slip back: a new server from an old image, a config copied from a 2019 blog post, a provider that rolls back. `--strict` makes pq-doctor exit with status **2** when any row is not PQ, and **3** when there was nothing to judge, so it can gate a pipeline or wake someone up.
 
 | Exit status | Meaning |
 |---|---|
 | 0 | Done; with `--strict`, nothing is not PQ |
-| 1 | pq-doctor itself failed (bad arguments, unreadable file, no Kubernetes credentials) |
+| 1 | pq-doctor itself failed (bad arguments, an option the command doesn't take, unreadable file, no Kubernetes credentials) |
 | 2 | `--strict` and at least one row is not PQ |
+| 3 | `--strict` and nothing to judge: no row has a verdict (a log without `$ssl_curve`, a capture without handshakes) |
 
-Partial, unknown and info rows don't fail `--strict`: they need a human decision, not a red build.
+Partial, unknown and info rows don't fail `--strict`: they need a human decision, not a red build. A typo in a flag exits 1, never 2, and a gate that saw nothing exits 3 instead of passing; treat anything but 0 as a failed gate.
 
 ## GitHub Actions
 

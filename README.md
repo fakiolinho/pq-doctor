@@ -152,9 +152,9 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--format html -o report.html` | A single self-contained HTML report (summary, grouped tables, filters, fix plan) to open in a browser or attach to a ticket. Makes no network requests when opened. |
 | `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`); same as `--format json`. |
 | `-o <file>` | Write the output to a file instead of stdout. |
-| `--fix` | After the table, print a step-by-step fix plan for every red row. |
-| `--cbom` | Print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
-| `--strict` | Exit status 2 if any row is not PQ: drop it into CI, cron or a deploy gate. |
+| `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
+| `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
+| `--strict` | Exit status 2 if any row is not PQ, 3 if there was nothing to judge: drop it into CI, cron or a deploy gate. Usage errors exit 1. |
 | `--brief` | Row and status only: hide the detail column. |
 | `--style boxed` | A bordered table instead of plain rows. |
 | `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |
@@ -162,11 +162,11 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--online` | Opt in to outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com` to see what it negotiates. Off by default: outbound rows are inferred from library versions. |
 | `--privileged` | Opt in to root-only reads (nginx config, other users' processes); run as root or with the Linux capabilities. |
 | `--plan` | Dry run: print what the command would read, run and connect to, and the privileges it needs, then exit. |
-| `--timeout <s>` | Per-connection timeout (default 5). |
+| `--timeout <s>` | Commands that connect (`scan`, `heal`, `probe`, `k8s`, `docker`, `pcap`): per-connection timeout (default 5). |
 | `--domain <name>` | `scan`: also check this host's public name from the outside (HTTPS, SSH) and compare it with the inside view. Repeatable. |
-| `--ssh-port <port>` | `scan`: the local SSH port to probe (default 22). |
-| `--https-port <port>` | `scan`: the local HTTPS port to probe (default 443). |
-| `--config-root <dir>` | `scan`: read Asterisk, FreeSWITCH and Kamailio configs under this directory instead of `/`. |
+| `--ssh-port <port>` | `scan`, `heal`: the local SSH port to probe (default 22). |
+| `--https-port <port>` | `scan`, `heal`: the local HTTPS port to probe (default 443). |
+| `--config-root <dir>` | `scan`, `heal`: read Asterisk, FreeSWITCH and Kamailio configs under this directory instead of `/`. |
 | `-V`, `--version` | Print the version. |
 
 `pq-doctor <command> --help` lists the rest, e.g. `--namespace`, `--all-ports` and `--sni`.
