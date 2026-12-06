@@ -18,7 +18,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **Apache config** | Apache is installed (`apachectl`, `apache2` or `httpd`) or its config exists | The OpenSSL mod_ssl links, and any `SSLOpenSSLConfCmd Curves`/`Groups` that pins classical groups or `SSLProtocol` that leaves out TLS 1.3 |
 | **SSH server (:22)** | Something listens on 22 | The key exchanges the server offers (from its KEXINIT) |
 | **SSH client (outbound)** | `ssh` is installed | `ssh -V`: 9.0+ offers sntrup761, 9.9+ offers ML-KEM |
-| **curl / HTTPie / PHP / Ruby / Node.js / Python outbound** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
+| **curl / HTTPie / wget / PHP / Ruby / Node.js / Python outbound**, **Homebrew**, **git over HTTPS**, **nvm downloads** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
 | **Java (JSSE)** | `java` is installed | Version: JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
 | **Tailscale** | `tailscale` is installed | Always partial: the WireGuard data plane isn't PQ yet |

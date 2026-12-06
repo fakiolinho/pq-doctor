@@ -6,6 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Downloads by your tools, tested for real**: `Homebrew (brew)` (its curl and its portable Ruby), `git over HTTPS` (through the libcurl git links; Apple's git uses macOS's LibreSSL curl, so it's classical), `wget outbound` and `nvm downloads` (the first curl on PATH), each with a heal plan.
 - **HTTPie outbound**: a real request with HTTPie (`http`), and the OpenSSL of the Python it runs on.
 - **gh tested against its servers**: the `gh` row probes the hosts gh is logged in to (api.github.com, or your GitHub Enterprise Server). Today api.github.com refuses PQ groups, so gh's HTTPS calls are reported as classical even though gh offers ML-KEM. `GODEBUG=tlsmlkem=0` now marks every Go CLI not PQ.
 - **Apache config** row in the host audit: reads the Debian, RHEL or Homebrew config (following `Include`), and reports `SSLOpenSSLConfCmd Curves`/`Groups` that pin classical groups, an `SSLProtocol` without TLSv1.3, or a library without ML-KEM. `heal` gives the config line and the reload command for the OS.

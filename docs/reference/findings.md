@@ -128,7 +128,7 @@ Windows' own TLS, used by IIS, RDP, .NET, PowerShell and `curl.exe`. pq-doctor r
 
 ### Outbound requests {#outbound}
 
-Rows like `curl outbound`, `HTTPie outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound` and `Ruby outbound`. Each one makes a single real HTTPS request to `https://pq.cloudflareresearch.com/cdn-cgi/trace` with that runtime's own TLS stack, and reads back the group that was used (`kex=`). Use `--offline` to skip these rows.
+Rows like `curl outbound`, `HTTPie outbound`, `wget outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound` and `Ruby outbound`, plus the tools that download for you: `Homebrew (brew)` (its own curl for bottles, its portable Ruby for the API; `-v` shows both), `git over HTTPS` (the libcurl `git-remote-https` links, tested through the curl that uses the same library; Apple's git uses macOS's LibreSSL curl), and `nvm downloads` (the first curl on PATH). Each one makes a single real HTTPS request to `https://pq.cloudflareresearch.com/cdn-cgi/trace` with that runtime's own TLS stack, and reads back the group that was used (`kex=`). Use `--offline` to skip these rows.
 
 - **not PQ**: the runtime's TLS library has no ML-KEM. Node.js bundles its own OpenSSL (22.20+ and 24.x have 3.5). Python and Ruby use the OpenSSL they were built against. macOS's own curl, Python and Ruby use LibreSSL.
 - **Fix**: upgrade the runtime, or rebuild it against OpenSSL 3.5+. Watch for code that pins curves (`CURLOPT_SSL_EC_CURVES`, `ecdhCurve`, `set_ecdh_curve`).

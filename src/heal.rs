@@ -549,6 +549,31 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: Some("ssh -V   # OpenSSH_9.9 or newer".into()),
         },
 
+        "outbound-curl" if f.layer == "git over HTTPS" => Remedy {
+            summary: "git's HTTPS goes through the libcurl it was built with; changing PATH for curl doesn't change it.".into(),
+            steps: vec![
+                match os {
+                    Os::Mac => code(
+                        "Apple's git uses macOS's libcurl (LibreSSL). Use Homebrew's git, which links Homebrew's curl, and put it first on PATH:",
+                        "brew install git\nwhich git   # should be $(brew --prefix)/bin/git",
+                    ),
+                    _ => os.openssl_upgrade(),
+                },
+                step("Or use SSH remotes (git@host:org/repo.git): OpenSSH 10 negotiates mlkem768x25519-sha256 by default."),
+            ],
+            verify: Some("pq-doctor   # the git over HTTPS row".into()),
+        },
+        "outbound-curl" if f.layer == "nvm downloads" => Remedy {
+            summary: "nvm downloads Node.js with the first curl on PATH, which here has no ML-KEM.".into(),
+            steps: vec![match os {
+                Os::Mac => code(
+                    "Put Homebrew's curl first on PATH (nvm picks it up in new shells):",
+                    "brew install curl\necho 'export PATH=\"$(brew --prefix curl)/bin:$PATH\"' >> ~/.zshrc",
+                ),
+                _ => os.openssl_upgrade(),
+            }],
+            verify: Some("pq-doctor   # the nvm downloads row".into()),
+        },
         c if c.starts_with("outbound-") => outbound_remedy(f, os, &c["outbound-".len()..]),
 
         "java" => Remedy {
@@ -799,6 +824,15 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             step("Rebuild Ruby (rbenv/ruby-build/asdf) after upgrading OpenSSL, then reinstall gems with native extensions (`bundle pristine`). Puma, Net::HTTP, Faraday and ActionMailer all inherit Ruby's OpenSSL."),
             code("Check which library Ruby uses:", "ruby -ropenssl -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'"),
         ],
+        "brew" => vec![
+            code("Homebrew downloads with its own curl and talks to its API with its portable Ruby; updating Homebrew updates both:", "brew update && brew upgrade curl"),
+            step("If `brew config` shows Curl => /usr/bin/curl, Homebrew is using macOS's curl (LibreSSL): set HOMEBREW_FORCE_BREWED_CURL=1 in your shell profile so it uses Homebrew's own."),
+        ],
+        "wget" => vec![
+            step("wget uses OpenSSL or GnuTLS, whichever it was built with (`wget --version` shows +ssl/openssl or +ssl/gnutls). Upgrade wget together with that library:"),
+            code("macOS (Homebrew) / Debian-Ubuntu / RHEL-Fedora:", "brew upgrade wget\nsudo apt upgrade wget\nsudo dnf upgrade wget"),
+            os.openssl_upgrade(),
+        ],
         "httpie" => vec![
             step("HTTPie runs on its own Python, and that Python's `ssl` module decides the groups. Reinstall HTTPie on a Python built against OpenSSL 3.5+:"),
             code(
@@ -832,6 +866,8 @@ fn runtime_name(r: &str) -> &str {
         "ruby" => "Ruby",
         "curl" => "curl",
         "httpie" => "HTTPie",
+        "brew" => "Homebrew",
+        "wget" => "wget",
         other => other,
     }
 }

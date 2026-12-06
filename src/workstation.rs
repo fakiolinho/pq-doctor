@@ -1061,9 +1061,216 @@ pub fn container_items(out: &str) -> Vec<Item> {
         .collect()
 }
 
+/// `brew config` lines like `Curl: 8.19.0 => /opt/homebrew/opt/curl/bin/curl`:
+/// the path after `=>` for a key.
+pub fn brew_config_path(config: &str, key: &str) -> Option<String> {
+    config
+        .lines()
+        .find(|l| l.starts_with(&format!("{key}:")))
+        .and_then(|l| l.split("=>").nth(1))
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+}
+
+/// The curl binary that uses the same libcurl a program links: macOS's
+/// /usr/lib/libcurl is /usr/bin/curl's; a Homebrew libcurl is Homebrew's curl.
+pub fn curl_for_libcurl(lib: &str) -> Option<&'static str> {
+    if lib.starts_with("/usr/lib/") || lib.starts_with("/lib/") {
+        Some("/usr/bin/curl")
+    } else if lib.contains("/opt/homebrew/") {
+        Some("/opt/homebrew/opt/curl/bin/curl")
+    } else if lib.contains("/usr/local/") {
+        Some("/usr/local/opt/curl/bin/curl")
+    } else {
+        None
+    }
+}
+
+/// A real request with a curl binary: (version line, trace output).
+fn curl_trace(curl: &str, offline: bool) -> Option<(String, Option<String>)> {
+    let v = output(Path::new(curl), &["-V"])?;
+    let first = v.lines().next()?.to_string();
+    let trace = (!offline)
+        .then(|| {
+            output(
+                Path::new(curl),
+                &["-s", "--max-time", "8", crate::host::TRACE_URL],
+            )
+        })
+        .flatten();
+    Some((first, trace))
+}
+
+fn item_from(name: &str, f: &Finding) -> Item {
+    Item {
+        name: name.to_string(),
+        status: Some(f.status),
+        detail: f.detail.clone(),
+    }
+}
+
+/// Worst first: not PQ, unknown, partial, PQ.
+fn worst(statuses: &[Status]) -> Status {
+    for s in [Status::NotPq, Status::Unknown, Status::Partial] {
+        if statuses.contains(&s) {
+            return s;
+        }
+    }
+    Status::Pq
+}
+
+/// Homebrew: bottles come down with Homebrew's curl; `brew` itself (API,
+/// formulae JSON) runs on its portable Ruby. Both tested for real.
+fn homebrew(offline: bool) -> Option<Finding> {
+    let brew = which("brew")?;
+    let config = output(&brew, &["config"])?;
+    let mut items = Vec::new();
+    if let Some(curl) = brew_config_path(&config, "Curl") {
+        if let Some((v, trace)) = curl_trace(&curl, offline) {
+            let f = crate::host::outbound_finding("downloads", Some(&v), trace.as_deref());
+            items.push(item_from(&format!("downloads (curl {curl})"), &f));
+        }
+    }
+    if let Some(ruby) = brew_config_path(&config, "Homebrew Ruby") {
+        let lib = output(
+            Path::new(&ruby),
+            &["-ropenssl", "-e", "puts OpenSSL::OPENSSL_LIBRARY_VERSION"],
+        );
+        let trace = (!offline)
+            .then(|| {
+                output(
+                    Path::new(&ruby),
+                    &[
+                        "-rnet/http",
+                        "-e",
+                        "puts Net::HTTP.get(URI(ARGV[0]))",
+                        crate::host::TRACE_URL,
+                    ],
+                )
+            })
+            .flatten();
+        let f = crate::host::outbound_finding("api", lib.as_deref(), trace.as_deref());
+        items.push(item_from("API and metadata (Homebrew's Ruby)", &f));
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let status = worst(&items.iter().filter_map(|i| i.status).collect::<Vec<_>>());
+    let detail = match status {
+        Status::Pq => "downloads and API calls negotiate ML-KEM".to_string(),
+        _ => items
+            .iter()
+            .filter(|i| i.status != Some(Status::Pq))
+            .map(|i| format!("{}: {}", i.name, i.detail))
+            .collect::<Vec<_>>()
+            .join("; "),
+    };
+    Some(
+        Finding::new("Homebrew (brew)", status, detail)
+            .with_check("outbound-brew")
+            .with_items(items),
+    )
+}
+
+/// git over HTTPS goes through the libcurl its `git-remote-https` links, so
+/// test the curl that uses the same libcurl.
+fn git_https(offline: bool) -> Option<Finding> {
+    let git = which("git")?;
+    let version = output(&git, &["--version"])?;
+    let version = version.lines().next()?.trim().to_string();
+    let exec = output(&git, &["--exec-path"])?;
+    let helper = Path::new(exec.lines().next()?.trim()).join("git-remote-https");
+    let linked = if cfg!(target_os = "macos") {
+        output(Path::new("otool"), &["-L", &helper.to_string_lossy()])
+    } else {
+        output(Path::new("ldd"), &[&helper.to_string_lossy()])
+    }?;
+    let lib = linked
+        .lines()
+        .map(str::trim)
+        .find(|l| l.contains("libcurl"))
+        .map(|l| {
+            // otool: "/usr/lib/libcurl.4.dylib (compat...)"; ldd: "libcurl.so.4 => /usr/lib/x86_64-linux-gnu/libcurl.so.4 (0x...)"
+            l.split("=>")
+                .last()
+                .unwrap_or(l)
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .to_string()
+        })?;
+    let curl = curl_for_libcurl(&lib)?;
+    let (v, trace) = curl_trace(curl, offline)?;
+    let f = crate::host::outbound_finding("git (HTTPS)", Some(&v), trace.as_deref());
+    Some(
+        Finding::new(
+            "git over HTTPS",
+            f.status,
+            format!(
+                "{version}, through {lib} (same library as {curl}): {}",
+                f.detail
+            ),
+        )
+        .with_check("outbound-curl"),
+    )
+}
+
+/// wget uses OpenSSL or GnuTLS; a real request shows which group it gets.
+fn wget(offline: bool) -> Option<Finding> {
+    let w = which("wget")?;
+    let v = output(&w, &["--version"])?;
+    let first = v.lines().next()?.trim().to_string();
+    let lib_line = v
+        .lines()
+        .find(|l| l.contains("OpenSSL") || l.contains("GnuTLS") || l.contains("LibreSSL"))
+        .map(str::to_string);
+    let trace = (!offline)
+        .then(|| output(&w, &["-qO-", "--timeout=8", crate::host::TRACE_URL]))
+        .flatten();
+    let f = crate::host::outbound_finding("wget outbound", lib_line.as_deref(), trace.as_deref());
+    Some(
+        Finding::new("wget outbound", f.status, format!("{first}: {}", f.detail))
+            .with_check("outbound-wget"),
+    )
+}
+
+/// nvm is a shell function that downloads Node.js with curl (or wget): its
+/// TLS is whichever comes first on PATH.
+fn nvm(offline: bool) -> Option<Finding> {
+    let dir = std::env::var_os("NVM_DIR").map(PathBuf::from).or_else(|| {
+        homes()
+            .into_iter()
+            .map(|h| h.join(".nvm"))
+            .find(|p| p.join("nvm.sh").is_file())
+    })?;
+    if !dir.join("nvm.sh").is_file() {
+        return None;
+    }
+    let curl = which("curl")?;
+    let (v, trace) = curl_trace(&curl.to_string_lossy(), offline)?;
+    let f = crate::host::outbound_finding("nvm downloads", Some(&v), trace.as_deref());
+    Some(
+        Finding::new(
+            "nvm downloads",
+            f.status,
+            format!(
+                "nvm downloads Node.js with {} (first curl on PATH): {}",
+                curl.display(),
+                f.detail
+            ),
+        )
+        .with_check("outbound-curl"),
+    )
+}
+
 /// Every workstation check.
 pub fn audit(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
     let mut f = runtimes();
+    crate::progress::step("Checking brew, git, wget and nvm downloads");
+    f.extend(homebrew(offline));
+    f.extend(git_https(offline));
+    f.extend(wget(offline));
+    f.extend(nvm(offline));
     crate::progress::step("Reading Go CLIs");
     f.extend(go_clis(offline, timeout));
     crate::progress::step("Checking browsers and system TLS");
@@ -1174,6 +1381,30 @@ mod tests {
         assert_eq!(c.len(), 2);
         assert_eq!(c[1].name, "db");
         assert!(c[1].detail.contains("postgres:16") && c[1].status.is_none());
+    }
+
+    #[test]
+    fn brew_and_git_helpers() {
+        let cfg = "HOMEBREW_VERSION: 5.1.0\nHomebrew Ruby: 4.0.10 => /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.10/bin/ruby\nGit: 2.54.0 => /usr/bin/git\nCurl: 8.19.0 => /opt/homebrew/opt/curl/bin/curl\n";
+        assert_eq!(
+            brew_config_path(cfg, "Curl").as_deref(),
+            Some("/opt/homebrew/opt/curl/bin/curl")
+        );
+        assert!(brew_config_path(cfg, "Homebrew Ruby")
+            .unwrap()
+            .ends_with("/bin/ruby"));
+        assert_eq!(brew_config_path(cfg, "Nope"), None);
+        assert_eq!(
+            curl_for_libcurl("/usr/lib/libcurl.4.dylib"),
+            Some("/usr/bin/curl")
+        );
+        assert_eq!(
+            curl_for_libcurl("/opt/homebrew/opt/curl/lib/libcurl.4.dylib"),
+            Some("/opt/homebrew/opt/curl/bin/curl")
+        );
+        assert_eq!(curl_for_libcurl("/nix/store/x/libcurl.so"), None);
+        assert_eq!(worst(&[Status::Pq, Status::NotPq]), Status::NotPq);
+        assert_eq!(worst(&[Status::Pq, Status::Pq]), Status::Pq);
     }
 
     #[test]
