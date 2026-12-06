@@ -34,7 +34,9 @@ pub struct Plan {
 /// The global flags a plan depends on.
 pub struct Ctx<'a> {
     pub online: bool,
-    pub privileged: bool,
+    /// This process's own privileges: root, and (Linux) each capability.
+    pub root: bool,
+    pub has_cap: &'a dyn Fn(Need) -> bool,
     pub https_port: u16,
     pub ssh_port: u16,
     pub config_root: &'a Path,
@@ -126,15 +128,17 @@ fn dns_line<'a>(hosts: impl Iterator<Item = &'a str>) -> Option<String> {
 fn priv_lines(needs: &[(Need, &str)], ctx: &Ctx) -> Vec<String> {
     let mut v = vec![s("none required: runs as an ordinary user")];
     for (need, what) in needs {
+        let have = if ctx.root {
+            " (this run is root: included)"
+        } else if (ctx.has_cap)(*need) {
+            " (this process has it: included)"
+        } else {
+            " (not this run)"
+        };
         v.push(format!(
-            "root, or on Linux {} ({}), adds: {what}",
+            "root, or on Linux {} ({}), adds: {what}{have}",
             need.capability(),
             need.purpose()
-        ));
-    }
-    if ctx.privileged {
-        v.push(s(
-            "--privileged is set: reads that still fail for lack of privilege are reported",
         ));
     }
     v
@@ -363,12 +367,7 @@ pub fn k8s(
         outbound,
         inbound: vec![s(NO_INBOUND)],
         writes: writes(ctx),
-        privileges: {
-            if ctx.privileged {
-                privileges.push(s("--privileged has no effect here"));
-            }
-            privileges
-        },
+        privileges,
     }
 }
 
@@ -531,7 +530,8 @@ mod tests {
     fn ctx<'a>(online: bool, domains: &'a [String]) -> Ctx<'a> {
         Ctx {
             online,
-            privileged: false,
+            root: false,
+            has_cap: &|_| false,
             https_port: 443,
             ssh_port: 22,
             config_root: Path::new("/"),

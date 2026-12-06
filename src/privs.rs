@@ -98,7 +98,7 @@ pub fn status_capeff(status: &str) -> Option<u64> {
 }
 
 /// Does this process hold the capability for `need` (Linux only)?
-fn has_capability(need: Need) -> bool {
+pub fn has_capability(need: Need) -> bool {
     cfg!(target_os = "linux")
         && std::fs::read_to_string("/proc/self/status")
             .ok()
@@ -107,16 +107,15 @@ fn has_capability(need: Need) -> bool {
 }
 
 /// The one closing line for a scan that hit permission walls, or `None`.
-/// `privileged` is the `--privileged` flag; `root` and `has_cap` describe
-/// this process.
+/// What pq-doctor can read depends only on this process: root, or on Linux
+/// the capabilities `has_cap` reports. There is no flag to opt in.
 pub fn closing_line(
     limited: &[(Need, String)],
-    privileged: bool,
     root: bool,
     has_cap: &dyn Fn(Need) -> bool,
     linux: bool,
 ) -> Option<String> {
-    if limited.is_empty() {
+    if limited.is_empty() || root {
         return None;
     }
     let what = limited
@@ -127,10 +126,6 @@ pub fn closing_line(
     let mut needs: Vec<Need> = limited.iter().map(|(n, _)| *n).collect();
     needs.sort();
     needs.dedup();
-    // Root is the opt-in, and there's nothing more to opt in to.
-    if root {
-        return None;
-    }
     let missing: Vec<Need> = needs.iter().copied().filter(|n| !has_cap(*n)).collect();
     let caps = |ns: &[Need]| {
         ns.iter()
@@ -138,31 +133,29 @@ pub fn closing_line(
             .collect::<Vec<_>>()
             .join(" and ")
     };
-    if privileged {
-        return Some(if linux && !missing.is_empty() {
-            format!(
-                "--privileged is set, but this process is not root and lacks {}: {what} stayed unreadable.",
-                caps(&missing)
-            )
-        } else {
-            format!("--privileged is set, but these stayed unreadable: {what}.")
-        });
-    }
-    let how = if linux {
-        format!("as root, or with only {}", caps(&needs))
+    Some(if !linux {
+        format!(
+            "Not readable as this user: {what}. Run as root to include them. See {SECURITY_PAGE}"
+        )
+    } else if missing.is_empty() {
+        // The capabilities are there; file permissions or a security module
+        // (SELinux, AppArmor) still said no.
+        format!(
+            "Not readable even with {}: {what}. Run as root to include them. See {SECURITY_PAGE}",
+            caps(&needs)
+        )
     } else {
-        "as root".to_string()
-    };
-    Some(format!(
-        "Not readable as this user: {what}. To include them, opt in: `pq-doctor scan --privileged`, run {how}. See {SECURITY_PAGE}"
-    ))
+        format!(
+            "Not readable as this user: {what}. Run as root, or grant only {}, to include them. See {SECURITY_PAGE}",
+            caps(&missing)
+        )
+    })
 }
 
 /// The closing line for this process.
-pub fn closing_line_here(privileged: bool) -> Option<String> {
+pub fn closing_line_here() -> Option<String> {
     closing_line(
         &take(),
-        privileged,
         is_root(),
         &has_capability,
         cfg!(target_os = "linux"),
@@ -189,22 +182,24 @@ mod tests {
     #[test]
     fn closing_lines() {
         let none = |_: Need| false;
-        assert_eq!(closing_line(&[], false, false, &none, true), None);
+        assert_eq!(closing_line(&[], false, &none, true), None);
         let l = vec![
             (Need::Config, "nginx config (nginx -T)".to_string()),
             (Need::Processes, "owners of 2 listening ports".to_string()),
         ];
-        let line = closing_line(&l, false, false, &none, true).unwrap();
+        let line = closing_line(&l, false, &none, true).unwrap();
         assert!(line.contains("nginx config (nginx -T), owners of 2 listening ports"));
         assert!(line.contains("CAP_DAC_READ_SEARCH (config files) and CAP_SYS_PTRACE"));
-        assert!(line.contains("pq-doctor scan --privileged"));
-        assert!(!line.contains("sudo"));
+        assert!(!line.contains("--privileged") && !line.contains("sudo"));
         assert_eq!(line.lines().count(), 1);
-        let mac = closing_line(&l, false, false, &none, false).unwrap();
-        assert!(mac.contains("run as root.") && !mac.contains("CAP_"));
-        let p = closing_line(&l, true, false, &|n| n == Need::Config, true).unwrap();
-        assert!(p.starts_with("--privileged is set") && p.contains("lacks CAP_SYS_PTRACE"));
-        assert!(!p.contains("CAP_DAC"));
-        assert_eq!(closing_line(&l, false, true, &none, true), None);
+        let mac = closing_line(&l, false, &none, false).unwrap();
+        assert!(mac.contains("Run as root to include them") && !mac.contains("CAP_"));
+        // Only the capability this process lacks is named.
+        let some = closing_line(&l, false, &|n| n == Need::Config, true).unwrap();
+        assert!(some.contains("grant only CAP_SYS_PTRACE") && !some.contains("CAP_DAC"));
+        // With both, the line says what still failed.
+        let both = closing_line(&l, false, &|_| true, true).unwrap();
+        assert!(both.starts_with("Not readable even with"));
+        assert_eq!(closing_line(&l, true, &none, true), None);
     }
 }

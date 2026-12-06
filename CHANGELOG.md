@@ -4,6 +4,16 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- **`--privileged` is retired** ([#70](https://github.com/fakiolinho/pq-doctor/issues/70)). What pq-doctor reads depends only on how it runs: as root, or on Linux with `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`, it adds root-only configs and other users' processes; otherwise it reads what your user can and ends with one line naming what it missed. On Linux that line names only the capabilities this process lacks, read from `/proc/self/status`. `--plan` says, for each privileged read, whether this run would include it. `--privileged` is still accepted (hidden, no effect, with a note on a terminal) and will be removed in 0.12.
+- **Rows say when sudo would show more** ([#71](https://github.com/fakiolinho/pq-doctor/issues/71)): nginx and Apache rows whose config this user can't read end with "`sudo pq-doctor scan` reads it and may show more", and an Asterisk, FreeSWITCH or Kamailio config that exists but can't be read is now an info row saying so, instead of no row. The security page has a [What sudo adds, per service](https://fakiolinho.github.io/pq-doctor/reference/security/#what-sudo-adds-per-service) table.
+
+## 0.11.1 - 2026-12-06
+
+### Changed
+
+
 ### Added
 
 - **Network:** add `--online` to get the outbound checks that contact pq.cloudflareresearch.com.

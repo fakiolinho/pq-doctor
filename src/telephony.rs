@@ -74,6 +74,25 @@ fn read(path: &Path) -> Option<String> {
     }
 }
 
+/// An info row for a PBX whose config exists but this user can't read: the
+/// rows it would give need root, so say so instead of showing nothing.
+fn unreadable_row(name: &str, file: &Path, check: &str) -> Vec<Finding> {
+    let denied = file.exists()
+        && matches!(std::fs::read_to_string(file), Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied);
+    if !denied {
+        return vec![];
+    }
+    vec![Finding::new(
+        name,
+        Status::Info,
+        format!(
+            "{} not readable as this user, so signalling and media weren't checked; `sudo pq-doctor scan` reads it and shows them",
+            file.display()
+        ),
+    )
+    .with_check(check)]
+}
+
 /// pjsip.conf plus its includes, relative to the Asterisk config dir.
 fn asterisk_sections(dir: &Path) -> Option<Vec<Section>> {
     let main = read(&dir.join("pjsip.conf"))?;
@@ -112,7 +131,7 @@ fn tls_verdict(openssl_pq: Option<bool>) -> (Status, &'static str) {
 
 pub fn asterisk(dir: &Path, openssl_pq: Option<bool>) -> Vec<Finding> {
     let Some(sections) = asterisk_sections(dir) else {
-        return vec![];
+        return unreadable_row("Asterisk config", &dir.join("pjsip.conf"), "asterisk-sip");
     };
     let mut out = Vec::new();
 
@@ -260,7 +279,7 @@ pub fn freeswitch(dir: &Path, openssl_pq: Option<bool>) -> Vec<Finding> {
         }
     }
     if text.is_empty() {
-        return vec![];
+        return unreadable_row("FreeSWITCH config", &dir.join("vars.xml"), "freeswitch-sip");
     }
     let s = freeswitch_settings(&text);
     let tls_on = s.get("tls").is_some_and(|v| v == "true")
@@ -318,7 +337,7 @@ pub fn kamailio(dir: &Path, openssl_pq: Option<bool>) -> Vec<Finding> {
     let cfg = read(&dir.join("kamailio.cfg")).unwrap_or_default();
     let tls_cfg = read(&dir.join("tls.cfg"));
     if cfg.is_empty() && tls_cfg.is_none() {
-        return vec![];
+        return unreadable_row("Kamailio config", &dir.join("kamailio.cfg"), "kamailio-sip");
     }
     let tls_enabled = cfg.contains("#!define WITH_TLS")
         || cfg
@@ -469,5 +488,27 @@ mod tests {
     #[test]
     fn nothing_installed_means_no_rows() {
         assert!(audit(Path::new("/nonexistent-pqd"), Some(true)).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_pbx_config_is_an_info_row_that_says_sudo() {
+        use std::os::unix::fs::PermissionsExt;
+        if crate::privs::is_root() {
+            return; // root reads anything
+        }
+        let d = std::env::temp_dir().join(format!("pq-tel-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("pjsip.conf");
+        std::fs::write(&f, "[t]\ntype=transport\n").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let rows = asterisk(&d, Some(true));
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(rows[0].status, Status::Info);
+        assert!(rows[0].detail.contains("sudo pq-doctor scan"));
+        // A missing config is no row at all.
+        assert!(asterisk(Path::new("/nonexistent-pq"), Some(true)).is_empty());
     }
 }

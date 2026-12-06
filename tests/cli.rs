@@ -349,3 +349,16 @@ fn min_coverage_is_validated_and_scoped() {
     let (c, _, err) = code(&["completions", "bash", "--min-coverage", "80"]);
     assert_eq!(c, Some(1), "{err}");
 }
+
+#[test]
+fn privileged_is_accepted_hidden_and_changes_nothing() {
+    let with = run(&["--privileged", "--plan"]);
+    let without = run(&["--plan"]);
+    assert_eq!(with.status.code(), Some(0));
+    assert_eq!(
+        with.stdout, without.stdout,
+        "--privileged must not change the plan"
+    );
+    let help = run(&["--help"]);
+    assert!(!String::from_utf8_lossy(&help.stdout).contains("--privileged"));
+}

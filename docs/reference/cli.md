@@ -6,7 +6,7 @@ pq-doctor [OPTIONS] [COMMAND]
 
 Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older scripts keep working.
 
-By default pq-doctor contacts nothing beyond the machine it runs on and needs no root. `--online` and `--privileged` opt in to more; `--plan` shows what any command would read and contact. [Security, network and privileges](security.md) lists it all per command.
+By default pq-doctor contacts nothing beyond the machine it runs on and needs no root. `--online` opts in to network checks, and running as root adds root-only reads; `--plan` shows what any command would read and contact. [Security, network and privileges](security.md) lists it all per command.
 
 ## Commands
 
@@ -38,7 +38,6 @@ These go before or after the command name.
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, and (for `docker`) pulling the image and testing outbound rows inside containers. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
-| `--privileged` | off | Opt in to root-only reads (nginx and Apache config, telephony configs, other users' processes). Run as root, or on Linux with `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`; reads that still fail are reported in the closing line. Running as root opts in too |
 | `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON |
 | `-h, --help` | | Help: the command's own options, then these |
 | `-V, --version` | | Version |

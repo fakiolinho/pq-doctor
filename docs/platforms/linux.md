@@ -49,7 +49,7 @@ You don't need it. Without root, pq-doctor still runs every check it can, the ro
 - **Apache config** and the telephony configs may include files only root can read (`CAP_DAC_READ_SEARCH`).
 - **Listening services** reads `/proc/<pid>/fd` and `/proc/<pid>/exe` to tie each port to its binary. Other users' processes need root or `CAP_SYS_PTRACE`; without it the row counts the ports it couldn't attribute.
 
-To include them, opt in: run `pq-doctor scan --privileged` as root, or with only those two capabilities ([how](../reference/security.md#granting-only-the-capabilities-linux)). pq-doctor never changes anything, with or without root. `heal` only prints commands.
+To include them, run `sudo pq-doctor scan`, or run it with only those two capabilities ([how](../reference/security.md#granting-only-the-capabilities-linux)). pq-doctor never changes anything, with or without root. `heal` only prints commands.
 
 ## Inside and outside
 

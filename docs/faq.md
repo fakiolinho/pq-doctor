@@ -10,7 +10,7 @@ Yes. Probes are ordinary TLS/SSH handshakes that are closed straight away, with 
 Not by default. `scan` connects only to the machine's own ports, and outbound rows are inferred from library versions. With `--online`, each runtime fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the key exchange that runtime negotiated: the only way to prove what your PHP or Node actually does. If `gh` is installed, `--online` also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. `pq-doctor scan --plan` shows exactly what a run would contact. See [Security, network and privileges](reference/security.md).
 
 **Does it need root?**
-No. Without root it skips what it can't read (root-only nginx and Apache config, other users' processes) and ends with one line saying what root would add. Running as root, or with `--privileged` and the named Linux capabilities, is the opt-in.
+No. Without root it skips what it can't read (root-only nginx and Apache config, other users' processes) and ends with one line saying what root would add. Run it as root, or with the named Linux capabilities, to include those; there's no flag to set.
 
 **Everything's post-quantum. Am I quantum-safe?**
 Your *key exchange* is: recorded traffic can't be decrypted later. Authentication (certificates, SSH host keys) is still classical almost everywhere, and that migration hasn't started on the public web yet. See [What post-quantum means](concepts/what-is-pq.md).

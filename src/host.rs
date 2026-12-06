@@ -555,7 +555,7 @@ pub fn nginx_finding_with_policy(
             "ssl_ecdh_curve includes a PQ group"
         }
     } else {
-        "config not readable as this user (ssl_ecdh_curve not checked)"
+        "config not readable as this user (ssl_ecdh_curve not checked; `sudo pq-doctor scan` reads it and may show more)"
     };
     if let (Some((name, false)), true) = (policy, curves.is_empty()) {
         return Finding::new(
