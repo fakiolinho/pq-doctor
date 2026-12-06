@@ -56,6 +56,16 @@ pq-doctor reads the nginx configuration (`nginx -T`, or the files under `--confi
 - **not PQ**: `ssl_ecdh_curve` pins classical groups (for example `prime256v1`), or TLS is limited below 1.3.
 - **Fix**: put `X25519MLKEM768` first in `ssl_ecdh_curve`, or remove the line to use OpenSSL's defaults, then `nginx -t && nginx -s reload`.
 
+### Apache httpd {#apache}
+
+pq-doctor reads the Apache configuration (Debian `/etc/apache2/apache2.conf`, RHEL `/etc/httpd/conf/httpd.conf`, Homebrew `$(brew --prefix)/etc/httpd/httpd.conf`, or the same paths under `--config-root`) and follows its `Include` and `IncludeOptional` lines, so only enabled sites and modules count. It looks for `SSLEngine on`, `SSLOpenSSLConfCmd Curves` / `Groups` and `SSLProtocol`. mod_ssl uses the system OpenSSL (Homebrew's httpd uses Homebrew's), so with no override the verdict follows that library and, on RHEL, the crypto policy.
+
+There's no row when Apache serves no TLS at all (no `SSLEngine on`), as on macOS out of the box.
+
+- **post-quantum**: TLS is on, TLS 1.3 is allowed, no group list leaves ML-KEM out, and the library is OpenSSL 3.5+.
+- **not PQ**: `SSLOpenSSLConfCmd Curves` or `Groups` pins classical groups (for example `prime256v1`), `SSLProtocol` (or `SSLOpenSSLConfCmd MaxProtocol`) leaves out TLSv1.3, or the library has no ML-KEM.
+- **Fix**: put `SSLOpenSSLConfCmd Curves X25519MLKEM768:X25519:prime256v1:secp384r1` in the TLS virtual host (or remove the line), allow TLS 1.3 with `SSLProtocol -all +TLSv1.2 +TLSv1.3`, then `apache2ctl configtest && systemctl reload apache2` (RHEL: `httpd`). Without root, included files may be unreadable and the row says so.
+
 ### TLS endpoint {#tls}
 
 The generic row for a TLS port that pq-doctor probed: from `pq-doctor probe`, a well-known port on the host, or a Kubernetes or Docker service. It's the same handshake as [HTTPS on this box](#https-local). **Fix**: upgrade the TLS library of whatever terminates TLS there (web server, load balancer, CDN, proxy), and remove any pinned group list.
@@ -86,7 +96,7 @@ A real handshake using PostgreSQL's `SSLRequest`, on `localhost:5432` or a `post
 
 ### MySQL / MariaDB {#mysql}
 
-MySQL and MariaDB start TLS inside their own protocol, so pq-doctor reports what it can see on the port and infers the rest from the server's TLS library. **Fix**: a server built against OpenSSL 3.5+. MySQL 8.4+ also has `ssl_groups`. Note that **unknown** here usually just means pq-doctor couldn't do a handshake.
+A real handshake on `localhost:3306` or a `mysql://` target: pq-doctor reads the server's greeting, sends an `SSLRequest` (no user name, no password; it never logs in), then does the TLS handshakes. The row shows the server version from the greeting. A server that doesn't offer TLS is **not PQ**: its connections are plaintext. MySQL 8.4 picks a classical group even on OpenSSL 3.5 and has no setting to change it. **Fix**: MariaDB linked against OpenSSL 3.5+, which negotiates `X25519MLKEM768` by itself; or MySQL 26.7+ built with OpenSSL 3.5+, which prefers PQ groups by default (`tls_kex` lists them, `force_pqc = ON` refuses classical sessions). If TLS is off, turn it on (`ssl_cert`, `ssl_key`, `require_secure_transport = ON`). Clients need OpenSSL 3.5+ too. **Unknown** with a message like "Host ... is not allowed to connect" means the server refused pq-doctor's address before TLS started.
 
 ### Redis {#redis}
 
@@ -118,7 +128,7 @@ Windows' own TLS, used by IIS, RDP, .NET, PowerShell and `curl.exe`. pq-doctor r
 
 ### Outbound requests {#outbound}
 
-Rows like `curl outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound` and `Ruby outbound`. Each one makes a single real HTTPS request to `https://pq.cloudflareresearch.com/cdn-cgi/trace` with that runtime's own TLS stack, and reads back the group that was used (`kex=`). Use `--offline` to skip these rows.
+Rows like `curl outbound`, `HTTPie outbound`, `wget outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound` and `Ruby outbound`, plus the tools that download for you: `Homebrew (brew)` (its own curl for bottles, its portable Ruby for the API; `-v` shows both), `git over HTTPS` (the libcurl `git-remote-https` links, tested through the curl that uses the same library; Apple's git uses macOS's LibreSSL curl), and `nvm downloads` (the first curl on PATH). Each one makes a single real HTTPS request to `https://pq.cloudflareresearch.com/cdn-cgi/trace` with that runtime's own TLS stack, and reads back the group that was used (`kex=`). Use `--offline` to skip these rows.
 
 - **not PQ**: the runtime's TLS library has no ML-KEM. Node.js bundles its own OpenSSL (22.20+ and 24.x have 3.5). Python and Ruby use the OpenSSL they were built against. macOS's own curl, Python and Ruby use LibreSSL.
 - **Fix**: upgrade the runtime, or rebuild it against OpenSSL 3.5+. Watch for code that pins curves (`CURLOPT_SSL_EC_CURVES`, `ecdhCurve`, `set_ecdh_curve`).
@@ -134,6 +144,9 @@ Inferred from `java -version`. JDK 27 turns on `X25519MLKEM768` by default (JEP 
 ### Go programs {#go-cli}
 
 pq-doctor reads the Go version embedded in the binaries it finds (`kubectl`, `gh`, `terraform`, `docker` and others). Go 1.24+ offers `X25519MLKEM768` by default. **Fix**: update the tool. Each one comes with its own Go.
+
+- **`gh`** gets a real test: a connection is only PQ if the server accepts it too, so pq-doctor probes the hosts gh is logged in to (`~/.config/gh/hosts.yml`; `api.github.com` for github.com, the instance itself for GitHub Enterprise Server). `-v` lists each host. Today `api.github.com` refuses PQ groups, so gh's HTTPS calls are classical even though gh offers ML-KEM; git over SSH to github.com is already PQ. There's nothing to change on your machine.
+- **`GODEBUG=tlsmlkem=0`** in the environment turns ML-KEM off in every Go program, so pq-doctor marks every Go CLI row not PQ when it's set. **Fix**: remove it from your shell profile.
 
 ### cloudflared {#cloudflared}
 
@@ -159,7 +172,7 @@ Apps that use `URLSession` or `Network.framework` offer `X25519MLKEM768` from ma
 
 ### SSH keys {#ssh-keys}
 
-The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on: the row is **info**. It turns **not PQ** only for keys that are weak even today: DSA, or RSA under 2048 bits. **Fix**: replace those with Ed25519.
+The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on: the row is **info**. It turns **not PQ** only for keys that are weak even today: DSA, or RSA under 2048 bits. With `-v`, each key gets its own line: the file name, type, size and comment, weak keys first. **Fix**: replace those with Ed25519.
 
 ### Docker containers {#docker-hint}
 

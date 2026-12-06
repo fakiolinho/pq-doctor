@@ -4,6 +4,15 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Downloads by your tools, tested for real**: `Homebrew (brew)` (its curl and its portable Ruby), `git over HTTPS` (through the libcurl git links; Apple's git uses macOS's LibreSSL curl, so it's classical), `wget outbound` and `nvm downloads` (the first curl on PATH), each with a heal plan.
+- **HTTPie outbound**: a real request with HTTPie (`http`), and the OpenSSL of the Python it runs on.
+- **gh tested against its servers**: the `gh` row probes the hosts gh is logged in to (api.github.com, or your GitHub Enterprise Server). Today api.github.com refuses PQ groups, so gh's HTTPS calls are reported as classical even though gh offers ML-KEM. `GODEBUG=tlsmlkem=0` now marks every Go CLI not PQ.
+- **Apache config** row in the host audit: reads the Debian, RHEL or Homebrew config (following `Include`), and reports `SSLOpenSSLConfCmd Curves`/`Groups` that pin classical groups, an `SSLProtocol` without TLSv1.3, or a library without ML-KEM. `heal` gives the config line and the reload command for the OS.
+- **SSH keys drilldown**: with `-v`, the SSH keys row lists each public key in `~/.ssh` with its file name, type, size and comment, weak keys (DSA, RSA under 2048 bits) first. Also in `--json` under `items`. Private keys are never read.
+- **MySQL/MariaDB probe**: `mysql://` targets, port 3306 in the host audit and Kubernetes. pq-doctor reads the server greeting, sends an `SSLRequest` (never credentials) and does the TLS handshakes, so the row now shows the negotiated group and server version instead of "not probed yet". A server with TLS off is reported as plaintext, with its own heal plan.
+
 ### Changed
 
 - `pq-doctor heal` starts with the same header as the audit: the logo on a color terminal, one plain line otherwise.

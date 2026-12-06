@@ -58,7 +58,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 
 ## What makes it different
 
-- **Inside-out.** It runs on the host and sees what an outside scanner can't: outbound calls from PHP, Ruby, Python and Node, the SSH client, the tunnel, the database on `localhost`, and pinned groups in nginx config.
+- **Inside-out.** It runs on the host and sees what an outside scanner can't: outbound calls from PHP, Ruby, Python and Node, the SSH client, the tunnel, the database on `localhost`, and pinned groups in nginx and Apache config.
 - **Negotiated, not assumed.** Every TLS row is a real handshake. Outbound rows make a real request and read back the group the server saw. Version-based guesses are clearly labelled "inferred".
 - **Delivered, not just offered.** `pq-doctor logs` counts the key exchange your *real visitors* used, from nginx's `$ssl_curve`. A client without PQ support silently falls back to classical, and only your logs show it.
 - **Telephony-aware.** It reads Asterisk, FreeSWITCH and Kamailio configs (plaintext SIP, TLS pinned to 1.2, unencrypted or SDES media), and probes `sips://`, `wss://` and `turns://`.
@@ -107,8 +107,8 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 | Command | What it does |
 |---|---|
-| `pq-doctor` | Audits this host. On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
-| `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
+| `pq-doctor` | Audits this host. On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
+| `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `mysql://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
 | `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself. |
 | `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
@@ -169,7 +169,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 - **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data, or changes configuration. `heal` only prints a plan.
 - **One exception, in `docker` mode.** To see inside a container, it copies its own binary to `/tmp/.pq-doctor` there, runs it (as root, read-only), and deletes it when done. Nothing else in the container changes.
-- **One outside contact.** Outbound rows fetch `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the negotiated group. `--offline` turns that off.
+- **Few outside contacts.** Outbound rows fetch `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the negotiated group. If `gh` is installed, pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. `--offline` turns both off.
 - **Certificates are not validated by the probes**, by design: they have to work on `127.0.0.1`, self-signed origins and internal CAs. The Kubernetes API connection *is* fully verified, because it carries a token.
 
 ## Docs

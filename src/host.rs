@@ -36,6 +36,62 @@ fn run(cmd: &str, args: &[&str], offline: bool) -> Option<String> {
     Some(s)
 }
 
+/// The interpreter named on a script's `#!` line (`#!/usr/bin/env python3` →
+/// `python3`), if it's Python.
+pub fn shebang_python(script: &str) -> Option<String> {
+    let line = script.lines().next()?.strip_prefix("#!")?.trim();
+    let mut parts = line.split_whitespace();
+    let first = parts.next()?;
+    let interp = if first.ends_with("/env") {
+        parts.find(|p| !p.starts_with('-'))?
+    } else {
+        first
+    };
+    interp
+        .rsplit('/')
+        .next()
+        .is_some_and(|n| n.starts_with("python"))
+        .then(|| interp.to_string())
+}
+
+/// HTTPie (`http`): a real request with HTTPie itself, and the OpenSSL of
+/// the Python it runs on.
+fn httpie_finding(off: bool) -> Option<Finding> {
+    let path = which_bin("http")?;
+    let version = run("http", &["--version"], off)?;
+    let version = first_line(&version).trim().to_string();
+    // Another program called `http` prints something that isn't a version.
+    if !version.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let script = std::fs::read(&path).ok()?;
+    let python = shebang_python(&String::from_utf8_lossy(&script[..script.len().min(512)]));
+    let lib = python.and_then(|py| {
+        run(&py, &["-c", "import ssl;print(ssl.OPENSSL_VERSION)"], off)
+            .map(|o| first_line(&o).to_string())
+    });
+    let trace = if off {
+        None
+    } else {
+        run("http", &["--body", "--timeout", "8", "GET", TRACE_URL], off)
+    };
+    let mut row = outbound_finding("HTTPie outbound", lib.as_deref(), trace.as_deref());
+    row.detail = format!("HTTPie {version}: {}", row.detail);
+    Some(row)
+}
+
+fn which_bin(name: &str) -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .flat_map(|d| {
+            [
+                d.join(name),
+                d.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
+            ]
+        })
+        .find(|p| p.is_file())
+}
+
 fn first_line(s: &str) -> &str {
     s.lines()
         .find(|l| !l.trim().is_empty())
@@ -160,6 +216,11 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         signature: p.auth_scheme.clone(),
         cert: p.cert.clone(),
         ..Default::default()
+    };
+    // MySQL/MariaDB announce their version before TLS starts.
+    let auth = match &p.server {
+        Some(v) => format!("{auth}; server {v}"),
+        None => auth,
     };
     let default = p.default_group.clone().unwrap_or_else(|| "?".into());
     let proto = p
@@ -614,7 +675,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // Inbound HTTPS on this box.
-    crate::progress::step("Checking HTTPS and nginx");
+    crate::progress::step("Checking HTTPS, nginx and Apache");
     if tls::port_open("127.0.0.1", opts.https_port) {
         f.push(tls_finding(
             &format!("HTTPS on this box (:{})", opts.https_port),
@@ -634,6 +695,28 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             t_out.as_deref(),
             policy.as_ref(),
         ));
+    }
+    // Apache: mod_ssl links the system OpenSSL (Homebrew's httpd, Homebrew's).
+    let apache_installed = ["apachectl", "apache2ctl", "apache2", "httpd"]
+        .iter()
+        .any(|b| run(b, &["-v"], off).is_some_and(|o| o.contains("Apache")));
+    let system_lib = run("openssl", &["version"], off).map(|o| first_line(&o).to_string());
+    let brew_lib = [
+        "/opt/homebrew/opt/openssl/bin/openssl",
+        "/usr/local/opt/openssl/bin/openssl",
+    ]
+    .iter()
+    .find(|b| std::path::Path::new(b).exists())
+    .and_then(|b| run(b, &["version"], off))
+    .map(|o| first_line(&o).to_string());
+    if let Some(row) = crate::apache::audit(
+        &opts.config_root,
+        apache_installed,
+        system_lib.as_deref(),
+        brew_lib.as_deref(),
+        policy.as_ref(),
+    ) {
+        f.push(row);
     }
 
     // SSH.
@@ -661,6 +744,10 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             Some(first_line(&v)),
             trace.as_deref(),
         ));
+    }
+    crate::progress::step("Checking outbound HTTPS from HTTPie");
+    if let Some(row) = httpie_finding(off) {
+        f.push(row);
     }
     crate::progress::step("Checking outbound HTTPS from PHP");
     if let Some(out) = run("php", &["-r", &snippet(PHP_SNIPPET)], off) {
@@ -738,12 +825,13 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 
     // Developer machine: every runtime version, Go CLIs, browsers, OS TLS,
     // VPN apps, SSH keys, running containers.
-    f.extend(crate::workstation::audit());
+    f.extend(crate::workstation::audit(off, t));
 
     // Telephony: Asterisk, FreeSWITCH, Kamailio configs.
     crate::progress::step("Reading telephony configs");
-    let openssl_pq = run("openssl", &["version"], off)
-        .and_then(|o| version::tls_lib(first_line(&o)))
+    let openssl_pq = system_lib
+        .as_deref()
+        .and_then(version::tls_lib)
         .and_then(|l| l.pq_by_default());
     f.extend(crate::telephony::audit(&opts.config_root, openssl_pq));
 
@@ -756,14 +844,9 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         ));
     }
     if tls::port_open("127.0.0.1", 3306) {
-        let v = run("mysqld", &["--version"], off)
-            .or_else(|| run("mariadbd", &["--version"], off))
-            .map(|s| first_line(&s).to_string())
-            .unwrap_or_else(|| "MySQL/MariaDB".into());
-        f.push(Finding::new(
+        f.push(tls_finding(
             "MySQL/MariaDB (:3306)",
-            Status::Unknown,
-            format!("{v}: not probed yet; PQ needs a build on OpenSSL 3.5+ (MySQL: force_pqc)"),
+            tls::probe("127.0.0.1", 3306, Some("localhost"), StartTls::Mysql, t),
         ));
     }
     for port in [6380u16, 6379] {
@@ -876,6 +959,24 @@ mod tests {
         );
         assert_eq!(pg.status, Status::NotPq);
         assert!(pg.detail.contains("SSL turned off"), "heal matches on this");
+    }
+
+    #[test]
+    fn httpie_python_from_shebang() {
+        assert_eq!(
+            shebang_python("#!/opt/homebrew/Cellar/httpie/3.2.4_7/libexec/bin/python\n").as_deref(),
+            Some("/opt/homebrew/Cellar/httpie/3.2.4_7/libexec/bin/python")
+        );
+        assert_eq!(
+            shebang_python("#!/usr/bin/env python3\n").as_deref(),
+            Some("python3")
+        );
+        assert_eq!(
+            shebang_python("#!/usr/bin/env -S python3 -E\n").as_deref(),
+            Some("python3")
+        );
+        assert_eq!(shebang_python("#!/bin/sh\nexec foo\n"), None);
+        assert_eq!(shebang_python("\x7fELF..."), None);
     }
 
     #[test]
