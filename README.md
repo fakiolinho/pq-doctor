@@ -149,16 +149,16 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | Command | What it does |
 |---|---|
 | `pq-doctor scan` | Audits this host (also what plain `pq-doctor` does). On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/HTTPie/wget/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, SQL Server, Oracle TCPS, CockroachDB, Redis, Kafka, RabbitMQ, NATS, etcd, Vault, SMTP, and every other listening service by the TLS stack in its binary (Go, JVM, OpenSSL, rustls). On Windows: Schannel, PowerShell outbound, IIS and RDP. |
+| `pq-doctor heal` | Prints a fix plan for every row that isn't PQ ready. `--from report.json` heals a saved report. Changes nothing. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide). A bare `host:port` picks the protocol from the port. |
 | `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself. |
 | `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
-| `pq-doctor heal` | Prints a fix plan for every row that isn't PQ ready. `--from report.json` heals a saved report. Changes nothing. |
-| `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
+| `pq-doctor pcap <files>` | Reads a packet capture (tcpdump, Wireshark) and gives a verdict per TLS and SSH connection: for phones, TVs, IoT devices and payment terminals that can't run pq-doctor. Says whether the client or the server wasn't ready. |
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
+| `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 | `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
 | `pq-doctor push <URL>` | Sends this host's scan (or a saved report with `--file`) to a fleet server that accepts pq-doctor JSON (for example Jackline Control). Contacts only the URL you give; `--online` additionally enables the scan's outbound checks. HTTPS with X25519MLKEM768 first and the certificate checked; the token comes from `PQ_DOCTOR_TOKEN` only and is never printed. |
-| `pq-doctor pcap <files>` | Reads a packet capture (tcpdump, Wireshark) and gives a verdict per TLS and SSH connection: for phones, TVs, IoT devices and payment terminals that can't run pq-doctor. Says whether the client or the server wasn't ready. |
 
 | Flag | Effect |
 |---|---|
