@@ -36,6 +36,25 @@ This creates:
 
 The report's `asset` (the name a fleet tool files it under) is the UID of the `kube-system` namespace: it is the same from every pod and lasts as long as the cluster. The `get` on that one namespace is all it needs. Without it (an older copy of the manifest, or a role that leaves it out) the asset is the API server address, `$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT` (usually a `10.x` ClusterIP, so not unique across clusters), and pq-doctor says so on stderr. `--asset <NAME>` overrides both, and with it the namespace isn't read. The table output doesn't show the asset, so it isn't read then either.
 
+### One namespace, no cluster-wide access
+
+Teams that own a namespace but not the cluster can use [`deploy/k8s/pq-doctor-namespaced.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-namespaced.yaml): a **Role** and RoleBinding instead of a ClusterRole, with `list` on `services` and `networking.k8s.io/ingresses` in that one namespace and nothing else (no cluster scope, no `get` on namespaces). Every object goes in your namespace:
+
+```bash
+curl -sL https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/pq-doctor-namespaced.yaml \
+  | sed 's/namespace: my-team/namespace: shop/' | kubectl apply -f -
+kubectl -n shop create job --from=cronjob/pq-doctor pq-doctor-now
+```
+
+`pq-doctor k8s` needs no flag for it. It asks for the cluster-wide list first; when the API answers 403, it lists Services and Ingresses in its own namespace (from the service account's `namespace` file), or in each `--namespace` you name, and says so on stderr and under the table:
+
+```
+pq-doctor: can't list Services cluster-wide (HTTP 403: services is forbidden: ...); namespace-scoped: listing shop only
+Namespace-scoped: listing Services cluster-wide was refused (403), so only shop was listed.
+```
+
+Without cluster-scoped reads the `kube-system` namespace can't be read, so the report's `asset` is the API server address, with a note; pass `--asset <cluster name>` to name it. Probes reach only what the namespace's Services and Ingresses point at.
+
 To restrict the pod's egress to cluster DNS, the API server and your Services, apply the NetworkPolicy in [Security, network and privileges](../reference/security.md#kubernetes-networkpolicy).
 
 Run it now instead of waiting for Monday:
@@ -86,6 +105,7 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 | `--all-ports` | Try TLS on every TCP port |
 | `--no-ingresses` | Services only |
 | `--parallel <n>` | Concurrent probes (default 16) |
+| `--rate <n>` | At most n new connections per second across all probes (e.g. `10`, `0.5`); default no limit. See [Probing etiquette](probing.md#probing-etiquette) |
 | `--services-json <file>`, `--ingresses-json <file>` | Read `kubectl get ... -o json` output instead of the API (see [Outside the cluster](#outside-the-cluster)) |
 | `--json`, `--fix`, `--strict`, `--brief`, `--timeout` | As everywhere else |
 
@@ -117,7 +137,7 @@ The report's `asset` is then the current kubeconfig context, from `kubectl confi
 
 ### Checking your images
 
-See the [Docker guide](docker.md): `pq-doctor docker` audits running containers from the host, and the static binary can be copied into any image for a CI gate.
+See the [Docker guide](docker.md): `pq-doctor docker` audits running containers from the host, and the static binary can be copied into any image for a CI gate. [`pq-doctor image`](images.md) reads an image's layers without running it, e.g. in the pipeline that builds it.
 
 ## Limits
 

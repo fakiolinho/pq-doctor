@@ -15,7 +15,8 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `scan` | Audit this machine from the inside (the default when no command is given) | [Audit this machine](../guides/host-audit.md) |
 | `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
-| `docker [CONTAINERS]...` | Audit running containers from the host | [Docker](../guides/docker.md) |
+| `docker [CONTAINERS]...` | Audit running containers from the host (`--no-exec`: without exec'ing into them) | [Docker](../guides/docker.md) |
+| `image <REF\|FILE\|->` | Audit a container image without running it: a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has | [Container images](../guides/images.md) |
 | `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
@@ -45,6 +46,8 @@ These go before or after the command name.
 | `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, and (for `docker`) pulling the image and testing outbound rows inside containers. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
 | `--airgapped` | off | Connect to nothing but this machine (loopback and its own addresses, as literal IPs or `localhost`) and look up no names, whatever the other flags. `--online` is then an error, and a command whose targets are elsewhere stops with exit 1 before any connection. Also on with `PQ_DOCTOR_NETWORK=off`, or machine-wide (beyond any flag) with `network = "off"` in `/etc/pq-doctor/config.toml` (`%ProgramData%\pq-doctor\config.toml` on Windows). See [Air-gapped and regulated networks](../guides/air-gapped.md) |
 | `--trace-url <URL>` | Cloudflare's | The HTTPS URL the outbound checks fetch to see what each client negotiates, e.g. a [`trace-server`](../guides/air-gapped.md#a-trace-server-inside-the-network). Needs `--online` unless it is on this machine. Also set by `trace_url` in the config file; the flag wins |
+| `--redact` | off | Replace host names, IP addresses, file paths and user names in the output (every format, and the closing contact line) with stable pseudonyms, and leave out `machine_id`, for reports shared outside the team. Statuses, checks, versions and groups stay. See [Redacted reports](security.md#redacted-reports) |
+| `--redact-key <KEY>` | random per run | The key for `--redact`'s pseudonyms (implies `--redact`): the same key gives the same pseudonyms across runs, so redacted reports can be compared. Also `PQ_DOCTOR_REDACT_KEY` |
 | `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON. For a report format (`json`, `html`, `markdown`, `sarif`) it also lists the local reads behind the [identity fields](json.md#machine-identity) |
 | `-h, --help` | | Help: the command's own options, then these |
 | `-V, --version` | | Version |
@@ -57,9 +60,9 @@ Each command takes only the options that mean something for it; any other is an 
 |---|---|---|---|
 | `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `verify`, `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `completions`, `man` |
-| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
-| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
-| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
+| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `logs`, `pcap`, `app` |
+| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `logs`, `pcap`, `app` |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `logs`, `pcap`, `app` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `docker`, `pcap` |
 | `--ssh-port`, `--https-port`, `--config-root` | | [`scan` options](#scan) | `scan`, `heal` |
 | `--domain <NAME>` | | [`scan` options](#scan) | `scan` |
@@ -94,6 +97,8 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 | `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
 | `-f, --file <FILE>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <NAME>` | SNI to send instead of the target host |
+| `--parallel <N>` | Targets probed at once (default 16, 1 to 1024) |
+| `--rate <N>` | At most N new connections per second across all probes, evenly spaced (`10`, `10/s`, `0.5`); default no limit ([Probing etiquette](../guides/probing.md#probing-etiquette)) |
 
 ## `docker`
 
@@ -102,6 +107,17 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 | `[CONTAINERS]...` | all running | Names or IDs to audit |
 | `--image <REF>` | `ghcr.io/fakiolinho/pq-doctor:<version>` | Image to take the static Linux binary from |
 | `--binary <PATH>` | | Use this static Linux binary instead |
+| `--no-exec` | off | Don't exec into containers: read each one's filesystem from the host (`docker export`, streamed, never written to disk) and judge its OS, OpenSSL, runtimes and Go binaries by version, as `image` does. No handshakes inside, listening services aren't checked. Not with `--image` or `--binary` ([Without exec](../guides/docker.md#without-exec-docker-no-exec)) |
+
+## `image`
+
+Audit a container image without running it: its OS, system OpenSSL, runtimes (Node.js, Python, Ruby, PHP, curl, Java) and Go binaries, judged from versions found in its layers (every verdict is inferred). Layers (tar, gzip, zstd) are read in memory as a stream, never extracted, with limits against archive bombs. Guide: [Container images](../guides/images.md).
+
+| Option | Effect |
+|---|---|
+| `<REF\|FILE\|->` | A `docker save` or OCI archive (`.tar`, `.tar.gz`), an OCI layout directory, `-` for an archive on stdin (`docker save myimg \| pq-doctor image -`), or a reference the local Docker daemon has (`docker image save`, streamed). A reference the daemon doesn't have is pulled only with `--online` |
+
+It also takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`. The report's `scope` is `image`; its `asset` is the reference or the archive's tag ([by scope](json.md#asset-by-scope)).
 
 ## `k8s`
 
@@ -111,7 +127,8 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 | `--exclude-namespace <NS>` | none | Skip these (repeatable) |
 | `--all-ports` | off | Try TLS on every TCP port |
 | `--no-ingresses` | off | Services only |
-| `--parallel <N>` | 16 | Concurrent probes |
+| `--parallel <N>` | 16 | Concurrent probes (1 to 1024) |
+| `--rate <N>` | | At most N new connections per second across all probes ([Probing etiquette](../guides/probing.md#probing-etiquette)) |
 | `--services-json <FILE>` | | Use `kubectl get svc -A -o json` output instead of the API |
 | `--ingresses-json <FILE>` | | Use `kubectl get ingress -A -o json` output instead of the API |
 
@@ -210,7 +227,7 @@ Both are generated from the same definition as `--help`, so they always match th
 | Status | Meaning |
 |---|---|
 | 0 | Success (and, with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
-| 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, a contact air-gapped mode refuses (`--online`, a target elsewhere), or a `push` the server didn't accept |
+| 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, a contact air-gapped mode refuses (`--online`, a target elsewhere), an image archive a limit refuses, or a `push` the server didn't accept |
 | 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 

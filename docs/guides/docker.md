@@ -1,6 +1,6 @@
 # Docker
 
-Containers carry their own OpenSSL, PHP, Node or Python, often older than the host's. A post-quantum host can run classical containers. pq-doctor checks them three ways.
+Containers carry their own OpenSSL, PHP, Node or Python, often older than the host's. A post-quantum host can run classical containers. pq-doctor checks them from inside (`docker`), from the host without exec (`docker --no-exec`), from the network (`probe`), and before they run ([`image`](images.md)).
 
 ## Audit running containers from the host
 
@@ -43,6 +43,7 @@ Your images, Compose files and running processes aren't changed. It needs the `d
 | `[CONTAINERS]...` | Names or IDs. Default: every running container. |
 | `--image <ref>` | Where to take the static binary from (default: the matching pq-doctor release image) |
 | `--binary <path>` | Use this static Linux binary instead (e.g. from a release `.tar.gz`) |
+| `--no-exec` | Read each container's filesystem from the host instead of exec'ing into it ([below](#without-exec-docker-no-exec)) |
 | `--online` | Pull the image if it isn't local, and test outbound rows for real from inside the containers. Without it, nothing is pulled and the in-container scans are offline: the image must be present locally (`docker pull`), or use `--binary` |
 | `--plan` | Print every `docker` command it would run and what it would contact, then exit |
 | `--fix`, `--json`, `--strict`, `--brief` | As everywhere |
@@ -51,6 +52,29 @@ Your images, Compose files and running processes aren't changed. It needs the `d
 
 !!! note "Containers that can't be audited"
     A row stays unknown when the container has a read-only root filesystem (pq-doctor can't copy itself in), or when it has nothing to check: no TLS library, runtimes or services. Use `probe` from another container for those.
+
+## Without exec: `docker --no-exec`
+
+Where change control forbids `docker exec` (or copying anything into a container), read the containers from the host instead:
+
+```bash
+pq-doctor docker --no-exec             # every running container
+pq-doctor docker --no-exec web worker  # just these
+```
+
+For each container, pq-doctor streams its filesystem with `docker export` and reads it in memory, the way [`pq-doctor image`](images.md) reads an image: the OS, the system OpenSSL, the runtimes and their TLS libraries, Go binaries. Nothing is copied in, nothing runs inside, nothing is written to disk, and no image is needed. `docker export` shows the container's filesystem as it is now, so a package installed after start counts.
+
+The trade-off:
+
+| | `docker` (exec) | `docker --no-exec` |
+|---|---|---|
+| Inside the container | Copies pq-doctor in and runs it as root | Nothing |
+| TLS libraries and runtimes | Asked directly (`openssl version`, `node -p …`) | Read from the files: version strings and package databases |
+| Listening services (HTTPS, PostgreSQL, Redis, …) | Handshakes on the container's own ports | **Not checked**: probe them with `pq-doctor probe` from the same network |
+| Outbound rows | Inferred, or tested with `--online` | Always inferred from versions |
+| Containers with a read-only root filesystem, distroless | Read-only roots can't be audited | Work |
+
+Rows look the same (`app · System OpenSSL`), and the footer says they came from `--no-exec`. `--binary` and `--image` don't apply.
 
 ## Probe services on a Docker network
 
@@ -80,7 +104,13 @@ COPY --from=ghcr.io/fakiolinho/pq-doctor:latest /usr/local/bin/pq-doctor /usr/lo
 RUN pq-doctor scan --strict --brief
 ```
 
-Or check the finished image in CI without changing it:
+Or check the finished image in CI without changing or running it, with [`pq-doctor image`](images.md):
+
+```bash
+docker save my-app:"$GIT_SHA" | pq-doctor image - --strict --fix
+```
+
+To also check the services it listens on, run it and audit the container:
 
 ```bash
 docker run -d --name candidate my-app:"$GIT_SHA"

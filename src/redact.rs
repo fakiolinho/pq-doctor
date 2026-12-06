@@ -1,0 +1,695 @@
+//! `--redact`: reports to share outside the team. Host names, IP addresses,
+//! file paths and user names are replaced with stable pseudonyms (an
+//! HMAC-SHA256 of the value under a key: random per run, or `--redact-key`
+//! for the same pseudonyms across runs), the machine id is dropped, and
+//! everything else stays: statuses, checks, versions, groups, counts.
+//!
+//! Strings are rewritten token by token: URLs, `user@host`, `host:port`,
+//! `[v6]:port`, paths, IP literals, dotted names that look like hosts, and
+//! any word this run knows is a host or user name (the targets it probed,
+//! the machine's own hostname, the current user). Loopback addresses and
+//! `localhost` say nothing about the network and stay.
+
+use std::collections::BTreeSet;
+use std::net::IpAddr;
+use std::sync::{Mutex, OnceLock};
+
+use aws_lc_rs::hmac;
+use serde_json::Value;
+
+use crate::report::{Evidence, Finding, Item};
+
+/// The environment variable that can carry `--redact-key`.
+pub const KEY_ENV: &str = "PQ_DOCTOR_REDACT_KEY";
+
+pub struct Redactor {
+    key: hmac::Key,
+    /// Words that are host names here (lower-case): probed targets, this
+    /// machine's name, the hosts the run contacted.
+    hosts: Mutex<BTreeSet<String>>,
+    /// Kubernetes `namespace/name` pairs seen in row labels.
+    pairs: Mutex<BTreeSet<(String, String)>>,
+    /// The current user's name, and other user names to hide.
+    users: Mutex<BTreeSet<String>>,
+}
+
+/// Public top-level domains and internal suffixes: a dotted word ending in
+/// one of these is a host name. Others count only when they have three or
+/// more labels (`Node.js` and `nginx.conf` stay).
+const SUFFIXES: &[&str] = &[
+    "com",
+    "net",
+    "org",
+    "io",
+    "dev",
+    "app",
+    "ai",
+    "co",
+    "uk",
+    "de",
+    "fr",
+    "nl",
+    "eu",
+    "us",
+    "ca",
+    "au",
+    "jp",
+    "cn",
+    "in",
+    "br",
+    "ru",
+    "ch",
+    "se",
+    "no",
+    "fi",
+    "dk",
+    "es",
+    "it",
+    "pl",
+    "be",
+    "at",
+    "gr",
+    "ie",
+    "pt",
+    "cz",
+    "gov",
+    "edu",
+    "mil",
+    "int",
+    "info",
+    "biz",
+    "cloud",
+    "tech",
+    "xyz",
+    "me",
+    "tv",
+    "local",
+    "lan",
+    "internal",
+    "intranet",
+    "corp",
+    "home",
+    "localdomain",
+    "svc",
+    "cluster",
+    "test",
+    "example",
+    "invalid",
+    "arpa",
+    "onion",
+    "aws",
+    "azure",
+    "gcp",
+];
+
+impl Redactor {
+    /// A redactor keyed by `key`, or by 32 random bytes when there is none.
+    pub fn new(key: Option<&str>) -> Redactor {
+        let key = match key {
+            Some(k) => hmac::Key::new(hmac::HMAC_SHA256, k.as_bytes()),
+            None => {
+                let mut b = [0u8; 32];
+                aws_lc_rs::rand::fill(&mut b).expect("system random");
+                hmac::Key::new(hmac::HMAC_SHA256, &b)
+            }
+        };
+        let r = Redactor {
+            key,
+            hosts: Mutex::new(BTreeSet::new()),
+            pairs: Mutex::new(BTreeSet::new()),
+            users: Mutex::new(BTreeSet::new()),
+        };
+        for var in ["USER", "LOGNAME", "USERNAME", "SUDO_USER"] {
+            if let Ok(u) = std::env::var(var) {
+                r.learn_user(&u);
+            }
+        }
+        if let Some(h) = crate::identity::hostname() {
+            r.learn_host(&h);
+        }
+        r
+    }
+
+    /// `kind-` and 8 hex digits of the HMAC: the same value always gives
+    /// the same pseudonym under one key.
+    pub fn pseudonym(&self, kind: &str, value: &str) -> String {
+        let tag = hmac::sign(&self.key, format!("{kind}\0{value}").as_bytes());
+        let hex: String = tag.as_ref()[..4]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        format!("{kind}-{hex}")
+    }
+
+    pub fn learn_host(&self, h: &str) {
+        let h = h.trim().trim_matches(['[', ']']).trim_end_matches('.');
+        if h.len() >= 2
+            && (is_name(h) || h.parse::<IpAddr>().is_ok())
+            && !crate::net::is_loopback_name(h)
+        {
+            if let Ok(mut s) = self.hosts.lock() {
+                s.insert(h.to_ascii_lowercase());
+                // `db.shop.svc` is also called `db` inside its namespace.
+                if let Some(first) = h.split('.').next().filter(|f| f.len() >= 3) {
+                    if h.ends_with(".svc") || h.contains(".svc.") {
+                        s.insert(first.to_ascii_lowercase());
+                    }
+                }
+            }
+        }
+    }
+
+    fn learn_user(&self, u: &str) {
+        let u = u.trim();
+        // Short names ("me", "pi") would hit ordinary words.
+        if u.len() >= 3 && u != "root" {
+            if let Ok(mut s) = self.users.lock() {
+                s.insert(u.to_ascii_lowercase());
+            }
+        }
+    }
+
+    fn is_host(&self, w: &str) -> bool {
+        self.hosts
+            .lock()
+            .map(|s| s.contains(&w.to_ascii_lowercase()))
+            .unwrap_or(false)
+    }
+
+    fn is_user(&self, w: &str) -> bool {
+        self.users
+            .lock()
+            .map(|s| s.contains(&w.to_ascii_lowercase()))
+            .unwrap_or(false)
+    }
+
+    /// Learn the names in rows before rewriting any of them, so a host seen
+    /// in one row is hidden in every other.
+    pub fn learn(&self, findings: &[Finding]) {
+        for f in findings {
+            if let Some(ep) = f.evidence.as_ref().and_then(|e| e.endpoint.as_deref()) {
+                if let Some((h, _)) = split_host_port(ep) {
+                    self.learn_host(h);
+                }
+            }
+            let words: Vec<&str> = f.layer.split_whitespace().collect();
+            // "tls db.internal:443", "svc shop/db:5432", "ingress shop/web host".
+            if words.len() >= 2 {
+                if let Some((h, _)) = split_host_port(words[1]) {
+                    if !h.contains('/') {
+                        self.learn_host(h);
+                    }
+                }
+                if matches!(words[0], "svc" | "ingress") {
+                    let pair = words[1].split(':').next().unwrap_or("");
+                    if let Some((ns, name)) = pair.split_once('/') {
+                        if let Ok(mut p) = self.pairs.lock() {
+                            p.insert((ns.to_string(), name.to_string()));
+                        }
+                    }
+                    if let Some(h) = words.get(2) {
+                        self.learn_host(h);
+                    }
+                }
+            }
+            for i in &f.items {
+                if let Some((u, _)) = i.name.split_once('@') {
+                    self.learn_user(u);
+                }
+            }
+        }
+    }
+
+    /// Rewrite free text.
+    pub fn text(&self, s: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        let mut word = String::new();
+        let mut prev = String::new();
+        for c in s.chars() {
+            if is_delim(c) {
+                if !word.is_empty() {
+                    let w = self.word(&word, &prev);
+                    out.push_str(&w);
+                    prev = std::mem::take(&mut word);
+                }
+                out.push(c);
+            } else {
+                word.push(c);
+            }
+        }
+        if !word.is_empty() {
+            out.push_str(&self.word(&word, &prev));
+        }
+        out
+    }
+
+    /// One whitespace- or punctuation-delimited word. `prev` is the word
+    /// before it (for `svc ns/name`).
+    fn word(&self, w: &str, prev: &str) -> String {
+        // Sentence punctuation stays outside.
+        let core = w.trim_end_matches(['.', ':', '!', '?']);
+        let tail = &w[core.len()..];
+        if core.is_empty() {
+            return w.to_string();
+        }
+        format!("{}{tail}", self.token(core, prev))
+    }
+
+    fn token(&self, t: &str, prev: &str) -> String {
+        // URLs: scheme://[user@]host[:port][/path]
+        if let Some((scheme, rest)) = t.split_once("://") {
+            if !scheme.is_empty()
+                && scheme
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+            {
+                let (auth, path) = match rest.find('/') {
+                    Some(i) => (&rest[..i], &rest[i..]),
+                    None => (rest, ""),
+                };
+                let auth = self.authority(auth);
+                let path = if path.len() > 1 {
+                    format!("/{}", self.pseudonym("path", path))
+                } else {
+                    path.to_string()
+                };
+                return format!("{scheme}://{auth}{path}");
+            }
+        }
+        // Paths: /x, ~/x, ~user, ./x, ../x, C:\x, \\server\share.
+        if is_path(t) {
+            return self.pseudonym("path", t);
+        }
+        // Kubernetes namespace/name, after "svc" or "ingress", or seen there.
+        if let Some(r) = self.k8s_pair(t, prev) {
+            return r;
+        }
+        // Image references and similar: registry.example.com/team/app:tag.
+        if t.contains('/') && !t.starts_with('/') {
+            let parts: Vec<&str> = t.split('/').collect();
+            let first = parts[0];
+            if split_host_port(first).is_some_and(|(h, _)| self.hostish(h)) || self.hostish(first) {
+                let mut out = vec![self.host_port(first)];
+                out.extend(parts[1..].iter().map(|p| self.token(p, "")));
+                return out.join("/");
+            }
+            return parts
+                .iter()
+                .map(|p| self.token(p, ""))
+                .collect::<Vec<_>>()
+                .join("/");
+        }
+        if t.contains('@') && !t.starts_with('@') {
+            return self.authority(t);
+        }
+        self.host_port(t)
+    }
+
+    fn k8s_pair(&self, t: &str, prev: &str) -> Option<String> {
+        let (pair, port) = match t.rsplit_once(':') {
+            Some((p, port)) if port.bytes().all(|b| b.is_ascii_digit()) && !port.is_empty() => {
+                (p, Some(port))
+            }
+            _ => (t, None),
+        };
+        let (ns, name) = pair.split_once('/')?;
+        if ns.is_empty() || name.is_empty() || name.contains('/') {
+            return None;
+        }
+        let known = self
+            .pairs
+            .lock()
+            .map(|p| p.contains(&(ns.to_string(), name.to_string())))
+            .unwrap_or(false);
+        if !(known || matches!(prev, "svc" | "ingress")) {
+            return None;
+        }
+        let mut out = format!(
+            "{}/{}",
+            self.pseudonym("ns", ns),
+            self.pseudonym("name", name)
+        );
+        if let Some(p) = port {
+            out.push(':');
+            out.push_str(p);
+        }
+        Some(out)
+    }
+
+    /// `[user[:pass]@]host[:port]`.
+    fn authority(&self, a: &str) -> String {
+        match a.rsplit_once('@') {
+            Some((user, host)) => {
+                let user = user.split(':').next().unwrap_or(user);
+                let u = if user.is_empty() {
+                    String::new()
+                } else {
+                    self.pseudonym("user", user)
+                };
+                let h = if host.is_empty() {
+                    String::new()
+                } else if split_host_port(host).is_some() || self.hostish(host) {
+                    self.host_port(host)
+                } else {
+                    self.pseudonym("host", &host.to_ascii_lowercase())
+                };
+                format!("{u}@{h}")
+            }
+            None => self.host_port(a),
+        }
+    }
+
+    /// A word that is a host, an IP, `host:port` or `[v6]:port`; anything
+    /// else unchanged.
+    fn host_port(&self, t: &str) -> String {
+        if let Some((h, port)) = split_host_port(t) {
+            if h.is_empty() {
+                return t.to_string();
+            }
+            let bracketed = t.starts_with('[');
+            let host = if self.hostish(h)
+                || !h.bytes().all(|b| b.is_ascii_digit()) && h.len() >= 2 && is_name(h)
+            {
+                self.host(h)
+            } else {
+                return t.to_string();
+            };
+            return if bracketed {
+                format!("[{host}]:{port}")
+            } else {
+                format!("{host}:{port}")
+            };
+        }
+        let bare = t.trim_matches(['[', ']']);
+        if self.hostish(bare) {
+            return self.host(bare);
+        }
+        if self.is_user(t) {
+            return self.pseudonym("user", &t.to_ascii_lowercase());
+        }
+        t.to_string()
+    }
+
+    /// Is `h` an IP literal, a known host, or a dotted name that looks
+    /// like one?
+    fn hostish(&self, h: &str) -> bool {
+        if h.parse::<IpAddr>().is_ok() {
+            return true;
+        }
+        if self.is_host(h) {
+            return true;
+        }
+        looks_like_domain(h)
+    }
+
+    /// The pseudonym of a host or IP (loopback stays).
+    fn host(&self, h: &str) -> String {
+        if crate::net::is_loopback_name(h) {
+            return h.to_string();
+        }
+        match h.parse::<IpAddr>() {
+            Ok(ip) if ip.is_loopback() || ip.is_unspecified() => h.to_string(),
+            Ok(_) => self.pseudonym("ip", h),
+            Err(_) => self.pseudonym("host", h.to_ascii_lowercase().trim_end_matches('.')),
+        }
+    }
+
+    fn items(&self, items: &mut [Item]) {
+        for i in items {
+            i.name = self.text(&i.name);
+            i.detail = self.text(&i.detail);
+        }
+    }
+
+    fn evidence(&self, e: &mut Evidence) {
+        if let Some(ep) = &e.endpoint {
+            e.endpoint = Some(self.text(ep));
+        }
+        if let Some(c) = &mut e.cert {
+            c.subject = self.text(&c.subject);
+            c.issuer = self.text(&c.issuer);
+            // A fingerprint finds the certificate (and its names) in CT logs.
+            c.sha256 = self.pseudonym("cert", &c.sha256);
+        }
+    }
+
+    /// Rewrite rows in place: label (so ids come from the redacted label),
+    /// detail, items, evidence, the fix's text and `connections`.
+    pub fn findings(&self, findings: &mut [Finding]) {
+        self.learn(findings);
+        for f in findings.iter_mut() {
+            // `docker`: "container · layer", or the container alone.
+            f.layer = match f.layer.split_once(" · ") {
+                Some((c, rest)) => {
+                    format!("{} · {}", self.pseudonym("container", c), self.text(rest))
+                }
+                None if f.check == "docker" => self.pseudonym("container", &f.layer),
+                None => self.text(&f.layer),
+            };
+            f.detail = self.text(&f.detail);
+            self.items(&mut f.items);
+            if let Some(e) = &mut f.evidence {
+                self.evidence(e);
+            }
+            if let Some(fix) = &mut f.fix {
+                fix.summary = self.text(&fix.summary);
+                for s in &mut fix.steps {
+                    s.text = self.text(&s.text);
+                    if let Some(c) = &s.code {
+                        s.code = Some(self.text(c));
+                    }
+                }
+                if let Some(v) = &fix.verify {
+                    fix.verify = Some(self.text(v));
+                }
+            }
+            for c in &mut f.connections {
+                self.json(c);
+            }
+        }
+    }
+
+    /// Every string in a JSON value (keys stay).
+    pub fn json(&self, v: &mut Value) {
+        match v {
+            Value::String(s) => *s = self.text(s),
+            Value::Array(a) => a.iter_mut().for_each(|x| self.json(x)),
+            Value::Object(o) => o.values_mut().for_each(|x| self.json(x)),
+            _ => {}
+        }
+    }
+
+    /// The report's own fields: asset, hostname (pseudonyms), machine id
+    /// (dropped), contacted hosts, the command's summary.
+    pub fn report(&self, r: &mut crate::report::Report) {
+        let id = &mut r.identity;
+        let host = id.hostname.clone();
+        id.asset = if id.asset == host {
+            self.host(&host)
+        } else {
+            self.pseudonym("asset", &id.asset)
+        };
+        id.hostname = self.host(&host);
+        id.machine_id = None;
+        for c in &mut r.contacted {
+            c.host = self.host(&c.host);
+        }
+        if let Some(s) = &mut r.summary {
+            self.json(s);
+        }
+    }
+}
+
+/// Word boundaries for [`Redactor::text`]. Not `.`, `:`, `/`, `@`, `[`,
+/// `]`, `-`, `_`, `~` or `\`, which are part of names, paths and addresses.
+fn is_delim(c: char) -> bool {
+    c.is_whitespace() || "()<>{},;\"'`=|*!?".contains(c)
+}
+
+fn is_path(t: &str) -> bool {
+    (t.starts_with('/') && t.len() > 1 && !t[1..].starts_with('/'))
+        || t.starts_with("~/")
+        || (t.starts_with('~')
+            && t.len() > 1
+            && t[1..]
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)))
+        || t.starts_with("./")
+        || t.starts_with("../")
+        || t.starts_with("\\\\")
+        || (t.len() > 2
+            && t.as_bytes()[1] == b':'
+            && t.as_bytes()[0].is_ascii_alphabetic()
+            && t.as_bytes()[2] == b'\\')
+}
+
+/// Letters, digits, `-`, `_` and `.`: could be a host name.
+fn is_name(h: &str) -> bool {
+    !h.is_empty()
+        && h.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        && h.chars().any(|c| c.is_ascii_alphabetic())
+}
+
+/// `shop.example.com`, `db.internal`, `a.b.c`: a dotted name whose last
+/// label is a known suffix, or that has three or more labels with letters
+/// at the end. Versions (`3.0.13`, `go1.24`) and file names
+/// (`libssl.so.3`, `nginx.conf`) aren't.
+fn looks_like_domain(h: &str) -> bool {
+    let h = h.trim_end_matches('.');
+    if !is_name(h) || !h.contains('.') || h.starts_with('.') || h.contains("..") {
+        return false;
+    }
+    let labels: Vec<&str> = h.split('.').collect();
+    let last = labels[labels.len() - 1].to_ascii_lowercase();
+    if !last.chars().all(|c| c.is_ascii_alphabetic()) || last.len() < 2 {
+        return false;
+    }
+    if labels
+        .iter()
+        .any(|l| l.is_empty() || l.starts_with('-') || l.ends_with('-'))
+    {
+        return false;
+    }
+    SUFFIXES.contains(&last.as_str())
+        || labels.len() >= 3
+            && !matches!(
+                last.as_str(),
+                "so" | "conf"
+                    | "json"
+                    | "yaml"
+                    | "yml"
+                    | "toml"
+                    | "txt"
+                    | "log"
+                    | "pem"
+                    | "crt"
+                    | "key"
+                    | "py"
+                    | "rb"
+                    | "js"
+                    | "php"
+                    | "sh"
+                    | "gz"
+                    | "tar"
+                    | "zip"
+                    | "deb"
+                    | "rpm"
+                    | "apk"
+                    | "html"
+            )
+}
+
+/// `host:port`, `[v6]:port` → (host, port). `None` without a numeric port.
+pub fn split_host_port(t: &str) -> Option<(&str, &str)> {
+    if let Some(rest) = t.strip_prefix('[') {
+        let (h, after) = rest.split_once(']')?;
+        let port = after.strip_prefix(':')?;
+        return (!port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())).then_some((h, port));
+    }
+    // A bare IPv6 address has several colons and no port.
+    if t.matches(':').count() != 1 {
+        return None;
+    }
+    let (h, port) = t.rsplit_once(':')?;
+    (!port.is_empty() && port.len() <= 5 && port.bytes().all(|b| b.is_ascii_digit()))
+        .then_some((h, port))
+}
+
+static ACTIVE: OnceLock<Redactor> = OnceLock::new();
+
+/// Turn redaction on for this run.
+pub fn install(r: Redactor) {
+    let _ = ACTIVE.set(r);
+}
+
+/// The run's redactor, when `--redact` is on.
+pub fn active() -> Option<&'static Redactor> {
+    ACTIVE.get()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::report::{Evidence, Status};
+
+    fn r() -> Redactor {
+        Redactor::new(Some("test key"))
+    }
+
+    #[test]
+    fn tokens() {
+        let r = r();
+        let t = |s: &str| r.text(s);
+        assert_eq!(
+            t("tls db.internal:443"),
+            format!("tls {}:443", r.host("db.internal"))
+        );
+        assert!(t("connecting to 10.0.0.5:5432 failed").starts_with("connecting to ip-"));
+        assert!(t("[2001:db8::1]:443").starts_with("[ip-"));
+        assert!(t("2001:db8::1").starts_with("ip-"));
+        assert_eq!(
+            t("127.0.0.1:443 and localhost:22 and [::1]:8443"),
+            "127.0.0.1:443 and localhost:22 and [::1]:8443"
+        );
+        assert!(t("/etc/nginx/sites-enabled/shop.conf").starts_with("path-"));
+        assert!(t("SSH keys (~/.ssh)").starts_with("SSH keys (path-"));
+        let u = t("https://admin:pw@grafana.corp.example.com:3000/d/abc?x=1");
+        assert!(
+            u.starts_with("https://user-")
+                && !u.contains("grafana")
+                && !u.contains("admin")
+                && !u.contains("pw"),
+            "{u}"
+        );
+        assert!(t("ssh://me@build.internal").contains("@host-"));
+        // Versions, libraries, groups, products and checks stay.
+        for keep in [
+            "OpenSSL 3.0.13 30 Jan 2024",
+            "libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3",
+            "X25519MLKEM768 negotiated, TLS 1.3",
+            "Node.js outbound",
+            "built with go1.24: X25519MLKEM768 by default (inferred)",
+            "libssl.so.3 and nginx.conf",
+            "Chrome 120.0.6099.0",
+            "e.g. update",
+            "maybe-tls:oracle",
+        ] {
+            assert_eq!(t(keep), keep);
+        }
+        // Stable under one key, different under another.
+        let a = Redactor::new(Some("k1"));
+        let b = Redactor::new(Some("k1"));
+        let c = Redactor::new(Some("k2"));
+        assert_eq!(a.text("shop.example.com"), b.text("shop.example.com"));
+        assert_ne!(a.text("shop.example.com"), c.text("shop.example.com"));
+        // Case doesn't make a new pseudonym.
+        assert_eq!(a.text("Shop.Example.com"), a.text("shop.example.com"));
+    }
+
+    #[test]
+    fn known_names_and_kubernetes_labels() {
+        let r = r();
+        let mut f = vec![
+            Finding::new(
+                "svc shop/db:5432",
+                Status::NotPq,
+                "db.shop.svc:5432: classical",
+            )
+            .with_evidence(Evidence {
+                protocol: "tls".into(),
+                endpoint: Some("db.shop.svc:5432".into()),
+                ..Default::default()
+            }),
+            Finding::new("tls web01:443", Status::Pq, "web01 answered"),
+            Finding::new("note", Status::Info, "skipped shop/db:80 and web01"),
+        ];
+        r.findings(&mut f);
+        let all = serde_json::to_string(&f).unwrap();
+        for leak in ["shop", "web01", "db.shop.svc"] {
+            assert!(!all.contains(leak), "{leak} in {all}");
+        }
+        assert!(f[0].layer.starts_with("svc ns-"), "{}", f[0].layer);
+        assert!(f[0].layer.ends_with(":5432"));
+    }
+}

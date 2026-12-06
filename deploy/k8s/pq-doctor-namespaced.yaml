@@ -1,0 +1,81 @@
+# pq-doctor for one namespace, without any cluster-wide access: a Role (not a
+# ClusterRole) that can list Services and Ingresses in this namespace only,
+# then a TLS/SSH handshake to each port that looks like TLS, SSH or a database.
+#
+# For teams that own a namespace but not the cluster. `pq-doctor k8s` tries the
+# cluster-wide list first; on 403 it lists its own namespace (from the service
+# account) and says so. Without cluster-scoped reads the report's asset is the
+# API server address; pass --asset to name it.
+#
+# Every object goes in one namespace, `my-team` below. To use yours:
+#   sed 's/namespace: my-team/namespace: <yours>/' deploy/k8s/pq-doctor-namespaced.yaml | kubectl apply -f -
+#   kubectl -n <yours> create job --from=cronjob/pq-doctor pq-doctor-now
+#   kubectl -n <yours> logs job/pq-doctor-now
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pq-doctor
+  namespace: my-team
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pq-doctor
+  namespace: my-team
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["list"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pq-doctor
+  namespace: my-team
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pq-doctor
+subjects:
+  - kind: ServiceAccount
+    name: pq-doctor
+    namespace: my-team
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pq-doctor
+  namespace: my-team
+spec:
+  schedule: "0 6 * * 1" # Mondays 06:00
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 604800
+      template:
+        spec:
+          serviceAccountName: pq-doctor
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pq-doctor
+              image: ghcr.io/fakiolinho/pq-doctor:latest
+              # --rate keeps the probes gentle on shared services.
+              args: ["k8s", "--json", "--rate", "10"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }

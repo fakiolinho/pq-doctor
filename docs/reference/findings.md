@@ -263,6 +263,17 @@ Rows from `pq-doctor pcap`: one per server and protocol (`tls <name>:<port>`, `q
 - **info**, QUIC: `quic (UDP/443)` counts QUIC connections without a verdict, with the reason: no Initial packet in the capture (the connection started before it), an incomplete ClientHello, or a QUIC version other than 1 and 2.
 - **Fix**: server side, the same as a [TLS endpoint](#tls) or [SSH endpoint](#ssh): a TLS library with ML-KEM and no pinned group list, or OpenSSH 9.9+. Client side: update the device's OS, app or firmware, or ask the vendor. See [Check any device from a packet capture](../guides/pcap.md).
 
+### Container images {#image}
+
+Rows from `pq-doctor image` (and `docker --no-exec`) that aren't one of the usual checks. Every verdict is inferred from a version found in the image's files; nothing in the image ran.
+
+- **Image OS** (info): the distribution and release from `/etc/os-release`, which decides the base image to rebuild on.
+- **OpenSSL (*path*)**: an OpenSSL library outside the system library directories (bundled with an application). Judged like the system one: OpenSSL 3.5+ offers X25519MLKEM768 by default.
+- ***name* (OpenSSL linked in)**: an executable that carries its own OpenSSL rather than using the system library (a static build). The version inside it decides. **Fix**: rebuild it against OpenSSL 3.5+, or link the system library of a newer base image.
+- **TLS library** (info): no OpenSSL library in the image (scratch and distroless images, single static binaries). Static Go binaries carry their own TLS: see their `go-cli` rows. An RPM database isn't read, which the row says when there is one.
+
+The system OpenSSL, runtimes and Go binaries of an image use their usual checks (`system-openssl`, `outbound-node`, `outbound-python`, `outbound-ruby`, `outbound-php`, `outbound-curl`, `java`, `go-cli`), and the fix plan tells you to rebuild on a newer base rather than upgrade inside the image.
+
 ### Mobile app packages {#app}
 
 Rows from `pq-doctor app`: a summary row (`app <id> (Android)` or `(iOS)`, `(macOS)`), then one row per TLS stack the package ships or relies on, with the files where it was found as items under `-v`.

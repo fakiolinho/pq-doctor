@@ -353,6 +353,7 @@ pub const GLOSSARY: &[&str] = &[
     "kamailio-sip",
     "pcap",
     "app",
+    "image",
 ];
 
 /// The glossary anchor for a check (several checks share one entry).
@@ -1097,6 +1098,7 @@ mod glossary_tests {
             include_str!("pcap.rs"),
             include_str!("services.rs"),
             include_str!("app.rs"),
+            include_str!("image.rs"),
             include_str!("main.rs"),
             include_str!("report.rs"),
         ]

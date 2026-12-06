@@ -1175,6 +1175,13 @@ fn ja4(ch: &ClientHello) -> String {
     )
 }
 
+/// The JA4 of a ClientHello handshake body (after the 4-byte handshake
+/// header): what `pcap` shows, for pq-doctor's own ClientHellos too.
+#[cfg(test)]
+pub(crate) fn ja4_of(hello: &[u8]) -> Option<String> {
+    parse_client_hello(hello).map(|ch| ja4(&ch))
+}
+
 /// The TLS stack a ClientHello most likely came from, by its group list
 /// (each library has its own default order), GREASE and cipher suites. A
 /// guess: apps can change their lists.

@@ -261,6 +261,7 @@ fn config(
 /// never sent to the resolver.
 pub(crate) fn connect(host: &str, port: u16, timeout: Duration) -> Result<TcpStream> {
     crate::net::allow_connect(host, port)?;
+    crate::net::pace();
     let addrs: Vec<_> = match crate::net::literal_addrs(host, port) {
         Some(a) => a,
         None => (host, port)
@@ -870,6 +871,22 @@ fn is_connect_error(e: &anyhow::Error) -> bool {
     msg.contains("connecting to") || msg.contains("resolving")
 }
 
+/// The first handshake's groups: post-quantum hybrids only (TLS 1.3).
+fn pq_only_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![kx_group::X25519MLKEM768, kx_group::SECP256R1MLKEM768]
+}
+
+/// The second handshake's groups: what a typical client offers, PQ first
+/// (TLS 1.3 and 1.2).
+fn mixed_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![
+        kx_group::X25519MLKEM768,
+        kx_group::X25519,
+        kx_group::SECP256R1,
+        kx_group::SECP384R1,
+    ]
+}
+
 /// Probe `host:port`: once offering only PQ hybrids, once offering the usual
 /// mix with PQ first.
 pub fn probe(
@@ -879,13 +896,8 @@ pub fn probe(
     mode: StartTls,
     timeout: Duration,
 ) -> Result<TlsProbe> {
-    let pq_groups = vec![kx_group::X25519MLKEM768, kx_group::SECP256R1MLKEM768];
-    let mixed = vec![
-        kx_group::X25519MLKEM768,
-        kx_group::X25519,
-        kx_group::SECP256R1,
-        kx_group::SECP384R1,
-    ];
+    let pq_groups = pq_only_groups();
+    let mixed = mixed_groups();
 
     let (pq_only, mixed) = if mode == StartTls::Mssql {
         // SQL Server 2022+ takes TLS first (TDS 8.0 strict), and only that
@@ -1063,6 +1075,60 @@ mod tests {
     use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
     use rustls::{ServerConfig, ServerConnection};
     use std::net::TcpListener;
+
+    /// pq-doctor's own ClientHello for one of its two handshakes, and its
+    /// JA4 (as `pcap` computes it).
+    fn own_ja4(pq_only: bool, server: &str, alpn: Option<&[u8]>) -> String {
+        let groups = if pq_only {
+            pq_only_groups()
+        } else {
+            mixed_groups()
+        };
+        let (cfg, _) = config(groups, pq_only, alpn).unwrap();
+        let name = ServerName::try_from(server.to_string()).unwrap();
+        let mut conn = ClientConnection::new(cfg, name).unwrap();
+        let mut out = Vec::new();
+        conn.write_tls(&mut out).unwrap();
+        assert_eq!(out[0], 22, "a handshake record");
+        let hs = &out[5..];
+        assert_eq!(hs[0], 1, "a ClientHello");
+        let len = u32::from_be_bytes([0, hs[1], hs[2], hs[3]]) as usize;
+        crate::pcap::ja4_of(&hs[4..4 + len]).unwrap()
+    }
+
+    /// The fingerprints the probing guide publishes for allow-lists: they
+    /// change only when rustls or the groups pq-doctor offers change, and
+    /// then this test says so.
+    #[test]
+    fn published_ja4_fingerprints() {
+        let cases = [
+            ("PQ-only, by name", own_ja4(true, "db.example.com", None)),
+            ("mixed, by name", own_ja4(false, "db.example.com", None)),
+            ("PQ-only, by IP", own_ja4(true, "192.0.2.10", None)),
+            ("mixed, by IP", own_ja4(false, "192.0.2.10", None)),
+            (
+                "SQL Server TDS 8.0, mixed",
+                own_ja4(false, "db.example.com", Some(TDS8_ALPN)),
+            ),
+            (
+                "SQL Server TDS 8.0, PQ-only",
+                own_ja4(true, "db.example.com", Some(TDS8_ALPN)),
+            ),
+        ];
+        // The same every time: no GREASE, no shuffled extensions.
+        assert_eq!(cases[0].1, own_ja4(true, "other.example.org", None));
+        let doc = include_str!("../docs/guides/probing.md");
+        let missing: Vec<String> = cases
+            .iter()
+            .filter(|(_, ja4)| !doc.contains(&format!("`{ja4}`")))
+            .map(|(what, ja4)| format!("{what}: {ja4}"))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "docs/guides/probing.md doesn't list:\n{}",
+            missing.join("\n")
+        );
+    }
 
     /// A local TLS server that only accepts the given key-exchange groups.
     fn server(groups: Vec<&'static dyn SupportedKxGroup>, connections: usize) -> u16 {
