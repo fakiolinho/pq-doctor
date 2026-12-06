@@ -10,7 +10,7 @@ Run it on the server you want to check. It needs no root and sends nothing off t
 pq-doctor scan
 ```
 
-If root-only files such as the nginx config were unreadable, the last line says so and how to opt in (`--privileged`, as root). Outbound rows are inferred from library versions unless you add `--online`.
+If root-only files such as the nginx config were unreadable, the last line says so and how to include them (run as root). Outbound rows are inferred from library versions unless you add `--online`.
 
 You get a verdict, then one row per layer it found, grouped by area with the red rows first. On a terminal the status words are colored:
 
@@ -20,7 +20,7 @@ You get a verdict, then one row per layer it found, grouped by area with the red
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.11.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.11.1
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
@@ -80,7 +80,7 @@ pq-doctor heal
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.11.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.11.1
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   heal · 11 layers checked
 

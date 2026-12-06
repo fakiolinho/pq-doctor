@@ -417,7 +417,7 @@ pub fn audit(
             );
             Some(finding(
                 Err(&format!(
-                    "{main} not readable as this user (SSLOpenSSLConfCmd and SSLProtocol not checked)"
+                    "{main} not readable as this user (SSLOpenSSLConfCmd and SSLProtocol not checked; `sudo pq-doctor scan` reads it and may show more)"
                 )),
                 system_lib,
                 "system",
@@ -441,7 +441,7 @@ pub fn audit(
                     format!("files included from {}", cfg.main),
                 );
                 row.detail.push_str(&format!(
-                    " ({} file(s) included from {} not readable as this user)",
+                    " ({} file(s) included from {} not readable as this user; `sudo pq-doctor scan` reads them and may show more)",
                     cfg.unreadable.len(),
                     cfg.main
                 ));

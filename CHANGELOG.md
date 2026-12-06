@@ -4,22 +4,21 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
-### Added
+## 0.11.1 - 2026-12-06
+
+### Changed
+
+- **`--privileged` is retired** ([#70](https://github.com/fakiolinho/pq-doctor/issues/70)). What pq-doctor reads depends only on how it runs: as root, or on Linux with `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`, it adds root-only configs and other users' processes; otherwise it reads what your user can and ends with one line naming what it missed. On Linux that line names only the capabilities this process lacks, read from `/proc/self/status`. `--plan` says, for each privileged read, whether this run would include it. `--privileged` is still accepted (hidden, no effect, with a note on a terminal) and will be removed in 0.12.
+- **Rows say when sudo would show more** ([#71](https://github.com/fakiolinho/pq-doctor/issues/71)): nginx and Apache rows whose config this user can't read end with "`sudo pq-doctor scan` reads it and may show more", and an Asterisk, FreeSWITCH or Kamailio config that exists but can't be read is now an info row saying so, instead of no row. The security page has a [What sudo adds, per service](https://fakiolinho.github.io/pq-doctor/reference/security/#what-sudo-adds-per-service) table.
+
+## 0.11.0 - 2026-12-06
+
+**Upgrading from 0.10:** pq-doctor is now offline and unprivileged by default.
 
 - **Network:** add `--online` to get the outbound checks that contact pq.cloudflareresearch.com.
 - **Root:** `sudo` is no longer needed. Use `--privileged` (or run as root) only for the extra reads it lists.
 - **CI exit codes:** usage errors now exit 1, and `--strict` exits 3 when there is nothing to judge.
 - **Options:** options are per command, so an option a command doesn't use is an error.
-
-### Changed
-
-- **Exit statuses you can gate on, and options only where they apply** ([#43](https://github.com/fakiolinho/pq-doctor/issues/43)). This changes behaviour for CI:
-- **`heal` is a to-do list**: rows that share a fix are one action, printed once with the rows it fixes ("Upgrade Ubuntu 24.04 to 26.04 LTS → fixes System OpenSSL, nginx config, curl outbound, ..."; on a Mac, Homebrew's OpenSSL, curl and git fix curl, git over HTTPS, nvm downloads and System OpenSSL), and each runtime's outbound and installed-versions rows merge. Actions are ranked under **Do first** (network-facing services, the system TLS library, plaintext on the network), **Then** (outbound clients, runtimes, local databases) and **Optional** (developer tools, installed versions, browsers, local-only listeners), after a short summary: how many actions, which fixes the most rows, what needs root. `heal --brief` (and `--fix --brief`) prints one line per action, and `heal --json` adds the plan as a top-level `actions` list; `findings[].fix` is unchanged.
-- `heal` uses the OS's own commands: `brew services restart` and `$(brew --prefix)/etc` paths on macOS, `Restart-Service` on Windows, `systemctl` on Linux (PostgreSQL, Redis, nginx, Apache, MySQL, PHP-FPM, sshd). PostgreSQL plans check the server version before suggesting `ssl_groups`, which needs 18+.
-
-## 0.11.0 - 2026-12-06
-
-**Upgrading from 0.10:** pq-doctor is now offline and unprivileged by default.
 
 See [Security, network and privileges](https://fakiolinho.github.io/pq-doctor/reference/security/).
 
@@ -53,6 +52,9 @@ See [Security, network and privileges](https://fakiolinho.github.io/pq-doctor/re
     - **`--strict` exits 3 when there is nothing to judge**: no row is `pq`, `partial`, `not_pq` or `unknown` (`logs` on a file without `$ssl_curve`, a capture without handshakes, a scan that found nothing). It used to pass with 0. Exit 2 (a row is not PQ) and partial, unknown and info rows are unchanged, and `--plan` still exits 0. A gate that checks for exactly 2 should now fail on any non-zero status.
     - **Options belong to the commands they apply to**, and any other command rejects them (exit 1), naming the commands that take them: `heal --cbom` and `pcap --ssh-port` are errors now instead of being ignored. `--strict` is for every command but `completions` and `man`; `--cbom`, `--fix` and `--brief` for every command that prints rows (not `heal`); `--timeout` for those that connect (`scan`, `heal`, `probe`, `k8s`, `docker`, `pcap`); `--ssh-port`, `--https-port` and `--config-root` for `scan` and `heal`; `--domain` for `scan`. `--format`, `--json`, `-o`, `--color`, `--style`, `-v`, `--online`, `--privileged` and `--plan` stay global. Each command's `--help`, the completions and the man page list only its own options plus the global ones.
     - `pq-doctor` with no command still runs `scan` and takes its options (`pq-doctor --domain example.com --strict`), also before the word `scan` (`pq-doctor --strict scan`). Before another command they are an error, as after it.
+- **Exit statuses you can gate on, and options only where they apply** ([#43](https://github.com/fakiolinho/pq-doctor/issues/43)). This changes behaviour for CI:
+- **`heal` is a to-do list**: rows that share a fix are one action, printed once with the rows it fixes ("Upgrade Ubuntu 24.04 to 26.04 LTS → fixes System OpenSSL, nginx config, curl outbound, ..."; on a Mac, Homebrew's OpenSSL, curl and git fix curl, git over HTTPS, nvm downloads and System OpenSSL), and each runtime's outbound and installed-versions rows merge. Actions are ranked under **Do first** (network-facing services, the system TLS library, plaintext on the network), **Then** (outbound clients, runtimes, local databases) and **Optional** (developer tools, installed versions, browsers, local-only listeners), after a short summary: how many actions, which fixes the most rows, what needs root. `heal --brief` (and `--fix --brief`) prints one line per action, and `heal --json` adds the plan as a top-level `actions` list; `findings[].fix` is unchanged.
+- `heal` uses the OS's own commands: `brew services restart` and `$(brew --prefix)/etc` paths on macOS, `Restart-Service` on Windows, `systemctl` on Linux (PostgreSQL, Redis, nginx, Apache, MySQL, PHP-FPM, sshd). PostgreSQL plans check the server version before suggesting `ssl_groups`, which needs 18+.
 - **Docs**: a Platforms section (Linux servers, macOS and developer laptops, Windows, containers and Kubernetes, mobile apps and devices), "Audit a server" becomes "Audit this machine", and stale versions, flags, statuses and JSON values are fixed. The site now deploys with each release instead of on every merge, so it describes the version you can install.
 - **`pq-doctor scan` puts the verdict first**: a line or two above the table says how many rows need action and which to fix first (servers before clients). `probe`, `k8s` and `docker` tables get the same verdict line.
 - **Scan rows are grouped** into This machine, Outbound, Databases and services, Developer tools and Outside, red rows first in each (`--style plain` and `--style boxed`). `--json` has a new `section` field per finding for `scan` reports; findings stay in scan order. `--brief` keeps the flat list.

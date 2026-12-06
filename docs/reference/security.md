@@ -17,7 +17,7 @@ pq-doctor is built to pass change control in locked-down environments. Its defau
 | | Default | Opt in with |
 |---|---|---|
 | **Network** | Offline. `scan` connects only to this machine's own ports on `127.0.0.1`. The outbound rows (curl, PHP, Node.js, Python, Ruby, HTTPie, wget, Homebrew, git, nvm, PowerShell, gh) are inferred from library versions and say so. | `--online` |
-| **Privileges** | An ordinary user. pq-doctor reads what that user can read and ends the scan with one line naming what it couldn't, if anything. | Run as root, or with `--privileged` and the Linux capabilities below |
+| **Privileges** | An ordinary user. pq-doctor reads what that user can read and ends the scan with one line naming what it couldn't, if anything. | Run as root, or with the Linux capabilities below. Nothing else to set |
 | **Ingress** | None. pq-doctor never listens on a port. | (none) |
 | **Changes** | None. It runs version commands and config dumps and performs handshakes. `heal` only prints a plan. | `docker` copies a binary into each container and removes it |
 | **Files written** | None. Results go to stdout. | `-o/--output <file>`: created with mode 0600 on unix |
@@ -29,12 +29,25 @@ pq-doctor is built to pass change control in locked-down environments. Its defau
 Without root, `pq-doctor scan` doesn't stop, and it doesn't ask you to re-run with sudo. It checks everything it can and, only if something was unreadable, prints one line at the end, for example:
 
 ```
-Not readable as this user: nginx config (nginx -T), the owners of 2 listening ports. To include them, opt in:
-`pq-doctor scan --privileged`, run as root, or with only CAP_DAC_READ_SEARCH (config files) and
-CAP_SYS_PTRACE (process-to-port mapping). See https://fakiolinho.github.io/pq-doctor/reference/security/
+Not readable as this user: nginx config (nginx -T), the owners of 2 listening ports. Run as root, or grant
+only CAP_DAC_READ_SEARCH (config files) and CAP_SYS_PTRACE (process-to-port mapping), to include them.
+See https://fakiolinho.github.io/pq-doctor/reference/security/
 ```
 
-The rows themselves say "not readable as this user" where that changed the result. When the process runs as root, the line is not printed: root is the opt-in. With `--privileged` but without root or the capabilities, the line says which capability is missing.
+The rows themselves say "not readable as this user" where that changed the result. There is no flag to set: what pq-doctor reads depends only on how it runs. As root there is no line. On Linux, pq-doctor reads its own capabilities, so the line names only the ones this process lacks. If it has them and a read still fails (file permissions, SELinux or AppArmor), the line says so. `--privileged`, added in 0.11.0, does nothing and goes away in 0.12.
+
+## What sudo adds, per service
+
+Some services keep the settings that decide their key exchange in files only root can read. Without root, pq-doctor still does the handshake and reports what it negotiated, but it can't see *why*, or the settings that apply to other ports and virtual hosts. Those rows say so, and end with "`sudo pq-doctor scan` reads it and may show more".
+
+| Service | As your user | With `sudo pq-doctor scan` (or the Linux capability) |
+|---|---|---|
+| **nginx** | The HTTPS handshake on its port, and the row judged by nginx's TLS library | The full config (`nginx -T`, with includes): an `ssl_ecdh_curve` line that pins classical groups, on any server block, not only the one on the probed port. `CAP_DAC_READ_SEARCH` |
+| **Apache** | The same as nginx | `SSLOpenSSLConfCmd Curves/Groups` and `SSLProtocol` in the main config and every included file (sites, conf.d). `CAP_DAC_READ_SEARCH` |
+| **Asterisk, FreeSWITCH, Kamailio** | One info row saying the config isn't readable | The SIP signalling row (TLS method pinned below 1.3?) and the media row (SRTP or plain RTP), read from `pjsip.conf`, `vars.xml` and SIP profiles, or `kamailio.cfg` and `tls.cfg`. `CAP_DAC_READ_SEARCH` |
+| **Listening services** | Your own processes, plus a count of ports it couldn't attribute | Which process owns every listening port, and the TLS library in its binary, for every user's processes. Linux: `CAP_SYS_PTRACE`. macOS: root, because `lsof` lists only your own processes |
+
+Rows that come from a handshake (HTTPS on this box, SSH, PostgreSQL, MySQL, Redis, SMTP and the rest) are the same with or without root: they report what the server actually negotiated.
 
 ## Per command
 
@@ -45,7 +58,7 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `scan` (default) | Config files under `--config-root` (crypto policy, Apache, Asterisk, FreeSWITCH, Kamailio), `nginx -T`, version output of installed tools and runtimes, `/proc/net/tcp{,6}` and `/proc/<pid>/…` of listening processes (Linux) or `lsof` (macOS), `~/.ssh/*.pub` (never private keys) | **None.** Local only: `127.0.0.1` on the HTTPS and SSH ports, 3389, 5432, 3306, 6380, 6379, 25, 587, 1433, 2484, 26257, 9093, 5671, 4222, 2379 and 8200, each only if open | None. Root or the capabilities below add root-only configs and other users' processes |
 | `scan --online` | Also `~/.config/gh/hosts.yml` | `pq.cloudflareresearch.com` TCP 443 (HTTPS GET `/cdn-cgi/trace`, one per installed client); `api.github.com` TCP 443, or your GitHub Enterprise hosts, a TLS handshake only, if `gh` is installed; DNS for those names | As `scan` |
 | `scan --domain <name>` | As `scan` | `<name>` TCP 443 (TLS handshake) and TCP 22 (SSH key exchange); DNS | As `scan` |
-| `scan --privileged` | As `scan`, and reports reads that still fail | As `scan` | Root, or on Linux `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` |
+| `scan` as root (or with the capabilities) | As `scan`, plus root-only configs and other users' processes | As `scan` | Root, or on Linux `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` |
 | `heal` | As `scan` (it runs the same audit) | As `scan`, with the same flags | As `scan` |
 | `heal --from <file>` | The saved report | None | None |
 | `probe <targets>` | `--file` lists | Each target's host, TCP, its port (TLS handshake, SSH key exchange, or the protocol's STARTTLS step first); DNS for names | None |
@@ -107,7 +120,7 @@ Running as root is simplest. To grant only the two capabilities for one run, as 
 sudo systemd-run --pty --quiet --uid="$(id -u)" --gid="$(id -g)" \
   -p AmbientCapabilities="CAP_DAC_READ_SEARCH CAP_SYS_PTRACE" \
   -p CapabilityBoundingSet="CAP_DAC_READ_SEARCH CAP_SYS_PTRACE" \
-  "$(command -v pq-doctor)" scan --privileged
+  "$(command -v pq-doctor)" scan
 ```
 
 Ambient capabilities pass to the commands pq-doctor runs (`nginx -T`), which file capabilities would not.

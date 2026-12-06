@@ -54,8 +54,8 @@ use report::{Coverage, Finding, Report, Status};
                   one HTTPS request per runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace and\n\
                   lets `docker` pull its image. `probe`, `k8s`, `docker` and --domain contact only the\n\
                   targets you name or the cluster/daemon lists. pq-doctor never listens on a port.\n\n\
-                  Privileges: none needed. Run as an ordinary user; root (or --privileged with the\n\
-                  capabilities) only adds root-only config files and other users' processes.\n\
+                  Privileges: none needed. Run as an ordinary user; running as root (or on Linux with\n\
+                  CAP_DAC_READ_SEARCH and CAP_SYS_PTRACE) adds root-only configs and other users' processes.\n\
                   --plan prints what a command would read and contact, and does nothing."
 )]
 struct Cli {
@@ -101,9 +101,9 @@ struct Cli {
     #[arg(long, global = true, hide = true, conflicts_with = "online")]
     offline: bool,
 
-    /// Opt in to privileged reads: root-only configs and other users' processes. Run as root, or on
-    /// Linux with CAP_DAC_READ_SEARCH and CAP_SYS_PTRACE; reads that still fail are reported.
-    #[arg(long, global = true)]
+    /// No effect: what pq-doctor reads depends on whether it runs as root (or with the Linux
+    /// capabilities), not on a flag. Accepted for scripts written for 0.11.0; removed in 0.12.
+    #[arg(long, global = true, hide = true)]
     privileged: bool,
 
     /// Dry run: print what the command would read, run and connect to, and the privileges it needs,
@@ -729,7 +729,7 @@ fn strict_status(
 }
 
 /// The command under the table that leads to the fix plan. No `sudo` on any
-/// OS: pq-doctor needs no root, and root is an opt-in (`--privileged`).
+/// OS: pq-doctor needs no root; running as root only adds reads.
 fn fix_hint(scope: &str, _os: &heal::Os) -> &'static str {
     match scope {
         "host" => "pq-doctor heal",
@@ -807,7 +807,8 @@ fn table(
 fn print_plan(cli: &Cli) -> Result<ExitCode> {
     let ctx = plan::Ctx {
         online: cli.online,
-        privileged: cli.privileged,
+        root: privs::is_root(),
+        has_cap: &privs::has_capability,
         https_port: cli.https_port,
         ssh_port: cli.ssh_port,
         config_root: &cli.config_root,
@@ -975,6 +976,12 @@ fn real_main() -> Result<ExitCode> {
             eprintln!("pq-doctor: --offline is the default now (nothing leaves this machine without --online); the flag does nothing.");
         }
     }
+    if cli.privileged {
+        use std::io::IsTerminal;
+        if std::io::stderr().is_terminal() {
+            eprintln!("pq-doctor: --privileged does nothing and will be removed in 0.12: running as root (or with the Linux capabilities) is what adds reads.");
+        }
+    }
     if cli.plan {
         return print_plan(&cli);
     }
@@ -1010,7 +1017,7 @@ fn real_main() -> Result<ExitCode> {
                     "\nOutbound rows are inferred from library versions; --online tests them (one HTTPS request each to pq.cloudflareresearch.com).".to_string()
                 });
             }
-            if let Some(line) = privs::closing_line_here(cli.privileged) {
+            if let Some(line) = privs::closing_line_here() {
                 footer.push('\n');
                 footer.push_str(&line);
             }

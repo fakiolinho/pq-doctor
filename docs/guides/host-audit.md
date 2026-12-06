@@ -105,7 +105,6 @@ Anything that also listens on another address keeps its verdict. When pq-doctor 
 | Flag | Default | Effect |
 |---|---|---|
 | `--online` | off | Test the outbound rows for real: one HTTPS request per runtime to `pq.cloudflareresearch.com`. Without it they're inferred from library versions. |
-| `--privileged` | off | Opt in to root-only reads; run as root or with the Linux capabilities (see below) |
 | `--plan` | off | Print what the scan would read and connect to, then exit without doing it |
 | `--domain <name>` | | Also check this host's public name from the outside and compare ([Inside and outside](#inside-and-outside)). Repeatable. |
 | `--ssh-port <port>` | 22 | Probe sshd on another port |
@@ -127,7 +126,7 @@ Run it as an ordinary user. A few reads are better with more privilege, and the 
 - **nginx config** reads the full configuration with `nginx -T`, which usually needs root for included files and keys. **Apache config** and the telephony configs may include files only root can read. Without it, those rows say the config isn't readable as this user and are judged by the TLS library alone. On Linux, `CAP_DAC_READ_SEARCH` is enough.
 - **Listening services** needs to see other users' processes on Linux (`/proc/<pid>/fd` and the binary behind `/proc/<pid>/exe`): without it the row says how many listening ports it couldn't attribute. On Linux, `CAP_SYS_PTRACE` is enough. On macOS, `lsof` only lists your own processes unless run as root.
 
-To opt in, run `pq-doctor scan --privileged` as root, or with only those capabilities; [Security, network and privileges](../reference/security.md#granting-only-the-capabilities-linux) shows how. Everything else works the same either way. Platform notes: [macOS and developer laptops](../platforms/macos.md#do-i-need-sudo), [Linux servers](../platforms/linux.md#why-root).
+To include them, run `sudo pq-doctor scan`, or run it with only those capabilities; [Security, network and privileges](../reference/security.md#granting-only-the-capabilities-linux) shows how. Handshake rows (HTTPS, SSH, databases) are the same either way; [What sudo adds, per service](../reference/security.md#what-sudo-adds-per-service) lists exactly what changes for nginx, Apache, the PBXs and Listening services. Platform notes: [macOS and developer laptops](../platforms/macos.md#do-i-need-sudo), [Linux servers](../platforms/linux.md#why-root).
 
 ## Outbound requests
 

@@ -29,7 +29,7 @@
 <details><summary>Text version</summary>
 
 ```
-  █▀▀▄ ▄▀▀█   pq-doctor  0.11.0
+  █▀▀▄ ▄▀▀█   pq-doctor  0.11.1
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
   █       █   host · 11 layers checked
 
@@ -170,7 +170,6 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
 | `--online` | Opt in to outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com` to see what it negotiates. Off by default: outbound rows are inferred from library versions. |
-| `--privileged` | Opt in to root-only reads (nginx config, other users' processes); run as root or with the Linux capabilities. |
 | `--plan` | Dry run: print what the command would read, run and connect to, and the privileges it needs, then exit. |
 | `--timeout <s>` | Commands that connect (`scan`, `heal`, `probe`, `k8s`, `docker`, `pcap`): per-connection timeout (default 5). |
 | `--domain <name>` | `scan`: also check this host's public name from the outside (HTTPS, SSH) and compare it with the inside view. Repeatable. |
@@ -221,7 +220,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 ## Safety
 
 - **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `docker` and `--domain` contact only what you name or what the cluster or daemon lists. pq-doctor never listens on a port.
-- **No root needed.** Run it as an ordinary user. If something was unreadable, the scan ends with one line saying what root (or which Linux capability) would add; running as root or with `--privileged` is the opt-in.
+- **No root needed.** Run it as an ordinary user. If something was unreadable, the scan ends with one line saying what root (or which Linux capability) would add; run it as root (or with the capabilities) to include that. There's no flag to set.
 - **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data or changes configuration, and writes no file unless you give `-o`. `heal` only prints a plan.
 - **One exception, in `docker` mode.** To see inside a container, it copies its own binary to `/tmp/.pq-doctor` there, runs it (as root, read-only), and deletes it when done. Nothing else in the container changes.
 - **Approve it first.** `--plan` prints what any command would read and contact, then exits. [Security, network and privileges](https://fakiolinho.github.io/pq-doctor/reference/security/) lists every read, egress rule and privilege per command, with ready-to-paste AWS security group, Kubernetes NetworkPolicy and proxy allow-lists, and maps the defaults to the AWS Well-Architected Security pillar.
