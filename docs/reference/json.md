@@ -1,6 +1,6 @@
 # JSON output
 
-Every command except `logs` prints the same shape with `--json` (`logs --json` has [its own shape](#logs-json)):
+Every command except `logs` prints the same shape with `--json` (or `--format json`, the same thing; add `-o report.json` to write it to a file). `logs --json` has [its own shape](#logs-json):
 
 ```json
 {

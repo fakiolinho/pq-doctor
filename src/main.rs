@@ -7,6 +7,7 @@ mod cert;
 mod docker;
 mod heal;
 mod host;
+mod html;
 mod k8s;
 mod logs;
 mod outside;
@@ -51,13 +52,27 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Cmd>,
 
-    /// Print JSON instead of a table.
-    #[arg(long, global = true)]
+    /// Output format: table, json, or html (a self-contained report to open in a browser).
+    #[arg(
+        long,
+        global = true,
+        value_enum,
+        default_value = "table",
+        value_name = "FORMAT"
+    )]
+    format: Format,
+
+    /// Print JSON instead of a table (same as --format json).
+    #[arg(long, global = true, conflicts_with = "format")]
     json: bool,
 
     /// Print a CycloneDX 1.6 CBOM (cryptography bill of materials) instead of a table.
-    #[arg(long, global = true, conflicts_with = "json")]
+    #[arg(long, global = true, conflicts_with_all = ["json", "format"])]
     cbom: bool,
+
+    /// Write the output to this file instead of stdout.
+    #[arg(short = 'o', long, global = true, value_name = "FILE")]
+    output: Option<PathBuf>,
 
     /// Hide the detail column.
     #[arg(long, global = true)]
@@ -107,6 +122,88 @@ struct Cli {
     /// (DNS, CDN, load balancer) for HTTPS and SSH, and compare with the inside view (repeatable).
     #[arg(long = "domain", global = true)]
     domains: Vec<String>,
+}
+
+/// What `--format` selects. New formats (markdown, sarif) slot in here and
+/// in [`emit`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum Format {
+    /// Aligned rows for a terminal (the default).
+    Table,
+    /// The report as JSON (also `--json`).
+    Json,
+    /// A single self-contained HTML file: summary, grouped tables, fix plan.
+    Html,
+}
+
+impl Cli {
+    fn format(&self) -> Format {
+        if self.json {
+            Format::Json
+        } else {
+            self.format
+        }
+    }
+
+    /// Colour for the table: never into a file unless asked.
+    fn color(&self) -> ui::ColorChoice {
+        match (self.color, &self.output) {
+            (ui::ColorChoice::Auto, Some(_)) => ui::ColorChoice::Never,
+            (c, _) => c,
+        }
+    }
+
+    /// Print the output, or write it to `--output`.
+    fn deliver(&self, text: &str) -> Result<()> {
+        use std::io::{IsTerminal, Write};
+        let Some(path) = &self.output else {
+            let mut out = std::io::stdout().lock();
+            out.write_all(text.as_bytes())?;
+            return Ok(out.flush()?);
+        };
+        std::fs::write(path, text).with_context(|| format!("writing {}", path.display()))?;
+        eprintln!("Wrote {}", path.display());
+        if self.format() == Format::Html && std::io::stderr().is_terminal() {
+            let open = if cfg!(target_os = "macos") {
+                "open"
+            } else if cfg!(windows) {
+                "start"
+            } else {
+                "xdg-open"
+            };
+            eprintln!("Open it in a browser: {open} {}", path.display());
+        }
+        Ok(())
+    }
+
+    fn report(
+        &self,
+        scope: &str,
+        findings: Vec<Finding>,
+        summary: Option<serde_json::Value>,
+    ) -> Report {
+        Report {
+            tool: "pq-doctor",
+            version: env!("CARGO_PKG_VERSION"),
+            generated_at_unix: now(),
+            scope: scope.to_string(),
+            summary,
+            findings,
+        }
+    }
+
+    /// The HTML page for a report.
+    fn html(&self, report: &Report, footer: &str, heal: bool) -> Result<String> {
+        let local = matches!(report.scope.as_str(), "host" | "heal")
+            && !matches!(&self.command, Some(Cmd::Heal { from: Some(_) }));
+        let meta = html::Meta {
+            command: html::command_line(),
+            host: if local { html::hostname() } else { None },
+            footer: footer.to_string(),
+            heal,
+        };
+        Ok(html::render(&serde_json::to_value(report)?, &meta))
+    }
 }
 
 #[derive(Subcommand)]
@@ -262,53 +359,27 @@ fn emit_with(
         report::assign_sections(&mut findings);
     }
     let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
-    if cli.cbom {
+    let out = if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
-        println!("{}", serde_json::to_string_pretty(&bom)?);
-    } else if cli.json {
-        let r = Report {
-            tool: "pq-doctor",
-            version: env!("CARGO_PKG_VERSION"),
-            generated_at_unix: now(),
-            scope: scope.to_string(),
-            summary: summary.map(|s| s.json),
-            findings,
-        };
-        println!("{}", serde_json::to_string_pretty(&r)?);
+        format!("{}\n", serde_json::to_string_pretty(&bom)?)
     } else {
-        let mut st = ui::Style::detect(cli.color, cli.style);
-        st.verbose = cli.verbose;
-        if findings.is_empty() {
-            println!("Nothing to report: no known services, ports or runtimes found.");
-        } else {
-            let table = ui::render(&findings, scope, !cli.brief, &st);
-            match summary.filter(|s| !s.lines.is_empty()) {
-                // The summary goes under the title, above the rows.
-                Some(s) => {
-                    let (title, rows) = table.split_once("\n\n").unwrap_or(("", &table));
-                    print!("{title}\n\n{}\n{rows}", summary_text(&s.lines, &st));
-                }
-                None => print!("{table}"),
+        match cli.format() {
+            Format::Json => format!(
+                "{}\n",
+                serde_json::to_string_pretty(&cli.report(
+                    scope,
+                    findings,
+                    summary.map(|s| s.json)
+                ))?
+            ),
+            Format::Html => {
+                let summary = summary.map(|s| s.json);
+                cli.html(&cli.report(scope, findings, summary), footer, false)?
             }
-            if let Some(h) = ui::verbose_hint(&findings, &st) {
-                print!("{}", ui::note(&h, &st));
-            }
+            Format::Table => table(cli, scope, &findings, footer, os, summary.as_ref()),
         }
-        if !footer.is_empty() {
-            for line in footer.lines() {
-                print!("{}", ui::note(line, &st));
-            }
-        }
-        if cli.fix {
-            println!("\n{}", heal::render(&findings, &st));
-        } else if findings.iter().any(|f| f.fix.is_some()) {
-            println!(
-                "\n  {} {}",
-                st.dim("Fix plan:"),
-                st.code(fix_hint(scope, os))
-            );
-        }
-    }
+    };
+    cli.deliver(&out)?;
     Ok(if fail {
         ExitCode::from(2)
     } else {
@@ -341,6 +412,54 @@ fn summary_text(lines: &[String], st: &ui::Style) -> String {
             }
             None => out.push_str(&format!("  {}\n", st.bold(l))),
         }
+    }
+    out
+}
+
+/// The terminal table, its notes and the fix plan or its hint.
+fn table(
+    cli: &Cli,
+    scope: &str,
+    findings: &[Finding],
+    footer: &str,
+    os: &heal::Os,
+    summary: Option<&Summary>,
+) -> String {
+    let mut out = String::new();
+    let mut st = ui::Style::detect(cli.color(), cli.style);
+    st.verbose = cli.verbose;
+    if findings.is_empty() {
+        out.push_str("Nothing to report: no known services, ports or runtimes found.\n");
+    } else {
+        let table = ui::render(findings, scope, !cli.brief, &st);
+        match summary.filter(|s| !s.lines.is_empty()) {
+            // The summary goes under the title, above the rows.
+            Some(s) => {
+                let (title, rows) = table.split_once("\n\n").unwrap_or(("", &table));
+                out.push_str(&format!(
+                    "{title}\n\n{}\n{rows}",
+                    summary_text(&s.lines, &st)
+                ));
+            }
+            None => out.push_str(&table),
+        }
+        if let Some(h) = ui::verbose_hint(findings, &st) {
+            out.push_str(&ui::note(&h, &st));
+        }
+    }
+    if !footer.is_empty() {
+        for line in footer.lines() {
+            out.push_str(&ui::note(line, &st));
+        }
+    }
+    if cli.fix {
+        out.push_str(&format!("\n{}\n", heal::render(findings, &st)));
+    } else if findings.iter().any(|f| f.fix.is_some()) {
+        out.push_str(&format!(
+            "\n  {} {}\n",
+            st.dim("Fix plan:"),
+            st.code(fix_hint(scope, os))
+        ));
     }
     out
 }
@@ -546,21 +665,31 @@ fn real_main() -> Result<ExitCode> {
             };
             heal::attach(&mut findings, &os);
             let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
-            if cli.json {
-                let r = Report {
-                    tool: "pq-doctor",
-                    version: env!("CARGO_PKG_VERSION"),
-                    generated_at_unix: now(),
-                    scope: "heal".into(),
-                    summary: None,
-                    findings,
-                };
-                println!("{}", serde_json::to_string_pretty(&r)?);
-            } else {
-                let st = ui::Style::detect(cli.color, cli.style);
-                print!("{}", ui::heal_header(&findings, &st));
-                print!("{}", heal::render(&findings, &st));
-            }
+            let out = match cli.format() {
+                Format::Json => format!(
+                    "{}\n",
+                    serde_json::to_string_pretty(&cli.report("heal", findings, None))?
+                ),
+                Format::Html => {
+                    let mut footer = FOOTER.to_string();
+                    if from.is_none() && !cli.offline {
+                        footer.push_str(&format!(
+                            "\nOutbound rows made one request each to {}.",
+                            host::TRACE_URL
+                        ));
+                    }
+                    cli.html(&cli.report("heal", findings, None), &footer, true)?
+                }
+                Format::Table => {
+                    let st = ui::Style::detect(cli.color(), cli.style);
+                    format!(
+                        "{}{}",
+                        ui::heal_header(&findings, &st),
+                        heal::render(&findings, &st)
+                    )
+                }
+            };
+            cli.deliver(&out)?;
             Ok(if fail {
                 ExitCode::from(2)
             } else {
@@ -572,8 +701,8 @@ fn real_main() -> Result<ExitCode> {
             let stats = logs::scan(files);
             drop(spin);
             let stats = stats?;
-            if cli.json {
-                println!("{}", serde_json::to_string_pretty(&stats)?);
+            if cli.format() == Format::Json {
+                cli.deliver(&format!("{}\n", serde_json::to_string_pretty(&stats)?))?;
                 let classical_seen = stats.pq < stats.with_group;
                 return Ok(if cli.strict && classical_seen {
                     ExitCode::from(2)

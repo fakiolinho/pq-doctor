@@ -23,11 +23,13 @@ Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older sc
 
 ## Options for every command
 
-While a scan runs for more than a moment, a spinner on stderr shows what pq-doctor is checking and for how long. It appears only on a terminal (not in pipes, CI logs, or when `CI` is set), and it's erased before the results print, so `--json`, `--cbom` and redirected output are unchanged.
+While a scan runs for more than a moment, a spinner on stderr shows what pq-doctor is checking and for how long. It appears only on a terminal (not in pipes, CI logs, or when `CI` is set), and it's erased before the results print, so `--json`, `--cbom`, `--format html` and redirected output are unchanged.
 
 | Option | Default | Effect |
 |---|---|---|
-| `--json` | off | Print [JSON](json.md) instead of a table |
+| `--format <FORMAT>` | table | `table` (aligned rows for a terminal), `json` ([JSON](json.md)) or `html` (a self-contained [HTML report](../guides/html-report.md)) |
+| `-o, --output <FILE>` | stdout | Write the output to this file instead of stdout (any format, also `--cbom`). Prints `Wrote <FILE>` on stderr. |
+| `--json` | off | Same as `--format json` |
 | `--brief` | off | Hide the detail column |
 | `--strict` | off | Exit 2 if any row is not PQ |
 | `--fix` | off | Print a fix plan after the table |
