@@ -96,7 +96,7 @@ impl Style {
     pub fn code(&self, s: &str) -> String {
         self.paint(s, "36")
     }
-    /// A passing verdict, in the post-quantum green.
+    /// A passing verdict, in the PQ-ready green.
     pub fn good(&self, s: &str) -> String {
         self.paint(s, "1;32")
     }
@@ -105,15 +105,10 @@ impl Style {
         self.paint(s, "1;31")
     }
 
-    /// The status word, colored. "post-quantum" puts the weight on
-    /// "quantum".
+    /// The status label, colored. "PQ ready" puts the weight on "PQ".
     pub fn status(&self, s: Status) -> String {
         if self.color && s == Status::Pq {
-            format!(
-                "{}{}",
-                self.paint("post-", "32"),
-                self.paint("quantum", "1;32")
-            )
+            format!("{}{}", self.paint("PQ", "1;32"), self.paint(" ready", "32"))
         } else {
             self.paint(s.word(), status_color(s))
         }
@@ -192,7 +187,8 @@ impl Style {
     }
 }
 
-const STATUS_WIDTH: usize = 12; // "post-quantum"
+/// The widest status label: "not PQ ready" ("partly ready" is as wide).
+const STATUS_WIDTH: usize = Status::NotPq.word().len();
 
 /// The wordmark: "p" and "q" in half-block letters.
 pub const MARK: [&str; 3] = ["█▀▀▄ ▄▀▀█", "█▄▄▀ ▀▄▄█", "█       █"];
@@ -316,7 +312,7 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
     out
 }
 
-/// "17 of 31 layers post-quantum (54%)", the status word coloured; None
+/// "17 of 31 layers PQ ready (54%)", the status label coloured; None
 /// when no row has a verdict.
 pub fn coverage_text(c: &Coverage, st: &Style) -> Option<String> {
     let p = c.percent?;
@@ -671,7 +667,7 @@ fn boxed(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
     t.to_string().lines().map(|l| format!("  {l}\n")).collect()
 }
 
-/// "5 post-quantum · 2 not PQ", counting only statuses that occur.
+/// "5 PQ ready · 2 not PQ ready", counting only statuses that occur.
 pub fn summary(findings: &[Finding], st: &Style) -> String {
     let parts: Vec<String> = [
         Status::Pq,
@@ -718,6 +714,19 @@ mod tests {
     }
 
     #[test]
+    fn status_width_fits_every_label() {
+        for s in [
+            Status::Pq,
+            Status::Partial,
+            Status::NotPq,
+            Status::Unknown,
+            Status::Info,
+        ] {
+            assert!(s.word().chars().count() <= STATUS_WIDTH, "{}", s.word());
+        }
+    }
+
+    #[test]
     fn status_column_lines_up() {
         let out = render(&rows(), "host", true, &Style::plain(120));
         // Every status word starts in the same column.
@@ -725,7 +734,7 @@ mod tests {
             .lines()
             .filter(|l| ["  + ", "  x ", "  ~ "].iter().any(|m| l.starts_with(m)))
             .filter_map(|l| {
-                ["post-quantum", "not PQ", "partial"]
+                ["not PQ ready", "partly ready", "PQ ready"]
                     .iter()
                     .filter_map(|w| l.find(w))
                     .min()
@@ -753,7 +762,7 @@ mod tests {
         assert!(!out.contains('\x1b'));
         assert!(out.contains("  + System OpenSSL") && out.contains("  x nginx config"));
         assert!(
-            out.contains("1 post-quantum · 1 partial · 1 not PQ"),
+            out.contains("1 PQ ready · 1 partly ready · 1 not PQ ready"),
             "{out}"
         );
     }
@@ -768,12 +777,9 @@ mod tests {
             verbose: false,
         };
         let out = render(&rows(), "host", true, &st);
-        assert!(
-            out.contains("\x1b[32mpost-\x1b[0m\x1b[1;32mquantum"),
-            "{out}"
-        );
+        assert!(out.contains("\x1b[1;32mPQ\x1b[0m\x1b[32m ready"), "{out}");
         assert!(out.contains("pq-doctor"));
-        assert!(out.contains("\x1b[1;31mnot PQ"));
+        assert!(out.contains("\x1b[1;31mnot PQ ready"));
     }
 
     #[test]
@@ -818,7 +824,7 @@ mod tests {
         let out = render(&fs, "host", true, &Style::plain(120));
         assert!(
             out.contains(
-                "Verdict: 2 of 5 layers post-quantum (40%); 3 need action (2 not PQ, 1 partial)."
+                "Verdict: 2 of 5 layers PQ ready (40%); 3 need action (2 not PQ ready, 1 partly ready)."
             ),
             "{out}"
         );
@@ -836,7 +842,7 @@ mod tests {
         assert!(pos("Developer tools") < pos("~ Tailscale"));
         assert!(pos("~ Tailscale") < pos("+ gh (Go CLI)"));
         // The inferred row is marked, and the mark explained once.
-        assert!(out.contains("post-quantum*"), "{out}");
+        assert!(out.contains("PQ ready*"), "{out}");
         assert_eq!(out.matches("* inferred from a version number").count(), 1);
     }
 
@@ -865,7 +871,7 @@ mod tests {
         let v = verdict(&fs, true, &Style::plain(120));
         assert_eq!(
             v,
-            "  Verdict: nothing classical found: 1 of 2 layers post-quantum (50%), 1 unknown (pq-doctor couldn't tell).\n"
+            "  Verdict: nothing classical found: 1 of 2 layers PQ ready (50%), 1 unknown (pq-doctor couldn't tell).\n"
         );
         // Narrow terminals wrap it under the verdict.
         let narrow = verdict(&fs, true, &Style::plain(60));
@@ -888,7 +894,7 @@ mod tests {
         fs.push(Finding::new("SSH keys", Status::Info, "classical"));
         let v = verdict(&fs, true, &Style::plain(120));
         assert!(
-            v.contains("Verdict: 1 of 3 layers post-quantum (33%); 2 need action"),
+            v.contains("Verdict: 1 of 3 layers PQ ready (33%); 2 need action"),
             "{v}"
         );
     }
@@ -899,30 +905,52 @@ mod tests {
             let out = render(&rows(), scope, true, &Style::plain(120));
             assert!(
                 out.contains(
-                    "1 post-quantum · 1 partial · 1 not PQ · 1 of 3 layers post-quantum (33%)"
+                    "1 PQ ready · 1 partly ready · 1 not PQ ready · 1 of 3 layers PQ ready (33%)"
                 ),
                 "{out}"
             );
         }
         // Verdict scopes give it once, at the top; logs' share row is its coverage.
         let probe = render(&rows(), "probe", true, &Style::plain(120));
-        assert_eq!(probe.matches("layers post-quantum").count(), 1, "{probe}");
+        assert_eq!(probe.matches("layers PQ ready").count(), 1, "{probe}");
         let logs = render(&rows(), "logs", true, &Style::plain(120));
-        assert!(!logs.contains("layers post-quantum"), "{logs}");
+        assert!(!logs.contains("layers PQ ready"), "{logs}");
         // --brief drops the verdict, so the tally carries it.
         let brief = render(&rows(), "host", false, &Style::plain(120));
-        assert!(
-            brief.contains("1 of 3 layers post-quantum (33%)"),
-            "{brief}"
-        );
+        assert!(brief.contains("1 of 3 layers PQ ready (33%)"), "{brief}");
     }
 
     #[test]
     fn heal_header_says_where_the_plan_starts() {
         let h = heal_header(&rows(), &Coverage::of(&rows()), &Style::plain(80));
-        assert!(h.contains("Now: 1 of 3 layers post-quantum (33%)."), "{h}");
+        assert!(h.contains("Now: 1 of 3 layers PQ ready (33%)."), "{h}");
         let none = [Finding::new("x", Status::Info, "")];
         assert!(!heal_header(&none, &Coverage::of(&none), &Style::plain(80)).contains("Now:"));
+    }
+
+    #[test]
+    fn table_shows_labels_while_json_keeps_its_values() {
+        let fs = rows();
+        let out = render(&fs, "probe", true, &Style::plain(120));
+        for label in ["PQ ready", "not PQ ready", "partly ready"] {
+            assert!(out.contains(label), "{label}: {out}");
+        }
+        assert!(
+            !out.contains("not_pq") && !out.contains("post-quantum"),
+            "{out}"
+        );
+        let json = serde_json::to_value(&fs).unwrap();
+        let statuses: Vec<&str> = json
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["status"].as_str().unwrap())
+            .collect();
+        assert_eq!(statuses, ["pq", "not_pq", "partial"]);
+        let cov = serde_json::to_value(Coverage::of(&fs)).unwrap();
+        assert_eq!(cov["pq"], 1);
+        assert_eq!(cov["not_pq"], 1);
+        assert_eq!(cov["partial"], 1);
     }
 
     #[test]
@@ -947,7 +975,7 @@ mod tests {
         let out = render(&fs, "host", true, &st);
         assert!(out.contains("│ ── This machine"), "{out}");
         assert!(out.contains("│ ── Developer tools"), "{out}");
-        assert!(out.contains("post-quantum*"), "{out}");
+        assert!(out.contains("PQ ready*"), "{out}");
         assert!(out.contains("* inferred from a version number"), "{out}");
     }
 

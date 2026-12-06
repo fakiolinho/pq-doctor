@@ -34,10 +34,10 @@ Run it from an elevated PowerShell, then run `pq-doctor scan` again.
 
 | Schannel row says | Meaning | Fix |
 |---|---|---|
-| not PQ, "needs an update" | This build has no ML-KEM | Windows Update to a build listed above |
-| not PQ, "disabled (Windows' default)" | Supported, but off | `Enable-TlsEccCurve` as above |
+| not PQ ready, "needs an update" | This build has no ML-KEM | Windows Update to a build listed above |
+| not PQ ready, "disabled (Windows' default)" | Supported, but off | `Enable-TlsEccCurve` as above |
 | "set by Group Policy" | A policy list overrides the local setting | Change the *ECC Curve Order* policy |
-| partial | Enabled, but not first | Move it to position 0 |
+| partly ready | Enabled, but not first | Move it to position 0 |
 
 The [findings glossary](../reference/findings.md#schannel) has the details.
 

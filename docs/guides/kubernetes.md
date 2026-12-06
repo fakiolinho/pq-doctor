@@ -5,14 +5,14 @@
 ```
 pq-doctor · k8s · 6 layers checked
 
-  + svc default/kubernetes:443  post-quantum  TLS 1.3, negotiates X25519MLKEM768
-  x svc shop/cache:6379         not PQ        no TLS handshake on this port (plaintext redis?)
-  x svc shop/pg17:5432          not PQ        TLS 1.3, classical only: secp256r1
-  + svc shop/pg18:5432          post-quantum  TLS 1.3, negotiates X25519MLKEM768
-  + svc shop/web:443            post-quantum  TLS 1.3, negotiates X25519MLKEM768
-  x svc shop/web:8443           not PQ        TLS 1.3, classical only: secp256r1
+  + svc default/kubernetes:443  PQ ready      TLS 1.3, negotiates X25519MLKEM768
+  x svc shop/cache:6379         not PQ ready  no TLS handshake on this port (plaintext redis?)
+  x svc shop/pg17:5432          not PQ ready  TLS 1.3, classical only: secp256r1
+  + svc shop/pg18:5432          PQ ready      TLS 1.3, negotiates X25519MLKEM768
+  + svc shop/web:443            PQ ready      TLS 1.3, negotiates X25519MLKEM768
+  x svc shop/web:8443           not PQ ready  TLS 1.3, classical only: secp256r1
 
-  3 post-quantum · 3 not PQ
+  3 PQ ready · 3 not PQ ready
   Skipped 1 port that looks plaintext or unknown (e.g. shop/web:80); --all-ports tries TLS on them.
 ```
 
@@ -118,5 +118,5 @@ See the [Docker guide](docker.md): `pq-doctor docker` audits running containers 
 ## Limits
 
 - No node-level audit yet. A DaemonSet that audits each node's sshd, kubelet and OpenSSL is on the roadmap.
-- NetworkPolicies can block the probe pod. Rows then show connection timeouts (unknown), not not PQ.
+- NetworkPolicies can block the probe pod. Rows then show connection timeouts (unknown), not not PQ ready.
 - Ingress probes from inside the cluster may take a different path than real users do (hairpin NAT, internal load balancers).

@@ -1213,7 +1213,7 @@ mod tests {
         assert_eq!(f[1].status, Status::Info);
         assert_eq!(
             f[1].detail,
-            "local only (loopback), not a verdict: plaintext (seen: not PQ)"
+            "local only (loopback), not a verdict: plaintext (seen: not PQ ready)"
         );
         // Reachable from the network, or reach unknown: unchanged.
         assert_eq!(f[2].status, Status::NotPq);

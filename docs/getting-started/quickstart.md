@@ -123,7 +123,7 @@ The plan is specific to what was found and to your OS. It's a to-do list: one ac
 
 ## 3. Fix, then re-run
 
-Work through the plan, then run `pq-doctor scan` again. Rows turn post-quantum as you go.
+Work through the plan, then run `pq-doctor scan` again. Rows turn PQ ready as you go.
 
 ## 4. Check what you depend on
 

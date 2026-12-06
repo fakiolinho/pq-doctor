@@ -1282,10 +1282,10 @@ pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Ve
         let no_lib =
             rows.len() - pq - not - partial - unknown - local - covered - interpreted - unscanned;
         let parts: Vec<String> = [
-            (pq, "PQ"),
-            (not, "not PQ"),
-            (partial, "partial"),
-            (unknown, "unknown"),
+            (pq, Status::Pq.word()),
+            (not, Status::NotPq.word()),
+            (partial, Status::Partial.word()),
+            (unknown, Status::Unknown.word()),
             (local, "local only"),
             (covered, "covered above"),
             (interpreted, "interpreted (see the runtime rows)"),
@@ -1789,7 +1789,7 @@ mod tests {
         );
         assert!(
             f[0].detail.starts_with(
-                "3 listening processes: 1 not PQ, 1 local only, 1 covered above; classical: kafka :9092 (JVM); local only = bound to loopback"
+                "3 listening processes: 1 not PQ ready, 1 local only, 1 covered above; classical: kafka :9092 (JVM); local only = bound to loopback"
             ),
             "{}",
             f[0].detail
@@ -1825,7 +1825,7 @@ mod tests {
         let f = findings(&scanned, None, 0);
         assert_eq!(
             f[0].detail,
-            "2 listening processes: 1 not PQ, 1 covered above; classical: traefik :443 (Go)"
+            "2 listening processes: 1 not PQ ready, 1 covered above; classical: traefik :443 (Go)"
         );
     }
 

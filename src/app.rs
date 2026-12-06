@@ -2025,14 +2025,9 @@ fn verdict_counts(rows: &[Finding]) -> String {
     let n = |s: Status| rows.iter().filter(|f| f.status == s).count();
     let stacks = rows.iter().filter(|f| f.status != Status::Info).count();
     let mut v = Vec::new();
-    for (s, w) in [
-        (Status::Pq, "post-quantum"),
-        (Status::Partial, "partial"),
-        (Status::NotPq, "not PQ"),
-        (Status::Unknown, "unknown"),
-    ] {
+    for s in [Status::Pq, Status::Partial, Status::NotPq, Status::Unknown] {
         if n(s) > 0 {
-            v.push(format!("{} {w}", n(s)));
+            v.push(format!("{} {}", n(s), s.word()));
         }
     }
     format!(

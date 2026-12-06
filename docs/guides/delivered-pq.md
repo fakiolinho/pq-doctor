@@ -9,12 +9,12 @@ pq-doctor logs /var/log/nginx/pq.log
 ```
 pq-doctor · logs · 4 layers checked
 
-  ~ Post-quantum share  partial       91.4% of 182330 TLS connections
-  x   P-256             not PQ        2114 connections
-  x   X25519            not PQ        13560 connections
-  +   X25519MLKEM768    post-quantum  166656 connections
+  ~ Post-quantum share  partly ready  91.4% of 182330 TLS connections
+  x   P-256             not PQ ready  2114 connections
+  x   X25519            not PQ ready  13560 connections
+  +   X25519MLKEM768    PQ ready      166656 connections
 
-  1 post-quantum · 1 partial · 2 not PQ
+  1 PQ ready · 1 partly ready · 2 not PQ ready
 ```
 
 The first row is the share of connections that used a post-quantum group. Each row under it is one group your clients negotiated, with its count: these rows are key-exchange groups, not layers of your stack.

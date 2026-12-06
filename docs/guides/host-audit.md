@@ -38,7 +38,7 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **curl / HTTPie / wget / PHP / Ruby / Node.js / Python outbound**, **Homebrew**, **git over HTTPS**, **nvm downloads** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
 | **Java (JSSE)** | `java` is installed | Version: JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
-| **Tailscale** | `tailscale` is installed | Always partial: the WireGuard data plane isn't PQ yet |
+| **Tailscale** | `tailscale` is installed | Always partly ready: the WireGuard data plane isn't PQ yet |
 | **PostgreSQL (:5432)** | Port 5432 is open | SSLRequest, then handshakes |
 | **MySQL/MariaDB (:3306)** | Port 3306 is open | SSLRequest, then handshakes |
 | **SQL Server (:1433)** | Port 1433 is open | TDS 8.0 strict, else TLS inside TDS 7.x PRELOGIN |
@@ -48,7 +48,7 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **Redis (:6379 / :6380)** | Port open | TLS handshake, or reported as plaintext |
 | **SMTP STARTTLS (:25 / :587)** | Port open | EHLO, STARTTLS, handshakes |
 | **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |
-| **Listening services** | Any process listens on a TCP port | The TLS stack in each listening process's binary: the Go release it was built with, its JDK, the OpenSSL it loads or embeds, rustls and its provider. One `-v` line per process; a service that's clearly not PQ and listens beyond loopback also gets its own row, like `traefik :443 (Go)`. See [Listening services](../reference/findings.md#services). |
+| **Listening services** | Any process listens on a TCP port | The TLS stack in each listening process's binary: the Go release it was built with, its JDK, the OpenSSL it loads or embeds, rustls and its provider. One `-v` line per process; a service that's clearly not PQ ready and listens beyond loopback also gets its own row, like `traefik :443 (Go)`. See [Listening services](../reference/findings.md#services). |
 
 Platform-specific rows are on their own pages: the **System crypto policy** on the RHEL family ([Linux servers](../platforms/linux.md)), **Windows Schannel**, **PowerShell outbound**, **IIS** and **RDP** ([Windows](../platforms/windows.md)), and the workstation rows: installed runtime versions, Go CLIs, browsers, macOS system TLS, VPN apps, SSH keys and Docker containers ([macOS and developer laptops](../platforms/macos.md)).
 
@@ -58,13 +58,13 @@ Some rows stand for many things: every installed Node.js version, every running 
 
 ```
 $ pq-doctor scan -v
-  ~ Node.js versions installed  partial       3 of 12 installed versions PQ
-      └ 22.23.5                 post-quantum  OpenSSL 3.5.9 · nvm · ~/.nvm/versions/node/v22.23.5/bin/node
-      └ 22.13.0                 not PQ        OpenSSL 3.0.15 · nvm · ~/.nvm/versions/node/v22.13.0/bin/node
+  ~ Node.js versions installed  partly ready  3 of 12 installed versions PQ
+      └ 22.23.5                 PQ ready      OpenSSL 3.5.9 · nvm · ~/.nvm/versions/node/v22.23.5/bin/node
+      └ 22.13.0                 not PQ ready  OpenSSL 3.0.15 · nvm · ~/.nvm/versions/node/v22.13.0/bin/node
       ...
-  x Ruby versions installed     not PQ        0 of 2 installed versions PQ
-      └ 2.7.5                   not PQ        OpenSSL 1.1.1 · rbenv · ~/.rbenv/versions/2.7.5/bin/ruby
-      └ 2.6.10                  not PQ        LibreSSL 3.3.6 · system · /usr/bin/ruby · first on PATH
+  x Ruby versions installed     not PQ ready  0 of 2 installed versions PQ
+      └ 2.7.5                   not PQ ready  OpenSSL 1.1.1 · rbenv · ~/.rbenv/versions/2.7.5/bin/ruby
+      └ 2.6.10                  not PQ ready  LibreSSL 3.3.6 · system · /usr/bin/ruby · first on PATH
   i Docker containers           info          2 running, each with its own TLS library: ...
       └ web                                   image nginx:1.27 · Up 2 hours
       └ cache                                 image redis:7-alpine · Up 5 days
@@ -74,9 +74,9 @@ The same items are always in `--json`, under `items`.
 
 ## Reading the table
 
-The table opens with a **verdict**: the coverage ("17 of 31 layers post-quantum (54%)": rows with a verdict, info rows left out, partial not yet counted; see [Coverage](../concepts/how-it-works.md#coverage)), how many rows need action (not PQ or partial), how many pq-doctor couldn't tell, and the rows to fix first. Servers come before clients in that list: the box's own TLS and servers, then databases and services, then `--domain` rows, then outbound clients and developer tools.
+The table opens with a **verdict**: the coverage ("17 of 31 layers PQ ready (54%)": rows with a verdict, info rows left out, partly ready not yet counted; see [Coverage](../concepts/how-it-works.md#coverage)), how many rows need action (not PQ ready or partly ready), how many pq-doctor couldn't tell, and the rows to fix first. Servers come before clients in that list: the box's own TLS and servers, then databases and services, then `--domain` rows, then outbound clients and developer tools.
 
-The rows are grouped into sections, and inside each one the red rows come first, then partial and unknown, then post-quantum, then info:
+The rows are grouped into sections, and inside each one the red rows come first, then partly ready and unknown, then PQ ready, then info:
 
 | Section | Rows |
 |---|---|
@@ -88,14 +88,14 @@ The rows are grouped into sections, and inside each one the red rows come first,
 
 `--json` has the same grouping in each finding's `section` field. `--brief` keeps the plain list in scan order, without the verdict.
 
-A `*` after the status (`post-quantum*`) means the verdict is **inferred** from a version number (a Go release, a library version) rather than seen in a handshake or tested; the detail says "(inferred)" too. Rows without it were tested or negotiated.
+A `*` after the status (`PQ ready*`) means the verdict is **inferred** from a version number (a Go release, a library version) rather than seen in a handshake or tested; the detail says "(inferred)" too. Rows without it were tested or negotiated.
 
 ### Local only
 
-A service that listens **only on loopback** (`127.0.0.1`, `::1`) can't carry traffic off the machine, so it isn't counted as post-quantum or not:
+A service that listens **only on loopback** (`127.0.0.1`, `::1`) can't carry traffic off the machine, so it isn't counted as PQ ready or not:
 
 - In **Listening services**, a process bound only to loopback is `info`, and its line starts with "local only (loopback), not a verdict:", followed by what pq-doctor found in its binary. The summary counts them as "local only". It doesn't get a row of its own, and it doesn't fail `--strict`.
-- The probed rows for **Kafka, RabbitMQ, NATS, etcd and Vault** become `info` the same way when nothing listens on their port beyond loopback. The detail keeps what the handshake showed and the verdict it would have had ("seen: not PQ").
+- The probed rows for **Kafka, RabbitMQ, NATS, etcd and Vault** become `info` the same way when nothing listens on their port beyond loopback. The detail keeps what the handshake showed and the verdict it would have had ("seen: not PQ ready").
 - The box's **main services** keep their verdict even when they listen on loopback only: HTTPS on this box, SSH server, RDP, PostgreSQL, MySQL/MariaDB, SQL Server, Oracle, CockroachDB, Redis and SMTP. They're what the machine is for, and loopback today is one config line from the network tomorrow. Their detail says "listens on loopback only".
 
 Anything that also listens on another address keeps its verdict. When pq-doctor can't see who listens on a port (another user's process on macOS without `sudo`), the row is left as it is.
@@ -113,7 +113,7 @@ Anything that also listens on another address keeps its verdict. When pq-doctor 
 | `--timeout <s>` | 5 | Per-connection timeout |
 | `--fix` | off | Print the [fix plan](heal.md) after the table |
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
-| `--strict` | off | Exit 2 if any row is not PQ, 3 if the scan found nothing to judge |
+| `--strict` | off | Exit 2 if any row is not PQ ready, 3 if the scan found nothing to judge |
 | `--brief` | off | Hide the detail column |
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed version, per running container and per listening service |
 
@@ -141,10 +141,10 @@ pq-doctor scan --domain shop.example.com --domain api.example.com
 ```
 
 ```
-  + HTTPS on this box (:443)           post-quantum  TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical)
-  x outside https://shop.example.com   not PQ        TLS 1.3, classical only: X25519; cert RSA-2048 (classical)
-  + outside ssh://shop.example.com     post-quantum  not reachable from outside (closed or firewalled)
-  x HTTPS: inside vs outside           not PQ        inside negotiates X25519MLKEM768, outside gets X25519: something
+  + HTTPS on this box (:443)           PQ ready      TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical)
+  x outside https://shop.example.com   not PQ ready  TLS 1.3, classical only: X25519; cert RSA-2048 (classical)
+  + outside ssh://shop.example.com     PQ ready      not reachable from outside (closed or firewalled)
+  x HTTPS: inside vs outside           not PQ ready  inside negotiates X25519MLKEM768, outside gets X25519: something
                                                      in front (CDN, load balancer, TLS proxy) terminates HTTPS classically
 ```
 

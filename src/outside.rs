@@ -59,7 +59,11 @@ pub fn compare(inside: &[Finding], outside: &[Finding]) -> Vec<Finding> {
             f.evidence
                 .as_ref()
                 .and_then(|e| e.key_exchange.clone())
-                .unwrap_or_else(|| f.status.word().to_string())
+                .unwrap_or_else(|| match f.status {
+                    Status::Pq => "a post-quantum key exchange".into(),
+                    Status::NotPq => "a classical key exchange".into(),
+                    s => s.word().to_string(),
+                })
         };
         if i.status == o.status {
             continue;

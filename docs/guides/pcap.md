@@ -15,12 +15,12 @@ pq-doctor · pcap · 4 layers checked
   Servers refusing ML-KEM (the client offered it; fix the server):
     - api.example.com:443: 12 connections, chose X25519
 
-  x tls api.example.com:443      not PQ        12 connections, 0 post-quantum: client offered
+  x tls api.example.com:443      not PQ ready  12 connections, 0 post-quantum: client offered
                                                X25519MLKEM768 but server chose X25519
-  x tls updates.example.net:443  not PQ        7 connections, 0 post-quantum: client offered only
+  x tls updates.example.net:443  not PQ ready  7 connections, 0 post-quantum: client offered only
                                                classical groups (X25519, secp256r1, secp384r1,
                                                secp521r1), server chose X25519
-  + tls cdn.example.org:443      post-quantum  8 connections, 5 post-quantum; 5 × server chose
+  + tls cdn.example.org:443      PQ ready      8 connections, 5 post-quantum; 5 × server chose
                                                X25519MLKEM768; 3 × started before the capture: the
                                                same server chose X25519MLKEM768 for other
                                                connections, so it accepts ML-KEM (this connection's
@@ -32,7 +32,7 @@ pq-doctor · pcap · 4 layers checked
                                                `pq-doctor pcap --probe` checks the named servers
                                                directly.
 
-  1 post-quantum · 2 not PQ · 1 info
+  1 PQ ready · 2 not PQ ready · 1 info
   Add -v to list the 3 items behind 2 rows.
   24 TLS handshakes, 5 post-quantum; 5 started before the capture (3 judged by the same server's
   other handshakes) (from 107 packets).
@@ -93,7 +93,7 @@ There's one row per server and protocol: `tls <name>:<port>` when the client sen
 
 Identical connections are counted, not repeated: a row reads `74 connections, 0 post-quantum: client offered only classical groups (...)`. When a row holds different kinds of connection, `-v` lists each kind once with its count (and the process, on pktap captures). `--json` lists every connection under `connections`, with its addresses, JA4, likely stack, process and verdict.
 
-A row is **not PQ** if any of its connections was classical, **post-quantum** if the rest were, **unknown** if none had a verdict, and **info** if it only holds connections that started before the capture.
+A row is **not PQ ready** if any of its connections was classical, **PQ ready** if the rest were, **unknown** if none had a verdict, and **info** if it only holds connections that started before the capture.
 
 Group names follow the IANA TLS Supported Groups registry, including deprecated curves (`sect571r1`, `brainpoolP512r1`) that old clients still list. GREASE values (random placeholders clients add on purpose) are shown as `GREASE` and never count.
 
@@ -105,7 +105,7 @@ Group names follow the IANA TLS Supported Groups registry, including deprecated 
 | `client offered only classical groups (X25519, secp256r1), server chose X25519` | The device can't do PQ, so no server could have made this connection PQ. | The device: OS, app or firmware update, or the vendor. |
 | `client offered X25519MLKEM768; the server's reply isn't in the capture` | Only one direction was captured, or the connection failed. | No verdict: capture both directions. |
 | `started before the capture: the same server chose X25519 although other connections offered ML-KEM (inferred)` | The connection was already open, but the capture has a handshake with the same server (address and port, or the same name elsewhere) where it refused ML-KEM. | The server. |
-| `started before the capture: the same server chose X25519MLKEM768 for other connections, so it accepts ML-KEM` | The server is ready; this connection's client wasn't seen. Info, not post-quantum. | Nobody on the server side. |
+| `started before the capture: the same server chose X25519MLKEM768 for other connections, so it accepts ML-KEM` | The server is ready; this connection's client wasn't seen. Info, not PQ ready. | Nobody on the server side. |
 | `started before the capture: no handshake to judge` | Nothing in the capture shows this server. All of these share one info row that lists their servers. | Start capturing first, then reconnect; or add `--probe`. |
 | `negotiated mlkem768x25519-sha256` | SSH: the first key exchange the client lists that the server also supports. | Nobody. |
 
@@ -115,8 +115,8 @@ Group names follow the IANA TLS Supported Groups registry, including deprecated 
 
 Apps keep connections open for minutes or hours, so a capture always starts in the middle of some of them. Their handshake isn't in the file, but often a handshake with the same server is: pq-doctor then gives them that server's side of the verdict, marked **inferred**:
 
-- The server chose a classical group when another connection offered ML-KEM: **not PQ** (the server side is the problem whoever the client was).
-- The server chose ML-KEM for another connection: **info**, "server accepts ML-KEM". This connection's client wasn't seen, so pq-doctor can't say it was post-quantum.
+- The server chose a classical group when another connection offered ML-KEM: **not PQ ready** (the server side is the problem whoever the client was).
+- The server chose ML-KEM for another connection: **info**, "server accepts ML-KEM". This connection's client wasn't seen, so pq-doctor can't say it was PQ ready.
 - The server only ever saw classical clients: **info**, its ML-KEM support is unknown.
 
 The rest, with nothing in the capture about their server, share one **info** row, `N connections started before the capture: no handshake to judge`, with their servers (by name when DNS or SNI gave one) under `-v`. To judge them, start the capture before the apps connect, or restart the apps while it runs.
@@ -127,7 +127,7 @@ The rest, with nothing in the capture about their server, share one **info** row
 pq-doctor pcap --probe --online capture.pcap
 ```
 
-With `--probe`, pq-doctor contacts the named servers in that row and does the same TLS handshakes as `pq-doctor probe` (once offering only ML-KEM groups, once the usual mix; no HTTP request, no credentials): a server that accepts ML-KEM gets an info row, one that refuses it a **not PQ** row. It's off by default, because it sends traffic to servers from the capture, maybe from a different network than the one captured, and it needs `--online` too: `--probe` alone stops with an error, since nothing leaves the machine without `--online`. Each probe is a TLS handshake to the server's name on the port the capture saw (usually 443/tcp); `pq-doctor pcap --probe --online capture.pcap --plan` lists them without contacting anything ([Security, network and privileges](../reference/security.md)). Servers known only by address aren't probed: without a name, the handshake might reach a different site on a shared address.
+With `--probe`, pq-doctor contacts the named servers in that row and does the same TLS handshakes as `pq-doctor probe` (once offering only ML-KEM groups, once the usual mix; no HTTP request, no credentials): a server that accepts ML-KEM gets an info row, one that refuses it a **not PQ ready** row. It's off by default, because it sends traffic to servers from the capture, maybe from a different network than the one captured, and it needs `--online` too: `--probe` alone stops with an error, since nothing leaves the machine without `--online`. Each probe is a TLS handshake to the server's name on the port the capture saw (usually 443/tcp); `pq-doctor pcap --probe --online capture.pcap --plan` lists them without contacting anything ([Security, network and privileges](../reference/security.md)). Servers known only by address aren't probed: without a name, the handshake might reach a different site on a shared address.
 
 ## QUIC (HTTP/3)
 

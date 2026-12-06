@@ -153,7 +153,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself. |
 | `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
-| `pq-doctor heal` | Prints a fix plan for every row that isn't post-quantum. `--from report.json` heals a saved report. Changes nothing. |
+| `pq-doctor heal` | Prints a fix plan for every row that isn't PQ ready. `--from report.json` heals a saved report. Changes nothing. |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
 | `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
@@ -164,14 +164,14 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--format html -o report.html` | A single self-contained HTML report (summary, grouped tables, filters, fix plan) to open in a browser or attach to a ticket. Makes no network requests when opened. |
 | `--json` | Machine-readable output, the same envelope for every command (`schema_version`, `scope`, `asset`, `hostname`, `machine_id`, `os`, `labels`, `counts`, `coverage`, `findings[]` with a stable `id` each); same as `--format json`. [JSON Schema](docs/reference/report.schema.json). |
 | `--format markdown` | A short summary and a table of every row, for an issue, a PR or a wiki. |
-| `--format sarif` | SARIF 2.1.0 for GitHub code scanning (`github/codeql-action/upload-sarif`): an alert per row that isn't post-quantum. |
+| `--format sarif` | SARIF 2.1.0 for GitHub code scanning (`github/codeql-action/upload-sarif`): an alert per row that isn't PQ ready. |
 | `--asset <name>` | The `asset` the report is filed under (default: the hostname). |
 | `--asset-label k=v` | Add a label to the report's `labels`, e.g. `env=prod`. Repeatable. |
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
-| `--strict` | Exit status 2 if any row is not PQ, 3 if there was nothing to judge: drop it into CI, cron or a deploy gate. Usage errors exit 1. |
-| `--min-coverage <PERCENT>` | Exit status 2 if fewer than PERCENT of the judged rows are post-quantum (the verdict's "17 of 31 layers post-quantum (54%)"), 3 if there was nothing to judge: gate on progress before you reach zero red rows. A count, not a score. |
+| `--strict` | Exit status 2 if any row is not PQ ready, 3 if there was nothing to judge: drop it into CI, cron or a deploy gate. Usage errors exit 1. |
+| `--min-coverage <PERCENT>` | Exit status 2 if fewer than PERCENT of the judged rows are PQ ready (the verdict's "17 of 31 layers PQ ready (54%)"), 3 if there was nothing to judge: gate on progress before you reach zero red rows. A count, not a score. |
 | `--brief` | Row and status only: hide the detail column. |
 | `--style boxed` | A bordered table instead of plain rows. |
 | `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |
@@ -189,15 +189,15 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 ## Reading the results
 
-| Status | Meaning |
+| Status (`--json` value) | Meaning |
 |---|---|
-| **post-quantum** (`+`) | A hybrid ML-KEM group was negotiated, or is offered by default by this version (rows say "inferred" when that's a guess). |
-| **partial** (`~`) | Some of the path is PQ. For example, the server accepts ML-KEM but picks a classical group, or Tailscale's control plane is PQ while its WireGuard data plane isn't. |
-| **not PQ** (`x`) | Classical only, or no TLS at all. Each row says why and usually what to change. |
-| **unknown** (`?`) | The component is there, but pq-doctor couldn't tell. The detail column says why. |
-| **info** (`i`) | A note, not a verdict: SSH keys (no PQ keys exist yet), running containers (checked with `pq-doctor docker`), QUIC connections in a capture, or what an app package declares. Never fails `--strict`. |
+| **PQ ready** (`+`, `pq`) | A hybrid ML-KEM group was negotiated, or is offered by default by this version (rows say "inferred" when that's a guess). |
+| **partly ready** (`~`, `partial`) | Some of the path is PQ. For example, the server accepts ML-KEM but picks a classical group, or Tailscale's control plane is PQ while its WireGuard data plane isn't. |
+| **not PQ ready** (`x`, `not_pq`) | Classical only, or no TLS at all. Each row says why and usually what to change. |
+| **unknown** (`?`, `unknown`) | The component is there, but pq-doctor couldn't tell. The detail column says why. |
+| **info** (`i`, `info`) | A note, not a verdict: SSH keys (no PQ keys exist yet), running containers (checked with `pq-doctor docker`), QUIC connections in a capture, or what an app package declares. Never fails `--strict`. |
 
-[How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/) explains exactly how each row is decided.
+The labels are for people; `--json`, CSV and SARIF levels keep the values in brackets, so scripts should read `--json` rather than the table text. [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/) explains exactly how each row is decided.
 
 ## What to fix first
 

@@ -278,15 +278,15 @@ fn coverage_is_in_the_table_and_html() {
     let from = saved_report();
     let from = from.to_str().unwrap();
     let (_, out, _) = code(&["heal", "--from", from]);
-    assert!(out.contains("1 of 2 layers post-quantum (50%)"), "{out}");
+    assert!(out.contains("1 of 2 layers PQ ready (50%)"), "{out}");
     let (_, html, _) = code(&["heal", "--from", from, "--format", "html"]);
     assert!(html.contains("id=\"coverage\""), "no coverage line");
-    assert!(html.contains("1 of 2 layers post-quantum (50%)"));
+    assert!(html.contains("1 of 2 layers PQ ready (50%)"));
 }
 
 #[test]
 fn min_coverage_exits_0_2_or_3() {
-    let from = saved_report(); // 1 of 2 post-quantum: 50%
+    let from = saved_report(); // 1 of 2 PQ ready: 50%
     let from = from.to_str().unwrap();
     let (c, _, err) = code(&["heal", "--from", from, "--min-coverage", "50"]);
     assert_eq!(c, Some(0), "{err}");

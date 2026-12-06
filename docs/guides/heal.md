@@ -4,7 +4,7 @@
 pq-doctor heal
 ```
 
-`heal` runs the host audit and turns every row that isn't post-quantum into a to-do list: distinct actions, most important first, each with the rows it fixes, the exact commands and config lines, and how to confirm the fix.
+`heal` runs the host audit and turns every row that isn't PQ ready into a to-do list: distinct actions, most important first, each with the rows it fixes, the exact commands and config lines, and how to confirm the fix.
 
 !!! note "heal changes nothing"
     pq-doctor is read-only by design. `heal` prints instructions; you decide what to run. Upgrading an OS or reloading a database is not something a tool should do to your production server behind your back.
@@ -36,7 +36,7 @@ The plan starts with a short summary: how many actions, how they split between t
 - The same runtime: a runtime's outbound row and its installed-versions row (Node.js, Python, Ruby, PHP) are one action.
 - Rows that need more than a shared step (PostgreSQL also needs version 18 and `ssl_groups`) keep their own action, and point back to the shared step ("Same as step 1a above") instead of repeating it.
 
-Each action has one **Check**: the rows' check commands, with the re-runs of pq-doctor folded into one. No row is dropped: every row that isn't post-quantum is in exactly one action.
+Each action has one **Check**: the rows' check commands, with the re-runs of pq-doctor folded into one. No row is dropped: every row that isn't PQ ready is in exactly one action.
 
 **Ranked by impact**, in three groups:
 
@@ -80,7 +80,7 @@ Each row comes from a known check (`nginx`, `postgres`, `outbound-php`, ...). Th
 | **OpenSSH older than 9.9** | Upgrade. **9.9 or newer** but no PQ: a `KexAlgorithms` line is excluding it; here's the line |
 | **Redis, MongoDB, Elasticsearch, Kibana, Grafana, OTLP, Kafka, Meilisearch in plaintext** | That product's TLS config block |
 | A **remote TLS endpoint** that's classical | The library and config to change, and to ask the provider if it isn't yours |
-| A server that **supports PQ but prefers classical** (partial) | Put the hybrid first: nginx, Apache, HAProxy and Envoy syntax |
+| A server that **supports PQ but prefers classical** (partly ready) | Put the hybrid first: nginx, Apache, HAProxy and Envoy syntax |
 | An **ingress** that's classical | ingress-nginx's `ssl-ecdh-curve` ConfigMap key, plus other controllers and cloud load balancers |
 | **Tailscale** | That there's no switch yet, and what to do meanwhile |
 | A **RHEL-family crypto policy** without ML-KEM | `update-crypto-policies --set DEFAULT:PQ` on EL9, then restart services |

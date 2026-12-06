@@ -51,7 +51,7 @@ function cell(v){v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return
 d.querySelectorAll('[data-export]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.export;if(k==='pdf'){d.querySelectorAll('details').forEach(function(x){x.open=true});print();return}
 var r=data();if(!r)return;if(k==='json'){dl(base(r)+'.json','application/json',JSON.stringify(r,null,2)+'\n');return}
 var rows=[['id','section','layer','status','detail','check','fix']];(r.findings||[]).forEach(function(f){var s=f.section;if(s&&typeof s==='object')s=s.title||s.name||s.label||'';rows.push([f.id||'',s||'',f.layer,f.status,f.detail,f.check,f.fix&&f.fix.summary||''])});
-if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var c=r.coverage||{},n=r.counts,a=r.asset||r.host,o=['# pq-doctor report','','Scope: '+m(r.scope)+'  '];if(a)o.push('Asset: '+m(a)+'  ');if(c.total)o.push('Coverage: '+m(c.pq)+' of '+m(c.total)+' post-quantum ('+m(c.percent)+'%)  ');if(n)o.push('Rows: '+n.not_pq+' not PQ, '+n.partial+' partial, '+n.unknown+' unknown, '+n.pq+' post-quantum, '+n.info+' info');o.push('','| '+rows[0].slice(1).join(' | ')+' |','|'+' --- |'.repeat(6));rows.slice(1).forEach(function(x){o.push('| '+x.slice(1).map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
+if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var c=r.coverage||{},n=r.counts,a=r.asset||r.host,o=['# pq-doctor report','','Scope: '+m(r.scope)+'  '];if(a)o.push('Asset: '+m(a)+'  ');if(c.total)o.push('Coverage: '+m(c.pq)+' of '+m(c.total)+' PQ ready ('+m(c.percent)+'%)  ');if(n)o.push('Rows: '+n.not_pq+' not PQ ready, '+n.partial+' partly ready, '+n.unknown+' unknown, '+n.pq+' PQ ready, '+n.info+' info');o.push('','| '+rows[0].slice(1).join(' | ')+' |','|'+' --- |'.repeat(6));var L={pq:'PQ ready',partial:'partly ready',not_pq:'not PQ ready'};rows.slice(1).forEach(function(x){x=x.slice(1);x[2]=L[x[2]]||x[2];o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
 dl(base(r)+'.csv','text/csv',rows.map(function(x){return x.map(cell).join(',')}).join('\r\n')+'\r\n')})});
 (function(){var b=d.getElementById('bar');if(!b)return;var set=function(){d.documentElement.style.setProperty('--bar',b.offsetHeight+'px')};set();if(window.ResizeObserver)new ResizeObserver(set).observe(b);addEventListener('resize',set)})();
 var shut=[];
@@ -149,7 +149,7 @@ fn key(s: Status) -> &'static str {
     }
 }
 
-/// The badge: a coloured pill with a dot and the terminal's status word.
+/// The badge: a coloured pill with a dot and the terminal's status label.
 fn badge(s: Status) -> String {
     let (pill, dot) = match s {
         Status::Pq => (
@@ -815,14 +815,14 @@ fn verdict(c: &[usize; 5]) -> (String, Status) {
     }
     if not_pq > 0 {
         let mut s = format!(
-            "{not_pq} of {judged} {} {} not post-quantum.",
+            "{not_pq} of {judged} {} {} not PQ ready.",
             if judged == 1 { "layer" } else { "layers" },
             if not_pq == 1 { "is" } else { "are" }
         );
         if partial > 0 {
             let _ = write!(
                 s,
-                " {} partly there.",
+                " {} partly ready.",
                 plural(partial, "more is", "more are")
             );
         }
@@ -831,7 +831,7 @@ fn verdict(c: &[usize; 5]) -> (String, Status) {
     if partial > 0 {
         return (
             format!(
-                "No layer is classical-only, but {} only partly post-quantum.",
+                "No layer is classical-only, but {} only partly ready.",
                 plural(partial, "is", "are")
             ),
             Status::Partial,
@@ -840,14 +840,14 @@ fn verdict(c: &[usize; 5]) -> (String, Status) {
     if unknown > 0 {
         return (
             format!(
-                "Every layer pq-doctor could judge is post-quantum; {} unknown.",
+                "Every layer pq-doctor could judge is PQ ready; {} unknown.",
                 plural(unknown, "is", "are")
             ),
             Status::Unknown,
         );
     }
     (
-        "Every layer pq-doctor checked is post-quantum.".into(),
+        "Every layer pq-doctor checked is PQ ready.".into(),
         Status::Pq,
     )
 }
@@ -1027,7 +1027,7 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
         .line(unit)
         .map(|l| {
             format!(
-                "<p id=\"coverage\" class=\"mt-2 text-sm text-zinc-600 tabular-nums dark:text-zinc-400\" title=\"Only {unit} with a verdict count; partial counts as not yet post-quantum and info rows are left out. A count, not a score: Fix first says what matters most.\"><span class=\"font-semibold text-zinc-900 dark:text-zinc-100\">Coverage:</span> {}</p>",
+                "<p id=\"coverage\" class=\"mt-2 text-sm text-zinc-600 tabular-nums dark:text-zinc-400\" title=\"Only {unit} with a verdict count; partly ready counts as not yet PQ ready and info rows are left out. A count, not a score: Fix first says what matters most.\"><span class=\"font-semibold text-zinc-900 dark:text-zinc-100\">Coverage:</span> {}</p>",
                 escape(&l)
             )
         })
@@ -1083,7 +1083,7 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
             }
         }
         out.push_str("</div>");
-        // Fix first: rows that are not PQ, then partial, that have a fix.
+        // Fix first: rows that are not PQ ready, then partly ready, that have a fix.
         let mut first: Vec<&Row> = rows
             .iter()
             .filter(|r| r.fix.is_some() && r.status == Status::NotPq)
@@ -1563,10 +1563,7 @@ mod tests {
         ] {
             assert!(html.contains(&format!(">{sec}<")), "{sec}");
         }
-        assert!(
-            html.contains("1 of 5 layers is not post-quantum."),
-            "verdict"
-        );
+        assert!(html.contains("1 of 5 layers is not PQ ready."), "verdict");
     }
 
     #[test]

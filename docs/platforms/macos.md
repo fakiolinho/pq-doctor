@@ -31,19 +31,19 @@ Add `-v` to see each version, key and container behind a summary row:
 
 ```
 $ pq-doctor scan -v
-  ~ Node.js versions installed  partial       3 of 12 installed versions PQ
-      └ 22.23.5                 post-quantum  OpenSSL 3.5.9 · nvm · ~/.nvm/versions/node/v22.23.5/bin/node
-      └ 22.13.0                 not PQ        OpenSSL 3.0.15 · nvm · ~/.nvm/versions/node/v22.13.0/bin/node
+  ~ Node.js versions installed  partly ready  3 of 12 installed versions PQ
+      └ 22.23.5                 PQ ready      OpenSSL 3.5.9 · nvm · ~/.nvm/versions/node/v22.23.5/bin/node
+      └ 22.13.0                 not PQ ready  OpenSSL 3.0.15 · nvm · ~/.nvm/versions/node/v22.13.0/bin/node
       ...
-  x Ruby versions installed     not PQ        0 of 2 installed versions PQ
-      └ 2.7.5                   not PQ        OpenSSL 1.1.1 · rbenv · ~/.rbenv/versions/2.7.5/bin/ruby
-      └ 2.6.10                  not PQ        LibreSSL 3.3.6 · system · /usr/bin/ruby · first on PATH
+  x Ruby versions installed     not PQ ready  0 of 2 installed versions PQ
+      └ 2.7.5                   not PQ ready  OpenSSL 1.1.1 · rbenv · ~/.rbenv/versions/2.7.5/bin/ruby
+      └ 2.6.10                  not PQ ready  LibreSSL 3.3.6 · system · /usr/bin/ruby · first on PATH
 ```
 
 ## On macOS
 
-- **Apple's own command-line tools are classical.** `/usr/bin/curl`, `/usr/bin/ruby`, `/usr/bin/python3` and Apple's git use LibreSSL, which has no ML-KEM. They show up as **System OpenSSL**, **curl outbound** and **git over HTTPS** rows that are not PQ.
-- **Homebrew's are not.** The **Homebrew OpenSSL** row tests the `openssl@3` Homebrew installed, which Homebrew's curl, PHP, Python and Ruby use. With it current and Homebrew's tools first on your `PATH`, those rows turn post-quantum. `pq-doctor heal` gives the `brew` commands.
+- **Apple's own command-line tools are classical.** `/usr/bin/curl`, `/usr/bin/ruby`, `/usr/bin/python3` and Apple's git use LibreSSL, which has no ML-KEM. They show up as **System OpenSSL**, **curl outbound** and **git over HTTPS** rows that are not PQ ready.
+- **Homebrew's are not.** The **Homebrew OpenSSL** row tests the `openssl@3` Homebrew installed, which Homebrew's curl, PHP, Python and Ruby use. With it current and Homebrew's tools first on your `PATH`, those rows turn PQ ready. `pq-doctor heal` gives the `brew` commands.
 - **Apple's TLS is post-quantum from macOS 26.** Apps that use URLSession or Network.framework, and Safari, offer X25519MLKEM768 on macOS 26 and later. On older macOS they're classical whatever Safari's version.
 
 So a Mac with many classical rows is usually a Mac with old runtime versions and Apple's LibreSSL tools first on `PATH`. Your browsers and macOS's own TLS are usually post-quantum already. Remove the versions you don't use, put Homebrew's `openssl` and `curl` first, and run the scan again.
