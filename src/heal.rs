@@ -535,7 +535,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: Some("openssl version   # 3.5.0 or newer\npq-doctor".into()),
         },
 
-        "system-openssl" if cfg!(target_os = "macos") && f.detail.contains("LibreSSL") => Remedy {
+        "system-openssl" if matches!(os, Os::Mac) && f.detail.contains("LibreSSL") => Remedy {
             summary: "macOS's built-in openssl is LibreSSL without ML-KEM. Your servers matter more than this Mac, but local tools that use it (system curl, Python, Ruby) are classical.".into(),
             steps: vec![
                 mac_homebrew_tools(),
