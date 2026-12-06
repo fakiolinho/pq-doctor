@@ -8,7 +8,7 @@ hide:
 **Is your stack post-quantum? Every layer, measured, in one table, with a fix plan for every red row.**
 
 ```
-$ sudo pq-doctor
+$ sudo pq-doctor scan
 pq-doctor · host · 8 layers checked
 
   + System OpenSSL            post-quantum  OpenSSL 3.5.10: supports and offers X25519MLKEM768 by
@@ -71,7 +71,7 @@ pq-doctor finds those layers and tells you how to fix each one.
 
     ```bash
     curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
-    sudo pq-doctor
+    sudo pq-doctor scan
     ```
 
 === "Windows"

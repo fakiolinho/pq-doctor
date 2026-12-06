@@ -34,10 +34,11 @@ use report::{Finding, Report, Status};
 #[command(
     name = "pq-doctor",
     version,
-    about = "Post-quantum readiness audit for this host: TLS, SSH, outbound runtimes, tunnels, databases.",
-    long_about = "Run with no subcommand on a server to audit it from the inside.\n\
-                  `probe` checks remote endpoints; `logs` measures what real connections negotiated;\n\
-                  `pcap` reads handshakes from a packet capture (phones, TVs, IoT, terminals).\n\n\
+    about = "Post-quantum readiness audit: TLS, SSH, outbound runtimes, tunnels, databases, containers.",
+    long_about = "Start with `pq-doctor scan` on a machine to audit it from the inside, then\n\
+                  `pq-doctor heal` for the fix plan. `probe` checks remote endpoints; `logs` shows\n\
+                  what real connections negotiated; `pcap` reads handshakes from a packet capture\n\
+                  (phones, TVs, IoT, terminals). With no command, pq-doctor runs `scan`.\n\n\
                   Network use: local-port handshakes, plus (unless --offline) one HTTPS request per\n\
                   runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace to see what it negotiates."
 )]
@@ -105,6 +106,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// Audit this machine from the inside: TLS libraries, servers, SSH, outbound runtimes, databases, developer tools (the default)
+    Scan,
     /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, mysql://, smtp://, sips://, wss://, turns://, redis://, mongodb://
     Probe {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
@@ -293,7 +296,7 @@ fn real_main() -> Result<ExitCode> {
     let timeout = Duration::from_secs(cli.timeout.max(1));
 
     match &cli.command {
-        None => {
+        None | Some(Cmd::Scan) => {
             let opts = host::Options {
                 config_root: cli.config_root.clone(),
                 offline: cli.offline,

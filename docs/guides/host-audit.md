@@ -1,7 +1,7 @@
 # Audit a server
 
 ```bash
-sudo pq-doctor
+sudo pq-doctor scan
 ```
 
 The host audit checks every layer it can find on the machine it runs on. Rows only appear for things that exist: no PostgreSQL row on a box without PostgreSQL.
@@ -56,7 +56,7 @@ These rows appear when the software is there, on macOS and Linux alike:
 Add `-v` to see what's behind a summary row. Each version gets its own verdict, TLS library, version manager and path, newest first, and the one first on your `PATH` is marked:
 
 ```
-$ pq-doctor -v
+$ pq-doctor scan -v
   ~ Node.js versions installed  partial       3 of 12 installed versions PQ
       └ 22.23.5                 post-quantum  OpenSSL 3.5.9 · nvm · ~/.nvm/versions/node/v22.23.5/bin/node
       └ 22.13.0                 not PQ        OpenSSL 3.0.15 · nvm · ~/.nvm/versions/node/v22.13.0/bin/node
@@ -97,7 +97,7 @@ The outbound rows are the strongest evidence pq-doctor has: they show what your 
 A host audit is the **inside** view: what this machine's software negotiates, including outbound calls and local services. Add `--domain` to check the **outside** view in the same run. pq-doctor connects to that public name the way clients do (DNS, CDN, load balancer, proxy) for HTTPS and SSH, and compares the two:
 
 ```bash
-sudo pq-doctor --domain shop.example.com --domain api.example.com
+sudo pq-doctor scan --domain shop.example.com --domain api.example.com
 ```
 
 ```
@@ -133,7 +133,7 @@ docker run --rm -v "$PWD/pq-doctor:/pq-doctor:ro" your-app:latest /pq-doctor --b
 The binary is a single static file, so any fleet tool can run it. With `--json` you can collect the results:
 
 ```bash
-for h in web1 web2 db1; do ssh "$h" 'sudo pq-doctor --json' > "pq-$h.json"; done
+for h in web1 web2 db1; do ssh "$h" 'sudo pq-doctor scan --json' > "pq-$h.json"; done
 ```
 
 Then `pq-doctor heal --from pq-web1.json` prints the plan for any of them.

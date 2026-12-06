@@ -19,7 +19,7 @@
 </p>
 
 ```
-$ sudo pq-doctor
+$ sudo pq-doctor scan
 pq-doctor · host · 8 layers checked
 
   + System OpenSSL            post-quantum  OpenSSL 3.5.10: supports and offers X25519MLKEM768 by
@@ -89,7 +89,7 @@ There are also `.deb` and `.rpm` packages, static binaries and a container image
 
 ```bash
 # 1. Audit this server (root lets it read nginx config)
-sudo pq-doctor
+sudo pq-doctor scan
 
 # 2. Get the fix plan for everything that's red
 sudo pq-doctor heal
@@ -108,7 +108,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 | Command | What it does |
 |---|---|
-| `pq-doctor` | Audits this host. On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
+| `pq-doctor scan` | Audits this host (also what plain `pq-doctor` does). On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `mysql://`, `smtp://`, `sips://`, `redis://` or `mongodb://`. A bare `host:port` picks the protocol from the port. |
 | `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself. |

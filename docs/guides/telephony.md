@@ -12,10 +12,10 @@ phone / softphone ─SIP─▶ SBC ─SIP─▶ PBX ─SIP─▶ carrier trunk
 
 | Layer | How | Command |
 |---|---|---|
-| **Asterisk (PJSIP)** signalling | Reads `pjsip.conf` and its `#include`s. Flags plain UDP/TCP transports, TLS transports pinned below 1.3 (`method=tlsv1_2`), and TLS on an OpenSSL without ML-KEM. | `sudo pq-doctor` |
-| **Asterisk** media | Counts endpoints by `media_encryption`: `no` (plaintext RTP), `sdes`, or `dtls`. | `sudo pq-doctor` |
-| **FreeSWITCH** signalling and media | Reads `vars.xml` and `sip_profiles/*.xml`: `internal_ssl_enable`, `sip_tls_version`, `tls-version`, `rtp_secure_media`. | `sudo pq-doctor` |
-| **Kamailio** | Reads `kamailio.cfg` (`WITH_TLS`, `enable_tls`, `tls:` listeners) and `tls.cfg` (`method`). | `sudo pq-doctor` |
+| **Asterisk (PJSIP)** signalling | Reads `pjsip.conf` and its `#include`s. Flags plain UDP/TCP transports, TLS transports pinned below 1.3 (`method=tlsv1_2`), and TLS on an OpenSSL without ML-KEM. | `sudo pq-doctor scan` |
+| **Asterisk** media | Counts endpoints by `media_encryption`: `no` (plaintext RTP), `sdes`, or `dtls`. | `sudo pq-doctor scan` |
+| **FreeSWITCH** signalling and media | Reads `vars.xml` and `sip_profiles/*.xml`: `internal_ssl_enable`, `sip_tls_version`, `tls-version`, `rtp_secure_media`. | `sudo pq-doctor scan` |
+| **Kamailio** | Reads `kamailio.cfg` (`WITH_TLS`, `enable_tls`, `tls:` listeners) and `tls.cfg` (`method`). | `sudo pq-doctor scan` |
 | **SIP over TLS** on any PBX, SBC or trunk | Live TLS handshakes | `pq-doctor probe sips://pbx.example.com` |
 | **WebRTC / SIP over secure WebSockets** | Live TLS handshakes | `pq-doctor probe wss://pbx.example.com:8089` |
 | **TURN over TLS** | Live TLS handshakes | `pq-doctor probe turns://turn.example.com` |
@@ -65,5 +65,5 @@ A sample run in December 2026 found most LLM, speech and messaging APIs post-qua
 Point `--config-root` at a directory that contains `etc/asterisk/`, `etc/freeswitch/` or `etc/kamailio/`, e.g. a config repository or a mounted container filesystem:
 
 ```bash
-pq-doctor --config-root ./pbx-configs --offline
+pq-doctor scan --config-root ./pbx-configs --offline
 ```

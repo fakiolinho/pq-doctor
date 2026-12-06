@@ -187,7 +187,7 @@ pub fn probe_cmd(f: &Finding) -> String {
             return format!("pq-doctor probe {target}");
         }
     }
-    "sudo pq-doctor".into()
+    "sudo pq-doctor scan".into()
 }
 
 fn lib_in(detail: &str) -> Option<TlsLib> {
@@ -278,7 +278,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 step("Cloudflare: PQ to visitors and to origins is on by default; check the zone isn't on a legacy TLS setting. AWS ALB/NLB/CloudFront: choose a TLS security policy with ML-KEM. Nginx/HAProxy/Envoy as a reverse proxy: run `pq-doctor` on that machine too."),
                 step("If the edge is PQ but this box isn't, the edge-to-origin leg is classical: fix this box (see its HTTPS row)."),
             ],
-            verify: Some("sudo pq-doctor --domain <domain>".into()),
+            verify: Some("sudo pq-doctor scan --domain <domain>".into()),
         },
 
         "crypto-policy" => Remedy {
@@ -325,7 +325,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             Remedy {
                 summary: format!("Some installed {what} versions use a TLS library without ML-KEM. Any project or script that runs on them makes classical connections."),
                 steps,
-                verify: Some("pq-doctor   # the versions row".into()),
+                verify: Some("pq-doctor scan   # the versions row".into()),
             }
         }
 
@@ -334,7 +334,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             steps: vec![
                 code("Find where it's set and remove `tlsmlkem=0`:", "echo \"$GODEBUG\"\ngrep -rn tlsmlkem ~/.zshrc ~/.bashrc ~/.profile /etc/environment 2>/dev/null"),
             ],
-            verify: Some("pq-doctor   # the Go CLI rows".into()),
+            verify: Some("pq-doctor scan   # the Go CLI rows".into()),
         },
 
         "go-cli" if f.detail.contains("refuses PQ groups") => Remedy {
@@ -354,20 +354,20 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                     code("Update it (whichever way you installed it):", format!("brew upgrade {tool}   # or your package manager, or the latest release binary")),
                     step("Any release built with Go 1.24 or newer offers X25519MLKEM768 by default."),
                 ],
-                verify: Some("pq-doctor   # the Go CLI rows".into()),
+                verify: Some("pq-doctor scan   # the Go CLI rows".into()),
             }
         }
 
         "browser" if f.layer.starts_with("Safari") => Remedy {
             summary: "Safari uses Apple's system TLS, which offers X25519MLKEM768 only from macOS 26 (iOS, iPadOS and visionOS 26 likewise). Updating Safari alone doesn't change it.".into(),
             steps: vec![step("Update macOS to 26 or newer: System Settings → General → Software Update.")],
-            verify: Some("pq-doctor   # the Safari row".into()),
+            verify: Some("pq-doctor scan   # the Safari row".into()),
         },
 
         "browser" => Remedy {
             summary: "This browser version doesn't offer post-quantum key exchange by default.".into(),
             steps: vec![step("Update it: Chrome, Edge, Brave and other Chromium browsers 131+ and Firefox 132+ use X25519MLKEM768 by default (Firefox over HTTP/3 from 135). Managed browsers: check the policy doesn't disable it (Chrome's PostQuantumKeyAgreementEnabled).")],
-            verify: Some("pq-doctor".into()),
+            verify: Some("pq-doctor scan".into()),
         },
 
         "macos-tls" => Remedy {
@@ -455,7 +455,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 ),
                 code("Test and reload:", "sudo nginx -t && sudo systemctl reload nginx"),
             ],
-            verify: Some("sudo pq-doctor   # nginx config and HTTPS rows".into()),
+            verify: Some("sudo pq-doctor scan   # nginx config and HTTPS rows".into()),
         },
         "nginx" => Remedy {
             summary: "nginx is linked against a TLS library without ML-KEM.".into(),
@@ -480,7 +480,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         ),
                         code("Test and reload:", reload),
                     ],
-                    verify: Some("sudo pq-doctor   # Apache config and HTTPS rows".into()),
+                    verify: Some("sudo pq-doctor scan   # Apache config and HTTPS rows".into()),
                 }
             } else if d.contains("excludes TLSv1.3") {
                 Remedy {
@@ -491,7 +491,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         step("Remove any `SSLOpenSSLConfCmd MaxProtocol TLSv1.2` or `SSLOpenSSLConfCmd Protocol` line that disables TLSv1.3."),
                         code("Test and reload:", reload),
                     ],
-                    verify: Some("sudo pq-doctor   # Apache config and HTTPS rows".into()),
+                    verify: Some("sudo pq-doctor scan   # Apache config and HTTPS rows".into()),
                 }
             } else {
                 Remedy {
@@ -569,7 +569,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 },
                 step("Or use SSH remotes (git@host:org/repo.git): OpenSSH 10 negotiates mlkem768x25519-sha256 by default."),
             ],
-            verify: Some("pq-doctor   # the git over HTTPS row".into()),
+            verify: Some("pq-doctor scan   # the git over HTTPS row".into()),
         },
         "outbound-curl" if f.layer == "nvm downloads" => Remedy {
             summary: "nvm downloads Node.js with the first curl on PATH, which here has no ML-KEM.".into(),
@@ -580,7 +580,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 ),
                 _ => os.openssl_upgrade(),
             }],
-            verify: Some("pq-doctor   # the nvm downloads row".into()),
+            verify: Some("pq-doctor scan   # the nvm downloads row".into()),
         },
         c if c.starts_with("outbound-") => outbound_remedy(f, os, &c["outbound-".len()..]),
 
@@ -665,7 +665,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 step("For WebRTC endpoints use `media_encryption=dtls` (with `webrtc=yes`). DTLS-SRTP is classical in today's browsers and Asterisk; nothing to switch on yet, but it beats plaintext."),
                 code("Reload:", "asterisk -rx 'module reload res_pjsip.so'"),
             ],
-            verify: Some("sudo pq-doctor".into()),
+            verify: Some("sudo pq-doctor scan".into()),
         },
 
         "freeswitch-sip" => Remedy {
@@ -690,7 +690,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 ),
                 step("These SDES keys travel inside SIP: they're post-quantum only if every SIP hop is TLS 1.3 with ML-KEM (see 'FreeSWITCH SIP signalling')."),
             ],
-            verify: Some("sudo pq-doctor".into()),
+            verify: Some("sudo pq-doctor scan".into()),
         },
 
         "kamailio-sip" => Remedy {
@@ -868,7 +868,7 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
                 code("Check for an OpenSSL config that sets `Groups`:", "openssl version -d   # then look at openssl.cnf\ngrep -rn -i groups \"$(openssl version -d | cut -d'\"' -f2)\"/openssl.cnf"),
                 step(pin),
             ],
-            verify: Some("pq-doctor   # the outbound rows".into()),
+            verify: Some("pq-doctor scan   # the outbound rows".into()),
         };
     }
     let steps = match runtime {
@@ -931,7 +931,9 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             runtime_name(runtime)
         ),
         steps,
-        verify: Some("pq-doctor   # the outbound rows should say negotiated X25519MLKEM768".into()),
+        verify: Some(
+            "pq-doctor scan   # the outbound rows should say negotiated X25519MLKEM768".into(),
+        ),
     }
 }
 
@@ -1427,7 +1429,7 @@ mod tests {
         );
         assert_eq!(
             probe_cmd(&f("PostgreSQL (:5432)", Status::NotPq, "")),
-            "sudo pq-doctor"
+            "sudo pq-doctor scan"
         );
     }
 
