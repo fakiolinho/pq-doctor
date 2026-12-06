@@ -29,30 +29,39 @@
 <details><summary>Text version</summary>
 
 ```
-  █▀▀▄ ▄▀▀█   pq-doctor  0.10.0
+  █▀▀▄ ▄▀▀█   pq-doctor  0.11.0
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
   █       █   host · 11 layers checked
 
+  Verdict: 2 of 10 layers post-quantum (20%); 8 need action (8 not PQ).
+  Fix first: System OpenSSL, HTTPS on this box (:443), nginx config, Asterisk SIP signalling (+4
+  more)
+
+  This machine
   ● System OpenSSL            not PQ        OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
   ● HTTPS on this box (:443)  not PQ        TLS 1.3, classical only: X25519; cert RSA-2048
                                             (classical)
   ● nginx config              not PQ        OpenSSL 3.0.13 has no ML-KEM; no ssl_ecdh_curve override
-  ● SSH server (:22)          post-quantum  OpenSSH_9.6p1: offers
-                                            sntrup761x25519-sha512@openssh.com; host key
-                                            rsa-sha2-512 (classical)
-  ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
-                                            needs 9.9+)
-  ● curl outbound             not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
-  ● PHP outbound (curl ext)   not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
   ● Asterisk SIP signalling   not PQ        TLS pinned below 1.3, so no PQ is possible:
                                             transport-tls (method=tlsv1_2)
   ● Asterisk media (SRTP)     not PQ        1 of 2 endpoints send RTP unencrypted
                                             (media_encryption=no)
+  ● SSH server (:22)          post-quantum  OpenSSH_9.6p1: offers
+                                            sntrup761x25519-sha512@openssh.com; host key
+                                            rsa-sha2-512 (classical)
+
+  Outbound
+  ● curl outbound             not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+  ● PHP outbound (curl ext)   not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+  ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
+                                            needs 9.9+)
+
+  Databases and services
   ● PostgreSQL (:5432)        not PQ        TLS 1.3, classical only: secp256r1; cert RSA-2048
-                                            (classical)
-  ● Listening services        info          2 listening processes: 0 PQ, 0 not PQ, 0 partial, 0
-                                            unknown; 2 without a verdict of their own (covered
-                                            above, interpreted, or no TLS library); 1 listening port
+                                            (classical); listens on loopback only, so nothing off
+                                            this machine reaches it today (verdict kept: a main
+                                            service)
+  ● Listening services        info          2 listening processes: 2 covered above; 1 listening port
                                             with no visible owning process
 
   2 post-quantum · 8 not PQ · 1 info
