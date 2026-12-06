@@ -485,7 +485,127 @@ fn which(name: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-fn go_clis() -> Vec<Finding> {
+/// `GODEBUG=tlsmlkem=0` turns ML-KEM off in every Go program started with it.
+pub fn godebug_disables_mlkem(godebug: &str) -> bool {
+    godebug
+        .split(',')
+        .any(|kv| kv.trim().eq_ignore_ascii_case("tlsmlkem=0"))
+}
+
+/// The hosts gh is logged in to, from its hosts.yml (top-level keys).
+pub fn gh_hosts(hosts_yml: &str) -> Vec<String> {
+    hosts_yml
+        .lines()
+        .filter(|l| !l.starts_with([' ', '\t', '#', '-']) && l.trim_end().ends_with(':'))
+        .map(|l| {
+            l.trim_end()
+                .trim_end_matches(':')
+                .trim_matches(['"', '\''])
+                .to_string()
+        })
+        .filter(|h| !h.is_empty())
+        .collect()
+}
+
+/// The host gh's API calls go to: github.com's API lives on api.github.com;
+/// GitHub Enterprise Server serves it from the instance's own name.
+pub fn gh_api_host(host: &str) -> String {
+    if host.eq_ignore_ascii_case("github.com") {
+        "api.github.com".into()
+    } else {
+        host.to_string()
+    }
+}
+
+/// gh offers ML-KEM when built with Go 1.24+, but a connection is only PQ if
+/// the server accepts it too: test the hosts gh actually talks to.
+fn gh_finding(
+    client_pq: bool,
+    go: (u32, u32),
+    offline: bool,
+    timeout: std::time::Duration,
+) -> Option<Finding> {
+    if !client_pq || offline {
+        return None;
+    }
+    let config = homes()
+        .into_iter()
+        .map(|h| h.join(".config/gh/hosts.yml"))
+        .find_map(|p| std::fs::read_to_string(p).ok());
+    let mut hosts = config.as_deref().map(gh_hosts).unwrap_or_default();
+    if hosts.is_empty() {
+        hosts.push("github.com".into());
+    }
+    let items: Vec<Item> = hosts
+        .iter()
+        .map(|h| {
+            let api = gh_api_host(h);
+            let r = crate::tls::probe(&api, 443, Some(&api), crate::tls::StartTls::None, timeout);
+            match r {
+                Ok(p) if p.pq_only.is_ok() => Item {
+                    name: api.clone(),
+                    status: Some(Status::Pq),
+                    detail: format!("accepts {}", p.pq_only.as_deref().unwrap_or("ML-KEM")),
+                },
+                Ok(p) => Item {
+                    name: api.clone(),
+                    status: Some(Status::NotPq),
+                    detail: format!(
+                        "refuses PQ groups; negotiates {}",
+                        p.default_group.as_deref().unwrap_or("a classical group")
+                    ),
+                },
+                Err(e) => Item {
+                    name: api.clone(),
+                    status: Some(Status::Unknown),
+                    detail: format!("{e:#}"),
+                },
+            }
+        })
+        .collect();
+    let refusing: Vec<&Item> = items
+        .iter()
+        .filter(|i| i.status == Some(Status::NotPq))
+        .collect();
+    let accepting = items
+        .iter()
+        .filter(|i| i.status == Some(Status::Pq))
+        .count();
+    let (maj, min) = go;
+    let (status, detail) = if !refusing.is_empty() && accepting == 0 {
+        (
+            Status::NotPq,
+            format!(
+                "built with go{maj}.{min}, so gh offers X25519MLKEM768, but {} refuses PQ groups: gh's HTTPS calls are classical (tested)",
+                refusing.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(", ")
+            ),
+        )
+    } else if !refusing.is_empty() {
+        (
+            Status::Partial,
+            format!(
+                "built with go{maj}.{min}; {accepting} of {} gh hosts accept PQ (tested)",
+                items.len()
+            ),
+        )
+    } else if accepting > 0 {
+        (
+            Status::Pq,
+            format!("built with go{maj}.{min}, and every gh host accepts X25519MLKEM768 (tested)"),
+        )
+    } else {
+        return None;
+    };
+    Some(
+        Finding::new("gh (Go CLI)", status, detail)
+            .with_check("go-cli")
+            .with_items(items),
+    )
+}
+
+fn go_clis(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
+    let godebug = std::env::var("GODEBUG").unwrap_or_default();
+    let mlkem_off = godebug_disables_mlkem(&godebug);
     GO_CLIS
         .iter()
         .filter_map(|name| {
@@ -493,6 +613,21 @@ fn go_clis() -> Vec<Finding> {
             let bytes = std::fs::read(&p).ok()?;
             let (maj, min) = go_version(&bytes)?;
             let layer = format!("{name} (Go CLI)");
+            if mlkem_off && (maj, min) >= (1, 24) {
+                return Some(
+                    Finding::new(
+                        layer,
+                        Status::NotPq,
+                        format!("built with go{maj}.{min}, but GODEBUG=tlsmlkem=0 in this environment turns ML-KEM off"),
+                    )
+                    .with_check("go-cli"),
+                );
+            }
+            if *name == "gh" {
+                if let Some(row) = gh_finding((maj, min) >= (1, 24), (maj, min), offline, timeout) {
+                    return Some(row);
+                }
+            }
             Some(
                 if (maj, min) >= (1, 24) {
                     Finding::new(
@@ -726,35 +861,129 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// One public key read from `~/.ssh`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SshKey {
+    /// The file it came from (`id_ed25519.pub`).
+    pub name: String,
+    pub kind: String,
+    /// RSA modulus size; None for other types.
+    pub bits: Option<u32>,
+    /// The comment after the key, often `user@host` or an email address.
+    pub comment: String,
+}
+
+/// The first key in a `.pub` file's text, or None when it doesn't parse.
+pub fn parse_ssh_pub(name: &str, text: &str) -> Option<SshKey> {
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))?;
+    let (kind, bits) = ssh_key_type(line)?;
+    let mut parts = line.split_whitespace();
+    if !parts.next()?.starts_with("AAAA") {
+        parts.next();
+    }
+    // Comments are free text: keep them on one line and free of escapes.
+    let comment = parts
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect();
+    Some(SshKey {
+        name: name.to_string(),
+        kind,
+        bits,
+        comment,
+    })
+}
+
+/// Why a key is weak even without a quantum computer, if it is.
+fn ssh_key_weakness(k: &SshKey) -> Option<&'static str> {
+    if k.kind.starts_with("ssh-dss") {
+        Some("weak even today: DSA")
+    } else if k.bits.is_some_and(|b| b < 2048) {
+        Some("weak even today: RSA under 2048 bits")
+    } else {
+        None
+    }
+}
+
+/// One item per key, weak keys first, then by file name.
+pub fn ssh_key_items(keys: &[SshKey]) -> Vec<Item> {
+    let mut keys: Vec<&SshKey> = keys.iter().collect();
+    keys.sort_by(|a, b| {
+        (ssh_key_weakness(a).is_none(), &a.name).cmp(&(ssh_key_weakness(b).is_none(), &b.name))
+    });
+    keys.into_iter()
+        .map(|k| {
+            let mut detail = match k.bits {
+                Some(b) => format!("{} {b}", k.kind),
+                None => k.kind.clone(),
+            };
+            if k.kind.starts_with("sk-") {
+                detail.push_str(" · hardware security key");
+            }
+            if k.kind.contains("-cert-") {
+                detail.push_str(" · certificate");
+            }
+            let weak = ssh_key_weakness(k);
+            if let Some(why) = weak {
+                detail.push_str(&format!(" · {why}"));
+            }
+            if !k.comment.is_empty() {
+                detail.push_str(&format!(" · {}", k.comment));
+            }
+            Item {
+                name: k.name.clone(),
+                status: Some(if weak.is_some() {
+                    Status::NotPq
+                } else {
+                    Status::Info
+                }),
+                detail,
+            }
+        })
+        .collect()
+}
+
 fn ssh_keys() -> Option<Finding> {
-    let mut kinds: Vec<String> = Vec::new();
-    let mut weak = false;
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut keys: Vec<SshKey> = Vec::new();
     for h in homes() {
         let Ok(rd) = std::fs::read_dir(h.join(".ssh")) else {
             continue;
         };
         for e in rd.flatten() {
-            if !e.file_name().to_string_lossy().ends_with(".pub") {
+            let file = e.file_name().to_string_lossy().to_string();
+            // Public keys only: private keys are never opened.
+            if !file.ends_with(".pub") {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(e.path()) else {
                 continue;
             };
-            let Some((kind, bits)) = ssh_key_type(&text) else {
-                continue;
+            // Keys from another home (under sudo) by their full path.
+            let name = if home.as_deref() == Some(h.as_path()) {
+                file
+            } else {
+                e.path().to_string_lossy().to_string()
             };
-            if kind == "ssh-dss" || bits.is_some_and(|b| b < 2048) {
-                weak = true;
-            }
-            kinds.push(match bits {
-                Some(b) => format!("{kind} {b}"),
-                None => kind,
-            });
+            keys.extend(parse_ssh_pub(&name, &text));
         }
     }
-    if kinds.is_empty() {
+    if keys.is_empty() {
         return None;
     }
+    let weak = keys.iter().any(|k| ssh_key_weakness(k).is_some());
+    let mut kinds: Vec<String> = keys
+        .iter()
+        .map(|k| match k.bits {
+            Some(b) => format!("{} {b}", k.kind),
+            None => k.kind.clone(),
+        })
+        .collect();
     kinds.sort();
     let mut counted: Vec<String> = Vec::new();
     for k in kinds.iter().collect::<BTreeSet<_>>() {
@@ -766,17 +995,24 @@ fn ssh_keys() -> Option<Finding> {
         });
     }
     let list = counted.join(", ");
+    // With -v only the part before "; " is kept above the per-key rows, so
+    // that part has to stand on its own.
     Some(
         if weak {
-            Finding::new("SSH keys (~/.ssh)", Status::NotPq, format!("{list}: weak even today (DSA or RSA under 2048 bits)"))
+            Finding::new(
+                "SSH keys (~/.ssh)",
+                Status::NotPq,
+                format!("{list}: weak even today (DSA or RSA under 2048 bits); replace with Ed25519"),
+            )
         } else {
             Finding::new(
                 "SSH keys (~/.ssh)",
                 Status::Info,
-                format!("{list}: used for authentication, not key exchange; OpenSSH has no PQ keys yet, so there's nothing to switch on"),
+                format!("{list}: for authentication, not key exchange, and OpenSSH has no PQ keys yet; nothing to switch on"),
             )
         }
-        .with_check("ssh-keys"),
+        .with_check("ssh-keys")
+        .with_items(ssh_key_items(&keys)),
     )
 }
 
@@ -825,11 +1061,231 @@ pub fn container_items(out: &str) -> Vec<Item> {
         .collect()
 }
 
+/// `brew config` lines like `Curl: 8.19.0 => /opt/homebrew/opt/curl/bin/curl`:
+/// the path after `=>` for a key.
+pub fn brew_config_path(config: &str, key: &str) -> Option<String> {
+    config
+        .lines()
+        .find(|l| l.starts_with(&format!("{key}:")))
+        .and_then(|l| l.split("=>").nth(1))
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+}
+
+/// The curl binary that uses the same libcurl a program links: macOS's
+/// /usr/lib/libcurl is /usr/bin/curl's; a Homebrew libcurl is Homebrew's curl.
+pub fn curl_for_libcurl(lib: &str) -> Option<&'static str> {
+    if lib.starts_with("/usr/lib/") || lib.starts_with("/lib/") {
+        Some("/usr/bin/curl")
+    } else if lib.contains("/opt/homebrew/") {
+        Some("/opt/homebrew/opt/curl/bin/curl")
+    } else if lib.contains("/usr/local/") {
+        Some("/usr/local/opt/curl/bin/curl")
+    } else {
+        None
+    }
+}
+
+/// A real request with a curl binary: (version line, trace output).
+fn curl_trace(curl: &str, offline: bool) -> Option<(String, Option<String>)> {
+    let v = output(Path::new(curl), &["-V"])?;
+    let first = v.lines().next()?.to_string();
+    let trace = (!offline)
+        .then(|| {
+            output(
+                Path::new(curl),
+                &["-s", "--max-time", "8", crate::host::TRACE_URL],
+            )
+        })
+        .flatten();
+    Some((first, trace))
+}
+
+fn item_from(name: &str, f: &Finding) -> Item {
+    Item {
+        name: name.to_string(),
+        status: Some(f.status),
+        detail: f.detail.clone(),
+    }
+}
+
+/// Worst first: not PQ, unknown, partial, PQ.
+fn worst(statuses: &[Status]) -> Status {
+    for s in [Status::NotPq, Status::Unknown, Status::Partial] {
+        if statuses.contains(&s) {
+            return s;
+        }
+    }
+    Status::Pq
+}
+
+/// Homebrew: bottles come down with Homebrew's curl; `brew` itself (API,
+/// formulae JSON) runs on its portable Ruby. Both tested for real.
+fn homebrew(offline: bool) -> Option<Finding> {
+    let brew = which("brew")?;
+    let config = output(&brew, &["config"])?;
+    let mut items = Vec::new();
+    if let Some(curl) = brew_config_path(&config, "Curl") {
+        if let Some((v, trace)) = curl_trace(&curl, offline) {
+            let f = crate::host::outbound_finding("downloads", Some(&v), trace.as_deref());
+            items.push(item_from(&format!("downloads (curl {curl})"), &f));
+        }
+    }
+    if let Some(ruby) = brew_config_path(&config, "Homebrew Ruby") {
+        let lib = output(
+            Path::new(&ruby),
+            &["-ropenssl", "-e", "puts OpenSSL::OPENSSL_LIBRARY_VERSION"],
+        );
+        let trace = (!offline)
+            .then(|| {
+                output(
+                    Path::new(&ruby),
+                    &[
+                        "-rnet/http",
+                        "-e",
+                        "puts Net::HTTP.get(URI(ARGV[0]))",
+                        crate::host::TRACE_URL,
+                    ],
+                )
+            })
+            .flatten();
+        let f = crate::host::outbound_finding("api", lib.as_deref(), trace.as_deref());
+        items.push(item_from("API and metadata (Homebrew's Ruby)", &f));
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let status = worst(&items.iter().filter_map(|i| i.status).collect::<Vec<_>>());
+    let detail = match status {
+        Status::Pq => "downloads and API calls negotiate ML-KEM".to_string(),
+        _ => items
+            .iter()
+            .filter(|i| i.status != Some(Status::Pq))
+            .map(|i| format!("{}: {}", i.name, i.detail))
+            .collect::<Vec<_>>()
+            .join("; "),
+    };
+    Some(
+        Finding::new("Homebrew (brew)", status, detail)
+            .with_check("outbound-brew")
+            .with_items(items),
+    )
+}
+
+/// git over HTTPS goes through the libcurl its `git-remote-https` links, so
+/// test the curl that uses the same libcurl.
+fn git_https(offline: bool) -> Option<Finding> {
+    let git = which("git")?;
+    let version = output(&git, &["--version"])?;
+    let version = version.lines().next()?.trim().to_string();
+    let exec = output(&git, &["--exec-path"])?;
+    let helper = Path::new(exec.lines().next()?.trim()).join("git-remote-https");
+    let linked = if cfg!(target_os = "macos") {
+        output(Path::new("otool"), &["-L", &helper.to_string_lossy()])
+    } else {
+        output(Path::new("ldd"), &[&helper.to_string_lossy()])
+    }?;
+    let lib = linked
+        .lines()
+        .map(str::trim)
+        .find(|l| l.contains("libcurl"))
+        .map(|l| {
+            // otool: "/usr/lib/libcurl.4.dylib (compat...)"; ldd: "libcurl.so.4 => /usr/lib/x86_64-linux-gnu/libcurl.so.4 (0x...)"
+            l.split("=>")
+                .last()
+                .unwrap_or(l)
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .to_string()
+        })?;
+    let curl = curl_for_libcurl(&lib)?;
+    let (v, trace) = curl_trace(curl, offline)?;
+    let f = crate::host::outbound_finding("git (HTTPS)", Some(&v), trace.as_deref());
+    Some(
+        Finding::new(
+            "git over HTTPS",
+            f.status,
+            format!(
+                "{version}, through {lib} (same library as {curl}): {}",
+                f.detail
+            ),
+        )
+        .with_check("outbound-curl"),
+    )
+}
+
+/// wget uses OpenSSL or GnuTLS; a real request shows which group it gets.
+fn wget(offline: bool) -> Option<Finding> {
+    let w = which("wget")?;
+    let v = output(&w, &["--version"])?;
+    // BusyBox's wget (Alpine and other small images) has no --version; its
+    // help names BusyBox, and it hands TLS to `ssl_client`.
+    let first = if v.contains("BusyBox") || v.contains("unrecognized option") {
+        output(&w, &["--help"])
+            .and_then(|h| {
+                h.lines()
+                    .find(|l| l.contains("BusyBox"))
+                    .map(|l| l.split(" (").next().unwrap_or(l).trim().to_string())
+            })
+            .map(|b| format!("{b} wget"))
+            .unwrap_or_else(|| "BusyBox wget".to_string())
+    } else {
+        v.lines().next()?.trim().to_string()
+    };
+    let lib_line = v
+        .lines()
+        .find(|l| l.contains("OpenSSL") || l.contains("GnuTLS") || l.contains("LibreSSL"))
+        .map(str::to_string);
+    let trace = (!offline)
+        .then(|| output(&w, &["-qO-", "--timeout=8", crate::host::TRACE_URL]))
+        .flatten();
+    let f = crate::host::outbound_finding("wget outbound", lib_line.as_deref(), trace.as_deref());
+    Some(
+        Finding::new("wget outbound", f.status, format!("{first}: {}", f.detail))
+            .with_check("outbound-wget"),
+    )
+}
+
+/// nvm is a shell function that downloads Node.js with curl (or wget): its
+/// TLS is whichever comes first on PATH.
+fn nvm(offline: bool) -> Option<Finding> {
+    let dir = std::env::var_os("NVM_DIR").map(PathBuf::from).or_else(|| {
+        homes()
+            .into_iter()
+            .map(|h| h.join(".nvm"))
+            .find(|p| p.join("nvm.sh").is_file())
+    })?;
+    if !dir.join("nvm.sh").is_file() {
+        return None;
+    }
+    let curl = which("curl")?;
+    let (v, trace) = curl_trace(&curl.to_string_lossy(), offline)?;
+    let f = crate::host::outbound_finding("nvm downloads", Some(&v), trace.as_deref());
+    Some(
+        Finding::new(
+            "nvm downloads",
+            f.status,
+            format!(
+                "nvm downloads Node.js with {} (first curl on PATH): {}",
+                curl.display(),
+                f.detail
+            ),
+        )
+        .with_check("outbound-curl"),
+    )
+}
+
 /// Every workstation check.
-pub fn audit() -> Vec<Finding> {
+pub fn audit(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
     let mut f = runtimes();
+    crate::progress::step("Checking brew, git, wget and nvm downloads");
+    f.extend(homebrew(offline));
+    f.extend(git_https(offline));
+    f.extend(wget(offline));
+    f.extend(nvm(offline));
     crate::progress::step("Reading Go CLIs");
-    f.extend(go_clis());
+    f.extend(go_clis(offline, timeout));
     crate::progress::step("Checking browsers and system TLS");
     f.extend(macos_tls());
     f.extend(browsers());
@@ -941,6 +1397,42 @@ mod tests {
     }
 
     #[test]
+    fn brew_and_git_helpers() {
+        let cfg = "HOMEBREW_VERSION: 5.1.0\nHomebrew Ruby: 4.0.10 => /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.10/bin/ruby\nGit: 2.54.0 => /usr/bin/git\nCurl: 8.19.0 => /opt/homebrew/opt/curl/bin/curl\n";
+        assert_eq!(
+            brew_config_path(cfg, "Curl").as_deref(),
+            Some("/opt/homebrew/opt/curl/bin/curl")
+        );
+        assert!(brew_config_path(cfg, "Homebrew Ruby")
+            .unwrap()
+            .ends_with("/bin/ruby"));
+        assert_eq!(brew_config_path(cfg, "Nope"), None);
+        assert_eq!(
+            curl_for_libcurl("/usr/lib/libcurl.4.dylib"),
+            Some("/usr/bin/curl")
+        );
+        assert_eq!(
+            curl_for_libcurl("/opt/homebrew/opt/curl/lib/libcurl.4.dylib"),
+            Some("/opt/homebrew/opt/curl/bin/curl")
+        );
+        assert_eq!(curl_for_libcurl("/nix/store/x/libcurl.so"), None);
+        assert_eq!(worst(&[Status::Pq, Status::NotPq]), Status::NotPq);
+        assert_eq!(worst(&[Status::Pq, Status::Pq]), Status::Pq);
+    }
+
+    #[test]
+    fn gh_hosts_and_godebug() {
+        let yml = "github.com:\n    users:\n        me:\n    git_protocol: ssh\n    user: me\nghe.corp.example:\n    user: me\n";
+        assert_eq!(gh_hosts(yml), ["github.com", "ghe.corp.example"]);
+        assert_eq!(gh_api_host("github.com"), "api.github.com");
+        assert_eq!(gh_api_host("ghe.corp.example"), "ghe.corp.example");
+        assert!(gh_hosts("").is_empty());
+        assert!(godebug_disables_mlkem("http2debug=1,tlsmlkem=0"));
+        assert!(!godebug_disables_mlkem("tlsmlkem=1"));
+        assert!(!godebug_disables_mlkem(""));
+    }
+
+    #[test]
     fn browsers_by_version() {
         assert_eq!(
             browser_verdict("Google Chrome", "158.0.8127.108"),
@@ -997,5 +1489,130 @@ mod tests {
             ssh_key_type(&b64(&rsa)),
             Some(("ssh-rsa".into(), Some(2048)))
         );
+    }
+
+    /// Base64 with padding, for synthetic key blobs.
+    fn b64(b: &[u8]) -> String {
+        const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut s = String::new();
+        for c in b.chunks(3) {
+            let n = (c[0] as u32) << 16
+                | (*c.get(1).unwrap_or(&0) as u32) << 8
+                | *c.get(2).unwrap_or(&0) as u32;
+            for i in 0..4 {
+                if i <= c.len() {
+                    s.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+                } else {
+                    s.push('=');
+                }
+            }
+        }
+        s
+    }
+
+    /// A synthetic public key line: the type, then SSH strings of filler.
+    fn pub_line(kind: &str, fields: &[Vec<u8>], comment: &str) -> String {
+        let mut blob = Vec::new();
+        for f in std::iter::once(kind.as_bytes().to_vec()).chain(fields.iter().cloned()) {
+            blob.extend((f.len() as u32).to_be_bytes());
+            blob.extend(f);
+        }
+        format!("{kind} {} {comment}", b64(&blob))
+            .trim_end()
+            .to_string()
+    }
+
+    fn rsa_fields(bits: usize) -> Vec<Vec<u8>> {
+        let mut n = vec![0u8];
+        n.extend(vec![0xab; bits / 8]);
+        vec![vec![1, 0, 1], n]
+    }
+
+    #[test]
+    fn ssh_key_drilldown() {
+        let files = [
+            (
+                "id_ed25519.pub",
+                pub_line("ssh-ed25519", &[vec![7; 32]], "work laptop"),
+            ),
+            (
+                "id_rsa.pub",
+                pub_line("ssh-rsa", &rsa_fields(2048), "me@laptop"),
+            ),
+            ("old_rsa.pub", pub_line("ssh-rsa", &rsa_fields(1024), "")),
+            (
+                "id_dsa.pub",
+                pub_line("ssh-dss", &[vec![1; 128], vec![2; 20]], "ancient"),
+            ),
+            (
+                "id_ed25519_sk.pub",
+                pub_line(
+                    "sk-ssh-ed25519@openssh.com",
+                    &[vec![7; 32], b"ssh:".to_vec()],
+                    "yubikey",
+                ),
+            ),
+            (
+                "ecdsa.pub",
+                pub_line(
+                    "ecdsa-sha2-nistp256",
+                    &[b"nistp256".to_vec(), vec![4; 65]],
+                    "",
+                ),
+            ),
+            ("broken.pub", "ssh-ed25519 !!!not-base64 x".to_string()),
+            ("empty.pub", String::new()),
+            ("short.pub", format!("ssh-rsa {}", b64(&[0, 0, 0, 99, 1]))),
+        ];
+        let keys: Vec<SshKey> = files
+            .iter()
+            .filter_map(|(n, t)| parse_ssh_pub(n, t))
+            .collect();
+        // The malformed ones are skipped.
+        assert_eq!(keys.len(), 6);
+        let items = ssh_key_items(&keys);
+        let got: Vec<(&str, Option<Status>, &str)> = items
+            .iter()
+            .map(|i| (i.name.as_str(), i.status, i.detail.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (
+                    "id_dsa.pub",
+                    Some(Status::NotPq),
+                    "ssh-dss · weak even today: DSA · ancient"
+                ),
+                (
+                    "old_rsa.pub",
+                    Some(Status::NotPq),
+                    "ssh-rsa 1024 · weak even today: RSA under 2048 bits"
+                ),
+                ("ecdsa.pub", Some(Status::Info), "ecdsa-sha2-nistp256"),
+                (
+                    "id_ed25519.pub",
+                    Some(Status::Info),
+                    "ssh-ed25519 · work laptop"
+                ),
+                (
+                    "id_ed25519_sk.pub",
+                    Some(Status::Info),
+                    "sk-ssh-ed25519@openssh.com · hardware security key · yubikey"
+                ),
+                ("id_rsa.pub", Some(Status::Info), "ssh-rsa 2048 · me@laptop"),
+            ]
+        );
+        // Control characters in a comment are dropped (no terminal escapes).
+        let line = format!(
+            "{} \u{1b}[31mred",
+            pub_line("ssh-ed25519", &[vec![7; 32]], "")
+        );
+        assert_eq!(parse_ssh_pub("x.pub", &line).unwrap().comment, "[31mred");
+        // Leading comment lines in the file are skipped.
+        let text = format!(
+            "# mine\n\n{}\n",
+            pub_line("ssh-ed25519", &[vec![7; 32]], "a b")
+        );
+        assert_eq!(parse_ssh_pub("y.pub", &text).unwrap().comment, "a b");
     }
 }

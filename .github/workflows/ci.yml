@@ -88,7 +88,11 @@ jobs:
           assert layers["t-ubuntu · System OpenSSL"]["status"] == "not_pq", layers
           assert "Rebuild the image" in json.dumps(layers["t-ubuntu · System OpenSSL"]["fix"])
           assert layers["t-redis · Redis (:6379)"]["status"] == "not_pq"
-          assert layers["t-alpine"]["status"] == "unknown"
+          # Plain Alpine: nothing but BusyBox. Either one "nothing to audit" row,
+          # or rows for what BusyBox has (its wget).
+          alpine = [k for k in layers if k == "t-alpine" or k.startswith("t-alpine · ")]
+          assert alpine, layers
+          assert all("unrecognized option" not in layers[k]["detail"] for k in alpine), alpine
           print("ok:", len(f), "rows")
           PY
           for c in t-ubuntu t-redis t-alpine; do
