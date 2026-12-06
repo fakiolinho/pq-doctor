@@ -95,7 +95,7 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 |---|---|
 | `<FILES>...` | Capture files: `.pcap` or `.pcapng` from tcpdump, Wireshark, dumpcap or tshark. Several files are read as one capture. |
 
-Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IPv6; Ethernet, Linux cooked, raw IP and loopback link types) and gives a verdict per connection. QUIC connections are counted but not analysed yet. Reads the file only: it sends nothing.
+Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IPv6; Ethernet, Linux cooked, raw IP and loopback link types) and gives a verdict per connection, plus the ClientHello/ServerHello in QUIC v1 and v2 Initial packets on UDP/443, decrypted with the keys anyone can derive from the client's connection ID. Reads the file only: it sends nothing.
 
 ## `app`
 

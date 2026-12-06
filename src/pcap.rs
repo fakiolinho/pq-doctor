@@ -8,11 +8,12 @@
 //! The reader is hand-written and has no system dependency: classic pcap
 //! (both byte orders, micro- and nanosecond) and pcapng; Ethernet (with VLAN
 //! tags), Linux cooked capture (SLL, SLL2), raw IP and BSD loopback; IPv4 and
-//! IPv6; TCP, plus UDP only to count QUIC. Capture files are untrusted input:
+//! IPv6; TCP, and QUIC over UDP/443 (Initial packets, in `quic.rs`). Capture
+//! files are untrusted input:
 //! every length is checked, nothing panics on garbage, and buffers are capped
 //! (per direction of a connection, and in total).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::io::{BufReader, Read};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -20,6 +21,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 
+use crate::quic;
 use crate::report::{Evidence, Finding, Item, Status};
 use crate::ssh;
 use crate::tls;
@@ -558,7 +560,7 @@ struct Analyzer {
     next_id: u64,
     held: usize,
     budget_hit: bool,
-    quic: HashSet<(Ep, Ep)>,
+    quic: quic::Tracker,
     unsupported_links: BTreeSet<u32>,
 }
 
@@ -587,13 +589,15 @@ impl Analyzer {
             ip: d,
             port: be16(&u[2..4]),
         };
-        // A QUIC long header (Initial, Handshake) to or from port 443.
-        if (src.port == 443 || dst.port == 443)
-            && u[8] & 0xc0 == 0xc0
-            && self.quic.len() < 1_000_000
-        {
-            self.quic
-                .insert(if src <= dst { (src, dst) } else { (dst, src) });
+        // QUIC to or from port 443: src/quic.rs decrypts the Initial packets.
+        if src.port == 443 || dst.port == 443 {
+            let len = usize::from(be16(&u[4..6]));
+            let end = if (8..=u.len()).contains(&len) {
+                len
+            } else {
+                u.len()
+            };
+            self.quic.datagram(src, dst, &u[8..end]);
         }
     }
 
@@ -657,10 +661,13 @@ impl Analyzer {
         let mut flows: Vec<Flow> = self.finished;
         flows.extend(self.flows.drain().map(|(_, f)| f));
         flows.sort_by_key(|f| f.id);
+        let quic = self.quic.finish();
+        let mut conns: Vec<Conn> = flows.iter().filter_map(conn).collect();
+        conns.extend(quic.conns);
         Analysis {
             packets: self.packets,
-            conns: flows.iter().filter_map(conn).collect(),
-            quic: self.quic.len(),
+            conns,
+            quic: quic.undecoded,
             cut_short: Vec::new(),
             budget_hit: self.budget_hit,
             unsupported_links: self.unsupported_links,
@@ -930,7 +937,7 @@ fn ssh_software(banner: &str) -> &str {
 /// One connection's verdict.
 #[derive(Debug, Clone)]
 pub struct Conn {
-    /// "tls" or "ssh".
+    /// "tls", "quic" or "ssh".
     pub proto: &'static str,
     pub client: Ep,
     pub server: Ep,
@@ -1127,6 +1134,33 @@ fn tls_conn(f: &Flow) -> Conn {
     }
 }
 
+/// QUIC (src/quic.rs): judge a handshake read from Initial packets the same
+/// way as TLS over TCP. The CRYPTO streams are TLS handshake messages without
+/// the record layer, so they're framed as records first.
+pub(crate) fn quic_conn(client: Ep, server: Ep, client_hs: &[u8], server_hs: &[u8]) -> Conn {
+    let records = |hs: &[u8]| {
+        let mut out = Vec::new();
+        for chunk in hs.chunks(16384) {
+            out.extend([22, 3, 3]);
+            out.extend((chunk.len() as u16).to_be_bytes());
+            out.extend(chunk);
+        }
+        out
+    };
+    let mut f = Flow {
+        id: 0,
+        ends: [client, server],
+        dirs: [Dir::default(), Dir::default()],
+        opener: Some(0),
+    };
+    f.dirs[0].data = records(client_hs);
+    f.dirs[1].data = records(server_hs);
+    Conn {
+        proto: "quic",
+        ..tls_conn(&f)
+    }
+}
+
 fn ssh_conn(f: &Flow) -> Conn {
     let parsed: Vec<Option<(String, Vec<String>)>> = f
         .dirs
@@ -1264,8 +1298,8 @@ fn ssh_conn(f: &Flow) -> Conn {
 pub struct Analysis {
     pub packets: u64,
     pub conns: Vec<Conn>,
-    /// QUIC connections seen (not analysed).
-    pub quic: usize,
+    /// QUIC connections that couldn't be decoded: (reason, count).
+    pub quic: Vec<(String, usize)>,
     /// Files that end in the middle of a packet.
     pub cut_short: Vec<String>,
     /// Stopped keeping data because the total cap was reached.
@@ -1294,7 +1328,7 @@ pub fn scan(paths: &[impl AsRef<Path>]) -> Result<Analysis> {
 
 /// Read one capture from memory (tests, fuzzing).
 #[cfg(test)]
-fn scan_bytes(b: &[u8]) -> Result<Analysis> {
+pub(crate) fn scan_bytes(b: &[u8]) -> Result<Analysis> {
     let mut a = Analyzer::default();
     let complete = read_capture(b, &mut a)?;
     let mut out = a.finish();
@@ -1314,7 +1348,7 @@ pub fn findings(a: &Analysis) -> (Vec<Finding>, String) {
     let mut order: Vec<(String, Vec<&Conn>)> = Vec::new();
     for c in &a.conns {
         let label = match (&c.name, c.proto) {
-            (Some(n), "tls") => format!("tls {n}:{}", c.server.port),
+            (Some(n), "tls" | "quic") => format!("{} {n}:{}", c.proto, c.server.port),
             _ => format!("{} {}", c.proto, c.server),
         };
         match order.iter_mut().find(|(l, _)| *l == label) {
@@ -1326,15 +1360,28 @@ pub fn findings(a: &Analysis) -> (Vec<Finding>, String) {
     for (layer, conns) in &order {
         out.push(row(layer, conns));
     }
-    if a.quic > 0 {
+    // QUIC connections whose Initial packets couldn't be read, and why.
+    let undecoded: usize = a.quic.iter().map(|(_, n)| n).sum();
+    if undecoded > 0 {
+        let why: Vec<String> = a
+            .quic
+            .iter()
+            .map(|(r, n)| {
+                if *n > 1 {
+                    format!("{n} × {r}")
+                } else {
+                    r.clone()
+                }
+            })
+            .collect();
         out.push(
             Finding::new(
                 "quic (UDP/443)",
                 Status::Info,
                 format!(
-                    "{} not analysed yet: QUIC encrypts even its first handshake packets. \
-                     Block UDP/443 where you capture and devices fall back to TLS over TCP, which pq-doctor reads",
-                    plural(a.quic, "QUIC connection", "QUIC connections")
+                    "{} without a verdict: {}",
+                    plural(undecoded, "QUIC connection", "QUIC connections"),
+                    why.join("; ")
                 ),
             )
             .with_check("pcap"),
@@ -1354,11 +1401,19 @@ pub fn findings(a: &Analysis) -> (Vec<Finding>, String) {
     let mut parts = Vec::new();
     let tls = count("tls", None);
     let ssh = count("ssh", None);
-    if tls > 0 || ssh == 0 {
+    let quic = count("quic", None);
+    if tls > 0 || (ssh == 0 && quic == 0) {
         parts.push(format!(
             "{}, {} post-quantum",
             plural(tls, "TLS handshake", "TLS handshakes"),
             count("tls", Some(Status::Pq))
+        ));
+    }
+    if quic > 0 {
+        parts.push(format!(
+            "{}, {} post-quantum",
+            plural(quic, "QUIC handshake", "QUIC handshakes"),
+            count("quic", Some(Status::Pq))
         ));
     }
     if ssh > 0 {
@@ -1458,7 +1513,13 @@ fn row(layer: &str, conns: &[&Conn]) -> Finding {
     let first = conns[0];
     let versions: BTreeSet<&str> = conns.iter().filter_map(|c| c.version.as_deref()).collect();
     let evidence = Evidence {
-        protocol: first.proto.to_string(),
+        // QUIC carries a TLS 1.3 handshake; CycloneDX has no "quic" protocol type.
+        protocol: if first.proto == "quic" {
+            "tls"
+        } else {
+            first.proto
+        }
+        .to_string(),
         endpoint: Some(layer.split_once(' ').map_or(layer, |x| x.1).to_string()),
         version: (versions.len() == 1)
             .then(|| versions.into_iter().next().unwrap_or_default().to_string()),
@@ -2016,18 +2077,22 @@ mod tests {
     }
 
     #[test]
-    fn quic_is_counted() {
+    fn quic_without_an_initial_is_counted() {
+        // A Handshake packet only (the connection started before the capture).
         let mut udp = 50001u16.to_be_bytes().to_vec();
         udp.extend(443u16.to_be_bytes());
         udp.extend([0, 30, 0, 0]);
-        udp.push(0xc3);
-        udp.extend([0u8; 21]);
+        udp.extend([0xe3, 0, 0, 0, 1, 0, 0, 0x40, 0x0f]);
+        udp.extend([0u8; 13]);
         let frames = vec![eth(&ip(C4, 17, &udp)), eth(&ip(C4, 17, &udp))];
         let a = scan_bytes(&pcap_le(&frames, 1)).unwrap();
-        assert_eq!(a.quic, 1);
+        assert_eq!(a.quic.len(), 1);
         let (rows, _) = findings(&a);
         assert_eq!(rows[0].status, Status::Info);
-        assert!(rows[0].detail.starts_with("1 QUIC connection not analysed"));
+        assert_eq!(
+            rows[0].detail,
+            "1 QUIC connection without a verdict: no Initial packet in the capture (it started before the capture did)"
+        );
     }
 
     #[test]

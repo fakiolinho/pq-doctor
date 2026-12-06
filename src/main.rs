@@ -12,6 +12,7 @@ mod logs;
 mod outside;
 mod pcap;
 mod progress;
+mod quic;
 mod report;
 mod services;
 mod shell;

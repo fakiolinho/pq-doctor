@@ -841,7 +841,7 @@ fn pcap_remedy(f: &Finding, os: &Os) -> Remedy {
             steps.push(step("Smart TVs, IoT devices, consoles and payment terminals: install the latest firmware, capture again, and if it still offers only classical groups, ask the vendor for their post-quantum TLS timeline."));
             steps.push(step("If the client is your own software: upgrade its TLS stack (OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC) and remove pinned group lists."));
         }
-        verify.push("sudo tcpdump -i <interface> -w after.pcap 'tcp port 443 or tcp port 22'\npq-doctor pcap after.pcap".into());
+        verify.push("sudo tcpdump -i <interface> -w after.pcap 'tcp port 443 or tcp port 22 or udp port 443'\npq-doctor pcap after.pcap".into());
     }
     Remedy {
         summary: match (server_side, client_side) {

@@ -42,7 +42,7 @@ These matter mostly for **outbound** calls: your app talking to payment gateways
 | Protocol | What decides PQ | pq-doctor |
 |---|---|---|
 | **HTTP/1.1, HTTP/2** | Neither: both ride on TLS. HTTP/2 over TLS (`h2`) is exactly as PQ as the TLS handshake. **`h2c`** (cleartext HTTP/2, common inside clusters and for gRPC) has no encryption at all. | probe, k8s |
-| **HTTP/3 / QUIC** | QUIC carries a TLS 1.3 handshake, so the same groups apply. Chrome and Cloudflare negotiate `X25519MLKEM768` over QUIC; quic-go inherits Go's defaults. | — (TCP only for now) |
+| **HTTP/3 / QUIC** | QUIC carries a TLS 1.3 handshake, so the same groups apply. Chrome and Cloudflare negotiate `X25519MLKEM768` over QUIC; quic-go inherits Go's defaults. | pcap (probes are TCP only for now) |
 | **gRPC** | grpc-go: Go 1.24+ is PQ. grpc-java: JSSE or netty-tcnative. grpc C-core (Python, Ruby, C++): bundled BoringSSL (verify the default groups). Plaintext gRPC (`insecure`) is common internally. | probe, k8s (`grpcs`) |
 | **WebSockets** | `wss://` is TLS, so it's exactly as PQ as HTTPS on that endpoint. `ws://` is plaintext. | probe (as `https://`) |
 | **SMTP** | STARTTLS on 25/587, implicit TLS on 465, both using the MTA's library (Postfix and Exim use OpenSSL). Between MTAs, TLS is opportunistic and both sides must support PQ. | host, probe (`smtp://`) |

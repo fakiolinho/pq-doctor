@@ -68,15 +68,20 @@ There's one row per server and protocol: `tls <name>:<port>` when the client sen
 
 ## QUIC (HTTP/3)
 
-Browsers and many apps use QUIC over UDP/443 when the server supports it. QUIC encrypts even its first packets (with keys derived from the connection ID), so pq-doctor doesn't read them yet. It counts them in an **info** row (`N QUIC connections not analysed yet`). To see those connections, block UDP/443 on the network you capture on: clients then fall back to TLS over TCP, which pq-doctor reads.
+Browsers and many apps (Chrome, Brave, Safari, iCloud) use QUIC over UDP/443 when the server supports it. QUIC carries the same TLS 1.3 handshake as TCP, inside encrypted **Initial** packets. Their keys aren't secret: they're derived from the Destination Connection ID the client picked for its first packet and a salt published in the standard (RFC 9001 §5.2), so anyone who sees that packet can compute them. pq-doctor does exactly that for QUIC version 1 and version 2 (RFC 9369): it decrypts the client's and the server's Initial packets, puts the ClientHello back together (with an ML-KEM key share it's 1.2 to 2 KB and spans two packets, often split and reordered), reads the ServerHello, and judges the connection like TLS over TCP. Rows are labelled `quic <name>:443`, and the details read the same as for TLS (`server chose X25519MLKEM768`).
+
+It also follows a server's Retry (the client's next Initial uses new keys) and skips the Handshake and 0-RTT packets that share a datagram with an Initial; those use keys from the TLS handshake itself, which pq-doctor never has. Only the Initial packets are decrypted: nothing after the handshake can be.
+
+A QUIC connection still gets no verdict when its first Initial packets aren't in the capture (it started before the capture did, or the ClientHello is incomplete), or when it uses a QUIC version other than 1 and 2. Those are counted in an **info** row, `quic (UDP/443)`, with the reason. Capture `udp port 443` along with TCP (the filters above do) and start the capture before the app connects.
 
 ## Limits
 
 - The start of each connection must be in the capture. Connections that were open before the capture started get no verdict.
+- QUIC: versions 1 and 2, on UDP port 443.
 - TLS session resumption without a new key exchange (PSK only) and TLS hidden inside other protocols (STARTTLS, PostgreSQL) aren't read. Captures are read as TCP streams; IP fragments are skipped.
 - pq-doctor keeps at most 64 KiB from the start of each direction of a connection, and 256 MiB in total. For very large captures, filter to ports 443 and 22 first, or split with `editcap -c`.
 - Link types: Ethernet (with VLAN tags), Linux cooked capture (`-i any`: SLL and SLL2), raw IP and loopback. Compressed files (`.pcap.gz`) need `gunzip` first.
 
 ## Privacy
 
-A capture holds metadata about everything on the wire while it ran: which devices talked to which servers, when, and server names. Capture only devices and networks you're allowed to, keep the filter tight, and delete the file when you're done. pq-doctor only reads the handshakes from the file: it doesn't decrypt anything, doesn't write or change the file, and sends nothing anywhere.
+A capture holds metadata about everything on the wire while it ran: which devices talked to which servers, when, and server names. Capture only devices and networks you're allowed to, keep the filter tight, and delete the file when you're done. pq-doctor only reads the handshakes from the file: it decrypts nothing but QUIC Initial packets (whose keys anyone can compute, see above), doesn't write or change the file, and sends nothing anywhere.
