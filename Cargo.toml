@@ -25,6 +25,8 @@ serde = { version = "1", features = ["derive"] }
 x509-parser = "0.18"
 aws-lc-rs = "1"
 serde_json = "1"
+# Inflate for `pq-doctor app` (APK/AAB/IPA are ZIP files); pure Rust, no other dependency.
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
 [dev-dependencies]
 rcgen = "0.14"

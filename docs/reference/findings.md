@@ -260,6 +260,17 @@ Rows from `pq-doctor pcap`: one per server and protocol (`tls <name>:<port>`, `s
 - **info**: `quic (UDP/443)` counts QUIC connections, whose handshakes are encrypted and aren't analysed yet.
 - **Fix**: server side, the same as a [TLS endpoint](#tls) or [SSH endpoint](#ssh): a TLS library with ML-KEM and no pinned group list, or OpenSSH 9.9+. Client side: update the device's OS, app or firmware, or ask the vendor. See [Check any device from a packet capture](../guides/pcap.md).
 
+### Mobile app packages {#app}
+
+Rows from `pq-doctor app`: a summary row (`app <id> (Android)` or `(iOS)`, `(macOS)`), then one row per TLS stack the package ships or relies on, with the files where it was found as items under `-v`.
+
+- **post-quantum**: the stack offers X25519MLKEM768 by default at this version: Apple system TLS with a minimum OS of 26, Flutter with Dart 3.13.7 / 3.14+, Cronet 133+, conscrypt-android 2.7.0+, Go 1.24+, OpenSSL 3.5+.
+- **partial**: Apple system TLS when the app also supports OS versions before 26 (those devices connect classically); App Transport Security exceptions or Android cleartext settings that allow plain HTTP.
+- **not PQ**: an older version of one of those stacks, or Secure Transport (Apple's legacy TLS API, which won't support quantum-secure TLS).
+- **unknown**: Android's platform TLS (OkHttp, HttpsURLConnection), whose ML-KEM default comes with Conscrypt module updates and varies by device; Cronet from Google Play services; Unity, .NET, Mbed TLS, wolfSSL, GnuTLS; or a version pq-doctor couldn't find.
+- **info**: the summary, the network security config (pins don't limit the key exchange), Bouncy Castle, React Native, and ATS exceptions that only lower the minimum TLS version.
+- **Fix**: update the stack in the row (Flutter, Cronet, Conscrypt, OpenSSL, Go), move Secure Transport code to URLSession or Network.framework, raise the minimum OS when you can, and remove plain-HTTP exceptions. Check real devices with `pq-doctor pcap`. See [Check a mobile app](../guides/apps.md).
+
 ## Telephony
 
 ### Asterisk SIP signalling {#asterisk-sip}

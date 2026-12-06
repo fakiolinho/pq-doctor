@@ -1,6 +1,7 @@
 //! pq-doctor: is this host post-quantum, layer by layer?
 
 mod apache;
+mod app;
 mod cbom;
 mod cert;
 mod docker;
@@ -39,7 +40,8 @@ use report::{Finding, Report, Status};
     long_about = "Start with `pq-doctor scan` on a machine to audit it from the inside, then\n\
                   `pq-doctor heal` for the fix plan. `probe` checks remote endpoints; `logs` shows\n\
                   what real connections negotiated; `pcap` reads handshakes from a packet capture\n\
-                  (phones, TVs, IoT, terminals). With no command, pq-doctor runs `scan`.\n\n\
+                  (phones, TVs, IoT, terminals); `app` reads a mobile app package (APK, AAB, IPA).\n\
+                  With no command, pq-doctor runs `scan`.\n\n\
                   Network use: local-port handshakes, plus (unless --offline) one HTTPS request per\n\
                   runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace to see what it negotiates."
 )]
@@ -172,6 +174,12 @@ enum Cmd {
         /// Capture files: .pcap or .pcapng, e.g. from `tcpdump -w capture.pcap`
         #[arg(required = true)]
         files: Vec<PathBuf>,
+    },
+    /// Read a mobile app package (.apk, .aab, .ipa or an .app bundle): the TLS stacks it ships and whether they can offer ML-KEM.
+    App {
+        /// App packages: .apk, .aab, .ipa, or an .app directory (iOS or macOS)
+        #[arg(required = true)]
+        packages: Vec<PathBuf>,
     },
 }
 
@@ -539,6 +547,13 @@ fn real_main() -> Result<ExitCode> {
                 );
             }
             emit(&cli, "pcap", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::App { packages }) => {
+            let spin = progress::start("Reading the app", spin_color(cli.color));
+            let scan = app::scan_paths(packages);
+            drop(spin);
+            let scan = scan?;
+            emit(&cli, "app", scan.findings, &scan.footer, &heal::Os::Remote)
         }
     }
 }
