@@ -186,11 +186,13 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 ## What to fix first
 
-`pq-doctor heal` orders and writes this for you. In short:
+`pq-doctor heal` orders the plan for you: one action per distinct fix, each listing the rows it fixes, in three groups (`heal --brief` prints one line per action):
 
-1. **Anything that carries secrets across a network you don't control:** outbound API calls, database connections between hosts, SMTP relays, VPNs.
-2. **Long-lived data:** health, financial or legal records, anything that must stay secret for 10+ years.
-3. **Inbound HTTPS.** Usually already done by your CDN or a recent distro; just check nothing pins old curves.
+1. **Do first:** network-facing services (HTTPS, SSH, SMTP, SIP, databases reachable from the network), the system TLS library they link, and anything that accepts plaintext from the network.
+2. **Then:** outbound clients and runtimes (API calls, database clients, curl, git), tunnels, and databases bound to loopback.
+3. **Optional:** developer tools, old runtime versions installed, browsers, and local-only listeners.
+
+Within that, weigh long-lived data: health, financial or legal records, anything that must stay secret for 10+ years, are what "harvest now, decrypt later" targets.
 
 Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), PostgreSQL 18 with `ssl_groups`, JDK 27, or OpenSSH 10. Then remove old `ssl_ecdh_curve`, `KexAlgorithms` or `namedGroups` overrides.
 

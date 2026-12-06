@@ -48,7 +48,33 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
 | `fix.steps[]` | array | `text`, and optionally `code` (commands or config) |
 | `fix.verify` | string, optional | Command that confirms the fix |
 
-`heal --from` accepts any report in this shape, including ones from older versions without `check` or `fix`.
+`heal --json` adds one field, `actions`: the plan as `heal` prints it, ranked and grouped.
+
+```json
+"actions": [
+  {
+    "number": 1,
+    "priority": "first",
+    "title": "Upgrade Ubuntu 24.04 to 26.04 LTS",
+    "fixes": ["System OpenSSL", "HTTPS on this box (:443)", "nginx config", "curl outbound", "PHP outbound (curl ext)"],
+    "steps": [{ "text": "Upgrade Ubuntu 24.04 to 26.04 LTS. ...", "code": "sudo do-release-upgrade" }],
+    "verify": "openssl version   # 3.5.0 or newer\npq-doctor scan",
+    "sudo": true
+  }
+]
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `actions[].number` | integer | Its number in the plan, from 1 (the order to work in) |
+| `actions[].priority` | string | `first`, `then` or `optional` ([how it's ranked](../guides/heal.md#how-the-plan-is-ordered-and-grouped)) |
+| `actions[].title` | string | One line: what to do |
+| `actions[].fixes` | array | The `layer` of each row this action fixes; every row with a `fix` is in exactly one action |
+| `actions[].steps[]` | array | Every step of those rows, each once: `text`, and optionally `code` |
+| `actions[].verify` | string, optional | One check for the whole action |
+| `actions[].sudo` | boolean | Some command runs with `sudo` |
+
+`heal --from` accepts any report in this shape, including ones from older versions without `check` or `fix`, and `heal --json` output itself.
 
 ## `logs --json`
 
