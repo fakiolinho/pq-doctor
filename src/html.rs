@@ -44,6 +44,15 @@ function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy
 function old(){var r=d.createRange();r.selectNodeContents(c);var s=getSelection();s.removeAllRanges();s.addRange(r);try{d.execCommand('copy');done()}catch(e){}}
 if(navigator.clipboard)navigator.clipboard.writeText(txt).then(done,old);else old()})});
 d.querySelectorAll('time[data-local]').forEach(function(t){var x=new Date(t.getAttribute('datetime'));if(!isNaN(x))t.textContent=x.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})});
+function dl(name,type,text){var a=d.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;d.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)}
+function data(){var e=d.getElementById('pq-data');try{return e?JSON.parse(e.textContent):null}catch(x){return null}}
+function base(r){var t=new Date((r&&r.generated_at_unix||0)*1000);var s=isNaN(t)?'':t.toISOString().slice(0,10);return 'pq-doctor-'+((r&&r.scope)||'report')+(s?'-'+s:'')}
+function cell(v){v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+d.querySelectorAll('[data-export]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.export;if(k==='pdf'){d.querySelectorAll('details').forEach(function(x){x.open=true});print();return}
+var r=data();if(!r)return;if(k==='json'){dl(base(r)+'.json','application/json',JSON.stringify(r,null,2)+'\n');return}
+var rows=[['section','layer','status','detail','check','fix']];(r.findings||[]).forEach(function(f){var s=f.section;if(s&&typeof s==='object')s=s.title||s.name||s.label||'';rows.push([s||'',f.layer,f.status,f.detail,f.check,f.fix&&f.fix.summary||''])});
+if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var o=['# pq-doctor report','',(r.scope?'Scope: '+m(r.scope)+'  ':'')+(r.host?'\nHost: '+m(r.host):''),'','| '+rows[0].slice(0,5).join(' | ')+' | fix |','|'+' --- |'.repeat(6)];rows.slice(1).forEach(function(x){o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
+dl(base(r)+'.csv','text/csv',rows.map(function(x){return x.map(cell).join(',')}).join('\r\n')+'\r\n')})});
 var shut=[];
 addEventListener('beforeprint',function(){shut=[];d.querySelectorAll('details').forEach(function(x){if(!x.open){shut.push(x);x.open=true}})});
 addEventListener('afterprint',function(){shut.forEach(function(x){x.open=false})});
@@ -928,7 +937,17 @@ pub fn render(report: &Value, meta: &Meta) -> String {
         out.push_str(&plan);
     }
     out.push_str(&footer(version, meta, &contacted(&rows, scope)));
-    out.push_str("</div>\n</body>\n</html>\n");
+    out.push_str("</div>\n");
+    // The report itself, for the JSON and CSV exports. Not executed
+    // (application/json), and `<` is escaped so no value can close the tag.
+    let data = serde_json::to_string(report)
+        .unwrap_or_else(|_| "null".into())
+        .replace('<', "\\u003c");
+    let _ = writeln!(
+        out,
+        "<script type=\"application/json\" id=\"pq-data\">{data}</script>"
+    );
+    out.push_str("</body>\n</html>\n");
     out
 }
 
@@ -1121,7 +1140,13 @@ fn toolbar(c: &[usize; 5], total: usize) -> String {
 <input id=\"q\" type=\"search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Search layers, details, hosts…\" class=\"w-full rounded-lg bg-white py-2 pr-3 pl-9 text-sm text-zinc-900 ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:ring-2 focus:ring-violet-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10\"></label>\
 <div class=\"flex flex-wrap items-center gap-2\" role=\"group\" aria-label=\"Filter by status\">{chips}</div>\
 <div class=\"flex items-center gap-3 lg:ml-auto\"><span id=\"count\" class=\"text-sm text-zinc-500 tabular-nums dark:text-zinc-400\" aria-live=\"polite\"></span>\
-<button id=\"expand\" type=\"button\" aria-pressed=\"false\" class=\"cursor-pointer rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 dark:text-zinc-300 dark:hover:bg-white/10\">Expand all</button></div>\
+<button id=\"expand\" type=\"button\" aria-pressed=\"false\" class=\"cursor-pointer rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 dark:text-zinc-300 dark:hover:bg-white/10\">Expand all</button>\
+<div class=\"flex items-center rounded-lg bg-white ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-white/10\" role=\"group\" aria-label=\"Export\">\
+<button type=\"button\" data-export=\"pdf\" title=\"Open the print dialog: choose Save as PDF\" class=\"inline-flex cursor-pointer items-center gap-1.5 rounded-l-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-zinc-800\"><svg class=\"size-4 text-brand-purple\" viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z\"/><path d=\"M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z\"/></svg>PDF</button>\
+<button type=\"button\" data-export=\"json\" title=\"Download the report as JSON\" class=\"cursor-pointer border-l border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800\">JSON</button>\
+<button type=\"button\" data-export=\"md\" title=\"Download the rows as a Markdown table (tickets, wikis, PRs)\" class=\"cursor-pointer border-l border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800\">Markdown</button>\
+<button type=\"button\" data-export=\"csv\" title=\"Download the rows as CSV (spreadsheets)\" class=\"cursor-pointer rounded-r-lg border-l border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800\">CSV</button>\
+</div></div>\
 </div></div>\n"
     )
 }
@@ -1388,9 +1413,31 @@ mod tests {
         };
         let html = render(&v, &m);
         // The only <script> is ours, in the head.
-        assert_eq!(html.matches("<script").count(), 1, "{html}");
+        // One executable script (ours, in the head) plus the inert data block.
+        assert_eq!(html.matches("<script>").count(), 1, "{html}");
+        assert_eq!(
+            html.matches("<script type=\"application/json\" id=\"pq-data\">")
+                .count(),
+            1
+        );
+        let data = html
+            .split("id=\"pq-data\">")
+            .nth(1)
+            .unwrap()
+            .split("</script>")
+            .next()
+            .unwrap();
+        assert!(
+            !data.contains('<'),
+            "data block must not contain '<': {data}"
+        );
+        assert!(serde_json::from_str::<serde_json::Value>(data).is_ok());
         assert!(!html.contains("<script>alert"));
-        assert!(!html.contains("\" onmouseover"));
+        let page = html
+            .split("<script type=\"application/json\"")
+            .next()
+            .unwrap();
+        assert!(!page.contains("\" onmouseover"));
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;&quot; onmouseover"));
     }
 

@@ -76,7 +76,10 @@
   }
 }
 
+@page { margin: 14mm; }
 @media print {
+  [data-row], [data-group] > header { break-inside: avoid; }
+  details > summary { list-style: none; }
   /* Every row expanded, controls gone, no sticky toolbar. */
   details::details-content {
     content-visibility: visible;

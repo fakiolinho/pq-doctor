@@ -74,7 +74,12 @@ fn output_writes_an_html_file() {
     assert!(html.contains("tls db.internal:443"));
     assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert!(!html.contains("<script>alert"));
-    assert!(!html.contains("\" onmouseover"));
+    // The inert JSON data block holds the raw value (JSON-escaped); check the page.
+    let page = html
+        .split("<script type=\"application/json\"")
+        .next()
+        .unwrap();
+    assert!(!page.contains("\" onmouseover"));
 }
 
 #[test]
