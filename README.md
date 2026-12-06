@@ -157,6 +157,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
 | `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
+| `pq-doctor push <URL>` | Sends this host's scan (or a saved report with `--file`) to a fleet server that accepts pq-doctor JSON (for example Jackline Control). Contacts only the URL you give; `--online` additionally enables the scan's outbound checks. HTTPS with X25519MLKEM768 first and the certificate checked; the token comes from `PQ_DOCTOR_TOKEN` only and is never printed. |
 | `pq-doctor pcap <files>` | Reads a packet capture (tcpdump, Wireshark) and gives a verdict per TLS and SSH connection: for phones, TVs, IoT devices and payment terminals that can't run pq-doctor. Says whether the client or the server wasn't ready. |
 
 | Flag | Effect |
@@ -226,7 +227,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 ## Safety
 
-- **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `docker` and `--domain` contact only what you name or what the cluster or daemon lists. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. No telemetry, no update checks.
+- **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `docker` and `--domain` contact only what you name or what the cluster or daemon lists; `push` sends a report only to the URL you give. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. No telemetry, no update checks.
 - **Air-gapped, enforced.** `network = "off"` in `/etc/pq-doctor/config.toml` (or `PQ_DOCTOR_NETWORK=off`, or `--airgapped`): every connection goes through one gate in the code, which then refuses anything but this machine, whatever the flags, and looks up no names. Every run ends with what it contacted (`Contacted: nothing outside this machine`), also as `contacted` in `--json`. `pq-doctor trace-server` and `--trace-url` keep the outbound checks working inside a closed network. See [Air-gapped and regulated networks](https://fakiolinho.github.io/pq-doctor/guides/air-gapped/).
 - **No root needed.** Run it as an ordinary user. If something was unreadable, the scan ends with one line saying what root (or which Linux capability) would add; run it as root (or with the capabilities) to include that. There's no flag to set.
 - **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data or changes configuration, and writes no file unless you give `-o`. `heal` only prints a plan.
@@ -246,6 +247,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 - [CBOM and certificate inventory](https://fakiolinho.github.io/pq-doctor/reference/cbom/)
 - [Docker](https://fakiolinho.github.io/pq-doctor/guides/docker/): audit running containers, probe Docker networks, CI gates in images
 - [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/): in-cluster audits, RBAC, CronJob
+- [Push reports to a fleet server](https://fakiolinho.github.io/pq-doctor/guides/push/): `pq-doctor push` from cron, a systemd timer or CI
 - [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/): cosign, attestations, checksums, SBOM
 - [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): languages, protocols, databases, observability, telephony, messaging, containers
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/): the exact test behind every row

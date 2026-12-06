@@ -80,6 +80,9 @@ pub enum Why {
     Gh,
     /// `docker pull`: needs `--online`.
     Pull,
+    /// `pq-doctor push`: the report to the fleet server the user named.
+    /// A named target, like `probe`'s: no `--online` needed.
+    Push,
 }
 
 impl Why {
@@ -90,6 +93,7 @@ impl Why {
             Why::Outbound => "outbound checks",
             Why::Gh => "gh API handshake",
             Why::Pull => "docker pull",
+            Why::Push => "push",
         }
     }
 }
@@ -345,7 +349,7 @@ impl Gate {
             Why::Local => Some(format!(
                 "refusing {what}: this step connects only to this machine"
             )),
-            Why::Target(_) => None,
+            Why::Target(_) | Why::Push => None,
             Why::Outbound | Why::Gh | Why::Pull if self.online => None,
             Why::Outbound | Why::Gh | Why::Pull => Some(format!(
                 "refusing {what}: it needs --online (nothing leaves this machine without it)"
@@ -681,7 +685,13 @@ mod tests {
         assert!(g.allow("api.github.com", 443, Why::Gh).is_err());
         assert!(g.allow("ghcr.io", 443, Why::Pull).is_err());
         assert!(!g.outbound_allowed());
-        assert_eq!(g.contact_line(), "Contacted: example.com:443 (probe)");
+        // The push server is a named target: no --online, recorded.
+        assert!(g.allow("control.example", 443, Why::Push).is_ok());
+        assert!(g.allow("127.0.0.1", 8443, Why::Push).is_ok());
+        assert_eq!(
+            g.contact_line(),
+            "Contacted: example.com:443 (probe), control.example:443 (push)"
+        );
 
         let g = gate(None, true, DEFAULT_TRACE_URL);
         assert!(g.outbound_allowed());
@@ -721,6 +731,7 @@ mod tests {
             Why::Outbound,
             Why::Gh,
             Why::Pull,
+            Why::Push,
         ] {
             let e = g.allow("example.com", 443, why).unwrap_err();
             assert!(format!("{e}").contains("air-gapped by --airgapped"), "{e}");

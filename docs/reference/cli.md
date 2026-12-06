@@ -21,6 +21,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
+| `push <URL>` | Send this host's scan (or a saved `--json` report) to a fleet server that accepts pq-doctor JSON. Contacts only the URL you give; `--online` additionally enables the scan's outbound checks | [Push reports to a fleet server](../guides/push.md) |
 | `completions <SHELL>` | Print a shell completion script: `bash`, `zsh`, `fish`, `powershell` or `elvish` | [Shell completions](../getting-started/installation.md#shell-completions-and-man-page) |
 | `man` | Print the man page (roff) | [Man page](../getting-started/installation.md#shell-completions-and-man-page) |
 | `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
@@ -144,6 +145,38 @@ Reads the manifest or `Info.plist`, native libraries, dex files and framework bi
 
 Checks, in order, and reports every problem: the format is known; the Ed25519 signature over the manifest's exact bytes verifies (and the ML-DSA-65 co-signature, when the pack has one); the signer matches `--key`; every listed file is present with its size and SHA-256; no file is unlisted. Exits 0 when the pack verifies, 2 when it doesn't, 1 when the file isn't a readable zip or on a usage error. Table or `--json` (`--format html` is a usage error); `-v` lists every file. Reads the zip in memory only (at most 512 MiB per file, 1 GiB in all, 100,000 entries), extracts nothing, never opens an entry name as a path, and contacts nothing. See [Verify an evidence pack offline](../guides/verify.md).
 
+## `push`
+
+```
+PQ_DOCTOR_TOKEN=... pq-doctor push <URL> [--file <FILE>] [--ca <FILE>]
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `<URL>` | | The server's ingest URL, e.g. `https://control.example/api/v1/reports`. HTTPS only; `http://` is accepted only for a server on this machine (`127.0.0.1`, `localhost`, its own address), for testing |
+| `--file <FILE>` | scan | Send this saved `--json` report as it is, byte for byte, instead of scanning. `-` reads stdin. It must be a pq-doctor report (`"tool": "pq-doctor"` and a `findings` list) |
+| `--ca <FILE>` | | Also trust the CA certificates in this PEM file, for a server with a private CA. The Mozilla roots are always trusted. There is no option to skip certificate checks |
+| `--ssh-port`, `--https-port`, `--config-root`, `--domain`, `--timeout` | as `scan` | The scan's options, without `--file`. `--timeout` is also the connect timeout to the server |
+
+Without `--file`, `push` runs the same audit as `scan` and sends its JSON report; the global `--asset` and `--asset-label` name it. With `--file` the report already names its asset, so `--asset` and `--asset-label` are an error. `push` contacts only the URL you give, like `probe`'s targets: no `--online` needed. The scan inside it stays offline unless you add `--online`, which additionally turns on the scan's outbound checks, as it would for `scan --online`.
+
+The token comes from the `PQ_DOCTOR_TOKEN` environment variable only. There is no flag for it, so it never shows in a process list or shell history, and pq-doctor never prints it, not in errors and not in `--plan`. It is sent as `Authorization: Bearer`. A missing token exits 1 before anything is read or sent.
+
+The connection goes through the [network gate](security.md#the-network-gate-and-air-gapped-mode) as `push`, a target you name: allowed by default, refused air-gapped for anything but this machine, and listed in the contact line. TLS 1.3 or 1.2 with X25519MLKEM768 offered first. One `POST` with `Content-Type: application/json`, gzip-compressed (`Content-Encoding: gzip`) when the report is over 64 KiB. Redirects are not followed, so the token goes only to the URL you give.
+
+| Server answers | pq-doctor |
+|---|---|
+| 201 | `Pushed <asset> to <host> (created)`, exit 0 |
+| 200 with `{"status":"duplicate"}` | `Pushed <asset> to <host> (duplicate: already stored)`, exit 0 |
+| 401 | `token rejected (bad or revoked)`, exit 1 |
+| 403 | `outside this token's label scope`, exit 1 |
+| 413 | `report too large (server limit)`, exit 1 |
+| 422 | The server's `{"error": "..."}` message, exit 1 |
+| 429 | Waits as `Retry-After` says (seconds or an HTTP date, at most 60 s; 5 s without one) and tries once more; a second 429 exits 1 |
+| Anything else | The status and the start of the body, exit 1 |
+
+With `--json` it prints what was delivered: `{"status": "created", "http_status": 201, "asset": "web-01", "url_host": "control.example"}`. `push` reports delivery only: its exit status is 0 or 1, never a PQ verdict, and it takes no `--strict` or `--min-coverage`. Run `pq-doctor scan --strict` separately for that.
+
 ## `completions` and `man`
 
 | Command | Prints |
@@ -173,7 +206,7 @@ Answers `GET /cdn-cgi/trace` over HTTPS with Cloudflare-style `key=value` lines,
 | Status | Meaning |
 |---|---|
 | 0 | Success (and, with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
-| 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, or a contact air-gapped mode refuses (`--online`, a target elsewhere) |
+| 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, a contact air-gapped mode refuses (`--online`, a target elsewhere), or a `push` the server didn't accept |
 | 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 

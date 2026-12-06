@@ -32,7 +32,7 @@ All outside contact goes through one gate in the code (`src/net.rs`): every TCP 
 
 | Policy | Allows |
 |---|---|
-| **Default** | This machine; the targets you name (`probe`, `--domain`, `k8s`, `pcap --probe`); third parties (the trace endpoint, gh's API hosts, `docker pull`) only with `--online`. `scan`'s local checks can reach nothing but this machine |
+| **Default** | This machine; the targets you name (`probe`, `--domain`, `k8s`, `pcap --probe`, the `push` URL); third parties (the trace endpoint, gh's API hosts, `docker pull`) only with `--online`. `scan`'s local checks can reach nothing but this machine |
 | **Air-gapped** | Only loopback and this host's own addresses, as literal IPs or `localhost`, whatever the flags. No name is looked up. `--online` is an error, and a command whose targets are elsewhere stops (exit 1) before any connection |
 
 Air-gapped mode is on when `/etc/pq-doctor/config.toml` (`%ProgramData%\pq-doctor\config.toml` on Windows) says `network = "off"`, when `PQ_DOCTOR_NETWORK=off`, or with `--airgapped`. The config file wins over everything: an administrator sets it, and no flag or variable on the command line turns it off. See [Air-gapped and regulated networks](../guides/air-gapped.md).
@@ -94,6 +94,7 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `verify <pack>` | The zip, in memory only: nothing is extracted or written | None | None |
 | `pcap --probe --online` | The capture | Each server the capture names for a connection that started before it, TCP on the port the capture saw (usually 443): TLS handshakes, no data; DNS for those names. `--probe` without `--online` stops with an error | None |
 | `-o/--output <file>` (any command, any `--format`) | As the command | As the command | Writes only that file, mode 0600 on unix (an existing file is truncated and tightened) |
+| `push <url>` | As `scan` (it runs the same audit), or the `--file` report; `--ca` if given; the token from `PQ_DOCTOR_TOKEN` | The URL's host, TCP on its port (443 by default): one HTTPS POST of the JSON report with the bearer token (TLS 1.3/1.2, X25519MLKEM768 first, certificate checked against the Mozilla roots and `--ca`), once more after a 429; DNS for a name. Contacts only that URL: the scan inside stays offline unless `--online`, which adds what `scan --online` contacts. Air-gapped, only a server on this machine is allowed | As `scan`; none with `--file` |
 | `completions`, `man` | Nothing | None | None |
 | `trace-server` | `--cert` and `--key`, if given | None. **Ingress:** HTTPS on its `--listen` address and port only (default `127.0.0.1:8443`), `GET /cdn-cgi/trace`, at most 64 connections at once, until stopped | None (a port above 1023 needs no root) |
 
@@ -123,6 +124,7 @@ This is every place in the source that makes network contact or benefits from pr
 | `docker.rs` | `docker pull`, through the daemon, after the gate | The image's registry | Only with `docker --online` (otherwise `docker create --pull never`) |
 | `docker.rs` | `docker exec` of pq-doctor inside the container, with `--offline` or `--online` | What `scan` contacts, from inside the container | `docker` |
 | `tls.rs` `connect` | The gate, then `to_socket_addrs` | The system resolver, for names only: IP literals and `localhost` are never sent to it (the local checks use the literal `127.0.0.1`) | Every command that contacts a named host; never air-gapped |
+| `push.rs` `send` | HTTPS POST of the JSON report with the bearer token, certificate verified, after the gate (`push`) | The `push` URL's host and port | Only `push` (a named target; air-gapped, only on this machine) |
 | `traceserver.rs` | Listens and answers (the only listening code) | Clients that connect to its `--listen` address | Only `trace-server` |
 | `logs.rs`, `app.rs`, `pcap.rs` (reading) | None | | |
 
