@@ -8,7 +8,7 @@
 
 use std::io::IsTerminal;
 
-use crate::report::{Finding, Status};
+use crate::report::{self, Finding, Status};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ColorChoice {
@@ -109,13 +109,6 @@ impl Style {
         } else {
             self.paint(s.word(), status_color(s))
         }
-    }
-
-    /// The status word padded to the widest word, so columns line up even
-    /// with color codes around it.
-    fn status_padded(&self, s: Status) -> String {
-        let pad = " ".repeat(STATUS_WIDTH - s.word().chars().count());
-        format!("{}{pad}", self.status(s))
     }
 
     /// Text in the purple-to-teal brand gradient at `t` (0 to 1).
@@ -231,7 +224,20 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
-/// The findings as aligned rows with a header and a summary line.
+/// Scopes whose table opens with a verdict block: the ones where every row
+/// is a thing to fix (not `logs`, `pcap` or `app`, which describe traffic or
+/// a package).
+fn has_verdict(scope: &str) -> bool {
+    matches!(scope, "host" | "probe" | "k8s" | "docker")
+}
+
+/// The mark after an inferred verdict, explained under the table.
+const INFERRED_MARK: &str = "*";
+
+/// The findings as aligned rows with a header, a verdict block and a
+/// summary line. The host audit (`scope == "host"`) is grouped into
+/// sections, classical rows first in each; `--brief` (`!with_detail`) keeps
+/// the plain list in scan order.
 pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) -> String {
     let mut out = String::new();
     let n = findings.len();
@@ -249,22 +255,194 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
             st.dim(&format!("· {sub}"))
         ));
     }
-    if st.layout == Layout::Boxed {
-        out.push_str(&boxed(findings, with_detail, st));
+    let grouping = with_detail && scope == "host";
+    if with_detail && has_verdict(scope) {
+        out.push_str(&verdict(findings, grouping, st));
         out.push('\n');
-        out.push_str(&format!("  {}\n", summary(findings, st)));
-        return out;
     }
-    let rows = expand(findings, st.verbose);
-    let lw = rows
+    let lines = layout(findings, grouping, st.verbose);
+    let marks = with_detail
+        && lines
+            .iter()
+            .any(|l| matches!(l, Line::Row(r) if r.inferred));
+    if st.layout == Layout::Boxed {
+        out.push_str(&boxed(&lines, with_detail, marks, st));
+    } else {
+        out.push_str(&plain(&lines, with_detail, marks, st));
+    }
+    out.push('\n');
+    out.push_str(&format!("  {}\n", summary(findings, st)));
+    if marks {
+        out.push_str(&format!(
+            "  {}\n",
+            st.dim(&format!(
+                "{INFERRED_MARK} inferred from a version number, not seen in a handshake"
+            ))
+        ));
+    }
+    out
+}
+
+/// The overall picture in a line or two, above the table.
+pub fn verdict(findings: &[Finding], by_section: bool, st: &Style) -> String {
+    let count = |s: Status| findings.iter().filter(|f| f.status == s).count();
+    let (not, partial, unknown, pq) = (
+        count(Status::NotPq),
+        count(Status::Partial),
+        count(Status::Unknown),
+        count(Status::Pq),
+    );
+    let todo = report::needs_action(findings, by_section);
+    let unknown_text = |lead: &str| {
+        format!(
+            "{lead}{unknown} {} (pq-doctor couldn't tell)",
+            st.status(Status::Unknown)
+        )
+    };
+    let mut first = if todo.is_empty() {
+        let mut t = format!("{} nothing classical found", st.bold("Verdict:"),);
+        if pq > 0 {
+            t.push_str(&format!(": {pq} {}", st.status(Status::Pq)));
+        }
+        if unknown > 0 {
+            t.push_str(&unknown_text(if pq > 0 { ", " } else { ", but " }));
+        }
+        t.push('.');
+        t
+    } else {
+        let mut parts = Vec::new();
+        if not > 0 {
+            parts.push(format!("{not} {}", st.status(Status::NotPq)));
+        }
+        if partial > 0 {
+            parts.push(format!("{partial} {}", st.status(Status::Partial)));
+        }
+        let mut t = format!(
+            "{} {} of {} row{} need{} action ({})",
+            st.bold("Verdict:"),
+            todo.len(),
+            findings.len(),
+            if findings.len() == 1 { "" } else { "s" },
+            if todo.len() == 1 { "s" } else { "" },
+            parts.join(", ")
+        );
+        if unknown > 0 {
+            t.push_str(&unknown_text("; "));
+        }
+        t.push('.');
+        t
+    };
+    first.push('\n');
+    let mut out = format!("  {first}");
+    if !todo.is_empty() {
+        const SHOWN: usize = 4;
+        let names: Vec<&str> = todo.iter().take(SHOWN).map(|f| f.layer.as_str()).collect();
+        let more = todo.len().saturating_sub(SHOWN);
+        let text = format!(
+            "Fix first: {}{}",
+            names.join(", "),
+            if more > 0 {
+                format!(" (+{more} more)")
+            } else {
+                String::new()
+            }
+        );
+        for line in wrap(&text, st.width.saturating_sub(4)) {
+            out.push_str(&format!("  {line}\n"));
+        }
+    }
+    out
+}
+
+/// A line of the table: a section heading, a finding, or (with
+/// `--verbose`) one of its items.
+enum Line {
+    Heading(&'static str),
+    Row(Row),
+}
+
+struct Row {
+    layer: String,
+    status: Option<Status>,
+    detail: String,
+    sub: bool,
+    inferred: bool,
+}
+
+/// The table's lines: grouped by section (headings, classical rows first),
+/// or in scan order.
+fn layout(findings: &[Finding], grouping: bool, verbose: bool) -> Vec<Line> {
+    if !grouping {
+        let all: Vec<&Finding> = findings.iter().collect();
+        return expand(&all, verbose).into_iter().map(Line::Row).collect();
+    }
+    let mut lines = Vec::new();
+    for (section, rows) in report::grouped(findings) {
+        lines.push(Line::Heading(section.title()));
+        lines.extend(expand(&rows, verbose).into_iter().map(Line::Row));
+    }
+    lines
+}
+
+fn expand(findings: &[&Finding], verbose: bool) -> Vec<Row> {
+    let mut rows = Vec::new();
+    for f in findings {
+        // Expanded, the summary keeps only its headline ("3 of 12 installed
+        // versions PQ"): the item rows below carry the rest.
+        let detail = if verbose && !f.items.is_empty() {
+            f.detail.split("; ").next().unwrap_or(&f.detail).to_string()
+        } else {
+            f.detail.clone()
+        };
+        rows.push(Row {
+            layer: f.layer.clone(),
+            status: Some(f.status),
+            inferred: f.status != Status::Info && f.inferred(),
+            detail,
+            sub: false,
+        });
+        if verbose {
+            for i in &f.items {
+                rows.push(Row {
+                    layer: format!("  └ {}", i.name),
+                    status: i.status,
+                    inferred: i.status.is_some_and(|s| s != Status::Info)
+                        && report::is_inferred(&i.detail),
+                    detail: i.detail.clone(),
+                    sub: true,
+                });
+            }
+        }
+    }
+    rows
+}
+
+/// Aligned rows without borders (`--style plain`).
+fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
+    let mut out = String::new();
+    let lw = lines
         .iter()
-        .map(|r| r.layer.chars().count())
+        .filter_map(|l| match l {
+            Line::Row(r) => Some(r.layer.chars().count()),
+            Line::Heading(_) => None,
+        })
         .max()
         .unwrap_or(0);
+    let sw = STATUS_WIDTH + usize::from(marks);
     // "  ● " + layer + "  " + status + "  "
-    let detail_col = 4 + lw + 2 + STATUS_WIDTH + 2;
+    let detail_col = 4 + lw + 2 + sw + 2;
     let room = st.width.saturating_sub(detail_col);
-    for f in &rows {
+    for (k, line) in lines.iter().enumerate() {
+        let f = match line {
+            Line::Heading(t) => {
+                if k > 0 {
+                    out.push('\n');
+                }
+                out.push_str(&format!("  {}\n", st.bold(t)));
+                continue;
+            }
+            Line::Row(r) => r,
+        };
         let layer_pad = " ".repeat(lw - f.layer.chars().count());
         let beside = with_detail && !f.detail.is_empty() && room >= 30;
         let mark = match (f.sub, f.status) {
@@ -272,9 +450,21 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
             _ => " ".into(),
         };
         let status = match f.status {
-            Some(s) if beside => st.status_padded(s),
-            Some(s) => st.status(s),
-            None if beside => " ".repeat(STATUS_WIDTH),
+            Some(s) => {
+                let flag = if marks && f.inferred {
+                    st.dim(INFERRED_MARK)
+                } else {
+                    String::new()
+                };
+                let used = s.word().chars().count() + usize::from(marks && f.inferred);
+                let pad = if beside {
+                    " ".repeat(sw - used)
+                } else {
+                    String::new()
+                };
+                format!("{}{flag}{pad}", st.status(s))
+            }
+            None if beside => " ".repeat(sw),
             None => String::new(),
         };
         let layer = if f.sub {
@@ -304,47 +494,7 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
             }
         }
     }
-    out.push('\n');
-    out.push_str(&format!("  {}\n", summary(findings, st)));
     out
-}
-
-/// A line of the table: a finding, or (with `--verbose`) one of its items.
-struct Row {
-    layer: String,
-    status: Option<Status>,
-    detail: String,
-    sub: bool,
-}
-
-fn expand(findings: &[Finding], verbose: bool) -> Vec<Row> {
-    let mut rows = Vec::new();
-    for f in findings {
-        // Expanded, the summary keeps only its headline ("3 of 12 installed
-        // versions PQ"): the item rows below carry the rest.
-        let detail = if verbose && !f.items.is_empty() {
-            f.detail.split("; ").next().unwrap_or(&f.detail).to_string()
-        } else {
-            f.detail.clone()
-        };
-        rows.push(Row {
-            layer: f.layer.clone(),
-            status: Some(f.status),
-            detail,
-            sub: false,
-        });
-        if verbose {
-            for i in &f.items {
-                rows.push(Row {
-                    layer: format!("  └ {}", i.name),
-                    status: i.status,
-                    detail: i.detail.clone(),
-                    sub: true,
-                });
-            }
-        }
-    }
-    rows
 }
 
 /// The hint under the table when some rows can be expanded.
@@ -391,8 +541,9 @@ pub fn note(text: &str, st: &Style) -> String {
         .collect()
 }
 
-/// The findings as a table with rounded borders (`--style boxed`).
-fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
+/// The findings as a table with rounded borders (`--style boxed`). A
+/// section is a row of its own with its title in bold.
+fn boxed(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
     use comfy_table::presets::UTF8_FULL_CONDENSED;
     use comfy_table::{Attribute, Cell, Color, ContentArrangement, Table};
     let mut t = Table::new();
@@ -412,7 +563,24 @@ fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
         header.push(Cell::new("Detail").add_attribute(Attribute::Bold));
     }
     t.set_header(header);
-    for f in expand(findings, st.verbose) {
+    for line in lines {
+        let f = match line {
+            Line::Heading(title) => {
+                let mut row = vec![
+                    // The rule marks it as a heading without color too.
+                    Cell::new(format!("── {title}"))
+                        .add_attribute(Attribute::Bold)
+                        .add_attribute(Attribute::Underlined),
+                    Cell::new(""),
+                ];
+                if with_detail {
+                    row.push(Cell::new(""));
+                }
+                t.add_row(row);
+                continue;
+            }
+            Line::Row(r) => r,
+        };
         let status = match f.status {
             Some(s) => {
                 let color = match s {
@@ -422,7 +590,12 @@ fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
                     Status::Unknown => Color::Magenta,
                     Status::Info => Color::Cyan,
                 };
-                let c = Cell::new(s.word()).fg(color);
+                let word = if marks && f.inferred {
+                    format!("{}{INFERRED_MARK}", s.word())
+                } else {
+                    s.word().to_string()
+                };
+                let c = Cell::new(word).fg(color);
                 if f.sub {
                     c
                 } else {
@@ -497,7 +670,7 @@ mod tests {
         // Every status word starts in the same column.
         let starts: Vec<usize> = out
             .lines()
-            .filter(|l| !l.contains('·'))
+            .filter(|l| ["  + ", "  x ", "  ~ "].iter().any(|m| l.starts_with(m)))
             .filter_map(|l| {
                 ["post-quantum", "not PQ", "partial"]
                     .iter()
@@ -575,6 +748,88 @@ mod tests {
         };
         assert!(heal_header(&rows(), &st)
             .contains(MARK[0].split(' ').next().unwrap().chars().next().unwrap()));
+    }
+
+    #[test]
+    fn host_table_opens_with_a_verdict_and_groups_rows() {
+        let mut fs = rows();
+        fs.push(Finding::new(
+            "curl outbound",
+            Status::NotPq,
+            "LibreSSL 3.3.6 has no ML-KEM",
+        ));
+        fs.push(
+            Finding::new("gh (Go CLI)", Status::Pq, "built with go1.27 (inferred)")
+                .with_check("go-cli"),
+        );
+        let out = render(&fs, "host", true, &Style::plain(120));
+        assert!(
+            out.contains("Verdict: 3 of 5 rows need action (2 not PQ, 1 partial)."),
+            "{out}"
+        );
+        // Servers before clients in the "fix first" list.
+        assert!(
+            out.contains("Fix first: nginx config, curl outbound, Tailscale"),
+            "{out}"
+        );
+        // Sections in order, red first inside each.
+        let pos = |s: &str| out.find(s).unwrap_or_else(|| panic!("no {s} in {out}"));
+        assert!(pos("This machine") < pos("x nginx config"));
+        assert!(pos("x nginx config") < pos("+ System OpenSSL"));
+        assert!(pos("+ System OpenSSL") < pos("Outbound"));
+        assert!(pos("Outbound") < pos("Developer tools"));
+        assert!(pos("Developer tools") < pos("~ Tailscale"));
+        assert!(pos("~ Tailscale") < pos("+ gh (Go CLI)"));
+        // The inferred row is marked, and the mark explained once.
+        assert!(out.contains("post-quantum*"), "{out}");
+        assert_eq!(out.matches("* inferred from a version number").count(), 1);
+    }
+
+    #[test]
+    fn brief_and_other_scopes_stay_flat() {
+        let brief = render(&rows(), "host", false, &Style::plain(100));
+        assert!(
+            !brief.contains("Verdict") && !brief.contains("This machine"),
+            "{brief}"
+        );
+        let probe = render(&rows(), "probe", true, &Style::plain(100));
+        assert!(
+            probe.contains("Verdict:") && !probe.contains("This machine"),
+            "{probe}"
+        );
+        let logs = render(&rows(), "logs", true, &Style::plain(100));
+        assert!(!logs.contains("Verdict"), "{logs}");
+    }
+
+    #[test]
+    fn verdict_when_nothing_needs_action() {
+        let fs = vec![
+            Finding::new("System OpenSSL", Status::Pq, "OpenSSL 3.5"),
+            Finding::new("Redis (:6379)", Status::Unknown, "timed out"),
+        ];
+        let v = verdict(&fs, true, &Style::plain(100));
+        assert_eq!(
+            v,
+            "  Verdict: nothing classical found: 1 post-quantum, 1 unknown (pq-doctor couldn't tell).\n"
+        );
+    }
+
+    #[test]
+    fn boxed_layout_shows_sections_and_marks() {
+        let mut fs = rows();
+        fs.push(
+            Finding::new("gh (Go CLI)", Status::Pq, "built with go1.27 (inferred)")
+                .with_check("go-cli"),
+        );
+        let st = Style {
+            layout: Layout::Boxed,
+            ..Style::plain(100)
+        };
+        let out = render(&fs, "host", true, &st);
+        assert!(out.contains("│ ── This machine"), "{out}");
+        assert!(out.contains("│ ── Developer tools"), "{out}");
+        assert!(out.contains("post-quantum*"), "{out}");
+        assert!(out.contains("* inferred from a version number"), "{out}");
     }
 
     #[test]

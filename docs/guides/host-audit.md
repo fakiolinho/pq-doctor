@@ -72,6 +72,34 @@ $ pq-doctor scan -v
 
 The same items are always in `--json`, under `items`.
 
+## Reading the table
+
+The table opens with a **verdict**: how many rows need action (not PQ or partial), how many pq-doctor couldn't tell, and the rows to fix first. Servers come before clients in that list: the box's own TLS and servers, then databases and services, then `--domain` rows, then outbound clients and developer tools.
+
+The rows are grouped into sections, and inside each one the red rows come first, then partial and unknown, then post-quantum, then info:
+
+| Section | Rows |
+|---|---|
+| **This machine** | System crypto policy, System and Homebrew OpenSSL, HTTPS on this box, nginx and Apache config, SSH server, RDP, Windows Schannel and IIS, Asterisk / FreeSWITCH / Kamailio |
+| **Outbound** | curl, HTTPie, wget, PHP, Node.js, Python, Ruby, Java, PowerShell outbound, Homebrew, git over HTTPS, nvm downloads, SSH client |
+| **Databases and services** | PostgreSQL, MySQL/MariaDB, SQL Server, Oracle TCPS, CockroachDB, Kafka, RabbitMQ, NATS, etcd, Vault, Redis, SMTP, Listening services and the service rows it adds |
+| **Developer tools** | Versions installed, Go CLIs, browsers, macOS system TLS, VPN apps, cloudflared, Tailscale, SSH keys, Docker containers |
+| **Outside** | `--domain` rows and their inside-vs-outside comparison |
+
+`--json` has the same grouping in each finding's `section` field. `--brief` keeps the plain list in scan order, without the verdict.
+
+A `*` after the status (`post-quantum*`) means the verdict is **inferred** from a version number (a Go release, a library version) rather than seen in a handshake or tested; the detail says "(inferred)" too. Rows without it were tested or negotiated.
+
+### Local only
+
+A service that listens **only on loopback** (`127.0.0.1`, `::1`) can't carry traffic off the machine, so it isn't counted as post-quantum or not:
+
+- In **Listening services**, a process bound only to loopback is `info`, and its line starts with "local only (loopback), not a verdict:", followed by what pq-doctor found in its binary. The summary counts them as "local only". It doesn't get a row of its own, and it doesn't fail `--strict`.
+- The probed rows for **Kafka, RabbitMQ, NATS, etcd and Vault** become `info` the same way when nothing listens on their port beyond loopback. The detail keeps what the handshake showed and the verdict it would have had ("seen: not PQ").
+- The box's **main services** keep their verdict even when they listen on loopback only: HTTPS on this box, SSH server, RDP, PostgreSQL, MySQL/MariaDB, SQL Server, Oracle, CockroachDB, Redis and SMTP. They're what the machine is for, and loopback today is one config line from the network tomorrow. Their detail says "listens on loopback only".
+
+Anything that also listens on another address keeps its verdict. When pq-doctor can't see who listens on a port (another user's process on macOS without `sudo`), the row is left as it is.
+
 ## Options
 
 | Flag | Default | Effect |

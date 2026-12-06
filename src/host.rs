@@ -691,10 +691,59 @@ const LOCAL_SERVICES: &[(u16, &str, crate::target::Kind)] = {
     ]
 };
 
+/// The box's main services: their verdict stands even when they listen on
+/// loopback only (a database or web server is what the machine is for, and
+/// loopback today is one config line from the network tomorrow).
+fn main_service(check: &str) -> bool {
+    matches!(
+        check,
+        "https-local"
+            | "ssh-server"
+            | "rdp"
+            | "postgres"
+            | "mysql"
+            | "mssql"
+            | "maybe-tls:oracle"
+            | "cockroachdb"
+            | "redis"
+            | "smtp"
+    )
+}
+
+/// The local-only rule for rows that probed a local port. A port nothing
+/// listens on beyond loopback can't carry traffic off this machine: other
+/// services there become `info` ("local only"), with what was seen kept in
+/// the detail. Main services keep their verdict, with a note. Ports whose
+/// reach is unknown (another user's process, without root) are left alone.
+pub fn apply_reach(f: &mut [Finding], probed: &[(usize, u16)], reach: &crate::services::Reach) {
+    for &(i, port) in probed {
+        let Some(row) = f.get_mut(i) else { continue };
+        if reach.get(&port) != Some(&false) || row.status == Status::Info {
+            continue;
+        }
+        if main_service(&row.check) {
+            row.detail.push_str(
+                "; listens on loopback only, so nothing off this machine reaches it today (verdict kept: a main service)",
+            );
+        } else {
+            row.detail = format!(
+                "{}, not a verdict: {} (seen: {})",
+                crate::services::LOCAL_ONLY,
+                row.detail,
+                row.status.word()
+            );
+            row.status = Status::Info;
+            row.fix = None;
+        }
+    }
+}
+
 pub fn audit(opts: &Options) -> Vec<Finding> {
     let mut f = Vec::new();
     let off = opts.offline;
     let t = opts.timeout;
+    // Rows that probed a local port: (index, port), for the local-only rule.
+    let mut probed: Vec<(usize, u16)> = Vec::new();
 
     // System TLS library, and a Homebrew OpenSSL if there is one (macOS's
     // own `openssl` is LibreSSL; Homebrew tools use their own OpenSSL).
@@ -722,6 +771,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     // Inbound HTTPS on this box.
     crate::progress::step("Checking HTTPS, nginx and Apache");
     if tls::port_open("127.0.0.1", opts.https_port) {
+        probed.push((f.len(), opts.https_port));
         f.push(tls_finding(
             &format!("HTTPS on this box (:{})", opts.https_port),
             tls::probe(
@@ -767,6 +817,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     // SSH.
     crate::progress::step("Checking SSH");
     if tls::port_open("127.0.0.1", opts.ssh_port) {
+        probed.push((f.len(), opts.ssh_port));
         f.push(ssh_finding(
             &format!("SSH server (:{})", opts.ssh_port),
             ssh::probe("127.0.0.1", opts.ssh_port, t),
@@ -858,6 +909,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 
     // Remote Desktop (RDP negotiates, then TLS).
     if tls::port_open("127.0.0.1", 3389) {
+        probed.push((f.len(), 3389));
         f.push(tls_finding(
             "RDP (:3389)",
             tls::probe("127.0.0.1", 3389, Some("localhost"), StartTls::Rdp, t),
@@ -883,12 +935,14 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     // Data stores and mail.
     crate::progress::step("Checking databases, Redis and mail");
     if tls::port_open("127.0.0.1", 5432) {
+        probed.push((f.len(), 5432));
         f.push(tls_finding(
             "PostgreSQL (:5432)",
             tls::probe("127.0.0.1", 5432, Some("localhost"), StartTls::Postgres, t),
         ));
     }
     if tls::port_open("127.0.0.1", 3306) {
+        probed.push((f.len(), 3306));
         f.push(tls_finding(
             "MySQL/MariaDB (:3306)",
             tls::probe("127.0.0.1", 3306, Some("localhost"), StartTls::Mysql, t),
@@ -905,11 +959,13 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
                     "no TLS on this port (plaintext; fine only if it never leaves the box)",
                 ),
             };
+            probed.push((f.len(), port));
             f.push(finding);
         }
     }
     for port in [25u16, 587] {
         if tls::port_open("127.0.0.1", port) {
+            probed.push((f.len(), port));
             f.push(tls_finding(
                 &format!("SMTP STARTTLS (:{port})"),
                 tls::probe("127.0.0.1", port, Some("localhost"), StartTls::Smtp, t),
@@ -925,13 +981,16 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             let mut target = crate::target::Target::new(*kind, "127.0.0.1", *port);
             target.label = Some(format!("{name} (:{port})"));
             target.sni = Some("localhost".into());
+            probed.push((f.len(), *port));
             f.push(crate::target::probe(&target, t));
         }
     }
 
     // Every other process listening on a TCP port: its TLS stack, from its
     // binary (Go, JVM, OpenSSL, rustls, ...).
-    f.extend(crate::services::audit(opts.ssh_port));
+    let (services, reach) = crate::services::audit(opts.ssh_port);
+    f.extend(services);
+    apply_reach(&mut f, &probed, &reach);
 
     f
 }
@@ -969,6 +1028,35 @@ mod tests {
         .unwrap();
         assert_eq!(crypto_policy(&root), Some(("DEFAULT".into(), true)));
         assert!(crypto_policy(std::path::Path::new("/nonexistent-pqd")).is_none());
+    }
+
+    #[test]
+    fn local_only_rule_for_probed_ports() {
+        let mut f = vec![
+            Finding::new("Redis (:6379)", Status::NotPq, "no TLS on this port"),
+            Finding::new("Vault (:8200)", Status::NotPq, "plaintext").with_check("maybe-tls:vault"),
+            Finding::new("etcd (:2379)", Status::NotPq, "plaintext").with_check("maybe-tls:etcd"),
+            Finding::new("NATS (:4222)", Status::Unknown, "timed out"),
+        ];
+        let reach: crate::services::Reach = [(6379, false), (8200, false), (2379, true)].into();
+        apply_reach(
+            &mut f,
+            &[(0, 6379), (1, 8200), (2, 2379), (3, 4222)],
+            &reach,
+        );
+        // A main service keeps its verdict, with a note.
+        assert_eq!(f[0].status, Status::NotPq);
+        assert!(f[0].detail.contains("loopback only"), "{}", f[0].detail);
+        // Another local-only service becomes info, keeping what was seen.
+        assert_eq!(f[1].status, Status::Info);
+        assert_eq!(
+            f[1].detail,
+            "local only (loopback), not a verdict: plaintext (seen: not PQ)"
+        );
+        // Reachable from the network, or reach unknown: unchanged.
+        assert_eq!(f[2].status, Status::NotPq);
+        assert_eq!(f[2].detail, "plaintext");
+        assert_eq!(f[3].status, Status::Unknown);
     }
 
     #[test]

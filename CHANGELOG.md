@@ -8,7 +8,6 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 - **Shell completions and a man page** ([#47](https://github.com/fakiolinho/pq-doctor/issues/47)): `pq-doctor completions <bash|zsh|fish|powershell|elvish>` and `pq-doctor man`, generated from the CLI definition. Every release archive carries `completions/` and `man/pq-doctor.1`; the `.deb` and `.rpm` packages, Homebrew and `install.sh` install them where bash, zsh, fish and `man` look. PowerShell (install.ps1, winget, Scoop): one line in your profile, see [Shell completions and man page](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page).
 - The terminal logo (the half-block "pq" mark and its gradient) as SVG: at the top of the README, as the docs site's logo and favicon, and on the docs home page, in light and dark variants.
-- The terminal logo (the half-block "pq" mark and its gradient) as SVG: at the top of the README, as the docs site's logo and favicon, and on the docs home page, in light and dark variants.
 
 ### Changed
 
@@ -27,6 +26,13 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+
+- **`pq-doctor scan` puts the verdict first**: a line or two above the table says how many rows need action and which to fix first (servers before clients). `probe`, `k8s` and `docker` tables get the same verdict line.
+- **Scan rows are grouped** into This machine, Outbound, Databases and services, Developer tools and Outside, red rows first in each (`--style plain` and `--style boxed`). `--json` has a new `section` field per finding for `scan` reports; findings stay in scan order. `--brief` keeps the flat list.
+- **Local-only services aren't red**: a listening process bound only to loopback is `info` ("local only (loopback), not a verdict: …") in Listening services, with what was found kept in the detail; so are Kafka, RabbitMQ, NATS, etcd and Vault when they listen on loopback only. They no longer fail `--strict`. The box's main services (HTTPS, SSH, RDP, PostgreSQL, MySQL, SQL Server, Oracle, CockroachDB, Redis, SMTP) keep their verdict, with a note that they listen on loopback only.
+- **Inferred verdicts are marked**: a `*` after the status (`post-quantum*`) when the verdict comes from a version number rather than a handshake, explained under the table.
+- The Listening services summary leaves out zero counts and says what the rest are ("2 listening processes: 1 not PQ, 1 covered above").
+- The "Fix plan:" hint says `pq-doctor heal` without `sudo` on macOS, Windows and inside containers; Linux keeps `sudo pq-doctor heal`.
 
 ## 0.9.0 - 2026-12-06
 

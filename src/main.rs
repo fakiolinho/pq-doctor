@@ -236,6 +236,9 @@ fn emit(
     os: &heal::Os,
 ) -> Result<ExitCode> {
     heal::attach(&mut findings, os);
+    if scope == "host" {
+        report::assign_sections(&mut findings);
+    }
     let fail = cli.strict && findings.iter().any(|f| f.status == Status::NotPq);
     if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
@@ -271,11 +274,7 @@ fn emit(
             println!(
                 "\n  {} {}",
                 st.dim("Fix plan:"),
-                st.code(if scope == "host" {
-                    "sudo pq-doctor heal"
-                } else {
-                    "add --fix"
-                })
+                st.code(fix_hint(scope, os))
             );
         }
     }
@@ -284,6 +283,17 @@ fn emit(
     } else {
         ExitCode::SUCCESS
     })
+}
+
+/// The command under the table that leads to the fix plan. Linux needs
+/// root to read server configs; macOS and Windows don't use `sudo` for it.
+fn fix_hint(scope: &str, os: &heal::Os) -> &'static str {
+    match (scope, os) {
+        ("host", heal::Os::Mac | heal::Os::Container(_)) => "pq-doctor heal",
+        ("host", heal::Os::Other(name)) if name == "windows" => "pq-doctor heal",
+        ("host", _) => "sudo pq-doctor heal",
+        _ => "add --fix",
+    }
 }
 
 fn main() -> ExitCode {
@@ -578,5 +588,32 @@ fn real_main() -> Result<ExitCode> {
             let scan = scan?;
             emit(&cli, "app", scan.findings, &scan.footer, &heal::Os::Remote)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fix_hint_uses_sudo_only_on_linux() {
+        assert_eq!(fix_hint("host", &heal::Os::Mac), "pq-doctor heal");
+        assert_eq!(
+            fix_hint("host", &heal::Os::Other("windows".into())),
+            "pq-doctor heal"
+        );
+        assert_eq!(
+            fix_hint("host", &heal::Os::Ubuntu(24, 4)),
+            "sudo pq-doctor heal"
+        );
+        assert_eq!(
+            fix_hint("host", &heal::Os::RhelLike(9)),
+            "sudo pq-doctor heal"
+        );
+        assert_eq!(
+            fix_hint("host", &heal::Os::Other("linux".into())),
+            "sudo pq-doctor heal"
+        );
+        assert_eq!(fix_hint("probe", &heal::Os::Remote), "add --fix");
     }
 }
