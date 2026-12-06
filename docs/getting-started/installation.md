@@ -20,6 +20,14 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
 
     Picks x64 or ARM64, verifies the download against `SHA256SUMS`, installs to `%LOCALAPPDATA%\pq-doctor\bin` and adds it to your user PATH (open a new terminal afterwards). [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.ps1) first if you like.
 
+=== "winget (Windows)"
+
+    ```powershell
+    winget install fakiolinho.pq-doctor
+    ```
+
+    x64 and ARM64. `winget upgrade fakiolinho.pq-doctor` picks up new releases once Microsoft's review publishes them, usually within a day or two.
+
 === "Scoop (Windows)"
 
     ```powershell
