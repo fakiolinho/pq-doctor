@@ -505,3 +505,161 @@ fn verify_exit_status_is_0_verified_2_not_1_unreadable() {
     assert_eq!(o.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&o.stdout).contains("nothing is extracted"));
 }
+
+/// Run with the network turned off by the environment.
+fn airgapped(args: &[&str]) -> (Option<i32>, String, String, std::time::Duration) {
+    let start = std::time::Instant::now();
+    let o = bin()
+        .env("PQ_DOCTOR_NETWORK", "off")
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        o.status.code(),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+        String::from_utf8_lossy(&o.stderr).into_owned(),
+        start.elapsed(),
+    )
+}
+
+#[test]
+fn air_gapped_probe_is_refused_without_dns() {
+    let (code, out, err, took) = airgapped(&["probe", "example.com", "ssh://192.0.2.1"]);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty());
+    assert!(
+        err.contains("air-gapped by PQ_DOCTOR_NETWORK=off: refusing to contact example.com:443, 192.0.2.1:22 (probe)"),
+        "{err}"
+    );
+    assert!(err.contains("look up no names"), "{err}");
+    assert!(
+        err.contains(
+            "Contacted: nothing outside this machine (air-gapped by PQ_DOCTOR_NETWORK=off)"
+        ),
+        "{err}"
+    );
+    // Refused before any lookup or connection: no resolver or connect timeout.
+    assert!(took < std::time::Duration::from_secs(2), "{took:?}");
+    // The flag does the same; a target on this machine is still fine.
+    let o = bin()
+        .args(["--airgapped", "probe", "example.com"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("air-gapped by --airgapped"));
+}
+
+#[test]
+fn air_gapped_refuses_online_and_outside_targets() {
+    let (code, _, err, _) = airgapped(&["scan", "--online"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains("--online is refused: this machine is air-gapped by PQ_DOCTOR_NETWORK=off"),
+        "{err}"
+    );
+    let (code, _, err, _) = airgapped(&["--online", "heal", "--from", "x.json"]);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("--online is refused"), "{err}");
+    let (code, _, err, _) = airgapped(&["scan", "--domain", "shop.example.com"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains("refusing to contact shop.example.com:443, shop.example.com:22 (--domain)"),
+        "{err}"
+    );
+    let (code, _, err, _) = airgapped(&["pcap", "--probe", "capture.pcap"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains("air-gapped by PQ_DOCTOR_NETWORK=off: pcap --probe"),
+        "{err}"
+    );
+    let svc = tmp("svc.json");
+    std::fs::write(
+        &svc,
+        r#"{"items":[{"metadata":{"name":"web","namespace":"shop"},"spec":{"type":"ClusterIP","ports":[{"name":"https","port":443,"protocol":"TCP"}]}}]}"#,
+    )
+    .unwrap();
+    let (code, _, err, _) = airgapped(&["k8s", "--services-json", svc.to_str().unwrap()]);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(
+        err.contains("refusing to contact web.shop.svc:443 (k8s)"),
+        "{err}"
+    );
+    // A bad value is an error, never a silent "on".
+    let o = bin()
+        .env("PQ_DOCTOR_NETWORK", "of")
+        .args(["heal", "--from", "x.json"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("PQ_DOCTOR_NETWORK"));
+}
+
+#[test]
+fn air_gapped_plan_shows_refusals() {
+    let (code, out, _, _) = airgapped(&["probe", "example.com", "127.0.0.1:8443", "--plan"]);
+    assert_eq!(code, Some(0));
+    assert!(
+        out.contains("REFUSED (air-gapped): example.com:443/tcp"),
+        "{out}"
+    );
+    assert!(out.contains("  - 127.0.0.1:8443/tcp"), "{out}");
+    assert!(
+        out.contains("Network policy\n  - air-gapped by PQ_DOCTOR_NETWORK=off"),
+        "{out}"
+    );
+    assert!(!out.contains("DNS lookups"), "{out}");
+}
+
+#[test]
+fn every_run_ends_with_what_it_contacted() {
+    let o = bin()
+        .args(["heal", "--from", saved_report().to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        err.trim_end()
+            .ends_with("Contacted: nothing outside this machine"),
+        "{err}"
+    );
+    // Nothing contacted: no `contacted` field.
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v.get("contacted").is_none());
+    // Generated output (completions, man) has no such line.
+    let o = bin().args(["completions", "bash"]).output().unwrap();
+    assert!(!String::from_utf8_lossy(&o.stderr).contains("Contacted"));
+    // verify reads a file and contacts nothing: no line either.
+    let o = bin()
+        .args(["verify", "/nonexistent/pack.zip"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(!String::from_utf8_lossy(&o.stderr).contains("Contacted"));
+}
+
+#[test]
+fn trace_url_is_validated() {
+    let (code, _, err) = code(&[
+        "--trace-url",
+        "http://127.0.0.1/cdn-cgi/trace",
+        "scan",
+        "--plan",
+    ]);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("must start with https://"), "{err}");
+    let o = bin()
+        .args([
+            "--trace-url",
+            "https://127.0.0.1:8443/cdn-cgi/trace",
+            "scan",
+            "--plan",
+        ])
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        out.contains("127.0.0.1:8443/tcp: one HTTPS GET of https://127.0.0.1:8443/cdn-cgi/trace"),
+        "{out}"
+    );
+}

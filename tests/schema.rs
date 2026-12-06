@@ -95,6 +95,25 @@ fn heal_from_matches_the_schema() {
 }
 
 #[test]
+fn contacted_matches_the_schema() {
+    let schema: Value = serde_json::from_str(SCHEMA).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).expect("the schema compiles");
+    // Nothing contacted: the field is left out.
+    let mut v = validate(&["heal", "--from", saved_report().to_str().unwrap(), "--json"]);
+    assert!(v.get("contacted").is_none());
+    // As the gate records it.
+    v["contacted"] = serde_json::json!([
+        {"host": "pq.cloudflareresearch.com", "port": 443, "why": "outbound checks"},
+        {"host": "2001:db8::1", "port": 22, "why": "probe"}
+    ]);
+    assert!(validator.is_valid(&v));
+    v["contacted"] = serde_json::json!([{"host": "h", "port": 0, "why": "probe"}]);
+    assert!(!validator.is_valid(&v));
+    v["contacted"] = serde_json::json!([{"host": "h", "port": 443}]);
+    assert!(!validator.is_valid(&v));
+}
+
+#[test]
 fn logs_is_in_the_envelope() {
     let log = log_file();
     let v = validate(&["logs", log.to_str().unwrap(), "--json"]);

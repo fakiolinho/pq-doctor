@@ -23,8 +23,11 @@ pub struct Plan {
     pub local_connections: Vec<String>,
     /// Connections to other hosts: `host:port/proto`, and why.
     pub outbound: Vec<String>,
-    /// Ports pq-doctor listens on: always none.
+    /// Ports pq-doctor listens on: none, except `trace-server`'s.
     pub inbound: Vec<String>,
+    /// The network policy in force: default or air-gapped (and by what),
+    /// and the trace URL.
+    pub network: Vec<String>,
     /// What it writes.
     pub writes: Vec<String>,
     /// Privileges needed, and what more privileges would add.
@@ -44,9 +47,42 @@ pub struct Ctx<'a> {
     /// `-o/--output`, and the output format's name (table, json, html, cbom).
     pub output: Option<&'a Path>,
     pub format: &'a str,
+    /// The network policy: air-gap, the trace URL.
+    pub gate: &'a crate::net::Gate,
 }
 
-const NO_INBOUND: &str = "none: pq-doctor opens no listening port";
+/// The policy lines every plan carries.
+fn network(ctx: &Ctx) -> Vec<String> {
+    let g = ctx.gate;
+    let mut v = vec![match &g.airgap {
+        Some(src) => format!(
+            "air-gapped by {src}: nothing but this machine (loopback and its own addresses) is contacted and no name is looked up; a command whose targets are elsewhere stops with an error before any connection"
+        ),
+        None if ctx.online => s("default, with --online: this machine, the targets you name, and the third parties below"),
+        None => s("default: this machine and the targets you name; third parties only with --online"),
+    }];
+    v.push(format!(
+        "trace URL for the outbound checks: {}{}",
+        g.trace.url,
+        if g.outbound_allowed() {
+            ""
+        } else if g.airgap.is_some() {
+            " (not used: elsewhere, refused air-gapped)"
+        } else {
+            " (not used without --online)"
+        }
+    ));
+    v
+}
+
+/// Under air-gap, a connection to `host` would be refused.
+fn refused(ctx: &Ctx, host: &str) -> bool {
+    ctx.gate.airgap.is_some() && !crate::net::is_local(host)
+}
+
+const REFUSED: &str = "REFUSED (air-gapped): ";
+
+const NO_INBOUND: &str = "none: pq-doctor opens no listening port (only `trace-server` listens)";
 /// Where the results go: stdout, or the `-o` file (mode 0600).
 fn writes(ctx: &Ctx) -> Vec<String> {
     vec![match ctx.output {
@@ -74,8 +110,6 @@ pub fn add_identity(p: &mut Plan) {
     };
     p.runs.push(runs.to_string());
 }
-
-const TRACE_HOST: &str = "pq.cloudflareresearch.com";
 
 fn s(x: impl Into<String>) -> String {
     x.into()
@@ -109,12 +143,13 @@ fn is_ip(host: &str) -> bool {
 }
 
 /// One line per target, plus a DNS line for the names among them.
-fn target_lines(targets: &[Target], what: &str) -> Vec<String> {
+fn target_lines(ctx: &Ctx, targets: &[Target], what: &str) -> Vec<String> {
     let mut v: Vec<String> = targets
         .iter()
         .map(|t| {
             format!(
-                "{}:{}/tcp: {}{}",
+                "{}{}:{}/tcp: {}{}",
+                if refused(ctx, &t.host) { REFUSED } else { "" },
                 t.host,
                 t.port,
                 kind_desc(&t.kind),
@@ -126,11 +161,14 @@ fn target_lines(targets: &[Target], what: &str) -> Vec<String> {
             )
         })
         .collect();
-    v.extend(dns_line(targets.iter().map(|t| t.host.as_str())));
+    v.extend(dns_line(ctx, targets.iter().map(|t| t.host.as_str())));
     v
 }
 
-fn dns_line<'a>(hosts: impl Iterator<Item = &'a str>) -> Option<String> {
+fn dns_line<'a>(ctx: &Ctx, hosts: impl Iterator<Item = &'a str>) -> Option<String> {
+    if ctx.gate.airgap.is_some() {
+        return None;
+    }
     let mut names: Vec<&str> = hosts.filter(|h| !is_ip(h)).collect();
     names.sort();
     names.dedup();
@@ -204,7 +242,7 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
         s("curl -V; http --version; wget --version; brew config; git --version and --exec-path; otool -L or ldd on git-remote-https"),
         format!(
             "php, node, python3/python and ruby with a snippet that prints their OpenSSL version{}",
-            if ctx.online {
+            if ctx.gate.outbound_allowed() {
                 " and fetches the trace URL"
             } else {
                 " (PQD_OFFLINE=1: no request)"
@@ -224,36 +262,48 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
     local.push(s(
         "127.0.0.1:9/tcp: the openssl group test (expects a refused connection)",
     ));
+    let trace = &ctx.gate.trace;
+    let trace_line = format!(
+        "{}/tcp: one HTTPS GET of {} per installed client ({})",
+        trace.endpoint(),
+        trace.url,
+        crate::host::OUTBOUND_CLIENTS.join(", ")
+    );
     let mut outbound = Vec::new();
+    if ctx.gate.outbound_allowed() && crate::net::is_local(&trace.host) {
+        local.push(trace_line);
+    } else if ctx.gate.outbound_allowed() {
+        outbound.push(trace_line);
+    }
     if ctx.online {
-        outbound.push(format!(
-            "{TRACE_HOST}:443/tcp: one HTTPS GET of /cdn-cgi/trace per installed client ({})",
-            crate::host::OUTBOUND_CLIENTS.join(", ")
-        ));
         outbound.push(s(
             "api.github.com:443/tcp, or the GitHub Enterprise hosts in ~/.config/gh/hosts.yml: a TLS handshake only (no HTTP request, no credentials), if gh is installed",
         ));
         outbound.push(format!(
-            "DNS lookups through the system resolver (53/udp and 53/tcp) for {TRACE_HOST} and the gh hosts"
+            "DNS lookups through the system resolver (53/udp and 53/tcp) for {}the gh hosts",
+            if is_ip(&trace.host) {
+                String::new()
+            } else {
+                format!("{} and ", trace.host)
+            }
         ));
-    } else {
-        outbound.push(s(
-            "none (offline by default; outbound rows are inferred from library versions; --online tests them)",
-        ));
+    } else if ctx.domains.is_empty() || ctx.gate.airgap.is_some() {
+        outbound.push(match &ctx.gate.airgap {
+            Some(_) => s("none (air-gapped: outbound rows are inferred from library versions unless the trace URL is on this machine)"),
+            None => s("none (offline by default; outbound rows are inferred from library versions; --online tests them)"),
+        });
     }
     if !ctx.domains.is_empty() {
-        if outbound.len() == 1 && !ctx.online {
-            outbound.clear();
-        }
         for d in ctx.domains {
+            let r = if refused(ctx, d) { REFUSED } else { "" };
             outbound.push(format!(
-                "{d}:443/tcp: TLS handshake (--domain, the outside view)"
+                "{r}{d}:443/tcp: TLS handshake (--domain, the outside view)"
             ));
             outbound.push(format!(
-                "{d}:22/tcp: SSH key-exchange negotiation (--domain)"
+                "{r}{d}:22/tcp: SSH key-exchange negotiation (--domain)"
             ));
         }
-        outbound.extend(dns_line(ctx.domains.iter().map(String::as_str)));
+        outbound.extend(dns_line(ctx, ctx.domains.iter().map(String::as_str)));
     }
     Plan {
         command: s(command),
@@ -262,6 +312,7 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
         local_connections: local,
         outbound,
         inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
         writes: writes(ctx),
         privileges: priv_lines(
             &[
@@ -288,7 +339,7 @@ pub fn probe(ctx: &Ctx, files: &[&Path], targets: &[Target], bad: &[String]) -> 
     if reads.is_empty() {
         reads.push(s("nothing"));
     }
-    let mut outbound = target_lines(targets, "");
+    let mut outbound = target_lines(ctx, targets, "");
     for b in bad {
         outbound.push(format!("{b}: not contacted (not a valid target)"));
     }
@@ -302,6 +353,7 @@ pub fn probe(ctx: &Ctx, files: &[&Path], targets: &[Target], bad: &[String]) -> 
         local_connections: vec![s("none, unless a target is this machine")],
         outbound,
         inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
         writes: writes(ctx),
         privileges: priv_lines(&[], ctx),
     }
@@ -323,7 +375,7 @@ pub fn k8s(
     let mut outbound = Vec::new();
     match discovered {
         Some(t) => {
-            outbound.extend(target_lines(t, ""));
+            outbound.extend(target_lines(ctx, t, ""));
             if outbound.is_empty() {
                 outbound.push(s("none: no targets in the files"));
             }
@@ -338,7 +390,11 @@ pub fn k8s(
                 std::env::var("KUBERNETES_SERVICE_HOST"),
                 std::env::var("KUBERNETES_SERVICE_PORT"),
             ) {
-                (Ok(h), p) => format!("{h}:{}/tcp", p.unwrap_or_else(|_| "443".into())),
+                (Ok(h), p) => format!(
+                    "{}{h}:{}/tcp",
+                    if refused(ctx, &h) { REFUSED } else { "" },
+                    p.unwrap_or_else(|_| "443".into())
+                ),
                 _ => s("$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT/tcp (unset here: not in a pod)"),
             };
             outbound.push(format!(
@@ -350,7 +406,8 @@ pub fn k8s(
                 }
             ));
             outbound.push(format!(
-                "<service>.<namespace>.svc:<port>/tcp for each Service port that {} (and ExternalName targets): a TLS handshake or SSH key exchange",
+                "{}<service>.<namespace>.svc:<port>/tcp for each Service port that {} (and ExternalName targets): a TLS handshake or SSH key exchange",
+                if ctx.gate.airgap.is_some() { REFUSED } else { "" },
                 if all_ports {
                     "is TCP (--all-ports)"
                 } else {
@@ -358,11 +415,16 @@ pub fn k8s(
                 }
             ));
             if !no_ingresses {
-                outbound.push(s("<ingress TLS host>:443/tcp for each host under an Ingress's spec.tls: a TLS handshake"));
+                outbound.push(format!(
+                    "{}<ingress TLS host>:443/tcp for each host under an Ingress's spec.tls: a TLS handshake",
+                    if ctx.gate.airgap.is_some() { REFUSED } else { "" }
+                ));
             }
-            outbound.push(s(
-                "DNS lookups through the pod's resolver (cluster DNS, 53/udp and 53/tcp) for those names",
-            ));
+            if ctx.gate.airgap.is_none() {
+                outbound.push(s(
+                    "DNS lookups through the pod's resolver (cluster DNS, 53/udp and 53/tcp) for those names",
+                ));
+            }
         }
     }
     if reads.is_empty() {
@@ -383,6 +445,7 @@ pub fn k8s(
         local_connections: vec![s("none")],
         outbound,
         inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
         writes: writes(ctx),
         privileges,
     }
@@ -421,7 +484,8 @@ pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Pat
         });
     }
     runs.push(format!(
-        "for {which}: docker cp pq-doctor to /tmp/.pq-doctor, docker exec -u 0 /tmp/.pq-doctor --json {} (the scan, as the container's root user), docker exec -u 0 to delete it",
+        "for {which}: docker cp pq-doctor to /tmp/.pq-doctor, docker exec -u 0 {}/tmp/.pq-doctor --json {} (the scan, as the container's root user), docker exec -u 0 to delete it",
+        if ctx.gate.airgap.is_some() { "-e PQ_DOCTOR_NETWORK=off " } else { "" },
         if ctx.online { "--online" } else { "--offline" }
     ));
     let mut outbound = vec![];
@@ -431,11 +495,15 @@ pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Pat
             registry_of(image)
         ));
         outbound.push(format!(
-            "{TRACE_HOST}:443/tcp from inside each container: one HTTPS GET per installed client"
+            "{}/tcp from inside each container: one HTTPS GET of {} per installed client",
+            ctx.gate.trace.endpoint(),
+            ctx.gate.trace.url
         ));
     } else if ctx.online {
         outbound.push(format!(
-            "{TRACE_HOST}:443/tcp from inside each container: one HTTPS GET per installed client"
+            "{}/tcp from inside each container: one HTTPS GET of {} per installed client",
+            ctx.gate.trace.endpoint(),
+            ctx.gate.trace.url
         ));
     } else {
         outbound.push(s(
@@ -452,6 +520,7 @@ pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Pat
         ],
         outbound,
         inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
         writes: {
             let mut w = writes(ctx);
             w.push(s(
@@ -483,6 +552,7 @@ pub fn files_only(ctx: &Ctx, command: &str, files: &[&Path]) -> Plan {
         local_connections: vec![s("none")],
         outbound: vec![s("none")],
         inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
         writes: writes(ctx),
         privileges: priv_lines(&[], ctx),
     }
@@ -512,6 +582,9 @@ pub fn pcap(ctx: &Ctx, files: &[&Path], probe: bool, targets: Option<&[(String, 
         return p;
     }
     p.outbound = match targets {
+        None if ctx.gate.airgap.is_some() => vec![s(
+            "none: REFUSED (air-gapped): pcap --probe stops with an error before contacting anything",
+        )],
         None => vec![s(
             "none: --probe needs --online, and stops with an error without it",
         )],
@@ -525,10 +598,43 @@ pub fn pcap(ctx: &Ctx, files: &[&Path], probe: bool, targets: Option<&[(String, 
                     format!("{h}:{port}/tcp: TLS handshake (a server the capture names; no data)")
                 })
                 .collect();
-            v.extend(dns_line(t.iter().map(|(h, _)| h.as_str())));
+            v.extend(dns_line(ctx, t.iter().map(|(h, _)| h.as_str())));
             v
         }
     };
+    p
+}
+
+/// `trace-server`: the one command that listens.
+pub fn trace_server(
+    ctx: &Ctx,
+    listen: &std::net::SocketAddr,
+    cert: Option<&Path>,
+    key: Option<&Path>,
+    cert_out: Option<&Path>,
+) -> Plan {
+    let mut p = files_only(ctx, "trace-server", &[]);
+    p.reads = match (cert, key) {
+        (Some(c), Some(k)) => vec![
+            format!("{} (certificate chain)", c.display()),
+            format!("{} (private key)", k.display()),
+        ],
+        _ => vec![s(
+            "nothing: a self-signed certificate is generated in memory",
+        )],
+    };
+    p.local_connections = vec![s("none: it only answers")];
+    p.inbound = vec![format!(
+        "{listen}/tcp: HTTPS (TLS 1.3/1.2, X25519MLKEM768 first), GET /cdn-cgi/trace only; at most 64 connections at once; until stopped"
+    )];
+    p.writes = vec![match (cert, cert_out) {
+        (None, Some(o)) => format!(
+            "{} (the generated certificate, public; mode 0600 on unix); a line per request on stderr",
+            o.display()
+        ),
+        (None, None) => s("the generated certificate (public) to stdout; a line per request on stderr"),
+        _ => s("a line per request on stderr"),
+    }];
     p
 }
 
@@ -544,6 +650,7 @@ pub fn render(p: &Plan) -> String {
         ("Connects to this machine", &p.local_connections),
         ("Connects to other hosts (egress)", &p.outbound),
         ("Accepts connections (ingress)", &p.inbound),
+        ("Network policy", &p.network),
         ("Writes", &p.writes),
         ("Privileges", &p.privileges),
     ] {
@@ -560,7 +667,9 @@ mod tests {
     use super::*;
 
     fn ctx<'a>(online: bool, domains: &'a [String]) -> Ctx<'a> {
+        let gate = crate::net::Gate::new(None, online, crate::net::Trace::default()).unwrap();
         Ctx {
+            gate: Box::leak(Box::new(gate)),
             online,
             root: false,
             has_cap: &|_| false,
@@ -588,7 +697,7 @@ mod tests {
         let p = scan(&ctx(false, &[]), "scan");
         assert_eq!(p.outbound.len(), 1);
         assert!(p.outbound[0].starts_with("none"));
-        assert!(!render(&p).contains(TRACE_HOST));
+        assert!(!render(&p).contains("pq.cloudflareresearch.com:443/tcp"));
         assert!(p
             .local_connections
             .iter()
@@ -608,7 +717,7 @@ mod tests {
     fn scan_online_and_domains() {
         let p = scan(&ctx(true, &[]), "scan");
         assert!(p.outbound[0].starts_with("pq.cloudflareresearch.com:443/tcp"));
-        assert!(crate::host::TRACE_URL.contains(TRACE_HOST));
+        assert!(p.outbound[0].contains(crate::net::DEFAULT_TRACE_URL));
         let d = vec!["shop.example.com".to_string()];
         let p = scan(&ctx(false, &d), "scan");
         assert!(p.outbound.iter().all(|l| !l.starts_with("none")));
@@ -653,6 +762,58 @@ mod tests {
         c.format = "html";
         assert!(scan(&c, "scan").writes[0]
             .starts_with("r.html (the html output; created or replaced, mode 0600"));
+    }
+
+    fn airgapped<'a>(trace: &str, domains: &'a [String]) -> Ctx<'a> {
+        let gate = crate::net::Gate::new(
+            Some(crate::net::AirGap::Env),
+            false,
+            crate::net::Trace::parse(trace).unwrap(),
+        )
+        .unwrap();
+        let mut c = ctx(false, domains);
+        c.gate = Box::leak(Box::new(gate));
+        c
+    }
+
+    #[test]
+    fn air_gap_shows_what_is_refused() {
+        let d = vec!["shop.example.com".to_string()];
+        let c = airgapped(crate::net::DEFAULT_TRACE_URL, &d);
+        let p = scan(&c, "scan");
+        assert!(p.network[0].starts_with("air-gapped by PQ_DOCTOR_NETWORK=off"));
+        assert!(p.network[1].contains("refused air-gapped"));
+        assert!(p
+            .outbound
+            .iter()
+            .any(|l| l.starts_with("REFUSED (air-gapped): shop.example.com:443/tcp")));
+        // No DNS line: names are not looked up.
+        assert!(!p.outbound.iter().any(|l| l.starts_with("DNS")));
+        let t = vec![
+            crate::target::parse_target("db.internal:5432").unwrap(),
+            crate::target::parse_target("127.0.0.1:8443").unwrap(),
+        ];
+        let p = probe(&c, &[], &t, &[]);
+        assert!(p.outbound[0].starts_with("REFUSED (air-gapped): db.internal:5432/tcp"));
+        assert!(p.outbound[1].starts_with("127.0.0.1:8443/tcp"));
+        assert!(pcap(&c, &[], true, None).outbound[0].contains("REFUSED"));
+        assert!(render(&p).contains("\nNetwork policy\n"));
+
+        // A trace server on this machine: the outbound checks run, locally.
+        let c = airgapped("https://127.0.0.1:8443/cdn-cgi/trace", &[]);
+        let p = scan(&c, "scan");
+        assert!(p.local_connections.iter().any(|l| l.starts_with(
+            "127.0.0.1:8443/tcp: one HTTPS GET of https://127.0.0.1:8443/cdn-cgi/trace"
+        )));
+        assert!(p.outbound[0].starts_with("none (air-gapped"));
+    }
+
+    #[test]
+    fn trace_server_listens_where_told() {
+        let c = ctx(false, &[]);
+        let p = trace_server(&c, &"127.0.0.1:8443".parse().unwrap(), None, None, None);
+        assert!(p.inbound[0].starts_with("127.0.0.1:8443/tcp: HTTPS"));
+        assert_eq!(p.outbound, vec!["none".to_string()]);
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 pq-doctor is built to pass change control in locked-down environments. Its defaults follow least privilege and deny by default, as in the Security pillar of the AWS Well-Architected Framework: with no flags it contacts nothing beyond the machine it runs on, needs no root, opens no port and writes no file (unless you ask for one with `-o`). Everything more is an opt-in, and this page lists exactly what each opt-in reads, which egress rules it needs and which privileges it uses.
 
+pq-doctor sends no telemetry and never checks for updates. Every connection it makes is one this page lists, and every run ends by saying which hosts outside the machine it contacted.
+
 !!! tip "Approve from the real thing"
     Add `--plan` to any command. pq-doctor prints what that command would read, run and connect to (local ports, outbound host, port and protocol) and which privileges it would use, then exits 0 without doing any of it. `--plan --json` prints the same as JSON for a ticket or a policy check.
 
@@ -18,11 +20,31 @@ pq-doctor is built to pass change control in locked-down environments. Its defau
 |---|---|---|
 | **Network** | Offline. `scan` connects only to this machine's own ports on `127.0.0.1`. The outbound rows (curl, PHP, Node.js, Python, Ruby, HTTPie, wget, Homebrew, git, nvm, PowerShell, gh) are inferred from library versions and say so. | `--online` |
 | **Privileges** | An ordinary user. pq-doctor reads what that user can read and ends the scan with one line naming what it couldn't, if anything. | Run as root, or with the Linux capabilities below. Nothing else to set |
-| **Ingress** | None. pq-doctor never listens on a port. | (none) |
+| **Ingress** | None. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. | `pq-doctor trace-server` (listens only on its `--listen` address) |
 | **Changes** | None. It runs version commands and config dumps and performs handshakes. `heal` only prints a plan. | `docker` copies a binary into each container and removes it |
 | **Files written** | None. Results go to stdout. | `-o/--output <file>`: created with mode 0600 on unix |
 
 `--offline` is still accepted so old scripts keep working. It does nothing, because offline is the default.
+
+## The network gate and air-gapped mode
+
+All outside contact goes through one gate in the code (`src/net.rs`): every TCP connection (`tls::connect`, before any name is looked up) and every program pq-doctor starts to reach the network (the outbound checks' trace requests, `docker pull`). The gate applies one of two policies:
+
+| Policy | Allows |
+|---|---|
+| **Default** | This machine; the targets you name (`probe`, `--domain`, `k8s`, `pcap --probe`); third parties (the trace endpoint, gh's API hosts, `docker pull`) only with `--online`. `scan`'s local checks can reach nothing but this machine |
+| **Air-gapped** | Only loopback and this host's own addresses, as literal IPs or `localhost`, whatever the flags. No name is looked up. `--online` is an error, and a command whose targets are elsewhere stops (exit 1) before any connection |
+
+Air-gapped mode is on when `/etc/pq-doctor/config.toml` (`%ProgramData%\pq-doctor\config.toml` on Windows) says `network = "off"`, when `PQ_DOCTOR_NETWORK=off`, or with `--airgapped`. The config file wins over everything: an administrator sets it, and no flag or variable on the command line turns it off. See [Air-gapped and regulated networks](../guides/air-gapped.md).
+
+### The contact line
+
+The gate records every contact outside this machine it allowed. Every audit run ends with them on stderr, and `--json` reports carry them as `contacted: [{host, port, why}]` (left out when empty):
+
+```
+Contacted: nothing outside this machine
+Contacted: pq.cloudflareresearch.com:443 (outbound checks), api.github.com:443 (gh API handshake)
+```
 
 ### The closing line
 
@@ -51,12 +73,14 @@ Rows that come from a handshake (HTTPS on this box, SSH, PostgreSQL, MySQL, Redi
 
 ## Per command
 
-Egress is listed as destination, protocol and port. DNS means lookups through the system resolver (53/udp and 53/tcp to its name servers), only for names, never for IP addresses. Ingress is none for every command.
+Egress is listed as destination, protocol and port. DNS means lookups through the system resolver (53/udp and 53/tcp to its name servers), only for names, never for IP addresses or `localhost`. Ingress is none for every command except `trace-server`.
 
 | Command or flag | Reads | Egress | Privileges |
 |---|---|---|---|
 | `scan` (default) | Config files under `--config-root` (crypto policy, Apache, Asterisk, FreeSWITCH, Kamailio), `nginx -T`, version output of installed tools and runtimes, `/proc/net/tcp{,6}` and `/proc/<pid>/…` of listening processes (Linux) or `lsof` (macOS), `~/.ssh/*.pub` (never private keys) | **None.** Local only: `127.0.0.1` on the HTTPS and SSH ports, 3389, 5432, 3306, 6380, 6379, 25, 587, 1433, 2484, 26257, 9093, 5671, 4222, 2379 and 8200, each only if open | None. Root or the capabilities below add root-only configs and other users' processes |
 | `scan --online` | Also `~/.config/gh/hosts.yml` | `pq.cloudflareresearch.com` TCP 443 (HTTPS GET `/cdn-cgi/trace`, one per installed client); `api.github.com` TCP 443, or your GitHub Enterprise hosts, a TLS handshake only, if `gh` is installed; DNS for those names | As `scan` |
+| `scan --trace-url <url>` (or `trace_url` in the config file) | As `scan` | The trace requests go to that URL's host and port instead of Cloudflare's. On this machine (`127.0.0.1`, `localhost`, its own address) it needs no `--online` and works air-gapped; elsewhere it needs `--online` | As `scan` |
+| `--airgapped` (any command; also `PQ_DOCTOR_NETWORK=off` or the config file) | As the command | Nothing beyond this machine and no DNS. Commands whose targets are elsewhere stop with exit 1 before any connection | As the command |
 | `scan --domain <name>` | As `scan` | `<name>` TCP 443 (TLS handshake) and TCP 22 (SSH key exchange); DNS | As `scan` |
 | `scan` as root (or with the capabilities) | As `scan`, plus root-only configs and other users' processes | As `scan` | Root, or on Linux `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` |
 | `heal` | As `scan` (it runs the same audit) | As `scan`, with the same flags | As `scan` |
@@ -71,6 +95,7 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `pcap --probe --online` | The capture | Each server the capture names for a connection that started before it, TCP on the port the capture saw (usually 443): TLS handshakes, no data; DNS for those names. `--probe` without `--online` stops with an error | None |
 | `-o/--output <file>` (any command, any `--format`) | As the command | As the command | Writes only that file, mode 0600 on unix (an existing file is truncated and tightened) |
 | `completions`, `man` | Nothing | None | None |
+| `trace-server` | `--cert` and `--key`, if given | None. **Ingress:** HTTPS on its `--listen` address and port only (default `127.0.0.1:8443`), `GET /cdn-cgi/trace`, at most 64 connections at once, until stopped | None (a port above 1023 needs no root) |
 
 `--plan` works with every row above and changes nothing about it: it just prints the row for your exact flags.
 
@@ -84,19 +109,21 @@ This is every place in the source that makes network contact or benefits from pr
 |---|---|---|---|
 | `host.rs` `openssl_knows_mlkem` | `openssl s_client -groups X25519MLKEM768 -connect 127.0.0.1:9` | This machine, a closed port: tests whether the group name is accepted, no handshake | `scan`, `heal` |
 | `host.rs` `audit`, `ssh.rs` | `tls::port_open` and a TLS, STARTTLS or SSH handshake | `127.0.0.1` on the ports in `host::local_ports` (HTTPS and SSH ports, RDP, PostgreSQL, MySQL, Redis, SMTP, and `LOCAL_SERVICES`) | `scan`, `heal`; a closed port costs one refused connect |
-| `host.rs` curl, HTTPie, PHP, Node.js, Python, Ruby | One HTTPS GET of `TRACE_URL` per client, with that client's own TLS stack | `pq.cloudflareresearch.com:443` | Only with `--online` (`PQD_OFFLINE=1` is set for the snippets otherwise) |
-| `workstation.rs` Homebrew (curl, Ruby), git over HTTPS, wget, nvm | One HTTPS GET of `TRACE_URL` per client | `pq.cloudflareresearch.com:443` | Only with `--online` |
-| `workstation.rs` `gh_finding` | TLS handshake, no HTTP request, no credentials | `api.github.com:443`, or the hosts in `~/.config/gh/hosts.yml` | Only with `--online`, if `gh` is installed |
+| `net.rs` | The gate: `allow` before every connection and every network child process; records the contacts | | Always. Air-gapped, it refuses everything but this machine |
+| `host.rs` curl, HTTPie, PHP, Node.js, Python, Ruby | One HTTPS GET of the trace URL per client, with that client's own TLS stack, after `net::trace_request` | `pq.cloudflareresearch.com:443`, or the `--trace-url` host | Only when the gate allows: `--online`, or a trace URL on this machine (`PQD_OFFLINE=1` is set for the snippets otherwise) |
+| `workstation.rs` Homebrew (curl, Ruby), git over HTTPS, wget, nvm | One HTTPS GET of the trace URL per client, after `net::trace_request` | As above | As above |
+| `workstation.rs` `gh_finding` | TLS handshake, no HTTP request, no credentials | `api.github.com:443`, or the hosts in `~/.config/gh/hosts.yml` | Only with `--online`, if `gh` is installed (the gate refuses it otherwise) |
 | `workstation.rs` `docker_hint` | `docker ps` | The local Docker daemon | `scan`, if the `docker` CLI is installed |
-| `windows.rs` | PowerShell `Invoke-WebRequest` of `TRACE_URL` | `pq.cloudflareresearch.com:443` | Windows, only with `--online` |
+| `windows.rs` | PowerShell `Invoke-WebRequest` of the trace URL | `pq.cloudflareresearch.com:443`, or the `--trace-url` host | Windows, when the gate allows (as above) |
 | `outside.rs` | TLS handshake and SSH key exchange | `--domain` names, TCP 443 and 22 | Only with `--domain` |
 | `main.rs` pcap arm, `pcap::probe_targets` | TLS handshakes (as `probe`) | Servers named in the capture (DNS answers, SNI), TCP on their port, usually 443 | Only `pcap --probe --online` |
 | `target.rs` `probe_all` | Handshakes | The targets named on the command line or in `--file` | `probe` |
 | `k8s.rs` `InCluster` | HTTPS GET with the service-account token, certificate verified | The Kubernetes API server | `k8s` without JSON files |
 | `k8s.rs` discovery, then `target.rs` | Handshakes | Services and Ingress TLS hosts the API lists | `k8s` |
-| `docker.rs` | `docker pull`, through the daemon | The image's registry | Only with `docker --online` (otherwise `docker create --pull never`) |
+| `docker.rs` | `docker pull`, through the daemon, after the gate | The image's registry | Only with `docker --online` (otherwise `docker create --pull never`) |
 | `docker.rs` | `docker exec` of pq-doctor inside the container, with `--offline` or `--online` | What `scan` contacts, from inside the container | `docker` |
-| `tls.rs` `connect` | `to_socket_addrs` | The system resolver, for names only (the local checks use the literal `127.0.0.1`) | Every command that contacts a named host |
+| `tls.rs` `connect` | The gate, then `to_socket_addrs` | The system resolver, for names only: IP literals and `localhost` are never sent to it (the local checks use the literal `127.0.0.1`) | Every command that contacts a named host; never air-gapped |
+| `traceserver.rs` | Listens and answers (the only listening code) | Clients that connect to its `--listen` address | Only `trace-server` |
 | `logs.rs`, `app.rs`, `pcap.rs` (reading) | None | | |
 
 ### Privileged reads
@@ -235,8 +262,8 @@ What pq-doctor's defaults do for each question. It covers only what the tool its
 | Question | Practice | What pq-doctor does |
 |---|---|---|
 | **SEC03** How do you manage permissions for people and machines? | Grant least privilege | Runs as an ordinary user; root is an explicit opt-in, and the two Linux capabilities it can use instead are named. The Kubernetes manifest grants only `list` on Services and Ingresses, runs as UID 65532 with no privilege escalation, all capabilities dropped, a read-only root filesystem and the runtime-default seccomp profile. The container image runs as non-root |
-| **SEC04** How do you detect and investigate security events? | Make actions reviewable before and traceable after | `--plan` shows exactly what a run would touch, for approval. `--json` and `--cbom` record the pq-doctor version, the time and, for every handshake, the endpoint contacted. pq-doctor keeps no logs of its own |
-| **SEC05** How do you protect your network resources? | Deny by default; allow only the traffic you need | No egress beyond this machine unless `--online` or a target is given; no listening port. The exact egress rules for each opt-in are on this page, with security group, NetworkPolicy and proxy examples |
+| **SEC04** How do you detect and investigate security events? | Make actions reviewable before and traceable after | `--plan` shows exactly what a run would touch, for approval. Every run ends with the hosts it contacted, recorded by the network gate, and `--json` carries them as `contacted`. `--json` and `--cbom` record the pq-doctor version, the time and, for every handshake, the endpoint contacted. pq-doctor keeps no logs of its own, sends no telemetry and checks for no updates |
+| **SEC05** How do you protect your network resources? | Deny by default; allow only the traffic you need | No egress beyond this machine unless `--online` or a target is given; no listening port (except `trace-server`, started explicitly). Air-gapped mode, set machine-wide in `/etc/pq-doctor/config.toml`, enforces no egress at all in code, whatever the flags. The exact egress rules for each opt-in are on this page, with security group, NetworkPolicy and proxy examples |
 | **SEC08** How do you protect your data at rest? | Don't create data you don't need; protect what you keep | Writes no files unless asked: `-o` files are created with mode 0600 on unix, and `docker`'s temporary binary copies are deleted after use. Never opens private keys: only `~/.ssh/*.pub`. Saved reports are yours to protect (see [Saving reports](#saving-reports)) |
 | **SEC09** How do you protect your data in transit? | Authenticate and encrypt; send no more than needed | The Kubernetes API connection verifies the cluster CA before sending its token. Probes complete or abort a handshake and send no credentials or application data. With `--online`, each client sends one plain GET to Cloudflare's trace endpoint and nothing about your host |
 

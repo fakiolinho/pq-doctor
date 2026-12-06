@@ -12,6 +12,7 @@ mod html;
 mod identity;
 mod k8s;
 mod logs;
+mod net;
 mod outside;
 mod par;
 mod pcap;
@@ -26,6 +27,7 @@ mod ssh;
 mod target;
 mod telephony;
 mod tls;
+mod traceserver;
 mod ui;
 mod verify;
 mod version;
@@ -57,7 +59,10 @@ use report::{Coverage, Finding, Report, Status};
                   (127.0.0.1) and infers outbound runtimes from their library versions. --online adds\n\
                   one HTTPS request per runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace and\n\
                   lets `docker` pull its image. `probe`, `k8s`, `docker` and --domain contact only the\n\
-                  targets you name or the cluster/daemon lists. pq-doctor never listens on a port.\n\n\
+                  targets you name or the cluster/daemon lists. pq-doctor never listens on a port,\n\
+                  except `trace-server`, which you start explicitly. Every run ends with what it contacted.\n\n\
+                  Air-gapped: `network = \"off\"` in /etc/pq-doctor/config.toml, PQ_DOCTOR_NETWORK=off or\n\
+                  --airgapped: nothing but this machine is contacted, whatever the flags.\n\n\
                   Privileges: none needed. Run as an ordinary user; running as root (or on Linux with\n\
                   CAP_DAC_READ_SEARCH and CAP_SYS_PTRACE) adds root-only configs and other users' processes.\n\
                   --plan prints what a command would read and contact, and does nothing."
@@ -101,6 +106,17 @@ struct Cli {
     /// TLS handshake with gh's API hosts); `docker` may pull its image. Off: rows are inferred from versions.
     #[arg(long, global = true)]
     online: bool,
+
+    /// Air-gapped: connect to nothing but this machine (loopback and its own addresses), whatever the
+    /// other flags; names are not looked up. Also set by PQ_DOCTOR_NETWORK=off or, machine-wide and
+    /// beyond any flag, by `network = "off"` in /etc/pq-doctor/config.toml.
+    #[arg(long, global = true)]
+    airgapped: bool,
+
+    /// Fetch the outbound checks' trace from this HTTPS URL (e.g. a `pq-doctor trace-server`) instead
+    /// of https://pq.cloudflareresearch.com/cdn-cgi/trace. Needs --online unless it is on this machine.
+    #[arg(long, global = true, value_name = "URL")]
+    trace_url: Option<String>,
 
     /// The default now: nothing leaves this machine unless --online is given. Accepted for old scripts.
     #[arg(long, global = true, hide = true, conflicts_with = "online")]
@@ -257,7 +273,9 @@ impl Cli {
         summary: Option<serde_json::Value>,
     ) -> Report {
         let id = identity::Identity::collect(self.asset.as_deref(), &self.asset_labels);
-        Report::new(scope, findings, coverage, summary, id, now())
+        let mut r = Report::new(scope, findings, coverage, summary, id, now());
+        r.contacted = net::gate().contacted();
+        r
     }
 
     /// A report in a text format: JSON, Markdown or SARIF.
@@ -644,6 +662,26 @@ enum Cmd {
     },
     /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
     Man,
+    /// Serve a self-hosted trace endpoint over HTTPS for the outbound checks on an internal network (--trace-url). The only command that listens.
+    TraceServer {
+        /// Address and port to listen on. Only there: 127.0.0.1 keeps it on this machine.
+        #[arg(long, default_value = "127.0.0.1:8443", value_name = "ADDR:PORT")]
+        listen: std::net::SocketAddr,
+        /// Certificate chain (PEM), e.g. from your internal CA. Without --cert and --key, a
+        /// self-signed certificate is generated at start.
+        #[arg(long, requires = "key", value_name = "FILE")]
+        cert: Option<PathBuf>,
+        /// The certificate's private key (PEM).
+        #[arg(long, requires = "cert", value_name = "FILE")]
+        key: Option<PathBuf>,
+        /// Another DNS name or IP for the generated certificate (repeatable); it always covers
+        /// localhost, 127.0.0.1, ::1 and the listen address.
+        #[arg(long = "name", conflicts_with = "cert", value_name = "NAME")]
+        names: Vec<String>,
+        /// Write the generated certificate (PEM) to this file instead of printing it.
+        #[arg(long, conflicts_with = "cert", value_name = "FILE")]
+        cert_out: Option<PathBuf>,
+    },
 }
 
 /// Write generated text to stdout; a closed pipe (`| head`) is not an error.
@@ -863,6 +901,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         } else {
             cli.format().name()
         },
+        gate: net::gate(),
     };
     let p = match &cli.command {
         None | Some(Cmd::Scan(_)) => plan::scan(&ctx, "scan"),
@@ -951,6 +990,19 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         Some(Cmd::Verify { pack, .. }) => plan::verify(&ctx, pack),
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
+        Some(Cmd::TraceServer {
+            listen,
+            cert,
+            key,
+            cert_out,
+            ..
+        }) => plan::trace_server(
+            &ctx,
+            listen,
+            cert.as_deref(),
+            key.as_deref(),
+            cert_out.as_deref(),
+        ),
     };
     let mut p = p;
     if !cli.cbom && cli.format() != Format::Table {
@@ -969,13 +1021,40 @@ fn paths(v: &[PathBuf]) -> Vec<&std::path::Path> {
     v.iter().map(PathBuf::as_path).collect()
 }
 
+/// Set once a command that may contact anything starts: the run then ends
+/// with the contact line, error or not.
+static CONTACT_LINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn main() -> ExitCode {
-    match real_main() {
+    let code = match real_main() {
         Ok(c) => c,
         Err(e) => {
             eprintln!("pq-doctor: {e:#}");
             ExitCode::from(1)
         }
+    };
+    if CONTACT_LINE.load(std::sync::atomic::Ordering::Relaxed) {
+        eprintln!("{}", net::gate().contact_line());
+    }
+    code
+}
+
+/// The outbound rows' note under the table.
+fn outbound_footer(online: bool) -> String {
+    let g = net::gate();
+    if g.outbound_allowed() && (online || !g.trace.is_default()) {
+        format!("\nOutbound rows made one request each to {}.", g.trace.url)
+    } else {
+        format!(
+            "\nOutbound rows are inferred from library versions; {}",
+            match &g.airgap {
+                Some(_) => "air-gapped, they can be tested against a trace server on this machine (--trace-url).".to_string(),
+                None => format!(
+                    "--online tests them (one HTTPS request each to {}).",
+                    g.trace.host
+                ),
+            }
+        )
     }
 }
 
@@ -1027,11 +1106,47 @@ fn real_main() -> Result<ExitCode> {
             eprintln!("pq-doctor: --privileged does nothing and will be removed in 0.12: running as root (or with the Linux capabilities) is what adds reads.");
         }
     }
+    // The network policy for this run: machine-wide config, environment,
+    // flags. --online under air-gap stops here.
+    net::install(net::load(
+        cli.airgapped,
+        cli.online,
+        cli.trace_url.as_deref(),
+    )?);
     if cli.plan {
         return print_plan(&cli);
     }
+    if !matches!(
+        cli.command,
+        Some(Cmd::Completions { .. } | Cmd::Man | Cmd::TraceServer { .. } | Cmd::Verify { .. })
+    ) {
+        CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    run(cli, timeout)
+}
 
+/// Run the command, after the network policy is in place.
+fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
     match &cli.command {
+        Some(Cmd::TraceServer {
+            listen,
+            cert,
+            key,
+            names,
+            cert_out,
+        }) => {
+            let opts = traceserver::Options {
+                listen: *listen,
+                cert: cert.clone(),
+                key: key.clone(),
+                names: names.clone(),
+                cert_out: cert_out.clone(),
+            };
+            traceserver::run(&opts, |p, b| {
+                write_private(p, b).with_context(|| format!("writing {}", p.display()))
+            })?;
+            Ok(ExitCode::SUCCESS)
+        }
         Some(Cmd::Completions { shell }) => {
             print_bytes(&shell::completions(Cli::command(), *shell))
         }
@@ -1069,6 +1184,13 @@ fn real_main() -> Result<ExitCode> {
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
         }
         None | Some(Cmd::Scan(_)) => {
+            let outside_view = net::Why::Target("--domain");
+            net::refuse_targets(
+                cli.domains
+                    .iter()
+                    .flat_map(|d| [(d.as_str(), 443), (d.as_str(), 22)]),
+                outside_view,
+            )?;
             let opts = host::Options {
                 config_root: cli.config_root.clone(),
                 offline: !cli.online,
@@ -1079,6 +1201,7 @@ fn real_main() -> Result<ExitCode> {
             let spin = progress::start("Checking this host", spin_color(cli.color));
             let mut findings = host::audit(&opts);
             if !cli.domains.is_empty() {
+                net::set_purpose(outside_view);
                 progress::step(format!("Checking {} from outside", cli.domains.join(", ")));
                 let outside = outside::probe(&cli.domains, timeout);
                 let compared = outside::compare(&findings, &outside);
@@ -1088,11 +1211,7 @@ fn real_main() -> Result<ExitCode> {
             drop(spin);
             let mut footer = FOOTER.to_string();
             if findings.iter().any(|f| f.check.starts_with("outbound")) {
-                footer.push_str(&if cli.online {
-                    format!("\nOutbound rows made one request each to {}.", host::TRACE_URL)
-                } else {
-                    "\nOutbound rows are inferred from library versions; --online tests them (one HTTPS request each to pq.cloudflareresearch.com).".to_string()
-                });
+                footer.push_str(&outbound_footer(cli.online));
             }
             if let Some(line) = privs::closing_line_here() {
                 footer.push('\n');
@@ -1128,6 +1247,9 @@ fn real_main() -> Result<ExitCode> {
                     }
                 }
             }
+            let why = net::Why::Target("probe");
+            net::refuse_targets(parsed.iter().map(|t| (t.host.as_str(), t.port)), why)?;
+            net::set_purpose(why);
             let spin = progress::start("Probing", spin_color(cli.color));
             findings.extend(target::probe_all(&parsed, timeout, 16));
             drop(spin);
@@ -1153,6 +1275,20 @@ fn real_main() -> Result<ExitCode> {
                 Ok(serde_json::from_slice(&raw)?)
             };
             let mut d = k8s::Discovery::default();
+            if services_json.is_none() && ingresses_json.is_none() {
+                // The API server, before any token is read or name looked up.
+                if let Ok(host) = std::env::var("KUBERNETES_SERVICE_HOST") {
+                    let port = std::env::var("KUBERNETES_SERVICE_PORT")
+                        .ok()
+                        .and_then(|p| p.parse().ok())
+                        .unwrap_or(443);
+                    net::refuse_targets(
+                        [(host.as_str(), port)],
+                        net::Why::Target("Kubernetes API"),
+                    )?;
+                }
+                net::set_purpose(net::Why::Target("Kubernetes API"));
+            }
             if services_json.is_some() || ingresses_json.is_some() {
                 if let Some(p) = services_json {
                     k8s::services(&read(p)?, &filter, &mut d);
@@ -1172,6 +1308,9 @@ fn real_main() -> Result<ExitCode> {
                     }
                 }
             }
+            let why = net::Why::Target("k8s");
+            net::refuse_targets(d.targets.iter().map(|t| (t.host.as_str(), t.port)), why)?;
+            net::set_purpose(why);
             let spin = progress::start("Probing", spin_color(cli.color));
             let findings = target::probe_all(&d.targets, timeout, *parallel);
             drop(spin);
@@ -1258,11 +1397,8 @@ fn real_main() -> Result<ExitCode> {
                 }
                 Format::Html => {
                     let mut footer = FOOTER.to_string();
-                    if from.is_none() && cli.online {
-                        footer.push_str(&format!(
-                            "\nOutbound rows made one request each to {}.",
-                            host::TRACE_URL
-                        ));
+                    if from.is_none() && net::gate().outbound_allowed() {
+                        footer.push_str(&outbound_footer(cli.online));
                     }
                     cli.html(&cli.report("heal", findings, coverage, None), &footer, true)?
                 }
@@ -1332,6 +1468,13 @@ fn real_main() -> Result<ExitCode> {
             )
         }
         Some(Cmd::Pcap { files, probe, .. }) => {
+            if let (true, Some(src)) = (*probe, &net::gate().airgap) {
+                anyhow::bail!(
+                    "air-gapped by {src}: pcap --probe would contact the servers named in the capture; refused. \
+                     Without --probe, pcap reads the capture and contacts nothing."
+                );
+            }
+            net::set_purpose(net::Why::Target("pcap --probe"));
             if *probe && !cli.online {
                 anyhow::bail!(
                     "pcap --probe contacts the servers named in the capture (TLS handshakes on their ports, usually 443/tcp); \

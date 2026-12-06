@@ -11,9 +11,6 @@ use crate::ssh;
 use crate::tls::{self, is_pq_group, StartTls, TlsProbe};
 use crate::version::{self, TlsLib};
 
-/// Returns `kex=<group>` for whatever client fetched it.
-pub const TRACE_URL: &str = "https://pq.cloudflareresearch.com/cdn-cgi/trace";
-
 pub struct Options {
     /// Where to read config files from (normally `/`).
     pub config_root: std::path::PathBuf,
@@ -70,10 +67,11 @@ fn httpie_finding(off: bool) -> Option<Finding> {
         run(&py, &["-c", "import ssl;print(ssl.OPENSSL_VERSION)"], off)
             .map(|o| first_line(&o).to_string())
     });
-    let trace = if off {
-        None
+    let url = crate::net::trace_url();
+    let trace = if crate::net::trace_request() {
+        run("http", &["--body", "--timeout", "8", "GET", &url], off)
     } else {
-        run("http", &["--body", "--timeout", "8", "GET", TRACE_URL], off)
+        None
     };
     let mut row = outbound_finding("HTTPie outbound", lib.as_deref(), trace.as_deref());
     row.detail = format!("HTTPie {version}: {}", row.detail);
@@ -128,7 +126,7 @@ pub fn outbound_finding(layer: &str, lib_text: Option<&str>, trace: Option<&str>
     if let Some(kex) = trace.and_then(trace_kex) {
         let evidence = crate::report::Evidence {
             protocol: "tls".into(),
-            endpoint: Some("pq.cloudflareresearch.com:443".into()),
+            endpoint: Some(crate::net::gate().trace.endpoint()),
             key_exchange: Some(kex.clone()),
             ..Default::default()
         };
@@ -669,7 +667,13 @@ end
 "#;
 
 fn snippet(s: &str) -> String {
-    s.replace("__URL__", TRACE_URL)
+    s.replace("__URL__", &crate::net::trace_url())
+}
+
+/// Should a runtime's snippet make its trace request? Asks the network gate
+/// (which records the contact) only when the runtime is installed.
+fn snippet_offline(cmd: &str) -> bool {
+    which_bin(cmd).is_none() || !crate::net::trace_request()
 }
 
 /// RDP on this box.
@@ -699,7 +703,8 @@ pub fn local_ports(https_port: u16, ssh_port: u16) -> Vec<(u16, String)> {
 }
 
 /// The clients whose outbound rows make a real request with `--online`, one
-/// each, to `TRACE_URL`. Without `--online` they are inferred from versions.
+/// each, to the trace URL. Without `--online` (or a trace URL on this
+/// machine) they are inferred from versions.
 pub const OUTBOUND_CLIENTS: &[&str] = &[
     "curl",
     "HTTPie (http)",
@@ -932,10 +937,14 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             crate::progress::step("Checking outbound HTTPS from curl");
             let mut p = Part::default();
             if let Some(v) = run("curl", &["-V"], off) {
-                let trace = if off {
-                    None
+                let trace = if crate::net::trace_request() {
+                    run(
+                        "curl",
+                        &["-s", "--max-time", "8", &crate::net::trace_url()],
+                        off,
+                    )
                 } else {
-                    run("curl", &["-s", "--max-time", "8", TRACE_URL], off)
+                    None
                 };
                 p.push(outbound_finding(
                     "curl outbound",
@@ -949,7 +958,11 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         Box::new(move || {
             crate::progress::step("Checking outbound HTTPS from PHP");
             let mut p = Part::default();
-            if let Some(out) = run("php", &["-r", &snippet(PHP_SNIPPET)], off) {
+            if let Some(out) = run(
+                "php",
+                &["-r", &snippet(PHP_SNIPPET)],
+                snippet_offline("php"),
+            ) {
                 if out.contains("openssl=") {
                     let lib = field(&out, "ssl").or_else(|| field(&out, "openssl"));
                     p.push(outbound_finding("PHP outbound (curl ext)", lib, Some(&out)));
@@ -960,7 +973,11 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         Box::new(move || {
             crate::progress::step("Checking outbound HTTPS from Node.js");
             let mut p = Part::default();
-            if let Some(out) = run("node", &["-e", &snippet(NODE_SNIPPET)], off) {
+            if let Some(out) = run(
+                "node",
+                &["-e", &snippet(NODE_SNIPPET)],
+                snippet_offline("node"),
+            ) {
                 if out.contains("openssl=") {
                     p.push(outbound_finding(
                         "Node.js outbound",
@@ -975,7 +992,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             crate::progress::step("Checking outbound HTTPS from Python");
             let mut p = Part::default();
             for py in ["python3", "python"] {
-                if let Some(out) = run(py, &["-c", &snippet(PY_SNIPPET)], off) {
+                if let Some(out) = run(py, &["-c", &snippet(PY_SNIPPET)], snippet_offline(py)) {
                     if out.contains("openssl=") {
                         p.push(outbound_finding(
                             "Python outbound",
@@ -991,7 +1008,11 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         Box::new(move || {
             crate::progress::step("Checking outbound HTTPS from Ruby");
             let mut p = Part::default();
-            if let Some(out) = run("ruby", &["-e", &snippet(RUBY_SNIPPET)], off) {
+            if let Some(out) = run(
+                "ruby",
+                &["-e", &snippet(RUBY_SNIPPET)],
+                snippet_offline("ruby"),
+            ) {
                 if out.contains("openssl=") {
                     p.push(outbound_finding(
                         "Ruby outbound",
@@ -1035,7 +1056,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         // Windows: Schannel groups, IIS, PowerShell outbound.
         Box::new(move || {
             crate::progress::step("Checking Windows Schannel and RDP");
-            Part::of(crate::windows::audit(off))
+            Part::of(crate::windows::audit())
         }),
         // Developer machine: every runtime version, Go CLIs, browsers, OS TLS,
         // VPN apps, SSH keys, running containers.

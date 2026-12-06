@@ -82,6 +82,20 @@
       "type": "array",
       "items": { "$ref": "#/$defs/finding" }
     },
+    "contacted": {
+      "description": "Every host outside this machine the run contacted, as the network gate recorded it. Left out when nothing was contacted.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["host", "port", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "host": { "type": "string", "minLength": 1 },
+          "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "why": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "actions": {
       "description": "heal only: the fix plan, ranked and grouped.",
       "type": "array",
