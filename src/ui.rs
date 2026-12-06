@@ -367,6 +367,22 @@ pub fn verbose_hint(findings: &[Finding], st: &Style) -> Option<String> {
     })
 }
 
+/// The header above `pq-doctor heal`: the logo on a color terminal, like the
+/// audit, or one plain line otherwise.
+pub fn heal_header(findings: &[Finding], st: &Style) -> String {
+    let n = findings.len();
+    let sub = format!("heal · {n} layer{} checked", if n == 1 { "" } else { "s" });
+    if st.color {
+        format!("{}\n", st.banner(&sub))
+    } else {
+        format!(
+            "{} {}\n\n",
+            st.bold("pq-doctor"),
+            st.dim(&format!("· {sub}"))
+        )
+    }
+}
+
 /// Dim, wrapped lines indented by two spaces (footers and hints).
 pub fn note(text: &str, st: &Style) -> String {
     wrap(text, st.width.saturating_sub(2))
@@ -544,6 +560,21 @@ mod tests {
         assert!(out.contains('╭') && out.contains('╯'), "{out}");
         assert!(out.lines().all(|l| l.chars().count() <= 90), "{out}");
         assert!(!out.contains('\x1b'));
+    }
+
+    #[test]
+    fn heal_has_a_header() {
+        let plain = heal_header(&rows(), &Style::plain(80));
+        assert!(
+            plain.starts_with("pq-doctor · heal · 3 layers checked"),
+            "{plain}"
+        );
+        let st = Style {
+            color: true,
+            ..Style::plain(80)
+        };
+        assert!(heal_header(&rows(), &st)
+            .contains(MARK[0].split(' ').next().unwrap().chars().next().unwrap()));
     }
 
     #[test]
