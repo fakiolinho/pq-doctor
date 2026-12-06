@@ -25,6 +25,7 @@ mod target;
 mod telephony;
 mod tls;
 mod ui;
+mod verify;
 mod version;
 mod windows;
 mod workstation;
@@ -407,6 +408,12 @@ impl Cli {
             self.https_port = l.https_port;
             self.config_root = l.config_root.clone();
         }
+        if matches!(self.command, Some(Cmd::Verify { .. })) && self.format() == Format::Html {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor verify` prints a table or JSON; --format html is not available for it",
+            ));
+        }
         if self.cbom && self.format() != Format::Table {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
@@ -586,6 +593,15 @@ enum Cmd {
         rows: Rows,
         #[command(flatten)]
         judge: Judge,
+    },
+    /// Check a signed evidence pack offline (jackline-control-evidence-pack/1): its signature, its signer and every file in it.
+    Verify {
+        /// The evidence pack: a .zip with MANIFEST.json and MANIFEST.json.sig
+        pack: PathBuf,
+        /// The signer you expect: its base64 Ed25519 public key or its fingerprint (32 hex digits, colons optional).
+        /// Without it the key inside the pack is used, and the output says so.
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
+        key: Option<String>,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     Completions {
@@ -909,6 +925,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             }
         }
         Some(Cmd::App { packages, .. }) => plan::files_only(&ctx, "app", &paths(packages)),
+        Some(Cmd::Verify { pack, .. }) => plan::verify(&ctx, pack),
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
     };
@@ -992,6 +1009,38 @@ fn real_main() -> Result<ExitCode> {
             print_bytes(&shell::completions(Cli::command(), *shell))
         }
         Some(Cmd::Man) => print_bytes(&shell::man(Cli::command())?),
+        Some(Cmd::Verify { pack, key }) => {
+            let f =
+                std::fs::File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
+            let v = verify::verify(std::io::BufReader::new(f), key.as_deref(), &verify::LIMITS)
+                .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
+            let out = match cli.format() {
+                Format::Json => {
+                    #[derive(serde::Serialize)]
+                    struct Out<'a> {
+                        tool: &'static str,
+                        version: &'static str,
+                        pack: String,
+                        #[serde(flatten)]
+                        verdict: &'a verify::Verdict,
+                    }
+                    let o = Out {
+                        tool: "pq-doctor",
+                        version: env!("CARGO_PKG_VERSION"),
+                        pack: pack.display().to_string(),
+                        verdict: &v,
+                    };
+                    format!("{}\n", serde_json::to_string_pretty(&o)?)
+                }
+                _ => {
+                    let mut st = ui::Style::detect(cli.color(), cli.style);
+                    st.verbose = cli.verbose;
+                    verify::render(&v, &pack.display().to_string(), &st)
+                }
+            };
+            cli.deliver(&out)?;
+            Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
+        }
         None | Some(Cmd::Scan(_)) => {
             let opts = host::Options {
                 config_root: cli.config_root.clone(),

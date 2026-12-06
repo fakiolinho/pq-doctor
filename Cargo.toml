@@ -23,14 +23,20 @@ clap = { version = "4.5", features = ["derive"] }
 rustls = { version = "0.23.47" }
 serde = { version = "1", features = ["derive"] }
 x509-parser = "0.18"
-aws-lc-rs = "1"
+# 1.18+: ML-DSA-65 verification (`pq-doctor verify`) is in the stable API.
+aws-lc-rs = "1.18"
 serde_json = "1"
-# Inflate for `pq-doctor app` (APK/AAB/IPA are ZIP files); pure Rust, no other dependency.
-miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# Inflate for `pq-doctor app` (APK/AAB/IPA are ZIP files), and flate2's backend for `verify`; pure Rust.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 # `pq-doctor completions` and `pq-doctor man`: generated from the clap definition.
 clap_complete = "4.5"
 clap_mangen = "0.3"
 roff = "1"
+# `pq-doctor verify`: read evidence packs (zip, stored or deflate only; MIT). Entries are
+# read in memory, never extracted. flate2 is only here to pick its pure-Rust backend.
+zip = { version = "=7.3.0", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+base64 = "0.23"
 
 [dev-dependencies]
 rcgen = "0.14"

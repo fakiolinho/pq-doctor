@@ -362,3 +362,146 @@ fn privileged_is_accepted_hidden_and_changes_nothing() {
     let help = run(&["--help"]);
     assert!(!String::from_utf8_lossy(&help.stdout).contains("--privileged"));
 }
+
+/// An evidence pack (jackline-control-evidence-pack/1) signed with a fresh
+/// Ed25519 key; `tamper` changes a file after signing. Returns the pack and
+/// the signer's fingerprint.
+fn evidence_pack(tamper: bool) -> (PathBuf, String) {
+    use aws_lc_rs::digest::{digest, SHA256};
+    use aws_lc_rs::rand::SystemRandom;
+    use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
+    use base64::Engine;
+    use std::io::Write;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let doc = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+    let key = Ed25519KeyPair::from_pkcs8(doc.as_ref()).unwrap();
+    let pk = key.public_key().as_ref();
+    let fp = hex(digest(&SHA256, pk).as_ref()).as_bytes()[..32]
+        .chunks(4)
+        .map(|c| String::from_utf8(c.to_vec()).unwrap())
+        .collect::<Vec<_>>()
+        .join(":");
+    let files: Vec<(&str, &[u8])> =
+        vec![("findings.json", b"[]"), ("README.txt", b"Evidence pack\n")];
+    let manifest = serde_json::to_vec_pretty(&serde_json::json!({
+        "format": "jackline-control-evidence-pack/1",
+        "created_at": "2026-12-06T10:00:00Z",
+        "created_at_unix": 1_796_551_200,
+        "window": {"since_unix": 1_794_000_000, "until_unix": 1_796_551_200},
+        "signing": {"algorithm": "Ed25519", "public_key": b64.encode(pk), "fingerprint": fp},
+        "files": files.iter().map(|(p, b)| serde_json::json!({
+            "path": p, "sha256": hex(digest(&SHA256, b).as_ref()), "bytes": b.len(),
+        })).collect::<Vec<_>>(),
+    }))
+    .unwrap();
+    let sig = format!("{}\n", b64.encode(key.sign(&manifest).as_ref()));
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    z.start_file("MANIFEST.json", opts).unwrap();
+    z.write_all(&manifest).unwrap();
+    z.start_file("MANIFEST.json.sig", opts).unwrap();
+    z.write_all(sig.as_bytes()).unwrap();
+    for (p, b) in &files {
+        z.start_file(*p, opts).unwrap();
+        z.write_all(if tamper && *p == "findings.json" {
+            b"[1]"
+        } else {
+            b
+        })
+        .unwrap();
+    }
+    let path = tmp("pack.zip");
+    std::fs::write(&path, z.finish().unwrap().into_inner()).unwrap();
+    (path, fp)
+}
+
+#[test]
+fn verify_exit_status_is_0_verified_2_not_1_unreadable() {
+    let (good, fp) = evidence_pack(false);
+    let good = good.to_str().unwrap();
+    let o = bin().args(["verify", good]).output().unwrap();
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        out.contains(&format!("Verified: signed by {fp}, 2 files intact")),
+        "{out}"
+    );
+
+    // Pinned by fingerprint, colons or not.
+    for key in [fp.clone(), fp.replace(':', "")] {
+        let o = bin()
+            .args(["verify", good, "--key", &key])
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(0), "{key}");
+    }
+    // Pinned to another signer.
+    let o = bin()
+        .args([
+            "verify",
+            good,
+            "--key",
+            "0000:0000:0000:0000:0000:0000:0000:0000",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("signer: the pack was signed by key"));
+
+    let (bad, _) = evidence_pack(true);
+    let o = bin()
+        .args(["verify", bad.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2));
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.contains("NOT verified: 1 problem"), "{out}");
+    assert!(
+        out.contains("findings.json: 3 bytes in the pack, the manifest says 2"),
+        "{out}"
+    );
+
+    // JSON names the same problem.
+    let o = bin()
+        .args(["verify", bad.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["verified"], false);
+    assert_eq!(v["signer"]["algorithm"], "Ed25519");
+    assert!(v["pq_cosignature"].is_null());
+    assert_eq!(v["format"], "jackline-control-evidence-pack/1");
+    assert_eq!(v["window"]["until"], "2026-12-06T10:00:00Z");
+    assert_eq!(v["files"][0]["status"], "changed");
+    assert_eq!(v["problems"].as_array().unwrap().len(), 1);
+
+    // Not a zip, a missing file, a malformed --key, --format html: 1.
+    let junk = tmp("junk.zip");
+    std::fs::write(&junk, "not a zip").unwrap();
+    for args in [
+        vec!["verify", junk.to_str().unwrap()],
+        vec!["verify", "/nonexistent/pack.zip"],
+        vec!["verify", good, "--key", "nope"],
+        vec!["verify", good, "--format", "html"],
+        vec!["verify", good, "--strict"],
+    ] {
+        let o = bin().args(&args).output().unwrap();
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+    }
+
+    // --plan reads nothing and exits 0.
+    let o = bin()
+        .args(["verify", "/nonexistent/pack.zip", "--plan"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("nothing is extracted"));
+}
