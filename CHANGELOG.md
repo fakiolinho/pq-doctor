@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- Docs: the JSON Schema and JSON reference say that `machine_id` identifies the machine pq-doctor ran on, so it is the asset only for `scan`. Fleet tools should key other scopes by `asset` ([#95](https://github.com/fakiolinho/pq-doctor/issues/95)).
+
 ## 0.12.0 - 2026-12-06
 
 **Upgrading from 0.11:**

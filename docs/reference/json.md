@@ -58,6 +58,9 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 
 `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from. `asset` names what the report is about, which for `k8s` and a single-target `probe` is not that machine.
 
+!!! warning "`machine_id` is the scanner, not the asset"
+    Only for `scan` (scope `host`) is `machine_id` the identity of the asset. For `probe`, `k8s`, `docker`, `pcap`, `app` and `logs` it identifies the machine that made the report. Two endpoints probed from one laptop carry the same `machine_id`. A fleet tool that keys assets by `machine_id` should do so only for scope `host`, and use `asset` otherwise.
+
 ### Asset by scope
 
 `--asset` always wins. Without it:
