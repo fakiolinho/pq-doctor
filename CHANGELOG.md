@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-06
+
 **More runtimes and orchestrators** ([#56](https://github.com/fakiolinho/pq-doctor/issues/56)): Podman, containerd and Incus in `docker`; new `swarm`, `nomad`, `ecs` and `mesh` commands; OpenShift Routes in `k8s`. See [Other runtimes and orchestrators](https://fakiolinho.github.io/pq-doctor/guides/orchestrators/).
 
 ### Added
