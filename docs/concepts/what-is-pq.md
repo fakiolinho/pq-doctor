@@ -30,17 +30,17 @@ pq-doctor shows the signature scheme on every TLS row (`auth ECDSA_NISTP256_SHA2
 
 ## Deadlines
 
-| Who | What | When |
-|---|---|---|
-| US NSA, CNSA 2.0 | New National Security System purchases must support it | 1 Jan 2027 |
-| US NIST IR 8547 (final, Oct 2026) | RSA and elliptic curves *deprecated* | After 2030 |
-| | ... and *disallowed* | After 2035 |
-| US federal (OMB M-26-15) | High-value systems: PQ key establishment | 31 Dec 2030 |
-| EU coordinated roadmap | High-risk systems migrated; no stand-alone classical public-key crypto | End of 2030 |
-| | Everything else | End of 2035 |
-| UK NCSC | Discovery and plan | 2028 |
-| | Highest-priority migrations | 2031 |
-| | Complete | 2035 |
+| Who | What | When | Source |
+|---|---|---|---|
+| US NSA, CNSA 2.0 | New National Security System purchases must support it | 1 Jan 2027 | [NSA: CNSA 2.0 announcement](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) |
+| US NIST IR 8547 (final, Oct 2026) | RSA and elliptic curves *deprecated* | After 2030 | [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) |
+| | ... and *disallowed* | After 2035 | [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) |
+| US federal (OMB M-26-15) | High-value systems: PQ key establishment | 31 Dec 2030 | [OMB M-26-15 (PDF)](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) |
+| EU coordinated roadmap | High-risk systems migrated; no stand-alone classical public-key crypto | End of 2030 | [EU PQC roadmap](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography) |
+| | Everything else | End of 2035 | [EU PQC roadmap](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography) |
+| UK NCSC | Discovery and plan | 2028 | [NCSC: migration timelines](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines) |
+| | Highest-priority migrations | 2031 | [NCSC: migration timelines](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines) |
+| | Complete | 2035 | [NCSC: migration timelines](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines) |
 
 For most organisations the near-term ask is **inventory and evidence**: know what's classical, have a plan, and show progress. A pq-doctor run with `--json` is a dated, per-layer record of exactly that.
 
