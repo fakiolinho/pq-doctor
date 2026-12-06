@@ -32,7 +32,7 @@ With `-o`, pq-doctor prints `Wrote report.html` on stderr (and, on a terminal, t
 - **Search**: matches layer names, details, check ids, item names (runtime versions, containers) and endpoints.
 - **Expand all / Collapse all** opens every row.
 - **Light and dark**: follows your system; the button at the top right switches (remembered in the browser).
-- **Export**: the toolbar's buttons save the report as **PDF** (opens the print dialog; choose Save as PDF), **JSON** (the same data as `--format json`), **Markdown** (a table to paste into a ticket, wiki or PR) or **CSV** (for a spreadsheet; cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so they can't run as formulas). Everything happens in the browser: nothing is uploaded.
+- **Export**: the toolbar's buttons save the report as **PDF** (opens the print dialog; choose Save as PDF), **JSON** (the same data as `--format json`), **Markdown** (a summary and a table to paste into a ticket, wiki or PR; the same as `--format markdown`) or **CSV** (for a spreadsheet, with each row's stable `id` first; cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so they can't run as formulas). Everything happens in the browser: nothing is uploaded.
 - **Print or save as PDF**: printing expands every row, hides the controls, and always uses the light theme.
 
 Everything is readable with JavaScript turned off: rows still expand (they're plain `<details>` elements); only the filters, search, copy buttons and theme switch need it.

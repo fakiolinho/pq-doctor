@@ -75,13 +75,43 @@ Run the host audit inside the image you just built, so a base image with old Ope
 
 Keep stderr out of the JSON file: an error message in it would make the file unreadable for `jq` and `heal --from`. Then `pq-doctor heal --from /var/log/pq-doctor.json` gives the plan whenever you look.
 
+## GitHub code scanning (SARIF)
+
+`--format sarif` writes SARIF 2.1.0, which GitHub code scanning reads: each row that is not post-quantum becomes an error alert, each partial or unknown row a warning, and post-quantum and info rows are left out. Each check is a rule whose help links to its [findings glossary](../reference/findings.md) entry, and each alert carries the row's [stable id](../reference/json.md#finding-ids) as its fingerprint, so an alert stays the same alert from run to run and closes when the row turns post-quantum.
+
+```yaml
+name: Post-quantum
+on:
+  schedule: [{ cron: "0 6 * * 1" }]
+  workflow_dispatch:
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  pq:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pq-doctor
+        run: curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
+      - name: Probe production
+        run: pq-doctor probe --format sarif -o pq.sarif https://shop.example.com https://api.example.com
+      - name: Upload to code scanning
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: pq.sarif
+          category: pq-doctor-probe
+```
+
+On a machine instead: `pq-doctor scan --format sarif -o pq.sarif`. There are no source files behind the alerts, so each one is placed on `pq-doctor/<scope>/<asset>` (line 1), with the asset and the row label as its logical location; give each machine or target list its own `category` (or `--asset`) so their alerts don't replace each other. Leave `--strict` off in this job, or run the upload with `if: always()`: an exit status of 2 would otherwise skip the upload.
+
 ## Kubernetes
 
 The [Kubernetes guide](kubernetes.md) has a ready-made weekly CronJob that writes JSON to the pod log, ready for your log pipeline.
 
 ## Alerting on JSON
 
-Every run with `--json` has the same shape ([JSON output](../reference/json.md)). For example, to list what's red:
+Every run with `--json` has the same shape ([JSON output](../reference/json.md), with a [JSON Schema](../reference/report.schema.json)). Each row has a stable `id`, and the report names the machine it ran on (`asset`, `hostname`, `machine_id`, `os`, `labels`), so a fleet tool can file it without a wrapper script. For example, to list what's red:
 
 ```bash
 pq-doctor probe --json shop.example.com | jq -r '.findings[] | select(.status == "not_pq") | .layer'
@@ -92,3 +122,11 @@ To chart progress, keep `coverage` from each run (`percent` is `null` when nothi
 ```bash
 pq-doctor scan --json | jq -c '{at: .generated_at_unix, coverage}'
 ```
+
+To file reports from many machines, name them and label them:
+
+```bash
+pq-doctor scan --json --asset web-01 --asset-label env=prod --asset-label team=payments
+```
+
+For an issue or a PR, `--format markdown` prints a short summary and a table of every row.

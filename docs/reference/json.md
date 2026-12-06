@@ -1,16 +1,24 @@
 # JSON output
 
-Every command except `logs` prints the same shape with `--json` (or `--format json`, the same thing; add `-o report.json` to write it to a file). `logs --json` has [its own shape](#logs-json):
+Every command prints the same shape with `--json` (or `--format json`, the same thing; add `-o report.json` to write it to a file), `logs` and `heal` included. The shape is published as a JSON Schema: [`report.schema.json`](report.schema.json) (draft 2020-12), and `schema_version` says which version of it a report follows.
 
 ```json
 {
+  "schema_version": "1.0",
   "tool": "pq-doctor",
   "version": "0.11.2",
   "generated_at_unix": 1796489003,
   "scope": "probe",
+  "asset": "web-01",
+  "hostname": "web-01.internal",
+  "machine_id": "3f0c9a4e5b1d2c7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f",
+  "os": "Ubuntu 24.04",
+  "labels": { "env": "prod", "team": "payments" },
+  "counts": { "pq": 0, "partial": 0, "not_pq": 1, "unknown": 0, "info": 0, "total": 1 },
   "coverage": { "pq": 0, "partial": 0, "not_pq": 1, "unknown": 0, "total": 1, "percent": 0 },
   "findings": [
     {
+      "id": "tls:github.com-443",
       "layer": "tls github.com:443",
       "status": "not_pq",
       "detail": "TLS 1.3, only classical (X25519): server refused every PQ group (handshake_failure); auth ECDSA_NISTP256_SHA256 (classical)",
@@ -28,17 +36,50 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
 }
 ```
 
+## The envelope
+
 | Field | Type | Meaning |
 |---|---|---|
+| `schema_version` | string | The version of this shape, `"1.0"`. Fields are only added within a major version, and each addition bumps the minor (`"1.1"`); a breaking change would bump the major. |
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
-| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `k8s`, `pcap`, `app` or `heal`. `logs` appears only in `--cbom` output. |
-| `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts, their `total` (info rows are left out), and `percent`, `pq` out of `total` as an integer rounded down (99.6 is 99). `percent` is `null` when `total` is 0 (nothing to judge). A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
+| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `k8s`, `pcap`, `app`, `logs` or `heal`. |
+| `asset` | string | The name to file the report under: `--asset <NAME>`, or the hostname when it isn't given. |
+| `hostname` | string | The hostname of the machine pq-doctor ran on. |
+| `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container and when the OS has no machine id. |
+| `os` | string | The OS name and version of the machine pq-doctor ran on, e.g. `macOS 27.2`, `Ubuntu 24.04`, `Windows 11`. |
+| `labels` | object, optional | `--asset-label KEY=VALUE`, one entry per label (the last value wins for a key given twice). Left out when none are given. |
+| `counts` | object | Rows by status: `pq`, `partial`, `not_pq`, `unknown`, `info`, and `total` (every row, info included). |
+| `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts, their `total` (info rows are left out), and `percent`, `pq` out of `total` as an integer rounded down (99.6 is 99). `percent` is `null` when `total` is 0 (nothing to judge). For `logs` it counts connections, not rows. A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
+| `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)). |
+| `findings` | array | One entry per row, in scan order |
+
+`asset`, `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from.
+
+### Machine identity
+
+`machine_id` is HMAC-SHA256, keyed with the fixed string `pq-doctor machine-id v1`, of the OS's own machine id (trimmed and lower-cased), written as hex. The same machine always gets the same value, but the raw id never leaves it and can't be recovered from the report, and the value can't be matched against other tools' ids: the scheme systemd recommends for application-specific machine ids.
+
+| OS | Raw id |
+|---|---|
+| Linux | `/etc/machine-id`, or `/var/lib/dbus/machine-id` |
+| macOS | `IOPlatformUUID` from `ioreg -rd1 -c IOPlatformExpertDevice` |
+| Windows | `MachineGuid` from `reg query HKLM\SOFTWARE\Microsoft\Cryptography /v MachineGuid` |
+
+Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the field is left out: the id there belongs to the image, not the machine. Everything here is read locally; nothing touches the network, and `--plan` lists these reads when the output is a report.
+
+`--asset` takes 1 to 256 characters without control characters. `--asset-label` keys are 1 to 63 of `A-Z a-z 0-9 _ . -`; values are at most 256 characters without control characters. Anything else is a usage error (exit 1).
+
+## Findings
+
+| Field | Type | Meaning |
+|---|---|---|
+| `findings[].id` | string | A stable id for the row, unique within the report: `<check>:<slug>` ([below](#finding-ids)), e.g. `outbound-curl:git-over-https`, `tls:db.internal-443` |
 | `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
 | `findings[].status` | string | `pq`, `partial`, `not_pq`, `unknown` or `info` (a note, not a verdict, including local-only services; never fails `--strict`) |
 | `findings[].detail` | string | What was seen |
-| `findings[].check` | string | Which check made the row. Host audit (`scan`): `system-openssl`, `homebrew-openssl`, `crypto-policy`, `https-local`, `nginx`, `apache`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-httpie`, `outbound-wget`, `outbound-brew`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `nats`, `redis`, `smtp`, `services`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `inside-outside`, and `maybe-tls:<service>` for Oracle TCPS, Kafka, RabbitMQ, etcd and Vault. Developer machines: `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `versions-java`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`. Windows: `schannel`, `rdp`. `probe` and `k8s`: `tls`, `ssh`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `yugabytedb`, `nats`, `redis`, `smtp`, `rdp`, `ingress`, and `maybe-tls:<service>` for services that may run without TLS (`maybe-tls:oracle`, `maybe-tls:kafka`, `maybe-tls:mongodb`, ...). `docker`: `docker`, plus the host-audit checks of each container. `pcap`: `pcap`. `app`: `app`. The [findings glossary](findings.md) explains each one. |
+| `findings[].check` | string | Which check made the row. Host audit (`scan`): `system-openssl`, `homebrew-openssl`, `crypto-policy`, `https-local`, `nginx`, `apache`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-httpie`, `outbound-wget`, `outbound-brew`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `nats`, `redis`, `smtp`, `services`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `inside-outside`, and `maybe-tls:<service>` for Oracle TCPS, Kafka, RabbitMQ, etcd and Vault. Developer machines: `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `versions-java`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`. Windows: `schannel`, `rdp`. `probe` and `k8s`: `tls`, `ssh`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `yugabytedb`, `nats`, `redis`, `smtp`, `rdp`, `ingress`, and `maybe-tls:<service>` for services that may run without TLS (`maybe-tls:oracle`, `maybe-tls:kafka`, `maybe-tls:mongodb`, ...). `docker`: `docker`, plus the host-audit checks of each container. `pcap`: `pcap`. `app`: `app`. `logs`: `tls`. The [findings glossary](findings.md) explains each one. |
 | `findings[].section` | string, optional | `scan` reports only: the part of the host audit the row is shown in. `machine` (This machine), `outbound`, `services` (Databases and services), `developer-tools`, `outside` (`--domain` rows) or `other`. Findings stay in scan order; the table sorts each section red first. |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
 | `findings[].items` | array, optional | What a summary row is made of (each installed version, each container, each listening process, each captured connection): `name`, `status` (optional), `detail`. `-v` shows them in the table. |
@@ -47,6 +88,18 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
 | `fix.summary` | string | Why it matters |
 | `fix.steps[]` | array | `text`, and optionally `code` (commands or config) |
 | `fix.verify` | string, optional | Command that confirms the fix |
+
+### Finding ids
+
+`id` is `<check>:<slug>`. The slug comes from the row label (`layer`), lower-cased, with anything but letters, digits and `.` turned into `-`, and with what changes between runs on the same machine left out, so the same row on the same machine keeps its id:
+
+- Local ports (`PostgreSQL (:5432)` is `postgres:postgresql`; `phpstorm :9000 (JVM)` is `services:phpstorm-jvm`), process ids (`pid 4242`), paths (`SSH keys (~/.ssh)` is `ssh-keys:ssh-keys`) and versions (`Cronet 120.0.6099.0` is `app:cronet`) are dropped.
+- Rows about an endpoint (`probe`, `k8s`, `pcap`) keep host and port, since the endpoint is what the row is about, and drop a leading protocol word that repeats the check: `tls db.internal:443` is `tls:db.internal-443`, `ssh git.example.com:22` is `ssh:git.example.com-22`.
+- Rows that share a check get their own slug: `git over HTTPS` and `nvm downloads` are `outbound-curl:git-over-https` and `outbound-curl:nvm-downloads`.
+
+If two rows of one report still get the same id, the later ones get `-2`, `-3`, ... in row order.
+
+## `heal --json`
 
 `heal --json` adds one field, `actions`: the plan as `heal` prints it, ranked and grouped.
 
@@ -78,16 +131,27 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
 
 ## `logs --json`
 
+`logs` uses the same envelope (`scope` is `logs`). Its rows are the post-quantum share and one row per key-exchange group, and its counts are in `summary`:
+
 ```json
 {
-  "lines": 182330,
-  "with_group": 182330,
-  "pq": 166656,
-  "groups": { "P-256": 2114, "X25519": 13560, "X25519MLKEM768": 166656 },
-  "coverage": { "pq": 166656, "partial": 0, "not_pq": 15674, "unknown": 0, "total": 182330, "percent": 91 }
+  "schema_version": "1.0",
+  "scope": "logs",
+  "counts": { "pq": 1, "partial": 1, "not_pq": 2, "unknown": 0, "info": 0, "total": 4 },
+  "coverage": { "pq": 166656, "partial": 0, "not_pq": 15674, "unknown": 0, "total": 182330, "percent": 91 },
+  "summary": {
+    "lines": 182330,
+    "with_group": 182330,
+    "pq": 166656,
+    "groups": { "P-256": 2114, "X25519": 13560, "X25519MLKEM768": 166656 }
+  },
+  "findings": [
+    { "id": "tls:post-quantum-share", "layer": "Post-quantum share", "status": "partial", "detail": "91.4% of 182330 TLS connections", "check": "tls" },
+    { "id": "tls:p-256", "layer": "  P-256", "status": "not_pq", "detail": "2114 connections", "check": "tls" }
+  ]
 }
 ```
 
-`coverage` here counts connections, not rows: `pq` out of `with_group`, rounded down, `null` when no line had a group.
+`coverage` here counts connections, not rows: `pq` out of `with_group`, rounded down, `null` when no line had a group. Before 0.12, `logs --json` printed only the `summary` fields and `coverage`, at the top level.
 
-Field names and status values are stable within a minor version. Changes are listed in the [changelog](https://github.com/fakiolinho/pq-doctor/blob/main/CHANGELOG.md).
+Field names and status values are stable within a `schema_version` major version; new fields can appear in a minor one, so ignore fields you don't know. Changes are listed in the [changelog](https://github.com/fakiolinho/pq-doctor/blob/main/CHANGELOG.md).
