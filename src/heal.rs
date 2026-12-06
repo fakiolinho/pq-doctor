@@ -507,6 +507,8 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
         "pcap" => pcap_remedy(f, os),
 
+        "app" => app_remedy(f),
+
         "ssh-server" | "ssh" => {
             let version = version::triple_after(d, "OpenSSH_");
             let mut steps = Vec::new();
@@ -849,6 +851,105 @@ fn pcap_remedy(f: &Finding, os: &Os) -> Remedy {
         },
         steps,
         verify: Some(verify.join("\n")),
+    }
+}
+
+/// Rows from `pq-doctor app`: the fix depends on the TLS stack in the row.
+fn app_remedy(f: &Finding) -> Remedy {
+    let l = f.layer.as_str();
+    let verify = Some("pq-doctor app <rebuilt package>\npq-doctor pcap <capture of the app connecting>   # what devices actually negotiate".to_string());
+    let (summary, steps): (String, Vec<Step>) = if l.starts_with("Flutter engine") {
+        (
+            "dart:io (Flutter's HttpClient) offers X25519MLKEM768 only with the BoringSSL in Dart 3.13.7 / 3.14 and newer.".into(),
+            vec![
+                code("Move the app to Flutter 3.47.8+ or 3.50+ (Dart 3.13.7 / 3.14+) and rebuild:", "flutter upgrade\nflutter build apk   # or: flutter build ipa"),
+                step("Nothing else to change: dart:io uses BoringSSL's default groups. Plugins that use the platform's HTTP stack instead (cupertino_http, cronet_http, OkHttp-based plugins) follow their own rows."),
+            ],
+        )
+    } else if l.starts_with("Cronet") {
+        if l.contains("Google Play services") {
+            (
+                "The Cronet implementation comes from Google Play services on each device, so its version isn't in the package.".into(),
+                vec![
+                    step("Devices with a current Google Play services get a current Cronet: M133+ offers X25519MLKEM768 by default."),
+                    step("To control the version, bundle Cronet (org.chromium.net:cronet-embedded) at 133 or newer."),
+                ],
+            )
+        } else {
+            (
+                "Chromium's network stack (Cronet) offers X25519MLKEM768 by default on Android and iOS from M133.".into(),
+                vec![step("Update the bundled Cronet to 133 or newer (e.g. org.chromium.net:cronet-embedded) and rebuild.")],
+            )
+        }
+    } else if l.starts_with("bundled Conscrypt") {
+        (
+            "conscrypt-android offers X25519MLKEM768 by default from 2.7.0.".into(),
+            vec![code(
+                "Update the dependency and rebuild:",
+                "implementation(\"org.conscrypt:conscrypt-android:2.7.0\")   // or newer",
+            )],
+        )
+    } else if l.contains("platform TLS") {
+        (
+            "Android's platform TLS (Conscrypt) gets its X25519MLKEM768 default through a flag in its Google Play system update module, so whether a connection is post-quantum depends on the device.".into(),
+            vec![
+                step("Usually nothing to change in the app: OkHttp and HttpsURLConnection pick up the platform's default when the device has it. Check real devices with `pq-doctor pcap`."),
+                code(
+                    "To offer it on every device you support now, bundle conscrypt-android 2.7.0+ and install it as the first security provider at startup; OkHttp and HttpsURLConnection then use it (SSLContext.getInstance(\"TLS\")):",
+                    "implementation(\"org.conscrypt:conscrypt-android:2.7.0\")\n// Application.onCreate():\nSecurity.insertProviderAt(Conscrypt.newProvider(), 1)",
+                ),
+                step("Devices on Android 9 and older can't get Conscrypt updates: a bundled Conscrypt is the only way to reach them."),
+            ],
+        )
+    } else if l.starts_with("bundled OpenSSL") {
+        (
+            "The app bundles an OpenSSL without ML-KEM by default.".into(),
+            vec![step("Rebuild the native library (or update the SDK that ships it) against OpenSSL 3.5 or newer, which offers X25519MLKEM768 by default. Remove any SSL_CTX_set1_groups list that leaves it out.")],
+        )
+    } else if l.starts_with("Go ") {
+        (
+            "This Go code was built with a Go release before 1.24, which has no ML-KEM.".into(),
+            vec![code("Rebuild with Go 1.24 or newer:", "go install golang.org/x/mobile/cmd/gomobile@latest\ngomobile bind -target=android ./...   # with Go 1.24+ on PATH")],
+        )
+    } else if l.contains("system TLS") {
+        (
+            "Apple's system TLS (URLSession, Network.framework) offers X25519MLKEM768 by default from iOS, iPadOS, macOS and visionOS 26; devices on older versions connect classically.".into(),
+            vec![
+                step("Nothing to change in code if the app uses URLSession or Network.framework: devices that update to 26 become post-quantum."),
+                step("When you can drop older OS versions, raise the deployment target (MinimumOSVersion / LSMinimumSystemVersion) to 26."),
+            ],
+        )
+    } else if l.starts_with("Secure Transport") {
+        (
+            "Secure Transport is Apple's legacy TLS API; Apple says it won't support quantum-secure TLS.".into(),
+            vec![step("Move the code (or the library) that calls SSLHandshake to URLSession or Network.framework, which offer X25519MLKEM768 by default from iOS/macOS 26.")],
+        )
+    } else if l.starts_with("App Transport Security") {
+        (
+            "App Transport Security exceptions let the app use plain HTTP, which has no key exchange at all.".into(),
+            vec![
+                step("Remove NSAllowsArbitraryLoads and the per-domain NSExceptionAllowsInsecureHTTPLoads keys from Info.plist once those servers serve HTTPS."),
+                step("Remove NSExceptionMinimumTLSVersion overrides once the servers support TLS 1.3, and check them with `pq-doctor probe <host>`."),
+            ],
+        )
+    } else if l.starts_with("Cleartext HTTP") {
+        (
+            "The app is allowed to send plain HTTP, which has no key exchange at all.".into(),
+            vec![step("Set android:usesCleartextTraffic=\"false\" in the manifest and remove cleartextTrafficPermitted=\"true\" from the network security config once those servers serve HTTPS.")],
+        )
+    } else {
+        (
+            "pq-doctor can't tell from the package whether this TLS stack offers ML-KEM.".into(),
+            vec![
+                step("Capture the app's traffic from a device and read it with `pq-doctor pcap`: the ClientHello shows whether it offers X25519MLKEM768."),
+                step("Check the library's release notes for ML-KEM (X25519MLKEM768) support, and update it."),
+            ],
+        )
+    };
+    Remedy {
+        summary,
+        steps,
+        verify,
     }
 }
 

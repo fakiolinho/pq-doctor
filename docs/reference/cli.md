@@ -17,6 +17,7 @@ Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older sc
 | `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
+| `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
 
 ## Options for every command
 
@@ -93,6 +94,14 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 | `<FILES>...` | Capture files: `.pcap` or `.pcapng` from tcpdump, Wireshark, dumpcap or tshark. Several files are read as one capture. |
 
 Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IPv6; Ethernet, Linux cooked, raw IP and loopback link types) and gives a verdict per connection. QUIC connections are counted but not analysed yet. Reads the file only: it sends nothing.
+
+## `app`
+
+| Option | Effect |
+|---|---|
+| `<PACKAGES>...` | App packages: `.apk`, `.aab`, `.ipa`, or an `.app` directory (iOS or macOS). Each is read on its own. |
+
+Reads the manifest or `Info.plist`, native libraries, dex files and framework binaries, and gives one row per TLS stack (Flutter, Cronet, OkHttp and the platform TLS, Conscrypt, bundled OpenSSL, Go, the Apple system TLS against the minimum OS) plus App Transport Security, cleartext and network security config rows. Reads the package locally, extracts and runs nothing, and sends nothing.
 
 ## Exit status
 

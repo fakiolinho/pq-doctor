@@ -13,6 +13,7 @@ Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh` (Li
 - `pq-doctor k8s`: discover and probe Services and Ingresses (run as a pod; see deploy/k8s/pq-doctor.yaml)
 - `pq-doctor logs <files>`: post-quantum share of real connections from nginx `$ssl_curve` logs
 - `pq-doctor pcap <files>`: per-connection verdicts (TLS ClientHello/ServerHello, SSH KEXINIT) from .pcap/.pcapng captures, for devices that can't run pq-doctor (phones, TVs, IoT, payment terminals); says whether client or server was not ready
+- `pq-doctor app <packages>`: static read of a mobile app package (.apk, .aab, .ipa, .app): TLS stacks shipped (Flutter/Dart, Cronet, OkHttp → Android platform TLS, Conscrypt, bundled OpenSSL, Go, Apple system TLS vs minimum OS, Secure Transport, ATS and cleartext exceptions) and whether each can offer X25519MLKEM768
 - Global flags: `--json`, `--cbom` (CycloneDX 1.6 CBOM with certificate inventory), `--fix`, `--strict` (exit 2 if any row is not PQ), `--brief`, `--offline`, `--color auto|always|never`, `--timeout`
 
 Statuses: `pq`, `partial`, `not_pq`, `unknown`. JSON rows have `layer`, `status`, `detail`, `check`, `fix` (`summary`, `steps[{text, code}]`, `verify`) and `evidence` (protocol, version, groups, signature, certificate).
@@ -27,6 +28,7 @@ Statuses: `pq`, `partial`, `not_pq`, `unknown`. JSON rows have `layer`, `status`
 - [Docker](https://fakiolinho.github.io/pq-doctor/guides/docker/)
 - [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/)
 - [Check any device from a packet capture](https://fakiolinho.github.io/pq-doctor/guides/pcap/)
+- [Check a mobile app](https://fakiolinho.github.io/pq-doctor/guides/apps/)
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/)
 - [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): what decides PQ for each language, protocol, database, broker, telephony and container platform
 - [CLI reference](https://fakiolinho.github.io/pq-doctor/reference/cli/)
