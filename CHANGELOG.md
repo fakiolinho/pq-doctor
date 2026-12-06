@@ -4,6 +4,32 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
+**More operating systems.**
+- **Linux:** Amazon Linux 2 and 2023, SLES and openSUSE (Leap 15/16, Tumbleweed), Arch, Oracle Linux and Wolfi/Chainguard are recognised, each with fix plans that use its own package manager.
+- **Container OSes:** Bottlerocket, Flatcar and Talos get advice to scan the workloads instead.
+- **FreeBSD:** a binary now ships (x86_64, FreeBSD 14+).
+- **OpenBSD:** build from source.
+- **LibreSSL:** 4.3 and newer count as PQ ready.
+
+### Added
+
+- **More OSes** ([#55](https://github.com/fakiolinho/pq-doctor/issues/55)). The host audit recognizes them from `/etc/os-release`, and `heal` gives each one its own commands and says plainly where a release has no path to ML-KEM:
+    - **Amazon Linux 2** (OpenSSL 1.0.2/1.1.1, end of support 2026-06-30): no in-place path, move to Amazon Linux 2023. Before, it was taken for an EL2 box. **Amazon Linux 2023**: `dnf upgrade --releasever=latest` (OpenSSL 3.5 since 2023.10.20260330), then `update-crypto-policies --set DEFAULT:PQ`, since its DEFAULT policy leaves ML-KEM out.
+    - **SUSE**: SLES 15 and openSUSE Leap 15 (OpenSSL 3.1) migrate to 16 (`opensuse-migration-tool` on Leap); SLES/Leap 16 (OpenSSL 3.5, OpenSSH 10, ML-KEM in DEFAULT) and Tumbleweed get `zypper` commands.
+    - **Arch** and Arch-based distros: `pacman -Syu`. **Wolfi and Chainguard images**: pull the latest image and rebuild (`apk upgrade` on a long-lived box).
+    - **Oracle Linux 8/9/10**, with RHEL: EL9 now gets `dnf upgrade` to 9.7+ (which rebased OpenSSL to 3.5) and the crypto policy's PQ module, instead of only "move to EL10"; EL8 gets Leapp/ELevate to EL10.
+    - **Bottlerocket, Flatcar and Talos**: the host isn't where TLS terminates, so the plan has no package commands and points at `pq-doctor docker` and `pq-doctor k8s`.
+    - **FreeBSD** (from os-release, or `uname -r` where it's missing): FreeBSD 14's base OpenSSL is 3.0, so `freebsd-update` to 15 (base OpenSSL 3.5); services restart with `service`. **OpenBSD**: `sysupgrade`, `rcctl`, and `doas` instead of `sudo`.
+    - Inside containers on these bases, the rebuild advice names the right base image (`amazonlinux:2023`, `opensuse/leap:16.0`, `archlinux:latest`, the latest Chainguard tag).
+- **A FreeBSD binary**: `pq-doctor-x86_64-unknown-freebsd.tar.gz` in every release, for FreeBSD 14 and newer on amd64, cross-compiled against a FreeBSD 14 sysroot (`scripts/build_freebsd.sh`) and smoke-tested on FreeBSD 14.4 and 15.1 in a VM before the release. `install.sh` picks it on FreeBSD. CI cross-compiles it on every pull request. There's no OpenBSD binary (Rust's OpenBSD targets are tier 3): build it there with `cargo install pq-doctor`. See [FreeBSD and OpenBSD](https://fakiolinho.github.io/pq-doctor/platforms/bsd/).
+- **End-to-end images in CI for Amazon Linux 2023, openSUSE Leap 16.0, Arch and Wolfi**, each with nginx and sshd, checking the verdicts each one should give.
+
+### Changed
+
+- **LibreSSL 4.3 and newer count as PQ ready.** LibreSSL 4.3.0 added the X25519MLKEM768 key share to TLS, and its libssl offers it first by default (OpenBSD 8.0 ships 4.4). LibreSSL 4.0 to 4.2 are now "not PQ ready" instead of "unknown": they have ML-KEM inside libcrypto at most, never in TLS. Rows that infer from a LibreSSL version say "needs LibreSSL 4.3+ or OpenSSL 3.5+".
+
 ## 0.13.0 - 2026-12-06
 
 **Non-intrusive operation.** This release is for teams whose change control forbids running things inside containers or probing without limits:
@@ -32,23 +58,6 @@ Building from source now needs Rust 1.88. That was already true, but Cargo.toml 
 - Docs: the JSON Schema and JSON reference say that `machine_id` identifies the machine pq-doctor ran on, so it is the asset only for `scan`. Fleet tools should key other scopes by `asset` ([#95](https://github.com/fakiolinho/pq-doctor/issues/95)).
 - The security page lists `image`, `docker --no-exec`, `--rate`, `--redact` and the namespace-scoped manifest in its per-command table and network audit.
 - Commands, in `--help`, the docs, the README and llms.txt: scan, heal, probe, docker, **image**, k8s, pcap, app, logs, verify, push, trace-server, completions, man.
-
-### Added
-
-- **More OSes** ([#55](https://github.com/fakiolinho/pq-doctor/issues/55)). The host audit recognizes them from `/etc/os-release`, and `heal` gives each one its own commands and says plainly where a release has no path to ML-KEM:
-    - **Amazon Linux 2** (OpenSSL 1.0.2/1.1.1, end of support 2026-06-30): no in-place path, move to Amazon Linux 2023. Before, it was taken for an EL2 box. **Amazon Linux 2023**: `dnf upgrade --releasever=latest` (OpenSSL 3.5 since 2023.10.20260330), then `update-crypto-policies --set DEFAULT:PQ`, since its DEFAULT policy leaves ML-KEM out.
-    - **SUSE**: SLES 15 and openSUSE Leap 15 (OpenSSL 3.1) migrate to 16 (`opensuse-migration-tool` on Leap); SLES/Leap 16 (OpenSSL 3.5, OpenSSH 10, ML-KEM in DEFAULT) and Tumbleweed get `zypper` commands.
-    - **Arch** and Arch-based distros: `pacman -Syu`. **Wolfi and Chainguard images**: pull the latest image and rebuild (`apk upgrade` on a long-lived box).
-    - **Oracle Linux 8/9/10**, with RHEL: EL9 now gets `dnf upgrade` to 9.7+ (which rebased OpenSSL to 3.5) and the crypto policy's PQ module, instead of only "move to EL10"; EL8 gets Leapp/ELevate to EL10.
-    - **Bottlerocket, Flatcar and Talos**: the host isn't where TLS terminates, so the plan has no package commands and points at `pq-doctor docker` and `pq-doctor k8s`.
-    - **FreeBSD** (from os-release, or `uname -r` where it's missing): FreeBSD 14's base OpenSSL is 3.0, so `freebsd-update` to 15 (base OpenSSL 3.5); services restart with `service`. **OpenBSD**: `sysupgrade`, `rcctl`, and `doas` instead of `sudo`.
-    - Inside containers on these bases, the rebuild advice names the right base image (`amazonlinux:2023`, `opensuse/leap:16.0`, `archlinux:latest`, the latest Chainguard tag).
-- **A FreeBSD binary**: `pq-doctor-x86_64-unknown-freebsd.tar.gz` in every release, for FreeBSD 14 and newer on amd64, cross-compiled against a FreeBSD 14 sysroot (`scripts/build_freebsd.sh`) and smoke-tested on FreeBSD 14.4 and 15.1 in a VM before the release. `install.sh` picks it on FreeBSD. CI cross-compiles it on every pull request. There's no OpenBSD binary (Rust's OpenBSD targets are tier 3): build it there with `cargo install pq-doctor`. See [FreeBSD and OpenBSD](https://fakiolinho.github.io/pq-doctor/platforms/bsd/).
-- **End-to-end images in CI for Amazon Linux 2023, openSUSE Leap 16.0, Arch and Wolfi**, each with nginx and sshd, checking the verdicts each one should give.
-
-### Changed
-
-- **LibreSSL 4.3 and newer count as PQ ready.** LibreSSL 4.3.0 added the X25519MLKEM768 key share to TLS, and its libssl offers it first by default (OpenBSD 8.0 ships 4.4). LibreSSL 4.0 to 4.2 are now "not PQ ready" instead of "unknown": they have ML-KEM inside libcrypto at most, never in TLS. Rows that infer from a LibreSSL version say "needs LibreSSL 4.3+ or OpenSSL 3.5+".
 
 ## 0.12.0 - 2026-12-06
 
@@ -171,17 +180,12 @@ See [Security, network and privileges](https://fakiolinho.github.io/pq-doctor/re
 
 ### Added
 
+- The terminal logo (the half-block "pq" mark and its gradient) as SVG: at the top of the README, as the docs site's logo and favicon, and on the docs home page, in light and dark variants.
 - Screenshots of real output (`pq-doctor scan` and `heal` on Ubuntu 24.04) in the README, on the docs home page and in the quickstart, with a text version under each. `scripts/screenshots.py` regenerates images and text from a real run before each release, so they don't drift.
-
 - **More databases, brokers and services**: SQL Server (`mssql://`, 1433: TDS 8.0 strict, else TLS inside TDS 7.x PRELOGIN, never logging in), NATS (`nats://`, 4222: `INFO`, then TLS, or TLS first), CockroachDB (`cockroach://`, 26257) and YugabyteDB (`yugabyte://`) over PostgreSQL's SSLRequest, Oracle TCPS (`oracle://`, 2484), and named rows and fix plans for Kafka, RabbitMQ, MQTT, etcd, Consul, Vault, Cassandra/ScyllaDB, ClickHouse, Neo4j, CouchDB, Memcached, Qdrant, Weaviate, Milvus, Chroma, Meilisearch and Typesense. Shared ports (8000, 8080, 8200, 50051) need a scheme or a Kubernetes port name. `pq-doctor scan` also checks SQL Server, Oracle TCPS, CockroachDB, Kafka, RabbitMQ, NATS, etcd and Vault when their ports are open locally.
 - **Listening services** in `pq-doctor scan`: every process listening on a TCP port, judged by the TLS stack in its binary: the Go release it was built with (and a `tlsmlkem=0` GODEBUG), its JDK, the OpenSSL it loads or embeds, rustls and its crypto provider. Go, C/C++, Rust and JVM services (Traefik, Caddy, Vault, HAProxy, Envoy, Kafka, Elasticsearch, ...) are no longer invisible. `-v` lists each process; one that's clearly not PQ and listens beyond loopback gets its own row, and `heal` gives a fix per stack. Reads only local files; needs root on Linux to see other users' processes.
 - **`pq-doctor app <packages>`**: reads a mobile app package (APK, AAB, IPA, or an iOS/macOS `.app`) locally and reports the TLS stacks it ships or relies on (Flutter's dart:io, Cronet, OkHttp and Android's platform TLS, Conscrypt, a bundled OpenSSL, Go, Apple's system TLS against the app's minimum OS, Secure Transport), whether each can offer X25519MLKEM768, and what holds it back (old bundled libraries, App Transport Security and cleartext exceptions), with a fix plan per stack. It extracts and runs nothing. Guide: [Check a mobile app](https://fakiolinho.github.io/pq-doctor/guides/apps/).
 - **winget**: `winget install fakiolinho.pq-doctor` (Windows x64 and ARM64). Releases open the winget update automatically once `WINGET_PUBLISH` and `WINGET_TOKEN` are set.
-
-### Changed
-
-
-
 
 ## 0.9.0 - 2026-12-06
 
