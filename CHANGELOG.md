@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Link previews for the docs** ([#109](https://github.com/fakiolinho/pq-doctor/issues/109)): every page has Open Graph and Twitter card tags (title, description, canonical URL) and a 1200×630 social card image, so shared links show a title, a description and the pq-doctor card. `scripts/social_card.sh` re-renders the card from `docs/assets/social-card.svg`.
+
 ### Changed
 
 - Fleet reports: the JSON reference documents the contract for splitting a `merge` report per asset. Every finding's `asset` names an entry of `assets[]`, also with `--redact`, and each (asset, scope) appears once without `--all`. A test enforces it ([#107](https://github.com/fakiolinho/pq-doctor/issues/107)).
