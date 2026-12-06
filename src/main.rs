@@ -9,6 +9,7 @@ mod host;
 mod k8s;
 mod logs;
 mod outside;
+mod pcap;
 mod progress;
 mod report;
 mod ssh;
@@ -35,7 +36,8 @@ use report::{Finding, Report, Status};
     version,
     about = "Post-quantum readiness audit for this host: TLS, SSH, outbound runtimes, tunnels, databases.",
     long_about = "Run with no subcommand on a server to audit it from the inside.\n\
-                  `probe` checks remote endpoints; `logs` measures what real connections negotiated.\n\n\
+                  `probe` checks remote endpoints; `logs` measures what real connections negotiated;\n\
+                  `pcap` reads handshakes from a packet capture (phones, TVs, IoT, terminals).\n\n\
                   Network use: local-port handshakes, plus (unless --offline) one HTTPS request per\n\
                   runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace to see what it negotiates."
 )]
@@ -158,6 +160,12 @@ enum Cmd {
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
     Logs {
         /// Access-log files whose lines include the key-exchange group (nginx $ssl_curve)
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+    },
+    /// Read TLS and SSH handshakes from packet captures (tcpdump, Wireshark): a verdict per connection, for any device.
+    Pcap {
+        /// Capture files: .pcap or .pcapng, e.g. from `tcpdump -w capture.pcap`
         #[arg(required = true)]
         files: Vec<PathBuf>,
     },
@@ -506,6 +514,27 @@ fn real_main() -> Result<ExitCode> {
                 ));
             }
             emit(&cli, "logs", findings, "", &heal::Os::Remote)
+        }
+        Some(Cmd::Pcap { files }) => {
+            let spin = progress::start("Reading the capture", spin_color(cli.color));
+            let analysis = pcap::scan(files);
+            drop(spin);
+            let analysis = analysis?;
+            let (mut findings, footer) = pcap::findings(&analysis);
+            if findings.is_empty() {
+                findings.push(
+                    Finding::new(
+                        "capture",
+                        Status::Info,
+                        format!(
+                            "no TLS, SSH or QUIC handshakes in {} packets",
+                            analysis.packets
+                        ),
+                    )
+                    .with_check("pcap"),
+                );
+            }
+            emit(&cli, "pcap", findings, &footer, &heal::Os::Remote)
         }
     }
 }

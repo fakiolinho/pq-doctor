@@ -61,6 +61,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Inside-out.** It runs on the host and sees what an outside scanner can't: outbound calls from PHP, Ruby, Python and Node, the SSH client, the tunnel, the database on `localhost`, and pinned groups in nginx and Apache config.
 - **Negotiated, not assumed.** Every TLS row is a real handshake. Outbound rows make a real request and read back the group the server saw. Version-based guesses are clearly labelled "inferred".
 - **Delivered, not just offered.** `pq-doctor logs` counts the key exchange your *real visitors* used, from nginx's `$ssl_curve`. A client without PQ support silently falls back to classical, and only your logs show it.
+- **Any device, from a capture.** `pq-doctor pcap` reads the cleartext handshakes in a tcpdump or Wireshark capture taken next to a phone, TV, IoT device or payment terminal, and says per connection whether it was PQ and, if not, whether the device or the server held it back.
 - **Telephony-aware.** It reads Asterisk, FreeSWITCH and Kamailio configs (plaintext SIP, TLS pinned to 1.2, unencrypted or SDES media), and probes `sips://`, `wss://` and `turns://`.
 - **Audit-ready.** Every TLS row records the certificate (key, size, expiry), and `--cbom` turns any run into a CycloneDX 1.6 cryptography bill of materials.
 - **Container-aware.** `pq-doctor docker` audits every running container from the host. The image is a 6 MB static binary you can `COPY --from` into any image as a CI gate.
@@ -114,6 +115,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor k8s` | Discovers Services and Ingresses through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
 | `pq-doctor heal` | Prints a fix plan for every row that isn't post-quantum. `--from report.json` heals a saved report. Changes nothing. |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
+| `pq-doctor pcap <files>` | Reads a packet capture (tcpdump, Wireshark) and gives a verdict per TLS and SSH connection: for phones, TVs, IoT devices and payment terminals that can't run pq-doctor. Says whether the client or the server wasn't ready. |
 
 | Flag | Effect |
 |---|---|

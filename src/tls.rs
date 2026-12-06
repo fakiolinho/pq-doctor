@@ -66,6 +66,21 @@ pub fn is_pq_group(name: &str) -> bool {
     n.contains("MLKEM") || n.contains("KYBER") || n.contains("ML_KEM")
 }
 
+/// The name of a TLS named group (key exchange) by its codepoint, as the
+/// probes print it; codepoints rustls doesn't name are spelled out here or
+/// shown in hex.
+pub fn group_name(code: u16) -> String {
+    match code {
+        0x11ed => "SecP384r1MLKEM1024".into(),
+        0x6399 => "X25519Kyber768Draft00".into(),
+        0x639a => "SecP256r1Kyber768Draft00".into(),
+        _ => rustls::NamedGroup::from(code)
+            .as_str()
+            .map(String::from)
+            .unwrap_or_else(|| format!("0x{code:04x}")),
+    }
+}
+
 #[derive(Debug)]
 struct RecordingVerifier {
     provider: Arc<CryptoProvider>,

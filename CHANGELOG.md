@@ -32,6 +32,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **`pq-doctor pcap <files>`**: per-connection verdicts from a packet capture (tcpdump, Wireshark; pcap and pcapng), for devices that can't run pq-doctor: phones, smart TVs, IoT devices, payment terminals. It reads each TLS ClientHello/ServerHello (including HelloRetryRequest and TLS 1.2 ServerKeyExchange) and SSH KEXINIT, groups connections by server, and says whether the client or the server held a connection back from ML-KEM, with a fix plan for each side. QUIC connections are counted but not analysed yet. Guide: [Check any device from a packet capture](https://fakiolinho.github.io/pq-doctor/guides/pcap/).
 - **Scoop**: `scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket`, then `scoop install fakiolinho/pq-doctor` (Windows x64 and ARM64). The bucket follows each release automatically and is install-tested on Windows.
 - **Progress spinner** on stderr while a scan, `heal`, `probe`, `k8s`, `docker` or `logs` runs: the current step ("Checking outbound HTTPS from Node.js", "Auditing container web (2 of 5)", "Probing 40 endpoints (16 done)") and the elapsed time. Only on a terminal, only after 300 ms, and erased before the results.
 

@@ -16,6 +16,7 @@ With no command, pq-doctor audits the host it runs on.
 | `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
 | `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
+| `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 
 ## Options for every command
 
@@ -84,6 +85,14 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 | Option | Effect |
 |---|---|
 | `<FILES>...` | Access logs whose lines include the group (nginx `$ssl_curve`) |
+
+## `pcap`
+
+| Option | Effect |
+|---|---|
+| `<FILES>...` | Capture files: `.pcap` or `.pcapng` from tcpdump, Wireshark, dumpcap or tshark. Several files are read as one capture. |
+
+Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IPv6; Ethernet, Linux cooked, raw IP and loopback link types) and gives a verdict per connection. QUIC connections are counted but not analysed yet. Reads the file only: it sends nothing.
 
 ## Exit status
 

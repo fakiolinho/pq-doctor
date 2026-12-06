@@ -170,6 +170,7 @@ pub const GLOSSARY: &[&str] = &[
     "freeswitch-sip",
     "freeswitch-media",
     "kamailio-sip",
+    "pcap",
 ];
 
 /// The glossary anchor for a check (several checks share one entry).
@@ -270,6 +271,8 @@ mod glossary_tests {
             include_str!("outside.rs"),
             include_str!("k8s.rs"),
             include_str!("logs.rs"),
+            include_str!("pcap.rs"),
+            include_str!("main.rs"),
             include_str!("report.rs"),
         ]
         .concat();

@@ -508,6 +508,8 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
         "https-local" | "tls" | "ingress" => tls_remedy(f, os, check),
 
+        "pcap" => pcap_remedy(f, os),
+
         "ssh-server" | "ssh" => {
             let version = version::triple_after(d, "OpenSSH_");
             let mut steps = Vec::new();
@@ -771,6 +773,75 @@ fn tls_remedy(f: &Finding, os: &Os, check: &str) -> Remedy {
         summary: "This TLS endpoint only negotiates classical key exchange.".into(),
         steps,
         verify: Some(probe_cmd(f)),
+    }
+}
+
+/// A row from a packet capture. Who has to change depends on which side
+/// wasn't ready: the server (it chose classical although the client offered
+/// ML-KEM) or the client (it offered only classical groups). A row can hold
+/// both kinds of connection.
+fn pcap_remedy(f: &Finding, os: &Os) -> Remedy {
+    let ssh = f.layer.starts_with("ssh ");
+    if f.status == Status::Unknown {
+        return Remedy {
+            summary: "The capture doesn't show this connection's handshake, so there's no verdict.".into(),
+            steps: vec![
+                step("Start the capture before the device connects: start tcpdump, then restart the app, toggle Wi-Fi or reboot the device so it opens new connections."),
+                step("Capture both directions: on the hotspot or router the device uses, or on a mirror (SPAN) port, not where only one side of the traffic passes."),
+            ],
+            verify: Some("pq-doctor pcap <new capture>".into()),
+        };
+    }
+    let bad: Vec<&str> = if f.items.is_empty() {
+        vec![f.detail.as_str()]
+    } else {
+        f.items
+            .iter()
+            .filter(|i| i.status == Some(Status::NotPq))
+            .map(|i| i.detail.as_str())
+            .collect()
+    };
+    let client_side = bad.iter().any(|d| d.contains("offered only classical"));
+    let server_side = bad.iter().any(|d| !d.contains("offered only classical"));
+    let mut steps = Vec::new();
+    let mut verify = Vec::new();
+    if server_side {
+        let server = if ssh {
+            remedy(
+                &Finding {
+                    check: "ssh".into(),
+                    items: Vec::new(),
+                    ..f.clone()
+                },
+                os,
+            )
+        } else {
+            Some(tls_remedy(f, os, "tls"))
+        };
+        steps.push(step(
+            "The server side: it chose a classical key exchange although the client offered a post-quantum one. Fix the server (or ask whoever runs it):",
+        ));
+        steps.extend(server.map(|r| r.steps).unwrap_or_default());
+        verify.push(probe_cmd(f));
+    }
+    if client_side {
+        if ssh {
+            steps.push(step("The client side: it offered only classical key exchanges. Upgrade the SSH client (OpenSSH 9.9+ offers mlkem768x25519-sha256 by default; 9.0+ offers sntrup761x25519-sha512) and remove any `KexAlgorithms` line in its config that leaves them out."));
+        } else {
+            steps.push(step("The client side: the device offered only classical groups, so no server could have made this connection post-quantum. Update the device's OS and the app that made the connection. Current Chrome, Edge, Firefox and Safari, and Apple's system networking from iOS/macOS 26, offer X25519MLKEM768; older OS versions and apps that bring their own TLS library often don't."));
+            steps.push(step("Smart TVs, IoT devices, consoles and payment terminals: install the latest firmware, capture again, and if it still offers only classical groups, ask the vendor for their post-quantum TLS timeline."));
+            steps.push(step("If the client is your own software: upgrade its TLS stack (OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC) and remove pinned group lists."));
+        }
+        verify.push("sudo tcpdump -i <interface> -w after.pcap 'tcp port 443 or tcp port 22'\npq-doctor pcap after.pcap".into());
+    }
+    Remedy {
+        summary: match (server_side, client_side) {
+            (true, true) => "Some clients offered ML-KEM and the server still chose classical; other clients offered only classical key exchange.".into(),
+            (false, true) => "The clients offered only classical key exchange, so the fix is on the device, not the server.".into(),
+            _ => "The client offered ML-KEM, but the server chose a classical key exchange.".into(),
+        },
+        steps,
+        verify: Some(verify.join("\n")),
     }
 }
 
