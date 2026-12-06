@@ -14,10 +14,16 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 - The terminal logo (the half-block "pq" mark and its gradient) as SVG: at the top of the README, as the docs site's logo and favicon, and on the docs home page, in light and dark variants.
 - Screenshots of real output (`pq-doctor scan` and `heal` on Ubuntu 24.04) in the README, on the docs home page and in the quickstart, with a text version under each. `scripts/screenshots.py` regenerates images and text from a real run before each release, so they don't drift.
+
+- The terminal logo (the half-block "pq" mark and its gradient) as SVG: at the top of the README, as the docs site's logo and favicon, and on the docs home page, in light and dark variants.
 - **More databases, brokers and services**: SQL Server (`mssql://`, 1433: TDS 8.0 strict, else TLS inside TDS 7.x PRELOGIN, never logging in), NATS (`nats://`, 4222: `INFO`, then TLS, or TLS first), CockroachDB (`cockroach://`, 26257) and YugabyteDB (`yugabyte://`) over PostgreSQL's SSLRequest, Oracle TCPS (`oracle://`, 2484), and named rows and fix plans for Kafka, RabbitMQ, MQTT, etcd, Consul, Vault, Cassandra/ScyllaDB, ClickHouse, Neo4j, CouchDB, Memcached, Qdrant, Weaviate, Milvus, Chroma, Meilisearch and Typesense. Shared ports (8000, 8080, 8200, 50051) need a scheme or a Kubernetes port name. `pq-doctor scan` also checks SQL Server, Oracle TCPS, CockroachDB, Kafka, RabbitMQ, NATS, etcd and Vault when their ports are open locally.
 - **Listening services** in `pq-doctor scan`: every process listening on a TCP port, judged by the TLS stack in its binary: the Go release it was built with (and a `tlsmlkem=0` GODEBUG), its JDK, the OpenSSL it loads or embeds, rustls and its crypto provider. Go, C/C++, Rust and JVM services (Traefik, Caddy, Vault, HAProxy, Envoy, Kafka, Elasticsearch, ...) are no longer invisible. `-v` lists each process; one that's clearly not PQ and listens beyond loopback gets its own row, and `heal` gives a fix per stack. Reads only local files; needs root on Linux to see other users' processes.
 - **`pq-doctor app <packages>`**: reads a mobile app package (APK, AAB, IPA, or an iOS/macOS `.app`) locally and reports the TLS stacks it ships or relies on (Flutter's dart:io, Cronet, OkHttp and Android's platform TLS, Conscrypt, a bundled OpenSSL, Go, Apple's system TLS against the app's minimum OS, Secure Transport), whether each can offer X25519MLKEM768, and what holds it back (old bundled libraries, App Transport Security and cleartext exceptions), with a fix plan per stack. It extracts and runs nothing. Guide: [Check a mobile app](https://fakiolinho.github.io/pq-doctor/guides/apps/).
 - **winget**: `winget install fakiolinho.pq-doctor` (Windows x64 and ARM64). Releases open the winget update automatically once `WINGET_PUBLISH` and `WINGET_TOKEN` are set.
+
+### Changed
+
+- **Docs**: a Platforms section (Linux servers, macOS and developer laptops, Windows, containers and Kubernetes, mobile apps and devices), "Audit a server" becomes "Audit this machine", and stale versions, flags, statuses and JSON values are fixed. The site now deploys with each release instead of on every merge, so it describes the version you can install.
 
 ## 0.9.0 - 2026-12-06
 

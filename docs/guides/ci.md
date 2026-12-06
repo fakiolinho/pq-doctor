@@ -8,7 +8,7 @@ Fixes slip back: a new server from an old image, a config copied from a 2019 blo
 | 1 | pq-doctor itself failed (bad arguments, unreadable file, no Kubernetes credentials) |
 | 2 | `--strict` and at least one row is not PQ |
 
-Partial and unknown rows don't fail `--strict`: they need a human decision, not a red build.
+Partial, unknown and info rows don't fail `--strict`: they need a human decision, not a red build.
 
 ## GitHub Actions
 
@@ -22,32 +22,49 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install pq-doctor
-        run: |
-          curl -sSfL https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz | tar -xz
-          sudo install pq-doctor /usr/local/bin/
+        run: curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
       - name: Probe production
         run: pq-doctor probe --strict --fix https://shop.example.com https://api.example.com
 ```
 
+`install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.9.0` (put it before `sh`) so a new release can't change a build by itself.
+
+To download the binary yourself, check it the same way. Never install a tarball you haven't checked:
+
+```yaml
+      - name: Install pq-doctor (checked against SHA256SUMS)
+        run: |
+          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.9.0
+          curl -sSfLO "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -sSfLO "$base/SHA256SUMS"
+          sha256sum --check --ignore-missing SHA256SUMS
+          tar -xzf pq-doctor-x86_64-unknown-linux-musl.tar.gz
+          sudo install pq-doctor /usr/local/bin/
+```
+
+[Verify a download](../getting-started/verify.md) also covers build provenance (`gh attestation verify`).
+
 ## Check your images before they ship
 
-Run the host audit inside the image you just built, so a base image with old OpenSSL never reaches production:
+Run the host audit inside the image you just built, so a base image with old OpenSSL never reaches production. The Linux binary is static, so it runs in any image; mount the one you installed:
 
 ```yaml
       - name: PQ check inside the image
         run: |
-          docker run --rm -v "$PWD/pq-doctor:/pq-doctor:ro" my-app:${{ github.sha }} \
-            /pq-doctor --strict --brief --fix
+          docker run --rm -v "$(command -v pq-doctor):/pq-doctor:ro" my-app:${{ github.sha }} \
+            /pq-doctor scan --strict --brief --fix
 ```
+
+[Docker](docker.md) has more ways: `pq-doctor docker` on a running container, or `COPY --from` in the Dockerfile.
 
 ## On the server: a weekly cron
 
 ```cron
 # /etc/cron.d/pq-doctor
-0 6 * * 1 root /usr/local/bin/pq-doctor --json > /var/log/pq-doctor.json 2>&1
+0 6 * * 1 root /usr/local/bin/pq-doctor scan --json > /var/log/pq-doctor.json 2> /var/log/pq-doctor.err
 ```
 
-Then `pq-doctor heal --from /var/log/pq-doctor.json` gives the plan whenever you look.
+Keep stderr out of the JSON file: an error message in it would make the file unreadable for `jq` and `heal --from`. Then `pq-doctor heal --from /var/log/pq-doctor.json` gives the plan whenever you look.
 
 ## Kubernetes
 

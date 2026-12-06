@@ -14,7 +14,7 @@ sudo pq-doctor heal
 | Command | Plan for |
 |---|---|
 | `pq-doctor heal` | This host (runs the audit first) |
-| `pq-doctor <any command> --fix` | Whatever that command checked: `probe`, `k8s` or the host audit. The plan comes after the table. |
+| `pq-doctor <any command> --fix` | Whatever that command checked: `scan`, `probe`, `docker`, `k8s`, `pcap` or `app`. The plan comes after the table. |
 | `pq-doctor heal --from report.json` | A report saved earlier with `--json`, from any machine or command. Handy for the Kubernetes CronJob's output, or a fleet run. |
 
 With `--json`, every row that needs one carries a `fix` object (see [JSON output](../reference/json.md)), so you can route fixes into tickets or dashboards.

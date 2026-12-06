@@ -88,7 +88,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Mobile apps, from the package.** `pq-doctor app` reads an APK, AAB, IPA or `.app` and reports the TLS stacks the app ships (Flutter, Cronet, OkHttp and the platform TLS, Conscrypt, bundled OpenSSL, Go, Apple's system TLS against the minimum OS) and whether each can offer ML-KEM.
 - **Telephony-aware.** It reads Asterisk, FreeSWITCH and Kamailio configs (plaintext SIP, TLS pinned to 1.2, unencrypted or SDES media), and probes `sips://`, `wss://` and `turns://`.
 - **Audit-ready.** Every TLS row records the certificate (key, size, expiry), and `--cbom` turns any run into a CycloneDX 1.6 cryptography bill of materials.
-- **Container-aware.** `pq-doctor docker` audits every running container from the host. The image is a 6 MB static binary you can `COPY --from` into any image as a CI gate.
+- **Container-aware.** `pq-doctor docker` audits every running container from the host. The image is about 3 MB to download: a static binary you can `COPY --from` into any image as a CI gate.
 - **Kubernetes-native.** `pq-doctor k8s` discovers every Service and Ingress in a cluster and probes them, with read-only RBAC and a ready-made CronJob.
 - **Heals.** `pq-doctor heal` turns every red row into exact steps for your OS: the upgrade, the config line, the reload, and the check. It changes nothing itself.
 - **Honest about authentication.** "Post-quantum" here means key exchange. Every row also shows the signature scheme, because certificates and SSH host keys are still classical almost everywhere.
@@ -133,7 +133,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 | Command | What it does |
 |---|---|
-| `pq-doctor scan` | Audits this host (also what plain `pq-doctor` does). On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP, and every other listening service by the TLS stack in its binary (Go, JVM, OpenSSL, rustls). |
+| `pq-doctor scan` | Audits this host (also what plain `pq-doctor` does). On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version, Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/HTTPie/wget/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, SQL Server, Oracle TCPS, CockroachDB, Redis, Kafka, RabbitMQ, NATS, etcd, Vault, SMTP, and every other listening service by the TLS stack in its binary (Go, JVM, OpenSSL, rustls). On Windows: Schannel, PowerShell outbound, IIS and RDP. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide). A bare `host:port` picks the protocol from the port. |
 | `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself. |
@@ -149,12 +149,17 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--fix` | After the table, print a step-by-step fix plan for every red row. |
 | `--cbom` | Print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
 | `--strict` | Exit status 2 if any row is not PQ: drop it into CI, cron or a deploy gate. |
-| `--brief` | Layer and status only. |
+| `--brief` | Row and status only: hide the detail column. |
 | `--style boxed` | A bordered table instead of plain rows. |
-| `-v` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version and each running container. |
+| `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
 | `--offline` | No outbound requests: outbound rows are inferred from library versions. |
 | `--timeout <s>` | Per-connection timeout (default 5). |
+| `--domain <name>` | `scan`: also check this host's public name from the outside (HTTPS, SSH) and compare it with the inside view. Repeatable. |
+| `--ssh-port <port>` | `scan`: the local SSH port to probe (default 22). |
+| `--https-port <port>` | `scan`: the local HTTPS port to probe (default 443). |
+| `--config-root <dir>` | `scan`: read Asterisk, FreeSWITCH and Kamailio configs under this directory instead of `/`. |
+| `-V`, `--version` | Print the version. |
 
 `pq-doctor <command> --help` lists the rest, e.g. `--namespace`, `--all-ports` and `--sni`.
 
@@ -166,7 +171,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | **partial** (`~`) | Some of the path is PQ. For example, the server accepts ML-KEM but picks a classical group, or Tailscale's control plane is PQ while its WireGuard data plane isn't. |
 | **not PQ** (`x`) | Classical only, or no TLS at all. Each row says why and usually what to change. |
 | **unknown** (`?`) | The component is there, but pq-doctor couldn't tell. The detail column says why. |
-| **info** (`i`) | A note, not a verdict: SSH keys (no PQ keys exist yet) or running containers (checked with `pq-doctor docker`). Never fails `--strict`. |
+| **info** (`i`) | A note, not a verdict: SSH keys (no PQ keys exist yet), running containers (checked with `pq-doctor docker`), QUIC connections in a capture, or what an app package declares. Never fails `--strict`. |
 
 [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/) explains exactly how each row is decided.
 

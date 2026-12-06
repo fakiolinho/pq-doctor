@@ -1,11 +1,15 @@
 # Builds the documentation site and deploys it to GitHub Pages:
 # https://fakiolinho.github.io/pq-doctor/
+#
+# The site documents the latest release, so it deploys only when a release
+# is published: the Release workflow (release.yml, on a v* tag) calls this
+# workflow once the GitHub Release exists. Merges to main don't deploy; pull
+# requests still build the docs with --strict in CI (ci.yml, "Docs").
+# To redeploy by hand, run it from the release tag, not from main:
+#   gh workflow run site.yml --ref v0.9.0
 name: Site
 
 on:
-  push:
-    branches: [main]
-    paths: ["docs/**", "mkdocs.yml", "install.sh", "install.ps1", "llms.txt", ".github/workflows/site.yml"]
   workflow_call:
   workflow_dispatch:
 

@@ -10,7 +10,7 @@ Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older sc
 
 | Command | What it does | Guide |
 |---|---|---|
-| `scan` | Audit this machine from the inside (the default when no command is given) | [Audit a server](../guides/host-audit.md) |
+| `scan` | Audit this machine from the inside (the default when no command is given) | [Audit this machine](../guides/host-audit.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
 | `docker [CONTAINERS]...` | Audit running containers from the host | [Docker](../guides/docker.md) |
 | `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
@@ -32,7 +32,7 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 | `--strict` | off | Exit 2 if any row is not PQ |
 | `--fix` | off | Print a fix plan after the table |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)) |
-| `-v`, `--verbose` | off | Expand summary rows: one line per installed runtime version and per running container |
+| `-v`, `--verbose` | off | Expand summary rows: one line per installed runtime version, running container, listening service, captured connection or file in an app package |
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds |

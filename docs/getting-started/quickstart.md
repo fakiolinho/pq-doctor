@@ -135,6 +135,7 @@ See [CI and monitoring](../guides/ci.md).
 
 ## Next
 
-- [Audit a server](../guides/host-audit.md): what every row means
+- [Audit this machine](../guides/host-audit.md): what every row means
+- [Platforms](../platforms/index.md): Linux, macOS, Windows, containers, mobile apps and devices
 - [Kubernetes](../guides/kubernetes.md): the whole cluster in one run
 - [Coverage guide](../concepts/coverage.md): your exact stack

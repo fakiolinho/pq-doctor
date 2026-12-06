@@ -1,0 +1,16 @@
+# Platforms
+
+pq-doctor runs on Linux, macOS and Windows, and checks containers, clusters, phones and other devices from the outside. Pick what you want to check:
+
+| You want to check | Run | Read |
+|---|---|---|
+| A Linux server or VM | `sudo pq-doctor scan` | [Linux servers](linux.md) |
+| Your Mac, or any developer laptop | `pq-doctor scan` | [macOS and developer laptops](macos.md) |
+| A Windows machine or Windows Server | `pq-doctor scan` in PowerShell | [Windows](windows.md) |
+| Docker containers, images, a Kubernetes cluster | `pq-doctor docker`, `pq-doctor k8s` | [Containers and Kubernetes](containers/index.md) |
+| A mobile app, a phone, a TV, an IoT device | `pq-doctor app`, `pq-doctor pcap` | [Mobile apps and devices](mobile/index.md) |
+| Servers you can reach but not log in to | `pq-doctor probe` | [Probe endpoints](../guides/probing.md) |
+
+On every platform, the general flow is the same: [Audit this machine](../guides/host-audit.md) explains the rows, the options and what pq-doctor sends over the network, and [Fix what's red](../guides/heal.md) explains the fix plan.
+
+To install it on any of them, see [Installation](../getting-started/installation.md).
