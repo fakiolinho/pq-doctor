@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Fixed
+
+- The Alpine image is built on Alpine 3.25 with every package upgraded at build time, clearing the critical and high findings in Alpine 3.22's curl, zlib and BusyBox (0.7.0's Alpine image still has them). Releases now scan both images with Trivy before pushing, and a weekly scan of the published images opens an issue when a fix appears.
+
 ## 0.7.0 - 2026-12-06
 
 ### Added

@@ -321,6 +321,26 @@ jobs:
             echo "org.opencontainers.image.licenses=MIT"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
+      # Scan both flavours before anything is pushed: a fixable critical or
+      # high vulnerability stops the release here.
+      - name: Build both flavours locally for the scan
+        run: |
+          docker buildx build --platform linux/amd64 --load -f Dockerfile.release -t pqd-scan:default .
+          docker buildx build --platform linux/amd64 --load -f Dockerfile.release-alpine -t pqd-scan:alpine .
+      - name: Scan the default image (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: pqd-scan:default
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan the alpine image (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: pqd-scan:alpine
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - uses: docker/build-push-action@v7
         id: push
         with:

@@ -4,7 +4,7 @@
 
 This image is a ~6 MB static binary on distroless, non-root, for linux/amd64 and linux/arm64.
 
-**Tags:** `latest`, `0`, `0.6`, `0.6.0` (distroless). Add `-alpine` (or use `alpine`) for a flavour with a shell, `openssl`, `curl` and `jq`. It's signed with cosign (keyless) and carries an SBOM and SLSA provenance. It's the same image as `ghcr.io/fakiolinho/pq-doctor`.
+**Tags:** `latest`, `0`, `0.6`, `0.6.0` (distroless). Add `-alpine` (or use `alpine`) for a flavour with a shell, `openssl`, `curl` and `jq`. It's signed with cosign (keyless), carries an SBOM and SLSA provenance, and is scanned for vulnerabilities before every release and weekly after. It's the same image as `ghcr.io/fakiolinho/pq-doctor`.
 
 ## Use it
 
