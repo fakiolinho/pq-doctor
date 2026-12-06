@@ -113,7 +113,7 @@ aws ssm create-document --name pq-doctor-scan --document-type Command \
 
 aws ssm send-command --document-name pq-doctor-scan \
     --targets "Key=tag:pq-doctor,Values=scan" \
-    --parameters '{"Bucket":["my-pq-doctor-reports"],"Prefix":["pq-doctor"],"Version":["0.14.0"]}' \
+    --parameters '{"Bucket":["my-pq-doctor-reports"],"Prefix":["pq-doctor"],"Version":["0.16.0"]}' \
     --max-concurrency 10% --max-errors 5% \
     --comment "pq-doctor fleet scan"
 
@@ -216,12 +216,12 @@ az role assignment create --assignee PRINCIPAL_ID --role "Storage Blob Data Cont
 
 az vm run-command invoke -g RG -n VM --command-id RunShellScript \
     --scripts @deploy/azure/pq-doctor-run-command.sh \
-    --parameters 0.14.0 ACCOUNT pq-doctor
+    --parameters 0.16.0 ACCOUNT pq-doctor
 
 # Several VMs: --ids takes a space-separated list of resource ids.
 az vm run-command invoke --command-id RunShellScript \
     --ids $(az vm list -g RG --query "[].id" -o tsv) \
-    --scripts @deploy/azure/pq-doctor-run-command.sh --parameters 0.14.0 ACCOUNT pq-doctor
+    --scripts @deploy/azure/pq-doctor-run-command.sh --parameters 0.16.0 ACCOUNT pq-doctor
 
 az storage blob download-batch --auth-mode login --account-name ACCOUNT -s pq-doctor -d reports/
 pq-doctor merge reports/ --group-by label:subscription

@@ -4,6 +4,13 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-06
+
+**Cloud-wide and fleet.**
+- **`pq-doctor cloud aws|gcp|azure`:** reads whole cloud accounts through each cloud's CLI, read-only. It judges load balancers', CDNs' and API front ends' TLS policies and inventories certificates.
+- **`pq-doctor merge`:** turns many reports into one fleet view.
+- **Fleet recipes:** for AWS Systems Manager, GCP OS Config, Azure Run Command and a Kubernetes DaemonSet.
+
 ### Added
 
 - **`pq-doctor merge`: one fleet view from many reports** (part of [#57](https://github.com/fakiolinho/pq-doctor/issues/57)).
