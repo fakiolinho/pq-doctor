@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Shell completions and a man page** ([#47](https://github.com/fakiolinho/pq-doctor/issues/47)): `pq-doctor completions <bash|zsh|fish|powershell|elvish>` and `pq-doctor man`, generated from the CLI definition. Every release archive carries `completions/` and `man/pq-doctor.1`; the `.deb` and `.rpm` packages, Homebrew and `install.sh` install them where bash, zsh, fish and `man` look. PowerShell (install.ps1, winget, Scoop): one line in your profile, see [Shell completions and man page](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page).
+
 ## 0.10.0 - 2026-12-06
 
 ### Added

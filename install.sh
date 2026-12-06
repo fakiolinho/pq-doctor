@@ -7,6 +7,9 @@
 #   PQ_DOCTOR_VERSION   a version like 0.3.1 (default: the latest release)
 #   PQ_DOCTOR_DIR       where to install (default: /usr/local/bin if writable
 #                       or with sudo, otherwise ~/.local/bin)
+#   PQ_DOCTOR_NO_EXTRAS set to 1 to skip the shell completions and man page
+#                       (otherwise put under <dir>/../share when <dir> is a
+#                       bin directory; best effort, never fails the install)
 #
 # The download is checked against the release's SHA256SUMS before anything is
 # installed. Linux binaries are static, so this works on any distribution and
@@ -77,7 +80,8 @@ got=$(sha256 "$tmp/$file")
 [ "$want" = "$got" ] || die "checksum mismatch for $file (expected $want, got $got)"
 say "checksum verified"
 
-tar -xzf "$tmp/$file" -C "$tmp" pq-doctor
+# The whole archive: the binary, plus completions/ and man/ (releases after 0.9.0).
+tar -xzf "$tmp/$file" -C "$tmp"
 
 dir="${PQ_DOCTOR_DIR:-}"
 sudo=""
@@ -96,6 +100,23 @@ mkdir -p "$dir" 2>/dev/null || $sudo mkdir -p "$dir"
 $sudo install -m 0755 "$tmp/pq-doctor" "$dir/pq-doctor"
 
 say "installed $("$dir/pq-doctor" --version) to $dir/pq-doctor"
+
+# Shell completions and the man page under the same prefix (bin/ -> share/),
+# where bash-completion, zsh, fish and man look for /usr/local and ~/.local.
+# Best effort and quiet: nothing here fails the install.
+put() { # put <file> <dir> <name>
+    { [ -d "$2" ] || mkdir -p "$2" 2>/dev/null || $sudo mkdir -p "$2" 2>/dev/null; } &&
+        { install -m 0644 "$1" "$2/$3" 2>/dev/null || $sudo install -m 0644 "$1" "$2/$3" 2>/dev/null; }
+}
+if [ "${PQ_DOCTOR_NO_EXTRAS:-0}" != 1 ] && [ -d "$tmp/completions" ] && [ "$(basename "$dir")" = bin ]; then
+    share="$(dirname "$dir")/share"
+    got=""
+    put "$tmp/completions/pq-doctor.bash" "$share/bash-completion/completions" pq-doctor && got="$got bash"
+    put "$tmp/completions/pq-doctor.zsh" "$share/zsh/site-functions" _pq-doctor && got="$got zsh"
+    put "$tmp/completions/pq-doctor.fish" "$share/fish/vendor_completions.d" pq-doctor.fish && got="$got fish"
+    put "$tmp/man/pq-doctor.1" "$share/man/man1" pq-doctor.1 && got="$got man"
+    if [ -n "$got" ]; then say "shell completions and man page (${got# }) in $share"; fi
+fi
 case ":$PATH:" in
     *":$dir:"*) ;;
     *) say "note: $dir is not on your PATH" ;;

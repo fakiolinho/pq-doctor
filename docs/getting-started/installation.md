@@ -10,7 +10,7 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
     curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
     ```
 
-    Picks the right binary, verifies it against `SHA256SUMS`, and installs to `/usr/local/bin` (with sudo if needed) or `~/.local/bin`. Pin a version with `PQ_DOCTOR_VERSION=0.6.0`, or choose the directory with `PQ_DOCTOR_DIR`. [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.sh) first if you like; it's short.
+    Picks the right binary, verifies it against `SHA256SUMS`, and installs to `/usr/local/bin` (with sudo if needed) or `~/.local/bin`, with [shell completions and the man page](#shell-completions-and-man-page) under the matching `share/`. Pin a version with `PQ_DOCTOR_VERSION=0.6.0`, choose the directory with `PQ_DOCTOR_DIR`, or skip the completions and man page with `PQ_DOCTOR_NO_EXTRAS=1`. [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.sh) first if you like; it's short.
 
 === "Windows (PowerShell)"
 
@@ -81,7 +81,7 @@ Needs Rust 1.85+ and a C compiler, because the TLS library (aws-lc-rs) builds fr
 
 ## Packages
 
-Every release has `.deb` and `.rpm` packages for x86_64 and arm64. They install `/usr/bin/pq-doctor` plus docs, with no dependencies, since the binary is static.
+Every release has `.deb` and `.rpm` packages for x86_64 and arm64. They install `/usr/bin/pq-doctor`, shell completions (bash, zsh, fish), the man page and docs, with no dependencies, since the binary is static.
 
 | Distribution | Files in each release |
 |---|---|
@@ -105,7 +105,7 @@ Every [release](https://github.com/fakiolinho/pq-doctor/releases) has binaries, 
 | Windows x64 | `pq-doctor-x86_64-pc-windows-msvc.zip` |
 | Windows ARM64 | `pq-doctor-aarch64-pc-windows-msvc.zip` |
 
-The Linux binaries are fully static, so they run on Ubuntu, Debian, RHEL, Alpine and inside distroless images.
+The Linux binaries are fully static, so they run on Ubuntu, Debian, RHEL, Alpine and inside distroless images. Each archive also holds `completions/` (bash, zsh, fish, PowerShell) and `man/pq-doctor.1`; see [Shell completions and man page](#shell-completions-and-man-page).
 
 ```bash
 curl -sSfLO https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz
@@ -142,6 +142,67 @@ git clone https://github.com/fakiolinho/pq-doctor && cd pq-doctor
 cargo build --release
 ./target/release/pq-doctor --version
 ```
+
+## Shell completions and man page
+
+Tab completion for commands, options and their values (`--color <TAB>`, `completions <TAB>`), and `man pq-doctor`. Both are generated from the CLI itself, so they always match the installed version.
+
+| Installed with | Completions | Man page |
+|---|---|---|
+| Homebrew | bash, zsh, fish: automatic (with Homebrew's [shell completion setup](https://docs.brew.sh/Shell-Completion)) | automatic |
+| `.deb` / `.rpm` | bash, zsh, fish: automatic | automatic |
+| `install.sh` | bash, zsh, fish under `<prefix>/share` (`/usr/local` or `~/.local`) | `<prefix>/share/man/man1` |
+| install.ps1, winget, Scoop | PowerShell: one line in your profile (below) | not on Windows |
+| cargo, release archive, from source | set up by hand (below) | set up by hand (below) |
+
+bash needs the bash-completion package (most Linux distributions have it; on macOS, `brew install bash-completion@2`). For zsh, `~/.local/share` isn't on the default `fpath`, so after a `~/.local` install, add the directory as shown below. Open a new shell after any of these.
+
+To set them up by hand, write each file where your shell looks, from the binary you have:
+
+=== "bash"
+
+    ```bash
+    mkdir -p ~/.local/share/bash-completion/completions
+    pq-doctor completions bash > ~/.local/share/bash-completion/completions/pq-doctor
+    ```
+
+=== "zsh"
+
+    ```zsh
+    mkdir -p ~/.zfunc
+    pq-doctor completions zsh > ~/.zfunc/_pq-doctor
+    # in ~/.zshrc, before compinit:
+    fpath=(~/.zfunc $fpath)
+    autoload -Uz compinit && compinit
+    ```
+
+=== "fish"
+
+    ```fish
+    mkdir -p ~/.config/fish/completions
+    pq-doctor completions fish > ~/.config/fish/completions/pq-doctor.fish
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    # adds one line to your profile; run once
+    Add-Content -Path $PROFILE -Value 'pq-doctor completions powershell | Out-String | Invoke-Expression'
+    ```
+
+    If `$PROFILE` doesn't exist yet, create it first with `New-Item -Force -ItemType File $PROFILE`.
+
+=== "man page"
+
+    ```bash
+    mkdir -p ~/.local/share/man/man1
+    pq-doctor man > ~/.local/share/man/man1/pq-doctor.1
+    man pq-doctor
+    ```
+
+    `man` finds `~/.local/share/man` when `~/.local/bin` is on your `PATH`; otherwise add it to `MANPATH`. To read the page without installing it: `pq-doctor man | man -l -` on Linux, `pq-doctor man > /tmp/pq-doctor.1 && man /tmp/pq-doctor.1` on macOS.
+
+From a release archive, the same files are in `completions/` and `man/`: copy them to the places above (the zsh file is installed as `_pq-doctor`).
 
 ## Check it works
 

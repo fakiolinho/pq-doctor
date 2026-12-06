@@ -27,6 +27,14 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # What the release puts in every archive and package (release.yml).
+      - name: Completions and man page, release-style
+        if: runner.os != 'Windows'
+        run: |
+          cargo build --locked
+          scripts/shell_files.sh target/debug/pq-doctor shell-files
+          if command -v zsh >/dev/null; then zsh -n shell-files/completions/pq-doctor.zsh; fi
+          if command -v mandoc >/dev/null; then mandoc -T lint -W error shell-files/man/pq-doctor.1; fi
       # The exe must not need the Visual C++ Redistributable (.cargo/config.toml
       # links the C runtime statically): check its imports.
       - name: Windows binary needs no Visual C++ runtime
