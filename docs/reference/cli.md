@@ -18,6 +18,8 @@ Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older sc
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
+| `completions <SHELL>` | Print a shell completion script: `bash`, `zsh`, `fish`, `powershell` or `elvish` | [Shell completions](../getting-started/installation.md#shell-completions-and-man-page) |
+| `man` | Print the man page (roff) | [Man page](../getting-started/installation.md#shell-completions-and-man-page) |
 
 ## Options for every command
 
@@ -102,6 +104,19 @@ Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IP
 | `<PACKAGES>...` | App packages: `.apk`, `.aab`, `.ipa`, or an `.app` directory (iOS or macOS). Each is read on its own. |
 
 Reads the manifest or `Info.plist`, native libraries, dex files and framework binaries, and gives one row per TLS stack (Flutter, Cronet, OkHttp and the platform TLS, Conscrypt, bundled OpenSSL, Go, the Apple system TLS against the minimum OS) plus App Transport Security, cleartext and network security config rows. Reads the package locally, extracts and runs nothing, and sends nothing.
+
+## `completions` and `man`
+
+| Command | Prints |
+|---|---|
+| `completions bash` | bash completion script (bash-completion) |
+| `completions zsh` | zsh completion function (`_pq-doctor`) |
+| `completions fish` | fish completions |
+| `completions powershell` | PowerShell `Register-ArgumentCompleter` script |
+| `completions elvish` | elvish completions |
+| `man` | One man page (section 1) for the whole CLI: the global options, then each command with its own synopsis and options, exit status and environment |
+
+Both are generated from the same definition as `--help`, so they always match the binary. The release archives, `.deb`/`.rpm` packages, Homebrew and `install.sh` already install them; see [Shell completions and man page](../getting-started/installation.md#shell-completions-and-man-page) for manual setup.
 
 ## Exit status
 

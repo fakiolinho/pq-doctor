@@ -1,6 +1,7 @@
 # Pushing a tag like v0.3.0 publishes a release:
 #   1. the tag must match Cargo.toml, and every CI check runs;
-#   2. static Linux (musl) and macOS binaries are built and smoke-tested;
+#   2. static Linux (musl), macOS and Windows binaries are built and
+#      smoke-tested; every archive carries shell completions and a man page;
 #   3. .deb and .rpm packages are built and test-installed (Ubuntu, Fedora);
 #   4. a GitHub Release is created with the binaries, packages, install.sh,
 #      SHA256SUMS, build provenance and the CHANGELOG section as notes;
@@ -46,9 +47,26 @@ jobs:
     needs: version
     uses: ./.github/workflows/ci.yml
 
+  # Completions and the man page come from the CLI definition, which is the
+  # same on every target: generate them once from a native build, and put
+  # the same files in every archive and package.
+  shell-files:
+    name: Completions and man page
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --locked
+      - run: scripts/shell_files.sh target/debug/pq-doctor shell-files
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shell-files
+          path: shell-files/
+
   binaries:
     name: Binary (${{ matrix.target }})
-    needs: version
+    needs: [version, shell-files]
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +83,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: shell-files
+          path: shell-files
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -85,19 +107,24 @@ jobs:
           "$bin" --version
           "$bin" probe cloudflare.com --brief
           if [ "${TARGET#*linux-musl}" != "$TARGET" ]; then file "$bin" | grep -Eq "statically linked|static-pie linked"; fi
+          # This binary prints the same completions and man page as the ones
+          # every archive ships.
+          "$bin" man | cmp - shell-files/man/pq-doctor.1
+          "$bin" completions zsh | cmp - shell-files/completions/pq-doctor.zsh
       - name: Package
         env:
           TARGET: ${{ matrix.target }}
         run: |
           mkdir -p out
+          cp -R shell-files/completions shell-files/man .
           case "$TARGET" in
             *windows*)
               cp "target/$TARGET/release/pq-doctor.exe" .
-              7z a -tzip "out/pq-doctor-$TARGET.zip" pq-doctor.exe README.md LICENSE > /dev/null
+              7z a -tzip "out/pq-doctor-$TARGET.zip" pq-doctor.exe README.md LICENSE completions man > /dev/null
               ;;
             *)
               cp "target/$TARGET/release/pq-doctor" .
-              tar -czf "out/pq-doctor-$TARGET.tar.gz" pq-doctor README.md LICENSE
+              tar -czf "out/pq-doctor-$TARGET.tar.gz" pq-doctor README.md LICENSE completions man
               ;;
           esac
       - uses: actions/upload-artifact@v7
@@ -124,7 +151,8 @@ jobs:
           for pair in x86_64:amd64 aarch64:arm64; do
             arch=${pair%%:*}; deb=${pair##*:}
             rm -rf pkg && mkdir pkg
-            tar -xzf "bins/pq-doctor-$arch-unknown-linux-musl.tar.gz" -C pkg pq-doctor
+            tar -xzf "bins/pq-doctor-$arch-unknown-linux-musl.tar.gz" -C pkg pq-doctor completions man
+            gzip -9n pkg/man/pq-doctor.1
             for packager in deb rpm; do
               docker run --rm -v "$PWD:/work" -w /work \
                 -e NFPM_ARCH="$deb" -e NFPM_VERSION="$VERSION" \
@@ -139,8 +167,12 @@ jobs:
           ls -l out
       - name: Install test (Ubuntu, Fedora)
         run: |
-          docker run --rm -v "$PWD/out:/out:ro" ubuntu:24.04 sh -c 'dpkg -i /out/pq-doctor_amd64.deb && pq-doctor --version && pq-doctor --offline --brief'
-          docker run --rm -v "$PWD/out:/out:ro" fedora:latest sh -c 'dnf install -y -q /out/pq-doctor.x86_64.rpm && pq-doctor --version && pq-doctor --offline --brief'
+          # Completions land where each distribution looks. The man page is
+          # checked in the package's file list: both base images skip
+          # installing /usr/share/man.
+          files='test -s /usr/share/bash-completion/completions/pq-doctor && test -s /usr/share/fish/vendor_completions.d/pq-doctor.fish'
+          docker run --rm -v "$PWD/out:/out:ro" ubuntu:24.04 sh -c "dpkg -i /out/pq-doctor_amd64.deb && pq-doctor --version && pq-doctor --offline --brief && $files && test -s /usr/share/zsh/vendor-completions/_pq-doctor && dpkg -L pq-doctor | grep -qx /usr/share/man/man1/pq-doctor.1.gz"
+          docker run --rm -v "$PWD/out:/out:ro" fedora:latest sh -c "dnf install -y -q /out/pq-doctor.x86_64.rpm && pq-doctor --version && pq-doctor --offline --brief && $files && test -s /usr/share/zsh/site-functions/_pq-doctor && rpm -ql pq-doctor | grep -qx /usr/share/man/man1/pq-doctor.1.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: packages

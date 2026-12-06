@@ -108,7 +108,7 @@ scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket  # or Sco
 scoop install fakiolinho/pq-doctor
 ```
 
-There are also `.deb` and `.rpm` packages, static binaries and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/).
+There are also `.deb` and `.rpm` packages, static binaries and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
 ## Quick start
 

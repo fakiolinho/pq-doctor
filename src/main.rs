@@ -14,6 +14,7 @@ mod pcap;
 mod progress;
 mod report;
 mod services;
+mod shell;
 mod ssh;
 mod target;
 mod telephony;
@@ -181,6 +182,24 @@ enum Cmd {
         #[arg(required = true)]
         packages: Vec<PathBuf>,
     },
+    /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
+    Completions {
+        /// The shell to complete for.
+        #[arg(value_enum)]
+        shell: clap_complete::Shell,
+    },
+    /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
+    Man,
+}
+
+/// Write generated text to stdout; a closed pipe (`| head`) is not an error.
+fn print_bytes(bytes: &[u8]) -> Result<ExitCode> {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    match out.write_all(bytes).and_then(|()| out.flush()) {
+        Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => Err(e.into()),
+        _ => Ok(ExitCode::SUCCESS),
+    }
 }
 
 /// A saved `--json` report, as `heal --from` reads it.
@@ -305,6 +324,10 @@ fn real_main() -> Result<ExitCode> {
     let timeout = Duration::from_secs(cli.timeout.max(1));
 
     match &cli.command {
+        Some(Cmd::Completions { shell }) => {
+            print_bytes(&shell::completions(Cli::command(), *shell))
+        }
+        Some(Cmd::Man) => print_bytes(&shell::man(Cli::command())?),
         None | Some(Cmd::Scan) => {
             let opts = host::Options {
                 config_root: cli.config_root.clone(),
