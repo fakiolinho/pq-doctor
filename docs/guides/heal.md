@@ -99,7 +99,7 @@ Each item ends with a **More** link to its entry in the [findings glossary](../r
    e. Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC
       driver on JDK 27.
    Check
-        sudo pq-doctor
+        sudo pq-doctor scan
    More   https://fakiolinho.github.io/pq-doctor/reference/findings/#postgres
 ```
 
@@ -112,7 +112,7 @@ Each item ends with a **More** link to its entry in the [findings glossary](../r
 3. **Plaintext services** on the network.
 4. **Things you don't run**: ask providers, and re-probe them now and then.
 
-Then run `sudo pq-doctor` again. Every plan item ends with its own check command.
+Then run `sudo pq-doctor scan` again. Every plan item ends with its own check command.
 
 ## Wrong or missing advice?
 

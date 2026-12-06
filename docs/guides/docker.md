@@ -76,7 +76,7 @@ The image's binary is static, so you can copy it into any base, Debian, Ubuntu, 
 ```dockerfile
 FROM php:8.4-fpm-trixie
 COPY --from=ghcr.io/fakiolinho/pq-doctor:latest /usr/local/bin/pq-doctor /usr/local/bin/pq-doctor
-RUN pq-doctor --offline --strict --brief
+RUN pq-doctor scan --offline --strict --brief
 ```
 
 Or check the finished image in CI without changing it:

@@ -4,13 +4,13 @@
 pq-doctor [OPTIONS] [COMMAND]
 ```
 
-With no command, pq-doctor audits the host it runs on.
+Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older scripts keep working.
 
 ## Commands
 
 | Command | What it does | Guide |
 |---|---|---|
-| *(none)* | Audit this host | [Audit a server](../guides/host-audit.md) |
+| `scan` | Audit this machine from the inside (the default when no command is given) | [Audit a server](../guides/host-audit.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
 | `docker [CONTAINERS]...` | Audit running containers from the host | [Docker](../guides/docker.md) |
 | `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |

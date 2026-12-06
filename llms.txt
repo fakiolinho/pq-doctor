@@ -6,7 +6,7 @@ Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh` (Li
 
 ## Commands
 
-- `sudo pq-doctor`: audit this host (system OpenSSL, HTTPS :443, nginx config, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP, Asterisk/FreeSWITCH/Kamailio configs, RHEL crypto policy; on workstations every installed runtime version, Go CLIs, browsers, macOS TLS, VPN apps, SSH keys)
+- `sudo pq-doctor scan`: audit this host (system OpenSSL, HTTPS :443, nginx config, SSH server and client, outbound curl/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, Redis, SMTP, Asterisk/FreeSWITCH/Kamailio configs, RHEL crypto policy; on workstations every installed runtime version, Go CLIs, browsers, macOS TLS, VPN apps, SSH keys)
 - `pq-doctor heal`: fix plan for this host; `pq-doctor heal --from report.json` for a saved report
 - `pq-doctor probe <targets>` or `--file list.txt`: probe endpoints (`host[:port]`, `https://`, `ssh://`, `postgres://`, `mysql://`, `smtp://`, `sips://`, `wss://`, `turns://`, `redis://`, `mongodb://`)
 - `pq-doctor docker [containers]`: audit running containers from the host

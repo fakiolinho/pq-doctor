@@ -7,7 +7,7 @@ Five minutes from install to your first fix.
 Run it on the server you want to check, as root so it can read the nginx config:
 
 ```bash
-sudo pq-doctor
+sudo pq-doctor scan
 ```
 
 You get one row per layer it found. On a terminal the status words are colored:
@@ -88,7 +88,7 @@ sudo pq-doctor heal
    e. Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC
       driver on JDK 27.
    Check
-        sudo pq-doctor
+        sudo pq-doctor scan
    More   https://fakiolinho.github.io/pq-doctor/reference/findings/#postgres
 ```
 
@@ -96,7 +96,7 @@ The plan is specific to what was found and to your OS. One upgrade usually fixes
 
 ## 3. Fix, then re-run
 
-Work through the plan, then run `sudo pq-doctor` again. Rows turn post-quantum as you go.
+Work through the plan, then run `sudo pq-doctor scan` again. Rows turn post-quantum as you go.
 
 ## 4. Check what you depend on
 

@@ -6,7 +6,7 @@ pq-doctor couldn't reach the port. Check the address, firewalls, security groups
 
 ## "nginx config: config not readable"
 
-`nginx -T` needs root to read the full configuration. Run `sudo pq-doctor`.
+`nginx -T` needs root to read the full configuration. Run `sudo pq-doctor scan`.
 
 ## Outbound rows say "inferred" or unknown
 
