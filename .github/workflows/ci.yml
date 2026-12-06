@@ -229,10 +229,24 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo publish --dry-run --locked
 
+  msrv:
+    name: Minimum Rust (rust-version in Cargo.toml)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read rust-version
+        id: msrv
+        run: echo "v=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.msrv.outputs.v }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --locked --all-targets
+
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, e2e, docker-mode, cbom, windows-audit, docs, install-script, package, action-refs, report-css]
+    needs: [test, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, package, action-refs, report-css]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

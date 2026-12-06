@@ -845,9 +845,11 @@ fn axml(b: &[u8]) -> Option<Vec<El>> {
             0x0001 => strings = string_pool(c).unwrap_or_default(),
             0x0180 => {
                 ids = ext
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .take(100_000)
-                    .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]))
+                    .map(|w| u32::from_le_bytes(*w))
                     .collect()
             }
             0x0102 => {
@@ -1167,8 +1169,10 @@ impl BPlist<'_> {
                 let n = len()?;
                 let raw = self.b.get(pos..pos.checked_add(n.checked_mul(2)?)?)?;
                 let units: Vec<u16> = raw
-                    .chunks_exact(2)
-                    .map(|w| u16::from_be_bytes([w[0], w[1]]))
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|w| u16::from_be_bytes(*w))
                     .collect();
                 PVal::Str(String::from_utf16_lossy(&units))
             }

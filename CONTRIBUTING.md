@@ -17,7 +17,7 @@ Every issue starts from a form ([new issue](https://github.com/fakiolinho/pq-doc
 
 ## Set up
 
-You need Rust (stable, 1.85+) and a C compiler (for `aws-lc-rs`). Docker is optional, for the end-to-end checks.
+You need Rust (stable, 1.88+) and a C compiler (for `aws-lc-rs`). Docker is optional, for the end-to-end checks.
 
 ```bash
 git clone https://github.com/fakiolinho/pq-doctor && cd pq-doctor
