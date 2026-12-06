@@ -96,6 +96,8 @@ pq-doctor finds those layers and tells you how to fix each one.
 
 ## Get started
 
+Not sure where to begin? [Who it's for](getting-started/who-is-it-for.md) has a path, and the commands to run, for server admins, platform teams, assessors, security leads, developers, device and app owners, telephony teams and locked-down environments, plus what to expect from the results.
+
 === "Script"
 
     ```bash

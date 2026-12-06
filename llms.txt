@@ -4,6 +4,19 @@
 
 Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh` (Linux/macOS), `irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex`, `winget install fakiolinho.pq-doctor`, or Scoop (`scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket; scoop install fakiolinho/pq-doctor`) (Windows), `brew install fakiolinho/tap/pq-doctor`, `cargo install pq-doctor`, `.deb`/`.rpm` from GitHub Releases, or `ghcr.io/fakiolinho/pq-doctor`.
 
+## Who should run what
+
+- Linux server admins: `pq-doctor scan`, then `pq-doctor heal`. Use `sudo pq-doctor scan` to also read root-only configs.
+- Platform teams: `pq-doctor docker`, the Kubernetes CronJob (deploy/k8s/pq-doctor.yaml), and a CI gate with `--strict --min-coverage N`.
+- Endpoint assessors: `pq-doctor probe host ssh://h postgres://h` or `--file`, `--cbom` for an inventory, and `logs` for the share of real visitors on PQ.
+- Security and migration leads: `--format html -o report.html` (exports to PDF, CSV or Markdown), `coverage` in `--json`, and `--cbom`.
+- Developers on laptops: `pq-doctor scan`. Add `--online` for real outbound tests. On macOS, LibreSSL can't be upgraded: use Homebrew's OpenSSL.
+- Devices and apps: `pq-doctor pcap capture.pcap` (it says whether the client or the server held PQ back) and `pq-doctor app file.ipa|apk|aab`.
+- Telephony: `sudo pq-doctor scan` (PBX configs), `pq-doctor probe sips://pbx`.
+- Locked-down environments: `pq-doctor scan --plan` (a dry run). By default it uses no network and no root.
+- Expectations: it checks key exchange only (certificates are still classical everywhere), it is read-only, `*` marks an inferred verdict, and most fixes are upgrades (OpenSSL 3.5+, OpenSSH 10, Go 1.24+).
+- Docs page: https://fakiolinho.github.io/pq-doctor/getting-started/who-is-it-for/
+
 ## Commands
 
 - `pq-doctor scan` (also what plain `pq-doctor` runs): audit this host; no root needed, connects only to 127.0.0.1, outbound rows inferred from versions unless `--online` (system OpenSSL, HTTPS :443, nginx and Apache config, SSH server and client, outbound curl/HTTPie/wget/PHP/Ruby/Node/Python, Homebrew and git downloads, Java, cloudflared, Tailscale, PostgreSQL, MySQL, SQL Server, Oracle TCPS, CockroachDB, Redis, Kafka, RabbitMQ, NATS, etcd, Vault, SMTP, every listening service by the TLS stack in its binary, Asterisk/FreeSWITCH/Kamailio configs, RHEL crypto policy; on workstations every installed runtime version, Go CLIs, browsers, macOS TLS, VPN apps, SSH keys; on Windows Schannel, PowerShell outbound, IIS and RDP)
