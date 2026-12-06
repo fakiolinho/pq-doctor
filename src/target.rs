@@ -17,6 +17,10 @@ pub enum Kind {
     /// A service that may or may not have TLS on (Redis, MongoDB,
     /// Elasticsearch, ...): a failed handshake is reported as plaintext.
     MaybeTls(&'static str),
+    /// A named service that speaks another product's protocol (CockroachDB
+    /// and YugabyteDB speak PostgreSQL's): probed like `Tls(mode)`, labelled
+    /// and healed as itself.
+    Service(&'static str, StartTls),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,8 +51,10 @@ impl Target {
         }
         let name = match self.kind {
             Kind::Ssh => "ssh",
-            Kind::MaybeTls(name) => name,
+            Kind::MaybeTls(name) | Kind::Service(name, _) => name,
             Kind::Tls(StartTls::None) => "tls",
+            Kind::Tls(StartTls::Mssql) => "mssql",
+            Kind::Tls(StartTls::Nats) => "nats",
             Kind::Tls(StartTls::Postgres) => "postgres",
             Kind::Tls(StartTls::Smtp) => "smtp",
             Kind::Tls(StartTls::Rdp) => "rdp",
@@ -60,30 +66,57 @@ impl Target {
 
 /// Guess what a port speaks from its number (and, from Kubernetes, its name).
 /// `None` means plaintext or unknown: not worth a TLS probe by default.
+///
+/// Only ports that mostly mean one product are mapped by number. Shared
+/// ports (8000, 8080, 8200, 8443, 50051, ...) need a scheme or a port name:
+/// mapping them here would put the wrong name and fix on other services.
 pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
     let n = name.to_ascii_lowercase();
     let has = |s: &str| n.contains(s);
     Some(match port {
         22 => Kind::Ssh,
         3389 => Kind::Tls(StartTls::Rdp),
-        5432 => Kind::Tls(StartTls::Postgres),
+        // 5433 is YugabyteDB's YSQL port, but also a second PostgreSQL
+        // cluster on Debian/Ubuntu and Vertica: all PostgreSQL protocol.
+        5433 if has("yugabyte") || has("ysql") => Kind::Service("yugabytedb", StartTls::Postgres),
+        5432 | 5433 => Kind::Tls(StartTls::Postgres),
         25 | 587 => Kind::Tls(StartTls::Smtp),
         3306 => Kind::Tls(StartTls::Mysql),
+        1433 => Kind::Tls(StartTls::Mssql),
+        4222 => Kind::Tls(StartTls::Nats),
+        26257 => Kind::Service("cockroachdb", StartTls::Postgres),
         6379 | 6380 => Kind::MaybeTls("redis"),
         27017..=27019 => Kind::MaybeTls("mongodb"),
         9200 => Kind::MaybeTls("elasticsearch"),
         5601 => Kind::MaybeTls("kibana"),
         7700 => Kind::MaybeTls("meilisearch"),
         4317 | 4318 => Kind::MaybeTls("otlp"),
-        // Always TLS: HTTPS, SMTPS, LDAPS, IMAPS, POP3S, Docker API, AMQPS,
-        // Kubernetes API, Kafka TLS, SIP over TLS, TURN over TLS, SIP/WebRTC
-        // over secure WebSockets (7443, Asterisk 8089), MQTTS, etcd, kubelet,
-        // Swarm managers.
-        443 | 465 | 636 | 993 | 995 | 2376 | 2377 | 2379 | 2380 | 5061 | 5349 | 5671 | 6443
-        | 7443 | 8089 | 8443 | 8883 | 9093 | 9443 | 10250 => Kind::Tls(StartTls::None),
+        2484 => Kind::MaybeTls("oracle"),
+        9142 | 19142 => Kind::MaybeTls("cassandra"),
+        9440 => Kind::MaybeTls("clickhouse"),
+        7687 => Kind::MaybeTls("neo4j"),
+        6984 => Kind::MaybeTls("couchdb"),
+        9093 => Kind::MaybeTls("kafka"),
+        5671 => Kind::MaybeTls("rabbitmq"),
+        8883 => Kind::MaybeTls("mqtt"),
+        2379 | 2380 => Kind::MaybeTls("etcd"),
+        8501 | 8503 => Kind::MaybeTls("consul"),
+        11211 => Kind::MaybeTls("memcached"),
+        6333 | 6334 => Kind::MaybeTls("qdrant"),
+        19530 => Kind::MaybeTls("milvus"),
+        8108 => Kind::MaybeTls("typesense"),
+        // Always TLS: HTTPS, SMTPS, LDAPS, IMAPS, POP3S, Docker API,
+        // Kubernetes API, SIP over TLS, TURN over TLS, SIP/WebRTC over secure
+        // WebSockets (7443, Asterisk 8089), kubelet, Swarm managers.
+        443 | 465 | 636 | 993 | 995 | 2376 | 2377 | 5061 | 5349 | 6443 | 7443 | 8089 | 8443
+        | 9443 | 10250 => Kind::Tls(StartTls::None),
         _ if has("ssh") => Kind::Ssh,
+        _ if has("cockroach") => Kind::Service("cockroachdb", StartTls::Postgres),
+        _ if has("yugabyte") || has("ysql") => Kind::Service("yugabytedb", StartTls::Postgres),
         _ if has("postgres") => Kind::Tls(StartTls::Postgres),
         _ if has("mysql") || has("mariadb") => Kind::Tls(StartTls::Mysql),
+        _ if has("mssql") || has("sqlserver") || has("sql-server") => Kind::Tls(StartTls::Mssql),
+        _ if has("nats") => Kind::Tls(StartTls::Nats),
         _ if has("redis") || has("valkey") => Kind::MaybeTls("redis"),
         _ if has("mongo") => Kind::MaybeTls("mongodb"),
         _ if has("elastic") || has("opensearch") => Kind::MaybeTls("elasticsearch"),
@@ -92,6 +125,22 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         _ if has("meili") => Kind::MaybeTls("meilisearch"),
         _ if has("otlp") => Kind::MaybeTls("otlp"),
         _ if has("kafka") => Kind::MaybeTls("kafka"),
+        _ if has("oracle") || has("tcps") => Kind::MaybeTls("oracle"),
+        _ if has("cassandra") || has("scylla") || has("cql") => Kind::MaybeTls("cassandra"),
+        _ if has("clickhouse") => Kind::MaybeTls("clickhouse"),
+        _ if has("neo4j") || has("bolt") => Kind::MaybeTls("neo4j"),
+        _ if has("couchdb") => Kind::MaybeTls("couchdb"),
+        _ if has("rabbitmq") || has("amqp") => Kind::MaybeTls("rabbitmq"),
+        _ if has("mqtt") => Kind::MaybeTls("mqtt"),
+        _ if has("etcd") => Kind::MaybeTls("etcd"),
+        _ if has("consul") => Kind::MaybeTls("consul"),
+        _ if has("vault") => Kind::MaybeTls("vault"),
+        _ if has("memcache") => Kind::MaybeTls("memcached"),
+        _ if has("qdrant") => Kind::MaybeTls("qdrant"),
+        _ if has("weaviate") => Kind::MaybeTls("weaviate"),
+        _ if has("milvus") => Kind::MaybeTls("milvus"),
+        _ if has("chroma") => Kind::MaybeTls("chroma"),
+        _ if has("typesense") => Kind::MaybeTls("typesense"),
         _ if has("sips") || has("sip-tls") || has("turns") || has("sip-wss") => {
             Kind::Tls(StartTls::None)
         }
@@ -100,6 +149,52 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         }
         _ => return None,
     })
+}
+
+/// Scheme → (kind, default port).
+pub(crate) fn scheme_kind(scheme: &str) -> Option<(Kind, u16)> {
+    let maybe = |name, port| Some((Kind::MaybeTls(name), port));
+    match scheme {
+        "https" | "tls" => Some((Kind::Tls(StartTls::None), 443)),
+        "ssh" => Some((Kind::Ssh, 22)),
+        "postgres" | "postgresql" | "pg" => Some((Kind::Tls(StartTls::Postgres), 5432)),
+        "smtp" => Some((Kind::Tls(StartTls::Smtp), 25)),
+        "sips" => Some((Kind::Tls(StartTls::None), 5061)),
+        "wss" => Some((Kind::Tls(StartTls::None), 443)),
+        "turns" => Some((Kind::Tls(StartTls::None), 5349)),
+        "rdp" => Some((Kind::Tls(StartTls::Rdp), 3389)),
+        "mysql" | "mariadb" => Some((Kind::Tls(StartTls::Mysql), 3306)),
+        "mssql" | "sqlserver" => Some((Kind::Tls(StartTls::Mssql), 1433)),
+        "nats" => Some((Kind::Tls(StartTls::Nats), 4222)),
+        "cockroach" | "cockroachdb" => {
+            Some((Kind::Service("cockroachdb", StartTls::Postgres), 26257))
+        }
+        "yugabyte" | "yugabytedb" | "ysql" => {
+            Some((Kind::Service("yugabytedb", StartTls::Postgres), 5433))
+        }
+        "redis" | "rediss" => maybe("redis", 6379),
+        "mongodb" => maybe("mongodb", 27017),
+        "oracle" | "tcps" => maybe("oracle", 2484),
+        "cassandra" | "scylla" | "cql" => maybe("cassandra", 9142),
+        "clickhouse" => maybe("clickhouse", 9440),
+        "neo4j" | "neo4j+s" | "bolt" | "bolt+s" => maybe("neo4j", 7687),
+        "couchdb" => maybe("couchdb", 6984),
+        "kafka" => maybe("kafka", 9093),
+        "amqps" | "rabbitmq" => maybe("rabbitmq", 5671),
+        "mqtts" | "mqtt" => maybe("mqtt", 8883),
+        "etcd" => maybe("etcd", 2379),
+        "consul" => maybe("consul", 8501),
+        "vault" => maybe("vault", 8200),
+        "elasticsearch" | "opensearch" => maybe("elasticsearch", 9200),
+        "memcached" => maybe("memcached", 11211),
+        "qdrant" => maybe("qdrant", 6333),
+        "weaviate" => maybe("weaviate", 8080),
+        "milvus" => maybe("milvus", 19530),
+        "chroma" => maybe("chroma", 8000),
+        "meilisearch" => maybe("meilisearch", 7700),
+        "typesense" => maybe("typesense", 8108),
+        _ => None,
+    }
 }
 
 fn split_host_port(s: &str) -> Result<(String, Option<u16>)> {
@@ -131,8 +226,8 @@ pub fn targets_from_list(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `mysql://`,
-/// `smtp://`, `redis://`, `rediss://`.
+/// `host[:port]`, or a URL with one of the schemes in `scheme_kind`
+/// (`https://`, `ssh://`, `postgres://`, `mssql://`, `nats://`, ...).
 pub fn parse_target(t: &str) -> Result<Target> {
     let (scheme, rest) = match t.split_once("://") {
         Some((s, r)) => (Some(s.to_ascii_lowercase()), r),
@@ -145,18 +240,7 @@ pub fn parse_target(t: &str) -> Result<Target> {
         bail!("missing host in {t}");
     }
     let (kind, default_port) = match scheme.as_deref() {
-        Some("https") | Some("tls") => (Kind::Tls(StartTls::None), 443),
-        Some("ssh") => (Kind::Ssh, 22),
-        Some("postgres") | Some("postgresql") | Some("pg") => (Kind::Tls(StartTls::Postgres), 5432),
-        Some("smtp") => (Kind::Tls(StartTls::Smtp), 25),
-        Some("redis") | Some("rediss") => (Kind::MaybeTls("redis"), 6379),
-        Some("mongodb") => (Kind::MaybeTls("mongodb"), 27017),
-        Some("sips") => (Kind::Tls(StartTls::None), 5061),
-        Some("wss") => (Kind::Tls(StartTls::None), 443),
-        Some("turns") => (Kind::Tls(StartTls::None), 5349),
-        Some("rdp") => (Kind::Tls(StartTls::Rdp), 3389),
-        Some("mysql") | Some("mariadb") => (Kind::Tls(StartTls::Mysql), 3306),
-        Some(other) => bail!("unknown scheme {other}://"),
+        Some(sc) => scheme_kind(sc).ok_or_else(|| anyhow::anyhow!("unknown scheme {sc}://"))?,
         None => match port.and_then(|p| kind_for_port(p, "")) {
             Some(k) => (k, port.unwrap_or(443)),
             None => (Kind::Tls(StartTls::None), 443),
@@ -175,12 +259,15 @@ pub fn check_for(t: &Target) -> String {
     }
     match t.kind {
         Kind::Ssh => "ssh".into(),
+        Kind::Service(name, _) => name.into(),
         Kind::MaybeTls("redis") => "redis".into(),
         Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
         Kind::Tls(StartTls::Postgres) => "postgres".into(),
         Kind::Tls(StartTls::Smtp) => "smtp".into(),
         Kind::Tls(StartTls::Rdp) => "rdp".into(),
         Kind::Tls(StartTls::Mysql) => "mysql".into(),
+        Kind::Tls(StartTls::Mssql) => "mssql".into(),
+        Kind::Tls(StartTls::Nats) => "nats".into(),
         Kind::Tls(StartTls::None) => "tls".into(),
     }
 }
@@ -194,20 +281,14 @@ fn probe_inner(t: &Target, timeout: Duration) -> Finding {
     let sni = t.sni.as_deref();
     match t.kind {
         Kind::Ssh => host::ssh_finding(&label, ssh::probe(&t.host, t.port, timeout)),
-        Kind::Tls(mode) => {
+        Kind::Tls(mode) | Kind::Service(_, mode) => {
             host::tls_finding(&label, tls::probe(&t.host, t.port, sni, mode, timeout))
         }
-        Kind::MaybeTls(name) => match tls::probe(&t.host, t.port, sni, StartTls::None, timeout) {
-            Ok(p) => host::tls_finding(&label, Ok(p)),
-            Err(e) if format!("{e:#}").contains("connecting to") => {
-                Finding::new(label, Status::Unknown, format!("{e:#}"))
-            }
-            Err(_) => Finding::new(
-                label,
-                Status::NotPq,
-                format!("no TLS handshake on this port (plaintext {name}?)"),
-            ),
-        },
+        Kind::MaybeTls(name) => host::maybe_tls_finding(
+            &label,
+            name,
+            tls::probe(&t.host, t.port, sni, StartTls::None, timeout),
+        ),
     }
 }
 
@@ -308,6 +389,115 @@ mod tests {
         assert_eq!((v6.host.as_str(), v6.port), ("::1", 8443));
         assert!(parse_target("ftp://x").is_err());
         assert!(parse_target("h:notaport").is_err());
+    }
+
+    #[test]
+    fn service_targets() {
+        let k = |t: &str| parse_target(t).unwrap();
+        assert_eq!(
+            k("mssql://db"),
+            Target::new(Kind::Tls(StartTls::Mssql), "db", 1433)
+        );
+        assert_eq!(k("sqlserver://db:14330").port, 14330);
+        assert_eq!(k("db:1433").kind, Kind::Tls(StartTls::Mssql));
+        assert_eq!(k("mssql://db").label(), "mssql db:1433");
+        assert_eq!(check_for(&k("mssql://db")), "mssql");
+        assert_eq!(
+            k("oracle://db"),
+            Target::new(Kind::MaybeTls("oracle"), "db", 2484)
+        );
+        assert_eq!(k("tcps://db").port, 2484);
+        assert_eq!(check_for(&k("db:2484")), "maybe-tls:oracle");
+        assert_eq!(
+            k("cockroach://crdb"),
+            Target::new(
+                Kind::Service("cockroachdb", StartTls::Postgres),
+                "crdb",
+                26257
+            )
+        );
+        assert_eq!(k("crdb:26257").label(), "cockroachdb crdb:26257");
+        assert_eq!(check_for(&k("crdb:26257")), "cockroachdb");
+        assert_eq!(
+            k("yugabyte://yb").kind,
+            Kind::Service("yugabytedb", StartTls::Postgres)
+        );
+        assert_eq!(k("yugabyte://yb").port, 5433);
+        // 5433 alone is PostgreSQL: a second cluster, Vertica or YugabyteDB.
+        assert_eq!(k("db:5433").kind, Kind::Tls(StartTls::Postgres));
+        assert_eq!(
+            k("nats://mq"),
+            Target::new(Kind::Tls(StartTls::Nats), "mq", 4222)
+        );
+        assert_eq!(k("mq:4222").label(), "nats mq:4222");
+        for (t, name, port) in [
+            ("cassandra://c", "cassandra", 9142),
+            ("scylla://c", "cassandra", 9142),
+            ("clickhouse://c", "clickhouse", 9440),
+            ("neo4j+s://n", "neo4j", 7687),
+            ("bolt://n", "neo4j", 7687),
+            ("couchdb://c", "couchdb", 6984),
+            ("kafka://k", "kafka", 9093),
+            ("amqps://r", "rabbitmq", 5671),
+            ("mqtts://m", "mqtt", 8883),
+            ("etcd://e", "etcd", 2379),
+            ("consul://c", "consul", 8501),
+            ("vault://v", "vault", 8200),
+            ("opensearch://o", "elasticsearch", 9200),
+            ("memcached://m", "memcached", 11211),
+            ("qdrant://q", "qdrant", 6333),
+            ("weaviate://w", "weaviate", 8080),
+            ("milvus://m", "milvus", 19530),
+            ("chroma://c", "chroma", 8000),
+            ("meilisearch://m", "meilisearch", 7700),
+            ("typesense://t", "typesense", 8108),
+        ] {
+            let target = k(t);
+            assert_eq!(
+                (target.kind, target.port),
+                (Kind::MaybeTls(name), port),
+                "{t}"
+            );
+        }
+    }
+
+    #[test]
+    fn shared_ports_need_a_name() {
+        // Weaviate, Chroma, ClickHouse HTTPS and Vault share ports with
+        // other software: only a scheme or a port name says which.
+        assert_eq!(kind_for_port(8080, ""), None);
+        assert_eq!(kind_for_port(8000, ""), None);
+        assert_eq!(kind_for_port(8200, ""), None);
+        assert_eq!(kind_for_port(50051, ""), None);
+        assert_eq!(kind_for_port(8443, ""), Some(Kind::Tls(StartTls::None)));
+        assert_eq!(
+            kind_for_port(8080, "weaviate-http"),
+            Some(Kind::MaybeTls("weaviate"))
+        );
+        assert_eq!(
+            kind_for_port(50051, "grpc-weaviate"),
+            Some(Kind::MaybeTls("weaviate"))
+        );
+        assert_eq!(
+            kind_for_port(8000, "chroma"),
+            Some(Kind::MaybeTls("chroma"))
+        );
+        assert_eq!(
+            kind_for_port(8443, "clickhouse-https"),
+            Some(Kind::Tls(StartTls::None))
+        );
+        assert_eq!(kind_for_port(8200, "vault"), Some(Kind::MaybeTls("vault")));
+        assert_eq!(
+            kind_for_port(1434, "mssql"),
+            Some(Kind::Tls(StartTls::Mssql))
+        );
+        assert_eq!(
+            kind_for_port(5433, "ysql"),
+            Some(Kind::Service("yugabytedb", StartTls::Postgres))
+        );
+        assert_eq!(kind_for_port(4222, ""), Some(Kind::Tls(StartTls::Nats)));
+        assert_eq!(kind_for_port(9093, ""), Some(Kind::MaybeTls("kafka")));
+        assert_eq!(kind_for_port(2379, ""), Some(Kind::MaybeTls("etcd")));
     }
 
     #[test]

@@ -58,10 +58,15 @@ kubectl -n pq-doctor run pq-doctor --rm -it --restart=Never \
 
 | Recognised as | Ports | Names containing |
 |---|---|---|
-| TLS | 443, 465, 636, 993, 995, 2376, 2377, 2379, 2380, 5061, 5671, 6443, 8443, 8883, 9093, 9443, 10250 | `https`, `tls`, `ssl`, `grpcs`, `wss`, `sips` |
+| TLS | 443, 465, 636, 993, 995, 2376, 2377, 5061, 6443, 8443, 9443, 10250 | `https`, `tls`, `ssl`, `grpcs`, `wss`, `sips` |
 | SSH | 22 | `ssh` |
-| PostgreSQL (SSLRequest) | 5432 | `postgres` |
-| TLS or plaintext | 6379/6380 (Redis), 27017–27019 (MongoDB), 9200 (Elasticsearch), 5601 (Kibana), 7700 (Meilisearch), 4317/4318 (OTLP) | `redis`, `valkey`, `mongo`, `elastic`, `opensearch`, `kibana`, `grafana`, `meili`, `otlp`, `kafka` |
+| PostgreSQL (SSLRequest) | 5432, 5433 | `postgres` |
+| CockroachDB, YugabyteDB (PostgreSQL SSLRequest) | 26257 | `cockroach`; `yugabyte`, `ysql` (on 5433 too) |
+| SQL Server (TDS) | 1433 | `mssql`, `sqlserver`, `sql-server` |
+| NATS (INFO, then TLS) | 4222 | `nats` |
+| TLS or plaintext | 6379/6380 (Redis), 27017–27019 (MongoDB), 9200 (Elasticsearch), 5601 (Kibana), 7700 (Meilisearch), 4317/4318 (OTLP), 2484 (Oracle TCPS), 9093 (Kafka), 5671 (RabbitMQ), 8883 (MQTT), 2379/2380 (etcd), 8501/8503 (Consul), 9142/19142 (Cassandra/ScyllaDB), 9440 (ClickHouse), 7687 (Neo4j), 6984 (CouchDB), 11211 (Memcached), 6333/6334 (Qdrant), 19530 (Milvus), 8108 (Typesense) | `redis`, `valkey`, `mongo`, `elastic`, `opensearch`, `kibana`, `grafana`, `meili`, `otlp`, `kafka`, `oracle`, `tcps`, `rabbitmq`, `amqp`, `mqtt`, `etcd`, `consul`, `vault`, `cassandra`, `scylla`, `cql`, `clickhouse`, `neo4j`, `bolt`, `couchdb`, `memcache`, `qdrant`, `weaviate`, `milvus`, `chroma`, `typesense` |
+
+Shared ports (8000, 8080, 8200, 50051) are only recognised by name: a Service port named `weaviate-grpc` on 50051 is probed as Weaviate, an unnamed one isn't. A known port number wins over the name (a `clickhouse-https` port on 8443 is plain TLS), except on 5433, where `yugabyte`/`ysql` picks YugabyteDB.
 | MySQL/MariaDB (SSLRequest) | 3306 | `mysql`, `mariadb` |
 
 Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the footer. `--all-ports` tries TLS on every TCP port.

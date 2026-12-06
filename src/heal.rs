@@ -169,17 +169,14 @@ pub fn probe_cmd(f: &Finding) -> String {
             return format!("pq-doctor probe {host}");
         }
     }
-    for (prefix, scheme) in [
-        ("tls ", ""),
-        ("ssh ", "ssh://"),
-        ("postgres ", "postgres://"),
-        ("mysql ", "mysql://"),
-        ("smtp ", "smtp://"),
-        ("redis ", "redis://"),
-        ("mongodb ", "mongodb://"),
-    ] {
-        if let Some(rest) = l.strip_prefix(prefix) {
-            return format!("pq-doctor probe {scheme}{rest}");
+    // `<kind> host:port` from `probe`: give the scheme back so the check
+    // runs the same protocol (needed for ports the number alone can't tell).
+    if let Some((kind, rest)) = l.split_once(' ') {
+        if kind == "tls" {
+            return format!("pq-doctor probe {rest}");
+        }
+        if !rest.contains(' ') && crate::target::scheme_kind(kind).is_some() {
+            return format!("pq-doctor probe {kind}://{rest}");
         }
     }
     if l.contains(' ') && l.contains(':') && !l.contains('(') {
@@ -617,6 +614,14 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
         "mysql" => mysql_remedy(f, os),
 
+        "mssql" => mssql_remedy(f, os),
+
+        "nats" => nats_remedy(f),
+
+        "cockroachdb" => cockroach_remedy(f),
+
+        "yugabytedb" => yugabyte_remedy(f, os),
+
         "redis" => maybe_tls_remedy(f, os, "redis"),
         c if c.starts_with("maybe-tls:") => maybe_tls_remedy(f, os, &c["maybe-tls:".len()..]),
 
@@ -1044,6 +1049,13 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
         // It speaks TLS, but classical.
         let mut r = tls_remedy(f, os, "tls");
         r.summary = format!("{name} has TLS, but only classical key exchange.");
+        if f.status == Status::NotPq {
+            if let Some(s) = service_stack(name) {
+                // What decides this product's key exchange replaces the
+                // generic "upgrade your TLS stack" advice.
+                r.steps = vec![s];
+            }
+        }
         return r;
     }
     let (how, cfg) = match name {
@@ -1076,8 +1088,72 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "listeners=SSL://:9093\nssl.keystore.location=/etc/kafka/tls/broker.p12\nssl.enabled.protocols=TLSv1.3",
         ),
         "meilisearch" => (
-            "Meilisearch: serve it behind a TLS reverse proxy (nginx with OpenSSL 3.5+), or use its built-in TLS:",
-            "meilisearch --ssl-cert-path /etc/meili/tls/cert.pem --ssl-key-path /etc/meili/tls/key.pem",
+            "Meilisearch: serve it behind a TLS reverse proxy (nginx with OpenSSL 3.5+). Its built-in TLS (`--ssl-cert-path`) uses rustls with the ring provider, which has no ML-KEM.",
+            "",
+        ),
+        "oracle" => (
+            "Oracle: add a TCPS endpoint to the listener (listener.ora), with a wallet holding the server certificate, and point clients at it. Native network encryption on 1521 is not TLS: its Diffie-Hellman key negotiation is classical.",
+            "LISTENER =\n  (DESCRIPTION_LIST =\n    (DESCRIPTION = (ADDRESS = (PROTOCOL = TCPS)(HOST = db.example.com)(PORT = 2484))))",
+        ),
+        "cassandra" => (
+            "Cassandra/ScyllaDB: turn on client_encryption_options in cassandra.yaml / scylla.yaml (Cassandra on JDK 27+ is PQ by default):",
+            "client_encryption_options:\n  enabled: true\n  keystore: /etc/cassandra/tls/server.p12",
+        ),
+        "clickhouse" => (
+            "ClickHouse: enable the secure ports in config.xml. Its TLS sets a single ECDH curve (prime256v1 unless `ecdhCurve` says otherwise), so it will be classical even on OpenSSL 3.5: for PQ, terminate TLS in a proxy on OpenSSL 3.5+ instead.",
+            "<tcp_port_secure>9440</tcp_port_secure>\n<https_port>8443</https_port>",
+        ),
+        "neo4j" => (
+            "Neo4j: require TLS on Bolt in neo4j.conf (on JDK 27+, PQ by default):",
+            "server.bolt.tls_level=REQUIRED\ndbms.ssl.policy.bolt.enabled=true",
+        ),
+        "couchdb" => (
+            "CouchDB: enable the HTTPS listener in local.ini (Erlang/OTP 29+ prefers X25519MLKEM768 by default):",
+            "[ssl]\nenable = true\nport = 6984\ncert_file = /etc/couchdb/tls/couchdb.pem\nkey_file = /etc/couchdb/tls/privkey.pem",
+        ),
+        "rabbitmq" => (
+            "RabbitMQ: add a TLS listener in rabbitmq.conf (Erlang/OTP 29+ prefers X25519MLKEM768 by default):",
+            "listeners.ssl.default = 5671\nssl_options.certfile = /etc/rabbitmq/tls/server.pem\nssl_options.keyfile = /etc/rabbitmq/tls/server.key\nssl_options.versions.1 = tlsv1.3",
+        ),
+        "mqtt" => (
+            "Mosquitto: add a TLS listener in mosquitto.conf (on OpenSSL 3.5+):",
+            "listener 8883\ncertfile /etc/mosquitto/tls/server.crt\nkeyfile /etc/mosquitto/tls/server.key\ntls_version tlsv1.3",
+        ),
+        "etcd" => (
+            "etcd: serve clients over TLS (Go 1.24+ builds are PQ by default):",
+            "etcd --listen-client-urls https://0.0.0.0:2379 --advertise-client-urls https://etcd.example.com:2379 \\\n  --cert-file /etc/etcd/tls/server.crt --key-file /etc/etcd/tls/server.key",
+        ),
+        "consul" => (
+            "Consul: turn on the HTTPS port (it's off by default) with TLS for the HTTPS interface (Go 1.24+ builds are PQ by default):",
+            "ports { https = 8501 }\ntls {\n  https {\n    cert_file = \"/etc/consul.d/tls/server.pem\"\n    key_file  = \"/etc/consul.d/tls/server-key.pem\"\n  }\n}",
+        ),
+        "vault" => (
+            "Vault: turn TLS on in the tcp listener (Vault 1.19.4+/1.20+ uses X25519MLKEM768 for TLS 1.3 when the client offers it):",
+            "listener \"tcp\" {\n  address       = \"0.0.0.0:8200\"\n  tls_cert_file = \"/etc/vault/tls/vault.crt\"\n  tls_key_file  = \"/etc/vault/tls/vault.key\"\n}",
+        ),
+        "memcached" => (
+            "Memcached: build it with TLS (`--enable-tls`) against OpenSSL 3.5+ and start it with TLS on:",
+            "memcached -Z -o ssl_chain_cert=/etc/memcached/tls/server.crt,ssl_key=/etc/memcached/tls/server.key",
+        ),
+        "qdrant" => (
+            "Qdrant: put a TLS reverse proxy with OpenSSL 3.5+ in front. Its built-in TLS (`service.enable_tls`) uses rustls with the ring provider, which has no ML-KEM.",
+            "",
+        ),
+        "weaviate" => (
+            "Weaviate: put a TLS reverse proxy with OpenSSL 3.5+ (or a Go 1.24+ proxy) in front of the REST port. For gRPC, Weaviate's own TLS (`GRPC_CERT_FILE`, `GRPC_KEY_FILE`) uses Go's defaults, which are PQ in Go 1.24+ builds.",
+            "",
+        ),
+        "milvus" => (
+            "Milvus: enable TLS in milvus.yaml (Go 1.24+ builds are PQ by default):",
+            "common:\n  security:\n    tlsMode: 1\ntls:\n  serverPemPath: /milvus/tls/server.pem\n  serverKeyPath: /milvus/tls/server.key",
+        ),
+        "chroma" => (
+            "Chroma has no built-in TLS: put a TLS reverse proxy with OpenSSL 3.5+ in front of it.",
+            "",
+        ),
+        "typesense" => (
+            "Typesense: put a TLS reverse proxy with OpenSSL 3.5+ in front. Its built-in TLS (`--ssl-certificate`) uses the OpenSSL it bundles, which was 3.0 in recent releases: no ML-KEM.",
+            "",
         ),
         _ => (
             "Enable TLS 1.3 on this service, using a library that offers ML-KEM:",
@@ -1100,6 +1176,142 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "{}   # once TLS is on, probe the TLS port",
             probe_cmd(f)
         )),
+    }
+}
+
+/// For a service whose TLS works but is classical: what decides its key
+/// exchange. Only facts checked in each project's docs or source.
+fn service_stack(name: &str) -> Option<Step> {
+    let go = "It's written in Go: builds with Go 1.24+ offer X25519MLKEM768 by default when nothing sets the curve list. Upgrade to a release built with Go 1.24+ (`<binary> version` usually prints the Go version).";
+    let jvm = "Its TLS is Java's (JSSE): run it on JDK 27+ (X25519MLKEM768 on by default), and make sure `jdk.tls.namedGroups` doesn't override the list.";
+    let otp = "Its TLS is Erlang/OTP `ssl`: OTP 28.3+ supports X25519MLKEM768 and OTP 29+ prefers it by default. Upgrade Erlang (and the product release that bundles it).";
+    let ring = "Its built-in TLS uses rustls with the ring crypto provider, which has no ML-KEM, so no setting makes it PQ. Terminate TLS in a reverse proxy that is (nginx on OpenSSL 3.5+, or a Go 1.24+ proxy).";
+    Some(step(match name {
+        "etcd" | "milvus" => go,
+        "consul" => "Consul is Go: Go 1.24+ builds offer X25519MLKEM768 by default. Upgrade Consul, and remove any explicit curve list from its TLS settings (Consul only sets curves when configured to).",
+        "vault" => "Vault 1.19.4+ and 1.20+ use the hybrid X25519MLKEM768 for TLS 1.3 when the client offers it. Upgrade Vault.",
+        "weaviate" => "Weaviate's gRPC TLS uses Go's defaults (PQ in Go 1.24+ builds). Its built-in REST TLS pins P-256, so put a PQ TLS proxy in front of the REST port.",
+        "kafka" => "Kafka brokers use Java's TLS (JSSE) unless configured otherwise: run them on JDK 27+ (X25519MLKEM768 on by default), keep `ssl.enabled.protocols` including TLSv1.3, and check that `jdk.tls.namedGroups` isn't set. librdkafka clients need OpenSSL 3.5+.",
+        "cassandra" | "neo4j" | "elasticsearch" => jvm,
+        "rabbitmq" => "RabbitMQ's TLS is Erlang/OTP `ssl`: OTP 28.3+ supports X25519MLKEM768 and OTP 29+ prefers it by default. Upgrade Erlang, and if `ssl_options.supported_groups` is set (RabbitMQ 4.3.7+), include x25519mlkem768.",
+        "couchdb" => otp,
+        "mqtt" => "Mosquitto uses OpenSSL: run it on OpenSSL 3.5+. EMQX uses Erlang/OTP `ssl`: OTP 29+ prefers X25519MLKEM768 by default.",
+        "memcached" => "Memcached's TLS uses OpenSSL and sets no groups of its own: run a build linked to OpenSSL 3.5+.",
+        "oracle" => "Oracle's TLS comes with the database release, not the OS. Check Oracle's documentation for your release for ML-KEM in TLS, and ask Oracle support for its timeline.",
+        "clickhouse" => "ClickHouse's TLS setup (Poco) sets a single ECDH curve, prime256v1 unless `ecdhCurve` says otherwise, which replaces OpenSSL's group list: it stays classical even on OpenSSL 3.5. Terminate TLS in a PQ proxy for now.",
+        "qdrant" | "meilisearch" => ring,
+        "typesense" => "Typesense's built-in TLS uses the OpenSSL it bundles (3.0 in recent releases, with no ML-KEM). Terminate TLS in a PQ proxy.",
+        _ => return None,
+    }))
+}
+
+fn mssql_remedy(f: &Finding, os: &Os) -> Remedy {
+    let d = f.detail.as_str();
+    let verify = Some(probe_cmd(f));
+    if d.contains("SSL turned off") {
+        return Remedy {
+            summary: "SQL Server answered PRELOGIN with ENCRYPT_NOT_SUP: it can't encrypt connections at all.".into(),
+            steps: vec![
+                step("Give the instance a certificate (SQL Server Configuration Manager > SQL Server Network Configuration > Protocols > Certificate on Windows; `mssql-conf set network.tlscert` / `network.tlskey` on Linux) and set Force Encryption."),
+                step("Then probe it again (below), or run `pq-doctor scan` on the database host: with TLS on, the next question is whether the key exchange is PQ."),
+            ],
+            verify,
+        };
+    }
+    let mut steps = Vec::new();
+    if d.contains("TDS 7.x") {
+        steps.push(step("This server only took TDS 7.x encryption, where TLS runs inside PRELOGIN packets and stops at TLS 1.2. Every PQ group needs TLS 1.3, which SQL Server only does with TDS 8.0 strict encryption (SQL Server 2022+). Upgrade to SQL Server 2022 or newer."));
+    }
+    steps.push(step("Connect with strict encryption (`Encrypt=Strict` in drivers that support TDS 8.0; check your driver's docs), and once every client does, turn on Force Strict Encryption for the instance."));
+    steps.push(match os {
+        Os::Remote | Os::Container(_) => step("The key exchange comes from the OS TLS library. Windows: Schannel, which needs the ML-KEM update and the group enabled (see the Windows Schannel entry). Linux: the system OpenSSL, which needs 3.5+ (SQL Server can also load a specific build symlinked into /opt/mssql/lib). Azure SQL and RDS: the provider decides; ask for its plans."),
+        _ => step("On Linux, SQL Server uses the system OpenSSL: it needs OpenSSL 3.5+ (or a 3.5 build symlinked into /opt/mssql/lib as libssl.so / libcrypto.so), and TLS 1.3 allowed (on by default from SQL Server 2025). On Windows it's Schannel: see the Windows Schannel entry."),
+    });
+    if !matches!(os, Os::Remote | Os::Container(_)) {
+        steps.push(os.openssl_upgrade());
+    }
+    Remedy {
+        summary: "SQL Server negotiates only classical key exchange.".into(),
+        steps,
+        verify,
+    }
+}
+
+fn nats_remedy(f: &Finding) -> Remedy {
+    let d = f.detail.as_str();
+    let verify = Some(probe_cmd(f));
+    if d.contains("SSL turned off") {
+        return Remedy {
+            summary: "This NATS server doesn't offer TLS: clients talk to it in plaintext.".into(),
+            steps: vec![
+                code(
+                    "Add a tls block to the server config (nats-server 2.12+ is PQ by default):",
+                    "tls {\n  cert_file: \"/etc/nats/tls/server.crt\"\n  key_file:  \"/etc/nats/tls/server.key\"\n}",
+                ),
+                step("Point clients at it with `tls://` URLs."),
+            ],
+            verify,
+        };
+    }
+    Remedy {
+        summary: "NATS negotiates only classical key exchange.".into(),
+        steps: vec![
+            step("nats-server sets its own curve list. Up to 2.11 it is X25519, P-256, P-384, P-521 only, so even a Go 1.24+ build stays classical. From 2.12 the list starts with X25519MLKEM768. Upgrade to nats-server 2.12+."),
+            step("If the tls block sets `curve_preferences`, add X25519MLKEM768 or remove the line."),
+            step("Clients: Go clients built with Go 1.24+ offer it; other clients follow their runtime's TLS library."),
+        ],
+        verify,
+    }
+}
+
+fn cockroach_remedy(f: &Finding) -> Remedy {
+    let d = f.detail.as_str();
+    let verify = Some(probe_cmd(f));
+    if d.contains("SSL turned off") {
+        return Remedy {
+            summary: "This CockroachDB node runs with --insecure: SQL connections are plaintext.".into(),
+            steps: vec![
+                code(
+                    "Create certificates and restart without --insecure:",
+                    "cockroach cert create-ca --certs-dir=certs --ca-key=ca.key\ncockroach cert create-node <host> --certs-dir=certs --ca-key=ca.key\ncockroach start --certs-dir=certs ...",
+                ),
+            ],
+            verify,
+        };
+    }
+    Remedy {
+        summary: "CockroachDB negotiates only classical key exchange.".into(),
+        steps: vec![
+            step("CockroachDB is Go and doesn't set a curve list, so Go's defaults apply: releases built with Go 1.24+ offer X25519MLKEM768. Upgrade CockroachDB (`cockroach version` shows the Go version it was built with)."),
+            step("Clients connect with PostgreSQL drivers: libpq-based ones need OpenSSL 3.5+, the pgx Go driver needs Go 1.24+, JDBC needs JDK 27."),
+        ],
+        verify,
+    }
+}
+
+fn yugabyte_remedy(f: &Finding, os: &Os) -> Remedy {
+    let d = f.detail.as_str();
+    let verify = Some(probe_cmd(f));
+    if d.contains("SSL turned off") {
+        return Remedy {
+            summary: "YugabyteDB's YSQL port has TLS turned off: connections are plaintext.".into(),
+            steps: vec![
+                step("Turn on client-to-server encryption on every yb-tserver (`--use_client_to_server_encryption=true` with `--certs_for_client_dir`), then require it for remote clients with `hostssl` rules in `--ysql_hba_conf_csv`."),
+            ],
+            verify,
+        };
+    }
+    Remedy {
+        summary: "YugabyteDB's YSQL negotiates only classical key exchange.".into(),
+        steps: vec![
+            step("YSQL is a PostgreSQL fork using OpenSSL. PostgreSQL before 18 can only set one curve (`ssl_ecdh_curve`), which can't name a hybrid group, so check which PostgreSQL version your YugabyteDB release is based on and its OpenSSL version (`SELECT version();`), and ask Yugabyte for its PQ plans."),
+            if matches!(os, Os::Remote) {
+                step("The server also needs OpenSSL 3.5+.")
+            } else {
+                os.openssl_upgrade()
+            },
+        ],
+        verify,
     }
 }
 
@@ -1430,6 +1642,85 @@ mod tests {
         assert_eq!(
             probe_cmd(&f("PostgreSQL (:5432)", Status::NotPq, "")),
             "sudo pq-doctor scan"
+        );
+    }
+
+    #[test]
+    fn service_remedies() {
+        let mssql = remedy(
+            &f(
+                "mssql db:1433",
+                Status::NotPq,
+                "TLS 1.2, classical only: X25519 (TDS 7.x encryption stops at TLS 1.2; PQ needs TDS 8.0 strict); cert RSA-2048 (classical); server 16.0.4315 (TDS 7.x)",
+            )
+            .with_check("mssql"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(mssql.steps[0].text.contains("TDS 8.0 strict"));
+        assert_eq!(
+            mssql.verify.as_deref(),
+            Some("pq-doctor probe mssql://db:1433")
+        );
+
+        let nats = remedy(
+            &f(
+                "nats mq:4222",
+                Status::NotPq,
+                "TLS 1.3, classical only: X25519; server nats-server 2.10.29",
+            )
+            .with_check("nats"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(nats.steps[0].text.contains("2.12"));
+        let off = remedy(
+            &f(
+                "cockroachdb db:26257",
+                Status::NotPq,
+                "SSL turned off: connections are plaintext",
+            )
+            .with_check("cockroachdb"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(off.summary.contains("--insecure"));
+
+        let qdrant = remedy(
+            &f(
+                "qdrant vec:6333",
+                Status::NotPq,
+                "TLS 1.3, classical only: X25519",
+            )
+            .with_check("maybe-tls:qdrant"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert_eq!(qdrant.steps.len(), 1);
+        assert!(qdrant.steps[0].text.contains("ring"));
+        assert_eq!(
+            qdrant.verify.as_deref(),
+            Some("pq-doctor probe qdrant://vec:6333")
+        );
+
+        let oracle = remedy(
+            &f(
+                "oracle db:1521",
+                Status::NotPq,
+                "no TLS handshake on this port: plain Oracle Net",
+            )
+            .with_check("maybe-tls:oracle"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(oracle.steps[0].text.contains("TCPS"));
+        assert_eq!(
+            crate::report::glossary_link("maybe-tls:oracle"),
+            format!("{}#oracle", crate::report::GLOSSARY_URL)
+        );
+        assert_eq!(
+            crate::report::glossary_link("maybe-tls:kafka"),
+            format!("{}#maybe-tls", crate::report::GLOSSARY_URL)
         );
     }
 
