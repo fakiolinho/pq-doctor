@@ -882,18 +882,22 @@ pub fn probe(
             }
         }
     } else {
-        (
-            handshake(
-                host,
-                port,
-                sni,
-                Path::Direct(mode),
-                pq_groups,
-                true,
-                timeout,
-            ),
-            handshake(host, port, sni, Path::Direct(mode), mixed, false, timeout),
-        )
+        let pq = handshake(
+            host,
+            port,
+            sni,
+            Path::Direct(mode),
+            pq_groups,
+            true,
+            timeout,
+        );
+        // No answer at all to the first ClientHello: the second would wait
+        // just as long, so don't make it.
+        let mixed = match &pq {
+            Err(e) if timed_out(e) => Err(anyhow!("{e:#}")),
+            _ => handshake(host, port, sni, Path::Direct(mode), mixed, false, timeout),
+        };
+        (pq, mixed)
     };
 
     // If neither handshake got anywhere, report the connection problem
@@ -982,6 +986,37 @@ fn short_error(e: &anyhow::Error) -> String {
 /// Port is accepting TCP connections on localhost.
 pub fn port_open(host: &str, port: u16) -> bool {
     connect(host, port, Duration::from_millis(400)).is_ok()
+}
+
+/// Does a plaintext Redis (or Valkey) answer `PING` on this port? Any RESP
+/// reply (`+PONG`, `-NOAUTH ...`) means no TLS. A TLS port waits for a
+/// ClientHello and says nothing, so this returns false after a short wait.
+pub fn answers_redis_ping(host: &str, port: u16) -> bool {
+    let Ok(mut sock) = connect(host, port, Duration::from_millis(400)) else {
+        return false;
+    };
+    if sock
+        .set_read_timeout(Some(Duration::from_millis(500)))
+        .is_err()
+        || sock.write_all(b"PING\r\n").is_err()
+    {
+        return false;
+    }
+    let mut b = [0u8; 1];
+    matches!(sock.read(&mut b), Ok(1) if b[0] == b'+' || b[0] == b'-')
+}
+
+/// A handshake that got no answer before the timeout: the port doesn't speak
+/// TLS (or this mode), and a second attempt would only wait again.
+fn timed_out(e: &anyhow::Error) -> bool {
+    e.chain().any(|c| {
+        c.downcast_ref::<std::io::Error>().is_some_and(|io| {
+            matches!(
+                io.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            )
+        })
+    })
 }
 
 #[cfg(test)]
@@ -1496,5 +1531,56 @@ mod tests {
             Duration::from_secs(1)
         )
         .is_err());
+    }
+
+    #[test]
+    fn silent_port_costs_one_timeout_not_two() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        // Accept and hold connections without ever answering.
+        std::thread::spawn(move || {
+            let mut held = Vec::new();
+            for c in l.incoming().flatten() {
+                held.push(c);
+            }
+        });
+        let start = std::time::Instant::now();
+        let r = probe(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            StartTls::None,
+            Duration::from_millis(600),
+        );
+        assert!(r.is_err());
+        assert!(
+            start.elapsed() < Duration::from_millis(1100),
+            "took {:?}: the second handshake waited again",
+            start.elapsed()
+        );
+    }
+
+    #[test]
+    fn redis_ping_tells_plaintext_from_tls() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut b = [0u8; 16];
+                let _ = c.read(&mut b);
+                let _ = c.write_all(b"+PONG\r\n");
+            }
+        });
+        assert!(answers_redis_ping("127.0.0.1", port));
+        // A silent port (TLS waiting for a ClientHello) doesn't answer.
+        let quiet = TcpListener::bind("127.0.0.1:0").unwrap();
+        let qport = quiet.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let mut held = Vec::new();
+            for c in quiet.incoming().flatten() {
+                held.push(c);
+            }
+        });
+        assert!(!answers_redis_ping("127.0.0.1", qport));
     }
 }

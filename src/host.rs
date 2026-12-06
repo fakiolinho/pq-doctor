@@ -780,69 +780,37 @@ pub fn apply_reach(f: &mut [Finding], probed: &[(usize, u16)], reach: &crate::se
     }
 }
 
+/// Rows from one part of the audit, and the local ports they probed (index
+/// into `rows`), for the local-only rule.
+#[derive(Default)]
+struct Part {
+    rows: Vec<Finding>,
+    probed: Vec<(usize, u16)>,
+}
+
+impl Part {
+    fn push(&mut self, f: Finding) {
+        self.rows.push(f);
+    }
+    fn probe(&mut self, port: u16, f: Finding) {
+        self.probed.push((self.rows.len(), port));
+        self.rows.push(f);
+    }
+    fn of(rows: Vec<Finding>) -> Part {
+        Part {
+            rows,
+            probed: vec![],
+        }
+    }
+}
+
 pub fn audit(opts: &Options) -> Vec<Finding> {
-    let mut f = Vec::new();
     let off = opts.offline;
     let t = opts.timeout;
-    // Rows that probed a local port: (index, port), for the local-only rule.
-    let mut probed: Vec<(usize, u16)> = Vec::new();
 
-    // System TLS library, and a Homebrew OpenSSL if there is one (macOS's
-    // own `openssl` is LibreSSL; Homebrew tools use their own OpenSSL).
+    // Shared, cheap inputs first.
     crate::progress::step("Testing the system TLS library");
     let policy = crypto_policy(&opts.config_root);
-    if let Some((name, has)) = &policy {
-        f.push(crypto_policy_finding(name, *has));
-    }
-    if let Some(row) = openssl_finding("System OpenSSL", "openssl", policy.as_ref()) {
-        f.push(row);
-    }
-    for brew in [
-        "/opt/homebrew/opt/openssl/bin/openssl",
-        "/usr/local/opt/openssl/bin/openssl",
-        "/home/linuxbrew/.linuxbrew/opt/openssl/bin/openssl",
-    ] {
-        if std::path::Path::new(brew).exists() {
-            if let Some(row) = openssl_finding("Homebrew OpenSSL", brew, None) {
-                f.push(row);
-            }
-            break;
-        }
-    }
-
-    // Inbound HTTPS on this box.
-    crate::progress::step("Checking HTTPS, nginx and Apache");
-    if tls::port_open("127.0.0.1", opts.https_port) {
-        probed.push((f.len(), opts.https_port));
-        f.push(tls_finding(
-            &format!("HTTPS on this box (:{})", opts.https_port),
-            tls::probe(
-                "127.0.0.1",
-                opts.https_port,
-                Some("localhost"),
-                StartTls::None,
-                t,
-            ),
-        ));
-    }
-    if let Some(v) = run("nginx", &["-V"], off) {
-        let t_out = run("nginx", &["-T"], off);
-        if !t_out
-            .as_deref()
-            .is_some_and(|t| t.contains("configuration file"))
-        {
-            crate::privs::limited(crate::privs::Need::Config, "nginx config (nginx -T)");
-        }
-        f.push(nginx_finding_with_policy(
-            &v,
-            t_out.as_deref(),
-            policy.as_ref(),
-        ));
-    }
-    // Apache: mod_ssl links the system OpenSSL (Homebrew's httpd, Homebrew's).
-    let apache_installed = ["apachectl", "apache2ctl", "apache2", "httpd"]
-        .iter()
-        .any(|b| run(b, &["-v"], off).is_some_and(|o| o.contains("Apache")));
     let system_lib = run("openssl", &["version"], off).map(|o| first_line(&o).to_string());
     let brew_lib = [
         "/opt/homebrew/opt/openssl/bin/openssl",
@@ -852,206 +820,319 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     .find(|b| std::path::Path::new(b).exists())
     .and_then(|b| run(b, &["version"], off))
     .map(|o| first_line(&o).to_string());
-    if let Some(row) = crate::apache::audit(
-        &opts.config_root,
-        apache_installed,
-        system_lib.as_deref(),
-        brew_lib.as_deref(),
-        policy.as_ref(),
-    ) {
-        f.push(row);
-    }
+    let policy = policy.as_ref();
+    let system_lib = system_lib.as_deref();
+    let brew_lib = brew_lib.as_deref();
 
-    // SSH.
-    crate::progress::step("Checking SSH");
-    if tls::port_open("127.0.0.1", opts.ssh_port) {
-        probed.push((f.len(), opts.ssh_port));
-        f.push(ssh_finding(
-            &format!("SSH server (:{})", opts.ssh_port),
-            ssh::probe("127.0.0.1", opts.ssh_port, t),
-        ));
-    }
-    if let Some(out) = run("ssh", &["-V"], off) {
-        f.push(ssh_client_finding(&out));
-    }
-
-    // Outbound clients.
-    crate::progress::step("Checking outbound HTTPS from curl");
-    if let Some(v) = run("curl", &["-V"], off) {
-        let trace = if off {
-            None
-        } else {
-            run("curl", &["-s", "--max-time", "8", TRACE_URL], off)
-        };
-        f.push(outbound_finding(
-            "curl outbound",
-            Some(first_line(&v)),
-            trace.as_deref(),
-        ));
-    }
-    crate::progress::step("Checking outbound HTTPS from HTTPie");
-    if let Some(row) = httpie_finding(off) {
-        f.push(row);
-    }
-    crate::progress::step("Checking outbound HTTPS from PHP");
-    if let Some(out) = run("php", &["-r", &snippet(PHP_SNIPPET)], off) {
-        if out.contains("openssl=") {
-            let lib = field(&out, "ssl").or_else(|| field(&out, "openssl"));
-            f.push(outbound_finding("PHP outbound (curl ext)", lib, Some(&out)));
-        }
-    }
-    crate::progress::step("Checking outbound HTTPS from Node.js");
-    if let Some(out) = run("node", &["-e", &snippet(NODE_SNIPPET)], off) {
-        if out.contains("openssl=") {
-            f.push(outbound_finding(
-                "Node.js outbound",
-                field(&out, "openssl"),
-                Some(&out),
-            ));
-        }
-    }
-    crate::progress::step("Checking outbound HTTPS from Python");
-    for py in ["python3", "python"] {
-        if let Some(out) = run(py, &["-c", &snippet(PY_SNIPPET)], off) {
-            if out.contains("openssl=") {
-                f.push(outbound_finding(
-                    "Python outbound",
-                    field(&out, "openssl"),
-                    Some(&out),
-                ));
-                break;
+    // Every part is independent: run them together, then put the rows back
+    // in this order, so the output doesn't depend on which finished first.
+    type Job<'a> = Box<dyn FnOnce() -> Part + Send + 'a>;
+    // One job per local port, so a silent port costs one timeout, not a
+    // timeout for every port after it.
+    let tls_port = |port: u16, label: String, mode: StartTls| -> Job {
+        Box::new(move || {
+            let mut p = Part::default();
+            if tls::port_open("127.0.0.1", port) {
+                p.probe(
+                    port,
+                    tls_finding(
+                        &label,
+                        tls::probe("127.0.0.1", port, Some("localhost"), mode, t),
+                    ),
+                );
             }
-        }
-    }
-    crate::progress::step("Checking outbound HTTPS from Ruby");
-    if let Some(out) = run("ruby", &["-e", &snippet(RUBY_SNIPPET)], off) {
-        if out.contains("openssl=") {
-            f.push(outbound_finding(
-                "Ruby outbound",
-                field(&out, "openssl"),
-                Some(&out),
-            ));
-        }
-    }
-    if let Some(out) = run("java", &["-version"], off) {
-        if out.contains("version \"") {
-            f.push(java_finding(&out));
-        }
-    }
-
-    // Tunnels and VPNs.
-    crate::progress::step("Checking Java, tunnels and VPNs");
-    if let Some(out) = run("cloudflared", &["--version"], off) {
-        f.push(cloudflared_finding(&out));
-    }
-    if let Some(out) = run("tailscale", &["version"], off) {
-        f.push(Finding::new(
-            "Tailscale",
-            Status::Partial,
-            format!(
-                "{}: WireGuard data plane is not PQ (no PSK yet, per Tailscale docs); control-plane TLS can be",
-                first_line(&out)
-            ),
-        ));
-    }
-
-    // Remote Desktop (RDP negotiates, then TLS).
-    if tls::port_open("127.0.0.1", RDP_PORT) {
-        probed.push((f.len(), RDP_PORT));
-        f.push(tls_finding(
-            &format!("RDP (:{RDP_PORT})"),
-            tls::probe("127.0.0.1", RDP_PORT, Some("localhost"), StartTls::Rdp, t),
-        ));
-    }
-
-    // Windows: Schannel groups, IIS, PowerShell outbound.
-    crate::progress::step("Checking Windows Schannel and RDP");
-    f.extend(crate::windows::audit(off));
-
-    // Developer machine: every runtime version, Go CLIs, browsers, OS TLS,
-    // VPN apps, SSH keys, running containers.
-    f.extend(crate::workstation::audit(off, t));
-
-    // Telephony: Asterisk, FreeSWITCH, Kamailio configs.
-    crate::progress::step("Reading telephony configs");
-    let openssl_pq = system_lib
-        .as_deref()
-        .and_then(version::tls_lib)
-        .and_then(|l| l.pq_by_default());
-    f.extend(crate::telephony::audit(&opts.config_root, openssl_pq));
-
-    // Data stores and mail.
-    crate::progress::step("Checking databases, Redis and mail");
-    if tls::port_open("127.0.0.1", POSTGRES_PORT) {
-        probed.push((f.len(), POSTGRES_PORT));
-        f.push(tls_finding(
-            &format!("PostgreSQL (:{POSTGRES_PORT})"),
-            tls::probe(
-                "127.0.0.1",
+            p
+        })
+    };
+    let mut jobs: Vec<Job> = vec![
+        // System TLS library, and a Homebrew OpenSSL if there is one (macOS's
+        // own `openssl` is LibreSSL; Homebrew tools use their own OpenSSL).
+        Box::new(move || {
+            let mut p = Part::default();
+            if let Some((name, has)) = policy {
+                p.push(crypto_policy_finding(name, *has));
+            }
+            if let Some(row) = openssl_finding("System OpenSSL", "openssl", policy) {
+                p.push(row);
+            }
+            for brew in [
+                "/opt/homebrew/opt/openssl/bin/openssl",
+                "/usr/local/opt/openssl/bin/openssl",
+                "/home/linuxbrew/.linuxbrew/opt/openssl/bin/openssl",
+            ] {
+                if std::path::Path::new(brew).exists() {
+                    if let Some(row) = openssl_finding("Homebrew OpenSSL", brew, None) {
+                        p.push(row);
+                    }
+                    break;
+                }
+            }
+            p
+        }),
+        // Inbound HTTPS on this box.
+        {
+            crate::progress::step("Checking HTTPS, nginx and Apache");
+            tls_port(
+                opts.https_port,
+                format!("HTTPS on this box (:{})", opts.https_port),
+                StartTls::None,
+            )
+        },
+        Box::new(move || {
+            let mut p = Part::default();
+            if let Some(v) = run("nginx", &["-V"], off) {
+                let t_out = run("nginx", &["-T"], off);
+                if !t_out
+                    .as_deref()
+                    .is_some_and(|t| t.contains("configuration file"))
+                {
+                    crate::privs::limited(crate::privs::Need::Config, "nginx config (nginx -T)");
+                }
+                p.push(nginx_finding_with_policy(&v, t_out.as_deref(), policy));
+            }
+            p
+        }),
+        // Apache: mod_ssl links the system OpenSSL (Homebrew's httpd, Homebrew's).
+        Box::new(move || {
+            let apache_installed = ["apachectl", "apache2ctl", "apache2", "httpd"]
+                .iter()
+                .any(|b| run(b, &["-v"], off).is_some_and(|o| o.contains("Apache")));
+            Part::of(
+                crate::apache::audit(
+                    &opts.config_root,
+                    apache_installed,
+                    system_lib,
+                    brew_lib,
+                    policy,
+                )
+                .into_iter()
+                .collect(),
+            )
+        }),
+        // SSH.
+        Box::new(move || {
+            crate::progress::step("Checking SSH");
+            let mut p = Part::default();
+            if tls::port_open("127.0.0.1", opts.ssh_port) {
+                p.probe(
+                    opts.ssh_port,
+                    ssh_finding(
+                        &format!("SSH server (:{})", opts.ssh_port),
+                        ssh::probe("127.0.0.1", opts.ssh_port, t),
+                    ),
+                );
+            }
+            if let Some(out) = run("ssh", &["-V"], off) {
+                p.push(ssh_client_finding(&out));
+            }
+            p
+        }),
+        // Outbound clients.
+        Box::new(move || {
+            crate::progress::step("Checking outbound HTTPS from curl");
+            let mut p = Part::default();
+            if let Some(v) = run("curl", &["-V"], off) {
+                let trace = if off {
+                    None
+                } else {
+                    run("curl", &["-s", "--max-time", "8", TRACE_URL], off)
+                };
+                p.push(outbound_finding(
+                    "curl outbound",
+                    Some(first_line(&v)),
+                    trace.as_deref(),
+                ));
+            }
+            p
+        }),
+        Box::new(move || Part::of(httpie_finding(off).into_iter().collect())),
+        Box::new(move || {
+            crate::progress::step("Checking outbound HTTPS from PHP");
+            let mut p = Part::default();
+            if let Some(out) = run("php", &["-r", &snippet(PHP_SNIPPET)], off) {
+                if out.contains("openssl=") {
+                    let lib = field(&out, "ssl").or_else(|| field(&out, "openssl"));
+                    p.push(outbound_finding("PHP outbound (curl ext)", lib, Some(&out)));
+                }
+            }
+            p
+        }),
+        Box::new(move || {
+            crate::progress::step("Checking outbound HTTPS from Node.js");
+            let mut p = Part::default();
+            if let Some(out) = run("node", &["-e", &snippet(NODE_SNIPPET)], off) {
+                if out.contains("openssl=") {
+                    p.push(outbound_finding(
+                        "Node.js outbound",
+                        field(&out, "openssl"),
+                        Some(&out),
+                    ));
+                }
+            }
+            p
+        }),
+        Box::new(move || {
+            crate::progress::step("Checking outbound HTTPS from Python");
+            let mut p = Part::default();
+            for py in ["python3", "python"] {
+                if let Some(out) = run(py, &["-c", &snippet(PY_SNIPPET)], off) {
+                    if out.contains("openssl=") {
+                        p.push(outbound_finding(
+                            "Python outbound",
+                            field(&out, "openssl"),
+                            Some(&out),
+                        ));
+                        break;
+                    }
+                }
+            }
+            p
+        }),
+        Box::new(move || {
+            crate::progress::step("Checking outbound HTTPS from Ruby");
+            let mut p = Part::default();
+            if let Some(out) = run("ruby", &["-e", &snippet(RUBY_SNIPPET)], off) {
+                if out.contains("openssl=") {
+                    p.push(outbound_finding(
+                        "Ruby outbound",
+                        field(&out, "openssl"),
+                        Some(&out),
+                    ));
+                }
+            }
+            p
+        }),
+        Box::new(move || {
+            let mut p = Part::default();
+            if let Some(out) = run("java", &["-version"], off) {
+                if out.contains("version \"") {
+                    p.push(java_finding(&out));
+                }
+            }
+            p
+        }),
+        // Tunnels and VPNs.
+        Box::new(move || {
+            crate::progress::step("Checking Java, tunnels and VPNs");
+            let mut p = Part::default();
+            if let Some(out) = run("cloudflared", &["--version"], off) {
+                p.push(cloudflared_finding(&out));
+            }
+            if let Some(out) = run("tailscale", &["version"], off) {
+                p.push(Finding::new(
+                    "Tailscale",
+                    Status::Partial,
+                    format!(
+                        "{}: WireGuard data plane is not PQ (no PSK yet, per Tailscale docs); control-plane TLS can be",
+                        first_line(&out)
+                    ),
+                ));
+            }
+            p
+        }),
+        // Remote Desktop (RDP negotiates, then TLS).
+        tls_port(RDP_PORT, format!("RDP (:{RDP_PORT})"), StartTls::Rdp),
+        // Windows: Schannel groups, IIS, PowerShell outbound.
+        Box::new(move || {
+            crate::progress::step("Checking Windows Schannel and RDP");
+            Part::of(crate::windows::audit(off))
+        }),
+        // Developer machine: every runtime version, Go CLIs, browsers, OS TLS,
+        // VPN apps, SSH keys, running containers.
+        Box::new(move || Part::of(crate::workstation::audit(off, t))),
+        // Telephony: Asterisk, FreeSWITCH, Kamailio configs.
+        Box::new(move || {
+            crate::progress::step("Reading telephony configs");
+            let openssl_pq = system_lib
+                .and_then(version::tls_lib)
+                .and_then(|l| l.pq_by_default());
+            Part::of(crate::telephony::audit(&opts.config_root, openssl_pq))
+        }),
+        // Data stores and mail.
+        {
+            crate::progress::step("Checking databases, Redis and mail");
+            tls_port(
                 POSTGRES_PORT,
-                Some("localhost"),
+                format!("PostgreSQL (:{POSTGRES_PORT})"),
                 StartTls::Postgres,
-                t,
-            ),
-        ));
-    }
-    if tls::port_open("127.0.0.1", MYSQL_PORT) {
-        probed.push((f.len(), MYSQL_PORT));
-        f.push(tls_finding(
-            &format!("MySQL/MariaDB (:{MYSQL_PORT})"),
-            tls::probe(
-                "127.0.0.1",
-                MYSQL_PORT,
-                Some("localhost"),
-                StartTls::Mysql,
-                t,
-            ),
-        ));
-    }
+            )
+        },
+        tls_port(
+            MYSQL_PORT,
+            format!("MySQL/MariaDB (:{MYSQL_PORT})"),
+            StartTls::Mysql,
+        ),
+    ];
     for port in REDIS_PORTS {
-        if tls::port_open("127.0.0.1", port) {
-            let r = tls::probe("127.0.0.1", port, Some("localhost"), StartTls::None, t);
-            let finding = match r {
-                Ok(p) => tls_finding(&format!("Redis (:{port})"), Ok(p)),
-                Err(_) => Finding::new(
-                    format!("Redis (:{port})"),
-                    Status::NotPq,
-                    "no TLS on this port (plaintext; fine only if it never leaves the box)",
-                ),
-            };
-            probed.push((f.len(), port));
-            f.push(finding);
-        }
+        jobs.push(Box::new(move || {
+            let mut p = Part::default();
+            if tls::port_open("127.0.0.1", port) {
+                let label = format!("Redis (:{port})");
+                // Plaintext Redis answers PING at once; a TLS port says
+                // nothing until it gets a ClientHello. Asking first saves
+                // waiting out the handshake timeouts on a plaintext port.
+                let finding = if tls::answers_redis_ping("127.0.0.1", port) {
+                    Finding::new(
+                        label,
+                        Status::NotPq,
+                        "no TLS on this port (plaintext; fine only if it never leaves the box)",
+                    )
+                } else {
+                    match tls::probe("127.0.0.1", port, Some("localhost"), StartTls::None, t) {
+                        Ok(r) => tls_finding(&label, Ok(r)),
+                        Err(_) => Finding::new(
+                            label,
+                            Status::NotPq,
+                            "no TLS on this port (plaintext; fine only if it never leaves the box)",
+                        ),
+                    }
+                };
+                p.probe(port, finding);
+            }
+            p
+        }));
     }
     for port in SMTP_PORTS {
-        if tls::port_open("127.0.0.1", port) {
-            probed.push((f.len(), port));
-            f.push(tls_finding(
-                &format!("SMTP STARTTLS (:{port})"),
-                tls::probe("127.0.0.1", port, Some("localhost"), StartTls::Smtp, t),
-            ));
-        }
+        jobs.push(tls_port(
+            port,
+            format!("SMTP STARTTLS (:{port})"),
+            StartTls::Smtp,
+        ));
     }
-
     // Other databases, brokers and secret stores, on ports that mostly mean
     // one product. A closed port costs one refused connect.
-    crate::progress::step("Checking other databases, brokers and Vault");
     for (port, name, kind) in LOCAL_SERVICES {
-        if tls::port_open("127.0.0.1", *port) {
-            let mut target = crate::target::Target::new(*kind, "127.0.0.1", *port);
-            target.label = Some(format!("{name} (:{port})"));
-            target.sni = Some("localhost".into());
-            probed.push((f.len(), *port));
-            f.push(crate::target::probe(&target, t));
-        }
+        jobs.push(Box::new(move || {
+            let mut p = Part::default();
+            if tls::port_open("127.0.0.1", *port) {
+                let mut target = crate::target::Target::new(*kind, "127.0.0.1", *port);
+                target.label = Some(format!("{name} (:{port})"));
+                target.sni = Some("localhost".into());
+                p.probe(*port, crate::target::probe(&target, t));
+            }
+            p
+        }));
     }
-
     // Every other process listening on a TCP port: its TLS stack, from its
-    // binary (Go, JVM, OpenSSL, rustls, ...).
-    let (services, reach) = crate::services::audit(opts.ssh_port);
+    // binary (Go, JVM, OpenSSL, rustls, ...). It also says which ports are
+    // reachable from off the box, for the local-only rule.
+    let ssh_port = opts.ssh_port;
+    let services = std::thread::scope(|s| {
+        let services = s.spawn(move || crate::services::audit(ssh_port));
+        let parts = crate::par::all(jobs);
+        (parts, services.join().expect("a check panicked"))
+    });
+    let (parts, (services, reach)) = services;
+
+    let mut f = Vec::new();
+    let mut probed: Vec<(usize, u16)> = Vec::new();
+    for p in parts {
+        let base = f.len();
+        probed.extend(p.probed.iter().map(|(i, port)| (base + i, *port)));
+        f.extend(p.rows);
+    }
     f.extend(services);
     apply_reach(&mut f, &probed, &reach);
-
     f
 }
 

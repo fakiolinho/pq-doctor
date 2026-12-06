@@ -11,6 +11,7 @@ mod html;
 mod k8s;
 mod logs;
 mod outside;
+mod par;
 mod pcap;
 mod plan;
 mod privs;
