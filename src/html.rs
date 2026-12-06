@@ -53,6 +53,7 @@ var r=data();if(!r)return;if(k==='json'){dl(base(r)+'.json','application/json',J
 var rows=[['section','layer','status','detail','check','fix']];(r.findings||[]).forEach(function(f){var s=f.section;if(s&&typeof s==='object')s=s.title||s.name||s.label||'';rows.push([s||'',f.layer,f.status,f.detail,f.check,f.fix&&f.fix.summary||''])});
 if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var o=['# pq-doctor report','',(r.scope?'Scope: '+m(r.scope)+'  ':'')+(r.host?'\nHost: '+m(r.host):''),'','| '+rows[0].slice(0,5).join(' | ')+' | fix |','|'+' --- |'.repeat(6)];rows.slice(1).forEach(function(x){o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
 dl(base(r)+'.csv','text/csv',rows.map(function(x){return x.map(cell).join(',')}).join('\r\n')+'\r\n')})});
+(function(){var b=d.getElementById('bar');if(!b)return;var set=function(){d.documentElement.style.setProperty('--bar',b.offsetHeight+'px')};set();if(window.ResizeObserver)new ResizeObserver(set).observe(b);addEventListener('resize',set)})();
 var shut=[];
 addEventListener('beforeprint',function(){shut=[];d.querySelectorAll('details').forEach(function(x){if(!x.open){shut.push(x);x.open=true}})});
 addEventListener('afterprint',function(){shut.forEach(function(x){x.open=false})});
@@ -1126,7 +1127,7 @@ fn toolbar(c: &[usize; 5], total: usize) -> String {
         );
     }
     format!(
-        "<div data-js hidden class=\"sticky top-0 z-10 -mx-4 mt-8 bg-zinc-50/85 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 dark:bg-zinc-950/85\">\
+        "<div id=\"bar\" data-js hidden class=\"sticky top-0 z-10 -mx-4 mt-8 bg-zinc-50/85 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 dark:bg-zinc-950/85\">\
 <div class=\"flex flex-col gap-3 lg:flex-row lg:items-center\">\
 <label class=\"relative block lg:w-80\"><span class=\"sr-only\">Search rows</span>\
 <svg class=\"pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400\" viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z\" clip-rule=\"evenodd\"/></svg>\
@@ -1209,7 +1210,7 @@ fn tables(rows: &[Row], scope: &str, heal: bool) -> String {
 fn fix_plan(rows: &[Row], heal: bool) -> String {
     let todo: Vec<&Row> = rows.iter().filter(|r| r.fix.is_some()).collect();
     let mut out = format!(
-        "<section id=\"plan\" class=\"{}scroll-mt-24\" aria-labelledby=\"plan-h\">",
+        "<section id=\"plan\" class=\"{}\" aria-labelledby=\"plan-h\">",
         if heal { "mt-8 " } else { "mt-12 " }
     );
     if todo.is_empty() {
@@ -1234,7 +1235,7 @@ fn fix_plan(rows: &[Row], heal: bool) -> String {
         let f = r.fix.unwrap_or(&Value::Null);
         let _ = write!(
             out,
-            "<li id=\"fix-{n}\" data-row=\"fix\" data-status=\"{}\" data-search=\"{}\" class=\"{CARD} scroll-mt-24 p-5 sm:p-6\"><div class=\"flex items-start gap-3\"><label class=\"mt-0.5 flex shrink-0 items-center\" title=\"Mark as done (not saved)\"><input type=\"checkbox\" class=\"peer size-4 cursor-pointer rounded accent-violet-600\"><span class=\"sr-only\">Done</span></label><div class=\"min-w-0 flex-1\"><div class=\"flex flex-wrap items-center gap-x-3 gap-y-1\"><span class=\"font-mono text-sm font-semibold text-zinc-400 tabular-nums\">{n}.</span><h3 class=\"font-semibold text-zinc-900 dark:text-zinc-100\">{}</h3>{}</div><p class=\"mt-2 text-sm text-zinc-600 dark:text-zinc-400\"><span class=\"font-medium text-zinc-500 dark:text-zinc-500\">Found </span>{}</p><div class=\"mt-3 text-sm\">{}</div><div class=\"mt-4 text-xs\">{}</div></div></div></li>",
+            "<li id=\"fix-{n}\" data-row=\"fix\" data-status=\"{}\" data-search=\"{}\" class=\"{CARD} p-5 sm:p-6\"><div class=\"flex items-start gap-3\"><label class=\"mt-0.5 flex shrink-0 items-center\" title=\"Mark as done (not saved)\"><input type=\"checkbox\" class=\"peer size-4 cursor-pointer rounded accent-violet-600\"><span class=\"sr-only\">Done</span></label><div class=\"min-w-0 flex-1\"><div class=\"flex flex-wrap items-center gap-x-3 gap-y-1\"><span class=\"font-mono text-sm font-semibold text-zinc-400 tabular-nums\">{n}.</span><h3 class=\"font-semibold text-zinc-900 dark:text-zinc-100\">{}</h3>{}</div><p class=\"mt-2 text-sm text-zinc-600 dark:text-zinc-400\"><span class=\"font-medium text-zinc-500 dark:text-zinc-500\">Found </span>{}</p><div class=\"mt-3 text-sm\">{}</div><div class=\"mt-4 text-xs\">{}</div></div></div></li>",
             key(r.status),
             search_text(r),
             escape(r.layer),

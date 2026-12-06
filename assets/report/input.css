@@ -57,6 +57,9 @@
 @layer base {
   html {
     color-scheme: light;
+    /* Jumps (Fix first, #plan, #fix-N) land below the sticky toolbar; its
+       height is measured in JS, since it wraps on narrow screens. */
+    scroll-padding-top: calc(var(--bar, 0px) + 1.5rem);
   }
   @media screen and (prefers-color-scheme: dark) {
     html:not(.light) {
