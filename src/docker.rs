@@ -4,6 +4,8 @@
 //! inside it (so it sees that container's own OpenSSL, PHP, curl, Node, ...
 //! and the services it listens on), read the JSON back, and remove the copy.
 //! Images and Compose files are left alone. Only the `docker` CLI is used.
+//! Without `--online` the image is never pulled: it has to be present
+//! locally already, or `--binary` names a binary to copy in.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -58,15 +60,32 @@ fn container_arch(container: &str) -> Result<String> {
     })
 }
 
-/// Pull `image` for `arch` and copy its pq-doctor binary into `dir`.
-fn extract_binary(image: &str, arch: &str, dir: &Path) -> Result<PathBuf> {
+/// Copy the pq-doctor binary for `arch` out of `image` into `dir`. Only
+/// `online` pulls the image; otherwise it must be present locally.
+fn extract_binary(image: &str, arch: &str, dir: &Path, online: bool) -> Result<PathBuf> {
     let platform = format!("linux/{arch}");
-    // Best effort: a local image (or one already pulled) works without a pull.
-    let pulled = docker(&["pull", "--quiet", "--platform", &platform, image]);
-    let id = docker(&["create", "--platform", &platform, image]).map_err(|e| match pulled {
-        Err(p) => anyhow::anyhow!("{p:#}"),
-        Ok(_) => e,
-    })?;
+    let id = if online {
+        // Best effort: a local image (or one already pulled) works without a pull.
+        let pulled = docker(&["pull", "--quiet", "--platform", &platform, image]);
+        docker(&["create", "--platform", &platform, image]).map_err(|e| match pulled {
+            Err(p) => anyhow::anyhow!("{p:#}"),
+            Ok(_) => e,
+        })?
+    } else {
+        docker(&[
+            "create",
+            "--pull",
+            "never",
+            "--platform",
+            &platform,
+            image,
+        ])
+        .map_err(|e| {
+            anyhow::anyhow!(
+                "{e:#}; pq-doctor doesn't pull images without --online: run `docker pull --platform {platform} {image}` first, or add --online"
+            )
+        })?
+    };
     let dest = dir.join(format!("pq-doctor-{arch}"));
     let copied = docker(&[
         "cp",
@@ -104,9 +123,13 @@ fn audit_one(container: &str, bin: &Path, opts: &Options) -> Vec<Finding> {
         "--timeout",
         &timeout,
     ];
-    if opts.offline {
-        args.push("--offline");
-    }
+    // `--offline` is accepted (as the default) by every release, so an
+    // older --binary still runs offline.
+    args.push(if opts.offline {
+        "--offline"
+    } else {
+        "--online"
+    });
     let result = docker(&args);
     // Remove the copy with the binary itself, so it works without `rm`
     // (distroless) and in a sticky /tmp.
@@ -191,7 +214,8 @@ pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
                 binaries
                     .entry(arch.clone())
                     .or_insert_with(|| {
-                        extract_binary(&opts.image, &arch, &tmp).map_err(|e| format!("{e:#}"))
+                        extract_binary(&opts.image, &arch, &tmp, !opts.offline)
+                            .map_err(|e| format!("{e:#}"))
                     })
                     .clone()
                     .map_err(|e| anyhow::anyhow!(e))

@@ -184,7 +184,7 @@ pub fn probe_cmd(f: &Finding) -> String {
             return format!("pq-doctor probe {target}");
         }
     }
-    "sudo pq-doctor scan".into()
+    "pq-doctor scan".into()
 }
 
 fn lib_in(detail: &str) -> Option<TlsLib> {
@@ -275,7 +275,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 step("Cloudflare: PQ to visitors and to origins is on by default; check the zone isn't on a legacy TLS setting. AWS ALB/NLB/CloudFront: choose a TLS security policy with ML-KEM. Nginx/HAProxy/Envoy as a reverse proxy: run `pq-doctor` on that machine too."),
                 step("If the edge is PQ but this box isn't, the edge-to-origin leg is classical: fix this box (see its HTTPS row)."),
             ],
-            verify: Some("sudo pq-doctor scan --domain <domain>".into()),
+            verify: Some("pq-doctor scan --domain <domain>".into()),
         },
 
         "crypto-policy" => Remedy {
@@ -289,7 +289,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 step("If the policy has NO-PQ in it (e.g. DEFAULT:NO-PQ), set it back without that module. On EL10 DEFAULT already includes ML-KEM."),
                 code("Restart services so they reload the policy (or reboot):", "sudo systemctl restart nginx php-fpm sshd"),
             ],
-            verify: Some("update-crypto-policies --show\nsudo pq-doctor".into()),
+            verify: Some("update-crypto-policies --show\npq-doctor".into()),
         },
 
         "versions-node" | "versions-python" | "versions-ruby" | "versions-php" | "versions-java" => {
@@ -414,7 +414,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                     "[system_default_sect]\nGroups = X25519MLKEM768:X25519:P-256:P-384",
                 ),
             ],
-            verify: Some("openssl version   # 3.5.0 or newer\nsudo pq-doctor".into()),
+            verify: Some("openssl version   # 3.5.0 or newer\npq-doctor".into()),
         },
 
         "system-openssl" if cfg!(target_os = "macos") && f.detail.contains("LibreSSL") => Remedy {
@@ -452,7 +452,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 ),
                 code("Test and reload:", "sudo nginx -t && sudo systemctl reload nginx"),
             ],
-            verify: Some("sudo pq-doctor scan   # nginx config and HTTPS rows".into()),
+            verify: Some("pq-doctor scan   # nginx config and HTTPS rows".into()),
         },
         "nginx" => Remedy {
             summary: "nginx is linked against a TLS library without ML-KEM.".into(),
@@ -477,7 +477,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         ),
                         code("Test and reload:", reload),
                     ],
-                    verify: Some("sudo pq-doctor scan   # Apache config and HTTPS rows".into()),
+                    verify: Some("pq-doctor scan   # Apache config and HTTPS rows".into()),
                 }
             } else if d.contains("excludes TLSv1.3") {
                 Remedy {
@@ -488,7 +488,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         step("Remove any `SSLOpenSSLConfCmd MaxProtocol TLSv1.2` or `SSLOpenSSLConfCmd Protocol` line that disables TLSv1.3."),
                         code("Test and reload:", reload),
                     ],
-                    verify: Some("sudo pq-doctor scan   # Apache config and HTTPS rows".into()),
+                    verify: Some("pq-doctor scan   # Apache config and HTTPS rows".into()),
                 }
             } else {
                 Remedy {
@@ -498,7 +498,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         step("mod_ssl links the system OpenSSL dynamically (Homebrew's httpd links Homebrew's openssl@3). After the upgrade, Apache's error log shows the OpenSSL it loaded at startup; it should be 3.5+."),
                         code("Restart Apache so it loads the new library:", reload),
                     ],
-                    verify: Some("openssl version   # 3.5.0 or newer\nsudo pq-doctor".into()),
+                    verify: Some("openssl version   # 3.5.0 or newer\npq-doctor".into()),
                 }
             }
         }
@@ -568,7 +568,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 },
                 step("Or use SSH remotes (git@host:org/repo.git): OpenSSH 10 negotiates mlkem768x25519-sha256 by default."),
             ],
-            verify: Some("pq-doctor scan   # the git over HTTPS row".into()),
+            verify: Some("pq-doctor scan --online   # the git over HTTPS row".into()),
         },
         "outbound-curl" if f.layer == "nvm downloads" => Remedy {
             summary: "nvm downloads Node.js with the first curl on PATH, which here has no ML-KEM.".into(),
@@ -579,7 +579,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 ),
                 _ => os.openssl_upgrade(),
             }],
-            verify: Some("pq-doctor scan   # the nvm downloads row".into()),
+            verify: Some("pq-doctor scan --online   # the nvm downloads row".into()),
         },
         c if c.starts_with("outbound-") => outbound_remedy(f, os, &c["outbound-".len()..]),
 
@@ -655,7 +655,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             Remedy {
                 summary: "SIP signalling carries call setup, and with SDES-SRTP the media keys too, so it has to be TLS 1.3 with ML-KEM.".into(),
                 steps,
-                verify: Some("sudo pq-doctor\npq-doctor probe sips://<pbx>:5061".into()),
+                verify: Some("pq-doctor\npq-doctor probe sips://<pbx>:5061".into()),
             }
         }
 
@@ -674,7 +674,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 step("For WebRTC endpoints use `media_encryption=dtls` (with `webrtc=yes`). DTLS-SRTP is classical in today's browsers and Asterisk; nothing to switch on yet, but it beats plaintext."),
                 code("Reload:", "asterisk -rx 'module reload res_pjsip.so'"),
             ],
-            verify: Some("sudo pq-doctor scan".into()),
+            verify: Some("pq-doctor scan".into()),
         },
 
         "freeswitch-sip" => Remedy {
@@ -687,7 +687,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 os.openssl_upgrade(),
                 code("Restart the profiles:", "fs_cli -x 'sofia profile internal restart'\nfs_cli -x 'sofia profile external restart'"),
             ],
-            verify: Some("sudo pq-doctor\npq-doctor probe sips://<pbx>:5061".into()),
+            verify: Some("pq-doctor\npq-doctor probe sips://<pbx>:5061".into()),
         },
 
         "freeswitch-media" => Remedy {
@@ -699,7 +699,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 ),
                 step("These SDES keys travel inside SIP: they're post-quantum only if every SIP hop is TLS 1.3 with ML-KEM (see 'FreeSWITCH SIP signalling')."),
             ],
-            verify: Some("sudo pq-doctor scan".into()),
+            verify: Some("pq-doctor scan".into()),
         },
 
         "kamailio-sip" => Remedy {
@@ -713,7 +713,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 os.openssl_upgrade(),
                 code("Reload:", "kamcmd tls.reload"),
             ],
-            verify: Some("sudo pq-doctor\npq-doctor probe sips://<proxy>:5061".into()),
+            verify: Some("pq-doctor\npq-doctor probe sips://<proxy>:5061".into()),
         },
 
         "smtp" => Remedy {
@@ -976,7 +976,7 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
                 code("Check for an OpenSSL config that sets `Groups`:", "openssl version -d   # then look at openssl.cnf\ngrep -rn -i groups \"$(openssl version -d | cut -d'\"' -f2)\"/openssl.cnf"),
                 step(pin),
             ],
-            verify: Some("pq-doctor scan   # the outbound rows".into()),
+            verify: Some("pq-doctor scan --online   # the outbound rows".into()),
         };
     }
     let steps = match runtime {
@@ -1040,7 +1040,8 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
         ),
         steps,
         verify: Some(
-            "pq-doctor scan   # the outbound rows should say negotiated X25519MLKEM768".into(),
+            "pq-doctor scan --online   # the outbound rows should say negotiated X25519MLKEM768"
+                .into(),
         ),
     }
 }
@@ -1155,7 +1156,7 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
                 .into()
         },
         steps,
-        verify: Some("sudo pq-doctor scan -v   # the Listening services row".into()),
+        verify: Some("pq-doctor scan -v   # the Listening services row".into()),
     }
 }
 
@@ -1844,7 +1845,7 @@ mod tests {
         );
         assert_eq!(
             probe_cmd(&f("PostgreSQL (:5432)", Status::NotPq, "")),
-            "sudo pq-doctor scan"
+            "pq-doctor scan"
         );
     }
 

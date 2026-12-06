@@ -12,6 +12,8 @@ mod k8s;
 mod logs;
 mod outside;
 mod pcap;
+mod plan;
+mod privs;
 mod progress;
 mod quic;
 mod report;
@@ -45,8 +47,14 @@ use report::{Finding, Report, Status};
                   what real connections negotiated; `pcap` reads handshakes from a packet capture\n\
                   (phones, TVs, IoT, terminals); `app` reads a mobile app package (APK, AAB, IPA).\n\
                   With no command, pq-doctor runs `scan`.\n\n\
-                  Network use: local-port handshakes, plus (unless --offline) one HTTPS request per\n\
-                  runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace to see what it negotiates."
+                  Network use: offline by default. `scan` connects only to this machine's own ports\n\
+                  (127.0.0.1) and infers outbound runtimes from their library versions. --online adds\n\
+                  one HTTPS request per runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace and\n\
+                  lets `docker` pull its image. `probe`, `k8s`, `docker` and --domain contact only the\n\
+                  targets you name or the cluster/daemon lists. pq-doctor never listens on a port.\n\n\
+                  Privileges: none needed. Run as an ordinary user; root (or --privileged with the\n\
+                  capabilities) only adds root-only config files and other users' processes.\n\
+                  --plan prints what a command would read and contact, and does nothing."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -102,9 +110,24 @@ struct Cli {
     #[arg(long, global = true, default_value_t = 5)]
     timeout: u64,
 
-    /// Skip outbound checks that contact pq.cloudflareresearch.com; infer from versions instead.
+    /// Allow outbound checks: one HTTPS request per runtime to pq.cloudflareresearch.com:443 (and a
+    /// TLS handshake with gh's API hosts); `docker` may pull its image. Off: rows are inferred from versions.
     #[arg(long, global = true)]
+    online: bool,
+
+    /// The default now: nothing leaves this machine unless --online is given. Accepted for old scripts.
+    #[arg(long, global = true, hide = true, conflicts_with = "online")]
     offline: bool,
+
+    /// Opt in to privileged reads: root-only configs and other users' processes. Run as root, or on
+    /// Linux with CAP_DAC_READ_SEARCH and CAP_SYS_PTRACE; reads that still fail are reported.
+    #[arg(long, global = true)]
+    privileged: bool,
+
+    /// Dry run: print what the command would read, run and connect to, and the privileges it needs,
+    /// then exit without doing it.
+    #[arg(long, global = true)]
+    plan: bool,
 
     /// Local SSH port to probe.
     #[arg(long, global = true, default_value_t = 22)]
@@ -122,6 +145,30 @@ struct Cli {
     /// (DNS, CDN, load balancer) for HTTPS and SSH, and compare with the inside view (repeatable).
     #[arg(long = "domain", global = true)]
     domains: Vec<String>,
+}
+
+/// Write a report file readable only by its owner (0600 on unix): reports
+/// hold host names, addresses and versions. An existing file is truncated
+/// and its mode tightened too.
+fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        opts.mode(0o600);
+        let mut f = opts.open(path)?;
+        f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        f.write_all(bytes)?;
+        f.flush()
+    }
+    #[cfg(not(unix))]
+    {
+        let mut f = opts.open(path)?;
+        f.write_all(bytes)?;
+        f.flush()
+    }
 }
 
 /// What `--format` selects. New formats (markdown, sarif) slot in here and
@@ -161,7 +208,8 @@ impl Cli {
             out.write_all(text.as_bytes())?;
             return Ok(out.flush()?);
         };
-        std::fs::write(path, text).with_context(|| format!("writing {}", path.display()))?;
+        write_private(path, text.as_bytes())
+            .with_context(|| format!("writing {}", path.display()))?;
         eprintln!("Wrote {}", path.display());
         if self.format() == Format::Html && std::io::stderr().is_terminal() {
             let open = if cfg!(target_os = "macos") {
@@ -387,13 +435,11 @@ fn emit_with(
     })
 }
 
-/// The command under the table that leads to the fix plan. Linux needs
-/// root to read server configs; macOS and Windows don't use `sudo` for it.
-fn fix_hint(scope: &str, os: &heal::Os) -> &'static str {
-    match (scope, os) {
-        ("host", heal::Os::Mac | heal::Os::Container(_)) => "pq-doctor heal",
-        ("host", heal::Os::Other(name)) if name == "windows" => "pq-doctor heal",
-        ("host", _) => "sudo pq-doctor heal",
+/// The command under the table that leads to the fix plan. No `sudo` on any
+/// OS: pq-doctor needs no root, and root is an opt-in (`--privileged`).
+fn fix_hint(scope: &str, _os: &heal::Os) -> &'static str {
+    match scope {
+        "host" => "pq-doctor heal",
         _ => "add --fix",
     }
 }
@@ -464,6 +510,124 @@ fn table(
     out
 }
 
+/// `--plan`: describe the command, do nothing, exit 0.
+fn print_plan(cli: &Cli) -> Result<ExitCode> {
+    let ctx = plan::Ctx {
+        online: cli.online,
+        privileged: cli.privileged,
+        https_port: cli.https_port,
+        ssh_port: cli.ssh_port,
+        config_root: &cli.config_root,
+        domains: &cli.domains,
+        output: cli.output.as_deref(),
+        format: if cli.cbom {
+            "cbom"
+        } else {
+            match cli.format() {
+                Format::Table => "table",
+                Format::Json => "json",
+                Format::Html => "html",
+            }
+        },
+    };
+    let p = match &cli.command {
+        None | Some(Cmd::Scan) => plan::scan(&ctx, "scan"),
+        Some(Cmd::Heal { from: None }) => plan::scan(&ctx, "heal"),
+        Some(Cmd::Heal { from: Some(f) }) => plan::files_only(&ctx, "heal --from", &[f]),
+        Some(Cmd::Probe {
+            targets,
+            files,
+            sni,
+        }) => {
+            // The target lists are read to say what would be contacted.
+            let mut all = targets.clone();
+            for f in files {
+                let text = std::fs::read_to_string(f)
+                    .with_context(|| format!("reading {}", f.display()))?;
+                all.extend(target::targets_from_list(&text));
+            }
+            let (mut ok, mut bad) = (Vec::new(), Vec::new());
+            for t in &all {
+                match target::parse_target(t) {
+                    Ok(mut x) => {
+                        x.sni = sni.clone();
+                        ok.push(x);
+                    }
+                    Err(_) => bad.push(t.clone()),
+                }
+            }
+            let files: Vec<&std::path::Path> = files.iter().map(PathBuf::as_path).collect();
+            plan::probe(&ctx, &files, &ok, &bad)
+        }
+        Some(Cmd::K8s {
+            namespaces,
+            exclude_namespaces,
+            all_ports,
+            no_ingresses,
+            services_json,
+            ingresses_json,
+            ..
+        }) => {
+            let files: Vec<&std::path::Path> = services_json
+                .iter()
+                .chain(ingresses_json.iter())
+                .map(PathBuf::as_path)
+                .collect();
+            if files.is_empty() {
+                plan::k8s(&ctx, &files, None, *no_ingresses, *all_ports)
+            } else {
+                let filter = k8s::Filter {
+                    namespaces: namespaces.clone(),
+                    exclude_namespaces: exclude_namespaces.clone(),
+                    all_ports: *all_ports,
+                };
+                let mut d = k8s::Discovery::default();
+                let read = |p: &PathBuf| -> Result<serde_json::Value> {
+                    let raw =
+                        std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
+                    Ok(serde_json::from_slice(&raw)?)
+                };
+                if let Some(p) = services_json {
+                    k8s::services(&read(p)?, &filter, &mut d);
+                }
+                if let (Some(p), false) = (ingresses_json, no_ingresses) {
+                    k8s::ingresses(&read(p)?, &filter, &mut d);
+                }
+                plan::k8s(&ctx, &files, Some(&d.targets), *no_ingresses, *all_ports)
+            }
+        }
+        Some(Cmd::Docker {
+            containers,
+            image,
+            binary,
+        }) => plan::docker(&ctx, containers, image, binary.as_deref()),
+        Some(Cmd::Logs { files }) => plan::files_only(&ctx, "logs", &paths(files)),
+        Some(Cmd::Pcap { files, probe }) => {
+            if *probe && cli.online {
+                // The capture is read to list the servers it would contact.
+                let targets = pcap::probe_targets(&pcap::scan(files)?);
+                plan::pcap(&ctx, &paths(files), true, Some(&targets))
+            } else {
+                plan::pcap(&ctx, &paths(files), *probe, None)
+            }
+        }
+        Some(Cmd::App { packages }) => plan::files_only(&ctx, "app", &paths(packages)),
+        Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
+        Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
+    };
+    // The plan itself always goes to stdout: --plan writes nothing.
+    if cli.format() == Format::Json {
+        println!("{}", serde_json::to_string_pretty(&p)?);
+    } else {
+        print!("{}", plan::render(&p));
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn paths(v: &[PathBuf]) -> Vec<&std::path::Path> {
+    v.iter().map(PathBuf::as_path).collect()
+}
+
 fn main() -> ExitCode {
     match real_main() {
         Ok(c) => c,
@@ -500,6 +664,15 @@ fn real_main() -> Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&cmd.get_matches())?;
     let timeout = Duration::from_secs(cli.timeout.max(1));
+    if cli.offline {
+        use std::io::IsTerminal;
+        if std::io::stderr().is_terminal() {
+            eprintln!("pq-doctor: --offline is the default now (nothing leaves this machine without --online); the flag does nothing.");
+        }
+    }
+    if cli.plan {
+        return print_plan(&cli);
+    }
 
     match &cli.command {
         Some(Cmd::Completions { shell }) => {
@@ -509,7 +682,7 @@ fn real_main() -> Result<ExitCode> {
         None | Some(Cmd::Scan) => {
             let opts = host::Options {
                 config_root: cli.config_root.clone(),
-                offline: cli.offline,
+                offline: !cli.online,
                 timeout,
                 ssh_port: cli.ssh_port,
                 https_port: cli.https_port,
@@ -525,11 +698,16 @@ fn real_main() -> Result<ExitCode> {
             }
             drop(spin);
             let mut footer = FOOTER.to_string();
-            if !cli.offline {
-                footer.push_str(&format!(
-                    "\nOutbound rows made one request each to {}.",
-                    host::TRACE_URL
-                ));
+            if findings.iter().any(|f| f.check.starts_with("outbound")) {
+                footer.push_str(&if cli.online {
+                    format!("\nOutbound rows made one request each to {}.", host::TRACE_URL)
+                } else {
+                    "\nOutbound rows are inferred from library versions; --online tests them (one HTTPS request each to pq.cloudflareresearch.com).".to_string()
+                });
+            }
+            if let Some(line) = privs::closing_line_here(cli.privileged) {
+                footer.push('\n');
+                footer.push_str(&line);
             }
             emit(&cli, "host", findings, &footer, &heal::Os::detect())
         }
@@ -625,7 +803,7 @@ fn real_main() -> Result<ExitCode> {
         }) => {
             let opts = docker::Options {
                 containers: containers.clone(),
-                offline: cli.offline,
+                offline: !cli.online,
                 timeout_secs: cli.timeout.max(1),
                 image: image.clone(),
                 binary: binary.clone(),
@@ -654,7 +832,7 @@ fn real_main() -> Result<ExitCode> {
                 None => {
                     let opts = host::Options {
                         config_root: cli.config_root.clone(),
-                        offline: cli.offline,
+                        offline: !cli.online,
                         timeout,
                         ssh_port: cli.ssh_port,
                         https_port: cli.https_port,
@@ -672,7 +850,7 @@ fn real_main() -> Result<ExitCode> {
                 ),
                 Format::Html => {
                     let mut footer = FOOTER.to_string();
-                    if from.is_none() && !cli.offline {
+                    if from.is_none() && cli.online {
                         footer.push_str(&format!(
                             "\nOutbound rows made one request each to {}.",
                             host::TRACE_URL
@@ -740,12 +918,18 @@ fn real_main() -> Result<ExitCode> {
             emit(&cli, "logs", findings, "", &heal::Os::Remote)
         }
         Some(Cmd::Pcap { files, probe }) => {
+            if *probe && !cli.online {
+                anyhow::bail!(
+                    "pcap --probe contacts the servers named in the capture (TLS handshakes on their ports, usually 443/tcp); \
+                     add --online to allow it. Nothing leaves this machine without --online."
+                );
+            }
             let spin = progress::start("Reading the capture", spin_color(cli.color));
             let analysis = pcap::scan(files);
             drop(spin);
             let mut analysis = analysis?;
             let targets = pcap::probe_targets(&analysis);
-            if *probe && !cli.offline && !targets.is_empty() {
+            if *probe && cli.online && !targets.is_empty() {
                 let _spin = progress::start(
                     &format!("Probing {} servers", targets.len()),
                     spin_color(cli.color),
@@ -821,24 +1005,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fix_hint_uses_sudo_only_on_linux() {
-        assert_eq!(fix_hint("host", &heal::Os::Mac), "pq-doctor heal");
-        assert_eq!(
-            fix_hint("host", &heal::Os::Other("windows".into())),
-            "pq-doctor heal"
-        );
-        assert_eq!(
-            fix_hint("host", &heal::Os::Ubuntu(24, 4)),
-            "sudo pq-doctor heal"
-        );
-        assert_eq!(
-            fix_hint("host", &heal::Os::RhelLike(9)),
-            "sudo pq-doctor heal"
-        );
-        assert_eq!(
-            fix_hint("host", &heal::Os::Other("linux".into())),
-            "sudo pq-doctor heal"
-        );
+    fn fix_hint_never_uses_sudo() {
+        for os in [
+            heal::Os::Mac,
+            heal::Os::Other("windows".into()),
+            heal::Os::Ubuntu(24, 4),
+            heal::Os::RhelLike(9),
+            heal::Os::Other("linux".into()),
+        ] {
+            assert_eq!(fix_hint("host", &os), "pq-doctor heal");
+        }
         assert_eq!(fix_hint("probe", &heal::Os::Remote), "add --fix");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn output_files_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("pqd-out-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("report.json");
+        let cli = Cli::try_parse_from(["pq-doctor", "-o", path.to_str().unwrap()]).unwrap();
+        cli.deliver("first, longer content\n").unwrap();
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o600);
+        // An existing, wider file is truncated and tightened.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        cli.deliver("short\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "short\n");
+        assert_eq!(mode(&path), 0o600);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

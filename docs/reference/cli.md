@@ -6,6 +6,8 @@ pq-doctor [OPTIONS] [COMMAND]
 
 Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older scripts keep working.
 
+By default pq-doctor contacts nothing beyond the machine it runs on and needs no root. `--online` and `--privileged` opt in to more; `--plan` shows what any command would read and contact. [Security, network and privileges](security.md) lists it all per command.
+
 ## Commands
 
 | Command | What it does | Guide |
@@ -28,7 +30,7 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 | Option | Default | Effect |
 |---|---|---|
 | `--format <FORMAT>` | table | `table` (aligned rows for a terminal), `json` ([JSON](json.md)) or `html` (a self-contained [HTML report](../guides/html-report.md)) |
-| `-o, --output <FILE>` | stdout | Write the output to this file instead of stdout (any format, also `--cbom`). Prints `Wrote <FILE>` on stderr. |
+| `-o, --output <FILE>` | stdout | Write the output to this file instead of stdout (any format, also `--cbom`). Created with mode 0600 on unix (an existing file is truncated and tightened to 0600). Prints `Wrote <FILE>` on stderr. |
 | `--json` | off | Same as `--format json` |
 | `--brief` | off | Hide the detail column |
 | `--strict` | off | Exit 2 if any row is not PQ |
@@ -38,6 +40,9 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds |
+| `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, and (for `docker`) pulling the image and testing outbound rows inside containers. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
+| `--privileged` | off | Opt in to root-only reads (nginx and Apache config, telephony configs, other users' processes). Run as root, or on Linux with `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`; reads that still fail are reported in the closing line. Running as root opts in too |
+| `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON |
 | `-h, --help` | | Help |
 | `-V, --version` | | Version |
 
@@ -45,7 +50,6 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 
 | Option | Default | Effect |
 |---|---|---|
-| `--offline` | off | No outbound requests (also inside containers with `docker`). Outbound rows are inferred from library versions. |
 | `--ssh-port <PORT>` | 22 | Local SSH port |
 | `--https-port <PORT>` | 443 | Local HTTPS port |
 | `--domain <NAME>` | | Also check this host's public name from the outside (HTTPS, SSH) and compare with the inside view (repeatable) |
@@ -96,7 +100,7 @@ While a scan runs for more than a moment, a spinner on stderr shows what pq-doct
 | Option | Effect |
 |---|---|
 | `<FILES>...` | Capture files: `.pcap` or `.pcapng` from tcpdump, Wireshark, dumpcap or tshark. Several files are read as one capture. |
-| `--probe` | For connections that started before the capture and have no handshake to judge, contact their servers (named from DNS answers or other connections' SNI) and do the same TLS handshakes as `probe`, to report what the server accepts. Off by default: without it, `pcap` sends nothing. `--offline` turns it off. |
+| `--probe` | For connections that started before the capture and have no handshake to judge, contact their servers (named from DNS answers or other connections' SNI) and do the same TLS handshakes as `probe`, to report what the server accepts. Off by default: without it, `pcap` sends nothing. Needs `--online`; without it `--probe` stops with an error. |
 
 Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IPv6; Ethernet, Linux cooked, raw IP and loopback link types) and gives a verdict per connection, plus the ClientHello/ServerHello in QUIC v1 and v2 Initial packets on UDP/443 (decrypted with the keys anyone can derive from the client's connection ID), grouped into one row per server, with a summary of who to fix on top (`summary` in `--json`). DNS answers in the capture (UDP and TCP port 53) name servers; macOS pktap captures (pcapng) add the process behind each connection. QUIC connections are counted but not analysed yet. Without `--probe` it reads the file only and sends nothing.
 

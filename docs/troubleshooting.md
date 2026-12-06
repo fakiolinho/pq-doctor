@@ -6,11 +6,11 @@ pq-doctor couldn't reach the port. Check the address, firewalls, security groups
 
 ## "nginx config: config not readable"
 
-`nginx -T` needs root to read the full configuration. Run `sudo pq-doctor scan`.
+`nginx -T` usually needs root to read the full configuration. The other rows are complete without it. To include the config, opt in: run `pq-doctor scan --privileged` as root, or on Linux with only `CAP_DAC_READ_SEARCH` (see [Security, network and privileges](reference/security.md#granting-only-the-capabilities-linux)).
 
 ## Outbound rows say "inferred" or unknown
 
-- With `--offline`, outbound rows come from library versions. Drop the flag for a real test.
+- By default (offline), outbound rows come from library versions. Add `--online` for a real test.
 - If the request failed (no internet, a proxy, a firewall), the row falls back to the version. Allow HTTPS to `pq.cloudflareresearch.com`, or accept the inferred result.
 - unknown for LibreSSL or BoringSSL means the version alone doesn't tell. The live test does.
 

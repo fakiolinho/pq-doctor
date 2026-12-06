@@ -19,7 +19,7 @@ use serde_json::Value;
 use crate::target::{kind_for_port, Kind, Target};
 use crate::tls::StartTls;
 
-const SA_DIR: &str = "/var/run/secrets/kubernetes.io/serviceaccount";
+pub const SA_DIR: &str = "/var/run/secrets/kubernetes.io/serviceaccount";
 
 pub struct Filter {
     pub namespaces: Vec<String>,

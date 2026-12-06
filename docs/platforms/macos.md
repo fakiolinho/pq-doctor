@@ -10,7 +10,7 @@ A laptop is a different machine from a server. It rarely serves anything, but it
 
 ## Do I need `sudo`?
 
-Usually not. Everything on a laptop runs as you, and pq-doctor checks it as you. `sudo` adds one thing: macOS's `lsof` lists only your own processes, so the **Listening services** row can't attribute ports owned by other users (system daemons, a database installed as a service) without it.
+No. Everything on a laptop runs as you, and pq-doctor checks it as you. Root adds one thing: macOS's `lsof` lists only your own processes, so the **Listening services** row can't attribute ports owned by other users (system daemons, a database installed as a service) without it. The scan's last line says when that happened; to include them, opt in with `pq-doctor scan --privileged` run as root. See [Security, network and privileges](../reference/security.md).
 
 ## The workstation rows
 

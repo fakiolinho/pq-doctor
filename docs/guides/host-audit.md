@@ -1,10 +1,10 @@
 # Audit this machine
 
 ```bash
-sudo pq-doctor scan
+pq-doctor scan
 ```
 
-`scan` checks every layer it can find on the machine it runs on: its TLS libraries, the servers listening on it, SSH, the runtimes that make outbound calls, local databases and brokers, and (on a workstation) every installed runtime version and developer tool. Rows only appear for things that exist: no PostgreSQL row on a box without PostgreSQL. Plain `pq-doctor` with no command runs the same audit.
+`scan` checks every layer it can find on the machine it runs on: its TLS libraries, the servers listening on it, SSH, the runtimes that make outbound calls, local databases and brokers, and (on a workstation) every installed runtime version and developer tool. Rows only appear for things that exist: no PostgreSQL row on a box without PostgreSQL. Plain `pq-doctor` with no command runs the same audit. It needs no root, and by default nothing leaves the machine: see [Security, network and privileges](../reference/security.md).
 
 It works the same way on Linux, macOS and Windows; what it finds differs. The platform pages cover what's specific to each:
 
@@ -19,7 +19,7 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 ## How it works
 
 1. **Find what's there.** pq-doctor looks for installed software (`openssl`, `nginx`, `ssh`, `php`, ...) and open local ports (443, 22, 5432, ...). Nothing it doesn't find gets a row.
-2. **Test it for real where it can.** Local servers get real TLS or SSH handshakes on `127.0.0.1`. Each runtime makes one real HTTPS request and reads back the group it negotiated (see [Outbound requests](#outbound-requests)). Configs are read for lines that pin classical groups.
+2. **Test it for real where it can.** Local servers get real TLS or SSH handshakes on `127.0.0.1`. With `--online`, each runtime makes one real HTTPS request and reads back the group it negotiated (see [Outbound requests](#outbound-requests)); by default nothing leaves the machine. Configs are read for lines that pin classical groups.
 3. **Fall back to versions where it can't**, and say so: those rows are marked *inferred*.
 4. **Print one row per layer**, a summary line, and the next step. `--fix` (or `pq-doctor heal`) turns every red row into a [fix plan](heal.md) for this OS.
 
@@ -104,7 +104,9 @@ Anything that also listens on another address keeps its verdict. When pq-doctor 
 
 | Flag | Default | Effect |
 |---|---|---|
-| `--offline` | off | No outbound requests. Outbound rows are inferred from library versions instead. |
+| `--online` | off | Test the outbound rows for real: one HTTPS request per runtime to `pq.cloudflareresearch.com`. Without it they're inferred from library versions. |
+| `--privileged` | off | Opt in to root-only reads; run as root or with the Linux capabilities (see below) |
+| `--plan` | off | Print what the scan would read and connect to, then exit without doing it |
 | `--domain <name>` | | Also check this host's public name from the outside and compare ([Inside and outside](#inside-and-outside)). Repeatable. |
 | `--ssh-port <port>` | 22 | Probe sshd on another port |
 | `--https-port <port>` | 443 | Probe HTTPS on another port |
@@ -118,22 +120,25 @@ Anything that also listens on another address keeps its verdict. When pq-doctor 
 
 The [CLI reference](../reference/cli.md) lists the options every command takes (`--cbom`, `--style`, `--color`).
 
-## Why root?
+## Root is optional
 
-Root lets pq-doctor read what only root can: the full nginx configuration (`nginx -T` reads included files and keys), Apache files only root can read, and other users' listening processes. Without it those rows say what they couldn't see, and everything else works the same.
+Run it as an ordinary user. A few reads are better with more privilege, and the scan ends with one line naming any it couldn't do:
 
-On a laptop you rarely need it: [macOS and developer laptops](../platforms/macos.md#do-i-need-sudo). On a server, use `sudo`: [Linux servers](../platforms/linux.md#why-root).
+- **nginx config** reads the full configuration with `nginx -T`, which usually needs root for included files and keys. **Apache config** and the telephony configs may include files only root can read. Without it, those rows say the config isn't readable as this user and are judged by the TLS library alone. On Linux, `CAP_DAC_READ_SEARCH` is enough.
+- **Listening services** needs to see other users' processes on Linux (`/proc/<pid>/fd` and the binary behind `/proc/<pid>/exe`): without it the row says how many listening ports it couldn't attribute. On Linux, `CAP_SYS_PTRACE` is enough. On macOS, `lsof` only lists your own processes unless run as root.
+
+To opt in, run `pq-doctor scan --privileged` as root, or with only those capabilities; [Security, network and privileges](../reference/security.md#granting-only-the-capabilities-linux) shows how. Everything else works the same either way. Platform notes: [macOS and developer laptops](../platforms/macos.md#do-i-need-sudo), [Linux servers](../platforms/linux.md#why-root).
 
 ## Outbound requests
 
-The outbound rows are the strongest evidence pq-doctor has: they show what your app's runtime *actually* negotiates, including any crypto policy and the exact library it loads. Each runtime makes one HTTPS GET to `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which echoes `kex=<group>`. If `gh` is installed, pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. Nothing else is sent. If your servers mustn't contact third parties, use `--offline`.
+The outbound rows are the strongest evidence pq-doctor has: they show what your app's runtime *actually* negotiates, including any crypto policy and the exact library it loads. They're off by default: without `--online`, nothing leaves the machine and the outbound rows are inferred from library versions. With `--online`, each runtime makes one HTTPS GET to `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which echoes `kex=<group>`, and if `gh` is installed pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. Nothing else is sent. The egress rules to allow are in [Security, network and privileges](../reference/security.md#egress-allow-lists-for-the-opt-in-modes).
 
 ## Inside and outside
 
 A host audit is the **inside** view: what this machine's software negotiates, including outbound calls and local services. Add `--domain` to check the **outside** view in the same run. pq-doctor connects to that public name the way clients do (DNS, CDN, load balancer, proxy) for HTTPS and SSH, and compares the two:
 
 ```bash
-sudo pq-doctor scan --domain shop.example.com --domain api.example.com
+pq-doctor scan --domain shop.example.com --domain api.example.com
 ```
 
 ```

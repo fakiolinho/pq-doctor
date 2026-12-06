@@ -35,7 +35,7 @@ Add pq-doctor to your own images as a CI gate. The binary is static, so it works
 
 ```dockerfile
 COPY --from=IMAGE:MINOR /usr/local/bin/pq-doctor /usr/local/bin/pq-doctor
-RUN pq-doctor scan --offline --strict --brief
+RUN pq-doctor scan --strict --brief
 ```
 
 Audit a whole Kubernetes cluster:
@@ -44,7 +44,7 @@ Audit a whole Kubernetes cluster:
 kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/pq-doctor.yaml
 ```
 
-To audit a **server** or **all running containers** from the host, install the binary instead, then run `sudo pq-doctor scan` or `pq-doctor docker`:
+To audit a **server** or **all running containers** from the host, install the binary instead, then run `pq-doctor scan` or `pq-doctor docker`:
 
 ```bash
 brew install fakiolinho/tap/pq-doctor                               # macOS, Linux

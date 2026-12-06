@@ -34,6 +34,8 @@ This creates:
 | ClusterRoleBinding | Grants that role to the ServiceAccount |
 | CronJob `pq-doctor` | Weekly (Mondays 06:00), `pq-doctor k8s --json`, non-root, read-only filesystem, all capabilities dropped |
 
+To restrict the pod's egress to cluster DNS, the API server and your Services, apply the NetworkPolicy in [Security, network and privileges](../reference/security.md#kubernetes-networkpolicy).
+
 Run it now instead of waiting for Monday:
 
 ```bash

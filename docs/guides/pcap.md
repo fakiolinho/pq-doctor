@@ -124,10 +124,10 @@ The rest, with nothing in the capture about their server, share one **info** row
 ### `--probe`
 
 ```bash
-pq-doctor pcap --probe capture.pcap
+pq-doctor pcap --probe --online capture.pcap
 ```
 
-With `--probe`, pq-doctor contacts the named servers in that row and does the same TLS handshakes as `pq-doctor probe` (once offering only ML-KEM groups, once the usual mix; no HTTP request, no credentials): a server that accepts ML-KEM gets an info row, one that refuses it a **not PQ** row. It's off by default, because it sends traffic to servers from the capture, maybe from a different network than the one captured; `--offline` turns it off. Servers known only by address aren't probed: without a name, the handshake might reach a different site on a shared address.
+With `--probe`, pq-doctor contacts the named servers in that row and does the same TLS handshakes as `pq-doctor probe` (once offering only ML-KEM groups, once the usual mix; no HTTP request, no credentials): a server that accepts ML-KEM gets an info row, one that refuses it a **not PQ** row. It's off by default, because it sends traffic to servers from the capture, maybe from a different network than the one captured, and it needs `--online` too: `--probe` alone stops with an error, since nothing leaves the machine without `--online`. Each probe is a TLS handshake to the server's name on the port the capture saw (usually 443/tcp); `pq-doctor pcap --probe --online capture.pcap --plan` lists them without contacting anything ([Security, network and privileges](../reference/security.md)). Servers known only by address aren't probed: without a name, the handshake might reach a different site on a shared address.
 
 ## QUIC (HTTP/3)
 

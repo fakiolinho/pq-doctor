@@ -42,8 +42,8 @@
                                             rsa-sha2-512 (classical)
   ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
                                             needs 9.9+)
-  ● curl outbound             not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
-  ● PHP outbound (curl ext)   not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
+  ● curl outbound             not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+  ● PHP outbound (curl ext)   not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
   ● Asterisk SIP signalling   not PQ        TLS pinned below 1.3, so no PQ is possible:
                                             transport-tls (method=tlsv1_2)
   ● Asterisk media (SRTP)     not PQ        1 of 2 endpoints send RTP unencrypted
@@ -53,15 +53,16 @@
   ● Listening services        info          2 listening processes: 0 PQ, 0 not PQ, 0 partial, 0
                                             unknown; 2 without a verdict of their own (covered
                                             above, interpreted, or no TLS library); 1 listening port
-                                            owned by other users' processes: run as root to see them
+                                            with no visible owning process
 
   2 post-quantum · 8 not PQ · 1 info
   Add -v to list the 2 items behind Listening services.
   Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
   classical almost everywhere.
-  Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
+  Outbound rows are inferred from library versions; --online tests them (one HTTPS request each to
+  pq.cloudflareresearch.com).
 
-  Fix plan: sudo pq-doctor heal
+  Fix plan: pq-doctor heal
 ```
 
 </details>
@@ -113,14 +114,14 @@ There are also `.deb` and `.rpm` packages, static binaries and a container image
 ## Quick start
 
 ```bash
-# 1. Audit this server (root lets it read nginx config)
-sudo pq-doctor scan
+# 1. Audit this server: no root needed, and nothing leaves the machine
+pq-doctor scan
 
 # 2. Get the fix plan for everything that's red
-sudo pq-doctor heal
+pq-doctor heal
 
 # ... or as a self-contained HTML report to open in a browser or share
-sudo pq-doctor scan --format html -o report.html
+pq-doctor scan --format html -o report.html
 
 # 3. Probe anything you can reach (--fix works on every command)
 pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://mx.example.com:587 sips://pbx.example.com
@@ -158,7 +159,9 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--style boxed` | A bordered table instead of plain rows. |
 | `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
-| `--offline` | No outbound requests: outbound rows are inferred from library versions. |
+| `--online` | Opt in to outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com` to see what it negotiates. Off by default: outbound rows are inferred from library versions. |
+| `--privileged` | Opt in to root-only reads (nginx config, other users' processes); run as root or with the Linux capabilities. |
+| `--plan` | Dry run: print what the command would read, run and connect to, and the privileges it needs, then exit. |
 | `--timeout <s>` | Per-connection timeout (default 5). |
 | `--domain <name>` | `scan`: also check this host's public name from the outside (HTTPS, SSH) and compare it with the inside view. Repeatable. |
 | `--ssh-port <port>` | `scan`: the local SSH port to probe (default 22). |
@@ -205,9 +208,13 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 ## Safety
 
-- **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data, or changes configuration. `heal` only prints a plan.
+- **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `docker` and `--domain` contact only what you name or what the cluster or daemon lists. pq-doctor never listens on a port.
+- **No root needed.** Run it as an ordinary user. If something was unreadable, the scan ends with one line saying what root (or which Linux capability) would add; running as root or with `--privileged` is the opt-in.
+- **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data or changes configuration, and writes no file unless you give `-o`. `heal` only prints a plan.
 - **One exception, in `docker` mode.** To see inside a container, it copies its own binary to `/tmp/.pq-doctor` there, runs it (as root, read-only), and deletes it when done. Nothing else in the container changes.
-- **Few outside contacts.** Outbound rows fetch `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which reports the negotiated group. If `gh` is installed, pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. `--offline` turns both off. `pcap` reads the capture file only, unless you add `--probe`: then it does TLS handshakes (no HTTP request) with the named servers of connections that started before the capture.
+- **Approve it first.** `--plan` prints what any command would read and contact, then exits. [Security, network and privileges](https://fakiolinho.github.io/pq-doctor/reference/security/) lists every read, egress rule and privilege per command, with ready-to-paste AWS security group, Kubernetes NetworkPolicy and proxy allow-lists, and maps the defaults to the AWS Well-Architected Security pillar.
+- **Captures stay local.** `pcap` reads the capture file only. `pcap --probe --online` also does TLS handshakes (no HTTP request, no data) with the named servers of connections that started before the capture, on their ports (usually 443/tcp); `--probe` without `--online` stops with an error.
+- **Private reports.** Files written with `-o/--output` are created with mode 0600 on unix: they hold host names, addresses and versions.
 - **Certificates are not validated by the probes**, by design: they have to work on `127.0.0.1`, self-signed origins and internal CAs. The Kubernetes API connection *is* fully verified, because it carries a token.
 
 ## Docs

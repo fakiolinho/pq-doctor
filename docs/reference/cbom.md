@@ -16,7 +16,7 @@ NIST IR 8547 deprecates RSA and elliptic-curve keys after 2030 and disallows the
 `--cbom` prints a **CycloneDX 1.6** cryptography bill of materials instead of a table, from any command:
 
 ```bash
-sudo pq-doctor scan --cbom > host.cdx.json
+pq-doctor scan --cbom > host.cdx.json
 pq-doctor probe --file endpoints.txt --cbom > providers.cdx.json
 pq-doctor docker --cbom > containers.cdx.json
 ```

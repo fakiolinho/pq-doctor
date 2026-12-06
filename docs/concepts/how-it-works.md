@@ -7,7 +7,7 @@ Every row in the table is one of four kinds of evidence. The detail column alway
 | **Negotiated**: a handshake pq-doctor made, or a request a runtime made and the server reported back | Strongest: it happened | Inbound TLS, SSH server, databases, SMTP, outbound runtimes, `probe`, `k8s` |
 | **Observed**: groups recorded in your access logs | Strongest for *real* clients | `logs` |
 | **Configured**: a config dump (`nginx -T`) | Good for catching pins and overrides | nginx |
-| **Inferred**: a library or tool version (marked "inferred") | Weakest: says what the defaults would do | System OpenSSL, SSH client, Java, cloudflared, and outbound rows with `--offline` |
+| **Inferred**: a library or tool version (marked "inferred") | Weakest: says what the defaults would do | System OpenSSL, SSH client, Java, cloudflared, and outbound rows without `--online` (the default) |
 
 ## What "post-quantum" means here
 
@@ -49,9 +49,9 @@ In SSH the *client's* preference decides what's used. A server that offers ML-KE
 
 ## Outbound runtimes
 
-Each runtime found on the host (curl, PHP's curl extension, Ruby, Node.js, Python) runs a tiny snippet that fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`. Cloudflare's response includes `kex=<group>`: the group that runtime actually negotiated, with whatever OpenSSL it links and whatever system crypto policy applies. That is the strongest evidence available. It catches, for example, a PHP built against a different OpenSSL than the system one, or a RHEL crypto policy that removes ML-KEM.
+With `--online`, each runtime found on the host (curl, PHP's curl extension, Ruby, Node.js, Python) runs a tiny snippet that fetches `https://pq.cloudflareresearch.com/cdn-cgi/trace`. Cloudflare's response includes `kex=<group>`: the group that runtime actually negotiated, with whatever OpenSSL it links and whatever system crypto policy applies. That is the strongest evidence available. It catches, for example, a PHP built against a different OpenSSL than the system one, or a RHEL crypto policy that removes ML-KEM.
 
-With `--offline`, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. LibreSSL before 4.x has no ML-KEM, so it's not PQ. For LibreSSL 4.x, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
+By default, nothing leaves the host. The row is inferred from the TLS library version instead: OpenSSL ≥ 3.5 offers `X25519MLKEM768` by default. LibreSSL before 4.x has no ML-KEM, so it's not PQ. For LibreSSL 4.x, BoringSSL and the rest the row says unknown, because the version alone doesn't tell.
 
 **The system OpenSSL** is tested rather than read from its version: pq-doctor runs `openssl s_client -groups X25519MLKEM768` against a closed local port. A library that doesn't know the group refuses before connecting; one that knows it gets as far as the connection error. Nothing leaves the machine.
 

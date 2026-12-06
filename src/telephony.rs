@@ -63,7 +63,15 @@ fn includes(text: &str) -> Vec<String> {
 }
 
 fn read(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path).ok()
+    match std::fs::read_to_string(path) {
+        Ok(t) => Some(t),
+        Err(e) => {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                crate::privs::limited(crate::privs::Need::Config, path.display().to_string());
+            }
+            None
+        }
+    }
 }
 
 /// pjsip.conf plus its includes, relative to the Asterisk config dir.

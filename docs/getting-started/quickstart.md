@@ -4,11 +4,13 @@ Five minutes from install to your first fix.
 
 ## 1. Audit a server
 
-Run it on the server you want to check, as root so it can read the nginx config:
+Run it on the server you want to check. It needs no root and sends nothing off the machine (see [Security, network and privileges](../reference/security.md)):
 
 ```bash
-sudo pq-doctor scan
+pq-doctor scan
 ```
+
+If root-only files such as the nginx config were unreadable, the last line says so and how to opt in (`--privileged`, as root). Outbound rows are inferred from library versions unless you add `--online`.
 
 You get a verdict, then one row per layer it found, grouped by area with the red rows first. On a terminal the status words are colored:
 
@@ -31,8 +33,8 @@ You get a verdict, then one row per layer it found, grouped by area with the red
                                                 rsa-sha2-512 (classical)
       ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
                                                 needs 9.9+)
-      ● curl outbound             not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
-      ● PHP outbound (curl ext)   not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
+      ● curl outbound             not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+      ● PHP outbound (curl ext)   not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
       ● Asterisk SIP signalling   not PQ        TLS pinned below 1.3, so no PQ is possible:
                                                 transport-tls (method=tlsv1_2)
       ● Asterisk media (SRTP)     not PQ        1 of 2 endpoints send RTP unencrypted
@@ -42,15 +44,16 @@ You get a verdict, then one row per layer it found, grouped by area with the red
       ● Listening services        info          2 listening processes: 0 PQ, 0 not PQ, 0 partial, 0
                                                 unknown; 2 without a verdict of their own (covered
                                                 above, interpreted, or no TLS library); 1 listening port
-                                                owned by other users' processes: run as root to see them
+                                                with no visible owning process
 
       2 post-quantum · 8 not PQ · 1 info
       Add -v to list the 2 items behind Listening services.
       Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
       classical almost everywhere.
-      Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
+      Outbound rows are inferred from library versions; --online tests them (one HTTPS request each to
+      pq.cloudflareresearch.com).
 
-      Fix plan: sudo pq-doctor heal
+      Fix plan: pq-doctor heal
     ```
 <!-- /screenshot:scan -->
 
@@ -59,7 +62,7 @@ You get a verdict, then one row per layer it found, grouped by area with the red
 ## 2. Get the fix plan
 
 ```bash
-sudo pq-doctor heal
+pq-doctor heal
 ```
 
 <!-- screenshot:heal -->
@@ -97,7 +100,7 @@ sudo pq-doctor heal
        c. If it's nginx, make sure the groups include a PQ hybrid:
             ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
        Check
-            sudo pq-doctor scan
+            pq-doctor scan
        More   https://fakiolinho.github.io/pq-doctor/reference/findings/#https-local
 
     3. nginx config  not PQ
@@ -111,7 +114,7 @@ The plan is specific to what was found and to your OS. One upgrade usually fixes
 
 ## 3. Fix, then re-run
 
-Work through the plan, then run `sudo pq-doctor scan` again. Rows turn post-quantum as you go.
+Work through the plan, then run `pq-doctor scan` again. Rows turn post-quantum as you go.
 
 ## 4. Check what you depend on
 

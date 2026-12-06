@@ -1107,21 +1107,23 @@ impl Scanner {
             return Stack::NotScanned("not scanned: time budget reached".into());
         }
         let Some(exe) = p.exe.clone() else {
-            return Stack::NotScanned("binary not visible (run as root to see it)".into());
+            crate::privs::limited(
+                crate::privs::Need::Processes,
+                "binaries of other users' listening processes",
+            );
+            return Stack::NotScanned("binary not visible to this user".into());
         };
         let read = p.read_exe.clone().unwrap_or_else(|| PathBuf::from(&exe));
         let (markers, over) = match self.scan(&exe, &read) {
             Ok(r) => r,
             Err(e) => {
-                return Stack::NotScanned(format!(
-                    "binary not readable ({}){}",
-                    e.kind(),
-                    if e.kind() == std::io::ErrorKind::PermissionDenied {
-                        ": run as root"
-                    } else {
-                        ""
-                    }
-                ))
+                if e.kind() == std::io::ErrorKind::PermissionDenied {
+                    crate::privs::limited(
+                        crate::privs::Need::Processes,
+                        "binaries of other users' listening processes",
+                    );
+                }
+                return Stack::NotScanned(format!("binary not readable ({})", e.kind()));
             }
         };
         // Go first: its TLS is built in, whatever else is linked.
@@ -1369,11 +1371,24 @@ pub fn audit(ssh_port: u16) -> (Vec<Finding>, Reach) {
     };
     // lsof can't count what it can't see: say so instead.
     let hidden_note = if hidden > 0 {
-        Some(format!(
-            "{hidden} listening port{} owned by other users' processes: run as root to see them",
+        let ports = format!(
+            "{hidden} listening port{}",
             if hidden == 1 { "" } else { "s" }
-        ))
-    } else if cfg!(target_os = "macos") && !is_root() {
+        );
+        crate::privs::limited(
+            crate::privs::Need::Processes,
+            format!("the owners of {ports}"),
+        );
+        Some(if crate::privs::is_root() {
+            format!("{ports} with no visible owning process")
+        } else {
+            format!("{ports} owned by other users' processes, not visible without root")
+        })
+    } else if cfg!(target_os = "macos") && !crate::privs::is_root() {
+        crate::privs::limited(
+            crate::privs::Need::Processes,
+            "other users' listening processes",
+        );
         Some("other users' processes aren't visible without root".to_string())
     } else {
         None
@@ -1401,10 +1416,6 @@ pub fn audit(ssh_port: u16) -> (Vec<Finding>, Reach) {
         })
         .collect();
     (findings(&scanned, hidden_note.as_deref(), skipped), reach)
-}
-
-fn is_root() -> bool {
-    output("id", &["-u"]).is_some_and(|o| o.trim() == "0")
 }
 
 #[cfg(test)]
@@ -1707,7 +1718,7 @@ mod tests {
         ];
         let f = findings(
             &scanned,
-            Some("2 listening ports owned by other users' processes: run as root to see them"),
+            Some("2 listening ports owned by other users' processes, not visible without root"),
             0,
         );
         // Only the exposed, classical one gets its own row.
@@ -1715,7 +1726,7 @@ mod tests {
         assert_eq!(f[0].layer, "Listening services");
         assert_eq!(f[0].status, Status::Partial);
         assert_eq!(f[0].check, "services");
-        assert!(f[0].detail.contains("run as root"));
+        assert!(f[0].detail.contains("not visible without root"));
         assert_eq!(f[0].items.len(), 4);
         assert_eq!(f[0].items[0].status, Some(Status::NotPq));
         assert_eq!(f[0].items[3].status, None);
