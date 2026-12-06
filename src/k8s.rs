@@ -1,6 +1,6 @@
-//! Kubernetes discovery: list Services and Ingresses through the API server
-//! (in-cluster service-account credentials) and turn their ports and TLS
-//! hosts into probe targets.
+//! Kubernetes discovery: list Services and Ingresses (and, on OpenShift,
+//! Routes) through the API server (in-cluster service-account credentials)
+//! and turn their ports and TLS hosts into probe targets.
 //!
 //! Unlike the probes, the API connection is fully verified against the
 //! cluster CA: it carries a bearer token.
@@ -138,6 +138,71 @@ pub fn ingresses(list: &Value, f: &Filter, d: &mut Discovery) {
                 d.targets.push(t);
             }
         }
+    }
+}
+
+/// Targets from an OpenShift RouteList (`route.openshift.io/v1`): each
+/// Route with TLS (edge, passthrough or re-encrypt) is `https://<host>`,
+/// probed on 443 with its host as SNI. Routes without TLS are plaintext
+/// and skipped; a host already found (an Ingress) isn't probed twice.
+pub fn routes(list: &Value, f: &Filter, d: &mut Discovery) {
+    for r in items(list) {
+        let ns = s(r, &["metadata", "namespace"]);
+        let name = s(r, &["metadata", "name"]);
+        if !f.allows(ns) {
+            continue;
+        }
+        let host = s(r, &["spec", "host"]);
+        if host.is_empty() {
+            continue;
+        }
+        if r.pointer("/spec/tls").is_none_or(Value::is_null) {
+            d.skipped
+                .push(format!("{ns}/{name} {host} (route without TLS)"));
+            continue;
+        }
+        if host.starts_with('*') {
+            d.skipped.push(format!("{ns}/{name} {host} (wildcard)"));
+            continue;
+        }
+        if d.targets.iter().any(|t| t.host == host && t.port == 443) {
+            continue;
+        }
+        let termination = s(r, &["spec", "tls", "termination"]);
+        let mut t = Target::new(Kind::Tls(StartTls::None), host, 443);
+        t.label = Some(if termination.is_empty() {
+            format!("route {ns}/{name} {host}")
+        } else {
+            format!("route {ns}/{name} {host} ({termination})")
+        });
+        t.sni = Some(host.to_string());
+        d.targets.push(t);
+    }
+}
+
+/// The API has no such resource (HTTP 404): not OpenShift, for Routes.
+pub fn not_found(e: &anyhow::Error) -> bool {
+    format!("{e:#}").contains("HTTP 404")
+}
+
+const ROUTES: &str = "/apis/route.openshift.io/v1";
+
+/// List Routes through `get` at `path`: on a cluster without the Route API
+/// (404) nothing, quietly; any other error is a note.
+fn list_routes(
+    get: &dyn Fn(&str) -> Result<Value>,
+    path: &str,
+    f: &Filter,
+    d: &mut Discovery,
+    notes: &mut Vec<String>,
+) {
+    match list_with(get, path) {
+        Ok(list) => routes(&list, f, d),
+        Err(e) if not_found(&e) => {}
+        Err(e) => notes.push(format!(
+            "pq-doctor: skipping OpenShift routes: {}",
+            short(&e)
+        )),
     }
 }
 
@@ -304,7 +369,8 @@ pub enum Reach {
     Namespaces(Vec<String>),
 }
 
-/// List Services (and Ingresses, unless `no_ingresses`) through `get`:
+/// List Services (and Ingresses and OpenShift Routes, unless
+/// `no_ingresses`) through `get`:
 /// cluster-wide, or, when that is refused with 403, in the namespaces given
 /// with --namespace, else the pod's own (`own_ns`). Returns what was
 /// reached and notes for stderr.
@@ -324,6 +390,7 @@ pub fn discover(
                     Ok(list) => ingresses(&list, f, d),
                     Err(e) => notes.push(format!("pq-doctor: skipping ingresses: {e:#}")),
                 }
+                list_routes(get, &format!("{ROUTES}/routes"), f, d, &mut notes);
             }
             Reach::Cluster
         }
@@ -361,6 +428,13 @@ pub fn discover(
                             short(&e)
                         )),
                     }
+                    list_routes(
+                        get,
+                        &format!("{ROUTES}/namespaces/{enc}/routes"),
+                        f,
+                        d,
+                        &mut notes,
+                    );
                 }
             }
             Reach::Namespaces(namespaces)
@@ -504,6 +578,115 @@ mod tests {
     }
 
     #[test]
+    fn openshift_routes() {
+        let list = json!({"items": [
+            {"metadata": {"name": "shop", "namespace": "shop"},
+             "spec": {"host": "shop.apps.example.com", "to": {"kind": "Service", "name": "web"},
+                      "tls": {"termination": "edge", "insecureEdgeTerminationPolicy": "Redirect"}}},
+            {"metadata": {"name": "api", "namespace": "shop"},
+             "spec": {"host": "api.apps.example.com", "tls": {"termination": "passthrough"}}},
+            {"metadata": {"name": "plain", "namespace": "shop"},
+             "spec": {"host": "plain.apps.example.com"}},
+            {"metadata": {"name": "dup", "namespace": "other"},
+             "spec": {"host": "seen.example.com", "tls": {"termination": "reencrypt"}}},
+            {"metadata": {"name": "nohost", "namespace": "shop"}, "spec": {"tls": {}}}
+        ]});
+        let mut d = Discovery::default();
+        // An Ingress already gave this host.
+        d.targets.push(Target::new(
+            Kind::Tls(StartTls::None),
+            "seen.example.com",
+            443,
+        ));
+        routes(&list, &all(), &mut d);
+        let got: Vec<String> = d.targets.iter().skip(1).map(|t| t.label()).collect();
+        assert_eq!(
+            got,
+            [
+                "route shop/shop shop.apps.example.com (edge)",
+                "route shop/api api.apps.example.com (passthrough)"
+            ]
+        );
+        assert_eq!(d.targets[1].sni.as_deref(), Some("shop.apps.example.com"));
+        assert_eq!(d.targets[1].port, 443);
+        assert_eq!(
+            d.skipped,
+            ["shop/plain plain.apps.example.com (route without TLS)"]
+        );
+    }
+
+    #[test]
+    fn routes_from_the_api_and_without_it() {
+        const ROUTE: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"metadata\":{\"name\":\"r\",\"namespace\":\"shop\"},\"spec\":{\"host\":\"r.apps.example.com\",\"tls\":{\"termination\":\"edge\"}}}]}";
+        let get = api(vec![
+            (
+                "/api/v1/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/ingresses?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            ("/apis/route.openshift.io/v1/routes?", ROUTE),
+        ]);
+        let mut d = Discovery::default();
+        let (_, notes) = discover(&get, &all(), None, false, &mut d).unwrap();
+        assert!(notes.is_empty());
+        assert_eq!(d.targets[0].host, "r.apps.example.com");
+
+        // Plain Kubernetes: the Route API is a 404, and that's no note.
+        let get = api(vec![
+            ("/api/v1/services?", b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}"),
+            ("/apis/networking.k8s.io/v1/ingresses?", b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}"),
+            ("/apis/route.openshift.io/v1/routes?", b"HTTP/1.1 404 Not Found\r\n\r\n{\"message\":\"the server could not find the requested resource\"}"),
+        ]);
+        let (_, notes) = discover(&get, &all(), None, false, &mut Discovery::default()).unwrap();
+        assert!(notes.is_empty(), "{notes:?}");
+
+        // OpenShift without `list routes` in the role: a note.
+        let get = api(vec![
+            (
+                "/api/v1/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/ingresses?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            ("/apis/route.openshift.io/v1/routes?", FORBIDDEN),
+        ]);
+        let (_, notes) = discover(&get, &all(), None, false, &mut Discovery::default()).unwrap();
+        assert!(notes[0].contains("skipping OpenShift routes"), "{notes:?}");
+
+        // --no-ingresses: no Route request either.
+        let asked = std::cell::RefCell::new(Vec::<String>::new());
+        let get = |p: &str| {
+            asked.borrow_mut().push(p.to_string());
+            parse_http(b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}")
+        };
+        discover(&get, &all(), None, true, &mut Discovery::default()).unwrap();
+        assert!(asked.borrow().iter().all(|p| !p.contains("route")));
+    }
+
+    #[test]
+    fn openshift_manifest_fits_restricted_scc() {
+        let m: String = include_str!("../deploy/k8s/pq-doctor-openshift.yaml")
+            .lines()
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .collect::<Vec<_>>()
+            .join("\n");
+        // restricted-v2 assigns the UID from the namespace's range: none fixed.
+        assert!(!m.contains("runAsUser") && !m.contains("runAsGroup") && !m.contains("fsGroup"));
+        assert!(m.contains("runAsNonRoot: true"));
+        assert!(m.contains("type: RuntimeDefault"));
+        assert!(m.contains("drop: [\"ALL\"]"));
+        assert!(m.contains("readOnlyRootFilesystem: true"));
+        assert!(m.contains("allowPrivilegeEscalation: false"));
+        assert!(m.contains("route.openshift.io") && m.contains("resources: [\"routes\"]"));
+        assert!(!m.contains("\"watch\"") && !m.contains("\"create\"") && !m.contains("\"*\""));
+    }
+
+    #[test]
     fn http_parsing() {
         let ok = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"items\":[]}";
         assert_eq!(parse_http(ok).unwrap(), json!({"items": []}));
@@ -552,8 +735,14 @@ mod tests {
 
     fn api(routes: Vec<(&'static str, &'static [u8])>) -> impl Fn(&str) -> Result<Value> {
         move |path: &str| {
+            // Plain Kubernetes, unless a test says otherwise: no Route API.
+            const NO_ROUTES: (&str, &[u8]) = (
+                "/apis/route.openshift.io/",
+                b"HTTP/1.1 404 Not Found\r\n\r\n{}",
+            );
             let (_, raw) = routes
                 .iter()
+                .chain(std::iter::once(&NO_ROUTES))
                 .find(|(p, _)| path.starts_with(p))
                 .unwrap_or_else(|| panic!("unexpected GET {path}"));
             parse_http(raw).with_context(|| format!("GET {path}"))

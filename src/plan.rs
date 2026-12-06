@@ -406,7 +406,7 @@ pub fn k8s(
                 if no_ingresses {
                     ""
                 } else {
-                    " and /apis/networking.k8s.io/v1/ingresses"
+                    ", /apis/networking.k8s.io/v1/ingresses and, on OpenShift, /apis/route.openshift.io/v1/routes"
                 }
             ));
             outbound.push(format!(
@@ -420,7 +420,7 @@ pub fn k8s(
             ));
             if !no_ingresses {
                 outbound.push(format!(
-                    "{}<ingress TLS host>:443/tcp for each host under an Ingress's spec.tls: a TLS handshake",
+                    "{}<ingress TLS host>:443/tcp for each host under an Ingress's spec.tls, and each OpenShift Route host with TLS: a TLS handshake",
                     if ctx.gate.airgap.is_some() { REFUSED } else { "" }
                 ));
             }
@@ -439,7 +439,7 @@ pub fn k8s(
     )];
     if discovered.is_none() {
         privileges.push(s(
-            "RBAC: list services and list networking.k8s.io ingresses, cluster-wide (read-only); get on namespace kube-system, for a stable cluster identity (without it the asset is the API server address)",
+            "RBAC: list services and list networking.k8s.io ingresses, cluster-wide (read-only); get on namespace kube-system, for a stable cluster identity (without it the asset is the API server address); on OpenShift also list route.openshift.io routes (deploy/k8s/pq-doctor-openshift.yaml; without it Routes are skipped with a note)",
         ));
         privileges.push(s(
             "or namespace-scoped (deploy/k8s/pq-doctor-namespaced.yaml, a Role): when the cluster-wide list is refused (403), the same lists in the pod's namespace (or each --namespace) only, and the asset is the API server address",
@@ -468,10 +468,43 @@ pub fn registry_of(image: &str) -> String {
     }
 }
 
-/// `docker`.
-pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Path>) -> Plan {
+/// How each engine's CLI reaches its containers, for the plan.
+fn engine_socket(engine: crate::docker::Engine) -> String {
+    use crate::docker::Engine;
+    s(match engine {
+        Engine::Docker => "the Docker daemon, through the docker CLI (its socket, e.g. /var/run/docker.sock, or DOCKER_HOST)",
+        Engine::Podman => "Podman, through the podman CLI (rootless: the user's own containers and storage; CONTAINER_HOST for a remote service)",
+        Engine::Nerdctl => "containerd, through the nerdctl CLI (its socket, e.g. /run/containerd/containerd.sock, or CONTAINERD_ADDRESS)",
+        Engine::Incus => "Incus, through the incus CLI (its socket, or the default remote's HTTPS API)",
+    })
+}
+
+fn engine_access(engine: crate::docker::Engine) -> String {
+    use crate::docker::Engine;
+    s(match engine {
+        Engine::Docker => "access to the Docker daemon (the docker group or root), which is root-equivalent on this host",
+        Engine::Podman => "rootless Podman: the user's own containers, no root; rootful Podman: root",
+        Engine::Nerdctl => "access to the containerd socket (root, or rootless containerd for the user's own containers)",
+        Engine::Incus => "access to Incus (the incus-admin group or root), which is root-equivalent on this host",
+    })
+}
+
+/// `docker` (any engine).
+pub fn docker(
+    ctx: &Ctx,
+    engine: crate::docker::Engine,
+    containers: &[String],
+    image: &str,
+    binary: Option<&Path>,
+) -> Plan {
+    use crate::docker::Engine;
+    let cli = engine.cli();
     let which = if containers.is_empty() {
-        s("every running container (docker ps)")
+        if engine == Engine::Incus {
+            s("every running Incus container (incus list; virtual machines are left out)")
+        } else {
+            format!("every running container ({cli} ps)")
+        }
     } else {
         containers.join(", ")
     };
@@ -480,33 +513,46 @@ pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Pat
         reads.push(format!("{} (copied into each container)", b.display()));
     }
     reads.push(s("inside each container: what `scan` reads there"));
-    let mut runs = vec![s(
-        "docker version, docker ps, docker inspect, docker image inspect",
-    )];
-    if binary.is_none() {
-        runs.push(if ctx.online {
-            format!("docker pull --platform linux/<arch> {image}; docker create, docker cp (the binary out), docker rm")
-        } else {
-            format!("docker create --pull never {image} (no pull: the image must be present locally), docker cp (the binary out), docker rm")
-        });
+    let airgap_env = ctx.gate.airgap.is_some();
+    let mode = if ctx.online { "--online" } else { "--offline" };
+    let mut runs = vec![];
+    if engine == Engine::Incus {
+        runs.push(s("incus remote get-default (air-gapped: and incus remote list), incus list --format json"));
+        runs.push(format!(
+            "for {which}: incus file push --mode 0755 <binary> <container>/tmp/.pq-doctor, incus exec <container> {}--user 0 -- /tmp/.pq-doctor --json {mode} (the scan, as the container's root user), incus exec to delete it",
+            if airgap_env { "--env PQ_DOCTOR_NETWORK=off " } else { "" },
+        ));
+        if binary.is_none() {
+            runs.push(s("nothing more: Incus needs --binary (a static Linux pq-doctor); without it each container gets an unknown row"));
+        }
+    } else {
+        runs.push(format!("{cli} ps, {cli} inspect, {cli} image inspect"));
+        if binary.is_none() {
+            runs.push(if ctx.online {
+                format!("{cli} pull --platform linux/<arch> {image}; {cli} create, {cli} cp (the binary out), {cli} rm")
+            } else {
+                format!("{cli} create --pull never {image} (no pull: the image must be present locally), {cli} cp (the binary out), {cli} rm")
+            });
+        }
+        runs.push(format!(
+            "for {which}: {cli} cp pq-doctor to /tmp/.pq-doctor, {cli} exec -u 0 {}/tmp/.pq-doctor --json {mode} (the scan, as the container's root user), {cli} exec -u 0 to delete it",
+            if airgap_env { "-e PQ_DOCTOR_NETWORK=off " } else { "" },
+        ));
     }
-    runs.push(format!(
-        "for {which}: docker cp pq-doctor to /tmp/.pq-doctor, docker exec -u 0 {}/tmp/.pq-doctor --json {} (the scan, as the container's root user), docker exec -u 0 to delete it",
-        if ctx.gate.airgap.is_some() { "-e PQ_DOCTOR_NETWORK=off " } else { "" },
-        if ctx.online { "--online" } else { "--offline" }
-    ));
+    let pulls = ctx.online && binary.is_none() && engine != Engine::Incus;
     let mut outbound = vec![];
-    if ctx.online && binary.is_none() {
+    if pulls {
         outbound.push(format!(
-            "{}:443/tcp: the Docker daemon pulls {image} (HTTPS)",
-            registry_of(image)
+            "{}:443/tcp: the {} pulls {image} (HTTPS)",
+            registry_of(image),
+            match engine {
+                Engine::Docker => "Docker daemon",
+                Engine::Podman => "podman CLI",
+                _ => "nerdctl CLI",
+            }
         ));
-        outbound.push(format!(
-            "{}/tcp from inside each container: one HTTPS GET of {} per installed client",
-            ctx.gate.trace.endpoint(),
-            ctx.gate.trace.url
-        ));
-    } else if ctx.online {
+    }
+    if ctx.online {
         outbound.push(format!(
             "{}/tcp from inside each container: one HTTPS GET of {} per installed client",
             ctx.gate.trace.endpoint(),
@@ -518,11 +564,15 @@ pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Pat
         ));
     }
     Plan {
-        command: s("docker"),
+        command: if engine == Engine::Docker {
+            s("docker")
+        } else {
+            format!("docker --engine {cli}")
+        },
         reads,
         runs,
         local_connections: vec![
-            s("the Docker daemon, through the docker CLI (its socket, e.g. /var/run/docker.sock, or DOCKER_HOST)"),
+            engine_socket(engine),
             s("inside each container: the container's own local ports, as `scan` does"),
         ],
         outbound,
@@ -530,18 +580,259 @@ pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Pat
         network: network(ctx),
         writes: {
             let mut w = writes(ctx);
-            w.push(s(
-                "a temporary directory for the extracted binary (deleted at the end)",
-            ));
+            if binary.is_none() && engine != Engine::Incus {
+                w.push(s(
+                    "a temporary directory for the extracted binary (deleted at the end)",
+                ));
+            }
             w.push(s(
                 "/tmp/.pq-doctor inside each container (deleted after its audit)",
             ));
             w
         },
         privileges: vec![
-            s("access to the Docker daemon (the docker group or root), which is root-equivalent on this host"),
-            s("inside containers: runs as the container's root user (docker exec -u 0), read-only"),
+            engine_access(engine),
+            s("inside containers: runs as the container's root user, read-only"),
         ],
+    }
+}
+
+fn json_reads(files: &[&Path], what: &str) -> Vec<String> {
+    files
+        .iter()
+        .map(|f| format!("{} ({what})", f.display()))
+        .collect()
+}
+
+/// `swarm`. `discovered`: the targets, when services come from a file.
+pub fn swarm(
+    ctx: &Ctx,
+    file: Option<&Path>,
+    discovered: Option<&[Target]>,
+    swarm_host: Option<&str>,
+    all_ports: bool,
+) -> Plan {
+    let mut reads = json_reads(file.as_slice(), "docker service inspect JSON");
+    let mut runs = vec![];
+    let mut local = vec![];
+    let mut outbound = vec![];
+    match discovered {
+        Some(t) => {
+            outbound.extend(target_lines(ctx, t, ""));
+            if outbound.is_empty() {
+                outbound.push(s("none: no published TLS-looking ports in the file"));
+            }
+        }
+        None => {
+            runs.push(s(
+                "docker info --format '{{json .Swarm}}', docker service ls --quiet, docker service inspect <services> (read-only; on a manager node)",
+            ));
+            local.push(s("the Docker daemon, through the docker CLI (its socket, or DOCKER_HOST: a remote daemon on another machine is refused air-gapped)"));
+            let host = swarm_host
+                .unwrap_or("<the remote daemon's host, else the node's advertised address>");
+            outbound.push(format!(
+                "{}{host}:<published port>/tcp for each service port published (ingress or host mode) that {}: a TLS handshake or SSH key exchange",
+                if swarm_host.is_some_and(|h| refused(ctx, h)) { REFUSED } else { "" },
+                if all_ports { "is TCP (--all-ports)" } else { "looks like TLS, SSH or a database" }
+            ));
+            outbound.extend(dns_line(ctx, swarm_host.into_iter()));
+        }
+    }
+    if reads.is_empty() {
+        reads.push(s("nothing"));
+    }
+    if runs.is_empty() {
+        runs.push(s("nothing"));
+    }
+    if local.is_empty() {
+        local.push(s("none, unless --swarm-host is this machine"));
+    }
+    Plan {
+        command: s("swarm"),
+        reads,
+        runs,
+        local_connections: local,
+        outbound,
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: writes(ctx),
+        privileges: vec![if discovered.is_some() {
+            s("none")
+        } else {
+            s("access to a swarm manager's Docker daemon (the docker group or root, or DOCKER_HOST=ssh://...); read-only commands")
+        }],
+    }
+}
+
+/// `nomad`. `api`: NOMAD_ADDR's host and port, when the API is used.
+pub fn nomad(
+    ctx: &Ctx,
+    files: &[&Path],
+    discovered: Option<&[Target]>,
+    api: Option<&crate::nomad::Addr>,
+    all_ports: bool,
+) -> Plan {
+    let mut reads = json_reads(files, "nomad service info -json output");
+    let mut outbound = vec![];
+    match (discovered, api) {
+        (Some(t), _) => {
+            outbound.extend(target_lines(ctx, t, ""));
+            if outbound.is_empty() {
+                outbound.push(s("none: no targets in the files"));
+            }
+        }
+        (None, Some(a)) => {
+            reads.push(s("the environment: NOMAD_ADDR, NOMAD_TOKEN (sent as X-Nomad-Token), NOMAD_CACERT, NOMAD_CLIENT_CERT and NOMAD_CLIENT_KEY (the files they name), NOMAD_TLS_SERVER_NAME, NOMAD_NAMESPACE, NOMAD_REGION"));
+            outbound.push(format!(
+                "{}{}/tcp: the Nomad API, {} GET /v1/services?namespace=<ns or *> and GET /v1/service/<name> per service",
+                if refused(ctx, &a.host) { REFUSED } else { "" },
+                a.endpoint(),
+                if a.https { "HTTPS (certificate verified: Mozilla roots and NOMAD_CACERT):" } else { "plain HTTP:" }
+            ));
+            outbound.push(format!(
+                "{}<address>:<port>/tcp for each service registration that {}: a TLS handshake or SSH key exchange",
+                if ctx.gate.airgap.is_some() { REFUSED } else { "" },
+                if all_ports { "has a port (--all-ports)" } else { "looks like TLS, SSH or a database" }
+            ));
+            outbound.extend(dns_line(ctx, std::iter::once(a.host.as_str())));
+        }
+        (None, None) => outbound.push(s("none")),
+    }
+    if reads.is_empty() {
+        reads.push(s("nothing"));
+    }
+    Plan {
+        command: s("nomad"),
+        reads,
+        runs: vec![s("nothing")],
+        local_connections: vec![s(
+            "none, unless NOMAD_ADDR or a registration is this machine",
+        )],
+        outbound,
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: writes(ctx),
+        privileges: vec![if api.is_some() && discovered.is_none() {
+            s("no root; a Nomad ACL token that can read the jobs' services (namespace read-job), or none without ACLs")
+        } else {
+            s("none")
+        }],
+    }
+}
+
+/// `ecs`. `files`: saved aws CLI JSON; else the aws CLI runs.
+pub fn ecs(
+    ctx: &Ctx,
+    files: &[&Path],
+    discovered: Option<&[Target]>,
+    region: Option<&str>,
+    clusters: &[String],
+    no_probe: bool,
+) -> Plan {
+    let mut reads = json_reads(files, "aws CLI JSON");
+    let mut runs = vec![];
+    let mut outbound = vec![];
+    if files.is_empty() {
+        let region =
+            region.unwrap_or("<--region, AWS_REGION, AWS_DEFAULT_REGION or the CLI profile's>");
+        reads.push(s("the aws CLI reads your AWS credentials and config (~/.aws, AWS_* variables); pq-doctor doesn't"));
+        let gate = if ctx.gate.airgap.is_some() {
+            "REFUSED (air-gapped): "
+        } else if !ctx.online {
+            "REFUSED (needs --online): "
+        } else {
+            ""
+        };
+        runs.push(format!(
+            "{gate}aws ecs {}list-services, describe-services; aws elbv2 describe-target-groups, describe-load-balancers, describe-listeners (read-only, --region {region} --output json){}",
+            if clusters.is_empty() { "list-clusters, " } else { "" },
+            if clusters.is_empty() { String::new() } else { format!(" for {}", clusters.join(", ")) }
+        ));
+        let [ecs_host, elb_host] = crate::ecs::api_hosts(region);
+        outbound.push(format!(
+            "{gate}{ecs_host}:443/tcp and {elb_host}:443/tcp: the AWS APIs, HTTPS, contacted by the aws CLI with your credentials (pq-doctor's network gate can't see inside it, so this needs --online and is refused air-gapped)"
+        ));
+        if !no_probe {
+            outbound.push(format!(
+                "{}<load balancer DNS name>:<listener port>/tcp for each HTTPS or TLS listener (and TCP listeners on TLS-looking ports) of the services' load balancers: a TLS handshake",
+                if ctx.gate.airgap.is_some() { REFUSED } else { "" }
+            ));
+        }
+    } else if let Some(t) = discovered.filter(|_| !no_probe) {
+        outbound.extend(target_lines(ctx, t, ""));
+    }
+    if outbound.is_empty() {
+        outbound.push(s(
+            "none: the listeners' TLS policies are judged from the files",
+        ));
+    }
+    if reads.is_empty() {
+        reads.push(s("nothing"));
+    }
+    if runs.is_empty() {
+        runs.push(s("nothing"));
+    }
+    Plan {
+        command: s("ecs"),
+        reads,
+        runs,
+        local_connections: vec![s("none")],
+        outbound,
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: writes(ctx),
+        privileges: vec![if files.is_empty() {
+            s("no root; AWS credentials allowed ecs:ListClusters, ecs:ListServices, ecs:DescribeServices, elasticloadbalancing:DescribeTargetGroups, DescribeLoadBalancers, DescribeListeners (read-only)")
+        } else {
+            s("none")
+        }],
+    }
+}
+
+/// `mesh`.
+pub fn mesh(ctx: &Ctx, files: &[&Path], namespaces: &[String]) -> Plan {
+    let mut reads = json_reads(files, "kubectl or consul JSON");
+    let mut runs = vec![s("nothing")];
+    let mut outbound = vec![];
+    let mut privileges = vec![s("no root and no Linux capabilities")];
+    if files.is_empty() {
+        reads.push(format!(
+            "{}/token and {}/ca.crt (the pod's service account)",
+            crate::k8s::SA_DIR,
+            crate::k8s::SA_DIR
+        ));
+        let api = match (
+            std::env::var("KUBERNETES_SERVICE_HOST"),
+            std::env::var("KUBERNETES_SERVICE_PORT"),
+        ) {
+            (Ok(h), p) => format!(
+                "{}{h}:{}/tcp",
+                if refused(ctx, &h) { REFUSED } else { "" },
+                p.unwrap_or_else(|_| "443".into())
+            ),
+            _ => s(
+                "$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT/tcp (unset here: not in a pod)",
+            ),
+        };
+        outbound.push(format!(
+            "{api}: the Kubernetes API, HTTPS (certificate verified against the cluster CA): in {}, GET apps/v1 deployments, daemonsets and statefulsets, and consul.hashicorp.com/v1alpha1 meshes; GET /api/v1/namespaces/kube-system (the report's asset)",
+            namespaces.join(", ")
+        ));
+        privileges.push(s("RBAC (deploy/k8s/pq-doctor-mesh.yaml, a ClusterRole bound per namespace): list deployments, daemonsets, statefulsets and consul.hashicorp.com meshes in the mesh namespaces only. Pod templates are read in memory; only image tags and COMPLIANCE_POLICY reach the report"));
+    } else {
+        runs = vec![s("kubectl config current-context, if kubectl is installed (reads the local kubeconfig, no network): the report's asset; not with --asset or the table")];
+        outbound.push(s("none: judged from the files"));
+    }
+    Plan {
+        command: s("mesh"),
+        reads,
+        runs,
+        local_connections: vec![s("none")],
+        outbound,
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: writes(ctx),
+        privileges,
     }
 }
 
@@ -557,31 +848,35 @@ pub fn etiquette(rate: Option<f64>, parallel: u16) -> String {
     )
 }
 
-/// `docker --no-exec`: the containers' filesystems, streamed from the daemon.
-pub fn docker_no_exec(ctx: &Ctx, containers: &[String]) -> Plan {
+/// `docker --no-exec`: the containers' filesystems, streamed from the engine.
+pub fn docker_no_exec(ctx: &Ctx, engine: crate::docker::Engine, containers: &[String]) -> Plan {
+    let cli = engine.cli();
     let which = if containers.is_empty() {
-        s("every running container (docker ps)")
+        format!("every running container ({cli} ps)")
     } else {
         containers.join(", ")
     };
     Plan {
-        command: s("docker --no-exec"),
+        command: if engine == crate::docker::Engine::Docker {
+            s("docker --no-exec")
+        } else {
+            format!("docker --engine {cli} --no-exec")
+        },
         reads: vec![format!(
-            "for {which}: its filesystem as a tar stream from `docker export`, read in memory (os-release, package databases, TLS libraries, runtimes, Go build info); nothing is written to disk"
+            "for {which}: its filesystem as a tar stream from `{cli} export`, read in memory (os-release, package databases, TLS libraries, runtimes, Go build info); nothing is written to disk"
         )],
         runs: vec![
-            s("docker version, docker ps"),
-            format!("docker export <container> for {which} (nothing runs inside the containers: no docker cp, no docker exec)"),
+            format!("{cli} ps"),
+            format!("{cli} export <container> for {which} (nothing runs inside the containers: no {cli} cp, no {cli} exec)"),
         ],
-        local_connections: vec![s(
-            "the Docker daemon, through the docker CLI (its socket, e.g. /var/run/docker.sock, or DOCKER_HOST)",
-        )],
+        local_connections: vec![engine_socket(engine)],
         outbound: vec![s("none: rows are inferred from versions, no handshakes")],
         inbound: vec![s(NO_INBOUND)],
         network: network(ctx),
         writes: writes(ctx),
-        privileges: vec![s(
-            "access to the Docker daemon (the docker group or root), which is root-equivalent on this host; nothing inside the containers",
+        privileges: vec![format!(
+            "{}; nothing inside the containers",
+            engine_access(engine)
         )],
     }
 }
@@ -1000,6 +1295,55 @@ mod tests {
     }
 
     #[test]
+    fn orchestrator_plans() {
+        let c = ctx(false, &[]);
+        let p = swarm(&c, None, None, Some("mgr.internal"), false);
+        assert!(p.runs[0].contains("docker service inspect"));
+        assert!(p.outbound[0].starts_with("mgr.internal:<published port>/tcp"));
+        let t = vec![crate::target::parse_target("10.0.0.5:8443").unwrap()];
+        let f = Path::new("svc.json");
+        let p = swarm(&c, Some(f), Some(&t), Some("10.0.0.5"), false);
+        assert_eq!(p.runs, vec!["nothing"]);
+        assert!(p.outbound[0].starts_with("10.0.0.5:8443/tcp"));
+
+        let a = crate::nomad::Addr::parse("https://nomad.internal:4646").unwrap();
+        let p = nomad(&c, &[], None, Some(&a), false);
+        assert!(p.outbound[0].starts_with("nomad.internal:4646/tcp: the Nomad API, HTTPS"));
+        assert!(p.reads[0].contains("NOMAD_TOKEN"));
+
+        // ECS without files runs the aws CLI: only with --online.
+        let p = ecs(&c, &[], None, Some("eu-west-1"), &[], false);
+        assert!(p.runs[0].starts_with("REFUSED (needs --online): aws ecs list-clusters"));
+        assert!(p.outbound[0].contains("ecs.eu-west-1.amazonaws.com:443/tcp"));
+        let p = ecs(
+            &ctx(true, &[]),
+            &[],
+            None,
+            Some("eu-west-1"),
+            &["shop".into()],
+            true,
+        );
+        assert!(p.runs[0].starts_with("aws ecs list-services") && p.runs[0].ends_with("for shop"));
+        assert_eq!(p.outbound.len(), 1);
+        let p = ecs(&c, &[f], Some(&[]), None, &[], true);
+        assert!(p.outbound[0].starts_with("none"));
+        let gapped = airgapped(crate::net::DEFAULT_TRACE_URL, &[]);
+        assert!(
+            ecs(&gapped, &[], None, Some("eu-west-1"), &[], false).runs[0]
+                .starts_with("REFUSED (air-gapped)")
+        );
+
+        let ns = vec!["istio-system".to_string()];
+        let p = mesh(&c, &[], &ns);
+        assert!(p.outbound[0].contains("in istio-system"));
+        assert!(p
+            .privileges
+            .iter()
+            .any(|l| l.contains("pq-doctor-mesh.yaml")));
+        assert!(mesh(&c, &[f], &ns).outbound[0].starts_with("none"));
+    }
+
+    #[test]
     fn registries() {
         assert_eq!(registry_of("ghcr.io/fakiolinho/pq-doctor:1"), "ghcr.io");
         assert_eq!(registry_of("localhost:5000/x"), "localhost:5000");
@@ -1009,12 +1353,31 @@ mod tests {
 
     #[test]
     fn docker_offline_never_pulls() {
-        let p = docker(&ctx(false, &[]), &[], "ghcr.io/x/y:1", None);
+        use crate::docker::Engine;
+        let p = docker(&ctx(false, &[]), Engine::Docker, &[], "ghcr.io/x/y:1", None);
         let text = render(&p);
         assert!(text.contains("--pull never"));
         assert!(!text.contains("docker pull"));
         assert!(p.outbound[0].starts_with("none"));
-        let p = docker(&ctx(true, &[]), &[], "ghcr.io/x/y:1", None);
+        let p = docker(&ctx(true, &[]), Engine::Docker, &[], "ghcr.io/x/y:1", None);
         assert!(p.outbound[0].starts_with("ghcr.io:443/tcp"));
+    }
+
+    #[test]
+    fn other_engines_name_their_own_cli() {
+        use crate::docker::Engine;
+        let p = docker(&ctx(false, &[]), Engine::Podman, &[], "ghcr.io/x/y:1", None);
+        let text = render(&p);
+        assert!(text.contains("podman create --pull never") && text.contains("podman exec -u 0"));
+        assert!(p.runs.iter().all(|r| !r.contains("docker ")), "{text}");
+        assert!(p.privileges[0].contains("rootless"));
+        let p = docker(&ctx(true, &[]), Engine::Incus, &[], "ghcr.io/x/y:1", None);
+        let text = render(&p);
+        assert!(text.contains("incus file push") && text.contains("--user 0 --"));
+        assert!(text.contains("Incus needs --binary"));
+        // Incus never pulls an image.
+        assert!(!p.outbound[0].contains("pulls"));
+        let p = docker_no_exec(&ctx(false, &[]), Engine::Nerdctl, &[]);
+        assert!(render(&p).contains("nerdctl export <container>"));
     }
 }

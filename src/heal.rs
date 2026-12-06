@@ -532,6 +532,11 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         });
     }
 
+    // Orchestrator rows keep their remedies next to their checks.
+    if let Some(r) = crate::ecs::remedy(f).or_else(|| crate::mesh::remedy(f)) {
+        return Some(r);
+    }
+
     let check = f.check.as_str();
     let r = match check {
         "schannel" | "rdp" => Remedy {

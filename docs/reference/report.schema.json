@@ -28,17 +28,17 @@
     "generated_at_unix": { "description": "When the report was made, Unix seconds.", "type": "integer", "minimum": 0 },
     "scope": {
       "description": "The command that made the report.",
-      "enum": ["host", "probe", "docker", "image", "k8s", "pcap", "app", "logs", "heal"]
+      "enum": ["host", "probe", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "pcap", "app", "logs", "heal"]
     },
     "asset": {
-      "description": "--asset; else for k8s the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for probe with one target its host:port, for image the reference or the archive's tag or config digest; else the hostname. With --redact, a pseudonym.",
+      "description": "--asset; else for k8s and mesh the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for swarm the cluster ID (or the probed address with --services-json), for nomad NOMAD_REGION or the API address (from files: the one datacenter), for ecs the cluster ARN when there is one, for probe with one target its host:port, for image the reference or the archive's tag or config digest; else the hostname. With --redact, a pseudonym.",
       "type": "string",
       "minLength": 1,
       "maxLength": 256
     },
     "hostname": { "description": "The hostname of the machine pq-doctor ran on.", "type": "string", "minLength": 1 },
     "machine_id": {
-      "description": "HMAC-SHA256 (hex) of the OS machine id, keyed by \"pq-doctor machine-id v1\". It identifies the machine pq-doctor ran on (the scanner), so it is the asset's identity only when scope is host. For probe, k8s, docker, image, pcap, app and logs it says where the report was made, not what it is about: don't use it to merge assets. Absent inside containers, when the OS has none, and with --redact.",
+      "description": "HMAC-SHA256 (hex) of the OS machine id, keyed by \"pq-doctor machine-id v1\". It identifies the machine pq-doctor ran on (the scanner), so it is the asset's identity only when scope is host. For probe, k8s, swarm, nomad, ecs, mesh, docker, image, pcap, app and logs it says where the report was made, not what it is about: don't use it to merge assets. Absent inside containers, when the OS has none, and with --redact.",
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },

@@ -5,6 +5,7 @@ mod app;
 mod cbom;
 mod cert;
 mod docker;
+mod ecs;
 mod export;
 mod heal;
 mod host;
@@ -13,7 +14,9 @@ mod identity;
 mod image;
 mod k8s;
 mod logs;
+mod mesh;
 mod net;
+mod nomad;
 mod outside;
 mod par;
 mod pcap;
@@ -27,6 +30,7 @@ mod report;
 mod services;
 mod shell;
 mod ssh;
+mod swarm;
 mod target;
 mod telephony;
 mod tls;
@@ -469,6 +473,18 @@ impl Cli {
                     | Cmd::K8s {
                         rows, judge, wait, ..
                     }
+                    | Cmd::Swarm {
+                        rows, judge, wait, ..
+                    }
+                    | Cmd::Nomad {
+                        rows, judge, wait, ..
+                    }
+                    | Cmd::Ecs {
+                        rows, judge, wait, ..
+                    }
+                    | Cmd::Mesh {
+                        rows, judge, wait, ..
+                    }
                     | Cmd::Docker {
                         rows, judge, wait, ..
                     }
@@ -632,7 +648,7 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
-    /// Discover Services and Ingresses in a Kubernetes cluster and probe them (run as a pod).
+    /// Discover Services, Ingresses and OpenShift Routes in a Kubernetes cluster and probe them (run as a pod).
     #[command(display_order = 6)]
     K8s {
         /// Only these namespaces (repeatable).
@@ -644,7 +660,7 @@ enum Cmd {
         /// Try TLS on every TCP port, not only ones that look like TLS, SSH or databases.
         #[arg(long)]
         all_ports: bool,
-        /// Don't probe Ingress TLS hosts.
+        /// Don't probe Ingress TLS hosts or OpenShift Route hosts.
         #[arg(long)]
         no_ingresses: bool,
         /// Probes to run at once.
@@ -658,6 +674,9 @@ enum Cmd {
         /// Read Ingresses from `kubectl get ingress -A -o json` output instead of the API.
         #[arg(long)]
         ingresses_json: Option<PathBuf>,
+        /// Read OpenShift Routes from `oc get routes -A -o json` output instead of the API.
+        #[arg(long)]
+        routes_json: Option<PathBuf>,
         #[command(flatten)]
         rows: Rows,
         #[command(flatten)]
@@ -665,11 +684,114 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
-    /// Audit running Docker containers from the host: each one's TLS library, runtimes and services.
+    /// Probe the published ports of Docker Swarm services (the ingress routing mesh) on a node's address.
+    #[command(display_order = 7)]
+    Swarm {
+        /// Services to check (names or IDs). Default: every service.
+        services: Vec<String>,
+        /// Probe published ports on this address (a node, or a load balancer in front of the swarm).
+        /// Default: the remote daemon's host (DOCKER_HOST), else the node's advertised address.
+        #[arg(long, value_name = "ADDR")]
+        swarm_host: Option<String>,
+        /// Try TLS on every published TCP port, not only ones that look like TLS, SSH or databases.
+        #[arg(long)]
+        all_ports: bool,
+        /// Probes to run at once.
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
+        /// Read services from `docker service inspect $(docker service ls -q)` output instead of
+        /// the docker CLI (needs --swarm-host).
+        #[arg(long, requires = "swarm_host", conflicts_with = "services")]
+        services_json: Option<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
+    /// Probe the services in Nomad's service catalog (NOMAD_ADDR, NOMAD_TOKEN, NOMAD_CACERT).
+    #[command(display_order = 8)]
+    Nomad {
+        /// Only this Nomad namespace. Default: NOMAD_NAMESPACE, else every namespace the token can read.
+        #[arg(long, short = 'n', value_name = "NS")]
+        namespace: Option<String>,
+        /// Try TLS on every port, not only ones that look like TLS, SSH or databases.
+        #[arg(long)]
+        all_ports: bool,
+        /// Probes to run at once.
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
+        /// Read registrations from `nomad service info -json <name>` output instead of the API
+        /// (repeatable).
+        #[arg(long, conflicts_with = "namespace")]
+        services_json: Vec<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
+    /// Amazon ECS/Fargate: each load balancer listener's TLS policy (PQ or not), then probe it.
+    #[command(display_order = 9)]
+    Ecs {
+        /// ECS clusters (names or ARNs). Default: every cluster in the region.
+        #[arg(long = "cluster", value_name = "NAME", conflicts_with = "from_json")]
+        clusters: Vec<String>,
+        /// AWS region for the aws CLI. Default: AWS_REGION, AWS_DEFAULT_REGION, else the CLI's profile.
+        #[arg(long, conflicts_with = "from_json")]
+        region: Option<String>,
+        /// Read saved aws CLI JSON instead of running it: `aws ecs describe-services`, `aws elbv2
+        /// describe-target-groups`, `describe-load-balancers`, `describe-listeners` (repeatable).
+        #[arg(long = "from-json", value_name = "FILE")]
+        from_json: Vec<PathBuf>,
+        /// Only judge the listeners' TLS policies; don't connect to the load balancers.
+        #[arg(long)]
+        no_probe: bool,
+        /// Probes to run at once.
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
+    /// Service meshes (Istio, Linkerd, Consul): the mesh's own mTLS between services, from its version and configuration.
+    #[command(display_order = 10)]
+    Mesh {
+        /// Namespaces to look in (repeatable). Default: istio-system, linkerd, consul.
+        #[arg(long = "namespace", short = 'n', value_name = "NS")]
+        namespaces: Vec<String>,
+        /// Read kubectl JSON instead of the API, e.g. `kubectl get deploy,ds,sts -n istio-system -o json`,
+        /// `kubectl get meshes.consul.hashicorp.com -A -o json`, or `consul config read -kind mesh
+        /// -name mesh` output (repeatable).
+        #[arg(long = "from-json", value_name = "FILE", conflicts_with = "namespaces")]
+        from_json: Vec<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
+    /// Audit running containers from the host (Docker, Podman, nerdctl/containerd, Incus): each one's TLS library, runtimes and services.
     #[command(display_order = 4)]
     Docker {
         /// Containers to audit (names or IDs). Default: every running container.
         containers: Vec<String>,
+        /// The container engine's CLI to use. Default: the first of docker, podman, nerdctl on
+        /// PATH. incus: LXC system containers (needs --binary; no --no-exec).
+        #[arg(long, value_enum, value_name = "ENGINE")]
+        engine: Option<docker::Engine>,
         /// Image to take the static Linux pq-doctor from.
         #[arg(long, default_value = concat!("ghcr.io/fakiolinho/pq-doctor:", env!("CARGO_PKG_VERSION")))]
         image: String,
@@ -718,7 +840,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
-    #[command(display_order = 9)]
+    #[command(display_order = 13)]
     Logs {
         /// Access-log files whose lines include the key-exchange group (nginx $ssl_curve)
         #[arg(required = true)]
@@ -729,7 +851,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Read TLS and SSH handshakes from packet captures (tcpdump, Wireshark): a verdict per connection, for any device.
-    #[command(display_order = 7)]
+    #[command(display_order = 11)]
     Pcap {
         /// Capture files: .pcap or .pcapng, e.g. from `tcpdump -w capture.pcap`
         #[arg(required = true)]
@@ -745,7 +867,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Read a mobile app package (.apk, .aab, .ipa or an .app bundle): the TLS stacks it ships and whether they can offer ML-KEM.
-    #[command(display_order = 8)]
+    #[command(display_order = 12)]
     App {
         /// App packages: .apk, .aab, .ipa, or an .app directory (iOS or macOS)
         #[arg(required = true)]
@@ -756,7 +878,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Check a signed evidence pack offline (jackline-control-evidence-pack/1): its signature, its signer and every file in it.
-    #[command(display_order = 10)]
+    #[command(display_order = 14)]
     Verify {
         /// The evidence pack: a .zip with MANIFEST.json and MANIFEST.json.sig
         pack: PathBuf,
@@ -766,7 +888,7 @@ enum Cmd {
         key: Option<String>,
     },
     /// Send this host's scan (or a saved --json report) to a fleet server that accepts pq-doctor JSON. Contacts only that URL (--online adds the scan's outbound checks); the token comes from PQ_DOCTOR_TOKEN.
-    #[command(display_order = 11)]
+    #[command(display_order = 15)]
     Push {
         /// The server's ingest URL, e.g. https://control.example/api/v1/reports. HTTPS only
         /// (http:// is accepted for a server on this machine, for testing).
@@ -787,17 +909,17 @@ enum Cmd {
         wait: Wait,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
-    #[command(display_order = 13)]
+    #[command(display_order = 17)]
     Completions {
         /// The shell to complete for.
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
     /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
-    #[command(display_order = 14)]
+    #[command(display_order = 18)]
     Man,
     /// Serve a self-hosted trace endpoint over HTTPS for the outbound checks on an internal network (--trace-url). The only command that listens.
-    #[command(display_order = 12)]
+    #[command(display_order = 16)]
     TraceServer {
         /// Address and port to listen on. Only there: 127.0.0.1 keeps it on this machine.
         #[arg(long, default_value = "127.0.0.1:8443", value_name = "ADDR:PORT")]
@@ -1093,6 +1215,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             no_ingresses,
             services_json,
             ingresses_json,
+            routes_json,
             parallel,
             pace,
             ..
@@ -1100,6 +1223,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             let files: Vec<&std::path::Path> = services_json
                 .iter()
                 .chain(ingresses_json.iter())
+                .chain(routes_json.iter())
                 .map(PathBuf::as_path)
                 .collect();
             let mut p = if files.is_empty() {
@@ -1122,6 +1246,9 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 if let (Some(p), false) = (ingresses_json, no_ingresses) {
                     k8s::ingresses(&read(p)?, &filter, &mut d);
                 }
+                if let (Some(p), false) = (routes_json, no_ingresses) {
+                    k8s::routes(&read(p)?, &filter, &mut d);
+                }
                 plan::k8s(&ctx, &files, Some(&d.targets), *no_ingresses, *all_ports)
             };
             p.outbound.push(plan::etiquette(pace.rate, *parallel));
@@ -1129,15 +1256,114 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         }
         Some(Cmd::Docker {
             containers,
+            engine,
             no_exec: true,
             ..
-        }) => plan::docker_no_exec(&ctx, containers),
+        }) => plan::docker_no_exec(
+            &ctx,
+            docker::Engine::pick(*engine, &docker::on_path),
+            containers,
+        ),
         Some(Cmd::Docker {
             containers,
+            engine,
             image,
             binary,
             ..
-        }) => plan::docker(&ctx, containers, image, binary.as_deref()),
+        }) => plan::docker(
+            &ctx,
+            docker::Engine::pick(*engine, &docker::on_path),
+            containers,
+            image,
+            binary.as_deref(),
+        ),
+        Some(Cmd::Swarm {
+            swarm_host,
+            all_ports,
+            services_json,
+            parallel,
+            pace,
+            ..
+        }) => {
+            let mut p = match services_json {
+                Some(f) => {
+                    let mut d = swarm::Discovery::default();
+                    let host = swarm_host.as_deref().unwrap_or("");
+                    swarm::services(&read_json(f)?, host, *all_ports, &mut d);
+                    plan::swarm(&ctx, Some(f), Some(&d.targets), Some(host), *all_ports)
+                }
+                None => plan::swarm(&ctx, None, None, swarm_host.as_deref(), *all_ports),
+            };
+            p.outbound.push(plan::etiquette(pace.rate, *parallel));
+            p
+        }
+        Some(Cmd::Nomad {
+            all_ports,
+            services_json,
+            parallel,
+            pace,
+            ..
+        }) => {
+            let mut p = if services_json.is_empty() {
+                plan::nomad(&ctx, &[], None, Some(&nomad::addr_from_env()?), *all_ports)
+            } else {
+                let mut d = nomad::Discovery::default();
+                for f in services_json {
+                    nomad::registrations(&read_json(f)?, *all_ports, &mut d)?;
+                }
+                plan::nomad(
+                    &ctx,
+                    &paths(services_json),
+                    Some(&d.targets),
+                    None,
+                    *all_ports,
+                )
+            };
+            p.outbound.push(plan::etiquette(pace.rate, *parallel));
+            p
+        }
+        Some(Cmd::Ecs {
+            clusters,
+            region,
+            from_json,
+            no_probe,
+            parallel,
+            pace,
+            ..
+        }) => {
+            let targets = if from_json.is_empty() {
+                None
+            } else {
+                let mut data = ecs::Data::default();
+                for f in from_json {
+                    data.ingest(&read_json(f)?)
+                        .with_context(|| format!("{}", f.display()))?;
+                }
+                Some(ecs::analyse(&data).targets)
+            };
+            let region = region.clone().or_else(|| {
+                std::env::var("AWS_REGION")
+                    .or_else(|_| std::env::var("AWS_DEFAULT_REGION"))
+                    .ok()
+            });
+            let mut p = plan::ecs(
+                &ctx,
+                &paths(from_json),
+                targets.as_deref(),
+                region.as_deref(),
+                clusters,
+                *no_probe,
+            );
+            if !no_probe {
+                p.outbound.push(plan::etiquette(pace.rate, *parallel));
+            }
+            p
+        }
+        Some(Cmd::Mesh {
+            namespaces,
+            from_json,
+            ..
+        }) => plan::mesh(&ctx, &paths(from_json), &mesh_namespaces(namespaces)),
         Some(Cmd::Image { source, .. }) => plan::image(&ctx, &image::Source::parse(source)?),
         Some(Cmd::Logs { files, .. }) => plan::files_only(&ctx, "logs", &paths(files)),
         Some(Cmd::Pcap { files, probe, .. }) => {
@@ -1186,6 +1412,61 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         print!("{}", plan::render(&p));
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// A JSON file given on the command line.
+fn read_json(p: &std::path::Path) -> Result<serde_json::Value> {
+    let raw = std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
+    serde_json::from_slice(&raw).with_context(|| format!("{} is not JSON", p.display()))
+}
+
+/// `mesh --namespace`, else the mesh namespaces.
+fn mesh_namespaces(given: &[String]) -> Vec<String> {
+    if given.is_empty() {
+        mesh::NAMESPACES.iter().map(|s| s.to_string()).collect()
+    } else {
+        given.to_vec()
+    }
+}
+
+/// "Skipped N ports that look plaintext or unknown (e.g. ...)".
+fn skipped_note(skipped: &[String], what: &str, hint: &str) -> String {
+    if skipped.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\nSkipped {} {what}{} that look{} plaintext or unknown (e.g. {}){hint}.",
+        skipped.len(),
+        if skipped.len() == 1 { "" } else { "s" },
+        if skipped.len() == 1 { "s" } else { "" },
+        skipped
+            .iter()
+            .take(3)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
+/// Probe discovered targets as named targets of `why`, at `rate`.
+fn probe_discovered(
+    cli: &Cli,
+    targets: &[target::Target],
+    why: &'static str,
+    rate: Option<f64>,
+    parallel: u16,
+    timeout: Duration,
+) -> Result<Vec<Finding>> {
+    let why = net::Why::Target(why);
+    net::refuse_targets(targets.iter().map(|t| (t.host.as_str(), t.port)), why)?;
+    net::set_purpose(why);
+    if let Some(r) = rate {
+        net::set_rate(r);
+    }
+    let spin = progress::start("Probing", spin_color(cli.color));
+    let findings = target::probe_all(targets, timeout, usize::from(parallel));
+    drop(spin);
+    Ok(findings)
 }
 
 fn paths(v: &[PathBuf]) -> Vec<&std::path::Path> {
@@ -1519,8 +1800,11 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             pace,
             services_json,
             ingresses_json,
+            routes_json,
             ..
         }) => {
+            let from_files =
+                services_json.is_some() || ingresses_json.is_some() || routes_json.is_some();
             if let Some(r) = pace.rate {
                 net::set_rate(r);
             }
@@ -1535,7 +1819,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             };
             let mut d = k8s::Discovery::default();
             let mut scoped: Option<Vec<String>> = None;
-            if services_json.is_none() && ingresses_json.is_none() {
+            if !from_files {
                 // The API server, before any token is read or name looked up.
                 if let Ok(host) = std::env::var("KUBERNETES_SERVICE_HOST") {
                     let port = std::env::var("KUBERNETES_SERVICE_PORT")
@@ -1549,13 +1833,18 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 }
                 net::set_purpose(net::Why::Target("Kubernetes API"));
             }
-            if services_json.is_some() || ingresses_json.is_some() {
+            if from_files {
                 if let Some(p) = services_json {
                     k8s::services(&read(p)?, &filter, &mut d);
                 }
                 if let Some(p) = ingresses_json {
                     if !no_ingresses {
                         k8s::ingresses(&read(p)?, &filter, &mut d);
+                    }
+                }
+                if let Some(p) = routes_json {
+                    if !no_ingresses {
+                        k8s::routes(&read(p)?, &filter, &mut d);
                     }
                 }
                 if cli.wants_default_asset() {
@@ -1618,18 +1907,218 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         }
         Some(Cmd::Docker {
             containers,
+            engine,
             no_exec: true,
             ..
         }) => {
+            let engine = docker::Engine::pick(*engine, &docker::on_path);
             let spin = progress::start("Looking for containers", spin_color(cli.color));
-            let findings = docker::audit_no_exec(containers);
+            let findings = docker::audit_no_exec(engine, containers);
             drop(spin);
             let footer = format!(
-                "{FOOTER}\n{}",
-                "--no-exec: each container's filesystem was read from the host (docker export); nothing ran inside it. \
-                 Rows are inferred from library and runtime versions: no handshakes inside, and listening services aren't checked."
+                "{FOOTER}\n--no-exec: each container's filesystem was read from the host ({} export); nothing ran inside it. \
+                 Rows are inferred from library and runtime versions: no handshakes inside, and listening services aren't checked.",
+                engine.cli()
             );
             emit(&cli, "docker", findings?, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Swarm {
+            services,
+            swarm_host,
+            all_ports,
+            parallel,
+            pace,
+            services_json,
+            ..
+        }) => {
+            let (host, node, inspect) = match services_json {
+                Some(f) => {
+                    let host = swarm_host
+                        .clone()
+                        .context("--services-json needs --swarm-host <a node's address>")?;
+                    (host, None, read_json(f)?)
+                }
+                None => {
+                    let (node, v) = swarm::list(services)?;
+                    let remote = docker::remote_daemon_here().map(|(h, _)| h);
+                    let host = swarm::probe_host(swarm_host.as_deref(), remote.as_deref(), &node)?;
+                    (host, Some(node), v)
+                }
+            };
+            if cli.wants_default_asset() {
+                cli.default_asset(Some(swarm::asset(node.as_ref(), &host)));
+            }
+            let mut d = swarm::Discovery::default();
+            swarm::services(&inspect, &host, *all_ports, &mut d);
+            let findings =
+                probe_discovered(&cli, &d.targets, "swarm", pace.rate, *parallel, timeout)?;
+            let mut footer = format!("{FOOTER}\nPublished ports were probed on {host}.");
+            footer.push_str(&skipped_note(
+                &d.skipped,
+                "published port",
+                "; --all-ports tries TLS on them",
+            ));
+            if !d.unpublished.is_empty() {
+                footer.push_str(&format!(
+                    "\nNo published port (overlay networks only, not reachable from here): {}. `pq-doctor docker` on the nodes audits their containers.",
+                    d.unpublished.join(", ")
+                ));
+            }
+            emit(&cli, "swarm", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Nomad {
+            namespace,
+            all_ports,
+            parallel,
+            pace,
+            services_json,
+            ..
+        }) => {
+            let mut d = nomad::Discovery::default();
+            let mut api_addr = None;
+            if services_json.is_empty() {
+                let addr = nomad::addr_from_env()?;
+                let why = net::Why::Target("Nomad API");
+                net::refuse_targets([(addr.host.as_str(), addr.port)], why)?;
+                net::set_purpose(why);
+                let api = nomad::Api::from_env(addr.clone(), timeout)?;
+                let ns = namespace
+                    .clone()
+                    .or_else(|| {
+                        std::env::var("NOMAD_NAMESPACE")
+                            .ok()
+                            .filter(|n| !n.is_empty())
+                    })
+                    .unwrap_or_else(|| "*".into());
+                let spin = progress::start("Listing Nomad services", spin_color(cli.color));
+                let found = nomad::discover(&|p| api.get(p), &ns, *all_ports, &mut d);
+                drop(spin);
+                found?;
+                api_addr = Some(addr);
+            } else {
+                for f in services_json {
+                    nomad::registrations(&read_json(f)?, *all_ports, &mut d)
+                        .with_context(|| format!("{}", f.display()))?;
+                }
+            }
+            if cli.wants_default_asset() {
+                let region = std::env::var("NOMAD_REGION").ok();
+                cli.default_asset(nomad::asset(
+                    region.as_deref().filter(|_| api_addr.is_some()),
+                    api_addr.as_ref(),
+                    &d,
+                ));
+            }
+            let findings =
+                probe_discovered(&cli, &d.targets, "nomad", pace.rate, *parallel, timeout)?;
+            let mut footer = FOOTER.to_string();
+            footer.push_str(&skipped_note(
+                &d.skipped,
+                "registration",
+                "; --all-ports tries TLS on them",
+            ));
+            footer.push_str("\nServices Nomad registers in Consul (provider = \"consul\") are in Consul's catalog, not Nomad's.");
+            emit(&cli, "nomad", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Ecs {
+            clusters,
+            region,
+            from_json,
+            no_probe,
+            parallel,
+            pace,
+            ..
+        }) => {
+            let mut data = ecs::Data::default();
+            if from_json.is_empty() {
+                ecs::preflight(net::gate())?;
+                let region = ecs::region(region.as_deref())?;
+                let spin = progress::start("Listing ECS services", spin_color(cli.color));
+                let fetched = ecs::fetch(&region, clusters);
+                drop(spin);
+                data = fetched?;
+            } else {
+                for f in from_json {
+                    data.ingest(&read_json(f)?)
+                        .with_context(|| format!("{}", f.display()))?;
+                }
+            }
+            let a = ecs::analyse(&data);
+            if cli.wants_default_asset() {
+                cli.default_asset(ecs::asset(&a));
+            }
+            let mut findings = a.rows.clone();
+            if !no_probe {
+                findings.extend(probe_discovered(
+                    &cli, &a.targets, "ecs", pace.rate, *parallel, timeout,
+                )?);
+            }
+            let mut footer = format!(
+                "{FOOTER}\nTLS policy rows are judged from each listener's SSL policy name (AWS's PQ policies have PQ in the name); they need no connection."
+            );
+            footer.push_str(&skipped_note(&a.skipped, "listener", ""));
+            if !a.no_lb.is_empty() {
+                footer.push_str(&format!(
+                    "\nNo load balancer (not reachable from here): {}. `pq-doctor image` reads their task images.",
+                    a.no_lb.join(", ")
+                ));
+            }
+            if !a.classic.is_empty() {
+                footer.push_str(&format!(
+                    "\nBehind a Classic Load Balancer (not covered; probe its DNS name with `pq-doctor probe`): {}.",
+                    a.classic.join(", ")
+                ));
+            }
+            for n in &a.notes {
+                footer.push('\n');
+                footer.push_str(n);
+            }
+            emit(&cli, "ecs", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Mesh {
+            namespaces,
+            from_json,
+            ..
+        }) => {
+            let mut o = mesh::Objects::default();
+            let mut looked = vec![];
+            if from_json.is_empty() {
+                if let Ok(host) = std::env::var("KUBERNETES_SERVICE_HOST") {
+                    let port = std::env::var("KUBERNETES_SERVICE_PORT")
+                        .ok()
+                        .and_then(|p| p.parse().ok())
+                        .unwrap_or(443);
+                    net::refuse_targets(
+                        [(host.as_str(), port)],
+                        net::Why::Target("Kubernetes API"),
+                    )?;
+                }
+                net::set_purpose(net::Why::Target("Kubernetes API"));
+                let api = k8s::InCluster::from_env(timeout)?;
+                looked = mesh_namespaces(namespaces);
+                for n in mesh::discover(&|p| api.get(p), &looked, &mut o)? {
+                    progress::note(&n);
+                }
+                if cli.wants_default_asset() {
+                    let (asset, note) = api.cluster_asset();
+                    if let Some(n) = note {
+                        progress::note(&n);
+                    }
+                    cli.default_asset(Some(asset));
+                }
+            } else {
+                for f in from_json {
+                    o.ingest(&read_json(f)?);
+                }
+                if cli.wants_default_asset() {
+                    cli.default_asset(k8s::context_asset(k8s::current_context().as_deref()));
+                }
+            }
+            let findings = mesh::findings(&o, &looked);
+            let footer = format!(
+                "{FOOTER}\nMesh rows are inferred from the control plane's version and configuration: east-west mTLS between pods isn't probed."
+            );
+            emit(&cli, "mesh", findings, &footer, &heal::Os::Remote)
         }
         Some(Cmd::Image { source, .. }) => {
             let src = image::Source::parse(source)?;
@@ -1646,11 +2135,13 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         }
         Some(Cmd::Docker {
             containers,
+            engine,
             image,
             binary,
             ..
         }) => {
             let opts = docker::Options {
+                engine: docker::Engine::pick(*engine, &docker::on_path),
                 containers: containers.clone(),
                 offline: !cli.online,
                 timeout_secs: cli.timeout.max(1),
@@ -1658,9 +2149,18 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 binary: binary.clone(),
             };
             let spin = progress::start("Looking for containers", spin_color(cli.color));
-            let findings = docker::audit(&opts);
+            let found = docker::audit(&opts);
             drop(spin);
-            emit(&cli, "docker", findings?, FOOTER, &heal::Os::Remote)
+            let (findings, note) = found?;
+            let mut footer = FOOTER.to_string();
+            if opts.engine != docker::Engine::Docker {
+                footer.push_str(&format!("\nEngine: {}.", opts.engine.cli()));
+            }
+            if let Some(n) = note {
+                footer.push('\n');
+                footer.push_str(&n);
+            }
+            emit(&cli, "docker", findings, &footer, &heal::Os::Remote)
         }
         Some(Cmd::Heal { from, .. }) => {
             let (mut findings, os) = match from {
