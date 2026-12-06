@@ -3,7 +3,10 @@ hide:
   - navigation
 ---
 
-# pq-doctor
+# pq-doctor { .visually-hidden }
+
+![pq-doctor: post-quantum readiness, layer by layer](assets/logo-light.svg#only-light){ width="520" }
+![pq-doctor: post-quantum readiness, layer by layer](assets/logo-dark.svg#only-dark){ width="520" }
 
 **Is your stack post-quantum? Every layer, measured, in one table, with a fix plan for every red row.**
 
