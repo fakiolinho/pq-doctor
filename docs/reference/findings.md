@@ -128,7 +128,7 @@ Windows' own TLS, used by IIS, RDP, .NET, PowerShell and `curl.exe`. pq-doctor r
 
 ### Outbound requests {#outbound}
 
-Rows like `curl outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound` and `Ruby outbound`. Each one makes a single real HTTPS request to `https://pq.cloudflareresearch.com/cdn-cgi/trace` with that runtime's own TLS stack, and reads back the group that was used (`kex=`). Use `--offline` to skip these rows.
+Rows like `curl outbound`, `HTTPie outbound`, `PHP outbound`, `Node.js outbound`, `Python outbound` and `Ruby outbound`. Each one makes a single real HTTPS request to `https://pq.cloudflareresearch.com/cdn-cgi/trace` with that runtime's own TLS stack, and reads back the group that was used (`kex=`). Use `--offline` to skip these rows.
 
 - **not PQ**: the runtime's TLS library has no ML-KEM. Node.js bundles its own OpenSSL (22.20+ and 24.x have 3.5). Python and Ruby use the OpenSSL they were built against. macOS's own curl, Python and Ruby use LibreSSL.
 - **Fix**: upgrade the runtime, or rebuild it against OpenSSL 3.5+. Watch for code that pins curves (`CURLOPT_SSL_EC_CURVES`, `ecdhCurve`, `set_ecdh_curve`).
@@ -144,6 +144,9 @@ Inferred from `java -version`. JDK 27 turns on `X25519MLKEM768` by default (JEP 
 ### Go programs {#go-cli}
 
 pq-doctor reads the Go version embedded in the binaries it finds (`kubectl`, `gh`, `terraform`, `docker` and others). Go 1.24+ offers `X25519MLKEM768` by default. **Fix**: update the tool. Each one comes with its own Go.
+
+- **`gh`** gets a real test: a connection is only PQ if the server accepts it too, so pq-doctor probes the hosts gh is logged in to (`~/.config/gh/hosts.yml`; `api.github.com` for github.com, the instance itself for GitHub Enterprise Server). `-v` lists each host. Today `api.github.com` refuses PQ groups, so gh's HTTPS calls are classical even though gh offers ML-KEM; git over SSH to github.com is already PQ. There's nothing to change on your machine.
+- **`GODEBUG=tlsmlkem=0`** in the environment turns ML-KEM off in every Go program, so pq-doctor marks every Go CLI row not PQ when it's set. **Fix**: remove it from your shell profile.
 
 ### cloudflared {#cloudflared}
 

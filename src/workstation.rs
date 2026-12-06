@@ -485,7 +485,127 @@ fn which(name: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-fn go_clis() -> Vec<Finding> {
+/// `GODEBUG=tlsmlkem=0` turns ML-KEM off in every Go program started with it.
+pub fn godebug_disables_mlkem(godebug: &str) -> bool {
+    godebug
+        .split(',')
+        .any(|kv| kv.trim().eq_ignore_ascii_case("tlsmlkem=0"))
+}
+
+/// The hosts gh is logged in to, from its hosts.yml (top-level keys).
+pub fn gh_hosts(hosts_yml: &str) -> Vec<String> {
+    hosts_yml
+        .lines()
+        .filter(|l| !l.starts_with([' ', '\t', '#', '-']) && l.trim_end().ends_with(':'))
+        .map(|l| {
+            l.trim_end()
+                .trim_end_matches(':')
+                .trim_matches(['"', '\''])
+                .to_string()
+        })
+        .filter(|h| !h.is_empty())
+        .collect()
+}
+
+/// The host gh's API calls go to: github.com's API lives on api.github.com;
+/// GitHub Enterprise Server serves it from the instance's own name.
+pub fn gh_api_host(host: &str) -> String {
+    if host.eq_ignore_ascii_case("github.com") {
+        "api.github.com".into()
+    } else {
+        host.to_string()
+    }
+}
+
+/// gh offers ML-KEM when built with Go 1.24+, but a connection is only PQ if
+/// the server accepts it too: test the hosts gh actually talks to.
+fn gh_finding(
+    client_pq: bool,
+    go: (u32, u32),
+    offline: bool,
+    timeout: std::time::Duration,
+) -> Option<Finding> {
+    if !client_pq || offline {
+        return None;
+    }
+    let config = homes()
+        .into_iter()
+        .map(|h| h.join(".config/gh/hosts.yml"))
+        .find_map(|p| std::fs::read_to_string(p).ok());
+    let mut hosts = config.as_deref().map(gh_hosts).unwrap_or_default();
+    if hosts.is_empty() {
+        hosts.push("github.com".into());
+    }
+    let items: Vec<Item> = hosts
+        .iter()
+        .map(|h| {
+            let api = gh_api_host(h);
+            let r = crate::tls::probe(&api, 443, Some(&api), crate::tls::StartTls::None, timeout);
+            match r {
+                Ok(p) if p.pq_only.is_ok() => Item {
+                    name: api.clone(),
+                    status: Some(Status::Pq),
+                    detail: format!("accepts {}", p.pq_only.as_deref().unwrap_or("ML-KEM")),
+                },
+                Ok(p) => Item {
+                    name: api.clone(),
+                    status: Some(Status::NotPq),
+                    detail: format!(
+                        "refuses PQ groups; negotiates {}",
+                        p.default_group.as_deref().unwrap_or("a classical group")
+                    ),
+                },
+                Err(e) => Item {
+                    name: api.clone(),
+                    status: Some(Status::Unknown),
+                    detail: format!("{e:#}"),
+                },
+            }
+        })
+        .collect();
+    let refusing: Vec<&Item> = items
+        .iter()
+        .filter(|i| i.status == Some(Status::NotPq))
+        .collect();
+    let accepting = items
+        .iter()
+        .filter(|i| i.status == Some(Status::Pq))
+        .count();
+    let (maj, min) = go;
+    let (status, detail) = if !refusing.is_empty() && accepting == 0 {
+        (
+            Status::NotPq,
+            format!(
+                "built with go{maj}.{min}, so gh offers X25519MLKEM768, but {} refuses PQ groups: gh's HTTPS calls are classical (tested)",
+                refusing.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(", ")
+            ),
+        )
+    } else if !refusing.is_empty() {
+        (
+            Status::Partial,
+            format!(
+                "built with go{maj}.{min}; {accepting} of {} gh hosts accept PQ (tested)",
+                items.len()
+            ),
+        )
+    } else if accepting > 0 {
+        (
+            Status::Pq,
+            format!("built with go{maj}.{min}, and every gh host accepts X25519MLKEM768 (tested)"),
+        )
+    } else {
+        return None;
+    };
+    Some(
+        Finding::new("gh (Go CLI)", status, detail)
+            .with_check("go-cli")
+            .with_items(items),
+    )
+}
+
+fn go_clis(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
+    let godebug = std::env::var("GODEBUG").unwrap_or_default();
+    let mlkem_off = godebug_disables_mlkem(&godebug);
     GO_CLIS
         .iter()
         .filter_map(|name| {
@@ -493,6 +613,21 @@ fn go_clis() -> Vec<Finding> {
             let bytes = std::fs::read(&p).ok()?;
             let (maj, min) = go_version(&bytes)?;
             let layer = format!("{name} (Go CLI)");
+            if mlkem_off && (maj, min) >= (1, 24) {
+                return Some(
+                    Finding::new(
+                        layer,
+                        Status::NotPq,
+                        format!("built with go{maj}.{min}, but GODEBUG=tlsmlkem=0 in this environment turns ML-KEM off"),
+                    )
+                    .with_check("go-cli"),
+                );
+            }
+            if *name == "gh" {
+                if let Some(row) = gh_finding((maj, min) >= (1, 24), (maj, min), offline, timeout) {
+                    return Some(row);
+                }
+            }
             Some(
                 if (maj, min) >= (1, 24) {
                     Finding::new(
@@ -927,10 +1062,10 @@ pub fn container_items(out: &str) -> Vec<Item> {
 }
 
 /// Every workstation check.
-pub fn audit() -> Vec<Finding> {
+pub fn audit(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
     let mut f = runtimes();
     crate::progress::step("Reading Go CLIs");
-    f.extend(go_clis());
+    f.extend(go_clis(offline, timeout));
     crate::progress::step("Checking browsers and system TLS");
     f.extend(macos_tls());
     f.extend(browsers());
@@ -1039,6 +1174,18 @@ mod tests {
         assert_eq!(c.len(), 2);
         assert_eq!(c[1].name, "db");
         assert!(c[1].detail.contains("postgres:16") && c[1].status.is_none());
+    }
+
+    #[test]
+    fn gh_hosts_and_godebug() {
+        let yml = "github.com:\n    users:\n        me:\n    git_protocol: ssh\n    user: me\nghe.corp.example:\n    user: me\n";
+        assert_eq!(gh_hosts(yml), ["github.com", "ghe.corp.example"]);
+        assert_eq!(gh_api_host("github.com"), "api.github.com");
+        assert_eq!(gh_api_host("ghe.corp.example"), "ghe.corp.example");
+        assert!(gh_hosts("").is_empty());
+        assert!(godebug_disables_mlkem("http2debug=1,tlsmlkem=0"));
+        assert!(!godebug_disables_mlkem("tlsmlkem=1"));
+        assert!(!godebug_disables_mlkem(""));
     }
 
     #[test]

@@ -210,6 +210,7 @@ pub fn check_for_layer(layer: &str) -> &'static str {
         ("Node.js outbound", "outbound-node"),
         ("Python outbound", "outbound-python"),
         ("Ruby outbound", "outbound-ruby"),
+        ("HTTPie outbound", "outbound-httpie"),
         ("Java", "java"),
         ("cloudflared", "cloudflared"),
         ("Tailscale", "tailscale"),

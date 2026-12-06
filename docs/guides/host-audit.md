@@ -18,7 +18,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **Apache config** | Apache is installed (`apachectl`, `apache2` or `httpd`) or its config exists | The OpenSSL mod_ssl links, and any `SSLOpenSSLConfCmd Curves`/`Groups` that pins classical groups or `SSLProtocol` that leaves out TLS 1.3 |
 | **SSH server (:22)** | Something listens on 22 | The key exchanges the server offers (from its KEXINIT) |
 | **SSH client (outbound)** | `ssh` is installed | `ssh -V`: 9.0+ offers sntrup761, 9.9+ offers ML-KEM |
-| **curl / PHP / Ruby / Node.js / Python outbound** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
+| **curl / HTTPie / PHP / Ruby / Node.js / Python outbound** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
 | **Java (JSSE)** | `java` is installed | Version: JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
 | **Tailscale** | `tailscale` is installed | Always partial: the WireGuard data plane isn't PQ yet |
@@ -46,7 +46,7 @@ These rows appear when the software is there, on macOS and Linux alike:
 | Row | What it checks |
 |---|---|
 | **Node.js / Python / Ruby / PHP / Java versions installed** | *Every* installed version, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs. Shows how many are PQ and lists the classical ones. Add `-v` for one line per version. |
-| **`<tool>` (Go CLI)** | `gh`, `kubectl`, `docker`, `helm`, `terraform`, `hugo`, `minikube` and ~30 more. Reads the Go version embedded in the binary: Go 1.24+ means PQ by default. |
+| **`<tool>` (Go CLI)** | `gh`, `kubectl`, `docker`, `helm`, `terraform`, `hugo`, `minikube` and ~30 more. Reads the Go version embedded in the binary: Go 1.24+ means PQ by default. `gh` is also tested against the hosts it's logged in to, since the server has to accept PQ too. `GODEBUG=tlsmlkem=0` turns them all red. |
 | **Browsers** | Chrome, Safari, Firefox, Brave, Edge, ...: their version against the first release with PQ by default |
 | **macOS system TLS** | macOS 26+: URLSession and Network.framework offer X25519MLKEM768 |
 | **VPN apps** | WARP, WireGuard, OpenVPN Connect, AnyConnect, FortiClient, Nord, Proton, Mullvad |
@@ -90,7 +90,7 @@ Two rows need it: **nginx config** reads the full configuration with `nginx -T`,
 
 ## Outbound requests
 
-The outbound rows are the strongest evidence pq-doctor has: they show what your app's runtime *actually* negotiates, including any crypto policy and the exact library it loads. Each runtime makes one HTTPS GET to `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which echoes `kex=<group>`. Nothing else is sent. If your servers mustn't contact third parties, use `--offline`.
+The outbound rows are the strongest evidence pq-doctor has: they show what your app's runtime *actually* negotiates, including any crypto policy and the exact library it loads. Each runtime makes one HTTPS GET to `https://pq.cloudflareresearch.com/cdn-cgi/trace`, which echoes `kex=<group>`. If `gh` is installed, pq-doctor also does a TLS handshake (no HTTP request, no credentials) with the hosts gh is logged in to. Nothing else is sent. If your servers mustn't contact third parties, use `--offline`.
 
 ## Inside and outside
 

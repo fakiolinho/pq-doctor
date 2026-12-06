@@ -329,6 +329,23 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             }
         }
 
+        "go-cli" if f.detail.contains("GODEBUG=tlsmlkem=0") => Remedy {
+            summary: "GODEBUG=tlsmlkem=0 turns off ML-KEM in every Go program started from this environment.".into(),
+            steps: vec![
+                code("Find where it's set and remove `tlsmlkem=0`:", "echo \"$GODEBUG\"\ngrep -rn tlsmlkem ~/.zshrc ~/.bashrc ~/.profile /etc/environment 2>/dev/null"),
+            ],
+            verify: Some("pq-doctor   # the Go CLI rows".into()),
+        },
+
+        "go-cli" if f.detail.contains("refuses PQ groups") => Remedy {
+            summary: "gh offers ML-KEM, but the server it talks to doesn't accept it yet, so there's nothing to change on this machine.".into(),
+            steps: vec![
+                step("github.com's HTTPS (api.github.com) doesn't negotiate PQ groups yet; GitHub has to enable it. Git over SSH to github.com is already post-quantum (mlkem768x25519-sha256), so prefer SSH remotes for git traffic."),
+                step("For GitHub Enterprise Server, the instance's TLS decides: ask its administrators to upgrade, or check it with `pq-doctor probe <your-ghes-host>`."),
+            ],
+            verify: Some("pq-doctor probe api.github.com".into()),
+        },
+
         "go-cli" => {
             let tool = f.layer.split_whitespace().next().unwrap_or("the tool");
             Remedy {
@@ -736,6 +753,7 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             "node" => "Node.js: `ecdhCurve` in `tls`/`https` options, or `--tls-cipher-list`-style flags in NODE_OPTIONS.",
             "python" => "Python: `SSLContext.set_ecdh_curve()` or a custom `ssl` context in requests/httpx/urllib3.",
             "ruby" => "Ruby: `OpenSSL::SSL::SSLContext#ecdh_curves=` in your HTTP client setup.",
+            "httpie" => "HTTPie: a `--ssl` or custom adapter setting in ~/.config/httpie/config.json, or an `SSLContext` in a plugin.",
             _ => "curl: `--curves` in scripts or ~/.curlrc.",
         };
         return Remedy {
@@ -781,6 +799,14 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             step("Rebuild Ruby (rbenv/ruby-build/asdf) after upgrading OpenSSL, then reinstall gems with native extensions (`bundle pristine`). Puma, Net::HTTP, Faraday and ActionMailer all inherit Ruby's OpenSSL."),
             code("Check which library Ruby uses:", "ruby -ropenssl -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'"),
         ],
+        "httpie" => vec![
+            step("HTTPie runs on its own Python, and that Python's `ssl` module decides the groups. Reinstall HTTPie on a Python built against OpenSSL 3.5+:"),
+            code(
+                "Homebrew, pipx or uv (whichever you used):",
+                "brew upgrade httpie        # Homebrew's Python uses its own OpenSSL\npipx reinstall httpie --python python3.14\nuv tool install --force --python 3.14 httpie",
+            ),
+            code("Check which library HTTPie's Python uses:", "head -1 \"$(command -v http)\"   # the Python it runs on\n<that python> -c 'import ssl; print(ssl.OPENSSL_VERSION)'"),
+        ],
         _ => vec![
             match os {
                 Os::Mac => code("macOS's curl uses LibreSSL. Use Homebrew's curl:", "brew install curl   # then put $(brew --prefix curl)/bin first in PATH"),
@@ -805,6 +831,7 @@ fn runtime_name(r: &str) -> &str {
         "python" => "Python",
         "ruby" => "Ruby",
         "curl" => "curl",
+        "httpie" => "HTTPie",
         other => other,
     }
 }
