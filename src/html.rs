@@ -995,7 +995,7 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
     let total: usize = c.iter().sum();
     // The brand gradient, whatever the verdict: the status colours live in the tiles below.
     let mut out = format!(
-        "<section class=\"{CARD} overflow-hidden\" aria-labelledby=\"verdict\"><div class=\"bg-linear-to-br from-brand-purple/25 via-brand-teal/10 to-transparent to-70% px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1></div><div class=\"px-5 pb-6 sm:px-8\">",
+        "<section class=\"{CARD} relative isolate overflow-hidden\" aria-labelledby=\"verdict\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-linear-to-br from-brand-purple/20 via-brand-teal/8 to-transparent mask-b-from-20% mask-b-to-100% print:hidden\"></div><div class=\"px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1></div><div class=\"px-5 pb-6 sm:px-8\">",
         plural(total, "row", "rows"),
         escape(&line)
     );
