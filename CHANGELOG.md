@@ -4,6 +4,24 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **`pq-doctor merge`: one fleet view from many reports** (part of [#57](https://github.com/fakiolinho/pq-doctor/issues/57)).
+    - **Input.** Saved `--json` reports from any command: files, directories (every `*.json` and `*.ndjson`, recursively) or stdin. A file can hold one report or several (NDJSON, `kubectl logs` output). Documents that aren't pq-doctor 1.x reports are skipped with a warning naming the file and the reason.
+    - **Merging.** The newest report per asset and scope is kept (`--all` keeps every one). Assets are grouped by `--group-by asset|os|scope|label:<key>`.
+    - **Table.** A line per asset (coverage, not PQ ready / partly ready / unknown, worst), then the checks that are not PQ ready on the most assets ("fix first across the fleet"), then the totals.
+    - **JSON.** `--json` prints a fleet report: `scope` `fleet`, an `assets` list, and every row tagged with its `asset`, its id prefixed `<asset>/`. The JSON Schema has the new fields.
+    - **Other formats.** HTML (a searchable assets table and the rows by group), Markdown, SARIF (each result under its own asset) and `--cbom` (every report's components).
+    - **Exit status and redaction.** `--strict` and `--min-coverage` judge the fleet totals. `--redact` pseudonymises every asset.
+    - **Network.** `merge` reads only local files and contacts nothing; `--plan` lists them.
+- **Scan a fleet** (part of [#57](https://github.com/fakiolinho/pq-doctor/issues/57)). A new guide and example files to run `scan --json` on every machine and collect the reports in a bucket, each install of a pinned release checked against `SHA256SUMS`, with minimal IAM:
+    - **AWS:** a Systems Manager Run Command document, uploading to S3 (`deploy/aws/`).
+    - **GCP:** a VM Manager OS policy assignment, uploading to Cloud Storage (`deploy/gcp/`).
+    - **Azure:** a Run Command script, uploading to Blob Storage with the VM's managed identity (`deploy/azure/`).
+    - **Kubernetes:** a least-privilege node DaemonSet (`deploy/k8s/pq-doctor-daemonset.yaml`), with what it can and can't see from a pod.
+
+    The recipes are checked against the vendors' documentation but not yet tested end to end.
+
 ## 0.15.0 - 2026-12-06
 
 **More runtimes and orchestrators** ([#56](https://github.com/fakiolinho/pq-doctor/issues/56)): Podman, containerd and Incus in `docker`; new `swarm`, `nomad`, `ecs` and `mesh` commands; OpenShift Routes in `k8s`. See [Other runtimes and orchestrators](https://fakiolinho.github.io/pq-doctor/guides/orchestrators/).

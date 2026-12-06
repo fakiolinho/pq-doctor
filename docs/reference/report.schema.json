@@ -27,11 +27,11 @@
     "version": { "description": "pq-doctor's version.", "type": "string" },
     "generated_at_unix": { "description": "When the report was made, Unix seconds.", "type": "integer", "minimum": 0 },
     "scope": {
-      "description": "The command that made the report.",
-      "enum": ["host", "probe", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "pcap", "app", "logs", "heal"]
+      "description": "The command that made the report; fleet for pq-doctor merge.",
+      "enum": ["host", "probe", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "pcap", "app", "logs", "heal", "fleet"]
     },
     "asset": {
-      "description": "--asset; else for k8s and mesh the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for swarm the cluster ID (or the probed address with --services-json), for nomad NOMAD_REGION or the API address (from files: the one datacenter), for ecs the cluster ARN when there is one, for probe with one target its host:port, for image the reference or the archive's tag or config digest; else the hostname. With --redact, a pseudonym.",
+      "description": "--asset; else for k8s and mesh the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for swarm the cluster ID (or the probed address with --services-json), for nomad NOMAD_REGION or the API address (from files: the one datacenter), for ecs the cluster ARN when there is one, for probe with one target its host:port, for image the reference or the archive's tag or config digest; for fleet (merge) \"fleet\"; else the hostname. With --redact, a pseudonym.",
       "type": "string",
       "minLength": 1,
       "maxLength": 256
@@ -76,7 +76,7 @@
       }
     },
     "summary": {
-      "description": "A command's own summary: pcap's connection totals, logs' line and group counts."
+      "description": "A command's own summary: pcap's connection totals, logs' line and group counts; for fleet, how the reports were merged (group_by, reports_read, reports_skipped, duplicates_dropped) and fix_first."
     },
     "findings": {
       "type": "array",
@@ -95,6 +95,11 @@
           "why": { "type": "string", "minLength": 1 }
         }
       }
+    },
+    "assets": {
+      "description": "fleet only: one entry per merged report (the newest per asset and scope, unless merge --all).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/asset" }
     },
     "actions": {
       "description": "heal only: the fix plan, ranked and grouped.",
@@ -118,9 +123,14 @@
       "required": ["id", "layer", "status", "detail", "check"],
       "properties": {
         "id": {
-          "description": "Stable id, unique within the report: <check>:<slug>.",
+          "description": "Stable id, unique within the report: <check>:<slug>; in a fleet report <asset>/<check>:<slug>.",
           "type": "string",
-          "pattern": "^[a-z0-9.:-]+:[a-z0-9.-]+$"
+          "pattern": "^(.+/)?[a-z0-9.:-]+:[a-z0-9.-]+$"
+        },
+        "asset": {
+          "description": "fleet only: the asset the row is about (its report's asset).",
+          "type": "string",
+          "minLength": 1
         },
         "layer": { "type": "string" },
         "status": { "$ref": "#/$defs/status" },
@@ -185,6 +195,23 @@
           "type": "array",
           "items": { "type": "object" }
         }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "required": ["asset", "scope", "hostname", "os", "generated_at_unix", "version", "counts", "coverage", "worst", "group"],
+      "properties": {
+        "asset": { "type": "string", "minLength": 1 },
+        "scope": { "type": "string" },
+        "hostname": { "type": "string" },
+        "os": { "type": "string" },
+        "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+        "generated_at_unix": { "type": "integer", "minimum": 0 },
+        "version": { "description": "The pq-doctor that made the report.", "type": "string" },
+        "counts": { "type": "object" },
+        "coverage": { "type": "object" },
+        "worst": { "description": "The asset's worst row; info when nothing was judged.", "$ref": "#/$defs/status" },
+        "group": { "description": "Its --group-by group: the asset, the OS, the scope, or KEY=VALUE (KEY not set).", "type": "string" }
       }
     },
     "action": {

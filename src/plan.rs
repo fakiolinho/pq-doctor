@@ -950,6 +950,29 @@ pub fn files_only(ctx: &Ctx, command: &str, files: &[&Path]) -> Plan {
     }
 }
 
+/// `merge`: the reports it is given, nothing else. Directories are walked
+/// here only to say so; their files are not opened.
+pub fn merge(ctx: &Ctx, sources: &[std::path::PathBuf]) -> Plan {
+    let mut p = files_only(ctx, "merge", &[]);
+    let max = crate::fleet::MAX_FILE >> 20;
+    p.reads = sources
+        .iter()
+        .map(|f| {
+            if f.as_os_str() == "-" {
+                format!("stdin: one report, or NDJSON (one report per line), at most {max} MiB")
+            } else if f.is_dir() {
+                format!(
+                    "{}: every *.json and *.ndjson file under it, recursively (links to directories not followed), at most {max} MiB each",
+                    f.display()
+                )
+            } else {
+                format!("{} (at most {max} MiB)", f.display())
+            }
+        })
+        .collect();
+    p
+}
+
 /// `verify`: the zip, read in memory. No network, nothing extracted.
 pub fn verify(ctx: &Ctx, pack: &Path) -> Plan {
     let l = crate::verify::LIMITS;

@@ -68,6 +68,10 @@ pub struct Finding {
     /// Only in `--json`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub connections: Vec<serde_json::Value>,
+    /// `merge` only: the asset the row is about, in a fleet report. Empty
+    /// (and left out of JSON) elsewhere.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub asset: String,
 }
 
 /// One part of a summary row (an installed version, a container).
@@ -126,6 +130,7 @@ impl Finding {
             items: Vec::new(),
             section: String::new(),
             connections: Vec::new(),
+            asset: String::new(),
         }
     }
 

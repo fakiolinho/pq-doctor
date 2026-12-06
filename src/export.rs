@@ -90,7 +90,8 @@ fn level(s: Status) -> Option<&'static str> {
 /// There are no source files, so each result's location is the asset and
 /// the layer: a logical location, plus a placeholder artifact URI
 /// (`pq-doctor/<scope>/<asset>`) because GitHub code scanning only shows
-/// results that have a physical location.
+/// results that have a physical location. In a fleet report (`merge`)
+/// each row's own asset is used.
 pub fn sarif(r: &Report) -> Value {
     let mut checks: Vec<&str> = Vec::new();
     for f in &r.findings {
@@ -138,6 +139,16 @@ pub fn sarif(r: &Report) -> Value {
             if !f.section.is_empty() {
                 props["section"] = json!(f.section);
             }
+            // A fleet report's rows each name their own asset.
+            let (asset, uri) = if f.asset.is_empty() {
+                (asset.as_str(), uri.clone())
+            } else {
+                props["asset"] = json!(f.asset);
+                (
+                    f.asset.as_str(),
+                    format!("pq-doctor/{}/{}", r.scope, uri_part(&f.asset)),
+                )
+            };
             Some(json!({
                 "ruleId": f.check,
                 "ruleIndex": index,

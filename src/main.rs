@@ -7,6 +7,7 @@ mod cert;
 mod docker;
 mod ecs;
 mod export;
+mod fleet;
 mod heal;
 mod host;
 mod html;
@@ -347,6 +348,7 @@ impl Cli {
                 None => footer.to_string(),
             },
             heal,
+            fleet: None,
         };
         Ok(html::render(&serde_json::to_value(report)?, &meta))
     }
@@ -527,6 +529,10 @@ impl Cli {
             ) => {
                 self.brief = *brief;
                 (None, Some(judge), Some(wait), Some(local))
+            }
+            (Some(Cmd::Merge { judge, cbom, .. }), _) => {
+                self.cbom = *cbom;
+                (None, Some(judge), None, None)
             }
             _ => (None, None, None, None),
         };
@@ -909,18 +915,36 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
+    /// Merge saved --json reports (files, directories of *.json, or - for stdin, one report or NDJSON) into one fleet view: each asset's coverage, what to fix first across the fleet, every row. Reads only local files.
+    #[command(display_order = 16)]
+    Merge {
+        /// Reports: files, directories (every *.json and *.ndjson under them) or - for stdin
+        #[arg(required = true, value_name = "REPORTS|DIR|-")]
+        sources: Vec<PathBuf>,
+        /// Keep every report. Default: only the newest (by generated_at_unix) per asset and scope.
+        #[arg(long)]
+        all: bool,
+        /// Group the table, HTML and Markdown by asset, os, scope or label:<KEY> (an --asset-label key).
+        #[arg(long, value_name = "BY", default_value = "asset", value_parser = fleet::parse_group_by)]
+        group_by: fleet::GroupBy,
+        /// Print a CycloneDX 1.6 CBOM of every report's components instead of a table.
+        #[arg(long)]
+        cbom: bool,
+        #[command(flatten)]
+        judge: Judge,
+    },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
-    #[command(display_order = 17)]
+    #[command(display_order = 18)]
     Completions {
         /// The shell to complete for.
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
     /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
-    #[command(display_order = 18)]
+    #[command(display_order = 19)]
     Man,
     /// Serve a self-hosted trace endpoint over HTTPS for the outbound checks on an internal network (--trace-url). The only command that listens.
-    #[command(display_order = 16)]
+    #[command(display_order = 17)]
     TraceServer {
         /// Address and port to listen on. Only there: 127.0.0.1 keeps it on this machine.
         #[arg(long, default_value = "127.0.0.1:8443", value_name = "ADDR:PORT")]
@@ -1385,6 +1409,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             ca.as_deref(),
             std::env::var_os(push::TOKEN_ENV).is_some_and(|t| !t.is_empty()),
         ),
+        Some(Cmd::Merge { sources, .. }) => plan::merge(&ctx, sources),
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
         Some(Cmd::TraceServer {
@@ -1623,6 +1648,95 @@ fn scan_host(cli: &Cli, timeout: Duration) -> Result<(Vec<Finding>, String)> {
     Ok((findings, footer))
 }
 
+/// `merge`: read the reports, build the fleet, print it. Reads only the
+/// files it is given.
+fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Result<ExitCode> {
+    let loaded = fleet::load(sources)?;
+    let r = redact::active();
+    for w in &loaded.skipped {
+        let w = match r {
+            Some(r) => r.text(w),
+            None => w.clone(),
+        };
+        eprintln!("pq-doctor: skipped {w}");
+    }
+    if loaded.reports.is_empty() {
+        anyhow::bail!(
+            "no pq-doctor reports to merge ({} skipped); save them with `pq-doctor <command> --json`",
+            loaded.skipped.len()
+        );
+    }
+    let skipped = loaded.skipped.len();
+    let f = fleet::build(loaded.reports, all, by, r);
+    let coverage = Coverage::of(&f.findings);
+    let code = exit_for(cli, &f.findings, &coverage);
+    let out = if cli.cbom {
+        format!("{}\n", serde_json::to_string_pretty(&f.cbom(now() as i64))?)
+    } else {
+        match cli.format() {
+            Format::Table => {
+                let mut st = ui::Style::detect(cli.color(), cli.style);
+                st.verbose = cli.verbose;
+                fleet::table(&f, by, skipped, &st)
+            }
+            Format::Markdown => fleet::markdown(&f, by),
+            fmt => {
+                if cli.wants_default_asset() {
+                    cli.default_asset(Some("fleet".into()));
+                }
+                let ids: Vec<String> = f.findings.iter().map(|x| x.id.clone()).collect();
+                let mut report = cli.report(
+                    "fleet",
+                    f.findings.clone(),
+                    coverage,
+                    Some(f.summary(by, skipped)),
+                );
+                // Report::new numbers rows per report; a fleet keeps `<asset>/<id>`.
+                for (x, id) in report.findings.iter_mut().zip(ids) {
+                    x.id = id;
+                }
+                #[derive(serde::Serialize)]
+                struct FleetReport<'a> {
+                    #[serde(flatten)]
+                    report: &'a Report,
+                    assets: &'a [fleet::Asset],
+                }
+                let doc = FleetReport {
+                    report: &report,
+                    assets: &f.assets,
+                };
+                match fmt {
+                    Format::Sarif => format!(
+                        "{}\n",
+                        serde_json::to_string_pretty(&export::sarif(&report))?
+                    ),
+                    Format::Html => {
+                        let meta = html::Meta {
+                            command: match r {
+                                Some(_) => {
+                                    "pq-doctor … --redact (command line withheld)".to_string()
+                                }
+                                None => html::command_line(),
+                            },
+                            host: None,
+                            footer: "Each asset's rows are as its own report found them; pq-doctor merge contacted nothing.".into(),
+                            heal: false,
+                            fleet: Some(html::FleetMeta {
+                                group_by: by.name(),
+                                groups: f.groups.clone(),
+                            }),
+                        };
+                        html::render(&serde_json::to_value(&doc)?, &meta)
+                    }
+                    _ => format!("{}\n", serde_json::to_string_pretty(&doc)?),
+                }
+            }
+        }
+    };
+    cli.deliver(&out)?;
+    Ok(code)
+}
+
 /// Run the command, after the network policy is in place.
 fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
     match &cli.command {
@@ -1681,6 +1795,12 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             cli.deliver(&out)?;
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
         }
+        Some(Cmd::Merge {
+            sources,
+            all,
+            group_by,
+            ..
+        }) => merge(&cli, sources, *all, group_by),
         None | Some(Cmd::Scan(_)) => {
             let (findings, footer) = scan_host(&cli, timeout)?;
             emit(&cli, "host", findings, &footer, &heal::Os::detect())

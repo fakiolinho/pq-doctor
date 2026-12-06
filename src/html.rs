@@ -37,6 +37,10 @@ if(count)count.textContent=(on.size||q)?n+' of '+total+' rows':total+(total===1?
 if(empty)empty.hidden=n>0}
 d.querySelectorAll('[data-chip]').forEach(function(c){c.addEventListener('click',function(){var s=c.dataset.chip;if(on.has(s))on.delete(s);else on.add(s);c.setAttribute('aria-pressed',on.has(s)?'true':'false');apply()})});
 if(input)input.addEventListener('input',function(){q=input.value.trim().toLowerCase();apply()});
+var aon=new Set(),aqv='',arows=d.querySelectorAll('[data-asset]'),aq=d.getElementById('aq'),ae=d.getElementById('aempty');
+function aapply(){var n=0;arows.forEach(function(r){var ok=(!aon.size||aon.has(r.dataset.worst))&&(!aqv||r.dataset.asset.indexOf(aqv)>=0);r.hidden=!ok;if(ok)n++});if(ae)ae.hidden=n>0}
+d.querySelectorAll('[data-achip]').forEach(function(c){c.addEventListener('click',function(){var s=c.dataset.achip;if(aon.has(s))aon.delete(s);else aon.add(s);c.setAttribute('aria-pressed',aon.has(s)?'true':'false');aapply()})});
+if(aq)aq.addEventListener('input',function(){aqv=aq.value.trim().toLowerCase();aapply()});
 var ex=d.getElementById('expand');
 if(ex)ex.addEventListener('click',function(){var o=ex.getAttribute('aria-pressed')!=='true';d.querySelectorAll('[data-row] details').forEach(function(x){x.open=o});ex.setAttribute('aria-pressed',o?'true':'false');ex.textContent=o?'Collapse all':'Expand all'});
 d.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var c=b.parentNode.querySelector('code');if(!c)return;var txt=c.textContent;
@@ -69,6 +73,16 @@ pub struct Meta {
     pub footer: String,
     /// `heal`: put the fix plan first.
     pub heal: bool,
+    /// `merge`: the fleet's grouping.
+    pub fleet: Option<FleetMeta>,
+}
+
+/// How a fleet report (`merge`) is grouped.
+pub struct FleetMeta {
+    /// `--group-by` as given: `asset`, `os`, `scope`, `label:<key>`.
+    pub group_by: String,
+    /// The group of each finding, in the report's order.
+    pub groups: Vec<String>,
 }
 
 /// HTML-escape text for element content and double- or single-quoted
@@ -207,6 +221,11 @@ fn str_at<'a>(v: &'a Value, k: &str) -> &'a str {
 struct Row<'a> {
     v: &'a Value,
     layer: &'a str,
+    /// What the row is called on the page: the layer, or in a fleet report
+    /// not grouped by asset, "asset · layer".
+    title: String,
+    /// The asset a fleet report's row is about.
+    asset: &'a str,
     status: Status,
     detail: &'a str,
     check: &'a str,
@@ -231,6 +250,8 @@ impl<'a> Row<'a> {
         Row {
             v,
             layer: str_at(v, "layer"),
+            title: str_at(v, "layer").to_string(),
+            asset: str_at(v, "asset"),
             status: v
                 .get("status")
                 .and_then(parse_status)
@@ -330,6 +351,7 @@ fn scope_title(scope: &str) -> &str {
         "app" => "Mobile app",
         "heal" => "Fix plan",
         "logs" => "Access logs",
+        "fleet" => "Fleet",
         other => other,
     }
 }
@@ -661,7 +683,8 @@ fn value_html(v: &Value, depth: usize) -> String {
 /// Lowercased text the search box matches against.
 fn search_text(r: &Row) -> String {
     let mut s = format!(
-        "{} {} {} {} {}",
+        "{} {} {} {} {} {}",
+        r.asset,
         r.layer,
         r.detail,
         r.check,
@@ -722,7 +745,7 @@ fn row_html(r: &Row, scope: &str) -> String {
         "<div data-row=\"finding\" data-status=\"{}\" data-search=\"{}\" class=\"border-t border-zinc-200/80 first:border-t-0 dark:border-white/[0.07]\"><details class=\"group\"><summary class=\"grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-3 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-500 md:grid-cols-[auto_minmax(0,15rem)_11.5rem_minmax(0,1fr)] md:gap-x-4 dark:hover:bg-white/[0.03]\">{CHEVRON}<div class=\"min-w-0 font-medium break-words text-zinc-900 dark:text-zinc-100\">{}{more}</div><div class=\"col-start-2 md:col-start-auto\"><span class=\"inline-flex items-center gap-1.5\">{}{inferred}</span></div><p class=\"col-start-2 min-w-0 text-sm leading-relaxed break-words text-zinc-600 md:col-start-auto dark:text-zinc-400\">{}</p></summary>",
         key(r.status),
         search_text(r),
-        escape(r.layer),
+        escape(&r.title),
         badge(r.status),
         escape(r.detail)
     );
@@ -869,6 +892,14 @@ pub fn render(report: &Value, meta: &Meta) -> String {
         .and_then(Value::as_array)
         .unwrap_or(&empty);
     let mut rows: Vec<Row> = findings.iter().map(Row::new).collect();
+    if let Some(fm) = &meta.fleet {
+        for (r, g) in rows.iter_mut().zip(&fm.groups) {
+            r.section = g.clone();
+            if fm.group_by != "asset" && !r.asset.is_empty() {
+                r.title = format!("{} · {}", r.asset, r.layer);
+            }
+        }
+    }
     let mut n = 0;
     for r in &mut rows {
         if r.fix.is_some() {
@@ -914,6 +945,9 @@ pub fn render(report: &Value, meta: &Meta) -> String {
         report.get("labels"),
     ));
     out.push_str(&summary_card(report, scope, &rows, &c));
+    if let Some(fm) = &meta.fleet {
+        out.push_str(&assets_table(report, fm));
+    }
 
     let plan = fix_plan(&rows, meta.heal);
     if meta.heal {
@@ -1033,9 +1067,22 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
         })
         .unwrap_or_default();
     // The brand gradient, whatever the verdict: the status colours live in the tiles below.
+    let fleet_assets = report
+        .get("assets")
+        .and_then(Value::as_array)
+        .filter(|_| scope == "fleet")
+        .map(Vec::len);
+    let eyebrow = match fleet_assets {
+        Some(n) => format!(
+            "{} · {}",
+            plural(n, "asset", "assets"),
+            plural(total, "row", "rows")
+        ),
+        None => plural(total, "row", "rows"),
+    };
     let mut out = format!(
         "<section class=\"{CARD} relative isolate overflow-hidden\" aria-labelledby=\"verdict\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-linear-to-br from-brand-purple/20 via-brand-teal/8 to-transparent mask-b-from-20% mask-b-to-100% print:hidden\"></div><div class=\"px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1>{cov}</div><div class=\"px-5 pb-6 sm:px-8\">",
-        plural(total, "row", "rows"),
+        eyebrow,
         escape(&line)
     );
     if rows.is_empty() {
@@ -1093,6 +1140,10 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
                 .filter(|r| r.fix.is_some() && r.status == Status::Partial),
         );
         let fixable = rows.iter().filter(|r| r.fix.is_some()).count();
+        if fleet_assets.is_some() {
+            out.push_str(&fleet_fix_first(report));
+            first.clear();
+        }
         if !first.is_empty() {
             let _ = write!(
                 out,
@@ -1105,7 +1156,7 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
                 let _ = write!(
                     out,
                     "<li><a class=\"flex items-start gap-3 px-4 py-2.5 hover:bg-zinc-50 dark:hover:bg-white/[0.03]\" href=\"#fix-{n}\"><span class=\"mt-0.5 w-6 shrink-0 font-mono text-xs font-semibold text-zinc-400 tabular-nums\">{n}.</span><span class=\"min-w-0 flex-1\"><span class=\"flex flex-wrap items-center gap-x-2 gap-y-1\"><span class=\"font-medium text-zinc-900 dark:text-zinc-100\">{}</span>{}</span><span class=\"mt-0.5 line-clamp-1 text-sm text-zinc-500 dark:text-zinc-400\">{}</span></span></a></li>",
-                    escape(r.layer),
+                    escape(&r.title),
                     badge(r.status),
                     escape(why)
                 );
@@ -1123,7 +1174,10 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
     }
     // A summary object other commands add (pcap's connection totals, heal's
     // grouped actions): shown as-is, escaped.
-    if let Some(s) = report.get("summary").filter(|s| !s.is_null()) {
+    if let Some(s) = report
+        .get("summary")
+        .filter(|s| !s.is_null() && fleet_assets.is_none())
+    {
         let heading = match scope {
             "pcap" => "Capture summary",
             "logs" => "Log summary",
@@ -1137,6 +1191,174 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
         );
     }
     out.push_str("</div></section>\n");
+    out
+}
+
+/// A fleet's "fix first": the checks not PQ ready on the most assets.
+fn fleet_fix_first(report: &Value) -> String {
+    let Some(list) = report
+        .get("summary")
+        .and_then(|s| s.get("fix_first"))
+        .and_then(Value::as_array)
+        .filter(|l| !l.is_empty())
+    else {
+        return String::new();
+    };
+    let mut out = String::from("<div class=\"mt-6\"><h2 class=\"text-sm font-semibold text-zinc-900 dark:text-zinc-100\">Fix first across the fleet</h2><ol class=\"mt-2 divide-y divide-zinc-200/80 overflow-hidden rounded-xl ring-1 ring-zinc-200/80 dark:divide-white/[0.07] dark:ring-white/10\">");
+    for (i, x) in list.iter().enumerate() {
+        let check = str_at(x, "check");
+        let assets = x.get("assets").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let n = x.get("rows").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let _ = write!(
+            out,
+            "<li class=\"flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5\"><span class=\"w-6 shrink-0 font-mono text-xs font-semibold text-zinc-400 tabular-nums\">{}.</span><code class=\"font-mono text-[13px] font-medium text-zinc-900 dark:text-zinc-100\">{}</code>{}<span class=\"text-sm text-zinc-500 dark:text-zinc-400\">on {} ({})</span><span class=\"ml-auto text-xs\">{}</span></li>",
+            i + 1,
+            escape(check),
+            badge(Status::NotPq),
+            plural(assets, "asset", "assets"),
+            plural(n, "row", "rows"),
+            glossary_a(check)
+        );
+    }
+    out.push_str("</ol></div>");
+    out
+}
+
+/// A fleet's assets: one row each, with a search box and filters by
+/// worst status.
+fn assets_table(report: &Value, fm: &FleetMeta) -> String {
+    let empty = Vec::new();
+    let assets = report
+        .get("assets")
+        .and_then(Value::as_array)
+        .unwrap_or(&empty);
+    if assets.is_empty() {
+        return String::new();
+    }
+    let grouped = fm.group_by != "asset";
+    let worst_of = |a: &Value| {
+        a.get("worst")
+            .and_then(parse_status)
+            .unwrap_or(Status::Info)
+    };
+    let mut chips = String::new();
+    for s in STATUSES {
+        let n = assets.iter().filter(|a| worst_of(a) == s).count();
+        if n == 0 {
+            continue;
+        }
+        let _ = write!(
+            chips,
+            "<button type=\"button\" data-achip=\"{}\" aria-pressed=\"false\" class=\"inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-medium text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50 aria-pressed:bg-violet-50 aria-pressed:ring-violet-400 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-white/10 dark:hover:bg-zinc-800 dark:aria-pressed:bg-violet-500/20\"><span class=\"size-2 rounded-full {}\" aria-hidden=\"true\"></span>{}<span class=\"text-zinc-400 tabular-nums dark:text-zinc-500\">{n}</span></button>",
+            key(s),
+            bg_class(s),
+            s.word()
+        );
+    }
+    let th =
+        "px-4 py-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400";
+    let mut out = format!(
+        "<section class=\"{CARD} mt-8 overflow-hidden\" aria-labelledby=\"assets-h\"><div class=\"flex flex-col gap-3 border-b border-zinc-200/80 px-5 py-4 lg:flex-row lg:items-center lg:justify-between dark:border-white/[0.07]\"><h2 id=\"assets-h\" class=\"text-lg font-semibold tracking-tight\">Assets<span class=\"ml-2 text-sm font-normal text-zinc-400 tabular-nums dark:text-zinc-500\">{}</span></h2><div data-js hidden class=\"flex flex-col gap-3 lg:flex-row lg:items-center\"><div class=\"flex flex-wrap items-center gap-2\" role=\"group\" aria-label=\"Filter assets by worst status\">{chips}</div><label class=\"relative block lg:w-64\"><span class=\"sr-only\">Search assets</span><input id=\"aq\" type=\"search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Search assets, OS, labels…\" class=\"w-full rounded-lg bg-white px-3 py-2 text-sm text-zinc-900 ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:ring-2 focus:ring-violet-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10\"></label></div></div><div class=\"overflow-x-auto\"><table class=\"w-full text-left text-sm\"><thead class=\"bg-zinc-50/80 dark:bg-white/[0.02]\"><tr>",
+        assets.len()
+    );
+    if grouped {
+        let _ = write!(out, "<th class=\"{th}\">Group</th>");
+    }
+    for h in [
+        "Asset",
+        "Scope",
+        "OS",
+        "Coverage",
+        "Not PQ",
+        "Partly",
+        "Unknown",
+        "Worst",
+        "Generated",
+    ] {
+        let _ = write!(out, "<th class=\"{th}\">{h}</th>");
+    }
+    out.push_str(
+        "</tr></thead><tbody class=\"divide-y divide-zinc-200 dark:divide-white/[0.07]\">",
+    );
+    let td = "px-4 py-2 align-top";
+    for a in assets {
+        let worst = worst_of(a);
+        let labels: Vec<String> = a
+            .get("labels")
+            .and_then(Value::as_object)
+            .map(|m| {
+                m.iter()
+                    .map(|(k, v)| format!("{k}={}", v.as_str().unwrap_or_default()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let search = format!(
+            "{} {} {} {} {} {}",
+            str_at(a, "asset"),
+            str_at(a, "scope"),
+            str_at(a, "os"),
+            str_at(a, "hostname"),
+            str_at(a, "group"),
+            labels.join(" ")
+        )
+        .to_lowercase();
+        let cov = a.get("coverage").cloned().unwrap_or(Value::Null);
+        let pct = cov
+            .get("percent")
+            .and_then(Value::as_u64)
+            .map(|p| format!("{p}%"))
+            .unwrap_or_else(|| "–".into());
+        let num = |k: &str| {
+            a.get("counts")
+                .and_then(|c| c.get(k))
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+        };
+        let _ = write!(
+            out,
+            "<tr data-asset=\"{}\" data-worst=\"{}\">",
+            escape(&search),
+            key(worst)
+        );
+        if grouped {
+            let _ = write!(
+                out,
+                "<td class=\"{td} text-zinc-600 dark:text-zinc-400\">{}</td>",
+                escape(str_at(a, "group"))
+            );
+        }
+        let chips: String = labels
+            .iter()
+            .map(|l| {
+                format!(
+                    "<span class=\"inline-flex rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-white/10\">{}</span>",
+                    escape(l)
+                )
+            })
+            .collect();
+        let (when, iso) = utc(a
+            .get("generated_at_unix")
+            .and_then(Value::as_u64)
+            .unwrap_or(0));
+        let _ = write!(
+            out,
+            "<td class=\"{td}\"><div class=\"font-medium break-all text-zinc-900 dark:text-zinc-100\">{}</div><div class=\"mt-1 flex flex-wrap gap-1\">{chips}</div></td><td class=\"{td} font-mono text-[13px]\">{}</td><td class=\"{td} text-zinc-600 dark:text-zinc-400\">{}</td><td class=\"{td} tabular-nums\">{pct}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} whitespace-nowrap\">{}</td><td class=\"{td} whitespace-nowrap text-zinc-500 dark:text-zinc-400\"><time data-local datetime=\"{iso}\">{when}</time></td></tr>",
+            escape(str_at(a, "asset")),
+            escape(str_at(a, "scope")),
+            // A report's `os` is the machine that made it: the asset's own
+            // only for a host audit.
+            escape(if str_at(a, "scope") == "host" {
+                str_at(a, "os")
+            } else {
+                "–"
+            }),
+            num("not_pq"),
+            num("partial"),
+            num("unknown"),
+            badge(worst)
+        );
+    }
+    out.push_str("</tbody></table></div><p id=\"aempty\" hidden class=\"px-6 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400\">No assets match the filter.</p></section>\n");
     out
 }
 
@@ -1277,7 +1499,7 @@ fn fix_plan(rows: &[Row], heal: bool) -> String {
             "<li id=\"fix-{n}\" data-row=\"fix\" data-status=\"{}\" data-search=\"{}\" class=\"{CARD} p-5 sm:p-6\"><div class=\"flex items-start gap-3\"><label class=\"mt-0.5 flex shrink-0 items-center\" title=\"Mark as done (not saved)\"><input type=\"checkbox\" class=\"peer size-4 cursor-pointer rounded accent-violet-600\"><span class=\"sr-only\">Done</span></label><div class=\"min-w-0 flex-1\"><div class=\"flex flex-wrap items-center gap-x-3 gap-y-1\"><span class=\"font-mono text-sm font-semibold text-zinc-400 tabular-nums\">{n}.</span><h3 class=\"font-semibold text-zinc-900 dark:text-zinc-100\">{}</h3>{}</div><p class=\"mt-2 text-sm text-zinc-600 dark:text-zinc-400\"><span class=\"font-medium text-zinc-500 dark:text-zinc-500\">Found </span>{}</p><div class=\"mt-3 text-sm\">{}</div><div class=\"mt-4 text-xs\">{}</div></div></div></li>",
             key(r.status),
             search_text(r),
-            escape(r.layer),
+            escape(&r.title),
             badge(r.status),
             escape(r.detail),
             fix_html(f, Some(n), Some(&mut seen)),
@@ -1292,7 +1514,9 @@ fn fix_plan(rows: &[Row], heal: bool) -> String {
 /// captures, where the handshakes were only read).
 fn contacted(rows: &[Row], scope: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    if scope == "pcap" {
+    // A capture's handshakes were only read; a fleet's endpoints were
+    // contacted by the machines that made its reports, not by merge.
+    if scope == "pcap" || scope == "fleet" {
         return out;
     }
     for r in rows {
@@ -1347,6 +1571,7 @@ mod tests {
             host: Some("box".into()),
             footer: "Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.".into(),
             heal: false,
+            fleet: None,
         }
     }
 
@@ -1454,6 +1679,7 @@ mod tests {
             host: Some(evil.into()),
             footer: evil.into(),
             heal: false,
+            fleet: None,
         };
         let html = render(&v, &m);
         // The only <script> is ours, in the head.
@@ -1675,6 +1901,7 @@ mod tests {
             host: Some("web-1".into()),
             footer: String::new(),
             heal: false,
+            fleet: None,
         };
         let html = render(&v, &m);
         assert!(html.contains(">Labels</dt>"));
@@ -1684,5 +1911,44 @@ mod tests {
         // No labels, no Labels field.
         let plain = render(&serde_json::json!({"scope": "host", "findings": []}), &m);
         assert!(!plain.contains(">Labels</dt>"));
+    }
+
+    #[test]
+    fn fleet_page_has_assets_groups_and_escapes_names() {
+        let evil = "<img src=x onerror=alert(1)>";
+        let v = serde_json::json!({
+            "scope": "fleet", "version": "9.9.9", "generated_at_unix": 1,
+            "coverage": {"pq": 1, "partial": 0, "not_pq": 1, "unknown": 0, "total": 2, "percent": 50},
+            "summary": {"group_by": "label:env", "fix_first": [{"check": "nginx", "assets": 1, "rows": 1}]},
+            "findings": [
+                {"id": "a/nginx:x", "asset": evil, "layer": "nginx config", "status": "not_pq", "detail": "", "check": "nginx"},
+                {"id": "b/tls:y", "asset": "b", "layer": "tls y:443", "status": "pq", "detail": "", "check": "tls"}
+            ],
+            "assets": [
+                {"asset": evil, "scope": "host", "os": "Linux", "group": "env=prod", "labels": {"env": "prod"}, "worst": "not_pq",
+                 "counts": {"not_pq": 1}, "coverage": {"percent": 0}, "generated_at_unix": 1},
+                {"asset": "b", "scope": "probe", "os": "", "group": "env not set", "worst": "pq", "counts": {}, "coverage": {"percent": 100}, "generated_at_unix": 1}
+            ]
+        });
+        let m = Meta {
+            command: "pq-doctor merge r/".into(),
+            host: None,
+            footer: String::new(),
+            heal: false,
+            fleet: Some(FleetMeta {
+                group_by: "label:env".into(),
+                groups: vec!["env=prod".into(), "env not set".into()],
+            }),
+        };
+        let html = render(&v, &m);
+        assert!(!html.contains(evil), "unescaped asset name");
+        assert!(html.contains("Fix first across the fleet"));
+        assert!(html.contains("id=\"aq\""));
+        assert_eq!(html.matches("data-asset=").count(), 2);
+        assert!(html.contains("2 assets · 2 rows"));
+        // Rows are under their group, named with their asset.
+        assert!(html.contains(">env=prod<span"));
+        assert!(html.contains("&lt;img src=x onerror=alert(1)&gt; · nginx config"));
+        assert_eq!(html.matches("<script>").count(), 1);
     }
 }

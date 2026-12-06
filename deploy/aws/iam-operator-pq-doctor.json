@@ -1,0 +1,53 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RunTheDocument",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ssm:REGION:ACCOUNT:document/pq-doctor-scan"
+    },
+    {
+      "Sid": "OnTaggedInstancesOnly",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT:instance/*",
+      "Condition": {
+        "StringLike": {
+          "ssm:resourceTag/pq-doctor": [
+            "scan"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "FollowTheCommand",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:ListCommands",
+        "ssm:ListCommandInvocations",
+        "ssm:GetCommandInvocation"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadTheReports",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::BUCKET/pq-doctor/*"
+    },
+    {
+      "Sid": "ListTheReports",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::BUCKET",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "pq-doctor/*"
+          ]
+        }
+      }
+    }
+  ]
+}
