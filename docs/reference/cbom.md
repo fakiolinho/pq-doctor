@@ -30,6 +30,8 @@ Every document is validated against the official CycloneDX 1.6 schema in CI. It 
 | One per certificate | `certificate` | Subject, issuer, validity, `signatureAlgorithmRef`, `subjectPublicKeyRef` |
 | One per certificate key | `related-crypto-material` | `public-key`, its algorithm and size |
 
+`cloud aws|gcp|azure --cbom` adds the account's managed certificates (ACM, Certificate Manager and Compute SSL certificates, Key Vault) as `certificate` components, from what the cloud lists: subject (the domain), validity, the key's algorithm and size when the cloud says, and `properties` `pq-doctor:provider`, `pq-doctor:resource` (the ARN, resource name or URL), `pq-doctor:san` per alternative name, `pq-doctor:in-use` (ACM) and `pq-doctor:sha256` (when the public PEM was listed). They have no protocol component: nothing was negotiated. Metadata only; no private key or secret is ever read ([Cloud accounts](../guides/cloud.md)).
+
 `dependencies` link each protocol to its algorithms and certificate, and each certificate to its key and signature algorithm.
 
 ### Queries auditors ask

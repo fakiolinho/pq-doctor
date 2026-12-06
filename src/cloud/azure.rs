@@ -1,0 +1,823 @@
+//! `pq-doctor cloud azure`: Application Gateway, Front Door (Standard and
+//! Premium) and App Service, and Key Vault certificates for the CBOM.
+//!
+//! Verdicts, from Microsoft's own documentation (no connection):
+//! - Front Door: a TLS key exchange policy per domain. `Standard` (the
+//!   default, and always on default `*.azurefd.net` domains) offers
+//!   SecP256r1MLKEM768 and X25519MLKEM768; `Enhanced` SecP256r1MLKEM768;
+//!   `Custom` the groups chosen (`serverTlsGroups`).
+//!   https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy
+//! - App Service (and Functions on App Service): X25519MLKEM768 on TLS 1.3
+//!   at the front end in public Azure, platform-managed, no setting. Not
+//!   Functions on Container Apps; App Service Environments aren't named.
+//!   https://learn.microsoft.com/en-us/azure/app-service/overview-tls
+//! - Application Gateway: Microsoft documents no post-quantum key exchange
+//!   for its TLS policies, and hybrid ML-KEM needs TLS 1.3, which only v2
+//!   SKUs with the 2022 or CustomV2 policies offer. TLS 1.2 at most: not PQ;
+//!   TLS 1.3: unknown.
+//!   https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-ssl-policy-overview
+
+use std::collections::BTreeMap;
+
+use anyhow::Result;
+use serde_json::Value;
+
+use super::{last, parse_time, s, Analysis, CloudCert};
+use crate::heal::{Remedy, Step};
+use crate::report::{Finding, Status};
+use crate::target::{Kind, Target};
+use crate::tls::StartTls;
+
+/// The az CLI's JSON (`-o json`), gathered from files or calls.
+#[derive(Debug, Default)]
+pub struct Data {
+    /// `az network application-gateway list`.
+    pub app_gateways: Vec<Value>,
+    /// `az afd profile list`.
+    pub afd_profiles: Vec<Value>,
+    /// `az afd custom-domain list`.
+    pub afd_domains: Vec<Value>,
+    /// `az afd endpoint list`.
+    pub afd_endpoints: Vec<Value>,
+    /// `az webapp list` (and `az functionapp list`).
+    pub sites: Vec<Value>,
+    /// `az keyvault certificate show` (or `list`), by certificate URL
+    /// without its version.
+    pub kv_certs: BTreeMap<String, Value>,
+    /// `az account show` → `id`, or the resource ids' subscription.
+    pub subscription: Option<String>,
+    /// `az account show` → `environmentName` (`AzureCloud` is public Azure).
+    pub environment: Option<String>,
+    /// Calls that failed.
+    pub notes: Vec<String>,
+}
+
+/// A property, at the top level (az flattens most) or under `properties`.
+fn prop<'a>(v: &'a Value, key: &str) -> &'a Value {
+    match v.get(key) {
+        Some(x) if !x.is_null() => x,
+        _ => v
+            .get("properties")
+            .and_then(|p| p.get(key))
+            .unwrap_or(&Value::Null),
+    }
+}
+
+fn ps<'a>(v: &'a Value, key: &str) -> &'a str {
+    prop(v, key).as_str().unwrap_or("")
+}
+
+/// The `segment` part of an Azure resource id (`resourceGroups`, `profiles`).
+fn id_part<'a>(id: &'a str, segment: &str) -> Option<&'a str> {
+    let mut it = id.split('/');
+    while let Some(p) = it.next() {
+        if p.eq_ignore_ascii_case(segment) {
+            return it.next().filter(|x| !x.is_empty());
+        }
+    }
+    None
+}
+
+/// A Key Vault certificate's URL without its version.
+fn kv_key(id: &str) -> Option<String> {
+    let (base, rest) = id.split_once("/certificates/")?;
+    let name = rest.split('/').next()?;
+    Some(format!("{base}/certificates/{name}"))
+}
+
+impl Data {
+    /// Add one output: a list of resources (by `type`), Key Vault
+    /// certificates, or `az account show`.
+    pub fn ingest(&mut self, v: &Value) -> Result<()> {
+        if v.is_object() {
+            if v.get("tenantId").is_some() && v.get("type").is_none() && v.get("id").is_some() {
+                self.subscription = Some(s(v, "id").to_string());
+                self.environment = v
+                    .get("environmentName")
+                    .and_then(Value::as_str)
+                    .map(String::from);
+                return Ok(());
+            }
+            return self.item(v);
+        }
+        let Some(items) = v.as_array() else {
+            anyhow::bail!("not az CLI JSON pq-doctor reads");
+        };
+        for it in items {
+            self.item(it)?;
+        }
+        Ok(())
+    }
+
+    fn item(&mut self, it: &Value) -> Result<()> {
+        let id = s(it, "id");
+        if let Some(k) = kv_key(id).filter(|_| id.contains(".vault")) {
+            // `show` has the key's details; `list` doesn't: keep the richer one.
+            let richer = it.get("policy").is_some() || !self.kv_certs.contains_key(&k);
+            if richer {
+                self.kv_certs.insert(k, it.clone());
+            }
+            return Ok(());
+        }
+        let ty = s(it, "type").to_ascii_lowercase();
+        let into = match ty.as_str() {
+            "microsoft.network/applicationgateways" => &mut self.app_gateways,
+            "microsoft.cdn/profiles" => &mut self.afd_profiles,
+            "microsoft.cdn/profiles/customdomains" => &mut self.afd_domains,
+            "microsoft.cdn/profiles/afdendpoints" => &mut self.afd_endpoints,
+            "microsoft.web/sites" => &mut self.sites,
+            // Vaults (`az keyvault list`) and other resources: nothing to judge.
+            t if t.starts_with("microsoft.") => return Ok(()),
+            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az keyvault certificate show` or `az account show` output"),
+        };
+        into.push(it.clone());
+        if self.subscription.is_none() {
+            self.subscription = id_part(id, "subscriptions").map(String::from);
+        }
+        Ok(())
+    }
+}
+
+/// Is an Application Gateway TLS policy able to offer TLS 1.3? With its
+/// description. `None` policy: the gateway's default.
+fn appgw_policy(policy: &Value, default: &str) -> (String, bool) {
+    let ty = s(policy, "policyType");
+    let name = s(policy, "policyName");
+    match (ty, name) {
+        ("CustomV2", _) => (
+            format!(
+                "CustomV2 (minimum {})",
+                match s(policy, "minProtocolVersion") {
+                    "" => "TLSv1_2",
+                    m => m,
+                }
+            ),
+            true,
+        ),
+        ("Custom", _) => ("Custom (v1 custom policies stop at TLS 1.2)".into(), false),
+        (_, "") => {
+            let d = if default.is_empty() {
+                "AppGwSslPolicy20150501"
+            } else {
+                default
+            };
+            (
+                format!("default {d}"),
+                d.starts_with("AppGwSslPolicy20220101"),
+            )
+        }
+        (_, n) => (n.to_string(), n.starts_with("AppGwSslPolicy20220101")),
+    }
+}
+
+const AFD_STANDARD: &str = "SecP256r1MLKEM768 and X25519MLKEM768";
+
+/// Judge everything; list the Key Vault certificates.
+pub fn analyse(d: &Data, now: i64) -> Analysis {
+    let mut a = Analysis::default();
+    a.notes.extend(d.notes.iter().cloned());
+
+    for gw in &d.app_gateways {
+        let name = s(gw, "name");
+        let rg = id_part(s(gw, "id"), "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        a.names.insert(rg.to_string());
+        let https = prop(gw, "httpListeners").as_array().is_some_and(|l| {
+            l.iter()
+                .any(|x| ps(x, "protocol").eq_ignore_ascii_case("https"))
+        });
+        if !https {
+            a.notes.push(format!(
+                "Application Gateway {name} has no HTTPS listener (not judged)."
+            ));
+            continue;
+        }
+        let sku = prop(gw, "sku");
+        let tier = s(sku, "tier");
+        let v2 = tier.ends_with("_v2");
+        let default = ps(gw, "defaultPredefinedSslPolicy");
+        let mut policies = vec![(String::new(), prop(gw, "sslPolicy").clone())];
+        if let Some(profiles) = prop(gw, "sslProfiles").as_array() {
+            for p in profiles {
+                policies.push((s(p, "name").to_string(), prop(p, "sslPolicy").clone()));
+            }
+        }
+        for (profile, pol) in policies {
+            let (desc, tls13) = appgw_policy(&pol, default);
+            let at = format!("{tier}, resource group {rg}");
+            let (status, detail) = if !v2 {
+                (Status::NotPq, format!("TLS policy {desc} ({at}): v1 SKUs stop at TLS 1.2, and hybrid ML-KEM needs TLS 1.3 (inferred)"))
+            } else if !tls13 {
+                (Status::NotPq, format!("TLS policy {desc} ({at}): TLS 1.2 at most, and hybrid ML-KEM needs TLS 1.3 (inferred)"))
+            } else {
+                (Status::Unknown, format!("TLS policy {desc} ({at}): offers TLS 1.3, but Microsoft documents no post-quantum key exchange for Application Gateway; `pq-doctor probe` a listener to see what it negotiates"))
+            };
+            let layer = if profile.is_empty() {
+                format!("Application Gateway {name} TLS policy")
+            } else {
+                a.names.insert(profile.clone());
+                format!("Application Gateway {name} SSL profile {profile}")
+            };
+            a.rows
+                .push(Finding::new(layer, status, detail).with_check("azure-appgw-policy"));
+        }
+    }
+
+    for p in &d.afd_profiles {
+        a.names.insert(s(p, "name").to_string());
+        let sku = s(prop(p, "sku"), "name");
+        if !sku.ends_with("_AzureFrontDoor") && !sku.is_empty() {
+            // Classic CDN profiles (Standard_Microsoft, ...): not Front Door.
+            a.notes.push(format!(
+                "CDN profile {} ({sku}) is not Front Door Standard/Premium: not judged.",
+                s(p, "name")
+            ));
+        }
+    }
+    let mut eps: Vec<&Value> = d.afd_endpoints.iter().collect();
+    eps.sort_by_key(|e| ps(e, "hostName").to_string());
+    for e in eps {
+        let host = ps(e, "hostName");
+        let profile = id_part(s(e, "id"), "profiles").unwrap_or("");
+        a.rows.push(
+            Finding::new(
+                format!("Front Door endpoint {host}"),
+                Status::Pq,
+                format!("default domain of profile {profile}: always the Standard key exchange policy, {AFD_STANDARD} on TLS 1.3 (TLS 1.2 clients get a classical group) (inferred)"),
+            )
+            .with_check("azure-afd-tls"),
+        );
+        if !host.is_empty() {
+            let mut t = Target::new(Kind::Tls(StartTls::None), host, 443);
+            t.label = Some(format!("Front Door {profile}"));
+            a.targets.push(t);
+        }
+    }
+    let mut doms: Vec<&Value> = d.afd_domains.iter().collect();
+    doms.sort_by_key(|x| ps(x, "hostName").to_string());
+    for dom in doms {
+        let host = ps(dom, "hostName");
+        let profile = id_part(s(dom, "id"), "profiles").unwrap_or("");
+        let tls = prop(dom, "tlsSettings");
+        let policy = match s(tls, "serverTlsGroupPolicy") {
+            "" => "Standard",
+            p => p,
+        };
+        let groups: Vec<&str> = tls
+            .get("serverTlsGroups")
+            .and_then(Value::as_array)
+            .map(|g| g.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        let minimum = match s(tls, "minimumTlsVersion") {
+            "" => String::new(),
+            m => format!(", minimum {m}"),
+        };
+        let at = format!("profile {profile}{minimum}");
+        let (status, detail) = match policy {
+            "Standard" => (Status::Pq, format!("key exchange policy Standard ({at}): {AFD_STANDARD} on TLS 1.3 (inferred)")),
+            "Enhanced" => (Status::Pq, format!("key exchange policy Enhanced ({at}): SecP256r1MLKEM768 on TLS 1.3, no X25519-based groups (inferred)")),
+            "Custom" => {
+                let hybrid: Vec<&str> = groups.iter().copied().filter(|g| g.contains("MLKEM")).collect();
+                if hybrid.is_empty() {
+                    (Status::NotPq, format!("key exchange policy Custom ({at}): only classical groups ({}) (inferred)", groups.join(", ")))
+                } else {
+                    (Status::Pq, format!("key exchange policy Custom ({at}): {} on TLS 1.3 (inferred)", hybrid.join(", ")))
+                }
+            }
+            other => (Status::Unknown, format!("key exchange policy {other} ({at}): a policy pq-doctor doesn't know")),
+        };
+        a.rows.push(
+            Finding::new(format!("Front Door domain {host}"), status, detail)
+                .with_check("azure-afd-tls"),
+        );
+        if !host.is_empty() {
+            let mut t = Target::new(Kind::Tls(StartTls::None), host, 443);
+            t.label = Some(format!("Front Door {profile}"));
+            a.targets.push(t);
+        }
+    }
+
+    let public = d
+        .environment
+        .as_deref()
+        .is_none_or(|e| e.eq_ignore_ascii_case("AzureCloud"));
+    let mut sites: Vec<&Value> = d.sites.iter().collect();
+    sites.sort_by_key(|x| s(x, "name").to_string());
+    for site in sites {
+        let name = s(site, "name");
+        let rg = id_part(s(site, "id"), "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        a.names.insert(rg.to_string());
+        let kind = s(site, "kind");
+        let min = ps(prop(site, "siteConfig"), "minTlsVersion");
+        let https_only = prop(site, "httpsOnly").as_bool();
+        let mut at = format!("resource group {rg}");
+        if !min.is_empty() {
+            at.push_str(&format!(", minimum TLS {min}"));
+        }
+        let what = if kind.contains("functionapp") {
+            "Function app"
+        } else {
+            "App Service"
+        };
+        let (status, mut detail) = if kind.contains("azurecontainerapps") {
+            (Status::Unknown, format!("{what} on Azure Container Apps ({at}): not covered by App Service's post-quantum support, and Microsoft doesn't document it for Container Apps"))
+        } else if !prop(site, "hostingEnvironmentProfile").is_null() {
+            (Status::Unknown, format!("{what} in an App Service Environment ({at}): Microsoft's post-quantum documentation doesn't name App Service Environments"))
+        } else if !public {
+            (Status::Unknown, format!("{what} in {} ({at}): App Service's post-quantum support is documented for public Azure", d.environment.as_deref().unwrap_or("")))
+        } else {
+            (Status::Pq, format!("{what} ({at}): X25519MLKEM768 on TLS 1.3 at the App Service front end, platform-managed, no setting (inferred)"))
+        };
+        let status = if status == Status::Pq && https_only == Some(false) {
+            detail = detail.replace(
+                " (inferred)",
+                "; but it also serves plain HTTP (httpsOnly false) (inferred)",
+            );
+            Status::Partial
+        } else {
+            status
+        };
+        a.rows.push(
+            Finding::new(format!("{what} {name}"), status, detail)
+                .with_check("azure-appservice-tls"),
+        );
+        let mut hosts: Vec<&str> = prop(site, "hostNames")
+            .as_array()
+            .map(|h| h.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        let default_host = ps(site, "defaultHostName");
+        if !hosts.contains(&default_host) {
+            hosts.push(default_host);
+        }
+        for h in hosts.into_iter().filter(|h| !h.is_empty()) {
+            let mut t = Target::new(Kind::Tls(StartTls::None), h, 443);
+            t.label = Some(format!("{what} {name}"));
+            a.targets.push(t);
+        }
+    }
+
+    for (url, c) in &d.kv_certs {
+        let name = last(url);
+        a.names.insert(name.to_string());
+        if let Some(vault) = url
+            .strip_prefix("https://")
+            .and_then(|h| h.split('.').next())
+        {
+            a.names.insert(vault.to_string());
+        }
+        let keyp = c.pointer("/policy/keyProperties").unwrap_or(&Value::Null);
+        let x509 = c
+            .pointer("/policy/x509CertificateProperties")
+            .unwrap_or(&Value::Null);
+        let sans: Vec<String> = x509
+            .pointer("/subjectAlternativeNames/dnsNames")
+            .and_then(Value::as_array)
+            .map(|v| {
+                v.iter()
+                    .filter_map(Value::as_str)
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let cn = s(x509, "subject")
+            .split(',')
+            .find_map(|p| p.trim().strip_prefix("CN="))
+            .unwrap_or("");
+        let domain = if !cn.is_empty() {
+            cn.to_string()
+        } else {
+            sans.first().cloned().unwrap_or_else(|| name.to_string())
+        };
+        let kt = s(keyp, "keyType");
+        let alg = if kt.starts_with("RSA") {
+            "RSA"
+        } else if kt.starts_with("EC") {
+            "EC"
+        } else {
+            ""
+        };
+        let attrs = c.get("attributes").unwrap_or(&Value::Null);
+        let cert = CloudCert {
+            provider: "azure-key-vault".into(),
+            id: url.clone(),
+            sans: sans.into_iter().filter(|n| *n != domain).collect(),
+            domain,
+            key_algorithm: alg.into(),
+            key_size: keyp
+                .get("keySize")
+                .and_then(Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok()),
+            curve: keyp
+                .get("curve")
+                .and_then(Value::as_str)
+                .map(|c| c.trim_end_matches('K').to_string()),
+            not_before_unix: attrs.get("notBefore").and_then(parse_time),
+            not_after_unix: attrs.get("expires").and_then(parse_time),
+            issuer: c
+                .pointer("/policy/issuerParameters/name")
+                .and_then(Value::as_str)
+                .map(String::from),
+            sha256: None,
+            state: attrs
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .map(|e| if e { "enabled" } else { "disabled" }.to_string()),
+            in_use: None,
+        };
+        a.rows.push(cert.finding("Key Vault", now));
+    }
+    if let Some(sub) = &d.subscription {
+        a.names.insert(sub.clone());
+    }
+    a.names.remove("");
+    a.account = d.subscription.clone();
+    a
+}
+
+/// The Azure rows' fixes.
+pub fn remedy(f: &Finding) -> Option<Remedy> {
+    let rg = |d: &str| {
+        d.split("resource group ")
+            .nth(1)
+            .and_then(|r| r.split([')', ',', ';']).next())
+            .unwrap_or("<resource group>")
+            .to_string()
+    };
+    match (f.check.as_str(), f.status) {
+        ("azure-appgw-policy", Status::NotPq) => {
+            let name = f
+                .layer
+                .strip_prefix("Application Gateway ")?
+                .split(' ')
+                .next()?;
+            let mut steps = vec![];
+            if f.detail.contains("v1 SKUs") {
+                steps.push(Step {
+                    text: "Migrate the gateway to the v2 SKU (Standard_v2 or WAF_v2): v1 has no TLS 1.3. https://learn.microsoft.com/en-us/azure/application-gateway/migrate-v1-v2".into(),
+                    code: None,
+                });
+            }
+            steps.push(Step {
+                text: "Use a TLS policy with TLS 1.3, the precondition for hybrid key exchange:".into(),
+                code: Some(format!(
+                    "az network application-gateway ssl-policy set --resource-group {} --gateway-name {name} --policy-type Predefined --name AppGwSslPolicy20220101",
+                    rg(&f.detail)
+                )),
+            });
+            steps.push(Step {
+                text: "Microsoft documents no ML-KEM for Application Gateway yet: for post-quantum key exchange today, put Azure Front Door (Standard key exchange policy) in front of it.".into(),
+                code: None,
+            });
+            Some(Remedy {
+                summary: "The gateway can't offer TLS 1.3, so no hybrid key exchange either."
+                    .into(),
+                steps,
+                verify: Some("pq-doctor cloud azure --online".into()),
+            })
+        }
+        ("azure-afd-tls", Status::NotPq) => {
+            let host = f
+                .layer
+                .strip_prefix("Front Door domain ")
+                .unwrap_or("<domain>");
+            Some(Remedy {
+                summary: "The domain's TLS key exchange policy has no hybrid group: use Standard (the default), or add SecP256r1MLKEM768 / X25519MLKEM768 to its Custom list.".into(),
+                steps: vec![
+                    Step {
+                        text: format!("In the portal: Front Door > Domains > {host} > TLS key exchange policy > Standard. In Bicep/ARM (Microsoft.Cdn/profiles/customDomains, api-version 2026-10-01 or later):"),
+                        code: Some("tlsSettings: {\n  certificateType: '<as today>'\n  serverTlsGroupPolicy: 'Standard'\n}".into()),
+                    },
+                    Step {
+                        text: "Keep a classical group in a Custom list if TLS 1.2 clients must still connect. https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy".into(),
+                        code: None,
+                    },
+                ],
+                verify: Some("pq-doctor cloud azure --online".into()),
+            })
+        }
+        ("azure-appservice-tls", Status::Partial) => {
+            let name = f.layer.rsplit(' ').next().unwrap_or("<app>");
+            Some(Remedy {
+                summary: "App Service's HTTPS is post-quantum, but this app also answers plain HTTP: turn on HTTPS Only.".into(),
+                steps: vec![Step {
+                    text: "Redirect HTTP to HTTPS:".into(),
+                    code: Some(format!(
+                        "az webapp update --resource-group {} --name {name} --https-only true",
+                        rg(&f.detail)
+                    )),
+                }],
+                verify: Some("pq-doctor cloud azure --online".into()),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The ARM API host; Key Vault hosts are added per vault.
+pub const ARM_HOST: &str = "management.azure.com";
+const WHY: &str = "cloud azure: Azure API, called by the az CLI";
+
+/// Gather everything through az: read-only list/show calls. `az account
+/// show` failing (not signed in) stops the run; later calls become notes
+/// (a Key Vault without read access to certificates, for one).
+pub fn fetch(subscription: Option<&str>) -> Result<Data> {
+    super::record([ARM_HOST.to_string()], WHY);
+    let mut d = Data::default();
+    let mut acct = vec!["account", "show", "-o", "json"];
+    if let Some(sub) = subscription {
+        acct.extend(["--subscription", sub]);
+    }
+    d.ingest(&super::run("az", &acct)?)?;
+    let sub = d.subscription.clone().unwrap_or_default();
+    let call = |d: &mut Data, args: &[&str]| -> Option<Value> {
+        let mut all = args.to_vec();
+        all.extend(["--subscription", sub.as_str(), "-o", "json"]);
+        match super::run("az", &all) {
+            Ok(v) => Some(v),
+            Err(e) => {
+                d.notes.push(format!(
+                    "az {} failed: {e}",
+                    args[..3.min(args.len())].join(" ")
+                ));
+                None
+            }
+        }
+    };
+    let add = |d: &mut Data, v: Option<Value>| {
+        if let Some(v) = v {
+            if let Err(e) = d.ingest(&v) {
+                d.notes.push(e.to_string());
+            }
+        }
+    };
+    crate::progress::step("Listing Application Gateways");
+    let v = call(&mut d, &["network", "application-gateway", "list"]);
+    add(&mut d, v);
+    crate::progress::step("Listing Front Door profiles");
+    let v = call(&mut d, &["afd", "profile", "list"]);
+    add(&mut d, v);
+    let profiles: Vec<(String, String)> = d
+        .afd_profiles
+        .iter()
+        .filter(|p| s(prop(p, "sku"), "name").ends_with("_AzureFrontDoor"))
+        .map(|p| {
+            (
+                s(p, "name").to_string(),
+                id_part(s(p, "id"), "resourceGroups")
+                    .unwrap_or("")
+                    .to_string(),
+            )
+        })
+        .collect();
+    for (name, rg) in &profiles {
+        for what in ["endpoint", "custom-domain"] {
+            let v = call(
+                &mut d,
+                &[
+                    "afd",
+                    what,
+                    "list",
+                    "--profile-name",
+                    name,
+                    "--resource-group",
+                    rg,
+                ],
+            );
+            add(&mut d, v);
+        }
+    }
+    crate::progress::step("Listing App Service apps");
+    let v = call(&mut d, &["webapp", "list"]);
+    add(&mut d, v);
+    crate::progress::step("Listing Key Vault certificates");
+    let vaults = call(&mut d, &["keyvault", "list"]).unwrap_or_default();
+    for vault in vaults.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+        let name = s(vault, "name");
+        let uri = ps(vault, "vaultUri");
+        let host = uri
+            .strip_prefix("https://")
+            .map(|h| h.trim_end_matches('/').to_string())
+            .unwrap_or_else(|| format!("{name}.vault.azure.net"));
+        super::record([host], WHY);
+        let list = match super::run(
+            "az",
+            &[
+                "keyvault",
+                "certificate",
+                "list",
+                "--vault-name",
+                name,
+                "-o",
+                "json",
+            ],
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                d.notes.push(format!(
+                    "Key Vault {name}: certificates not readable ({e}); the Key Vault Reader role (RBAC vaults) or list/get on certificates (access policies) is needed."
+                ));
+                continue;
+            }
+        };
+        for c in list.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            // `show` (metadata and policy, never the private key).
+            let id = s(c, "id");
+            let v = super::run(
+                "az",
+                &["keyvault", "certificate", "show", "--id", id, "-o", "json"],
+            )
+            .unwrap_or_else(|_| c.clone());
+            add(&mut d, Some(v));
+        }
+    }
+    Ok(d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn fixture(name: &str) -> Value {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/cloud/azure")
+            .join(name);
+        serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap()
+    }
+
+    fn data() -> Data {
+        let mut d = Data::default();
+        for f in [
+            "account-show.json",
+            "network-application-gateway-list.json",
+            "afd-profile-list.json",
+            "afd-endpoint-list.shop-fd.json",
+            "afd-custom-domain-list.shop-fd.json",
+            "webapp-list.json",
+            "keyvault-certificate-show.shop-kv.json",
+        ] {
+            d.ingest(&fixture(f)).unwrap();
+        }
+        d
+    }
+
+    const NOW: i64 = 1_796_489_003; // 2026-12-06
+
+    #[test]
+    fn verdicts_per_service() {
+        let a = analyse(&data(), NOW);
+        let rows: Vec<(&str, Status)> = a
+            .rows
+            .iter()
+            .map(|f| (f.layer.as_str(), f.status))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("Application Gateway shop-agw TLS policy", Status::Unknown),
+                (
+                    "Application Gateway shop-agw SSL profile legacy-clients",
+                    Status::NotPq
+                ),
+                ("Application Gateway old-agw TLS policy", Status::NotPq),
+                (
+                    "Front Door endpoint shop-fd-ep-abc123.z01.azurefd.net",
+                    Status::Pq
+                ),
+                ("Front Door domain legacy.example.com", Status::NotPq),
+                ("Front Door domain shop.example.com", Status::Pq),
+                ("Front Door domain strict.example.com", Status::Pq),
+                ("Function app shop-jobs", Status::Unknown),
+                ("App Service shop-web", Status::Partial),
+                ("App Service shop-web-ase", Status::Unknown),
+                ("Key Vault certificate shop.example.com", Status::Info),
+            ]
+        );
+        assert!(
+            a.rows[0].detail.contains("default AppGwSslPolicy20220101"),
+            "{}",
+            a.rows[0].detail
+        );
+        assert!(a.rows[2].detail.contains("v1 SKUs"));
+        assert!(
+            a.rows[6].detail.contains("SecP384r1MLKEM1024"),
+            "{}",
+            a.rows[6].detail
+        );
+        assert!(a.rows[8].detail.contains("plain HTTP"));
+        assert!(
+            a.rows[10].detail.starts_with("RSA-2048, expires 2027-"),
+            "{}",
+            a.rows[10].detail
+        );
+        assert_eq!(
+            a.account.as_deref(),
+            Some("00000000-1111-2222-3333-444444444444")
+        );
+        assert!(a.names.contains("shop-rg") && a.names.contains("shop-kv"));
+        assert!(
+            a.notes.iter().any(|n| n.contains("Standard_Microsoft")),
+            "{:?}",
+            a.notes
+        );
+        assert!(
+            a.notes.iter().any(|n| n.contains("http-only-agw")),
+            "{:?}",
+            a.notes
+        );
+        let hosts: Vec<&str> = a.targets.iter().map(|t| t.host.as_str()).collect();
+        assert!(hosts.contains(&"shop-fd-ep-abc123.z01.azurefd.net"));
+        assert!(hosts.contains(&"shop-web.azurewebsites.net"));
+        assert!(hosts.contains(&"www.example.com"));
+    }
+
+    #[test]
+    fn remedies() {
+        let a = analyse(&data(), NOW);
+        let r = remedy(&a.rows[1]).unwrap();
+        assert!(r.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("--resource-group shop-rg --gateway-name shop-agw"));
+        let r = remedy(&a.rows[2]).unwrap();
+        assert!(r.steps[0].text.contains("v2 SKU"));
+        assert!(remedy(&a.rows[4]).unwrap().steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("serverTlsGroupPolicy: 'Standard'"));
+        assert!(remedy(&a.rows[8]).unwrap().steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("--name shop-web --https-only true"));
+        assert!(remedy(&a.rows[0]).is_none() && remedy(&a.rows[5]).is_none());
+    }
+
+    #[test]
+    fn sovereign_clouds_are_unknown_for_app_service() {
+        let mut d = data();
+        d.environment = Some("AzureUSGovernment".into());
+        let a = analyse(&d, NOW);
+        let web = a
+            .rows
+            .iter()
+            .find(|f| f.layer == "App Service shop-web")
+            .unwrap();
+        assert_eq!(web.status, Status::Unknown);
+    }
+
+    #[test]
+    fn policies() {
+        assert!(
+            appgw_policy(
+                &json!({"policyType": "Predefined", "policyName": "AppGwSslPolicy20220101S"}),
+                ""
+            )
+            .1
+        );
+        assert!(
+            !appgw_policy(
+                &json!({"policyType": "Predefined", "policyName": "AppGwSslPolicy20170401S"}),
+                ""
+            )
+            .1
+        );
+        assert!(
+            appgw_policy(
+                &json!({"policyType": "CustomV2", "minProtocolVersion": "TLSv1_3"}),
+                ""
+            )
+            .1
+        );
+        assert!(
+            !appgw_policy(
+                &json!({"policyType": "Custom", "minProtocolVersion": "TLSv1_2"}),
+                ""
+            )
+            .1
+        );
+        assert!(!appgw_policy(&Value::Null, "").1);
+        assert!(appgw_policy(&Value::Null, "AppGwSslPolicy20220101").1);
+    }
+
+    #[test]
+    fn input_is_recognised() {
+        let mut d = Data::default();
+        d.ingest(&json!([])).unwrap();
+        d.ingest(&json!([{"type": "Microsoft.KeyVault/vaults", "name": "v"}]))
+            .unwrap();
+        assert!(d.ingest(&json!([{"name": "x"}])).is_err());
+        assert!(d.ingest(&json!("x")).is_err());
+        // A `list` entry doesn't replace a `show` one.
+        let show = json!({"id": "https://kv1.vault.azure.net/certificates/c/v1", "policy": {"keyProperties": {"keyType": "EC", "curve": "P-384"}}});
+        let list = json!([{"id": "https://kv1.vault.azure.net/certificates/c", "name": "c"}]);
+        d.ingest(&show).unwrap();
+        d.ingest(&list).unwrap();
+        assert!(d.kv_certs["https://kv1.vault.azure.net/certificates/c"]
+            .get("policy")
+            .is_some());
+    }
+}

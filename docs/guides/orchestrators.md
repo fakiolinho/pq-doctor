@@ -128,6 +128,8 @@ Services without a load balancer aren't reachable from outside the VPC: they are
 
 The report's `scope` is `ecs`; its `asset` is the cluster ARN when the services are in one cluster.
 
+For every load balancer in an account (not only those in front of ECS services), CloudFront and API Gateway, see [Cloud accounts](cloud.md).
+
 ## Service meshes
 
 A mesh encrypts traffic between pods with its own mTLS, inside the cluster, where pq-doctor's probes never go: a probe of a Service talks to the application (or the sidecar's inbound listener), not to the sidecar-to-sidecar leg. `pq-doctor mesh` judges that leg from the mesh's control plane: its version, and the setting that turns ML-KEM on. Every verdict is inferred, and PQ ready only when both say so.

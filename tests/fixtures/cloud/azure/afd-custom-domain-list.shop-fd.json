@@ -1,0 +1,63 @@
+[
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Cdn/profiles/shop-fd/customDomains/shop-example-com",
+    "name": "shop-example-com",
+    "type": "Microsoft.Cdn/profiles/customdomains",
+    "resourceGroup": "shop-rg",
+    "hostName": "shop.example.com",
+    "domainValidationState": "Approved",
+    "deploymentStatus": "NotStarted",
+    "provisioningState": "Succeeded",
+    "profileName": "shop-fd",
+    "tlsSettings": {
+      "certificateType": "ManagedCertificate",
+      "minimumTlsVersion": "TLS12",
+      "secret": {
+        "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Cdn/profiles/shop-fd/secrets/shop-secret"
+      }
+    }
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Cdn/profiles/shop-fd/customDomains/strict-example-com",
+    "name": "strict-example-com",
+    "type": "Microsoft.Cdn/profiles/customdomains",
+    "resourceGroup": "shop-rg",
+    "hostName": "strict.example.com",
+    "domainValidationState": "Approved",
+    "deploymentStatus": "NotStarted",
+    "provisioningState": "Succeeded",
+    "profileName": "shop-fd",
+    "tlsSettings": {
+      "certificateType": "CustomerCertificate",
+      "minimumTlsVersion": "TLS13",
+      "serverTlsGroupPolicy": "Custom",
+      "serverTlsGroups": [
+        "SecP384r1MLKEM1024",
+        "secp384r1"
+      ],
+      "secret": {
+        "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Cdn/profiles/shop-fd/secrets/strict-secret"
+      }
+    }
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Cdn/profiles/shop-fd/customDomains/legacy-example-com",
+    "name": "legacy-example-com",
+    "type": "Microsoft.Cdn/profiles/customdomains",
+    "resourceGroup": "shop-rg",
+    "hostName": "legacy.example.com",
+    "domainValidationState": "Approved",
+    "deploymentStatus": "NotStarted",
+    "provisioningState": "Succeeded",
+    "profileName": "shop-fd",
+    "tlsSettings": {
+      "certificateType": "ManagedCertificate",
+      "minimumTlsVersion": "TLS12",
+      "serverTlsGroupPolicy": "Custom",
+      "serverTlsGroups": [
+        "prime256v1",
+        "secp384r1"
+      ]
+    }
+  }
+]

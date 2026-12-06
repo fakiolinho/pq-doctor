@@ -28,17 +28,17 @@
     "generated_at_unix": { "description": "When the report was made, Unix seconds.", "type": "integer", "minimum": 0 },
     "scope": {
       "description": "The command that made the report; fleet for pq-doctor merge.",
-      "enum": ["host", "probe", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "pcap", "app", "logs", "heal", "fleet"]
+      "enum": ["host", "probe", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "cloud-aws", "cloud-gcp", "cloud-azure", "pcap", "app", "logs", "heal", "fleet"]
     },
     "asset": {
-      "description": "--asset; else for k8s and mesh the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for swarm the cluster ID (or the probed address with --services-json), for nomad NOMAD_REGION or the API address (from files: the one datacenter), for ecs the cluster ARN when there is one, for probe with one target its host:port, for image the reference or the archive's tag or config digest; for fleet (merge) \"fleet\"; else the hostname. With --redact, a pseudonym.",
+      "description": "--asset; else for k8s and mesh the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for swarm the cluster ID (or the probed address with --services-json), for nomad NOMAD_REGION or the API address (from files: the one datacenter), for ecs the cluster ARN when there is one, for cloud-aws the account id, for cloud-gcp the project id, for cloud-azure the subscription id, for probe with one target its host:port, for image the reference or the archive's tag or config digest; for fleet (merge) \"fleet\"; else the hostname. With --redact, a pseudonym.",
       "type": "string",
       "minLength": 1,
       "maxLength": 256
     },
     "hostname": { "description": "The hostname of the machine pq-doctor ran on.", "type": "string", "minLength": 1 },
     "machine_id": {
-      "description": "HMAC-SHA256 (hex) of the OS machine id, keyed by \"pq-doctor machine-id v1\". It identifies the machine pq-doctor ran on (the scanner), so it is the asset's identity only when scope is host. For probe, k8s, swarm, nomad, ecs, mesh, docker, image, pcap, app and logs it says where the report was made, not what it is about: don't use it to merge assets. Absent inside containers, when the OS has none, and with --redact.",
+      "description": "HMAC-SHA256 (hex) of the OS machine id, keyed by \"pq-doctor machine-id v1\". It identifies the machine pq-doctor ran on (the scanner), so it is the asset's identity only when scope is host. For probe, k8s, swarm, nomad, ecs, mesh, cloud-*, docker, image, pcap, app and logs it says where the report was made, not what it is about: don't use it to merge assets. Absent inside containers, when the OS has none, and with --redact.",
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
@@ -187,7 +187,27 @@
               }
             },
             "ssh_kex": { "type": "array", "items": { "type": "string" } },
-            "ssh_host_keys": { "type": "array", "items": { "type": "string" } }
+            "ssh_host_keys": { "type": "array", "items": { "type": "string" } },
+            "cloud_cert": {
+              "description": "cloud only (protocol x509): a managed certificate's metadata as the cloud lists it. Never a private key or secret.",
+              "type": "object",
+              "required": ["provider", "id", "domain", "key_algorithm"],
+              "properties": {
+                "provider": { "enum": ["aws-acm", "gcp-compute", "gcp-certificate-manager", "azure-key-vault"] },
+                "id": { "type": "string" },
+                "domain": { "type": "string" },
+                "sans": { "type": "array", "items": { "type": "string" } },
+                "key_algorithm": { "description": "RSA, EC, or empty when the cloud doesn't say.", "type": "string" },
+                "key_size": { "type": "integer" },
+                "curve": { "type": "string" },
+                "not_before_unix": { "type": "integer" },
+                "not_after_unix": { "type": "integer" },
+                "issuer": { "type": "string" },
+                "sha256": { "type": "string" },
+                "state": { "type": "string" },
+                "in_use": { "type": "boolean" }
+              }
+            }
           }
         },
         "connections": {

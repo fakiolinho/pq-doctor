@@ -1,0 +1,51 @@
+[
+  {
+    "kind": "compute#forwardingRule",
+    "id": "5550001112223334445",
+    "name": "shop-https",
+    "selfLink": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/forwardingRules/shop-https",
+    "IPAddress": "34.120.10.20",
+    "IPProtocol": "TCP",
+    "portRange": "443-443",
+    "target": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/targetHttpsProxies/shop-proxy",
+    "loadBalancingScheme": "EXTERNAL_MANAGED",
+    "networkTier": "PREMIUM"
+  },
+  {
+    "kind": "compute#forwardingRule",
+    "id": "5550001112223334446",
+    "name": "mqtt-tls",
+    "selfLink": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/forwardingRules/mqtt-tls",
+    "IPAddress": "34.111.5.6",
+    "IPProtocol": "TCP",
+    "portRange": "8883-8883",
+    "target": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/targetSslProxies/mqtt-proxy",
+    "loadBalancingScheme": "EXTERNAL",
+    "networkTier": "PREMIUM"
+  },
+  {
+    "kind": "compute#forwardingRule",
+    "id": "5550001112223334447",
+    "name": "api-internal",
+    "selfLink": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/regions/europe-west1/forwardingRules/api-internal",
+    "region": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/regions/europe-west1",
+    "IPAddress": "10.10.0.5",
+    "IPProtocol": "TCP",
+    "portRange": "443-443",
+    "target": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/regions/europe-west1/targetHttpsProxies/api-proxy",
+    "loadBalancingScheme": "INTERNAL_MANAGED",
+    "network": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/networks/shop-vpc",
+    "subnetwork": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/regions/europe-west1/subnetworks/shop-subnet"
+  },
+  {
+    "kind": "compute#forwardingRule",
+    "id": "5550001112223334448",
+    "name": "shop-http",
+    "selfLink": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/forwardingRules/shop-http",
+    "IPAddress": "34.120.10.20",
+    "IPProtocol": "TCP",
+    "portRange": "80-80",
+    "target": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/targetHttpProxies/shop-redirect",
+    "loadBalancingScheme": "EXTERNAL_MANAGED"
+  }
+]

@@ -4,6 +4,7 @@ mod apache;
 mod app;
 mod cbom;
 mod cert;
+mod cloud;
 mod docker;
 mod ecs;
 mod export;
@@ -67,7 +68,7 @@ use report::{Coverage, Finding, Report, Status};
                   Network use: offline by default. `scan` connects only to this machine's own ports\n\
                   (127.0.0.1) and infers outbound runtimes from their library versions. --online adds\n\
                   one HTTPS request per runtime to https://pq.cloudflareresearch.com/cdn-cgi/trace and\n\
-                  lets `docker` pull its image and `ecs` run the aws CLI. `probe`, `k8s`, `swarm`, `nomad`,\n\
+                  lets `docker` pull its image, `ecs` run the aws CLI and `cloud` run the aws, gcloud or az CLI. `probe`, `k8s`, `swarm`, `nomad`,\n\
                   `mesh`, `docker` and --domain contact only the targets you name or the cluster/daemon/API lists. pq-doctor never listens on a port,\n\
                   except `trace-server`, which you start explicitly. Every run ends with what it contacted.\n\n\
                   Air-gapped: `network = \"off\"` in /etc/pq-doctor/config.toml, PQ_DOCTOR_NETWORK=off or\n\
@@ -112,7 +113,8 @@ struct Cli {
     style: ui::Layout,
 
     /// Allow outbound checks: one HTTPS request per runtime to pq.cloudflareresearch.com:443 (and a
-    /// TLS handshake with gh's API hosts); `docker` may pull its image; `ecs` may run the aws CLI. Off: rows are
+    /// TLS handshake with gh's API hosts); `docker` may pull its image; `ecs` may run the aws CLI; `cloud` may run
+    /// the aws, gcloud or az CLI. Off: rows are
     /// inferred from versions.
     #[arg(long, global = true)]
     online: bool,
@@ -189,6 +191,9 @@ struct Cli {
     /// The scope's default asset, set by the command (see [`Cli::default_asset`]).
     #[arg(skip)]
     scope_asset: std::cell::OnceCell<String>,
+    /// The scope's labels (`cloud`), under the --asset-label ones.
+    #[arg(skip)]
+    scope_labels: std::cell::OnceCell<Vec<(String, String)>>,
     #[arg(skip)]
     domains: Vec<String>,
 }
@@ -296,7 +301,18 @@ impl Cli {
             .asset
             .as_deref()
             .or(self.scope_asset.get().map(String::as_str));
-        let id = identity::Identity::collect(asset, &self.asset_labels);
+        let mut labels: Vec<(String, String)> = self
+            .scope_labels
+            .get()
+            .map(|l| {
+                l.iter()
+                    .filter(|(k, _)| !self.asset_labels.iter().any(|(u, _)| u == k))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        labels.extend(self.asset_labels.iter().cloned());
+        let id = identity::Identity::collect(asset, &labels);
         let mut r = Report::new(scope, findings, coverage, summary, id, now());
         r.contacted = net::gate().contacted();
         if let Some(x) = redact::active() {
@@ -486,6 +502,9 @@ impl Cli {
                         rows, judge, wait, ..
                     }
                     | Cmd::Mesh {
+                        rows, judge, wait, ..
+                    }
+                    | Cmd::Cloud {
                         rows, judge, wait, ..
                     }
                     | Cmd::Docker {
@@ -783,6 +802,44 @@ enum Cmd {
         /// -name mesh` output (repeatable).
         #[arg(long = "from-json", value_name = "FILE", conflicts_with = "namespaces")]
         from_json: Vec<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
+    /// AWS, Google Cloud or Azure: every load balancer, CDN and app front end's TLS policy (PQ or not), and the managed certificates, through the cloud's own CLI.
+    #[command(display_order = 10)]
+    Cloud {
+        /// Which cloud: aws, gcp or azure.
+        #[arg(value_enum)]
+        provider: cloud::Provider,
+        /// aws: a region to scan (repeatable). Default: AWS_REGION, AWS_DEFAULT_REGION, else the CLI's profile.
+        #[arg(long = "region", value_name = "REGION", conflicts_with = "from_json")]
+        regions: Vec<String>,
+        /// aws: every region enabled in the account (`aws ec2 describe-regions`).
+        #[arg(long, conflicts_with_all = ["regions", "from_json"])]
+        all_regions: bool,
+        /// gcp: the project. Default: `gcloud config get-value project`.
+        #[arg(long, conflicts_with = "from_json")]
+        project: Option<String>,
+        /// azure: the subscription (name or id). Default: the az CLI's current one.
+        #[arg(long, conflicts_with = "from_json")]
+        subscription: Option<String>,
+        /// Read saved CLI JSON instead of running the CLI: files, or directories of *.json files
+        /// (repeatable). The commands that make them are in the cloud guide.
+        #[arg(long = "from-json", value_name = "FILE|DIR")]
+        from_json: Vec<PathBuf>,
+        /// Also connect to the public endpoints found (load balancers, CDN and app host names) for a
+        /// TLS handshake each. Off by default: the policy verdicts need no connection.
+        #[arg(long)]
+        probe: bool,
+        /// Probes to run at once.
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
         #[command(flatten)]
         rows: Rows,
         #[command(flatten)]
@@ -1389,6 +1446,42 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             from_json,
             ..
         }) => plan::mesh(&ctx, &paths(from_json), &mesh_namespaces(namespaces)),
+        Some(Cmd::Cloud {
+            provider,
+            regions,
+            all_regions,
+            project,
+            subscription,
+            from_json,
+            probe,
+            parallel,
+            pace,
+            ..
+        }) => {
+            cloud_flags(*provider, regions, *all_regions, project, subscription)?;
+            let targets = if from_json.is_empty() || !probe {
+                None
+            } else {
+                Some(cloud_from_files(*provider, from_json)?.targets)
+            };
+            let mut p = plan::cloud(
+                &ctx,
+                *provider,
+                &paths(from_json),
+                targets.as_deref(),
+                &plan::CloudScope {
+                    regions,
+                    all_regions: *all_regions,
+                    project: project.as_deref(),
+                    subscription: subscription.as_deref(),
+                },
+                *probe,
+            );
+            if *probe {
+                p.outbound.push(plan::etiquette(pace.rate, *parallel));
+            }
+            p
+        }
         Some(Cmd::Image { source, .. }) => plan::image(&ctx, &image::Source::parse(source)?),
         Some(Cmd::Logs { files, .. }) => plan::files_only(&ctx, "logs", &paths(files)),
         Some(Cmd::Pcap { files, probe, .. }) => {
@@ -1453,6 +1546,103 @@ fn mesh_namespaces(given: &[String]) -> Vec<String> {
     } else {
         given.to_vec()
     }
+}
+
+/// `cloud`'s per-cloud flags: each only with its own cloud.
+fn cloud_flags(
+    p: cloud::Provider,
+    regions: &[String],
+    all_regions: bool,
+    project: &Option<String>,
+    subscription: &Option<String>,
+) -> Result<()> {
+    use cloud::Provider::*;
+    let wrong = match p {
+        Aws => project
+            .as_ref()
+            .map(|_| "--project")
+            .or(subscription.as_ref().map(|_| "--subscription")),
+        Gcp | Azure if !regions.is_empty() => Some("--region"),
+        Gcp | Azure if all_regions => Some("--all-regions"),
+        Gcp => subscription.as_ref().map(|_| "--subscription"),
+        Azure => project.as_ref().map(|_| "--project"),
+    };
+    if let Some(flag) = wrong {
+        anyhow::bail!(
+            "{flag} is for `cloud {}`, not `cloud {}`",
+            match flag {
+                "--project" => "gcp",
+                "--subscription" => "azure",
+                _ => "aws",
+            },
+            p.word()
+        );
+    }
+    Ok(())
+}
+
+/// `cloud --from-json`: the saved CLI output, judged.
+fn cloud_from_files(p: cloud::Provider, files: &[PathBuf]) -> Result<cloud::Analysis> {
+    let now = now() as i64;
+    let inputs = cloud::read_inputs(files)?;
+    Ok(match p {
+        cloud::Provider::Aws => {
+            let mut d = cloud::aws::Data::default();
+            for (f, v) in &inputs {
+                d.ingest(v, None).with_context(|| cloud::named(f))?;
+            }
+            cloud::aws::analyse(&d, now)
+        }
+        cloud::Provider::Gcp => {
+            let mut d = cloud::gcp::Data::default();
+            for (f, v) in &inputs {
+                d.ingest(v).with_context(|| cloud::named(f))?;
+            }
+            cloud::gcp::analyse(&d, now)
+        }
+        cloud::Provider::Azure => {
+            let mut d = cloud::azure::Data::default();
+            for (f, v) in &inputs {
+                d.ingest(v).with_context(|| cloud::named(f))?;
+            }
+            cloud::azure::analyse(&d, now)
+        }
+    })
+}
+
+/// `cloud` without --from-json: run the cloud's CLI.
+fn cloud_fetch(
+    p: cloud::Provider,
+    regions: &[String],
+    all_regions: bool,
+    project: Option<&str>,
+    subscription: Option<&str>,
+) -> Result<cloud::Analysis> {
+    cloud::preflight(
+        net::gate(),
+        p.cli(),
+        p.apis(),
+        &format!("pq-doctor cloud {}", p.word()),
+    )?;
+    let now = now() as i64;
+    Ok(match p {
+        cloud::Provider::Aws => {
+            let home = ecs::region(regions.first().map(String::as_str))?;
+            let regions = if all_regions {
+                cloud::aws::all_regions(&home)?
+            } else if regions.is_empty() {
+                vec![home.clone()]
+            } else {
+                regions.to_vec()
+            };
+            cloud::aws::analyse(&cloud::aws::fetch(&home, &regions)?, now)
+        }
+        cloud::Provider::Gcp => {
+            let project = cloud::gcp::project(project)?;
+            cloud::gcp::analyse(&cloud::gcp::fetch(&project)?, now)
+        }
+        cloud::Provider::Azure => cloud::azure::analyse(&cloud::azure::fetch(subscription)?, now),
+    })
 }
 
 /// "Skipped N ports that look plaintext or unknown (e.g. ...)".
@@ -2195,6 +2385,80 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 footer.push_str(n);
             }
             emit(&cli, "ecs", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Cloud {
+            provider,
+            regions,
+            all_regions,
+            project,
+            subscription,
+            from_json,
+            probe,
+            parallel,
+            pace,
+            ..
+        }) => {
+            cloud_flags(*provider, regions, *all_regions, project, subscription)?;
+            let a = if from_json.is_empty() {
+                let spin = progress::start(
+                    &format!("Listing {} resources", provider.word()),
+                    spin_color(cli.color),
+                );
+                let fetched = cloud_fetch(
+                    *provider,
+                    regions,
+                    *all_regions,
+                    project.as_deref(),
+                    subscription.as_deref(),
+                );
+                drop(spin);
+                fetched?
+            } else {
+                cloud_from_files(*provider, from_json)?
+            };
+            if let Some(r) = redact::active() {
+                for n in &a.names {
+                    r.learn_name(n);
+                }
+            }
+            if cli.wants_default_asset() {
+                cli.default_asset(a.account.clone());
+            }
+            let _ = cli.scope_labels.set(a.labels(*provider));
+            let mut findings = a.rows.clone();
+            if *probe {
+                findings.extend(probe_discovered(
+                    &cli,
+                    &a.targets,
+                    "cloud --probe",
+                    pace.rate,
+                    *parallel,
+                    timeout,
+                )?);
+            }
+            let mut footer = format!(
+                "{FOOTER}\nCloud rows are judged from each resource's TLS settings and the provider's documentation; they need no connection{}.",
+                if *probe {
+                    ""
+                } else {
+                    " (--probe also connects to the public endpoints)"
+                }
+            );
+            if a.rows.is_empty() {
+                footer.push_str(&format!(
+                    "\nNothing to judge: no TLS-terminating resources or certificates in the {}.",
+                    if from_json.is_empty() {
+                        "account"
+                    } else {
+                        "input"
+                    }
+                ));
+            }
+            for n in &a.notes {
+                footer.push('\n');
+                footer.push_str(n);
+            }
+            emit(&cli, provider.scope(), findings, &footer, &heal::Os::Remote)
         }
         Some(Cmd::Mesh {
             namespaces,

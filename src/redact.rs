@@ -31,6 +31,10 @@ pub struct Redactor {
     pairs: Mutex<BTreeSet<(String, String)>>,
     /// The current user's name, and other user names to hide.
     users: Mutex<BTreeSet<String>>,
+    /// Cloud account, project, subscription, resource group and resource
+    /// names (lower-case), hidden wherever they appear as a word or as a
+    /// `:`- or `/`-separated part of one (an ARN, a resource id).
+    names: Mutex<BTreeSet<String>>,
 }
 
 /// Public top-level domains and internal suffixes: a dotted word ending in
@@ -118,6 +122,7 @@ impl Redactor {
             hosts: Mutex::new(BTreeSet::new()),
             pairs: Mutex::new(BTreeSet::new()),
             users: Mutex::new(BTreeSet::new()),
+            names: Mutex::new(BTreeSet::new()),
         };
         for var in ["USER", "LOGNAME", "USERNAME", "SUDO_USER"] {
             if let Ok(u) = std::env::var(var) {
@@ -167,6 +172,57 @@ impl Redactor {
                 s.insert(u.to_ascii_lowercase());
             }
         }
+    }
+
+    /// A cloud name to hide (`cloud`): an account id, a resource's name.
+    pub fn learn_name(&self, n: &str) {
+        let n = n.trim();
+        // Short names would hit ordinary words.
+        if n.len() >= 3 {
+            if let Ok(mut s) = self.names.lock() {
+                s.insert(n.to_ascii_lowercase());
+            }
+        }
+    }
+
+    fn is_name(&self, w: &str) -> bool {
+        self.names
+            .lock()
+            .map(|s| !s.is_empty() && s.contains(&w.to_ascii_lowercase()))
+            .unwrap_or(false)
+    }
+
+    /// A word that is, or has `:`/`/`-separated parts that are, known cloud
+    /// names: those parts replaced, the rest rewritten as usual.
+    fn known_names(&self, t: &str) -> Option<String> {
+        if self.is_name(t) {
+            return Some(self.pseudonym("name", &t.to_ascii_lowercase()));
+        }
+        if !t.contains([':', '/']) {
+            return None;
+        }
+        let parts: Vec<&str> = t.split_inclusive([':', '/']).collect();
+        let core = |p: &str| p.trim_end_matches([':', '/']).to_string();
+        if !parts.iter().any(|p| self.is_name(&core(p))) {
+            return None;
+        }
+        Some(
+            parts
+                .iter()
+                .map(|p| {
+                    let c = core(p);
+                    let sep = &p[c.len()..];
+                    let c = if self.is_name(&c) {
+                        self.pseudonym("name", &c.to_ascii_lowercase())
+                    } else if c.is_empty() {
+                        c
+                    } else {
+                        self.host_port(&c)
+                    };
+                    format!("{c}{sep}")
+                })
+                .collect(),
+        )
     }
 
     fn is_host(&self, w: &str) -> bool {
@@ -279,6 +335,10 @@ impl Redactor {
         // Paths: /x, ~/x, ~user, ./x, ../x, C:\x, \\server\share.
         if is_path(t) {
             return self.pseudonym("path", t);
+        }
+        // Cloud names, alone or inside an ARN or resource id.
+        if let Some(r) = self.known_names(t) {
+            return r;
         }
         // Kubernetes namespace/name, after "svc" or "ingress", or seen there.
         if let Some(r) = self.k8s_pair(t, prev) {
@@ -430,6 +490,13 @@ impl Redactor {
             c.issuer = self.text(&c.issuer);
             // A fingerprint finds the certificate (and its names) in CT logs.
             c.sha256 = self.pseudonym("cert", &c.sha256);
+        }
+        if let Some(c) = &mut e.cloud_cert {
+            c.id = self.text(&c.id);
+            c.domain = self.text(&c.domain);
+            c.sans = c.sans.iter().map(|n| self.text(n)).collect();
+            c.issuer = c.issuer.as_ref().map(|i| self.text(i));
+            c.sha256 = c.sha256.as_ref().map(|h| self.pseudonym("cert", h));
         }
     }
 
@@ -672,6 +739,44 @@ mod tests {
         assert_ne!(a.text("shop.example.com"), c.text("shop.example.com"));
         // Case doesn't make a new pseudonym.
         assert_eq!(a.text("Shop.Example.com"), a.text("shop.example.com"));
+    }
+
+    #[test]
+    fn cloud_names_and_certificates() {
+        let r = r();
+        for n in ["123456789012", "shop-alb", "shop-rg", "shop-prod-4821"] {
+            r.learn_name(n);
+        }
+        r.learn_name("ab");
+        let t = r.text("ALB shop-alb:443 TLS policy, arn:aws:acm:eu-west-1:123456789012:certificate/abc, project shop-prod-4821, resource group shop-rg)");
+        for leak in ["123456789012", "shop-alb", "shop-rg", "shop-prod-4821"] {
+            assert!(!t.contains(leak), "{leak} in {t}");
+        }
+        assert!(t.contains("arn:aws:acm:eu-west-1:name-"), "{t}");
+        // Too short to learn: ordinary words stay.
+        assert_eq!(r.text("ab cd"), "ab cd");
+        let mut f =
+            vec![
+                Finding::new("ACM certificate shop.example.com", Status::Info, "RSA-2048")
+                    .with_evidence(Evidence {
+                        protocol: "x509".into(),
+                        cloud_cert: Some(crate::cloud::CloudCert {
+                            provider: "aws-acm".into(),
+                            id: "arn:aws:acm:eu-west-1:123456789012:certificate/abc".into(),
+                            domain: "shop.example.com".into(),
+                            sans: vec!["www.shop.example.com".into()],
+                            issuer: Some("CN=Amazon RSA 2048 M02".into()),
+                            sha256: Some("ab".repeat(32)),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    }),
+            ];
+        r.findings(&mut f);
+        let all = serde_json::to_string(&f).unwrap();
+        for leak in ["shop.example.com", "123456789012", &"ab".repeat(32)] {
+            assert!(!all.contains(leak), "{leak} in {all}");
+        }
     }
 
     #[test]

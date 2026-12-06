@@ -22,6 +22,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `nomad` | Probe the services in Nomad's service catalog | [Nomad](../guides/orchestrators.md#nomad) |
 | `ecs` | Amazon ECS/Fargate: each load balancer listener's TLS policy, then the listener | [Amazon ECS and Fargate](../guides/orchestrators.md#amazon-ecs-and-fargate) |
 | `mesh` | Istio, Linkerd and Consul: the mesh's own mTLS between services, from version and configuration | [Service meshes](../guides/orchestrators.md#service-meshes) |
+| `cloud aws\|gcp\|azure` | An AWS account, Google Cloud project or Azure subscription: every load balancer, CDN, API and app front end's TLS policy, and the managed certificates, through the cloud's own CLI | [Cloud accounts](../guides/cloud.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
@@ -48,7 +49,7 @@ These go before or after the command name.
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed runtime version, running container, listening service, captured connection or file in an app package |
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
-| `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, (for `docker`) pulling the image and testing outbound rows inside containers, and (for `ecs`) running the aws CLI, which contacts the AWS APIs. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
+| `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, (for `docker`) pulling the image and testing outbound rows inside containers, and (for `ecs` and `cloud`) running the aws, gcloud or az CLI, which contacts the cloud's APIs. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
 | `--airgapped` | off | Connect to nothing but this machine (loopback and its own addresses, as literal IPs or `localhost`) and look up no names, whatever the other flags. `--online` is then an error, and a command whose targets are elsewhere stops with exit 1 before any connection. Also on with `PQ_DOCTOR_NETWORK=off`, or machine-wide (beyond any flag) with `network = "off"` in `/etc/pq-doctor/config.toml` (`%ProgramData%\pq-doctor\config.toml` on Windows). See [Air-gapped and regulated networks](../guides/air-gapped.md) |
 | `--trace-url <URL>` | Cloudflare's | The HTTPS URL the outbound checks fetch to see what each client negotiates, e.g. a [`trace-server`](../guides/air-gapped.md#a-trace-server-inside-the-network). Needs `--online` unless it is on this machine. Also set by `trace_url` in the config file; the flag wins |
 | `--redact` | off | Replace host names, IP addresses, file paths and user names in the output (every format, and the closing contact line) with stable pseudonyms, and leave out `machine_id`, for reports shared outside the team. Statuses, checks, versions and groups stay. See [Redacted reports](security.md#redacted-reports) |
@@ -65,10 +66,10 @@ Each command takes only the options that mean something for it; any other is an 
 |---|---|---|---|
 | `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)); for `merge`, over every asset's rows | all but `verify`, `push`, `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `push`, `completions`, `man` |
-| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
-| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
-| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app`, `merge` |
-| `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `docker`, `pcap` |
+| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app` |
+| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app` |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `merge` |
+| `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `docker`, `pcap` |
 | `--ssh-port`, `--https-port`, `--config-root` | | [`scan` options](#scan) | `scan`, `heal` |
 | `--domain <NAME>` | | [`scan` options](#scan) | `scan` |
 
@@ -184,6 +185,21 @@ Judge a service mesh's own mTLS between services (Istio, Linkerd, Consul), which
 |---|---|---|
 | `-n, --namespace <NS>` | `istio-system`, `linkerd`, `consul` | Namespaces to look in (repeatable) |
 | `--from-json <FILE>` | | kubectl JSON (`kubectl get deploy,ds,sts -n istio-system -o json`, `kubectl get meshes.consul.hashicorp.com -A -o json`) or `consul config read -kind mesh -name mesh` output, instead of the API (repeatable) |
+
+## `cloud`
+
+`pq-doctor cloud aws|gcp|azure`: every TLS-terminating resource in an AWS account (ALB/NLB listeners, CloudFront, API Gateway custom domains), a Google Cloud project (target HTTPS and SSL proxies and their SSL policies) or an Azure subscription (Front Door, Application Gateway, App Service), judged from its TLS settings with no connection, and the managed certificates (ACM, Certificate Manager and Compute SSL certificates, Key Vault) as info rows and CBOM certificates. Without `--from-json` it runs the cloud's CLI (`aws`, `gcloud`, `az`; read-only list/describe calls), which contacts the cloud's APIs with your credentials: that needs `--online` and is refused air-gapped. The report's `scope` is `cloud-aws`, `cloud-gcp` or `cloud-azure`; its `asset` the account, project or subscription id; its `labels` `cloud` (and `regions` for AWS). Guide: [Cloud accounts](../guides/cloud.md).
+
+| Option | Default | Effect |
+|---|---|---|
+| `aws`, `gcp`, `azure` | | Which cloud (required) |
+| `--region <REGION>` | `AWS_REGION`, `AWS_DEFAULT_REGION`, the CLI profile's | aws: a region to scan (repeatable) |
+| `--all-regions` | off | aws: every region enabled in the account (`aws ec2 describe-regions`) |
+| `--project <ID>` | `gcloud config get-value project` | gcp: the project |
+| `--subscription <ID>` | the az CLI's current one | azure: the subscription (name or id) |
+| `--from-json <FILE\|DIR>` | | Saved CLI JSON instead of running the CLI: files, or directories of `*.json` files (repeatable; recognised by content). The commands are in the guide |
+| `--probe` | off | Also connect to the public endpoints found for a TLS handshake each (named targets: refused air-gapped) |
+| `--parallel <N>`, `--rate <N>` | 16, none | As for `k8s`, with `--probe` |
 
 ## `pcap`
 

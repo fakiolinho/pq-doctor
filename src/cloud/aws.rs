@@ -1,0 +1,750 @@
+//! `pq-doctor cloud aws`: ALB/NLB listeners, CloudFront distributions,
+//! API Gateway custom domains, and ACM certificates for the CBOM.
+//!
+//! Verdicts, from the resources' TLS settings (no connection):
+//! - ALB/NLB listeners: the SSL policy name, as `ecs` judges it (AWS's PQ
+//!   policies have a `PQ` part in the name).
+//!   https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html
+//! - CloudFront: hybrid ML-KEM (X25519MLKEM768, SecP256r1MLKEM768) on
+//!   TLS 1.3 for viewer connections under every security policy, on by
+//!   default since September 2025.
+//!   https://aws.amazon.com/about-aws/whats-new/2025/09/amazon-cloudfront-TLS-policy-post-quantum-support
+//!   https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html
+//! - API Gateway custom domains (Regional, private): policies with a `PQ`
+//!   part (`SecurityPolicy_TLS13_1_2_PQ_2025_09`, ...) use hybrid PQ key
+//!   exchange; the rest don't. Edge-optimized domains have no PQ policy in
+//!   the list, and AWS doesn't say whether their CloudFront edge's ML-KEM
+//!   applies: unknown.
+//!   https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies-list.html
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use anyhow::{bail, Result};
+use serde_json::Value;
+
+use super::{last, parse_time, s, Analysis, CloudCert};
+use crate::heal::{Remedy, Step};
+use crate::report::{Finding, Status};
+use crate::target::{Kind, Target};
+use crate::tls::StartTls;
+
+/// The aws CLI's JSON, gathered from files or calls.
+#[derive(Debug, Default)]
+pub struct Data {
+    /// `aws elbv2 describe-load-balancers` → `LoadBalancers`.
+    pub load_balancers: Vec<Value>,
+    /// `aws elbv2 describe-listeners` → `Listeners`.
+    pub listeners: Vec<Value>,
+    /// `aws cloudfront list-distributions` → `DistributionList.Items`.
+    pub distributions: Vec<Value>,
+    /// `aws apigateway get-domain-names` → `items`, with the region.
+    pub api_domains: Vec<(String, Value)>,
+    /// `aws acm list-certificates` → `CertificateSummaryList`.
+    pub certs: Vec<Value>,
+    /// `aws sts get-caller-identity` → `Account`.
+    pub account: Option<String>,
+    /// The regions scanned.
+    pub regions: BTreeSet<String>,
+    /// Calls that failed (no permission, service not in the region).
+    pub notes: Vec<String>,
+}
+
+/// The `region` and `account` parts of an ARN.
+fn arn_part(arn: &str, i: usize) -> Option<&str> {
+    arn.strip_prefix("arn:")?
+        .split(':')
+        .nth(i - 1)
+        .filter(|p| !p.is_empty())
+}
+
+/// The region in an API Gateway regional domain name
+/// (`d-abc.execute-api.eu-west-1.amazonaws.com`).
+fn region_in_host(h: &str) -> Option<&str> {
+    let mut parts = h.split('.');
+    parts.find(|p| *p == "execute-api")?;
+    parts.next()
+}
+
+impl Data {
+    /// Add one output, recognised by its top-level key. `region`: the
+    /// region the call was made in, when known.
+    pub fn ingest(&mut self, v: &Value, region: Option<&str>) -> Result<()> {
+        let arr = |k: &str| v.get(k).and_then(Value::as_array).cloned();
+        let mut known = false;
+        if let Some(lbs) = arr("LoadBalancers") {
+            self.load_balancers.extend(lbs);
+            known = true;
+        }
+        if let Some(ls) = arr("Listeners") {
+            self.listeners.extend(ls);
+            known = true;
+        }
+        if let Some(dl) = v.get("DistributionList") {
+            self.distributions.extend(
+                dl.get("Items")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default(),
+            );
+            known = true;
+        }
+        if let Some(items) = arr("items") {
+            for d in items {
+                let r = region
+                    .map(String::from)
+                    .or_else(|| region_in_host(s(&d, "regionalDomainName")).map(String::from))
+                    .or_else(|| arn_part(s(&d, "regionalCertificateArn"), 3).map(String::from))
+                    .unwrap_or_default();
+                self.api_domains.push((r, d));
+            }
+            known = true;
+        }
+        if let Some(c) = arr("CertificateSummaryList") {
+            self.certs.extend(c);
+            known = true;
+        }
+        if v.get("Account").is_some() && v.get("Arn").is_some() {
+            self.account = Some(s(v, "Account").to_string());
+            known = true;
+        }
+        if v.get("Regions").is_some() {
+            known = true;
+        }
+        if !known {
+            if v.get("Certificate").is_some() {
+                bail!("this is `aws acm describe-certificate` output: give `aws acm list-certificates --includes keyTypes=...` output");
+            }
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates` or `aws sts get-caller-identity` output");
+        }
+        if let Some(r) = region {
+            self.regions.insert(r.to_string());
+        }
+        Ok(())
+    }
+}
+
+/// Is this API Gateway security policy post-quantum? `None` when there is none.
+pub fn apigw_pq(policy: &str) -> Option<bool> {
+    (!policy.is_empty()).then(|| policy.split('_').any(|p| p == "PQ"))
+}
+
+/// The PQ API Gateway policy closest to `current` (FIPS if it was FIPS).
+/// There is no TLS 1.3-only PQ policy; every PQ one allows TLS 1.2.
+pub fn apigw_replacement(current: &str) -> &'static str {
+    if current.contains("FIPS") {
+        "SecurityPolicy_TLS13_1_2_FIPS_PFS_PQ_2025_09"
+    } else if current.contains("PFS") {
+        "SecurityPolicy_TLS13_1_2_PFS_PQ_2025_09"
+    } else {
+        "SecurityPolicy_TLS13_1_2_PQ_2025_09"
+    }
+}
+
+/// ACM's key algorithm (`RSA_2048`, `RSA-2048`, `EC_prime256v1`) as
+/// (algorithm, bits, curve).
+fn acm_key(k: &str) -> (String, Option<u32>, Option<String>) {
+    let k = k.replace('-', "_");
+    if let Some(bits) = k.strip_prefix("RSA_") {
+        return ("RSA".into(), bits.parse().ok(), None);
+    }
+    if let Some(c) = k.strip_prefix("EC_") {
+        let (curve, bits) = match c {
+            "prime256v1" => ("P-256", 256),
+            "secp384r1" => ("P-384", 384),
+            "secp521r1" => ("P-521", 521),
+            other => (other, 0),
+        };
+        return (
+            "EC".into(),
+            (bits > 0).then_some(bits),
+            Some(curve.to_string()),
+        );
+    }
+    (k, None, None)
+}
+
+const CLOUDFRONT_PQ: &str = "CloudFront offers X25519MLKEM768 and SecP256r1MLKEM768 on TLS 1.3 to viewers under every security policy, on by default since September 2025 (TLS 1.2 clients get a classical group)";
+
+/// Judge everything. `now`: Unix seconds, for certificate expiry.
+pub fn analyse(d: &Data, now: i64) -> Analysis {
+    let mut a = Analysis {
+        regions: d.regions.clone(),
+        ..Default::default()
+    };
+    a.notes.extend(d.notes.iter().cloned());
+    let mut account = d.account.clone();
+    // Load balancers by region: `ecs`'s listener rows, all of them.
+    let mut by_region: BTreeMap<String, crate::ecs::Data> = BTreeMap::new();
+    for lb in &d.load_balancers {
+        let arn = s(lb, "LoadBalancerArn");
+        let region = arn_part(arn, 3).unwrap_or("").to_string();
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        a.names.insert(s(lb, "LoadBalancerName").to_string());
+        by_region
+            .entry(region)
+            .or_default()
+            .load_balancers
+            .push(lb.clone());
+    }
+    for l in &d.listeners {
+        let region = arn_part(s(l, "LoadBalancerArn"), 3)
+            .unwrap_or("")
+            .to_string();
+        if let Some(e) = by_region.get_mut(&region) {
+            e.listeners.push(l.clone());
+        }
+    }
+    let several = by_region.len() > 1;
+    let mut skipped = vec![];
+    for (region, elb) in &by_region {
+        if !region.is_empty() {
+            a.regions.insert(region.clone());
+        }
+        let e = crate::ecs::analyse(elb);
+        for mut f in e.rows {
+            if several {
+                f.layer = format!("{} ({region})", f.layer);
+            }
+            a.rows.push(f);
+        }
+        a.targets.extend(e.targets);
+        skipped.extend(e.skipped);
+        a.notes.extend(e.notes);
+    }
+    if !skipped.is_empty() {
+        a.notes.push(format!(
+            "Listeners without TLS (not judged): {}.",
+            skipped.join(", ")
+        ));
+    }
+
+    for dist in &d.distributions {
+        let id = s(dist, "Id");
+        if account.is_none() {
+            account = arn_part(s(dist, "ARN"), 4).map(String::from);
+        }
+        let aliases: Vec<&str> = dist
+            .pointer("/Aliases/Items")
+            .and_then(Value::as_array)
+            .map(|v| v.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        let domain = s(dist, "DomainName");
+        let shown = aliases.first().copied().unwrap_or(domain);
+        let vc = dist.get("ViewerCertificate").cloned().unwrap_or_default();
+        let policy = match s(&vc, "MinimumProtocolVersion") {
+            "" => "TLSv1 (the default certificate's)",
+            p => p,
+        };
+        let mut viewer: Vec<&str> = vec![s(
+            dist.get("DefaultCacheBehavior").unwrap_or(&Value::Null),
+            "ViewerProtocolPolicy",
+        )];
+        if let Some(items) = dist
+            .pointer("/CacheBehaviors/Items")
+            .and_then(Value::as_array)
+        {
+            viewer.extend(items.iter().map(|b| s(b, "ViewerProtocolPolicy")));
+        }
+        let plain = viewer.contains(&"allow-all");
+        let mut detail = format!("security policy {policy}: {CLOUDFRONT_PQ}");
+        if plain {
+            detail.push_str("; but it also serves plain HTTP (ViewerProtocolPolicy allow-all), which has no key exchange at all");
+        }
+        if dist.get("Enabled") == Some(&Value::Bool(false)) {
+            detail.push_str("; the distribution is disabled");
+        }
+        detail.push_str(" (inferred)");
+        a.rows.push(
+            Finding::new(
+                format!("CloudFront {id} ({shown})"),
+                if plain { Status::Partial } else { Status::Pq },
+                detail,
+            )
+            .with_check("aws-cloudfront"),
+        );
+        for h in aliases.iter().copied().chain([domain]) {
+            if !h.is_empty() && !h.starts_with('*') {
+                let mut t = Target::new(Kind::Tls(StartTls::None), h, 443);
+                t.label = Some(format!("CloudFront {id}"));
+                a.targets.push(t);
+            }
+        }
+    }
+
+    for (region, dom) in &d.api_domains {
+        let name = s(dom, "domainName");
+        let types: Vec<&str> = dom
+            .pointer("/endpointConfiguration/types")
+            .and_then(Value::as_array)
+            .map(|v| v.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        let policy = s(dom, "securityPolicy");
+        if !region.is_empty() {
+            a.regions.insert(region.clone());
+        }
+        let kind = if types.is_empty() {
+            "REGIONAL".to_string()
+        } else {
+            types.join("+")
+        };
+        let at = if region.is_empty() {
+            kind.clone()
+        } else {
+            format!("{kind}, {region}")
+        };
+        let (status, detail) = if types.contains(&"EDGE") {
+            (
+                Status::Unknown,
+                format!("security policy {policy} ({at}): edge-optimized; API Gateway lists no post-quantum policy for edge-optimized domains, and AWS doesn't say whether the CloudFront edge in front of them negotiates ML-KEM. --probe checks it"),
+            )
+        } else {
+            match apigw_pq(policy) {
+                Some(true) => (
+                    Status::Pq,
+                    format!("security policy {policy} ({at}): a post-quantum policy, hybrid ML-KEM key exchange on TLS 1.3 (inferred)"),
+                ),
+                Some(false) => (
+                    Status::NotPq,
+                    format!(
+                        "security policy {policy} ({at}): classical key exchange only; API Gateway's PQ policies have PQ in the name (e.g. {}) (inferred)",
+                        apigw_replacement(policy)
+                    ),
+                ),
+                None => (
+                    Status::Unknown,
+                    format!("security policy none ({at}): the domain had no securityPolicy in the input"),
+                ),
+            }
+        };
+        a.rows.push(
+            Finding::new(format!("API Gateway domain {name}"), status, detail)
+                .with_check("aws-apigw-policy"),
+        );
+        if !name.is_empty() && !types.contains(&"PRIVATE") {
+            let mut t = Target::new(Kind::Tls(StartTls::None), name, 443);
+            t.label = Some(format!("API Gateway {name}"));
+            a.targets.push(t);
+        }
+    }
+
+    let mut cert_rows = vec![];
+    for c in &d.certs {
+        let arn = s(c, "CertificateArn");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let (alg, bits, curve) = acm_key(s(c, "KeyAlgorithm"));
+        let domain = s(c, "DomainName");
+        let sans: Vec<String> = c
+            .get("SubjectAlternativeNameSummaries")
+            .and_then(Value::as_array)
+            .map(|v| {
+                v.iter()
+                    .filter_map(Value::as_str)
+                    .filter(|n| *n != domain)
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let cert = CloudCert {
+            provider: "aws-acm".into(),
+            id: arn.to_string(),
+            domain: if domain.is_empty() { last(arn) } else { domain }.to_string(),
+            sans,
+            key_algorithm: alg,
+            key_size: bits,
+            curve,
+            not_before_unix: c.get("NotBefore").and_then(parse_time),
+            not_after_unix: c.get("NotAfter").and_then(parse_time),
+            issuer: None,
+            sha256: None,
+            state: c.get("Status").and_then(Value::as_str).map(String::from),
+            in_use: c.get("InUse").and_then(Value::as_bool),
+        };
+        cert_rows.push(cert.finding("ACM", now));
+    }
+    a.rows.extend(cert_rows);
+    if let Some(acct) = &account {
+        a.names.insert(acct.clone());
+    }
+    a.account = account;
+    a
+}
+
+/// The `aws-apigw-policy` and `aws-cloudfront` rows' fixes (`aws-elb-policy`
+/// is `ecs`'s).
+pub fn remedy(f: &Finding) -> Option<Remedy> {
+    match (f.check.as_str(), f.status) {
+        ("aws-apigw-policy", Status::NotPq) => {
+            let rest = f.detail.strip_prefix("security policy ")?;
+            let (current, rest) = rest.split_once(" (")?;
+            let at = rest.split(')').next().unwrap_or("");
+            let region = at.split(", ").nth(1);
+            let domain = f.layer.strip_prefix("API Gateway domain ").unwrap_or("<domain>");
+            let new = apigw_replacement(current);
+            Some(Remedy {
+                summary: "The custom domain's security policy is classical: switch it to one of API Gateway's post-quantum (PQ) policies. Enhanced policies need endpoint access mode STRICT.".into(),
+                steps: vec![
+                    Step {
+                        text: "Change the policy (takes about 15 minutes; lastUpdateStatus goes PENDING, then AVAILABLE):".into(),
+                        code: Some(format!(
+                            "aws apigateway update-domain-name --domain-name {domain}{} \\\n  --patch-operations '[{{\"op\":\"replace\",\"path\":\"/securityPolicy\",\"value\":\"{new}\"}},{{\"op\":\"replace\",\"path\":\"/endpointAccessMode\",\"value\":\"STRICT\"}}]'",
+                            region.map(|r| format!(" --region {r}")).unwrap_or_default()
+                        )),
+                    },
+                    Step {
+                        text: "Enhanced (SecurityPolicy_*) policies can't be used with mutual TLS or with HTTP API mappings on the same domain; every PQ policy also allows TLS 1.2. Policies: https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies-list.html".into(),
+                        code: None,
+                    },
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-cloudfront", Status::Partial) => Some(Remedy {
+            summary: "CloudFront's HTTPS is post-quantum, but this distribution also answers plain HTTP: redirect it to HTTPS.".into(),
+            steps: vec![Step {
+                text: "Set ViewerProtocolPolicy to redirect-to-https (or https-only) on the default and every other cache behavior, in the console, CloudFormation (AWS::CloudFront::Distribution) or Terraform (viewer_protocol_policy).".into(),
+                code: None,
+            }],
+            verify: Some("pq-doctor cloud aws --online".into()),
+        }),
+        _ => None,
+    }
+}
+
+/// The key types `acm list-certificates` lists: by default it lists only
+/// RSA 1024/2048 ones.
+pub const ACM_KEY_TYPES: &str =
+    "keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1";
+
+/// The regional services `fetch` calls in each region.
+pub const REGIONAL: [&str; 3] = ["elasticloadbalancing", "apigateway", "acm"];
+
+/// The API hosts the aws CLI contacts for these regions (`home`: where the
+/// account and the region list are asked).
+pub fn api_hosts(home: &str, regions: &[String], all_regions: bool) -> Vec<String> {
+    let mut h = vec![crate::ecs::api_host("sts", home)];
+    if all_regions {
+        h.push(crate::ecs::api_host("ec2", home));
+    }
+    h.push(if home.starts_with("cn-") {
+        "cloudfront.cn-northwest-1.amazonaws.com.cn".into()
+    } else {
+        "cloudfront.amazonaws.com".into()
+    });
+    for r in regions {
+        h.extend(REGIONAL.iter().map(|svc| crate::ecs::api_host(svc, r)));
+    }
+    h
+}
+
+const WHY: &str = "cloud aws: AWS API, called by the aws CLI";
+
+/// Every enabled region (`aws ec2 describe-regions`).
+pub fn all_regions(home: &str) -> Result<Vec<String>> {
+    super::record([crate::ecs::api_host("ec2", home)], WHY);
+    let v = crate::ecs::aws(home, &["ec2", "describe-regions"])?;
+    let mut r: Vec<String> = v
+        .get("Regions")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .map(|x| s(x, "RegionName").to_string())
+                .filter(|n| !n.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    r.sort();
+    Ok(r)
+}
+
+/// Gather everything through the aws CLI: read-only describe/list/get
+/// calls. Records the AWS API hosts as contacted. A call that fails (no
+/// permission) becomes a note; only `sts get-caller-identity` failing (no
+/// credentials) stops the run.
+pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
+    super::record(api_hosts(home, regions, false), WHY);
+    let mut d = Data::default();
+    let id = crate::ecs::aws(home, &["sts", "get-caller-identity"])?;
+    d.ingest(&id, None)?;
+    fn try_call(d: &mut Data, region: &str, args: &[&str], what: &str) {
+        match crate::ecs::aws(region, args) {
+            Ok(v) => {
+                if let Err(e) = d.ingest(&v, Some(region)) {
+                    d.notes.push(format!("{what} in {region}: {e}"));
+                }
+            }
+            Err(e) => d.notes.push(format!("{what} in {region} failed: {e}")),
+        }
+    }
+    crate::progress::step("Listing CloudFront distributions");
+    try_call(
+        &mut d,
+        home,
+        &["cloudfront", "list-distributions"],
+        "aws cloudfront list-distributions",
+    );
+    for (i, r) in regions.iter().enumerate() {
+        crate::progress::step(format!(
+            "Listing load balancers, API domains and certificates in {r} ({} of {})",
+            i + 1,
+            regions.len()
+        ));
+        let before = d.load_balancers.len();
+        try_call(
+            &mut d,
+            r,
+            &["elbv2", "describe-load-balancers"],
+            "aws elbv2 describe-load-balancers",
+        );
+        let lbs: Vec<String> = d.load_balancers[before..]
+            .iter()
+            .filter(|lb| matches!(s(lb, "Type"), "application" | "network"))
+            .map(|lb| s(lb, "LoadBalancerArn").to_string())
+            .collect();
+        for lb in &lbs {
+            try_call(
+                &mut d,
+                r,
+                &["elbv2", "describe-listeners", "--load-balancer-arn", lb],
+                "aws elbv2 describe-listeners",
+            );
+        }
+        try_call(
+            &mut d,
+            r,
+            &["apigateway", "get-domain-names"],
+            "aws apigateway get-domain-names",
+        );
+        try_call(
+            &mut d,
+            r,
+            &["acm", "list-certificates", "--includes", ACM_KEY_TYPES],
+            "aws acm list-certificates",
+        );
+        d.regions.insert(r.clone());
+    }
+    Ok(d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    pub(crate) fn fixture(name: &str) -> Value {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/cloud/aws")
+            .join(name);
+        serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap()
+    }
+
+    fn data() -> Data {
+        let mut d = Data::default();
+        for f in [
+            "sts-get-caller-identity.json",
+            "elbv2-describe-load-balancers.eu-west-1.json",
+            "elbv2-describe-listeners.eu-west-1.json",
+            "cloudfront-list-distributions.json",
+            "apigateway-get-domain-names.eu-west-1.json",
+            "acm-list-certificates.json",
+        ] {
+            d.ingest(&fixture(f), None).unwrap();
+        }
+        d
+    }
+
+    const NOW: i64 = 1_796_489_003; // 2026-12-06
+
+    #[test]
+    fn verdicts_per_service() {
+        let a = analyse(&data(), NOW);
+        let rows: Vec<(&str, Status, &str)> = a
+            .rows
+            .iter()
+            .map(|f| (f.layer.as_str(), f.status, f.check.as_str()))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    "ALB shop-alb:443 TLS policy",
+                    Status::NotPq,
+                    "aws-elb-policy"
+                ),
+                ("ALB shop-alb:8443 TLS policy", Status::Pq, "aws-elb-policy"),
+                ("NLB mqtt-nlb:8883 TLS policy", Status::Pq, "aws-elb-policy"),
+                (
+                    "CloudFront E2QWRUHAPOMQZL (shop.example.com)",
+                    Status::Pq,
+                    "aws-cloudfront"
+                ),
+                (
+                    "CloudFront E1LEGACYALLOW (d2legacy.cloudfront.net)",
+                    Status::Partial,
+                    "aws-cloudfront"
+                ),
+                (
+                    "API Gateway domain api.example.com",
+                    Status::NotPq,
+                    "aws-apigw-policy"
+                ),
+                (
+                    "API Gateway domain pq-api.example.com",
+                    Status::Pq,
+                    "aws-apigw-policy"
+                ),
+                (
+                    "API Gateway domain edge-api.example.com",
+                    Status::Unknown,
+                    "aws-apigw-policy"
+                ),
+                (
+                    "ACM certificate shop.example.com",
+                    Status::Info,
+                    "cloud-cert"
+                ),
+                (
+                    "ACM certificate api.example.com",
+                    Status::Info,
+                    "cloud-cert"
+                ),
+            ]
+        );
+        let detail = |i: usize| a.rows[i].detail.as_str();
+        assert!(detail(3).contains("X25519MLKEM768") && a.rows[3].inferred());
+        assert!(detail(4).contains("plain HTTP"));
+        assert!(
+            detail(5).contains("SecurityPolicy_TLS13_1_2_PQ_2025_09"),
+            "{}",
+            detail(5)
+        );
+        assert!(
+            detail(8).starts_with("RSA-2048, expires 2027-"),
+            "{}",
+            detail(8)
+        );
+        assert!(detail(9).starts_with("EC P-256"), "{}", detail(9));
+        assert_eq!(a.account.as_deref(), Some("123456789012"));
+        assert_eq!(
+            a.regions.iter().collect::<Vec<_>>(),
+            ["eu-west-1", "us-east-1"]
+        );
+        assert!(a.names.contains("shop-alb") && a.names.contains("123456789012"));
+        // HTTP listener and the gateway load balancer are left out with a note.
+        assert!(
+            a.notes.iter().any(|n| n.contains("shop-alb:80 (HTTP)")),
+            "{:?}",
+            a.notes
+        );
+        // Probe targets: listeners, CloudFront names, public API domains.
+        let hosts: Vec<String> = a
+            .targets
+            .iter()
+            .map(|t| format!("{}:{}", t.host, t.port))
+            .collect();
+        assert!(hosts.contains(&"shop-alb-1234.eu-west-1.elb.amazonaws.com:443".to_string()));
+        assert!(hosts.contains(&"shop.example.com:443".to_string()));
+        assert!(hosts.contains(&"d111111abcdef8.cloudfront.net:443".to_string()));
+        assert!(hosts.contains(&"api.example.com:443".to_string()));
+    }
+
+    #[test]
+    fn remedies() {
+        let a = analyse(&data(), NOW);
+        let r = remedy(&a.rows[5]).unwrap();
+        let code = r.steps[0].code.as_deref().unwrap();
+        assert!(
+            code.contains("--domain-name api.example.com --region eu-west-1"),
+            "{code}"
+        );
+        assert!(code.contains("SecurityPolicy_TLS13_1_2_PQ_2025_09") && code.contains("STRICT"));
+        assert!(remedy(&a.rows[4]).is_some());
+        assert!(remedy(&a.rows[3]).is_none() && remedy(&a.rows[6]).is_none());
+        // ELB rows keep ecs's fix.
+        assert!(crate::ecs::remedy(&a.rows[0]).is_some());
+    }
+
+    #[test]
+    fn several_regions_name_the_region() {
+        let mut d = data();
+        d.ingest(
+            &json!({"LoadBalancers": [{"LoadBalancerArn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/shop-alb/1",
+              "DNSName": "shop-alb-9.us-east-1.elb.amazonaws.com", "LoadBalancerName": "shop-alb", "Type": "application"}],
+              "Listeners": [{"LoadBalancerArn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/shop-alb/1",
+              "Port": 443, "Protocol": "HTTPS", "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"}]}),
+            None,
+        )
+        .unwrap();
+        let a = analyse(&d, NOW);
+        assert!(a
+            .rows
+            .iter()
+            .any(|f| f.layer == "ALB shop-alb:443 TLS policy (us-east-1)"));
+        assert!(a
+            .rows
+            .iter()
+            .any(|f| f.layer == "ALB shop-alb:443 TLS policy (eu-west-1)"));
+    }
+
+    #[test]
+    fn policies_and_keys() {
+        assert_eq!(apigw_pq("SecurityPolicy_TLS13_1_2_PQ_2025_09"), Some(true));
+        assert_eq!(
+            apigw_pq("SecurityPolicy_TLS13_1_2_FIPS_PFS_PQ_2025_09"),
+            Some(true)
+        );
+        assert_eq!(apigw_pq("SecurityPolicy_TLS13_1_3_2025_09"), Some(false));
+        assert_eq!(apigw_pq("TLS_1_2"), Some(false));
+        assert_eq!(apigw_pq(""), None);
+        assert_eq!(
+            apigw_replacement("SecurityPolicy_TLS13_1_3_FIPS_2025_09"),
+            "SecurityPolicy_TLS13_1_2_FIPS_PFS_PQ_2025_09"
+        );
+        assert_eq!(acm_key("RSA_2048"), ("RSA".into(), Some(2048), None));
+        assert_eq!(acm_key("RSA-4096"), ("RSA".into(), Some(4096), None));
+        assert_eq!(
+            acm_key("EC_secp384r1"),
+            ("EC".into(), Some(384), Some("P-384".into()))
+        );
+    }
+
+    #[test]
+    fn input_is_recognised() {
+        let mut d = Data::default();
+        assert!(d
+            .ingest(&json!({"Certificate": {}}), None)
+            .unwrap_err()
+            .to_string()
+            .contains("list-certificates"));
+        assert!(d.ingest(&json!({"Reservations": []}), None).is_err());
+        // An empty distribution list is fine.
+        d.ingest(&json!({"DistributionList": {"Quantity": 0}}), None)
+            .unwrap();
+        assert!(d.distributions.is_empty());
+    }
+
+    #[test]
+    fn hosts() {
+        let h = api_hosts("eu-west-1", &["eu-west-1".into(), "us-east-1".into()], true);
+        assert_eq!(
+            h,
+            [
+                "sts.eu-west-1.amazonaws.com",
+                "ec2.eu-west-1.amazonaws.com",
+                "cloudfront.amazonaws.com",
+                "elasticloadbalancing.eu-west-1.amazonaws.com",
+                "apigateway.eu-west-1.amazonaws.com",
+                "acm.eu-west-1.amazonaws.com",
+                "elasticloadbalancing.us-east-1.amazonaws.com",
+                "apigateway.us-east-1.amazonaws.com",
+                "acm.us-east-1.amazonaws.com",
+            ]
+        );
+    }
+}

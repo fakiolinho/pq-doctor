@@ -1,0 +1,363 @@
+//! `cloud aws|gcp|azure` from the canned CLI output in tests/fixtures/cloud:
+//! reports against the published schema, the asset and labels, the CBOM,
+//! --redact, --plan, exit codes and the network gate. No cloud is called:
+//! the CLIs only run with --online, which these tests never give.
+
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+use serde_json::Value;
+
+const SCHEMA: &str = include_str!("../docs/reference/report.schema.json");
+
+fn bin() -> Command {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_pq-doctor"));
+    c.env("NO_COLOR", "1").env_remove("PQ_DOCTOR_NETWORK");
+    c
+}
+
+fn fixtures(cloud: &str) -> String {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/cloud")
+        .join(cloud)
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn run(args: &[&str]) -> Output {
+    bin().args(args).output().unwrap()
+}
+
+fn report(args: &[&str]) -> Value {
+    let o = run(args);
+    assert!(
+        matches!(o.status.code(), Some(0 | 2)),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    let schema: Value = serde_json::from_str(SCHEMA).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let errors: Vec<String> = validator.iter_errors(&v).map(|e| e.to_string()).collect();
+    assert!(errors.is_empty(), "{args:?}: {errors:?}");
+    v
+}
+
+fn by_check(v: &Value, check: &str) -> Vec<(String, String)> {
+    v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["check"] == check)
+        .map(|f| {
+            (
+                f["layer"].as_str().unwrap().to_string(),
+                f["status"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn aws_from_saved_output() {
+    let dir = fixtures("aws");
+    let v = report(&["cloud", "aws", "--from-json", &dir, "--json"]);
+    assert_eq!(v["scope"], "cloud-aws");
+    assert_eq!(v["asset"], "123456789012");
+    assert_eq!(v["labels"]["cloud"], "aws");
+    assert_eq!(v["labels"]["regions"], "eu-west-1,us-east-1");
+    assert_eq!(
+        by_check(&v, "aws-cloudfront"),
+        [
+            (
+                "CloudFront E2QWRUHAPOMQZL (shop.example.com)".into(),
+                "pq".into()
+            ),
+            (
+                "CloudFront E1LEGACYALLOW (d2legacy.cloudfront.net)".into(),
+                "partial".into()
+            ),
+        ]
+    );
+    assert_eq!(by_check(&v, "aws-elb-policy").len(), 3);
+    assert_eq!(by_check(&v, "aws-apigw-policy").len(), 3);
+    assert_eq!(by_check(&v, "cloud-cert").len(), 2);
+    let cert = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "cloud-cert")
+        .unwrap();
+    assert_eq!(cert["evidence"]["protocol"], "x509");
+    assert_eq!(cert["evidence"]["cloud_cert"]["key_algorithm"], "RSA");
+    assert_eq!(cert["evidence"]["cloud_cert"]["key_size"], 2048);
+    // The non-PQ rows carry their fix.
+    let api = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["layer"] == "API Gateway domain api.example.com")
+        .unwrap();
+    assert!(api["fix"]["steps"][0]["code"]
+        .as_str()
+        .unwrap()
+        .contains("update-domain-name"));
+    // Nothing was contacted: verdicts need no connection.
+    assert!(v.get("contacted").is_none());
+    // --asset and --asset-label still win.
+    let v = report(&[
+        "cloud",
+        "aws",
+        "--from-json",
+        &dir,
+        "--json",
+        "--asset",
+        "prod",
+        "--asset-label",
+        "cloud=amazon",
+    ]);
+    assert_eq!(v["asset"], "prod");
+    assert_eq!(v["labels"]["cloud"], "amazon");
+    assert_eq!(v["labels"]["regions"], "eu-west-1,us-east-1");
+}
+
+#[test]
+fn gcp_and_azure_from_saved_output() {
+    let v = report(&["cloud", "gcp", "--from-json", &fixtures("gcp"), "--json"]);
+    assert_eq!(v["scope"], "cloud-gcp");
+    assert_eq!(v["asset"], "shop-prod-4821");
+    assert_eq!(v["labels"]["cloud"], "gcp");
+    assert_eq!(
+        by_check(&v, "gcp-ssl-policy"),
+        [
+            (
+                "HTTPS proxy api-proxy (europe-west1) TLS policy".into(),
+                "pq".into()
+            ),
+            ("SSL proxy mqtt-proxy TLS policy".into(), "not_pq".into()),
+            ("HTTPS proxy shop-proxy TLS policy".into(), "pq".into()),
+        ]
+    );
+    let v = report(&[
+        "cloud",
+        "azure",
+        "--from-json",
+        &fixtures("azure"),
+        "--json",
+    ]);
+    assert_eq!(v["scope"], "cloud-azure");
+    assert_eq!(v["asset"], "00000000-1111-2222-3333-444444444444");
+    assert_eq!(by_check(&v, "azure-afd-tls").len(), 4);
+    assert_eq!(by_check(&v, "azure-appgw-policy").len(), 3);
+    assert_eq!(by_check(&v, "azure-appservice-tls").len(), 3);
+    assert_eq!(by_check(&v, "cloud-cert").len(), 1);
+    // One file works as well as a directory.
+    let one = format!("{}/afd-custom-domain-list.shop-fd.json", fixtures("azure"));
+    let v = report(&["cloud", "azure", "--from-json", &one, "--json"]);
+    assert_eq!(by_check(&v, "azure-afd-tls").len(), 3);
+}
+
+#[test]
+fn cbom_lists_the_certificates() {
+    for (cloud, n) in [("aws", 2), ("gcp", 2), ("azure", 1)] {
+        let o = run(&["cloud", cloud, "--from-json", &fixtures(cloud), "--cbom"]);
+        assert_eq!(o.status.code(), Some(0));
+        let bom: Value = serde_json::from_slice(&o.stdout).unwrap();
+        let certs = bom["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["cryptoProperties"]["assetType"] == "certificate")
+            .count();
+        assert_eq!(certs, n, "{cloud}");
+        assert_eq!(
+            bom["metadata"]["properties"][0]["value"],
+            format!("cloud-{cloud}")
+        );
+    }
+}
+
+#[test]
+fn redact_hides_accounts_and_names() {
+    for (cloud, leaks) in [
+        (
+            "aws",
+            &[
+                "123456789012",
+                "shop-alb",
+                "shop.example.com",
+                "api.example.com",
+            ][..],
+        ),
+        (
+            "gcp",
+            &[
+                "shop-prod-4821",
+                "shop-proxy",
+                "legacy-compat",
+                "34.120.10.20",
+            ][..],
+        ),
+        (
+            "azure",
+            &[
+                "00000000-1111-2222-3333-444444444444",
+                "shop-rg",
+                "shop-agw",
+                "shop-kv",
+                "legacy-cdn",
+                "shop-web",
+            ][..],
+        ),
+    ] {
+        for format in ["--json", "--cbom"] {
+            let o = run(&[
+                "cloud",
+                cloud,
+                "--from-json",
+                &fixtures(cloud),
+                format,
+                "--redact-key",
+                "k",
+                "--fix",
+            ]);
+            assert_eq!(o.status.code(), Some(0), "{cloud}");
+            let out = String::from_utf8_lossy(&o.stdout);
+            for leak in leaks {
+                assert!(!out.contains(leak), "{cloud} {format}: {leak} in {out}");
+            }
+        }
+    }
+}
+
+#[test]
+fn exit_codes() {
+    let dir = fixtures("aws");
+    let o = run(&["cloud", "aws", "--from-json", &dir, "--strict"]);
+    assert_eq!(o.status.code(), Some(2));
+    let o = run(&["cloud", "aws", "--from-json", &dir, "--min-coverage", "50"]);
+    assert_eq!(o.status.code(), Some(0));
+    let o = run(&["cloud", "aws", "--from-json", &dir, "--min-coverage", "90"]);
+    assert_eq!(o.status.code(), Some(2));
+    // Only certificates: nothing to judge.
+    let certs = format!("{dir}/acm-list-certificates.json");
+    let o = run(&["cloud", "aws", "--from-json", &certs, "--strict"]);
+    assert_eq!(o.status.code(), Some(3));
+    // Not the right cloud's output.
+    let o = run(&["cloud", "gcp", "--from-json", &dir]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("not gcloud JSON"));
+    // Flags of another cloud.
+    let o = run(&["cloud", "gcp", "--region", "eu-west-1", "--plan"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("--region is for `cloud aws`"));
+}
+
+#[test]
+fn the_cli_needs_online_and_no_air_gap() {
+    for (cloud, cli) in [("aws", "aws"), ("gcp", "gcloud"), ("azure", "az")] {
+        let mut args = vec!["cloud", cloud];
+        match cloud {
+            "aws" => args.extend(["--region", "eu-west-1"]),
+            "gcp" => args.extend(["--project", "p-1"]),
+            _ => {}
+        }
+        let o = run(&args);
+        assert_eq!(o.status.code(), Some(1), "{cloud}");
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(
+            err.contains("add --online") && err.contains(&format!("the {cli} CLI")),
+            "{err}"
+        );
+        assert!(
+            err.contains("Contacted: nothing outside this machine"),
+            "{err}"
+        );
+        let o = bin()
+            .env("PQ_DOCTOR_NETWORK", "off")
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains(&format!("refusing to run the {cli} CLI"))
+        );
+        // --online under air-gap stops before anything runs.
+        let o = bin()
+            .env("PQ_DOCTOR_NETWORK", "off")
+            .args(&args)
+            .arg("--online")
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(1));
+    }
+    // Saved output needs no network, air-gapped included; probing it does.
+    let dir = fixtures("aws");
+    let o = bin()
+        .env("PQ_DOCTOR_NETWORK", "off")
+        .args(["cloud", "aws", "--from-json", &dir])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0));
+    let o = bin()
+        .env("PQ_DOCTOR_NETWORK", "off")
+        .args(["cloud", "aws", "--from-json", &dir, "--probe"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("(cloud --probe)"));
+}
+
+#[test]
+fn plans() {
+    let o = run(&[
+        "cloud",
+        "aws",
+        "--region",
+        "eu-west-1",
+        "--region",
+        "us-east-1",
+        "--plan",
+    ]);
+    assert_eq!(o.status.code(), Some(0));
+    let plan = String::from_utf8_lossy(&o.stdout);
+    for want in [
+        "REFUSED (needs --online): aws sts get-caller-identity (--region eu-west-1)",
+        "in eu-west-1, us-east-1: aws elbv2 describe-load-balancers",
+        "acm.us-east-1.amazonaws.com:443/tcp",
+        "cloudfront:ListDistributions",
+    ] {
+        assert!(plan.contains(want), "{want} not in {plan}");
+    }
+    let o = run(&[
+        "cloud",
+        "gcp",
+        "--project",
+        "p-1",
+        "--plan",
+        "--online",
+        "--json",
+    ]);
+    let p: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(p["command"], "cloud gcp");
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud compute ssl-policies list --project=p-1 --format=json"));
+    // From files with --probe: the endpoints it would contact.
+    let o = run(&[
+        "cloud",
+        "azure",
+        "--from-json",
+        &fixtures("azure"),
+        "--probe",
+        "--plan",
+    ]);
+    let plan = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        plan.contains("shop-fd-ep-abc123.z01.azurefd.net:443"),
+        "{plan}"
+    );
+    assert!(plan.contains("Runs\n  - nothing"), "{plan}");
+}

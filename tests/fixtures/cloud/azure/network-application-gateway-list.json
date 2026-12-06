@@ -1,0 +1,86 @@
+[
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/shop-agw",
+    "name": "shop-agw",
+    "type": "Microsoft.Network/applicationGateways",
+    "location": "westeurope",
+    "resourceGroup": "shop-rg",
+    "provisioningState": "Succeeded",
+    "operationalState": "Running",
+    "sku": {
+      "name": "WAF_v2",
+      "tier": "WAF_v2",
+      "capacity": 2
+    },
+    "defaultPredefinedSslPolicy": "AppGwSslPolicy20220101",
+    "sslPolicy": null,
+    "sslProfiles": [
+      {
+        "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/shop-agw/sslProfiles/legacy-clients",
+        "name": "legacy-clients",
+        "sslPolicy": {
+          "policyType": "Predefined",
+          "policyName": "AppGwSslPolicy20170401S"
+        }
+      }
+    ],
+    "httpListeners": [
+      {
+        "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/shop-agw/httpListeners/https-443",
+        "name": "https-443",
+        "protocol": "Https",
+        "hostName": "shop.example.com",
+        "frontendPort": {
+          "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/shop-agw/frontendPorts/port-443"
+        },
+        "sslCertificate": {
+          "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/shop-agw/sslCertificates/shop-cert"
+        }
+      },
+      {
+        "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/shop-agw/httpListeners/http-80",
+        "name": "http-80",
+        "protocol": "Http"
+      }
+    ]
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/old-agw",
+    "name": "old-agw",
+    "type": "Microsoft.Network/applicationGateways",
+    "location": "westeurope",
+    "resourceGroup": "shop-rg",
+    "sku": {
+      "name": "Standard_Medium",
+      "tier": "Standard",
+      "capacity": 2
+    },
+    "sslPolicy": {
+      "policyType": "Predefined",
+      "policyName": "AppGwSslPolicy20170401S"
+    },
+    "httpListeners": [
+      {
+        "name": "https",
+        "protocol": "Https"
+      }
+    ]
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Network/applicationGateways/http-only-agw",
+    "name": "http-only-agw",
+    "type": "Microsoft.Network/applicationGateways",
+    "location": "westeurope",
+    "resourceGroup": "shop-rg",
+    "sku": {
+      "name": "Standard_v2",
+      "tier": "Standard_v2"
+    },
+    "httpListeners": [
+      {
+        "name": "http",
+        "protocol": "Http"
+      }
+    ]
+  }
+]

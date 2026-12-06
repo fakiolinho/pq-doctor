@@ -1,0 +1,32 @@
+{
+    "items": [
+        {
+            "domainName": "api.example.com",
+            "certificateUploadDate": "2025-02-01T10:00:00+00:00",
+            "regionalDomainName": "d-abcde12345.execute-api.eu-west-1.amazonaws.com",
+            "regionalHostedZoneId": "ZLY8HYME6SFDD",
+            "regionalCertificateArn": "arn:aws:acm:eu-west-1:123456789012:certificate/0f6c3a2e-1111-4a8b-9c3d-5e6f7a8b9c0d",
+            "endpointConfiguration": {"types": ["REGIONAL"], "ipAddressType": "ipv4"},
+            "domainNameStatus": "AVAILABLE",
+            "securityPolicy": "TLS_1_2"
+        },
+        {
+            "domainName": "pq-api.example.com",
+            "regionalDomainName": "d-fghij67890.execute-api.eu-west-1.amazonaws.com",
+            "regionalCertificateArn": "arn:aws:acm:eu-west-1:123456789012:certificate/0f6c3a2e-1111-4a8b-9c3d-5e6f7a8b9c0d",
+            "endpointConfiguration": {"types": ["REGIONAL"], "ipAddressType": "dualstack"},
+            "domainNameStatus": "AVAILABLE",
+            "securityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09",
+            "endpointAccessMode": "STRICT"
+        },
+        {
+            "domainName": "edge-api.example.com",
+            "certificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/9a8b7c6d-2222-4e5f-8a9b-0c1d2e3f4a5b",
+            "distributionDomainName": "d3edge.cloudfront.net",
+            "distributionHostedZoneId": "Z2FDTNDATAQYW2",
+            "endpointConfiguration": {"types": ["EDGE"]},
+            "domainNameStatus": "AVAILABLE",
+            "securityPolicy": "TLS_1_2"
+        }
+    ]
+}

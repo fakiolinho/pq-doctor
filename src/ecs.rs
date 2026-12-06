@@ -342,17 +342,7 @@ pub fn asset(a: &Analysis) -> Option<String> {
 
 /// Running the aws CLI contacts AWS: only with `--online`, never air-gapped.
 pub fn preflight(gate: &crate::net::Gate) -> Result<()> {
-    if let Some(src) = &gate.airgap {
-        bail!(
-            "air-gapped by {src}: refusing to run the aws CLI, which contacts the AWS APIs. Run the aws commands elsewhere and give their output with --from-json"
-        );
-    }
-    if !gate.online {
-        bail!(
-            "listing ECS services runs the aws CLI, which contacts the AWS APIs with your credentials: add --online, or give saved aws CLI output with --from-json"
-        );
-    }
-    Ok(())
+    crate::cloud::preflight(gate, "aws", "the AWS APIs", "listing ECS services")
 }
 
 /// The region the aws CLI will use: `--region`, `AWS_REGION`,
@@ -379,32 +369,27 @@ pub fn region(flag: Option<&str>) -> Result<String> {
 
 /// The API hosts the aws CLI contacts for `region`.
 pub fn api_hosts(region: &str) -> [String; 2] {
+    [
+        api_host("ecs", region),
+        api_host("elasticloadbalancing", region),
+    ]
+}
+
+/// A regional AWS API host (`amazonaws.com.cn` in the China regions).
+pub fn api_host(service: &str, region: &str) -> String {
     let suffix = if region.starts_with("cn-") {
         "amazonaws.com.cn"
     } else {
         "amazonaws.com"
     };
-    [
-        format!("ecs.{region}.{suffix}"),
-        format!("elasticloadbalancing.{region}.{suffix}"),
-    ]
+    format!("{service}.{region}.{suffix}")
 }
 
-fn aws(region: &str, args: &[&str]) -> Result<Value> {
-    let out = std::process::Command::new("aws")
-        .args(args)
-        .args(["--region", region, "--output", "json"])
-        .output()
-        .context("running `aws` (is the AWS CLI installed and on PATH?)")?;
-    if !out.status.success() {
-        bail!(
-            "aws {}: {}",
-            args.iter().take(2).copied().collect::<Vec<_>>().join(" "),
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    serde_json::from_slice(&out.stdout)
-        .with_context(|| format!("unexpected output from aws {}", args.join(" ")))
+/// Run the aws CLI in `region`, JSON out.
+pub fn aws(region: &str, args: &[&str]) -> Result<Value> {
+    let mut all = args.to_vec();
+    all.extend(["--region", region, "--output", "json"]);
+    crate::cloud::run("aws", &all)
 }
 
 fn strings<'a>(v: &'a Value, key: &str) -> Vec<&'a str> {
