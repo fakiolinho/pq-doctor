@@ -6,7 +6,7 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 {
   "schema_version": "1.0",
   "tool": "pq-doctor",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "generated_at_unix": 1796489003,
   "scope": "probe",
   "asset": "web-01",

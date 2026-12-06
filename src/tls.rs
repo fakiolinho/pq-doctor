@@ -287,11 +287,42 @@ pub(crate) fn connect(host: &str, port: u16, timeout: Duration) -> Result<TcpStr
 
 /// Read one CRLF/LF-terminated line a byte at a time, so nothing after it
 /// (the start of TLS) is consumed.
+/// A socket whose reads and writes retry when a signal interrupts them
+/// (EINTR). Checks run in parallel and start child processes, so a signal
+/// (SIGCHLD, for one) can land on a thread blocked in a read; without the
+/// retry the handshake fails with "Interrupted system call".
+pub(crate) struct NoIntr<'a, S: Read + Write>(pub &'a mut S);
+
+impl<S: Read + Write> Read for NoIntr<'_, S> {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        loop {
+            match self.0.read(b) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                r => return r,
+            }
+        }
+    }
+}
+
+impl<S: Read + Write> Write for NoIntr<'_, S> {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        loop {
+            match self.0.write(b) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                r => return r,
+            }
+        }
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
 fn read_line(sock: &mut TcpStream, max: usize) -> Result<String> {
     let mut buf = Vec::new();
     let mut byte = [0u8; 1];
     loop {
-        let n = sock.read(&mut byte)?;
+        let n = NoIntr(&mut *sock).read(&mut byte)?;
         if n == 0 {
             bail!("connection closed");
         }
@@ -786,25 +817,25 @@ fn handshake(
         Path::Direct(mode) => {
             let server = starttls(&mut sock, mode, timeout)?;
             while conn.is_handshaking() {
-                conn.complete_io(&mut sock)?;
+                conn.complete_io(&mut NoIntr(&mut sock))?;
             }
             conn.send_close_notify();
-            let _ = conn.complete_io(&mut sock);
+            let _ = conn.complete_io(&mut NoIntr(&mut sock));
             server
         }
         Path::TdsStrict => {
             while conn.is_handshaking() {
-                conn.complete_io(&mut sock)?;
+                conn.complete_io(&mut NoIntr(&mut sock))?;
             }
             conn.send_close_notify();
-            let _ = conn.complete_io(&mut sock);
+            let _ = conn.complete_io(&mut NoIntr(&mut sock));
             Some("TDS 8.0 strict encryption".into())
         }
         Path::TdsPrelogin => {
             let version = mssql_prelogin(&mut sock)?;
             let mut wrapped = TdsTls::new(&mut sock);
             while conn.is_handshaking() {
-                conn.complete_io(&mut wrapped)?;
+                conn.complete_io(&mut NoIntr(&mut wrapped))?;
             }
             // Stop here: after the handshake TDS 7.x switches to bare TLS
             // records for the login, which pq-doctor never sends.
@@ -1010,7 +1041,7 @@ pub fn answers_redis_ping(host: &str, port: u16) -> bool {
         return false;
     }
     let mut b = [0u8; 1];
-    matches!(sock.read(&mut b), Ok(1) if b[0] == b'+' || b[0] == b'-')
+    matches!(NoIntr(&mut sock).read(&mut b), Ok(1) if b[0] == b'+' || b[0] == b'-')
 }
 
 /// A handshake that got no answer before the timeout: the port doesn't speak
@@ -1055,11 +1086,11 @@ mod tests {
                 let mut sock = stream.unwrap();
                 let mut conn = ServerConnection::new(cfg.clone()).unwrap();
                 while conn.is_handshaking() {
-                    if conn.complete_io(&mut sock).is_err() {
+                    if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
                         break;
                     }
                 }
-                let _ = conn.complete_io(&mut sock);
+                let _ = conn.complete_io(&mut NoIntr(&mut sock));
             }
         });
         port
@@ -1223,11 +1254,11 @@ mod tests {
                 }
                 let mut conn = ServerConnection::new(cfg.clone()).unwrap();
                 while conn.is_handshaking() {
-                    if conn.complete_io(&mut sock).is_err() {
+                    if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
                         break;
                     }
                 }
-                let _ = conn.complete_io(&mut sock);
+                let _ = conn.complete_io(&mut NoIntr(&mut sock));
             }
         });
         port
@@ -1359,11 +1390,11 @@ mod tests {
                 let mut conn = ServerConnection::new(cfg.clone()).unwrap();
                 if strict {
                     while conn.is_handshaking() {
-                        if conn.complete_io(&mut sock).is_err() {
+                        if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
                             break;
                         }
                     }
-                    let _ = conn.complete_io(&mut sock);
+                    let _ = conn.complete_io(&mut NoIntr(&mut sock));
                     continue;
                 }
                 let mut first = [0u8; 1];
@@ -1380,7 +1411,7 @@ mod tests {
                 }
                 let mut wrapped = TdsTls::new(&mut sock);
                 while conn.is_handshaking() {
-                    if conn.complete_io(&mut wrapped).is_err() {
+                    if conn.complete_io(&mut NoIntr(&mut wrapped)).is_err() {
                         break;
                     }
                 }
@@ -1476,11 +1507,11 @@ mod tests {
                 }
                 let mut conn = ServerConnection::new(cfg.clone()).unwrap();
                 while conn.is_handshaking() {
-                    if conn.complete_io(&mut sock).is_err() {
+                    if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
                         break;
                     }
                 }
-                let _ = conn.complete_io(&mut sock);
+                let _ = conn.complete_io(&mut NoIntr(&mut sock));
             }
         });
         port
@@ -1589,5 +1620,46 @@ mod tests {
             }
         });
         assert!(!answers_redis_ping("127.0.0.1", qport));
+    }
+
+    #[test]
+    fn interrupted_reads_and_writes_are_retried() {
+        struct Flaky {
+            left: u8,
+            out: Vec<u8>,
+        }
+        impl Read for Flaky {
+            fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+                if self.left > 0 {
+                    self.left -= 1;
+                    return Err(std::io::ErrorKind::Interrupted.into());
+                }
+                b[0] = b'x';
+                Ok(1)
+            }
+        }
+        impl Write for Flaky {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                if self.left > 0 {
+                    self.left -= 1;
+                    return Err(std::io::ErrorKind::Interrupted.into());
+                }
+                self.out.extend_from_slice(b);
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut f = Flaky {
+            left: 3,
+            out: vec![],
+        };
+        let mut b = [0u8; 1];
+        assert_eq!(NoIntr(&mut f).read(&mut b).unwrap(), 1);
+        assert_eq!(b[0], b'x');
+        f.left = 2;
+        assert_eq!(NoIntr(&mut f).write(b"hi").unwrap(), 2);
+        assert_eq!(f.out, b"hi");
     }
 }

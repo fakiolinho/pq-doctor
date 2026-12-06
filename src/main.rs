@@ -123,11 +123,6 @@ struct Cli {
     #[arg(long, global = true, hide = true, conflicts_with = "online")]
     offline: bool,
 
-    /// No effect: what pq-doctor reads depends on whether it runs as root (or with the Linux
-    /// capabilities), not on a flag. Accepted for scripts written for 0.11.0; removed in 0.12.
-    #[arg(long, global = true, hide = true)]
-    privileged: bool,
-
     /// Name the report (JSON, HTML, Markdown, SARIF): its `asset` field. Default: the hostname; for
     /// `k8s` the cluster (kube-system namespace UID, or the kubectl context with --services-json /
     /// --ingresses-json); for `probe` with one target, that host:port.
@@ -1182,12 +1177,6 @@ fn real_main() -> Result<ExitCode> {
         use std::io::IsTerminal;
         if std::io::stderr().is_terminal() {
             eprintln!("pq-doctor: --offline is the default now (nothing leaves this machine without --online); the flag does nothing.");
-        }
-    }
-    if cli.privileged {
-        use std::io::IsTerminal;
-        if std::io::stderr().is_terminal() {
-            eprintln!("pq-doctor: --privileged does nothing and will be removed in 0.12: running as root (or with the Linux capabilities) is what adds reads.");
         }
     }
     // The network policy for this run: machine-wide config, environment,

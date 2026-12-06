@@ -351,16 +351,11 @@ fn min_coverage_is_validated_and_scoped() {
 }
 
 #[test]
-fn privileged_is_accepted_hidden_and_changes_nothing() {
-    let with = run(&["--privileged", "--plan"]);
-    let without = run(&["--plan"]);
-    assert_eq!(with.status.code(), Some(0));
-    assert_eq!(
-        with.stdout, without.stdout,
-        "--privileged must not change the plan"
-    );
-    let help = run(&["--help"]);
-    assert!(!String::from_utf8_lossy(&help.stdout).contains("--privileged"));
+fn privileged_is_gone() {
+    // Removed in 0.12 (deprecated in 0.11.1): root or the capabilities decide.
+    let o = bin().args(["--privileged", "--plan"]).output().unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("--privileged"));
 }
 
 /// An evidence pack (jackline-control-evidence-pack/1) signed with a fresh

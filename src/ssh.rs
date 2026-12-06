@@ -76,7 +76,7 @@ fn read_line(sock: &mut std::net::TcpStream) -> Result<String> {
     let mut buf = Vec::new();
     let mut b = [0u8; 1];
     loop {
-        if sock.read(&mut b)? == 0 {
+        if crate::tls::NoIntr(&mut *sock).read(&mut b)? == 0 {
             bail!("connection closed during banner");
         }
         if b[0] == b'\n' {

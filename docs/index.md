@@ -11,47 +11,47 @@ hide:
 **Is your stack post-quantum? Every layer, measured, in one table, with a fix plan for every red row.**
 
 <!-- screenshot:scan -->
-![pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 post-quantum, 8 not PQ, 1 info](assets/scan.svg)
+![pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 PQ ready, 8 not PQ ready, 1 info](assets/scan.svg)
 
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.11.2
+      █▀▀▄ ▄▀▀█   pq-doctor  0.12.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
-      Verdict: 2 of 10 layers post-quantum (20%); 8 need action (8 not PQ).
+      Verdict: 2 of 10 layers PQ ready (20%); 8 need action (8 not PQ ready).
       Fix first: System OpenSSL, HTTPS on this box (:443), nginx config, Asterisk SIP signalling (+4
       more)
 
       This machine
-      ● System OpenSSL            not PQ        OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
-      ● HTTPS on this box (:443)  not PQ        TLS 1.3, classical only: X25519; cert RSA-2048
+      ● System OpenSSL            not PQ ready  OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
+      ● HTTPS on this box (:443)  not PQ ready  TLS 1.3, classical only: X25519; cert RSA-2048
                                                 (classical)
-      ● nginx config              not PQ        OpenSSL 3.0.13 has no ML-KEM; no ssl_ecdh_curve override
-      ● Asterisk SIP signalling   not PQ        TLS pinned below 1.3, so no PQ is possible:
+      ● nginx config              not PQ ready  OpenSSL 3.0.13 has no ML-KEM; no ssl_ecdh_curve override
+      ● Asterisk SIP signalling   not PQ ready  TLS pinned below 1.3, so no PQ is possible:
                                                 transport-tls (method=tlsv1_2)
-      ● Asterisk media (SRTP)     not PQ        1 of 2 endpoints send RTP unencrypted
+      ● Asterisk media (SRTP)     not PQ ready  1 of 2 endpoints send RTP unencrypted
                                                 (media_encryption=no)
-      ● SSH server (:22)          post-quantum  OpenSSH_9.6p1: offers
+      ● SSH server (:22)          PQ ready      OpenSSH_9.6p1: offers
                                                 sntrup761x25519-sha512@openssh.com; host key
                                                 rsa-sha2-512 (classical)
 
       Outbound
-      ● curl outbound             not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
-      ● PHP outbound (curl ext)   not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
-      ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
+      ● curl outbound             not PQ ready  OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+      ● PHP outbound (curl ext)   not PQ ready  OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+      ● SSH client (outbound)     PQ ready      OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
                                                 needs 9.9+)
 
       Databases and services
-      ● PostgreSQL (:5432)        not PQ        TLS 1.3, classical only: secp256r1; cert RSA-2048
+      ● PostgreSQL (:5432)        not PQ ready  TLS 1.3, classical only: secp256r1; cert RSA-2048
                                                 (classical); listens on loopback only, so nothing off
                                                 this machine reaches it today (verdict kept: a main
                                                 service)
       ● Listening services        info          2 listening processes: 2 covered above; 1 listening port
                                                 with no visible owning process
 
-      2 post-quantum · 8 not PQ · 1 info
+      2 PQ ready · 8 not PQ ready · 1 info
       Add -v to list the 2 items behind Listening services.
       Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
       classical almost everywhere.
