@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.16.1 - 2026-12-06
+
+Docs and contract fixes: link previews for the docs site, and the documented, tested asset contract for fleet reports.
+
 ### Added
 
 - **Link previews for the docs** ([#109](https://github.com/fakiolinho/pq-doctor/issues/109)): every page has Open Graph and Twitter card tags (title, description, canonical URL) and a 1200×630 social card image, so shared links show a title, a description and the pq-doctor card. `scripts/social_card.sh` re-renders the card from `docs/assets/social-card.svg`.
