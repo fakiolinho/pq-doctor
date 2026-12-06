@@ -810,7 +810,7 @@ enum Cmd {
         wait: Wait,
     },
     /// AWS, Google Cloud or Azure: every load balancer, CDN and app front end's TLS policy (PQ or not), and the managed certificates, through the cloud's own CLI.
-    #[command(display_order = 10)]
+    #[command(display_order = 11)]
     Cloud {
         /// Which cloud: aws, gcp or azure.
         #[arg(value_enum)]
@@ -904,7 +904,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
-    #[command(display_order = 13)]
+    #[command(display_order = 14)]
     Logs {
         /// Access-log files whose lines include the key-exchange group (nginx $ssl_curve)
         #[arg(required = true)]
@@ -915,7 +915,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Read TLS and SSH handshakes from packet captures (tcpdump, Wireshark): a verdict per connection, for any device.
-    #[command(display_order = 11)]
+    #[command(display_order = 12)]
     Pcap {
         /// Capture files: .pcap or .pcapng, e.g. from `tcpdump -w capture.pcap`
         #[arg(required = true)]
@@ -931,7 +931,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Read a mobile app package (.apk, .aab, .ipa or an .app bundle): the TLS stacks it ships and whether they can offer ML-KEM.
-    #[command(display_order = 12)]
+    #[command(display_order = 13)]
     App {
         /// App packages: .apk, .aab, .ipa, or an .app directory (iOS or macOS)
         #[arg(required = true)]
@@ -942,7 +942,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Check a signed evidence pack offline (jackline-control-evidence-pack/1): its signature, its signer and every file in it.
-    #[command(display_order = 14)]
+    #[command(display_order = 15)]
     Verify {
         /// The evidence pack: a .zip with MANIFEST.json and MANIFEST.json.sig
         pack: PathBuf,
@@ -952,7 +952,7 @@ enum Cmd {
         key: Option<String>,
     },
     /// Send this host's scan (or a saved --json report) to a fleet server that accepts pq-doctor JSON. Contacts only that URL (--online adds the scan's outbound checks); the token comes from PQ_DOCTOR_TOKEN.
-    #[command(display_order = 15)]
+    #[command(display_order = 16)]
     Push {
         /// The server's ingest URL, e.g. https://control.example/api/v1/reports. HTTPS only
         /// (http:// is accepted for a server on this machine, for testing).
@@ -973,7 +973,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Merge saved --json reports (files, directories of *.json, or - for stdin, one report or NDJSON) into one fleet view: each asset's coverage, what to fix first across the fleet, every row. Reads only local files.
-    #[command(display_order = 16)]
+    #[command(display_order = 17)]
     Merge {
         /// Reports: files, directories (every *.json and *.ndjson under them) or - for stdin
         #[arg(required = true, value_name = "REPORTS|DIR|-")]
@@ -991,17 +991,17 @@ enum Cmd {
         judge: Judge,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
-    #[command(display_order = 18)]
+    #[command(display_order = 19)]
     Completions {
         /// The shell to complete for.
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
     /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
-    #[command(display_order = 19)]
+    #[command(display_order = 20)]
     Man,
     /// Serve a self-hosted trace endpoint over HTTPS for the outbound checks on an internal network (--trace-url). The only command that listens.
-    #[command(display_order = 17)]
+    #[command(display_order = 18)]
     TraceServer {
         /// Address and port to listen on. Only there: 127.0.0.1 keeps it on this machine.
         #[arg(long, default_value = "127.0.0.1:8443", value_name = "ADDR:PORT")]
