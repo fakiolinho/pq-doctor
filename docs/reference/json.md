@@ -8,6 +8,7 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
   "version": "0.10.0",
   "generated_at_unix": 1796489003,
   "scope": "probe",
+  "coverage": { "pq": 0, "partial": 0, "not_pq": 1, "unknown": 0, "total": 1, "percent": 0 },
   "findings": [
     {
       "layer": "tls github.com:443",
@@ -33,6 +34,7 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
 | `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `k8s`, `pcap`, `app` or `heal`. `logs` appears only in `--cbom` output. |
+| `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts, their `total` (info rows are left out), and `percent`, `pq` out of `total` as an integer rounded down (99.6 is 99). `percent` is `null` when `total` is 0 (nothing to judge). A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
 | `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
 | `findings[].status` | string | `pq`, `partial`, `not_pq`, `unknown` or `info` (a note, not a verdict, including local-only services; never fails `--strict`) |
 | `findings[].detail` | string | What was seen |
@@ -55,8 +57,11 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
   "lines": 182330,
   "with_group": 182330,
   "pq": 166656,
-  "groups": { "P-256": 2114, "X25519": 13560, "X25519MLKEM768": 166656 }
+  "groups": { "P-256": 2114, "X25519": 13560, "X25519MLKEM768": 166656 },
+  "coverage": { "pq": 166656, "partial": 0, "not_pq": 15674, "unknown": 0, "total": 182330, "percent": 91 }
 }
 ```
+
+`coverage` here counts connections, not rows: `pq` out of `with_group`, rounded down, `null` when no line had a group.
 
 Field names and status values are stable within a minor version. Changes are listed in the [changelog](https://github.com/fakiolinho/pq-doctor/blob/main/CHANGELOG.md).

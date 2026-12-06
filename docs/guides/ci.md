@@ -2,12 +2,20 @@
 
 Fixes slip back: a new server from an old image, a config copied from a 2019 blog post, a provider that rolls back. `--strict` makes pq-doctor exit with status **2** when any row is not PQ, and **3** when there was nothing to judge, so it can gate a pipeline or wake someone up.
 
+Not there yet? Gate on progress instead: `--min-coverage <PERCENT>` exits **2** when fewer than that share of the judged rows are post-quantum, and **3** when there was nothing to judge, so coverage can't slide back while you work through the rest:
+
+```bash
+pq-doctor scan --min-coverage 80
+```
+
+Coverage is the verdict line's "17 of 31 layers post-quantum (54%)": partial counts as not yet post-quantum, info rows are left out, and the percentage is rounded down. It is a count, not a score ([why](../concepts/how-it-works.md#why-coverage-and-not-a-score)). Raise the threshold as you fix rows, and switch to `--strict` when you reach zero red rows; the two work together too.
+
 | Exit status | Meaning |
 |---|---|
-| 0 | Done; with `--strict`, nothing is not PQ |
+| 0 | Done; with `--strict`, nothing is not PQ; with `--min-coverage`, coverage is at or above the threshold |
 | 1 | pq-doctor itself failed (bad arguments, an option the command doesn't take, unreadable file, no Kubernetes credentials) |
-| 2 | `--strict` and at least one row is not PQ |
-| 3 | `--strict` and nothing to judge: no row has a verdict (a log without `$ssl_curve`, a capture without handshakes) |
+| 2 | `--strict` and at least one row is not PQ, or coverage below `--min-coverage` |
+| 3 | `--strict` or `--min-coverage`, and nothing to judge: no row has a verdict (a log without `$ssl_curve`, a capture without handshakes) |
 
 Partial, unknown and info rows don't fail `--strict`: they need a human decision, not a red build. A typo in a flag exits 1, never 2, and a gate that saw nothing exits 3 instead of passing; treat anything but 0 as a failed gate.
 
@@ -77,4 +85,10 @@ Every run with `--json` has the same shape ([JSON output](../reference/json.md))
 
 ```bash
 pq-doctor probe --json shop.example.com | jq -r '.findings[] | select(.status == "not_pq") | .layer'
+```
+
+To chart progress, keep `coverage` from each run (`percent` is `null` when nothing was judged):
+
+```bash
+pq-doctor scan --json | jq -c '{at: .generated_at_unix, coverage}'
 ```

@@ -8,7 +8,7 @@
 
 use std::io::IsTerminal;
 
-use crate::report::{self, Finding, Status};
+use crate::report::{self, Coverage, Finding, Status};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ColorChoice {
@@ -199,16 +199,33 @@ fn status_color(s: Status) -> &'static str {
     }
 }
 
+/// Characters a terminal shows: colour codes (`ESC [ ... m`) take no room.
+fn visible(s: &str) -> usize {
+    let mut n = 0;
+    let mut esc = false;
+    for c in s.chars() {
+        if esc {
+            esc = c != 'm';
+        } else if c == '\x1b' {
+            esc = true;
+        } else {
+            n += 1;
+        }
+    }
+    n
+}
+
 /// Greedy word wrap. Words longer than `width` stay whole on their own line.
+/// Colour codes don't count towards the width.
 pub fn wrap(text: &str, width: usize) -> Vec<String> {
     let width = width.max(10);
     let mut lines = Vec::new();
     let mut cur = String::new();
     for word in text.split_whitespace() {
         let needed = if cur.is_empty() {
-            word.chars().count()
+            visible(word)
         } else {
-            cur.chars().count() + 1 + word.chars().count()
+            visible(&cur) + 1 + visible(word)
         };
         if needed > width && !cur.is_empty() {
             lines.push(std::mem::take(&mut cur));
@@ -271,7 +288,15 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
         out.push_str(&plain(&lines, with_detail, marks, st));
     }
     out.push('\n');
-    out.push_str(&format!("  {}\n", summary(findings, st)));
+    let mut tally = summary(findings, st);
+    // The verdict block already gives coverage; `logs` rows are groups,
+    // and its share row is the coverage (by connection).
+    if !(with_detail && has_verdict(scope)) && scope != "logs" {
+        if let Some(c) = coverage_text(&Coverage::of(findings), st) {
+            tally.push_str(&format!("{}{c}", st.dim(" · ")));
+        }
+    }
+    out.push_str(&format!("  {tally}\n"));
     if marks {
         out.push_str(&format!(
             "  {}\n",
@@ -283,15 +308,24 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
     out
 }
 
-/// The overall picture in a line or two, above the table.
+/// "17 of 31 layers post-quantum (54%)", the status word coloured; None
+/// when no row has a verdict.
+pub fn coverage_text(c: &Coverage, st: &Style) -> Option<String> {
+    let p = c.percent?;
+    Some(format!(
+        "{} of {} layer{} {} ({p}%)",
+        c.pq,
+        c.total,
+        if c.total == 1 { "" } else { "s" },
+        st.status(Status::Pq)
+    ))
+}
+
+/// The overall picture in a line or two, above the table: coverage, what
+/// needs action, and what to fix first.
 pub fn verdict(findings: &[Finding], by_section: bool, st: &Style) -> String {
-    let count = |s: Status| findings.iter().filter(|f| f.status == s).count();
-    let (not, partial, unknown, pq) = (
-        count(Status::NotPq),
-        count(Status::Partial),
-        count(Status::Unknown),
-        count(Status::Pq),
-    );
+    let cov = Coverage::of(findings);
+    let (not, partial, unknown) = (cov.not_pq, cov.partial, cov.unknown);
     let todo = report::needs_action(findings, by_section);
     let unknown_text = |lead: &str| {
         format!(
@@ -299,41 +333,47 @@ pub fn verdict(findings: &[Finding], by_section: bool, st: &Style) -> String {
             st.status(Status::Unknown)
         )
     };
-    let mut first = if todo.is_empty() {
-        let mut t = format!("{} nothing classical found", st.bold("Verdict:"),);
-        if pq > 0 {
-            t.push_str(&format!(": {pq} {}", st.status(Status::Pq)));
+    let first = match coverage_text(&cov, st) {
+        None => format!(
+            "{} nothing to judge: no row has a post-quantum verdict.",
+            st.bold("Verdict:")
+        ),
+        Some(c) if todo.is_empty() => {
+            let mut t = format!("{} nothing classical found: {c}", st.bold("Verdict:"));
+            if unknown > 0 {
+                t.push_str(&unknown_text(", "));
+            }
+            t.push('.');
+            t
         }
-        if unknown > 0 {
-            t.push_str(&unknown_text(if pq > 0 { ", " } else { ", but " }));
+        Some(c) => {
+            let mut parts = Vec::new();
+            if not > 0 {
+                parts.push(format!("{not} {}", st.status(Status::NotPq)));
+            }
+            if partial > 0 {
+                parts.push(format!("{partial} {}", st.status(Status::Partial)));
+            }
+            let mut t = format!(
+                "{} {c}; {} need{} action ({})",
+                st.bold("Verdict:"),
+                todo.len(),
+                if todo.len() == 1 { "s" } else { "" },
+                parts.join(", ")
+            );
+            if unknown > 0 {
+                t.push_str(&unknown_text("; "));
+            }
+            t.push('.');
+            t
         }
-        t.push('.');
-        t
-    } else {
-        let mut parts = Vec::new();
-        if not > 0 {
-            parts.push(format!("{not} {}", st.status(Status::NotPq)));
-        }
-        if partial > 0 {
-            parts.push(format!("{partial} {}", st.status(Status::Partial)));
-        }
-        let mut t = format!(
-            "{} {} of {} row{} need{} action ({})",
-            st.bold("Verdict:"),
-            todo.len(),
-            findings.len(),
-            if findings.len() == 1 { "" } else { "s" },
-            if todo.len() == 1 { "s" } else { "" },
-            parts.join(", ")
-        );
-        if unknown > 0 {
-            t.push_str(&unknown_text("; "));
-        }
-        t.push('.');
-        t
     };
-    first.push('\n');
-    let mut out = format!("  {first}");
+    let mut out = String::new();
+    for (i, line) in wrap(&first, st.width.saturating_sub(4)).iter().enumerate() {
+        out.push_str(if i == 0 { "  " } else { "    " });
+        out.push_str(line);
+        out.push('\n');
+    }
     if !todo.is_empty() {
         const SHOWN: usize = 4;
         let names: Vec<&str> = todo.iter().take(SHOWN).map(|f| f.layer.as_str()).collect();
@@ -519,10 +559,10 @@ pub fn verbose_hint(findings: &[Finding], st: &Style) -> Option<String> {
 
 /// The header above `pq-doctor heal`: the logo on a color terminal, like the
 /// audit, or one plain line otherwise.
-pub fn heal_header(findings: &[Finding], st: &Style) -> String {
+pub fn heal_header(findings: &[Finding], coverage: &Coverage, st: &Style) -> String {
     let n = findings.len();
     let sub = format!("heal · {n} layer{} checked", if n == 1 { "" } else { "s" });
-    if st.color {
+    let mut out = if st.color {
         format!("{}\n", st.banner(&sub))
     } else {
         format!(
@@ -530,7 +570,12 @@ pub fn heal_header(findings: &[Finding], st: &Style) -> String {
             st.bold("pq-doctor"),
             st.dim(&format!("· {sub}"))
         )
+    };
+    // Where the plan starts from.
+    if let Some(c) = coverage_text(coverage, st) {
+        out.push_str(&format!("{} {c}.\n\n", st.bold("Now:")));
     }
+    out
 }
 
 /// Dim, wrapped lines indented by two spaces (footers and hints).
@@ -737,7 +782,7 @@ mod tests {
 
     #[test]
     fn heal_has_a_header() {
-        let plain = heal_header(&rows(), &Style::plain(80));
+        let plain = heal_header(&rows(), &Coverage::of(&rows()), &Style::plain(80));
         assert!(
             plain.starts_with("pq-doctor · heal · 3 layers checked"),
             "{plain}"
@@ -746,7 +791,7 @@ mod tests {
             color: true,
             ..Style::plain(80)
         };
-        assert!(heal_header(&rows(), &st)
+        assert!(heal_header(&rows(), &Coverage::of(&rows()), &st)
             .contains(MARK[0].split(' ').next().unwrap().chars().next().unwrap()));
     }
 
@@ -764,7 +809,9 @@ mod tests {
         );
         let out = render(&fs, "host", true, &Style::plain(120));
         assert!(
-            out.contains("Verdict: 3 of 5 rows need action (2 not PQ, 1 partial)."),
+            out.contains(
+                "Verdict: 2 of 5 layers post-quantum (40%); 3 need action (2 not PQ, 1 partial)."
+            ),
             "{out}"
         );
         // Servers before clients in the "fix first" list.
@@ -807,11 +854,75 @@ mod tests {
             Finding::new("System OpenSSL", Status::Pq, "OpenSSL 3.5"),
             Finding::new("Redis (:6379)", Status::Unknown, "timed out"),
         ];
-        let v = verdict(&fs, true, &Style::plain(100));
+        let v = verdict(&fs, true, &Style::plain(120));
         assert_eq!(
             v,
-            "  Verdict: nothing classical found: 1 post-quantum, 1 unknown (pq-doctor couldn't tell).\n"
+            "  Verdict: nothing classical found: 1 of 2 layers post-quantum (50%), 1 unknown (pq-doctor couldn't tell).\n"
         );
+        // Narrow terminals wrap it under the verdict.
+        let narrow = verdict(&fs, true, &Style::plain(60));
+        assert!(narrow.lines().count() > 1, "{narrow}");
+        assert!(narrow.lines().all(|l| l.chars().count() <= 60), "{narrow}");
+    }
+
+    #[test]
+    fn verdict_with_nothing_to_judge() {
+        let fs = vec![Finding::new("SSH keys", Status::Info, "classical")];
+        assert_eq!(
+            verdict(&fs, true, &Style::plain(100)),
+            "  Verdict: nothing to judge: no row has a post-quantum verdict.\n"
+        );
+    }
+
+    #[test]
+    fn coverage_leaves_out_info_and_counts_partial_as_not_yet() {
+        let mut fs = rows();
+        fs.push(Finding::new("SSH keys", Status::Info, "classical"));
+        let v = verdict(&fs, true, &Style::plain(120));
+        assert!(
+            v.contains("Verdict: 1 of 3 layers post-quantum (33%); 2 need action"),
+            "{v}"
+        );
+    }
+
+    #[test]
+    fn other_scopes_show_coverage_in_the_tally() {
+        for scope in ["pcap", "app"] {
+            let out = render(&rows(), scope, true, &Style::plain(120));
+            assert!(
+                out.contains(
+                    "1 post-quantum · 1 partial · 1 not PQ · 1 of 3 layers post-quantum (33%)"
+                ),
+                "{out}"
+            );
+        }
+        // Verdict scopes give it once, at the top; logs' share row is its coverage.
+        let probe = render(&rows(), "probe", true, &Style::plain(120));
+        assert_eq!(probe.matches("layers post-quantum").count(), 1, "{probe}");
+        let logs = render(&rows(), "logs", true, &Style::plain(120));
+        assert!(!logs.contains("layers post-quantum"), "{logs}");
+        // --brief drops the verdict, so the tally carries it.
+        let brief = render(&rows(), "host", false, &Style::plain(120));
+        assert!(
+            brief.contains("1 of 3 layers post-quantum (33%)"),
+            "{brief}"
+        );
+    }
+
+    #[test]
+    fn heal_header_says_where_the_plan_starts() {
+        let h = heal_header(&rows(), &Coverage::of(&rows()), &Style::plain(80));
+        assert!(h.contains("Now: 1 of 3 layers post-quantum (33%)."), "{h}");
+        let none = [Finding::new("x", Status::Info, "")];
+        assert!(!heal_header(&none, &Coverage::of(&none), &Style::plain(80)).contains("Now:"));
+    }
+
+    #[test]
+    fn wrap_ignores_colour_codes() {
+        let red = "\x1b[1;31mnot\x1b[0m";
+        let text = format!("{red} {red} {red}");
+        assert_eq!(wrap(&text, 11).len(), 1);
+        assert_eq!(visible(red), 3);
     }
 
     #[test]

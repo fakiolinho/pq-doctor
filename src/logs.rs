@@ -41,6 +41,12 @@ pub struct LogStats {
 }
 
 impl LogStats {
+    /// Coverage by connection: post-quantum handshakes out of those that
+    /// logged a group.
+    pub fn coverage(&self) -> crate::report::Coverage {
+        crate::report::Coverage::new(self.pq, 0, self.with_group - self.pq, 0)
+    }
+
     pub fn pq_percent(&self) -> Option<f64> {
         (self.with_group > 0).then(|| self.pq as f64 * 100.0 / self.with_group as f64)
     }
@@ -97,6 +103,8 @@ mod tests {
         assert_eq!(s.pq, 2);
         assert_eq!(s.groups["X25519MLKEM768"], 2);
         assert_eq!(s.pq_percent(), Some(50.0));
+        let c = s.coverage();
+        assert_eq!((c.pq, c.not_pq, c.total, c.percent), (2, 2, 4, Some(50)));
     }
 
     #[test]
@@ -104,5 +112,6 @@ mod tests {
         let mut s = LogStats::default();
         s.add_line("plain combined log line without curve");
         assert_eq!(s.pq_percent(), None);
+        assert_eq!(s.coverage().percent, None);
     }
 }

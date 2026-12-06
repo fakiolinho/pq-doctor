@@ -239,3 +239,109 @@ fn strict_with_a_pq_verdict_exits_0() {
     let (c, _, err) = code(&["logs", log.to_str().unwrap(), "--strict"]);
     assert_eq!(c, Some(0), "{err}");
 }
+
+#[test]
+fn coverage_is_in_the_json() {
+    let from = saved_report();
+    let o = run(&["heal", "--from", from.to_str().unwrap(), "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(
+        v["coverage"],
+        serde_json::json!({"pq": 1, "partial": 0, "not_pq": 1, "unknown": 0, "total": 2, "percent": 50})
+    );
+    // logs counts connections.
+    let log = tmp("half.log");
+    std::fs::write(
+        &log,
+        "1.2.3.4 \"GET /\" 200 TLSv1.3 X25519MLKEM768\n1.2.3.4 \"GET /\" 200 TLSv1.3 x25519\n1.2.3.4 \"GET /\" 200 TLSv1.3 x25519\n",
+    )
+    .unwrap();
+    let o = run(&["logs", log.to_str().unwrap(), "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["coverage"]["total"], 3);
+    assert_eq!(v["coverage"]["percent"], 33, "rounded down");
+    // Nothing judged: percent is null, not 0 or 100.
+    let empty = tmp("empty-cov.log");
+    std::fs::write(&empty, "no curve here\n").unwrap();
+    let o = run(&["logs", empty.to_str().unwrap(), "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["coverage"]["total"], 0);
+    assert!(v["coverage"]["percent"].is_null(), "{v}");
+}
+
+#[test]
+fn coverage_is_in_the_table_and_html() {
+    let from = saved_report();
+    let from = from.to_str().unwrap();
+    let (_, out, _) = code(&["heal", "--from", from]);
+    assert!(out.contains("1 of 2 layers post-quantum (50%)"), "{out}");
+    let (_, html, _) = code(&["heal", "--from", from, "--format", "html"]);
+    assert!(html.contains("id=\"coverage\""), "no coverage line");
+    assert!(html.contains("1 of 2 layers post-quantum (50%)"));
+}
+
+#[test]
+fn min_coverage_exits_0_2_or_3() {
+    let from = saved_report(); // 1 of 2 post-quantum: 50%
+    let from = from.to_str().unwrap();
+    let (c, _, err) = code(&["heal", "--from", from, "--min-coverage", "50"]);
+    assert_eq!(c, Some(0), "{err}");
+    let (c, _, err) = code(&["heal", "--from", from, "--min-coverage", "51"]);
+    assert_eq!(c, Some(2), "{err}");
+    let (c, _, _) = code(&["heal", "--from", from, "--min-coverage", "51", "--json"]);
+    assert_eq!(c, Some(2), "same with --json");
+    // --strict still fails on the classical row, whatever the threshold.
+    let (c, _, _) = code(&["heal", "--from", from, "--min-coverage", "0", "--strict"]);
+    assert_eq!(c, Some(2));
+
+    let log = tmp("third.log");
+    std::fs::write(
+        &log,
+        "1.2.3.4 \"GET /\" 200 TLSv1.3 X25519MLKEM768\n1.2.3.4 \"GET /\" 200 TLSv1.3 X25519MLKEM768\n1.2.3.4 \"GET /\" 200 TLSv1.3 x25519\n",
+    )
+    .unwrap();
+    let log = log.to_str().unwrap();
+    // 2 of 3 is 66.6%: 66, so 67 fails.
+    let (c, _, _) = code(&["logs", log, "--min-coverage", "66"]);
+    assert_eq!(c, Some(0));
+    let (c, _, _) = code(&["logs", log, "--min-coverage", "67"]);
+    assert_eq!(c, Some(2));
+
+    // Nothing to judge: 3, even at 0.
+    let empty = tmp("empty-min.log");
+    std::fs::write(&empty, "no curve here\n").unwrap();
+    for args in [
+        &["logs", empty.to_str().unwrap(), "--min-coverage", "0"][..],
+        &[
+            "logs",
+            empty.to_str().unwrap(),
+            "--min-coverage",
+            "80",
+            "--json",
+        ],
+    ] {
+        let (c, _, err) = code(args);
+        assert_eq!(c, Some(3), "{args:?}: {err}");
+    }
+}
+
+#[test]
+fn min_coverage_is_validated_and_scoped() {
+    for bad in ["101", "-1", "half", "80%"] {
+        let (c, _, err) = code(&["heal", "--from", "x.json", "--min-coverage", bad]);
+        assert_eq!(c, Some(1), "{bad}: {err}");
+    }
+    // Before or after `scan`, like --strict; --plan judges nothing.
+    for args in [
+        &["--min-coverage", "80", "--plan"][..],
+        &["scan", "--min-coverage", "80", "--plan"],
+        &["--min-coverage", "80", "scan", "--plan"],
+    ] {
+        let (c, _, err) = code(args);
+        assert_eq!(c, Some(0), "{args:?}: {err}");
+    }
+    let (_, out, _) = code(&["probe", "--help"]);
+    assert!(out.contains("--min-coverage <PERCENT>"), "{out}");
+    let (c, _, err) = code(&["completions", "bash", "--min-coverage", "80"]);
+    assert_eq!(c, Some(1), "{err}");
+}

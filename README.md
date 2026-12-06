@@ -150,11 +150,12 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | Flag | Effect |
 |---|---|
 | `--format html -o report.html` | A single self-contained HTML report (summary, grouped tables, filters, fix plan) to open in a browser or attach to a ticket. Makes no network requests when opened. |
-| `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`); same as `--format json`. |
+| `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `coverage`, `findings[]`); same as `--format json`. |
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
 | `--strict` | Exit status 2 if any row is not PQ, 3 if there was nothing to judge: drop it into CI, cron or a deploy gate. Usage errors exit 1. |
+| `--min-coverage <PERCENT>` | Exit status 2 if fewer than PERCENT of the judged rows are post-quantum (the verdict's "17 of 31 layers post-quantum (54%)"), 3 if there was nothing to judge: gate on progress before you reach zero red rows. A count, not a score. |
 | `--brief` | Row and status only: hide the detail column. |
 | `--style boxed` | A bordered table instead of plain rows. |
 | `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |

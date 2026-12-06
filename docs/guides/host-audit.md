@@ -74,7 +74,7 @@ The same items are always in `--json`, under `items`.
 
 ## Reading the table
 
-The table opens with a **verdict**: how many rows need action (not PQ or partial), how many pq-doctor couldn't tell, and the rows to fix first. Servers come before clients in that list: the box's own TLS and servers, then databases and services, then `--domain` rows, then outbound clients and developer tools.
+The table opens with a **verdict**: the coverage ("17 of 31 layers post-quantum (54%)": rows with a verdict, info rows left out, partial not yet counted; see [Coverage](../concepts/how-it-works.md#coverage)), how many rows need action (not PQ or partial), how many pq-doctor couldn't tell, and the rows to fix first. Servers come before clients in that list: the box's own TLS and servers, then databases and services, then `--domain` rows, then outbound clients and developer tools.
 
 The rows are grouped into sections, and inside each one the red rows come first, then partial and unknown, then post-quantum, then info:
 
