@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fakiolinho.github.io/pq-doctor/reference/report.schema.json",
+  "title": "pq-doctor report",
+  "description": "What `pq-doctor <command> --json` prints (every command, `logs` and `heal` included). schema_version 1.x: fields are only added within a major version.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool",
+    "version",
+    "generated_at_unix",
+    "scope",
+    "asset",
+    "hostname",
+    "os",
+    "counts",
+    "coverage",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this shape: \"1.0\". Additive changes bump the minor.",
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "tool": { "const": "pq-doctor" },
+    "version": { "description": "pq-doctor's version.", "type": "string" },
+    "generated_at_unix": { "description": "When the report was made, Unix seconds.", "type": "integer", "minimum": 0 },
+    "scope": {
+      "description": "The command that made the report.",
+      "enum": ["host", "probe", "docker", "k8s", "pcap", "app", "logs", "heal"]
+    },
+    "asset": {
+      "description": "--asset, or the hostname. The machine pq-doctor ran on, also for probe, k8s and docker.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "hostname": { "description": "The hostname of the machine pq-doctor ran on.", "type": "string", "minLength": 1 },
+    "machine_id": {
+      "description": "HMAC-SHA256 (hex) of the OS machine id, keyed by \"pq-doctor machine-id v1\". Absent inside containers and when the OS has none.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "os": { "description": "OS name and version, e.g. \"macOS 27.2\", \"Ubuntu 24.04\", \"Windows 11\".", "type": "string" },
+    "labels": {
+      "description": "--asset-label KEY=VALUE. Absent when none were given.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9_.-]{1,63}$" },
+      "additionalProperties": { "type": "string", "maxLength": 256, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$" }
+    },
+    "counts": {
+      "description": "Rows by status: every row, info included.",
+      "type": "object",
+      "required": ["pq", "partial", "not_pq", "unknown", "info", "total"],
+      "properties": {
+        "pq": { "$ref": "#/$defs/count" },
+        "partial": { "$ref": "#/$defs/count" },
+        "not_pq": { "$ref": "#/$defs/count" },
+        "unknown": { "$ref": "#/$defs/count" },
+        "info": { "$ref": "#/$defs/count" },
+        "total": { "$ref": "#/$defs/count" }
+      }
+    },
+    "coverage": {
+      "description": "How much of what was judged is post-quantum (rows; connections for logs). Info rows are left out.",
+      "type": "object",
+      "required": ["pq", "partial", "not_pq", "unknown", "total", "percent"],
+      "properties": {
+        "pq": { "$ref": "#/$defs/count" },
+        "partial": { "$ref": "#/$defs/count" },
+        "not_pq": { "$ref": "#/$defs/count" },
+        "unknown": { "$ref": "#/$defs/count" },
+        "total": { "$ref": "#/$defs/count" },
+        "percent": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 }
+      }
+    },
+    "summary": {
+      "description": "A command's own summary: pcap's connection totals, logs' line and group counts."
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "actions": {
+      "description": "heal only: the fix plan, ranked and grouped.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/action" }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "status": { "enum": ["pq", "partial", "not_pq", "unknown", "info"] },
+    "step": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string" },
+        "code": { "type": "string" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["id", "layer", "status", "detail", "check"],
+      "properties": {
+        "id": {
+          "description": "Stable id, unique within the report: <check>:<slug>.",
+          "type": "string",
+          "pattern": "^[a-z0-9.:-]+:[a-z0-9.-]+$"
+        },
+        "layer": { "type": "string" },
+        "status": { "$ref": "#/$defs/status" },
+        "detail": { "type": "string" },
+        "check": { "type": "string", "minLength": 1 },
+        "section": {
+          "enum": ["machine", "outbound", "services", "developer-tools", "outside", "other"]
+        },
+        "fix": {
+          "type": "object",
+          "required": ["summary", "steps"],
+          "properties": {
+            "summary": { "type": "string" },
+            "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+            "verify": { "type": "string" }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "status": { "$ref": "#/$defs/status" },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "required": ["protocol"],
+          "properties": {
+            "protocol": { "type": "string" },
+            "endpoint": { "type": "string" },
+            "version": { "type": "string" },
+            "key_exchange": { "type": "string" },
+            "pq_key_exchange": { "type": "string" },
+            "signature": { "type": "string" },
+            "cert": {
+              "type": "object",
+              "required": ["subject", "issuer", "key_algorithm", "signature_algorithm", "not_before_unix", "not_after_unix", "sha256", "pq"],
+              "properties": {
+                "subject": { "type": "string" },
+                "issuer": { "type": "string" },
+                "key_algorithm": { "type": "string" },
+                "key_size": { "type": "integer" },
+                "curve": { "type": "string" },
+                "signature_algorithm": { "type": "string" },
+                "not_before_unix": { "type": "integer" },
+                "not_after_unix": { "type": "integer" },
+                "sha256": { "type": "string" },
+                "pq": { "type": "boolean" }
+              }
+            },
+            "ssh_kex": { "type": "array", "items": { "type": "string" } },
+            "ssh_host_keys": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "connections": {
+          "description": "pcap only: every connection behind the row.",
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "required": ["number", "priority", "title", "fixes", "steps", "sudo"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "priority": { "enum": ["first", "then", "optional"] },
+        "title": { "type": "string" },
+        "fixes": { "type": "array", "items": { "type": "string" } },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "verify": { "type": "string" },
+        "sudo": { "type": "boolean" }
+      }
+    }
+  }
+}

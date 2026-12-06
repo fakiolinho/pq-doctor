@@ -162,7 +162,11 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | Flag | Effect |
 |---|---|
 | `--format html -o report.html` | A single self-contained HTML report (summary, grouped tables, filters, fix plan) to open in a browser or attach to a ticket. Makes no network requests when opened. |
-| `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `coverage`, `findings[]`); same as `--format json`. |
+| `--json` | Machine-readable output, the same envelope for every command (`schema_version`, `scope`, `asset`, `hostname`, `machine_id`, `os`, `labels`, `counts`, `coverage`, `findings[]` with a stable `id` each); same as `--format json`. [JSON Schema](docs/reference/report.schema.json). |
+| `--format markdown` | A short summary and a table of every row, for an issue, a PR or a wiki. |
+| `--format sarif` | SARIF 2.1.0 for GitHub code scanning (`github/codeql-action/upload-sarif`): an alert per row that isn't post-quantum. |
+| `--asset <name>` | The `asset` the report is filed under (default: the hostname). |
+| `--asset-label k=v` | Add a label to the report's `labels`, e.g. `env=prod`. Repeatable. |
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |

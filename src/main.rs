@@ -5,9 +5,11 @@ mod app;
 mod cbom;
 mod cert;
 mod docker;
+mod export;
 mod heal;
 mod host;
 mod html;
+mod identity;
 mod k8s;
 mod logs;
 mod outside;
@@ -64,7 +66,8 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Cmd>,
 
-    /// Output format: table, json, or html (a self-contained report to open in a browser).
+    /// Output format: table, json, html (a self-contained report to open in a browser), markdown
+    /// (summary and table, for issues and PRs) or sarif (SARIF 2.1.0, for GitHub code scanning).
     #[arg(
         long,
         global = true,
@@ -107,6 +110,16 @@ struct Cli {
     /// capabilities), not on a flag. Accepted for scripts written for 0.11.0; removed in 0.12.
     #[arg(long, global = true, hide = true)]
     privileged: bool,
+
+    /// Name this machine in reports (JSON, HTML, Markdown, SARIF): their `asset` field. Default: the
+    /// hostname.
+    #[arg(long, global = true, value_name = "NAME", value_parser = identity::parse_asset)]
+    asset: Option<String>,
+
+    /// Add a label to reports' `labels` object, e.g. env=prod (repeatable). Keys: 1 to 63 of
+    /// A-Z a-z 0-9 _ . -; values: up to 256 characters, no control characters.
+    #[arg(long = "asset-label", global = true, value_name = "KEY=VALUE", value_parser = identity::parse_label)]
+    asset_labels: Vec<(String, String)>,
 
     /// Dry run: print what the command would read, run and connect to, and the privileges it needs,
     /// then exit without doing it.
@@ -168,8 +181,7 @@ fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     }
 }
 
-/// What `--format` selects. New formats (markdown, sarif) slot in here and
-/// in [`emit`].
+/// What `--format` selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum Format {
     /// Aligned rows for a terminal (the default).
@@ -178,6 +190,22 @@ enum Format {
     Json,
     /// A single self-contained HTML file: summary, grouped tables, fix plan.
     Html,
+    /// A summary and a Markdown table, for issues, PRs and wikis.
+    Markdown,
+    /// SARIF 2.1.0, for GitHub code scanning (results for rows that aren't post-quantum).
+    Sarif,
+}
+
+impl Format {
+    fn name(self) -> &'static str {
+        match self {
+            Format::Table => "table",
+            Format::Json => "json",
+            Format::Html => "html",
+            Format::Markdown => "markdown",
+            Format::Sarif => "sarif",
+        }
+    }
 }
 
 impl Cli {
@@ -228,15 +256,20 @@ impl Cli {
         coverage: Coverage,
         summary: Option<serde_json::Value>,
     ) -> Report {
-        Report {
-            tool: "pq-doctor",
-            version: env!("CARGO_PKG_VERSION"),
-            generated_at_unix: now(),
-            scope: scope.to_string(),
-            coverage,
-            summary,
-            findings,
-        }
+        let id = identity::Identity::collect(self.asset.as_deref(), &self.asset_labels);
+        Report::new(scope, findings, coverage, summary, id, now())
+    }
+
+    /// A report in a text format: JSON, Markdown or SARIF.
+    fn render(&self, report: &Report) -> Result<String> {
+        Ok(match self.format() {
+            Format::Markdown => export::markdown(report),
+            Format::Sarif => format!(
+                "{}\n",
+                serde_json::to_string_pretty(&export::sarif(report))?
+            ),
+            _ => format!("{}\n", serde_json::to_string_pretty(report)?),
+        })
     }
 
     /// The HTML page for a report.
@@ -245,7 +278,7 @@ impl Cli {
             && !matches!(&self.command, Some(Cmd::Heal { from: Some(_), .. }));
         let meta = html::Meta {
             command: html::command_line(),
-            host: if local { html::hostname() } else { None },
+            host: local.then(|| report.identity.asset.clone()),
             footer: footer.to_string(),
             heal,
         };
@@ -686,15 +719,9 @@ fn emit_with(
         format!("{}\n", serde_json::to_string_pretty(&bom)?)
     } else {
         match cli.format() {
-            Format::Json => format!(
-                "{}\n",
-                serde_json::to_string_pretty(&cli.report(
-                    scope,
-                    findings,
-                    coverage,
-                    summary.map(|s| s.json)
-                ))?
-            ),
+            Format::Json | Format::Markdown | Format::Sarif => {
+                cli.render(&cli.report(scope, findings, coverage, summary.map(|s| s.json)))?
+            }
             Format::Html => {
                 let summary = summary.map(|s| s.json);
                 cli.html(
@@ -834,11 +861,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         format: if cli.cbom {
             "cbom"
         } else {
-            match cli.format() {
-                Format::Table => "table",
-                Format::Json => "json",
-                Format::Html => "html",
-            }
+            cli.format().name()
         },
     };
     let p = match &cli.command {
@@ -929,6 +952,10 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
     };
+    let mut p = p;
+    if !cli.cbom && cli.format() != Format::Table {
+        plan::add_identity(&mut p);
+    }
     // The plan itself always goes to stdout: --plan writes nothing.
     if cli.format() == Format::Json {
         println!("{}", serde_json::to_string_pretty(&p)?);
@@ -1210,6 +1237,9 @@ fn real_main() -> Result<ExitCode> {
             let coverage = Coverage::of(&findings);
             let code = exit_for(&cli, &findings, &coverage);
             let out = match cli.format() {
+                Format::Markdown | Format::Sarif => {
+                    cli.render(&cli.report("heal", findings, coverage, None))?
+                }
                 Format::Json => {
                     // The report as every command prints it, plus the plan's
                     // actions (ranked, grouped) as a field of their own.
@@ -1278,13 +1308,7 @@ fn real_main() -> Result<ExitCode> {
             // Coverage here counts connections, not rows: the share of
             // handshakes that negotiated a post-quantum group.
             let coverage = stats.coverage();
-            if cli.format() == Format::Json {
-                let mut json = serde_json::to_value(&stats)?;
-                json["coverage"] = serde_json::to_value(coverage)?;
-                cli.deliver(&format!("{}\n", serde_json::to_string_pretty(&json)?))?;
-                return Ok(exit_for(&cli, &findings, &coverage));
-            }
-            if findings.is_empty() {
+            if findings.is_empty() && cli.format() == Format::Table {
                 println!(
                     "Read {} lines but found no key-exchange group in them.\n{}",
                     stats.lines,
@@ -1292,13 +1316,18 @@ fn real_main() -> Result<ExitCode> {
                 );
                 return Ok(exit_for(&cli, &findings, &coverage));
             }
+            // The counts behind the rows, as `summary` in the report.
+            let summary = Summary {
+                lines: Vec::new(),
+                json: serde_json::to_value(&stats)?,
+            };
             emit_with(
                 &cli,
                 "logs",
                 findings,
                 "",
                 &heal::Os::Remote,
-                None,
+                Some(summary),
                 Some(coverage),
             )
         }

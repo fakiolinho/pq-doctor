@@ -35,6 +35,10 @@ impl Status {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Finding {
+    /// Stable id, unique within a report: `<check>:<slug>`. Set when the
+    /// report is built ([`assign_ids`]); empty (and left out) before.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
     pub layer: String,
     pub status: Status,
     pub detail: String,
@@ -110,6 +114,7 @@ impl Finding {
         let layer = layer.into();
         let check = check_for_layer(&layer).to_string();
         Finding {
+            id: String::new(),
             layer,
             status,
             detail: detail.into(),
@@ -490,12 +495,48 @@ impl Coverage {
     }
 }
 
+/// The version of the report's JSON shape (`docs/reference/report.schema.json`).
+/// Additive changes bump the minor, breaking ones the major.
+pub const SCHEMA_VERSION: &str = "1.0";
+
+/// Rows by status: every row, info included.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Counts {
+    pub pq: u64,
+    pub partial: u64,
+    pub not_pq: u64,
+    pub unknown: u64,
+    pub info: u64,
+    pub total: u64,
+}
+
+impl Counts {
+    pub fn of(findings: &[Finding]) -> Self {
+        let count = |s: Status| findings.iter().filter(|f| f.status == s).count() as u64;
+        Counts {
+            pq: count(Status::Pq),
+            partial: count(Status::Partial),
+            not_pq: count(Status::NotPq),
+            unknown: count(Status::Unknown),
+            info: count(Status::Info),
+            total: findings.len() as u64,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct Report {
+    pub schema_version: &'static str,
     pub tool: &'static str,
     pub version: &'static str,
     pub generated_at_unix: u64,
     pub scope: String,
+    /// The machine pq-doctor ran on (for `probe`, `k8s` and `docker`
+    /// too: not the targets).
+    #[serde(flatten)]
+    pub identity: crate::identity::Identity,
+    /// Rows by status.
+    pub counts: Counts,
     /// What share of the judged rows is post-quantum (connections, for
     /// `logs`).
     pub coverage: Coverage,
@@ -503,6 +544,310 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<serde_json::Value>,
     pub findings: Vec<Finding>,
+}
+
+impl Report {
+    /// A report: ids assigned, rows counted. `coverage` is the command's
+    /// own (`logs` counts connections); `generated_at_unix` is now.
+    pub fn new(
+        scope: &str,
+        mut findings: Vec<Finding>,
+        coverage: Coverage,
+        summary: Option<serde_json::Value>,
+        identity: crate::identity::Identity,
+        generated_at_unix: u64,
+    ) -> Report {
+        assign_ids(&mut findings);
+        Report {
+            schema_version: SCHEMA_VERSION,
+            tool: "pq-doctor",
+            version: env!("CARGO_PKG_VERSION"),
+            generated_at_unix,
+            scope: scope.to_string(),
+            identity,
+            counts: Counts::of(&findings),
+            coverage,
+            summary,
+            findings,
+        }
+    }
+}
+
+/// Give every row its id: `<check>:<slug>`, unique in the report. A slug
+/// that is already taken gets `-2`, `-3`, ... in row order.
+pub fn assign_ids(findings: &mut [Finding]) {
+    let mut seen = std::collections::HashSet::new();
+    for f in findings {
+        let check = if f.check.is_empty() {
+            check_for_layer(&f.layer)
+        } else {
+            f.check.as_str()
+        };
+        let base = format!("{check}:{}", layer_slug(&f.layer, check));
+        let mut id = base.clone();
+        let mut n = 2;
+        while !seen.insert(id.clone()) {
+            id = format!("{base}-{n}");
+            n += 1;
+        }
+        f.id = id;
+    }
+}
+
+/// A row about an endpoint: `<protocol> <host>:<port>` (`probe`, `k8s`,
+/// `pcap`, `--domain`), where the endpoint is the identity and its port
+/// stays in the id.
+fn is_endpoint(layer: &str) -> bool {
+    let mut words = layer.split_whitespace();
+    let (Some(proto), Some(target)) = (words.next(), words.next()) else {
+        return false;
+    };
+    proto
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && target.rsplit_once(':').is_some_and(|(h, p)| {
+            !h.is_empty() && !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())
+        })
+}
+
+/// A word that is a version: `3.0.13`, `v1.2`, `120.0.6099.0`, `1.22rc1`, `27`
+/// (not `3DES`).
+fn is_version(w: &str) -> bool {
+    let w = w.strip_prefix(['v', 'V']).unwrap_or(w);
+    w.starts_with(|c: char| c.is_ascii_digit())
+        && (w.contains('.') || w.bytes().all(|b| b.is_ascii_digit()))
+        && w.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+'))
+}
+
+/// The part of a row's id after the check: the layer, lower-cased, with
+/// what changes between runs on the same machine left out (local ports,
+/// pids, paths, versions). Endpoints keep host and port, without a
+/// leading protocol word that repeats the check.
+pub fn layer_slug(layer: &str, check: &str) -> String {
+    let mut words: Vec<String> = Vec::new();
+    if is_endpoint(layer) {
+        let short = check.rsplit(':').next().unwrap_or(check);
+        for (i, w) in layer.split_whitespace().enumerate() {
+            if i == 0 && (w.eq_ignore_ascii_case(check) || w.eq_ignore_ascii_case(short)) {
+                continue;
+            }
+            words.push(w.to_string());
+        }
+    } else {
+        let spaced = layer.replace("://", " ");
+        let mut skip_pid = false;
+        for w in spaced.split_whitespace() {
+            let bare = w.trim_matches(|c: char| "()[]{},;".contains(c));
+            let lower = bare.to_ascii_lowercase();
+            if skip_pid && bare.bytes().all(|b| b.is_ascii_digit()) && !bare.is_empty() {
+                skip_pid = false;
+                continue;
+            }
+            skip_pid = false;
+            if lower == "pid" {
+                skip_pid = true;
+                continue;
+            }
+            if lower.starts_with("pid=") || lower.starts_with("pid:") {
+                continue;
+            }
+            // Paths: /usr/lib/x, ~/.ssh, ./x, C:\x.
+            if bare.starts_with(['/', '~']) || bare.starts_with("./") || bare.contains('\\') {
+                continue;
+            }
+            // Ports: ":5432", "(:443)", ":9000,:9003", "+6".
+            let no_ports = strip_ports(bare);
+            if no_ports.chars().all(|c| !c.is_ascii_alphanumeric()) {
+                continue;
+            }
+            if is_version(&no_ports) {
+                continue;
+            }
+            words.push(no_ports);
+        }
+    }
+    slugify(&words.join(" "))
+}
+
+/// Remove `:<digits>` runs and `+<digits>` words.
+fn strip_ports(w: &str) -> String {
+    if w.starts_with('+') && w[1..].bytes().all(|b| b.is_ascii_digit()) {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut chars = w.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == ':' && chars.peek().is_some_and(char::is_ascii_digit) {
+            while chars.peek().is_some_and(char::is_ascii_digit) {
+                chars.next();
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Lower-case `a-z 0-9 .`, anything else one `-`, no `-` or `.` at the ends.
+fn slugify(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars().flat_map(char::to_lowercase) {
+        if c.is_ascii_alphanumeric() || c == '.' {
+            out.push(c);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_matches(['-', '.']).to_string();
+    if out.is_empty() {
+        "row".into()
+    } else {
+        out
+    }
+}
+
+#[cfg(test)]
+mod id_tests {
+    use super::*;
+
+    fn ids(fs: &[Finding]) -> Vec<String> {
+        let mut fs = fs.to_vec();
+        assign_ids(&mut fs);
+        fs.into_iter().map(|f| f.id).collect()
+    }
+
+    fn row(layer: &str) -> Finding {
+        Finding::new(layer, Status::Pq, "")
+    }
+
+    #[test]
+    fn ids_name_the_check_and_the_layer() {
+        let fs = [
+            row("curl outbound"),
+            row("git over HTTPS").with_check("outbound-curl"),
+            row("nvm downloads").with_check("outbound-curl"),
+            row("tls db.internal:443"),
+            row("postgres db.internal:5432"),
+            row("ssh git.example.com:22"),
+            row("kafka broker:9093").with_check("maybe-tls:kafka"),
+            row("svc shop/db:5432").with_check("postgres"),
+            row("tls api.example.com:443").with_check("pcap"),
+            row("tls fe80::2 (dynamic ports)").with_check("pcap"),
+            row("PostgreSQL (:5432)"),
+            row("SSH server (:22)"),
+            row("phpstorm :9000 (JVM)").with_check("services"),
+            row("Listening services").with_check("services"),
+            row("SSH keys (~/.ssh)").with_check("ssh-keys"),
+            row("Cronet 120.0.6099.0").with_check("app"),
+            row("Go 1.22.3 (in libgojni.so)").with_check("app"),
+            row("outside https://shop.example.com"),
+            row("shop.example.com: inside vs outside").with_check("inside-outside"),
+            row("jl-redis · Redis (:6379)").with_check("redis"),
+            row("worker (pid 4242) :8443").with_check("services"),
+        ];
+        assert_eq!(
+            ids(&fs),
+            [
+                "outbound-curl:curl-outbound",
+                "outbound-curl:git-over-https",
+                "outbound-curl:nvm-downloads",
+                "tls:db.internal-443",
+                "postgres:db.internal-5432",
+                "ssh:git.example.com-22",
+                "maybe-tls:kafka:broker-9093",
+                "postgres:svc-shop-db-5432",
+                "pcap:tls-api.example.com-443",
+                "pcap:tls-fe80-2-dynamic-ports",
+                "postgres:postgresql",
+                "ssh-server:ssh-server",
+                "services:phpstorm-jvm",
+                "services:listening-services",
+                "ssh-keys:ssh-keys",
+                "app:cronet",
+                "app:go-in-libgojni.so",
+                "tls:outside-https-shop.example.com",
+                "inside-outside:shop.example.com-inside-vs-outside",
+                "redis:jl-redis-redis",
+                "services:worker",
+            ]
+        );
+    }
+
+    #[test]
+    fn ids_stay_the_same_when_ports_pids_and_versions_change() {
+        let run1 = [
+            row("phpstorm :9000 (JVM)").with_check("services"),
+            row("SSH server (:22)"),
+            row("worker (pid 4242) :8443").with_check("services"),
+            row("Cronet 120.0.6099.0").with_check("app"),
+            row("Node.js versions installed").with_check("versions-node"),
+        ];
+        let run2 = [
+            row("phpstorm :9003 (JVM)").with_check("services"),
+            row("SSH server (:2222)"),
+            row("worker (pid 977) :9443").with_check("services"),
+            row("Cronet 121.0.6167.2").with_check("app"),
+            row("Node.js versions installed").with_check("versions-node"),
+        ];
+        assert_eq!(ids(&run1), ids(&run2));
+    }
+
+    #[test]
+    fn ids_are_unique_and_deterministic() {
+        let fs = [
+            row("phpstorm :9000 (JVM)").with_check("services"),
+            row("phpstorm :9003 (JVM)").with_check("services"),
+            row("phpstorm :9100 (JVM)").with_check("services"),
+            row(""),
+            row("::"),
+            row("services:phpstorm-jvm-2").with_check("services"),
+        ];
+        let got = ids(&fs);
+        assert_eq!(
+            got[..5],
+            [
+                "services:phpstorm-jvm",
+                "services:phpstorm-jvm-2",
+                "services:phpstorm-jvm-3",
+                "tls:row",
+                "tls:row-2",
+            ]
+        );
+        let set: std::collections::HashSet<&String> = got.iter().collect();
+        assert_eq!(set.len(), got.len(), "{got:?}");
+        assert_eq!(got, ids(&fs));
+    }
+
+    #[test]
+    fn report_counts_every_status() {
+        let fs = vec![
+            row("a"),
+            Finding::new("b", Status::NotPq, ""),
+            Finding::new("c", Status::Info, ""),
+        ];
+        let r = Report::new(
+            "probe",
+            fs.clone(),
+            Coverage::of(&fs),
+            None,
+            Default::default(),
+            0,
+        );
+        assert_eq!(
+            r.counts,
+            Counts {
+                pq: 1,
+                partial: 0,
+                not_pq: 1,
+                unknown: 0,
+                info: 1,
+                total: 3
+            }
+        );
+        assert!(r.findings.iter().all(|f| !f.id.is_empty()));
+        assert_eq!(r.schema_version, "1.0");
+    }
 }
 
 #[cfg(test)]
@@ -730,16 +1075,9 @@ mod section_tests {
 mod glossary_tests {
     use super::*;
 
-    #[test]
-    fn every_check_has_a_glossary_entry() {
-        let doc = include_str!("../docs/reference/findings.md");
-        for a in GLOSSARY {
-            assert!(
-                doc.contains(&format!("{{#{a}}}")),
-                "docs/reference/findings.md has no {{#{a}}}"
-            );
-        }
-        // Every check id the code produces.
+    /// Every check id the code produces (format! ids, like
+    /// `maybe-tls:{name}`, left out: their families are listed).
+    fn emitted_check_ids() -> Vec<String> {
         let src = [
             include_str!("host.rs"),
             include_str!("apache.rs"),
@@ -799,9 +1137,34 @@ mod glossary_tests {
         ] {
             ids.push(check_for_layer(layer).to_string());
         }
-        for id in ids.iter().filter(|i| !i.is_empty() && !i.contains('{')) {
+        ids.retain(|i| !i.is_empty() && !i.contains('{'));
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+
+    #[test]
+    fn every_check_is_in_the_json_reference() {
+        let doc = include_str!("../docs/reference/json.md");
+        for id in emitted_check_ids() {
+            let listed = doc.contains(&format!("`{id}`"))
+                || (id.starts_with("maybe-tls:") && doc.contains("`maybe-tls:<service>`"));
+            assert!(listed, "docs/reference/json.md doesn't list check `{id}`");
+        }
+    }
+
+    #[test]
+    fn every_check_has_a_glossary_entry() {
+        let doc = include_str!("../docs/reference/findings.md");
+        for a in GLOSSARY {
             assert!(
-                GLOSSARY.contains(&glossary_anchor(id)),
+                doc.contains(&format!("{{#{a}}}")),
+                "docs/reference/findings.md has no {{#{a}}}"
+            );
+        }
+        for id in emitted_check_ids() {
+            assert!(
+                GLOSSARY.contains(&glossary_anchor(&id)),
                 "check {id} has no glossary entry"
             );
         }

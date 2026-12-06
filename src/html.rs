@@ -50,8 +50,8 @@ function base(r){var t=new Date((r&&r.generated_at_unix||0)*1000);var s=isNaN(t)
 function cell(v){v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
 d.querySelectorAll('[data-export]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.export;if(k==='pdf'){d.querySelectorAll('details').forEach(function(x){x.open=true});print();return}
 var r=data();if(!r)return;if(k==='json'){dl(base(r)+'.json','application/json',JSON.stringify(r,null,2)+'\n');return}
-var rows=[['section','layer','status','detail','check','fix']];(r.findings||[]).forEach(function(f){var s=f.section;if(s&&typeof s==='object')s=s.title||s.name||s.label||'';rows.push([s||'',f.layer,f.status,f.detail,f.check,f.fix&&f.fix.summary||''])});
-if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var o=['# pq-doctor report','',(r.scope?'Scope: '+m(r.scope)+'  ':'')+(r.host?'\nHost: '+m(r.host)+'  ':'')+(r.coverage&&r.coverage.total?'\nCoverage: '+m(r.coverage.pq)+' of '+m(r.coverage.total)+' post-quantum ('+m(r.coverage.percent)+'%)':''),'','| '+rows[0].slice(0,5).join(' | ')+' | fix |','|'+' --- |'.repeat(6)];rows.slice(1).forEach(function(x){o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
+var rows=[['id','section','layer','status','detail','check','fix']];(r.findings||[]).forEach(function(f){var s=f.section;if(s&&typeof s==='object')s=s.title||s.name||s.label||'';rows.push([f.id||'',s||'',f.layer,f.status,f.detail,f.check,f.fix&&f.fix.summary||''])});
+if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var c=r.coverage||{},n=r.counts,a=r.asset||r.host,o=['# pq-doctor report','','Scope: '+m(r.scope)+'  '];if(a)o.push('Asset: '+m(a)+'  ');if(c.total)o.push('Coverage: '+m(c.pq)+' of '+m(c.total)+' post-quantum ('+m(c.percent)+'%)  ');if(n)o.push('Rows: '+n.not_pq+' not PQ, '+n.partial+' partial, '+n.unknown+' unknown, '+n.pq+' post-quantum, '+n.info+' info');o.push('','| '+rows[0].slice(1).join(' | ')+' |','|'+' --- |'.repeat(6));rows.slice(1).forEach(function(x){o.push('| '+x.slice(1).map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
 dl(base(r)+'.csv','text/csv',rows.map(function(x){return x.map(cell).join(',')}).join('\r\n')+'\r\n')})});
 (function(){var b=d.getElementById('bar');if(!b)return;var set=function(){d.documentElement.style.setProperty('--bar',b.offsetHeight+'px')};set();if(window.ResizeObserver)new ResizeObserver(set).observe(b);addEventListener('resize',set)})();
 var shut=[];
@@ -353,25 +353,6 @@ fn utc(secs: u64) -> (String, String) {
         format!("{y:04}-{mo:02}-{d:02} {h:02}:{m:02} UTC"),
         format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z"),
     )
-}
-
-/// This machine's name, for the header of a scan.
-pub fn hostname() -> Option<String> {
-    for var in ["HOSTNAME", "COMPUTERNAME"] {
-        if let Ok(h) = std::env::var(var) {
-            if !h.trim().is_empty() {
-                return Some(h.trim().to_string());
-            }
-        }
-    }
-    if let Ok(h) = std::fs::read_to_string("/etc/hostname") {
-        if !h.trim().is_empty() {
-            return Some(h.trim().to_string());
-        }
-    }
-    let out = std::process::Command::new("hostname").output().ok()?;
-    let h = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (out.status.success() && !h.is_empty()).then_some(h)
 }
 
 /// The command line as typed, with the program as `pq-doctor`.
@@ -925,7 +906,13 @@ pub fn render(report: &Value, meta: &Meta) -> String {
     );
     out.push_str("<body class=\"min-h-screen bg-zinc-50 font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100\">\n<div class=\"h-1 bg-linear-to-r from-brand-purple to-brand-teal\"></div>\n<div class=\"mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8\">\n");
 
-    out.push_str(&header(scope, version, generated, meta));
+    out.push_str(&header(
+        scope,
+        version,
+        generated,
+        meta,
+        report.get("labels"),
+    ));
     out.push_str(&summary_card(report, scope, &rows, &c));
 
     let plan = fix_plan(&rows, meta.heal);
@@ -952,7 +939,13 @@ pub fn render(report: &Value, meta: &Meta) -> String {
     out
 }
 
-fn header(scope: &str, version: &str, generated: u64, meta: &Meta) -> String {
+fn header(
+    scope: &str,
+    version: &str,
+    generated: u64,
+    meta: &Meta,
+    labels: Option<&Value>,
+) -> String {
     let (when, iso) = utc(generated);
     let mut facts = Vec::new();
     if let Some(h) = &meta.host {
@@ -960,6 +953,24 @@ fn header(scope: &str, version: &str, generated: u64, meta: &Meta) -> String {
             "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Host</dt><dd class=\"font-medium\">{}</dd></div>",
             escape(h)
         ));
+    }
+    // `--asset-label k=v`, as chips next to the host.
+    if let Some(Value::Object(m)) = labels {
+        if !m.is_empty() {
+            let chips: String = m
+                .iter()
+                .map(|(k, v)| {
+                    format!(
+                        "<span class=\"inline-flex rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-white/10\">{}={}</span>",
+                        escape(k),
+                        escape(v.as_str().unwrap_or_default())
+                    )
+                })
+                .collect();
+            facts.push(format!(
+                "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Labels</dt><dd class=\"flex flex-wrap gap-1\">{chips}</dd></div>"
+            ));
+        }
     }
     facts.push(format!(
         "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Generated</dt><dd class=\"font-medium\"><time data-local datetime=\"{iso}\">{when}</time></dd></div>"
@@ -1115,6 +1126,7 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
     if let Some(s) = report.get("summary").filter(|s| !s.is_null()) {
         let heading = match scope {
             "pcap" => "Capture summary",
+            "logs" => "Log summary",
             "heal" => "Plan summary",
             _ => "Summary",
         };
@@ -1339,14 +1351,18 @@ mod tests {
     }
 
     fn page(findings: Vec<Finding>, scope: &str) -> String {
-        let r = Report {
-            tool: "pq-doctor",
-            coverage: Coverage::of(&findings),
-            summary: None,
-            version: "9.9.9",
-            generated_at_unix: 1_765_000_000,
-            scope: scope.into(),
-            findings,
+        let coverage = Coverage::of(&findings);
+        let r = {
+            let mut r = Report::new(
+                scope,
+                findings,
+                coverage,
+                None,
+                Default::default(),
+                1_765_000_000,
+            );
+            r.version = "9.9.9";
+            r
         };
         render(&serde_json::to_value(&r).unwrap(), &meta())
     }
@@ -1418,14 +1434,17 @@ mod tests {
             ..Default::default()
         });
         f.check = evil.into();
-        let mut v = serde_json::to_value(Report {
-            tool: "pq-doctor",
-            coverage: Coverage::default(),
-            summary: None,
-            version: "1",
-            generated_at_unix: 0,
-            scope: evil.into(),
-            findings: vec![f],
+        let mut v = serde_json::to_value({
+            let mut r = Report::new(
+                evil,
+                vec![f],
+                Coverage::default(),
+                None,
+                Default::default(),
+                0,
+            );
+            r.version = "1";
+            r
         })
         .unwrap();
         v["findings"][0]["section"] = Value::String(evil.into());
@@ -1552,14 +1571,17 @@ mod tests {
 
     #[test]
     fn section_field_wins_and_summary_is_shown() {
-        let mut v = serde_json::to_value(Report {
-            tool: "pq-doctor",
-            coverage: Coverage::default(),
-            summary: None,
-            version: "1",
-            generated_at_unix: 0,
-            scope: "pcap".into(),
-            findings: sample(),
+        let mut v = serde_json::to_value({
+            let mut r = Report::new(
+                "pcap",
+                sample(),
+                Coverage::default(),
+                None,
+                Default::default(),
+                0,
+            );
+            r.version = "1";
+            r
         })
         .unwrap();
         v["findings"][0]["section"] = Value::String("Clients on the LAN".into());
@@ -1597,14 +1619,10 @@ mod tests {
         let mut php = Finding::new("PHP outbound", Status::NotPq, "OpenSSL 3.0");
         php.fix = fs[1].fix.clone();
         fs.push(php);
-        let r = Report {
-            tool: "pq-doctor",
-            coverage: Coverage::default(),
-            summary: None,
-            version: "1",
-            generated_at_unix: 0,
-            scope: "heal".into(),
-            findings: fs,
+        let r = {
+            let mut r = Report::new("heal", fs, Coverage::default(), None, Default::default(), 0);
+            r.version = "1";
+            r
         };
         let html = render(
             &serde_json::to_value(&r).unwrap(),
@@ -1649,5 +1667,25 @@ mod tests {
         assert_eq!(utc(0).0, "1970-01-01 00:00 UTC");
         assert_eq!(utc(1_765_000_000).1, "2025-12-06T05:46:40Z");
         assert_eq!(utc(951_782_400).0, "2000-02-29 00:00 UTC");
+    }
+
+    #[test]
+    fn labels_show_in_the_header_escaped() {
+        let mut v = serde_json::json!({"scope": "host", "findings": [], "labels": {"env": "prod", "team": "<b>x</b>"}});
+        v["version"] = "0.12.0".into();
+        let m = Meta {
+            command: "pq-doctor scan".into(),
+            host: Some("web-1".into()),
+            footer: String::new(),
+            heal: false,
+        };
+        let html = render(&v, &m);
+        assert!(html.contains(">Labels</dt>"));
+        assert!(html.contains("env=prod"));
+        assert!(html.contains("team=&lt;b&gt;x&lt;/b&gt;"));
+        assert!(!html.contains("<b>x</b>"));
+        // No labels, no Labels field.
+        let plain = render(&serde_json::json!({"scope": "host", "findings": []}), &m);
+        assert!(!plain.contains(">Labels</dt>"));
     }
 }

@@ -32,14 +32,16 @@ These go before or after the command name.
 
 | Option | Default | Effect |
 |---|---|---|
-| `--format <FORMAT>` | table | `table` (aligned rows for a terminal), `json` ([JSON](json.md)) or `html` (a self-contained [HTML report](../guides/html-report.md)) |
+| `--format <FORMAT>` | table | `table` (aligned rows for a terminal), `json` ([JSON](json.md)), `html` (a self-contained [HTML report](../guides/html-report.md)), `markdown` (a short summary and a table of every row, for issues, PRs and wikis; the same document as the HTML report's Markdown export) or `sarif` (SARIF 2.1.0 for [GitHub code scanning](../guides/ci.md#github-code-scanning-sarif): one rule per check, a result per row that is not post-quantum, partial or unknown) |
 | `-o, --output <FILE>` | stdout | Write the output to this file instead of stdout (any format, also `--cbom`). Created with mode 0600 on unix (an existing file is truncated and tightened to 0600). Prints `Wrote <FILE>` on stderr. |
 | `--json` | off | Same as `--format json` |
+| `--asset <NAME>` | the hostname | The `asset` field of the report (JSON, HTML, Markdown, SARIF): the name a fleet tool files it under. 1 to 256 characters, no control characters ([identity fields](json.md#the-envelope)) |
+| `--asset-label <KEY=VALUE>` | | Add a label to the report's `labels` object, e.g. `--asset-label env=prod --asset-label team=payments` (repeatable; the last value wins for a repeated key). Keys: 1 to 63 of `A-Z a-z 0-9 _ . -`; values: up to 256 characters, no control characters. Anything else exits 1 |
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed runtime version, running container, listening service, captured connection or file in an app package |
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, and (for `docker`) pulling the image and testing outbound rows inside containers. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
-| `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON |
+| `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON. For a report format (`json`, `html`, `markdown`, `sarif`) it also lists the local reads behind the [identity fields](json.md#machine-identity) |
 | `-h, --help` | | Help: the command's own options, then these |
 | `-V, --version` | | Version |
 
@@ -110,6 +112,8 @@ With no command, pq-doctor runs `scan` and takes its options: `pq-doctor --domai
 | Option | Effect |
 |---|---|
 | `<FILES>...` | Access logs whose lines include the group (nginx `$ssl_curve`) |
+
+`logs --json` uses the same envelope as every other command (`scope` `logs`), with the line and group counts in `summary` ([JSON output](json.md#logs-json)).
 
 ## `pcap`
 

@@ -58,6 +58,23 @@ fn writes(ctx: &Ctx) -> Vec<String> {
         None => format!("nothing: the {} output goes to stdout", ctx.format),
     }]
 }
+/// A report (JSON, HTML, Markdown, SARIF) names the machine it ran on:
+/// what that reads, all of it local.
+pub fn add_identity(p: &mut Plan) {
+    p.reads.push(format!(
+        "this machine's identity for the report: hostname ($HOSTNAME, /etc/hostname or `hostname`), OS name and version (/etc/os-release, sw_vers or the Windows registry), and the machine id from {} (hashed with HMAC-SHA256 before it is written; left out inside a container)",
+        crate::identity::machine_id_source()
+    ));
+    let runs = if cfg!(target_os = "macos") {
+        "hostname; /usr/bin/sw_vers -productVersion; /usr/sbin/ioreg -rd1 -c IOPlatformExpertDevice (for the report's identity fields)"
+    } else if cfg!(windows) {
+        "hostname; cmd /c ver; reg query of ProductName and MachineGuid (for the report's identity fields)"
+    } else {
+        "hostname, if /etc/hostname is missing (for the report's identity fields)"
+    };
+    p.runs.push(runs.to_string());
+}
+
 const TRACE_HOST: &str = "pq.cloudflareresearch.com";
 
 fn s(x: impl Into<String>) -> String {
