@@ -40,10 +40,10 @@ macOS only. It's the `openssl@3` that Homebrew installed, which Homebrew's curl,
 
 ### System crypto policy {#crypto-policy}
 
-RHEL, Rocky, Alma, CentOS Stream and Fedora. The system-wide crypto policy decides which groups OpenSSL, GnuTLS and NSS may offer, whatever their version.
+RHEL, Rocky, Alma, CentOS Stream, Oracle Linux, Fedora, Amazon Linux 2023 and SLES/openSUSE Leap 16. The system-wide crypto policy decides which groups OpenSSL, GnuTLS and NSS may offer, whatever their version.
 
-- **not PQ ready / partly ready**: the policy's `Groups` doesn't include ML-KEM. EL9 ships OpenSSL 3.5, but its `DEFAULT` policy leaves ML-KEM out.
-- **Fix**: `sudo update-crypto-policies --set DEFAULT:PQ`, then restart services. EL10's `DEFAULT` already includes ML-KEM.
+- **not PQ ready / partly ready**: the policy's `Groups` doesn't include ML-KEM. EL9 and Amazon Linux 2023 ship OpenSSL 3.5, but their `DEFAULT` policy leaves ML-KEM out, for sshd's key exchange too.
+- **Fix**: `sudo update-crypto-policies --set DEFAULT:PQ` (the command is in `crypto-policies-scripts` on minimal installs), then restart services. That one command also fixes the HTTPS, nginx and SSH server rows. EL10's and SUSE 16's `DEFAULT` already include ML-KEM.
 
 ## Servers on this host
 

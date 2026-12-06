@@ -50,6 +50,23 @@ pub enum Os {
     RhelLike(u32),
     Fedora(u32),
     Alpine(u32, u32),
+    /// Amazon Linux 2 or 2023 (os-release ID `amzn`).
+    AmazonLinux(u32),
+    /// SUSE Linux Enterprise Server (major, service pack or minor).
+    Sles(u32, u32),
+    /// openSUSE Leap.
+    Leap(u32, u32),
+    /// openSUSE Tumbleweed (rolling).
+    Tumbleweed,
+    /// Arch Linux and Arch-based distros (rolling).
+    Arch,
+    /// Wolfi and Chainguard images (rolling, rebuilt often).
+    Wolfi,
+    /// An immutable OS built to run containers (Bottlerocket, Flatcar,
+    /// Talos): no package manager, and TLS terminates in the workloads.
+    ContainerHost(String),
+    FreeBsd(u32, u32),
+    OpenBsd(u32, u32),
     Mac,
     Windows,
     Other(String),
@@ -67,9 +84,19 @@ impl Os {
         if cfg!(windows) {
             return Os::Windows;
         }
-        let os = match std::fs::read_to_string("/etc/os-release") {
+        // FreeBSD 13+ generates /etc/os-release at boot; OpenBSD has none.
+        let os = match std::fs::read_to_string("/etc/os-release")
+            .or_else(|_| std::fs::read_to_string("/usr/lib/os-release"))
+        {
             Ok(s) => Os::from_os_release(&s),
-            Err(_) => Os::Other(std::env::consts::OS.to_string()),
+            Err(_) => {
+                let release = std::process::Command::new("uname")
+                    .arg("-r")
+                    .output()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                    .unwrap_or_default();
+                Os::from_uname(std::env::consts::OS, &release)
+            }
         };
         if crate::docker::in_container() {
             Os::Container(Box::new(os))
@@ -78,25 +105,52 @@ impl Os {
         }
     }
 
+    /// The OS from `uname -s` (as Rust names it) and `uname -r`, for systems
+    /// without os-release: OpenBSD, and FreeBSD jails or images missing it.
+    pub fn from_uname(sys: &str, release: &str) -> Os {
+        let (a, b) = major_minor(release);
+        match sys {
+            "freebsd" => Os::FreeBsd(a, b),
+            "openbsd" => Os::OpenBsd(a, b),
+            _ => Os::Other(sys.to_string()),
+        }
+    }
+
     pub fn from_os_release(s: &str) -> Os {
         let get = |k: &str| {
             s.lines()
-                .find_map(|l| l.strip_prefix(&format!("{k}=")))
-                .map(|v| v.trim_matches('"').to_string())
+                .find_map(|l| l.trim().strip_prefix(&format!("{k}=")))
+                .map(|v| v.trim_matches(|c| c == '"' || c == '\'').to_string())
                 .unwrap_or_default()
         };
         let id = get("ID");
         let like = get("ID_LIKE");
         let ver = get("VERSION_ID");
-        let mut parts = ver.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
-        let (a, b) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+        let (a, b) = major_minor(&ver);
+        let name = || {
+            let n = get("NAME");
+            if n.is_empty() {
+                id.clone()
+            } else {
+                n
+            }
+        };
         match id.as_str() {
             "ubuntu" => Os::Ubuntu(a, b),
             "debian" => Os::Debian(a),
             "fedora" => Os::Fedora(a),
             "alpine" => Os::Alpine(a, b),
+            "amzn" => Os::AmazonLinux(a),
+            "sles" | "sled" | "sle-micro" => Os::Sles(a, b),
+            "opensuse-leap" | "opensuse-leap-micro" => Os::Leap(a, b),
+            "opensuse-tumbleweed" | "opensuse-slowroll" | "opensuse-microos" => Os::Tumbleweed,
+            "arch" | "archarm" | "manjaro" | "endeavouros" | "cachyos" => Os::Arch,
+            "wolfi" | "chainguard" => Os::Wolfi,
+            "bottlerocket" | "flatcar" | "talos" => Os::ContainerHost(name()),
+            "freebsd" => Os::FreeBsd(a, b),
             "rhel" | "almalinux" | "rocky" | "centos" | "ol" => Os::RhelLike(a),
             _ if like.contains("rhel") => Os::RhelLike(a),
+            _ if like.split_whitespace().any(|l| l == "arch") => Os::Arch,
             _ if like.contains("ubuntu") => Os::Other(format!("{id} {ver} (Ubuntu-based)")),
             _ if like.contains("debian") => Os::Other(format!("{id} {ver} (Debian-based)")),
             _ => Os::Other(format!("{id} {ver}")),
@@ -104,21 +158,44 @@ impl Os {
     }
 
     /// The step that gets this OS a system OpenSSL 3.5+.
+    ///
+    /// What each distro ships (checked December 2026; the e2e images in
+    /// e2e/ confirm the ones CI builds):
+    /// - Amazon Linux 2: OpenSSL 1.0.2k, plus `openssl11` 1.1.1; OpenSSH 7.4.
+    ///   End of support 2026-06-30 (https://aws.amazon.com/amazon-linux-2/faqs/).
+    /// - Amazon Linux 2023: OpenSSL rebased to 3.5 in 2023.10.20260330
+    ///   (https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes-2023.10.20260330.html);
+    ///   OpenSSH 9.9p1. Its DEFAULT crypto policy leaves ML-KEM out, like EL9.
+    /// - RHEL 9.7+ (and Alma, Rocky, Oracle 9.7+): OpenSSL rebased to 3.5
+    ///   (https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/9.7_release_notes/new-features);
+    ///   EL8 stays on 1.1.1.
+    /// - SLES 15 / Leap 15.6: openssl-3 3.1; SLES 16.0 / Leap 16.0: 3.5.0 and
+    ///   OpenSSH 10.0, DEFAULT policy with ML-KEM (SUSE-RU-2026:21183-1).
+    ///   Leap 15.6 → 16.0: opensuse-migration-tool (https://en.opensuse.org/SDB:System_upgrade).
+    /// - FreeBSD 14: base OpenSSL 3.0; FreeBSD 15.0: base OpenSSL 3.5 and
+    ///   OpenSSH 10.0 (https://www.freebsd.org/releases/15.0R/relnotes/).
+    /// - OpenBSD: LibreSSL 4.3.0 added the X25519MLKEM768 key share and libssl
+    ///   offers it first by default (libressl-4.3.0-relnotes.txt; OpenBSD
+    ///   src lib/libssl/t1_lib.c, 2025-12-04); OpenBSD 8.0 ships LibreSSL 4.4.
     fn openssl_upgrade(&self) -> Step {
         match self {
             Os::Container(inner) => {
-                let base = match inner.as_ref() {
-                    Os::Ubuntu(..) => "ubuntu:26.04",
-                    Os::Debian(_) => "debian:trixie (13), or php:*-trixie / node:*-trixie / python:*-trixie",
-                    Os::Alpine(..) => "an alpine release whose openssl package is 3.5+",
-                    Os::RhelLike(_) | Os::Fedora(_) => "an EL10 base (e.g. registry.access.redhat.com/ubi10, almalinux:10, rockylinux:10)",
-                    _ => "a base with OpenSSL 3.5+ (ubuntu:26.04, debian:trixie)",
+                let (base, from) = match inner.as_ref() {
+                    Os::Ubuntu(..) => ("ubuntu:26.04", "FROM ubuntu:26.04   # or the debian:trixie variant of your runtime image"),
+                    Os::Debian(_) => ("debian:trixie (13), or php:*-trixie / node:*-trixie / python:*-trixie", "FROM debian:trixie   # or the trixie variant of your runtime image"),
+                    Os::Alpine(..) => ("an alpine release whose openssl package is 3.5+", "FROM alpine:latest"),
+                    Os::RhelLike(_) | Os::Fedora(_) => ("an EL10 base (e.g. registry.access.redhat.com/ubi10, almalinux:10, rockylinux:10)", "FROM registry.access.redhat.com/ubi10/ubi"),
+                    Os::AmazonLinux(_) => ("amazonlinux:2023 (a current tag: OpenSSL 3.5 since 2023.10)", "FROM amazonlinux:2023"),
+                    Os::Sles(..) | Os::Leap(..) | Os::Tumbleweed => ("a 16.x base (registry.suse.com/bci/bci-base:16.0, opensuse/leap:16.0) or opensuse/tumbleweed", "FROM opensuse/leap:16.0"),
+                    Os::Arch => ("a current archlinux:latest (rolling)", "FROM archlinux:latest"),
+                    Os::Wolfi => ("the latest tag of the same image: Wolfi and Chainguard packages are rebuilt continuously, so pulling and rebuilding picks up the current OpenSSL", "FROM cgr.dev/chainguard/wolfi-base:latest   # or pull the latest digest of your Chainguard image"),
+                    _ => ("a base with OpenSSL 3.5+ (ubuntu:26.04, debian:trixie)", "FROM ubuntu:26.04   # or the debian:trixie variant of your runtime image"),
                 };
                 code(
                     format!(
                         "Rebuild the image on a newer base: {base}. This is a container: don't upgrade packages inside it; rebuild, then redeploy."
                     ),
-                    "# in the Dockerfile\nFROM ubuntu:26.04   # or the debian:trixie variant of your runtime image",
+                    format!("# in the Dockerfile\n{from}"),
                 )
             }
             Os::Ubuntu(maj, min) if (*maj, *min) < (26, 4) => code(
@@ -130,12 +207,59 @@ impl Os {
             Os::Debian(v) if *v < 13 => step(format!(
                 "Upgrade Debian {v} to Debian 13 (trixie), which ships OpenSSL 3.5. Follow the release notes: https://www.debian.org/releases/trixie/releasenotes"
             )),
-            Os::RhelLike(v) if *v < 10 => step(format!(
-                "Move from EL{v} to EL10 (RHEL, AlmaLinux or Rocky 10). It ships OpenSSL 3.5 and a crypto policy that enables ML-KEM. EL9 has no supported PQ TLS by default."
+            Os::RhelLike(9) => code(
+                "Update to EL 9.7 or newer (RHEL, AlmaLinux, Rocky, Oracle Linux), which rebased OpenSSL to 3.5. EL9's DEFAULT crypto policy still leaves ML-KEM out: add the PQ module afterwards (or move to EL10, where DEFAULT includes it).",
+                "sudo dnf upgrade --refresh\nopenssl version   # 3.5.0 or newer\nsudo update-crypto-policies --set DEFAULT:PQ",
+            ),
+            Os::RhelLike(v) if *v < 9 => step(format!(
+                "EL{v} ships OpenSSL 1.1.1 and will never get ML-KEM. Move to EL10 (RHEL, AlmaLinux, Rocky or Oracle Linux 10), which ships OpenSSL 3.5 with ML-KEM in the DEFAULT crypto policy: reinstall, or upgrade in place one major release at a time with Leapp (RHEL, Oracle Linux) or ELevate (AlmaLinux, Rocky)."
             )),
             Os::Alpine(..) => code(
                 "Upgrade to an Alpine release whose openssl package is 3.5 or newer, then rebuild images that use it.",
                 "apk update && apk policy openssl",
+            ),
+            Os::AmazonLinux(v) if *v < 2023 => step(
+                "Amazon Linux 2 ships OpenSSL 1.0.2 (and openssl11, 1.1.1) and OpenSSH 7.4, none with ML-KEM, and it reached end of support on 2026-06-30. There is no in-place upgrade: move the workload to a new Amazon Linux 2023 instance (OpenSSL 3.5, OpenSSH 9.9) or another current distro.",
+            ),
+            Os::AmazonLinux(_) => code(
+                "Update to the latest Amazon Linux 2023 release: OpenSSL 3.5 arrived in 2023.10.20260330. AL2023 pins its repositories to a release, so name the latest one. Its DEFAULT crypto policy leaves ML-KEM out: add the PQ module afterwards.",
+                "sudo dnf upgrade --releasever=latest\nopenssl version   # 3.5.0 or newer\nsudo update-crypto-policies --set DEFAULT:PQ",
+            ),
+            Os::Sles(v, _) if *v < 16 => step(format!(
+                "SLES {v} ships OpenSSL 3.1 at most (openssl-3), with no ML-KEM. Migrate to SLES 16.0, which ships OpenSSL 3.5 and OpenSSH 10 with ML-KEM in the DEFAULT crypto policy, using SUSE's migration tooling (see the SLES 16 upgrade guide)."
+            )),
+            Os::Leap(v, _) if *v < 16 => code(
+                format!("openSUSE Leap {v} ships OpenSSL 3.1 at most, with no ML-KEM. Upgrade to Leap 16.0 (OpenSSL 3.5, OpenSSH 10) with openSUSE's migration tool; third-party repositories must be switched by hand."),
+                "sudo zypper refresh && sudo zypper dup\nsudo zypper in opensuse-migration-tool\nsudo opensuse-migration-tool   # choose Leap 16.0, then reboot",
+            ),
+            Os::Sles(..) | Os::Leap(..) => code(
+                "Install the current updates (16.x ships OpenSSL 3.5):",
+                "sudo zypper refresh && sudo zypper update\nopenssl version   # 3.5.0 or newer",
+            ),
+            Os::Tumbleweed => code(
+                "Tumbleweed is rolling and already ships OpenSSL 3.5+: bring the system up to date.",
+                "sudo zypper refresh && sudo zypper dup\nopenssl version   # 3.5.0 or newer",
+            ),
+            Os::Arch => code(
+                "Arch is rolling and ships current OpenSSL: bring the system up to date.",
+                "sudo pacman -Syu\nopenssl version   # 3.5.0 or newer",
+            ),
+            Os::Wolfi => code(
+                "Wolfi packages are rebuilt continuously and ship current OpenSSL: update, or better, pull the latest image and rebuild.",
+                "apk update && apk upgrade\nopenssl version   # 3.5.0 or newer",
+            ),
+            Os::ContainerHost(name) => container_host_step(name),
+            Os::FreeBsd(v, _) if *v < 15 => code(
+                format!("FreeBSD {v}'s base OpenSSL is 3.0, with no ML-KEM; FreeBSD 15 moved the base system to OpenSSL 3.5. Upgrade (check the release's upgrade notes first). Packages from the official repository link the base OpenSSL, so `pkg install openssl` (3.5 from ports) alone doesn't change nginx or curl."),
+                "sudo freebsd-update -r 15.1-RELEASE upgrade   # or the newest 15.x release\nsudo freebsd-update install   # reboot, then run it again\nsudo pkg upgrade",
+            ),
+            Os::FreeBsd(..) => code(
+                "Install the latest patches and packages (FreeBSD 15's base OpenSSL is 3.5):",
+                "sudo freebsd-update fetch install\nsudo pkg upgrade\nopenssl version   # 3.5.0 or newer",
+            ),
+            Os::OpenBsd(..) => code(
+                "OpenBSD's LibreSSL offers X25519MLKEM768 by default from LibreSSL 4.3 (OpenBSD 8.0 ships 4.4). Upgrade to the latest release, then check:",
+                "doas sysupgrade\nopenssl version   # LibreSSL 4.3.0 or newer",
             ),
             // Homebrew's servers and runtimes link Homebrew's OpenSSL, not
             // macOS's LibreSSL: upgrading it is the "system" upgrade here.
@@ -147,7 +271,7 @@ impl Os {
                 "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), Go 1.24+, JDK 27+, or rustls with aws-lc-rs.",
             ),
             other => step(format!(
-                "Upgrade {} to a release that ships OpenSSL 3.5 or newer.",
+                "Upgrade {} to a release that ships OpenSSL 3.5 or newer. Check what it has with `openssl version`.",
                 match other {
                     Os::Other(name) => name.clone(),
                     _ => "this system".into(),
@@ -155,6 +279,48 @@ impl Os {
             )),
         }
     }
+}
+
+/// "14.3-RELEASE-p2" → (14, 3); "2023" → (2023, 0); "" → (0, 0).
+fn major_minor(v: &str) -> (u32, u32) {
+    let mut parts = v.split('.').map(|p| {
+        p.chars()
+            .take_while(char::is_ascii_digit)
+            .collect::<String>()
+            .parse::<u32>()
+            .unwrap_or(0)
+    });
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
+}
+
+/// Bottlerocket, Flatcar, Talos: an immutable OS for running containers.
+/// No package manager to suggest, and the host isn't where TLS terminates.
+fn container_host_step(name: &str) -> Step {
+    code(
+        format!("{name} is a container OS: it has no package manager, and the host isn't where TLS terminates. The workloads are: scan them. Keep {name} itself current with its own updater (it replaces the whole OS image)."),
+        "pq-doctor docker --fix   # the containers on this node\npq-doctor k8s --fix      # or the whole cluster, from where kubectl works",
+    )
+}
+
+/// EL9 and Amazon Linux 2023: OpenSSL 3.5 (and OpenSSH 9.9) with a DEFAULT
+/// crypto policy that leaves ML-KEM out of TLS and SSH alike.
+fn policy_drops_mlkem(os: &Os) -> bool {
+    match os {
+        Os::RhelLike(9) => true,
+        Os::AmazonLinux(v) => *v >= 2023,
+        Os::Container(inner) => policy_drops_mlkem(inner),
+        _ => false,
+    }
+}
+
+/// Adding the PQ module fixes the OpenSSL groups and sshd's KexAlgorithms at
+/// once (checked on Amazon Linux 2023 in e2e). The same step in every remedy
+/// it fixes, so those rows become one action.
+fn pq_module_step() -> Step {
+    code(
+        "Add the PQ module to the system crypto policy (EL9 and Amazon Linux 2023 ship it; minimal installs need the crypto-policies-scripts package for the command):",
+        "sudo update-crypto-policies --set DEFAULT:PQ",
+    )
 }
 
 /// The command that re-checks this row.
@@ -259,11 +425,13 @@ fn is_mac(os: &Os) -> bool {
 }
 
 /// Restart or reload a service the way this OS runs it: `brew services` on
-/// macOS, the Windows service on Windows, systemd elsewhere.
+/// macOS, the Windows service on Windows, rc on the BSDs, systemd elsewhere.
 fn service_cmd(os: &Os, verb: &str, unit: &str, formula: &str, windows: &str) -> String {
     match os {
         Os::Mac => format!("brew services restart {formula}"),
         Os::Windows if !windows.is_empty() => windows.to_string(),
+        Os::FreeBsd(..) => format!("sudo service {formula} {verb}"),
+        Os::OpenBsd(..) => format!("doas rcctl {verb} {formula}"),
         _ => format!("sudo systemctl {verb} {unit}"),
     }
 }
@@ -287,20 +455,21 @@ fn intel_note(os: &Os) -> &'static str {
     }
 }
 
-/// `sudo ` where config and services belong to root (not Homebrew's, not Windows').
+/// `sudo ` where config and services belong to root (not Homebrew's, not
+/// Windows'); `doas ` on OpenBSD, which has no sudo in base.
 fn sudo(os: &Os) -> &'static str {
-    if matches!(os, Os::Mac | Os::Windows) {
-        ""
-    } else {
-        "sudo "
+    match os {
+        Os::Mac | Os::Windows => "",
+        Os::OpenBsd(..) => "doas ",
+        _ => "sudo ",
     }
 }
 
 fn nginx_bin(os: &Os) -> &'static str {
-    if matches!(os, Os::Mac | Os::Windows) {
-        "nginx"
-    } else {
-        "sudo nginx"
+    match os {
+        Os::Mac | Os::Windows => "nginx",
+        Os::OpenBsd(..) => "doas nginx",
+        _ => "sudo nginx",
     }
 }
 
@@ -309,6 +478,8 @@ fn nginx_reload(os: &Os) -> &'static str {
     match os {
         Os::Mac => "nginx -t && brew services restart nginx",
         Os::Windows => "nginx -t && nginx -s reload",
+        Os::FreeBsd(..) => "sudo nginx -t && sudo service nginx reload",
+        Os::OpenBsd(..) => "doas nginx -t && doas rcctl reload nginx",
         _ => "sudo nginx -t && sudo systemctl reload nginx",
     }
 }
@@ -317,6 +488,7 @@ fn apache_dirs(os: &Os) -> &'static str {
     match os {
         Os::Mac => "\"$(brew --prefix)/etc/httpd\"",
         Os::Windows => "\"C:/Apache24/conf\"",
+        Os::FreeBsd(..) => "/usr/local/etc/apache24",
         _ => "/etc/apache2 /etc/httpd",
     }
 }
@@ -327,9 +499,13 @@ fn apache_reload(os: &Os) -> &'static str {
         Os::Ubuntu(..) | Os::Debian(_) => {
             "sudo apache2ctl configtest && sudo systemctl reload apache2"
         }
-        Os::RhelLike(_) | Os::Fedora(_) => {
+        Os::RhelLike(_) | Os::Fedora(_) | Os::AmazonLinux(_) | Os::Arch => {
             "sudo apachectl configtest && sudo systemctl reload httpd"
         }
+        Os::Sles(..) | Os::Leap(..) | Os::Tumbleweed => {
+            "sudo apachectl configtest && sudo systemctl reload apache2"
+        }
+        Os::FreeBsd(..) => "sudo apachectl configtest && sudo service apache24 reload",
         Os::Mac => "apachectl configtest && brew services restart httpd",
         Os::Windows => "httpd -t && httpd -k restart",
         Os::Other(name) if name.contains("Debian") || name.contains("Ubuntu") => {
@@ -405,11 +581,8 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             summary: "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.".into(),
             steps: vec![
                 code("See the policy and its modules:", "update-crypto-policies --show\nls /usr/share/crypto-policies/policies/modules/"),
-                code(
-                    "EL9 (Rocky, Alma, RHEL 9.x) ships a PQ module: add it to the policy:",
-                    "sudo update-crypto-policies --set DEFAULT:PQ",
-                ),
-                step("If the policy has NO-PQ in it (e.g. DEFAULT:NO-PQ), set it back without that module. On EL10 DEFAULT already includes ML-KEM."),
+                pq_module_step(),
+                step("If the policy has NO-PQ in it (e.g. DEFAULT:NO-PQ), set it back without that module. On EL10 and SLES/openSUSE Leap 16, DEFAULT already includes ML-KEM."),
                 code("Restart services so they reload the policy (or reboot):", "sudo systemctl restart nginx php-fpm sshd"),
             ],
             verify: Some("update-crypto-policies --show\npq-doctor".into()),
@@ -639,9 +812,19 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         "OpenSSH {maj}.{min} is too old for ML-KEM. Upgrade the server to OpenSSH 9.9 or newer (10.x makes mlkem768x25519-sha256 the default)."
                     )));
                 }
+                Some(_) if f.check == "ssh-server" && policy_drops_mlkem(os) => {
+                    steps.push(pq_module_step());
+                    steps.push(step(
+                        "On this OS the crypto policy writes sshd's `KexAlgorithms` (/etc/crypto-policies/back-ends/opensshserver.config); the PQ module adds mlkem768x25519-sha256. Restart sshd afterwards.",
+                    ));
+                }
                 Some(_) => steps.push(code(
                     "This OpenSSH supports ML-KEM, so a `KexAlgorithms` line is excluding it. Check:",
-                    "sudo sshd -T | grep -i kexalgorithms\nsudo grep -rn KexAlgorithms /etc/ssh/",
+                    format!(
+                        "{s}sshd -T | grep -i kexalgorithms\n{s}grep -rn KexAlgorithms /etc/ssh/",
+                        // sshd is the system's on macOS too, so sudo there.
+                        s = if matches!(os, Os::OpenBsd(..)) { "doas " } else { "sudo " }
+                    ),
                 )),
                 None => steps.push(step(
                     "This isn't OpenSSH (network gear, Dropbear, a Git host, ...). Check the vendor's release notes for mlkem768x25519-sha256 or sntrup761x25519-sha512.",
@@ -653,10 +836,11 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             ));
             steps.push(code(
                 "Test the config and reload (keep your current session open while you test a new login):",
-                if is_mac(os) {
-                    "sudo sshd -t && sudo launchctl kickstart -k system/com.openssh.sshd"
-                } else {
-                    "sudo sshd -t && sudo systemctl reload ssh || sudo systemctl reload sshd"
+                match os {
+                    Os::Mac => "sudo sshd -t && sudo launchctl kickstart -k system/com.openssh.sshd",
+                    Os::FreeBsd(..) => "sudo sshd -t && sudo service sshd reload",
+                    Os::OpenBsd(..) => "doas sshd -t && doas rcctl reload sshd",
+                    _ => "sudo sshd -t && sudo systemctl reload ssh || sudo systemctl reload sshd",
                 },
             ));
             Remedy {
@@ -894,7 +1078,13 @@ fn tls_remedy(f: &Finding, os: &Os, check: &str) -> Remedy {
                 nginx_bin(os)
             ),
         ));
-        steps.push(os.openssl_upgrade());
+        if policy_drops_mlkem(os) {
+            // OpenSSL itself is 3.5 on current EL9 and AL2023; an older one
+            // gets its upgrade from the System OpenSSL row.
+            steps.push(pq_module_step());
+        } else {
+            steps.push(os.openssl_upgrade());
+        }
         steps.push(code(
             "If it's nginx, make sure the groups include a PQ hybrid:",
             format!("ssl_ecdh_curve {PQ_GROUPS};"),
@@ -2326,6 +2516,282 @@ mod tests {
             Os::from_os_release("ID=alpine\nVERSION_ID=3.22.1"),
             Os::Alpine(3, 22)
         );
+    }
+
+    // os-release files as the distros ship them (trimmed to the fields that
+    // matter; the Amazon, SUSE, Arch, Wolfi and Oracle ones are copied from
+    // their official container images, December 2026).
+    const AL2: &str = "NAME=\"Amazon Linux\"\nVERSION=\"2\"\nID=\"amzn\"\nID_LIKE=\"centos rhel fedora\"\nVERSION_ID=\"2\"\nPRETTY_NAME=\"Amazon Linux 2\"\n";
+    const AL2023: &str = "NAME=\"Amazon Linux\"\nVERSION=\"2023\"\nID=\"amzn\"\nID_LIKE=\"fedora\"\nVERSION_ID=\"2023\"\nPLATFORM_ID=\"platform:al2023\"\nPRETTY_NAME=\"Amazon Linux 2023.12.20261127\"\n";
+    const SLES15: &str = "NAME=\"SLES\"\nVERSION=\"15-SP7\"\nVERSION_ID=\"15.7\"\nPRETTY_NAME=\"SUSE Linux Enterprise Server 15 SP7\"\nID=\"sles\"\nID_LIKE=\"suse\"\n";
+    const SLES16: &str = "NAME=\"SLES\"\nVERSION=\"16.0\"\nVERSION_ID=\"16.0\"\nPRETTY_NAME=\"SUSE Linux Enterprise Server 16.0\"\nID=\"sles\"\nID_LIKE=\"suse\"\n";
+    const LEAP15: &str = "NAME=\"openSUSE Leap\"\nVERSION=\"15.6\"\nID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\nVERSION_ID=\"15.6\"\n";
+    const LEAP16: &str = "NAME=\"openSUSE Leap\"\nVERSION=\"16.0\"\nID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\nVERSION_ID=\"16.0\"\n";
+    const TUMBLEWEED: &str = "NAME=\"openSUSE Tumbleweed\"\nID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\nVERSION_ID=\"20261203\"\n";
+    const ARCH: &str = "NAME=\"Arch Linux\"\nPRETTY_NAME=\"Arch Linux\"\nID=arch\nBUILD_ID=rolling\nVERSION_ID=20261129.0.632636\n";
+    const MANJARO: &str =
+        "NAME=\"Manjaro Linux\"\nID=\"manjaro\"\nID_LIKE=\"arch\"\nBUILD_ID=rolling\n";
+    const WOLFI: &str = "ID=wolfi\nNAME=\"Wolfi\"\nPRETTY_NAME=\"Wolfi\"\nVERSION_ID=\"20230201\"\nHOME_URL=\"https://wolfi.dev\"\n";
+    const OL8: &str = "NAME=\"Oracle Linux Server\"\nVERSION=\"8.10\"\nID=\"ol\"\nID_LIKE=\"fedora\"\nVERSION_ID=\"8.10\"\n";
+    const OL9: &str = "NAME=\"Oracle Linux Server\"\nVERSION=\"9.9\"\nID=\"ol\"\nID_LIKE=\"fedora\"\nVERSION_ID=\"9.9\"\n";
+    const OL10: &str = "NAME=\"Oracle Linux Server\"\nVERSION=\"10.3\"\nID=\"ol\"\nID_LIKE=\"fedora\"\nVERSION_ID=\"10.3\"\n";
+    // From each project's source: bottlerocket-core-kit packages/release,
+    // flatcar/scripts, siderolabs/talos pkg/machinery/version/os-release,
+    // FreeBSD libexec/rc/rc.d/os-release.
+    const BOTTLEROCKET: &str = "NAME=Bottlerocket\nID=bottlerocket\nVERSION=\"1.50.0 (aws-k8s-1.34)\"\nPRETTY_NAME=\"Bottlerocket OS 1.50.0 (aws-k8s-1.34)\"\nVARIANT_ID=aws-k8s-1.34\nVERSION_ID=1.50.0\n";
+    const FLATCAR: &str = "NAME=\"Flatcar Container Linux by Kinvolk\"\nID=flatcar\nID_LIKE=coreos\nVERSION=4459.2.1\nVERSION_ID=4459.2.1\n";
+    const TALOS: &str =
+        "NAME=\"Talos\"\nID=talos\nVERSION_ID=v1.12.0\nPRETTY_NAME=\"Talos (v1.12.0)\"\n";
+    const FREEBSD: &str = "NAME=FreeBSD\nVERSION=\"14.3-RELEASE-p5\"\nVERSION_ID=\"14.3\"\nID=freebsd\nANSI_COLOR=\"0;31\"\nPRETTY_NAME=\"FreeBSD 14.3-RELEASE-p5\"\n";
+
+    #[test]
+    fn os_release_parsing_more_distros() {
+        let p = Os::from_os_release;
+        assert_eq!(
+            p(AL2),
+            Os::AmazonLinux(2),
+            "ID_LIKE has rhel, but it's not EL"
+        );
+        assert_eq!(p(AL2023), Os::AmazonLinux(2023));
+        assert_eq!(p(SLES15), Os::Sles(15, 7));
+        assert_eq!(p(SLES16), Os::Sles(16, 0));
+        assert_eq!(p(LEAP15), Os::Leap(15, 6));
+        assert_eq!(p(LEAP16), Os::Leap(16, 0));
+        assert_eq!(p(TUMBLEWEED), Os::Tumbleweed);
+        assert_eq!(p(ARCH), Os::Arch);
+        assert_eq!(p(MANJARO), Os::Arch);
+        assert_eq!(p(WOLFI), Os::Wolfi);
+        assert_eq!(p(OL8), Os::RhelLike(8));
+        assert_eq!(p(OL9), Os::RhelLike(9));
+        assert_eq!(p(OL10), Os::RhelLike(10));
+        assert_eq!(p(BOTTLEROCKET), Os::ContainerHost("Bottlerocket".into()));
+        assert_eq!(
+            p(FLATCAR),
+            Os::ContainerHost("Flatcar Container Linux by Kinvolk".into())
+        );
+        assert_eq!(p(TALOS), Os::ContainerHost("Talos".into()));
+        assert_eq!(p(FREEBSD), Os::FreeBsd(14, 3));
+        assert_eq!(Os::from_uname("openbsd", "7.8"), Os::OpenBsd(7, 8));
+        assert_eq!(
+            Os::from_uname("freebsd", "15.0-RELEASE-p1"),
+            Os::FreeBsd(15, 0)
+        );
+        assert_eq!(Os::from_uname("netbsd", "10.1"), Os::Other("netbsd".into()));
+    }
+
+    fn old_openssl() -> Finding {
+        f(
+            "System OpenSSL",
+            Status::NotPq,
+            "OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+",
+        )
+    }
+
+    /// Every command in a remedy, joined.
+    fn commands(r: &Remedy) -> String {
+        r.steps
+            .iter()
+            .filter_map(|s| s.code.as_deref())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn all_text(r: &Remedy) -> String {
+        r.steps
+            .iter()
+            .map(|s| format!("{} {}", s.text, s.code.as_deref().unwrap_or("")))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    const OTHER_PACKAGE_MANAGERS: [&str; 7] =
+        ["apt", "dnf", "yum", "zypper", "pacman", "apk ", "pkg "];
+
+    /// The OS's own package manager is used, and no other one.
+    fn uses_only(r: &Remedy, own: &str) {
+        let cmds = commands(r);
+        assert!(cmds.contains(own), "{own} missing from:\n{cmds}");
+        for pm in OTHER_PACKAGE_MANAGERS {
+            // FreeBSD: freebsd-update for the base system, pkg for packages.
+            let freebsd_pkg = pm == "pkg " && own.starts_with("freebsd-update");
+            if !own.starts_with(pm.trim()) && !freebsd_pkg {
+                assert!(!cmds.contains(pm), "{pm} in a {own} plan:\n{cmds}");
+            }
+        }
+        assert!(!cmds.contains("do-release-upgrade"), "{cmds}");
+    }
+
+    #[test]
+    fn heal_uses_each_distros_package_manager() {
+        let fix = |os: &Os| remedy(&old_openssl(), os).unwrap();
+        uses_only(
+            &fix(&Os::AmazonLinux(2023)),
+            "dnf upgrade --releasever=latest",
+        );
+        uses_only(&fix(&Os::RhelLike(9)), "dnf upgrade");
+        uses_only(&fix(&Os::Leap(15, 6)), "zypper");
+        assert!(commands(&fix(&Os::Leap(15, 6))).contains("opensuse-migration-tool"));
+        uses_only(&fix(&Os::Leap(16, 0)), "zypper update");
+        uses_only(&fix(&Os::Sles(16, 0)), "zypper update");
+        uses_only(&fix(&Os::Tumbleweed), "zypper dup");
+        uses_only(&fix(&Os::Arch), "pacman -Syu");
+        uses_only(&fix(&Os::Wolfi), "apk upgrade");
+        uses_only(&fix(&Os::FreeBsd(14, 3)), "freebsd-update -r 15");
+        uses_only(&fix(&Os::FreeBsd(15, 0)), "freebsd-update fetch install");
+        uses_only(&fix(&Os::OpenBsd(7, 8)), "sysupgrade");
+        assert!(!commands(&fix(&Os::OpenBsd(7, 8))).contains("sudo"));
+    }
+
+    #[test]
+    fn heal_says_where_a_release_has_no_path() {
+        let fix = |os: &Os| remedy(&old_openssl(), os).unwrap();
+        // Amazon Linux 2: no OpenSSL 3.5 ever, no in-place upgrade.
+        let al2 = fix(&Os::AmazonLinux(2));
+        assert!(all_text(&al2).contains("Amazon Linux 2023"));
+        assert!(commands(&al2).is_empty(), "{}", commands(&al2));
+        // SLES 15 and EL8: move to the next major release.
+        assert!(all_text(&fix(&Os::Sles(15, 7))).contains("SLES 16"));
+        assert!(all_text(&fix(&Os::RhelLike(8))).contains("EL10"));
+        assert!(all_text(&fix(&Os::RhelLike(8))).contains("Leapp"));
+        // Amazon Linux 2023 and EL9: the crypto policy is the second half.
+        for os in [Os::AmazonLinux(2023), Os::RhelLike(9)] {
+            assert!(commands(&fix(&os)).contains("update-crypto-policies --set DEFAULT:PQ"));
+        }
+    }
+
+    #[test]
+    fn container_os_gets_no_package_commands() {
+        for name in [
+            "Bottlerocket",
+            "Flatcar Container Linux by Kinvolk",
+            "Talos",
+        ] {
+            let os = Os::ContainerHost(name.into());
+            for finding in [
+                old_openssl(),
+                f(
+                    "SSH server (:22)",
+                    Status::NotPq,
+                    "SSH-2.0-OpenSSH_8.9p1: no PQ key exchange offered",
+                ),
+                f(
+                    "nginx config",
+                    Status::NotPq,
+                    "nginx uses OpenSSL 3.0.13, which has no ML-KEM",
+                ),
+            ] {
+                let r = remedy(&finding, &os).unwrap();
+                let cmds = commands(&r);
+                for pm in OTHER_PACKAGE_MANAGERS
+                    .iter()
+                    .chain(&["do-release-upgrade", "freebsd-update"])
+                {
+                    assert!(!cmds.contains(pm), "{name}: {pm} in\n{cmds}");
+                }
+            }
+            let r = remedy(&old_openssl(), &os).unwrap();
+            let cmds = commands(&r);
+            assert!(
+                cmds.contains("pq-doctor docker") && cmds.contains("pq-doctor k8s"),
+                "{cmds}"
+            );
+            assert!(all_text(&r).contains(name));
+        }
+    }
+
+    #[test]
+    fn containers_rebuild_on_the_right_base() {
+        let fix =
+            |inner: Os| commands(&remedy(&old_openssl(), &Os::Container(Box::new(inner))).unwrap());
+        assert!(fix(Os::AmazonLinux(2)).contains("FROM amazonlinux:2023"));
+        assert!(fix(Os::Leap(15, 6)).contains("FROM opensuse/leap:16.0"));
+        assert!(fix(Os::Arch).contains("FROM archlinux:latest"));
+        assert!(fix(Os::Wolfi).contains("cgr.dev/chainguard"));
+        for inner in [Os::AmazonLinux(2023), Os::Wolfi, Os::Arch, Os::Leap(15, 6)] {
+            let c = fix(inner);
+            assert!(
+                !c.contains("dnf") && !c.contains("zypper") && !c.contains("pacman"),
+                "{c}"
+            );
+        }
+    }
+
+    #[test]
+    fn amazon_linux_2023_policy_fixes_tls_and_ssh_in_one_action() {
+        let os = Os::AmazonLinux(2023);
+        let policy = remedy(
+            &f("System crypto policy", Status::NotPq, "DEFAULT: OpenSSL group list has no ML-KEM, so every program using the system policy stays classical")
+                .with_check("crypto-policy"),
+            &os,
+        )
+        .unwrap();
+        let https = remedy(
+            &f(
+                "HTTPS on this box (:443)",
+                Status::NotPq,
+                "TLS 1.3, classical only: X25519",
+            )
+            .with_check("https-local"),
+            &os,
+        )
+        .unwrap();
+        let ssh = remedy(
+            &f(
+                "SSH server (:22)",
+                Status::NotPq,
+                "OpenSSH_9.9: only classical key exchange (curve25519-sha256, ...)",
+            )
+            .with_check("ssh-server"),
+            &os,
+        )
+        .unwrap();
+        let lead = lead_step(&policy).unwrap();
+        assert_eq!(
+            lead.code.as_deref(),
+            Some("sudo update-crypto-policies --set DEFAULT:PQ")
+        );
+        assert_eq!(lead_step(&https), Some(lead));
+        assert_eq!(lead_step(&ssh), Some(lead));
+        // Elsewhere, a modern OpenSSH without ML-KEM points at a KexAlgorithms line.
+        let deb = remedy(
+            &f(
+                "SSH server (:22)",
+                Status::NotPq,
+                "OpenSSH_10.0: only classical key exchange",
+            )
+            .with_check("ssh-server"),
+            &Os::Debian(13),
+        )
+        .unwrap();
+        assert!(!commands(&deb).contains("update-crypto-policies"));
+    }
+
+    #[test]
+    fn bsd_services_use_rc() {
+        let ssh = f(
+            "SSH server (:22)",
+            Status::NotPq,
+            "SSH-2.0-OpenSSH_10.0: no PQ key exchange offered",
+        );
+        let fb = commands(&remedy(&ssh, &Os::FreeBsd(15, 0)).unwrap());
+        assert!(
+            fb.contains("sudo service sshd reload") && !fb.contains("systemctl"),
+            "{fb}"
+        );
+        let ob = commands(&remedy(&ssh, &Os::OpenBsd(7, 8)).unwrap());
+        assert!(
+            ob.contains("doas rcctl reload sshd")
+                && !ob.contains("systemctl")
+                && !ob.contains("sudo"),
+            "{ob}"
+        );
+        let pin = f(
+            "nginx config",
+            Status::NotPq,
+            "ssl_ecdh_curve pins classical groups (prime256v1); add X25519MLKEM768",
+        );
+        let fb = commands(&remedy(&pin, &Os::FreeBsd(15, 0)).unwrap());
+        assert!(fb.contains("sudo service nginx reload"), "{fb}");
     }
 
     #[test]

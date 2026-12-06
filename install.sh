@@ -56,6 +56,10 @@ esac
 case "$os" in
     Linux) target="$arch-unknown-linux-musl" ;;
     Darwin) target="$arch-apple-darwin" ;;
+    FreeBSD)
+        [ "$arch" = x86_64 ] || die "no prebuilt binary for FreeBSD on $arch; try: cargo install pq-doctor"
+        target="x86_64-unknown-freebsd"
+        ;;
     *) die "no prebuilt binary for $os; try: cargo install pq-doctor" ;;
 esac
 

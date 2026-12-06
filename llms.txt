@@ -2,11 +2,11 @@
 
 > Post-quantum readiness audit for servers, endpoints, containers and Kubernetes. One static Rust binary. It checks whether each layer negotiates hybrid ML-KEM key exchange (X25519MLKEM768 for TLS, mlkem768x25519-sha256 for SSH) and prints a step-by-step fix plan for every layer that is still classical. Read-only: `heal` prints instructions, never runs them. Secure by default: offline (nothing leaves the machine without `--online`), no root needed, no listening port (except `trace-server`, started explicitly), no telemetry, no update checks. Air-gapped mode (`network = "off"` in /etc/pq-doctor/config.toml, `PQ_DOCTOR_NETWORK=off` or `--airgapped`) is enforced by one network gate in the code: nothing but this machine, whatever the flags.
 
-Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh` (Linux/macOS), `irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex`, `winget install fakiolinho.pq-doctor`, or Scoop (`scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket; scoop install fakiolinho/pq-doctor`) (Windows), `brew install fakiolinho/tap/pq-doctor`, `cargo install pq-doctor`, `.deb`/`.rpm` from GitHub Releases, or `ghcr.io/fakiolinho/pq-doctor`.
+Install: `curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh` (Linux/macOS/FreeBSD), `irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex`, `winget install fakiolinho.pq-doctor`, or Scoop (`scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket; scoop install fakiolinho/pq-doctor`) (Windows), `brew install fakiolinho/tap/pq-doctor`, `cargo install pq-doctor` (the way on OpenBSD), `.deb`/`.rpm` from GitHub Releases, or `ghcr.io/fakiolinho/pq-doctor`.
 
 ## Who should run what
 
-- Linux server admins: `pq-doctor scan`, then `pq-doctor heal`. Use `sudo pq-doctor scan` to also read root-only configs.
+- Linux server admins: `pq-doctor scan`, then `pq-doctor heal`. Use `sudo pq-doctor scan` to also read root-only configs. `heal` knows Ubuntu, Debian, RHEL/Alma/Rocky/Oracle, Fedora, Alpine, Amazon Linux 2 and 2023, SLES/openSUSE (Leap, Tumbleweed), Arch, Wolfi/Chainguard, FreeBSD and OpenBSD, and on Bottlerocket, Flatcar and Talos points at `docker`/`k8s` instead of package commands. LibreSSL counts as PQ ready from 4.3.
 - Platform teams: `pq-doctor docker`, the Kubernetes CronJob (deploy/k8s/pq-doctor.yaml), and a CI gate with `--strict --min-coverage N`.
 - Endpoint assessors: `pq-doctor probe host ssh://h postgres://h` or `--file`, `--cbom` for an inventory, and `logs` for the share of real visitors on PQ.
 - Security and migration leads: `--format html -o report.html` (exports to PDF, CSV or Markdown), `coverage` in `--json`, and `--cbom`.
@@ -54,7 +54,7 @@ Statuses (JSON value → label in the table, HTML report and Markdown): `pq` →
 - [Audit this machine](https://fakiolinho.github.io/pq-doctor/guides/host-audit/)
 - [Verify an evidence pack offline](https://fakiolinho.github.io/pq-doctor/guides/verify/)
 - [Push reports to a fleet server](https://fakiolinho.github.io/pq-doctor/guides/push/)
-- Platforms: [Linux servers](https://fakiolinho.github.io/pq-doctor/platforms/linux/), [macOS and developer laptops](https://fakiolinho.github.io/pq-doctor/platforms/macos/), [Windows](https://fakiolinho.github.io/pq-doctor/platforms/windows/), [Containers and Kubernetes](https://fakiolinho.github.io/pq-doctor/platforms/containers/), [Mobile apps and devices](https://fakiolinho.github.io/pq-doctor/platforms/mobile/)
+- Platforms: [Linux servers](https://fakiolinho.github.io/pq-doctor/platforms/linux/), [macOS and developer laptops](https://fakiolinho.github.io/pq-doctor/platforms/macos/), [Windows](https://fakiolinho.github.io/pq-doctor/platforms/windows/), [FreeBSD and OpenBSD](https://fakiolinho.github.io/pq-doctor/platforms/bsd/), [Containers and Kubernetes](https://fakiolinho.github.io/pq-doctor/platforms/containers/), [Mobile apps and devices](https://fakiolinho.github.io/pq-doctor/platforms/mobile/)
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/)
 - [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): what decides PQ for each language, protocol, database, broker, telephony and container platform
 - [CLI reference](https://fakiolinho.github.io/pq-doctor/reference/cli/)

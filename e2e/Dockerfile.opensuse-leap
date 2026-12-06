@@ -1,0 +1,28 @@
+# SUSE family end-to-end: openSUSE Leap 16.0 (OpenSSL 3.5, OpenSSH 10, and a
+# DEFAULT crypto policy that includes ML-KEM; built from SLES 16), with nginx
+# and sshd. Build from the repo root:
+#   docker build -f e2e/Dockerfile.opensuse-leap -t pq-doctor-e2e-leap . && docker run --rm pq-doctor-e2e-leap
+FROM rust:1-trixie AS build
+RUN apt-get update && apt-get install -y --no-install-recommends musl-tools && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+ENV CARGO_NET_RETRY=10 CARGO_HTTP_TIMEOUT=120
+COPY . .
+RUN target="$(uname -m)-unknown-linux-musl" \
+    && rustup target add "$target" \
+    && cargo build --release --locked --target "$target" \
+    && cp "target/$target/release/pq-doctor" /pq-doctor
+
+FROM opensuse/leap:16.0
+RUN zypper --non-interactive install --no-recommends openssl nginx openssh-server \
+    && zypper clean --all \
+    && ssh-keygen -A \
+    && mkdir -p /etc/nginx/ssl /etc/nginx/conf.d \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+       -keyout /etc/nginx/ssl/server.key -out /etc/nginx/ssl/server.crt 2>/dev/null \
+    && printf '%s\n' 'server { listen 443 ssl; ssl_certificate /etc/nginx/ssl/server.crt; ssl_certificate_key /etc/nginx/ssl/server.key; }' \
+       > /etc/nginx/conf.d/pq.conf
+COPY --from=build /pq-doctor /usr/local/bin/pq-doctor
+# start-services: used by the inside run below, and by CI's outside probe,
+# which runs this image as a target and probes it from another container.
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief && echo && pq-doctor heal"]

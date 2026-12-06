@@ -55,7 +55,22 @@ jobs:
         # ubuntu2404: Ubuntu 24.04 (OpenSSL 3.0, classical) - exercises `heal`
         # rocky9: Rocky 9 (OpenSSL 3.5, but the DEFAULT crypto policy drops ML-KEM)
         # centos10: CentOS Stream 10 (DEFAULT crypto policy includes ML-KEM)
-        distro: [debian, ubuntu2404, rocky9, centos10]
+        # amazonlinux2023: OpenSSL 3.5, OpenSSH 9.9, DEFAULT policy without ML-KEM
+        # opensuse-leap: Leap 16.0 (OpenSSL 3.5, OpenSSH 10, DEFAULT with ML-KEM)
+        # arch: rolling (OpenSSL 4.x, OpenSSH 10.x)
+        # wolfi: Wolfi/Chainguard base (OpenSSL 4.x, OpenSSH 10.x)
+        distro: [debian, ubuntu2404, rocky9, centos10, amazonlinux2023, opensuse-leap, arch, wolfi]
+        include:
+          # What each newer image must show inside, as "layer=status" pairs
+          # (observed on these images in December 2026).
+          - distro: amazonlinux2023
+            expect: "System crypto policy=not_pq System OpenSSL=not_pq HTTPS on this box (:443)=not_pq SSH server (:22)=not_pq"
+          - distro: opensuse-leap
+            expect: "System crypto policy=pq System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"
+          - distro: arch
+            expect: "System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"
+          - distro: wolfi
+            expect: "System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -68,6 +83,34 @@ jobs:
           docker run -d --name target --network e2e pq-doctor-e2e sh -c 'start-services && sleep 600'
           sleep 8
           docker run --rm --network e2e pq-doctor-e2e pq-doctor probe target:443 ssh://target postgres://target --sni localhost
+      - name: Verdicts match what the image ships
+        if: matrix.expect
+        env:
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          docker run --rm pq-doctor-e2e sh -c 'start-services && pq-doctor --json' > inside.json
+          python3 - <<'PY'
+          import json, os, re
+          rows = {x["layer"]: x for x in json.load(open("inside.json"))["findings"]}
+          for layer, status in re.findall(r"(.+?)=(\w+)(?: |$)", os.environ["EXPECT"]):
+              row = rows.get(layer)
+              assert row, f"no {layer!r} row; rows: {sorted(rows)}"
+              assert row["status"] == status, f"{layer}: {row['status']} ({row['detail']}), expected {status}"
+              print(f"ok  {layer}: {status}")
+          PY
+      - name: Amazon Linux 2023 is PQ ready after the fix heal suggests
+        if: matrix.distro == 'amazonlinux2023'
+        run: |
+          docker run --rm pq-doctor-e2e sh -c 'pq-doctor heal --json' > heal.json
+          grep -q 'update-crypto-policies --set DEFAULT:PQ' heal.json
+          docker run --rm pq-doctor-e2e sh -c 'dnf -q -y install crypto-policies-scripts >/dev/null && update-crypto-policies --set DEFAULT:PQ >/dev/null && start-services && pq-doctor --json' > after.json
+          python3 - <<'PY'
+          import json
+          rows = {x["layer"]: x for x in json.load(open("after.json"))["findings"]}
+          for layer in ["System crypto policy", "System OpenSSL", "HTTPS on this box (:443)", "SSH server (:22)"]:
+              assert rows[layer]["status"] == "pq", (layer, rows[layer])
+          print("PQ ready after DEFAULT:PQ")
+          PY
       - name: Rocky 9 must flag the crypto policy
         if: matrix.distro == 'rocky9'
         run: |
@@ -221,6 +264,20 @@ jobs:
           docker run --rm -v "$PWD/install.sh:/i.sh:ro" alpine:latest sh -c 'apk add -q curl && sh /i.sh && pq-doctor --version'
           docker run --rm -v "$PWD/install.sh:/i.sh:ro" ubuntu:24.04 sh -c 'apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null && sh /i.sh && pq-doctor --version'
 
+  freebsd:
+    name: FreeBSD binary (cross-compiled)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-freebsd
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm
+      # The release builds it the same way and runs it on FreeBSD 14 and 15.
+      - run: scripts/build_freebsd.sh
+      - run: file target/x86_64-unknown-freebsd/release/pq-doctor | grep -q "FreeBSD"
+
   package:
     name: Package
     runs-on: ubuntu-latest
@@ -246,7 +303,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, package, action-refs, report-css]
+    needs: [test, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

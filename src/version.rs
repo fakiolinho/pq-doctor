@@ -17,10 +17,15 @@ impl TlsLib {
         match self {
             // OpenSSL 3.5 made X25519MLKEM768 a default keyshare.
             TlsLib::OpenSsl(maj, min, _) => Some((*maj, *min) >= (3, 5)),
-            // LibreSSL has no ML-KEM before 4.x (macOS ships 2.8 and 3.3);
-            // from 4.x it varies, so don't guess. BoringSSL builds vary by vendor.
-            TlsLib::LibreSsl(maj, ..) if *maj < 4 => Some(false),
-            TlsLib::LibreSsl(..) | TlsLib::BoringSsl | TlsLib::Other(_) => None,
+            // LibreSSL: 4.1 imported ML-KEM internally and 4.2 made it a
+            // public API, but neither uses it in TLS. 4.3.0 added the
+            // X25519MLKEM768 key share, and libssl puts it first in its
+            // default client and server groups (libressl-4.3.0-relnotes.txt;
+            // OpenBSD src lib/libssl/t1_lib.c, "Hook up X25519MKLEM768 to the
+            // TLS 1.3 handshake", 2025-12-04). macOS ships 2.8 and 3.3.
+            TlsLib::LibreSsl(maj, min, _) => Some((*maj, *min) >= (4, 3)),
+            // BoringSSL builds vary by vendor.
+            TlsLib::BoringSsl | TlsLib::Other(_) => None,
             // AWS-LC ships X25519MLKEM768, but whether it is offered is the
             // caller's choice.
             TlsLib::AwsLc => None,
@@ -122,6 +127,24 @@ mod tests {
         assert_eq!(TlsLib::OpenSsl(4, 0, 0).pq_by_default(), Some(true));
         assert_eq!(TlsLib::LibreSsl(3, 3, 6).pq_by_default(), Some(false));
         assert_eq!(TlsLib::LibreSsl(2, 8, 3).pq_by_default(), Some(false));
-        assert_eq!(TlsLib::LibreSsl(4, 1, 0).pq_by_default(), None);
+    }
+
+    #[test]
+    fn libressl_verdicts() {
+        // Before 4.3: ML-KEM inside libcrypto at most, never in TLS.
+        assert_eq!(TlsLib::LibreSsl(3, 9, 2).pq_by_default(), Some(false));
+        assert_eq!(TlsLib::LibreSsl(4, 1, 0).pq_by_default(), Some(false));
+        assert_eq!(TlsLib::LibreSsl(4, 2, 1).pq_by_default(), Some(false));
+        // 4.3.0 offers X25519MLKEM768 by default; OpenBSD 8.0 ships 4.4.
+        assert_eq!(TlsLib::LibreSsl(4, 3, 0).pq_by_default(), Some(true));
+        assert_eq!(TlsLib::LibreSsl(4, 4, 0).pq_by_default(), Some(true));
+        assert_eq!(
+            tls_lib("LibreSSL 4.4.0").and_then(|l| l.pq_by_default()),
+            Some(true)
+        );
+        assert_eq!(
+            tls_lib("curl 8.7.1 (x86_64-apple-darwin25.0) libcurl/8.7.1 LibreSSL/3.3.6"),
+            Some(TlsLib::LibreSsl(3, 3, 6))
+        );
     }
 }

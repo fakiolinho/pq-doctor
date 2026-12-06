@@ -147,6 +147,11 @@ pub fn outbound_finding(layer: &str, lib_text: Option<&str>, trace: Option<&str>
             Status::Pq,
             format!("{lib_desc} offers X25519MLKEM768 by default (inferred)"),
         ),
+        Some(false) if matches!(lib, Some(TlsLib::LibreSsl(..))) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{lib_desc} has no ML-KEM in TLS; needs LibreSSL 4.3+ or OpenSSL 3.5+"),
+        ),
         Some(false) => Finding::new(
             layer,
             Status::NotPq,
@@ -1261,7 +1266,10 @@ mod tests {
         let f = outbound_finding("curl", Some("LibreSSL/3.3.6"), None);
         assert_eq!(f.status, Status::NotPq);
         let f = outbound_finding("curl", Some("LibreSSL/4.1.0"), None);
-        assert_eq!(f.status, Status::Unknown);
+        assert_eq!(f.status, Status::NotPq);
+        assert!(f.detail.contains("LibreSSL 4.3+"), "{}", f.detail);
+        let f = outbound_finding("curl", Some("LibreSSL/4.4.0"), None);
+        assert_eq!(f.status, Status::Pq);
         let pg = tls_finding(
             "PostgreSQL (:5432)",
             Err(anyhow::anyhow!(

@@ -106,7 +106,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 ## Install
 
 ```bash
-curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh   # Linux, macOS: verified static binary
+curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh   # Linux, macOS, FreeBSD: verified binary
 brew install fakiolinho/tap/pq-doctor                               # Homebrew (macOS, Linux)
 cargo binstall pq-doctor                                            # or: cargo install pq-doctor
 ```
@@ -118,7 +118,7 @@ scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket  # or Sco
 scoop install fakiolinho/pq-doctor
 ```
 
-There are also `.deb` and `.rpm` packages, static binaries and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
+There are also `.deb` and `.rpm` packages, static binaries (Linux, macOS, Windows, FreeBSD) and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
 ## Quick start
 

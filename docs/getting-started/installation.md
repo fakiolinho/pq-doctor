@@ -64,6 +64,15 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
 
     Use `aarch64` instead of `x86_64` on ARM servers.
 
+=== "FreeBSD"
+
+    ```bash
+    fetch https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-freebsd.tar.gz
+    tar -xzf pq-doctor-x86_64-unknown-freebsd.tar.gz && sudo install -m 755 pq-doctor /usr/local/bin/
+    ```
+
+    amd64, FreeBSD 14 and newer, from 0.14.0. The install script picks it too. On OpenBSD, [build from source](../platforms/bsd.md#no-openbsd-binary-build-from-source).
+
 === "Rust (cargo)"
 
     ```bash
@@ -104,8 +113,9 @@ Every [release](https://github.com/fakiolinho/pq-doctor/releases) has binaries, 
 | macOS Intel | `pq-doctor-x86_64-apple-darwin.tar.gz` |
 | Windows x64 | `pq-doctor-x86_64-pc-windows-msvc.zip` |
 | Windows ARM64 | `pq-doctor-aarch64-pc-windows-msvc.zip` |
+| FreeBSD 14+ amd64 | `pq-doctor-x86_64-unknown-freebsd.tar.gz` (from 0.14.0) |
 
-The Linux binaries are fully static, so they run on Ubuntu, Debian, RHEL, Alpine and inside distroless images. Each archive also holds `completions/` (bash, zsh, fish, PowerShell) and `man/pq-doctor.1`; see [Shell completions and man page](#shell-completions-and-man-page).
+The Linux binaries are fully static, so they run on any distro (Ubuntu, Debian, RHEL, Amazon Linux, SUSE, Arch, Alpine, Wolfi) and inside distroless images. The FreeBSD binary links only FreeBSD's libc and runs on 14.x and 15.x. There's no OpenBSD binary: [build from source](../platforms/bsd.md#no-openbsd-binary-build-from-source) there. Each archive also holds `completions/` (bash, zsh, fish, PowerShell) and `man/pq-doctor.1`; see [Shell completions and man page](#shell-completions-and-man-page).
 
 ```bash
 curl -sSfLO https://github.com/fakiolinho/pq-doctor/releases/latest/download/pq-doctor-x86_64-unknown-linux-musl.tar.gz
