@@ -1,0 +1,92 @@
+/* The stylesheet of pq-doctor's HTML report (`--format html`).
+ *
+ * Compiled ahead of time with the Tailwind CSS v4 CLI by
+ * scripts/build_report_css.sh into report.css, which src/html.rs embeds.
+ * Only classes that appear in src/html.rs end up in report.css. After
+ * changing classes in src/html.rs or this file, run the script and commit
+ * report.css (CI fails when it is out of date).
+ */
+@import "tailwindcss";
+
+@source "../../src/html.rs";
+
+/* Dark mode follows the system (prefers-color-scheme) unless the page's
+ * toggle put .light or .dark on <html>. Screen only: printing is always
+ * light. */
+@custom-variant dark {
+  @media screen {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    &:where(:not(.light, .light *)) {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  /* The brand gradient: the terminal wordmark goes from purple to teal. */
+  --color-brand-purple: #9575cd;
+  --color-brand-teal: #26c6da;
+
+  /* Status colours, as in the terminal: green, yellow, red, magenta, cyan.
+   * The base colour for dots, bars and tints; -ink for text on light
+   * backgrounds, -glow for text on dark ones. */
+  --color-pq: #16a34a;
+  --color-pq-ink: #15803d;
+  --color-pq-glow: #4ade80;
+  --color-partial: #eab308;
+  --color-partial-ink: #a16207;
+  --color-partial-glow: #facc15;
+  --color-notpq: #dc2626;
+  --color-notpq-ink: #b91c1c;
+  --color-notpq-glow: #f87171;
+  --color-unknown: #c026d3;
+  --color-unknown-ink: #a21caf;
+  --color-unknown-glow: #e879f9;
+  --color-info: #0891b2;
+  --color-info-ink: #0e7490;
+  --color-info-glow: #22d3ee;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    html:not(.light) {
+      color-scheme: dark;
+    }
+  }
+  @media screen {
+    html.dark {
+      color-scheme: dark;
+    }
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@media print {
+  /* Every row expanded, controls gone, no sticky toolbar. */
+  details::details-content {
+    content-visibility: visible;
+    display: contents;
+  }
+  [data-js],
+  [data-noprint] {
+    display: none !important;
+  }
+  [data-row] {
+    break-inside: avoid;
+  }
+}

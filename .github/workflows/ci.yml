@@ -196,6 +196,20 @@ jobs:
         env:
           NO_MKDOCS_2_WARNING: "1"
 
+  report-css:
+    name: HTML report stylesheet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: assets/report/package-lock.json
+      # report.css is compiled from assets/report/input.css and the classes in
+      # src/html.rs; the committed copy must match.
+      - run: scripts/build_report_css.sh --check
+
   install-script:
     name: install.sh
     runs-on: ubuntu-latest
@@ -218,7 +232,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, e2e, docker-mode, cbom, windows-audit, docs, install-script, package, action-refs]
+    needs: [test, e2e, docker-mode, cbom, windows-audit, docs, install-script, package, action-refs, report-css]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

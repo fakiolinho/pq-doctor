@@ -119,6 +119,9 @@ sudo pq-doctor scan
 # 2. Get the fix plan for everything that's red
 sudo pq-doctor heal
 
+# ... or as a self-contained HTML report to open in a browser or share
+sudo pq-doctor scan --format html -o report.html
+
 # 3. Probe anything you can reach (--fix works on every command)
 pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://mx.example.com:587 sips://pbx.example.com
 
@@ -145,7 +148,9 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 | Flag | Effect |
 |---|---|
-| `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`). |
+| `--format html -o report.html` | A single self-contained HTML report (summary, grouped tables, filters, fix plan) to open in a browser or attach to a ticket. Makes no network requests when opened. |
+| `--json` | Machine-readable output (`tool`, `version`, `generated_at_unix`, `scope`, `findings[]`); same as `--format json`. |
+| `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row. |
 | `--cbom` | Print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
 | `--strict` | Exit status 2 if any row is not PQ: drop it into CI, cron or a deploy gate. |
