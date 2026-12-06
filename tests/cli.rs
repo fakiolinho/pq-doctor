@@ -10,8 +10,12 @@ fn bin() -> Command {
     c
 }
 
+/// A path in a directory of its own: tests run in parallel threads of one
+/// process, so a shared name would let one test read another's half-written file.
 fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("pq-doctor-cli-{}", std::process::id()));
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("pq-doctor-cli-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d.join(name)
 }
