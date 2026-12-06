@@ -284,6 +284,13 @@ fn probe_inner(t: &Target, timeout: Duration) -> Finding {
         Kind::Tls(mode) | Kind::Service(_, mode) => {
             host::tls_finding(&label, tls::probe(&t.host, t.port, sni, mode, timeout))
         }
+        // Plaintext Redis answers PING at once: no need to wait out a TLS
+        // handshake that will never be answered.
+        Kind::MaybeTls("redis") if tls::answers_redis_ping(&t.host, t.port) => Finding::new(
+            label,
+            crate::report::Status::NotPq,
+            "no TLS on this port: plaintext Redis (it answered PING)",
+        ),
         Kind::MaybeTls(name) => host::maybe_tls_finding(
             &label,
             name,

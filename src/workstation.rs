@@ -386,35 +386,37 @@ pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
 }
 
 fn runtimes() -> Vec<Finding> {
-    [NODE, PYTHON, RUBY, PHP, JAVA]
-        .iter()
-        .filter_map(|f| {
-            crate::progress::step(format!("Listing installed {} versions", f.name));
-            let exe = match f.name {
-                "Node.js" => "node",
-                "Python" => "python3",
-                "Ruby" => "ruby",
-                "Java" => "java",
-                _ => "php",
+    // Every runtime, and every installed version of each, at the same time:
+    // each version is a child process (`node -p ...`).
+    crate::par::map(&[NODE, PYTHON, RUBY, PHP, JAVA], |f| {
+        crate::progress::step(format!("Listing installed {} versions", f.name));
+        let exe = match f.name {
+            "Node.js" => "node",
+            "Python" => "python3",
+            "Ruby" => "ruby",
+            "Java" => "java",
+            _ => "php",
+        };
+        let first = which(exe).and_then(|p| std::fs::canonicalize(p).ok());
+        let found: Vec<Installed> = crate::par::map(&candidates(f), |p| {
+            let out = output(p, f.args)?;
+            let mut i = if f.name == "Java" {
+                parse_java(&out)?
+            } else {
+                parse_installed(&out)?
             };
-            let first = which(exe).and_then(|p| std::fs::canonicalize(p).ok());
-            let found: Vec<Installed> = candidates(f)
-                .iter()
-                .filter_map(|p| {
-                    let out = output(p, f.args)?;
-                    let mut i = if f.name == "Java" {
-                        parse_java(&out)?
-                    } else {
-                        parse_installed(&out)?
-                    };
-                    i.on_path = first.is_some() && std::fs::canonicalize(p).ok() == first;
-                    i.path = Some(p.clone());
-                    Some(i)
-                })
-                .collect();
-            summarize(f, &found)
+            i.on_path = first.is_some() && std::fs::canonicalize(p).ok() == first;
+            i.path = Some(p.clone());
+            Some(i)
         })
-        .collect()
+        .into_iter()
+        .flatten()
+        .collect();
+        summarize(f, &found)
+    })
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The Go toolchain version a binary was built with, from its build info
@@ -1304,24 +1306,43 @@ fn nvm(offline: bool) -> Option<Finding> {
 }
 
 /// Every workstation check.
+/// A check's rows, whether it returns one optional row or several.
+fn rows<I: IntoIterator<Item = Finding>>(i: I) -> Vec<Finding> {
+    i.into_iter().collect()
+}
+
 pub fn audit(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
-    let mut f = runtimes();
-    crate::progress::step("Checking brew, git, wget and nvm downloads");
-    f.extend(homebrew(offline));
-    f.extend(git_https(offline));
-    f.extend(wget(offline));
-    f.extend(nvm(offline));
-    crate::progress::step("Reading Go CLIs");
-    f.extend(go_clis(offline, timeout));
-    crate::progress::step("Checking browsers and system TLS");
-    f.extend(macos_tls());
-    f.extend(browsers());
-    f.extend(vpn_apps());
-    crate::progress::step("Reading SSH keys");
-    f.extend(ssh_keys());
-    crate::progress::step("Listing running containers");
-    f.extend(docker_hint());
-    f
+    // Independent checks, run together; rows come back in this order.
+    type Job<'a> = Box<dyn FnOnce() -> Vec<Finding> + Send + 'a>;
+    let jobs: Vec<Job> = vec![
+        Box::new(|| rows(runtimes())),
+        Box::new(move || {
+            crate::progress::step("Checking brew, git, wget and nvm downloads");
+            rows(homebrew(offline))
+        }),
+        Box::new(move || rows(git_https(offline))),
+        Box::new(move || rows(wget(offline))),
+        Box::new(move || rows(nvm(offline))),
+        Box::new(move || {
+            crate::progress::step("Reading Go CLIs");
+            rows(go_clis(offline, timeout))
+        }),
+        Box::new(|| {
+            crate::progress::step("Checking browsers and system TLS");
+            rows(macos_tls())
+        }),
+        Box::new(|| rows(browsers())),
+        Box::new(|| rows(vpn_apps())),
+        Box::new(|| {
+            crate::progress::step("Reading SSH keys");
+            rows(ssh_keys())
+        }),
+        Box::new(|| {
+            crate::progress::step("Listing running containers");
+            rows(docker_hint())
+        }),
+    ];
+    crate::par::all(jobs).into_iter().flatten().collect()
 }
 
 #[cfg(test)]

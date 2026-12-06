@@ -29,7 +29,7 @@
 <details><summary>Text version</summary>
 
 ```
-  █▀▀▄ ▄▀▀█   pq-doctor  0.11.1
+  █▀▀▄ ▄▀▀█   pq-doctor  0.11.2
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
   █       █   host · 11 layers checked
 

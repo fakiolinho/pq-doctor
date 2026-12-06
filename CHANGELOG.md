@@ -4,6 +4,15 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.11.2 - 2026-12-06
+
+### Changed
+
+- **`pq-doctor scan` is about 10 times faster** ([#74](https://github.com/fakiolinho/pq-doctor/issues/74)). On a developer Mac it went from 18 s to 1.5 s, with the same rows, order and verdicts. Three changes:
+    - **Parallel checks:** independent checks run at the same time (runtime versions, outbound clients, local ports, Go CLIs, listening services), and rows keep their order.
+    - **One wait per silent port:** a port that never answers a ClientHello costs one timeout, not two. This affects `probe` too.
+    - **Plaintext Redis answers at once:** it's recognised with `PING` instead of waiting out a TLS handshake, in `scan` and in `probe redis://`.
+
 ## 0.11.1 - 2026-12-06
 
 ### Changed
