@@ -117,8 +117,9 @@ fn name_list(buf: &mut &[u8]) -> Result<Vec<String>> {
         bail!("truncated name-list");
     }
     let n = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
-    let body = buf.get(4..4 + n).context("truncated name-list body")?;
-    *buf = &buf[4 + n..];
+    let end = n.checked_add(4).context("name-list too long")?;
+    let body = buf.get(4..end).context("truncated name-list body")?;
+    *buf = &buf[end..];
     let s = std::str::from_utf8(body).context("name-list is not UTF-8")?;
     Ok(s.split(',')
         .filter(|x| !x.is_empty())

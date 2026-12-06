@@ -188,6 +188,18 @@ Rows from `pq-doctor docker` that pq-doctor couldn't turn into a full audit: the
 
 With `--domain`, pq-doctor also probes your domain the way a visitor would and compares the two results. A row is red when the inside is PQ but the outside isn't, or the other way round. This usually means a CDN, load balancer or proxy in front of the box is doing TLS with its own settings. **Fix**: upgrade or reconfigure whatever terminates TLS at the edge.
 
+## Packet captures
+
+### Connections in a capture {#pcap}
+
+Rows from `pq-doctor pcap`: one per server and protocol (`tls <name>:<port>`, `ssh <ip>:<port>`), with each connection as an item under `-v`. pq-doctor reads the cleartext start of each connection: the groups the client offered (TLS `supported_groups` and `key_share`, SSH KEXINIT) and the one the server chose (ServerHello, HelloRetryRequest, TLS 1.2 ServerKeyExchange).
+
+- **post-quantum**: the server chose a hybrid ML-KEM group (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) or SSH key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`).
+- **not PQ**: at least one connection was classical. The detail says which side wasn't ready: `client offered X25519MLKEM768 but server chose X25519` (fix the server), or `client offered only classical groups` (fix the client).
+- **unknown**: the handshake isn't in the capture (the connection started before it, or only one direction was captured).
+- **info**: `quic (UDP/443)` counts QUIC connections, whose handshakes are encrypted and aren't analysed yet.
+- **Fix**: server side, the same as a [TLS endpoint](#tls) or [SSH endpoint](#ssh): a TLS library with ML-KEM and no pinned group list, or OpenSSH 9.9+. Client side: update the device's OS, app or firmware, or ask the vendor. See [Check any device from a packet capture](../guides/pcap.md).
+
 ## Telephony
 
 ### Asterisk SIP signalling {#asterisk-sip}
