@@ -642,6 +642,76 @@ pub fn trace_server(
     p
 }
 
+/// `push`: the scan (or the saved report), then one HTTPS POST to the
+/// server. `token_set`: whether the token's environment variable is set
+/// (its value is never shown).
+pub fn push(
+    ctx: &Ctx,
+    file: Option<&Path>,
+    url: &crate::push::Url,
+    ca: Option<&Path>,
+    token_set: bool,
+) -> Plan {
+    let mut p = match file {
+        Some(f) => {
+            let mut p = files_only(ctx, "push --file", &[]);
+            p.reads = vec![if f == Path::new("-") {
+                s("the saved JSON report on stdin (sent as it is)")
+            } else {
+                format!("{} (the saved JSON report, sent as it is)", f.display())
+            }];
+            p
+        }
+        None => {
+            let mut p = scan(ctx, "push");
+            add_identity(&mut p);
+            p
+        }
+    };
+    if let Some(ca) = ca {
+        p.reads
+            .push(format!("{} (CA certificates to trust, PEM)", ca.display()));
+    }
+    p.reads.push(format!(
+        "the bearer token from ${} ({}; its value is never shown or written)",
+        crate::push::TOKEN_ENV,
+        if token_set {
+            "set"
+        } else {
+            "not set: push would stop here"
+        }
+    ));
+    let line = format!(
+        "{}/tcp: one POST of the JSON report to {} over {}, with the bearer token (gzip over 64 KiB; once more after a 429)",
+        url.endpoint(),
+        url.path,
+        if url.https {
+            "HTTPS (TLS 1.3/1.2, X25519MLKEM768 first, certificate checked against the Mozilla roots and --ca)"
+        } else {
+            "plain HTTP (this machine only)"
+        },
+    );
+    let refusal = match ctx.gate.refusal(&url.host, url.port, crate::net::Why::Push) {
+        None => "",
+        Some(_) => REFUSED,
+    };
+    if crate::net::is_local(&url.host) {
+        p.local_connections.retain(|l| l != "none");
+        p.local_connections.push(line);
+    } else {
+        p.outbound.retain(|l| !l.starts_with("none"));
+        p.outbound.push(format!("{refusal}{line}"));
+        if refusal.is_empty() {
+            p.outbound
+                .extend(dns_line(ctx, [url.host.as_str()].into_iter()));
+        }
+    }
+    p.writes = vec![s(
+        "nothing: one line (or, with --json, what was delivered) to stdout",
+    )];
+    p
+}
+
 /// The plan as text.
 pub fn render(p: &Plan) -> String {
     let mut out = format!(

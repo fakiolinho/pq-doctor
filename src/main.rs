@@ -19,6 +19,7 @@ mod pcap;
 mod plan;
 mod privs;
 mod progress;
+mod push;
 mod quic;
 mod report;
 mod services;
@@ -448,6 +449,18 @@ impl Cli {
                 ),
                 _,
             ) => (Some(rows), Some(judge), Some(wait), None),
+            (
+                Some(Cmd::Push {
+                    local,
+                    domains,
+                    wait,
+                    ..
+                }),
+                _,
+            ) => {
+                self.domains = domains.clone();
+                (None, None, Some(wait), Some(local))
+            }
             (Some(Cmd::Logs { rows, judge, .. } | Cmd::App { rows, judge, .. }), _) => {
                 (Some(rows), Some(judge), None, None)
             }
@@ -485,6 +498,14 @@ impl Cli {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
                 "`pq-doctor verify` prints a table or JSON; --format html is not available for it",
+            ));
+        }
+        if matches!(self.command, Some(Cmd::Push { .. }))
+            && !matches!(self.format(), Format::Table | Format::Json)
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor push` prints one line or, with --json, what was delivered; it sends the JSON report whatever --format says",
             ));
         }
         if self.cbom && self.format() != Format::Table {
@@ -675,6 +696,26 @@ enum Cmd {
         /// Without it the key inside the pack is used, and the output says so.
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+    },
+    /// Send this host's scan (or a saved --json report) to a fleet server that accepts pq-doctor JSON. Contacts only that URL (--online adds the scan's outbound checks); the token comes from PQ_DOCTOR_TOKEN.
+    Push {
+        /// The server's ingest URL, e.g. https://control.example/api/v1/reports. HTTPS only
+        /// (http:// is accepted for a server on this machine, for testing).
+        url: String,
+        /// Send this saved --json report as it is instead of scanning (- reads stdin).
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["ssh_port", "https_port", "config_root", "domains"])]
+        file: Option<PathBuf>,
+        /// Also trust the CA certificates in this PEM file (a private CA). The Mozilla roots are
+        /// always trusted; certificate checks can't be turned off.
+        #[arg(long, value_name = "FILE")]
+        ca: Option<PathBuf>,
+        #[command(flatten)]
+        local: Local,
+        /// As for `scan`: also check this host from the outside (repeatable).
+        #[arg(long = "domain")]
+        domains: Vec<String>,
+        #[command(flatten)]
+        wait: Wait,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     Completions {
@@ -1010,6 +1051,13 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         }
         Some(Cmd::App { packages, .. }) => plan::files_only(&ctx, "app", &paths(packages)),
         Some(Cmd::Verify { pack, .. }) => plan::verify(&ctx, pack),
+        Some(Cmd::Push { url, file, ca, .. }) => plan::push(
+            &ctx,
+            file.as_deref(),
+            &push::Url::parse(url)?,
+            ca.as_deref(),
+            std::env::var_os(push::TOKEN_ENV).is_some_and(|t| !t.is_empty()),
+        ),
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
         Some(Cmd::TraceServer {
@@ -1027,7 +1075,8 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         ),
     };
     let mut p = p;
-    if !cli.cbom && cli.format() != Format::Table {
+    if !cli.cbom && cli.format() != Format::Table && !matches!(cli.command, Some(Cmd::Push { .. }))
+    {
         plan::add_identity(&mut p);
     }
     // The plan itself always goes to stdout: --plan writes nothing.
@@ -1147,6 +1196,45 @@ fn real_main() -> Result<ExitCode> {
     run(cli, timeout)
 }
 
+/// `scan`'s audit of this host (and `--domain`'s outside view): the rows and
+/// the notes under the table. `push` sends the same rows.
+fn scan_host(cli: &Cli, timeout: Duration) -> Result<(Vec<Finding>, String)> {
+    let outside_view = net::Why::Target("--domain");
+    net::refuse_targets(
+        cli.domains
+            .iter()
+            .flat_map(|d| [(d.as_str(), 443), (d.as_str(), 22)]),
+        outside_view,
+    )?;
+    let opts = host::Options {
+        config_root: cli.config_root.clone(),
+        offline: !cli.online,
+        timeout,
+        ssh_port: cli.ssh_port,
+        https_port: cli.https_port,
+    };
+    let spin = progress::start("Checking this host", spin_color(cli.color));
+    let mut findings = host::audit(&opts);
+    if !cli.domains.is_empty() {
+        net::set_purpose(outside_view);
+        progress::step(format!("Checking {} from outside", cli.domains.join(", ")));
+        let outside = outside::probe(&cli.domains, timeout);
+        let compared = outside::compare(&findings, &outside);
+        findings.extend(outside);
+        findings.extend(compared);
+    }
+    drop(spin);
+    let mut footer = FOOTER.to_string();
+    if findings.iter().any(|f| f.check.starts_with("outbound")) {
+        footer.push_str(&outbound_footer(cli.online));
+    }
+    if let Some(line) = privs::closing_line_here() {
+        footer.push('\n');
+        footer.push_str(&line);
+    }
+    Ok((findings, footer))
+}
+
 /// Run the command, after the network policy is in place.
 fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
     match &cli.command {
@@ -1206,40 +1294,65 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
         }
         None | Some(Cmd::Scan(_)) => {
-            let outside_view = net::Why::Target("--domain");
-            net::refuse_targets(
-                cli.domains
-                    .iter()
-                    .flat_map(|d| [(d.as_str(), 443), (d.as_str(), 22)]),
-                outside_view,
-            )?;
-            let opts = host::Options {
-                config_root: cli.config_root.clone(),
-                offline: !cli.online,
-                timeout,
-                ssh_port: cli.ssh_port,
-                https_port: cli.https_port,
-            };
-            let spin = progress::start("Checking this host", spin_color(cli.color));
-            let mut findings = host::audit(&opts);
-            if !cli.domains.is_empty() {
-                net::set_purpose(outside_view);
-                progress::step(format!("Checking {} from outside", cli.domains.join(", ")));
-                let outside = outside::probe(&cli.domains, timeout);
-                let compared = outside::compare(&findings, &outside);
-                findings.extend(outside);
-                findings.extend(compared);
-            }
-            drop(spin);
-            let mut footer = FOOTER.to_string();
-            if findings.iter().any(|f| f.check.starts_with("outbound")) {
-                footer.push_str(&outbound_footer(cli.online));
-            }
-            if let Some(line) = privs::closing_line_here() {
-                footer.push('\n');
-                footer.push_str(&line);
-            }
+            let (findings, footer) = scan_host(&cli, timeout)?;
             emit(&cli, "host", findings, &footer, &heal::Os::detect())
+        }
+        Some(Cmd::Push { url, file, ca, .. }) => {
+            let url = push::Url::parse(url)?;
+            // The policy, the token and the CA before any scan or read.
+            push::preflight(&url)?;
+            let token = push::token()?;
+            let cfg = push::tls_config(ca.as_deref())?;
+            let report = match file {
+                Some(f) => {
+                    if cli.asset.is_some() || !cli.asset_labels.is_empty() {
+                        anyhow::bail!(
+                            "a saved report is sent as it is: give --asset and --asset-label when you save it, not to push --file"
+                        );
+                    }
+                    push::read_file(f)?
+                }
+                None => {
+                    let (mut findings, _) = scan_host(&cli, timeout)?;
+                    heal::attach(&mut findings, &heal::Os::detect());
+                    report::assign_sections(&mut findings);
+                    let coverage = Coverage::of(&findings);
+                    let r = cli.report("host", findings, coverage, None);
+                    push::Report {
+                        asset: r.identity.asset.clone(),
+                        json: serde_json::to_vec(&r)?,
+                    }
+                }
+            };
+            let done = push::push(
+                &url,
+                &cfg,
+                &token,
+                &report.json,
+                timeout,
+                &std::thread::sleep,
+            )?;
+            let out = if cli.format() == Format::Json {
+                let o = serde_json::json!({
+                    "status": done.outcome.name(),
+                    "http_status": done.http_status,
+                    "asset": report.asset,
+                    "url_host": url.host,
+                });
+                format!("{}\n", serde_json::to_string_pretty(&o)?)
+            } else {
+                format!(
+                    "Pushed {} to {} ({})\n",
+                    report.asset,
+                    url.host,
+                    match done.outcome {
+                        push::Outcome::Created => "created",
+                        push::Outcome::Duplicate => "duplicate: already stored",
+                    }
+                )
+            };
+            cli.deliver(&out)?;
+            Ok(ExitCode::SUCCESS)
         }
         Some(Cmd::Probe {
             targets,

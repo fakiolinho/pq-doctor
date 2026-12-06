@@ -75,6 +75,12 @@ Run the host audit inside the image you just built, so a base image with old Ope
 
 Keep stderr out of the JSON file: an error message in it would make the file unreadable for `jq` and `heal --from`. Then `pq-doctor heal --from /var/log/pq-doctor.json` gives the plan whenever you look.
 
+To collect every machine's report in one place instead, `pq-doctor push` sends it to a fleet server that accepts pq-doctor JSON (for example Jackline Control); [Push reports to a fleet server](push.md) has cron, systemd timer and CI examples:
+
+```cron
+0 6 * * 1 root PQ_DOCTOR_TOKEN=... /usr/local/bin/pq-doctor push https://control.example/api/v1/reports
+```
+
 ## GitHub code scanning (SARIF)
 
 `--format sarif` writes SARIF 2.1.0, which GitHub code scanning reads: each row that is not PQ ready (`not_pq`) becomes an error alert, each partly ready or unknown row a warning, and PQ ready and info rows are left out. Each check is a rule whose help links to its [findings glossary](../reference/findings.md) entry, and each alert carries the row's [stable id](../reference/json.md#finding-ids) as its fingerprint, so an alert stays the same alert from run to run and closes when the row turns post-quantum.
