@@ -96,6 +96,14 @@ impl Style {
     pub fn code(&self, s: &str) -> String {
         self.paint(s, "36")
     }
+    /// A passing verdict, in the post-quantum green.
+    pub fn good(&self, s: &str) -> String {
+        self.paint(s, "1;32")
+    }
+    /// A failing verdict, in the not-PQ red.
+    pub fn bad(&self, s: &str) -> String {
+        self.paint(s, "1;31")
+    }
 
     /// The status word, colored. "post-quantum" puts the weight on
     /// "quantum".

@@ -471,6 +471,21 @@ pub fn files_only(ctx: &Ctx, command: &str, files: &[&Path]) -> Plan {
     }
 }
 
+/// `verify`: the zip, read in memory. No network, nothing extracted.
+pub fn verify(ctx: &Ctx, pack: &Path) -> Plan {
+    let l = crate::verify::LIMITS;
+    let mut p = files_only(ctx, "verify", &[]);
+    p.reads = vec![format!(
+        "{}: the zip's central directory, then MANIFEST.json, its signatures and each listed file, \
+         decompressed in memory only (at most {} MiB per file, {} GiB in all, {} entries); nothing is extracted to disk",
+        pack.display(),
+        l.entry >> 20,
+        l.total >> 30,
+        l.entries
+    )];
+    p
+}
+
 /// `pcap`. `targets` is `Some` when `--probe` and `--online` are both
 /// given: the servers the capture names, read from the capture itself.
 pub fn pcap(ctx: &Ctx, files: &[&Path], probe: bool, targets: Option<&[(String, u16)]>) -> Plan {
@@ -539,6 +554,16 @@ mod tests {
             output: None,
             format: "table",
         }
+    }
+
+    #[test]
+    fn verify_reads_only_the_pack() {
+        let p = verify(&ctx(true, &[]), Path::new("pack.zip"));
+        assert_eq!(p.reads.len(), 1);
+        assert!(p.reads[0].starts_with("pack.zip: "));
+        assert!(p.reads[0].contains("nothing is extracted"));
+        assert_eq!(p.outbound, vec!["none"]);
+        assert_eq!(p.runs, vec!["nothing"]);
     }
 
     #[test]

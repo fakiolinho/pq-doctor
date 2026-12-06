@@ -156,6 +156,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor heal` | Prints a fix plan for every row that isn't post-quantum. `--from report.json` heals a saved report. Changes nothing. |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
+| `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
 | `pq-doctor pcap <files>` | Reads a packet capture (tcpdump, Wireshark) and gives a verdict per TLS and SSH connection: for phones, TVs, IoT devices and payment terminals that can't run pq-doctor. Says whether the client or the server wasn't ready. |
 
 | Flag | Effect |

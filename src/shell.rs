@@ -57,7 +57,9 @@ pub fn man(cmd: Command) -> io::Result<Vec<u8>> {
         .text([
             roman("With "),
             bold("--strict"),
-            roman(": at least one layer is not post-quantum."),
+            roman(": at least one layer is not post-quantum. "),
+            bold("verify"),
+            roman(": the evidence pack did not verify (changed, added or missing files, a bad signature, another signer)."),
         ])
         .control("TP", [])
         .text([bold("3")])
@@ -185,7 +187,7 @@ mod tests {
         assert!(page.contains("v1.2.3"));
     }
 
-    const COMMANDS: [&str; 10] = [
+    const COMMANDS: [&str; 11] = [
         "scan",
         "probe",
         "k8s",
@@ -194,6 +196,7 @@ mod tests {
         "logs",
         "pcap",
         "app",
+        "verify",
         "completions",
         "man",
     ];

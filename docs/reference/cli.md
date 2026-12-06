@@ -20,6 +20,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
+| `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
 | `completions <SHELL>` | Print a shell completion script: `bash`, `zsh`, `fish`, `powershell` or `elvish` | [Shell completions](../getting-started/installation.md#shell-completions-and-man-page) |
 | `man` | Print the man page (roff) | [Man page](../getting-started/installation.md#shell-completions-and-man-page) |
 
@@ -48,8 +49,8 @@ Each command takes only the options that mean something for it; any other is an 
 
 | Option | Default | Effect | Commands |
 |---|---|---|---|
-| `--strict` | off | Exit 2 if any row is not PQ, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `completions`, `man` |
-| `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are post-quantum, 3 if no row has a verdict. Partial counts as not yet post-quantum; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `completions`, `man` |
+| `--strict` | off | Exit 2 if any row is not PQ, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `verify`, `completions`, `man` |
+| `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are post-quantum, 3 if no row has a verdict. Partial counts as not yet post-quantum; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
@@ -127,6 +128,15 @@ Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IP
 
 Reads the manifest or `Info.plist`, native libraries, dex files and framework binaries, and gives one row per TLS stack (Flutter, Cronet, OkHttp and the platform TLS, Conscrypt, bundled OpenSSL, Go, the Apple system TLS against the minimum OS) plus App Transport Security, cleartext and network security config rows. Reads the package locally, extracts and runs nothing, and sends nothing.
 
+## `verify`
+
+| Option | Effect |
+|---|---|
+| `<PACK>` | An evidence pack: a zip in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control), with `MANIFEST.json` and `MANIFEST.json.sig` |
+| `--key <KEY>` | The signer you expect: its base64 Ed25519 public key, or its fingerprint (32 hex digits, colons optional, any case). Without it, the key inside the pack is used and the output says the signer is not pinned |
+
+Checks, in order, and reports every problem: the format is known; the Ed25519 signature over the manifest's exact bytes verifies (and the ML-DSA-65 co-signature, when the pack has one); the signer matches `--key`; every listed file is present with its size and SHA-256; no file is unlisted. Exits 0 when the pack verifies, 2 when it doesn't, 1 when the file isn't a readable zip or on a usage error. Table or `--json` (`--format html` is a usage error); `-v` lists every file. Reads the zip in memory only (at most 512 MiB per file, 1 GiB in all, 100,000 entries), extracts nothing, never opens an entry name as a path, and contacts nothing. See [Verify an evidence pack offline](../guides/verify.md).
+
 ## `completions` and `man`
 
 | Command | Prints |
@@ -146,7 +156,7 @@ Both are generated from the same definition as `--help`, so they always match th
 |---|---|
 | 0 | Success (and, with `--strict`, nothing is not PQ; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
 | 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials |
-| 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection), or coverage is below `--min-coverage` |
+| 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 
 Partial, unknown and info rows don't fail `--strict`; partial and unknown rows do count against `--min-coverage`. A usage error is never 2, so a typo in a CI flag can't pass for "not post-quantum".
