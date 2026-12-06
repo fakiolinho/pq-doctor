@@ -228,7 +228,7 @@ jobs:
       - uses: actions/checkout@v7
       # cosign 3: signatures in the Sigstore bundle format, which current
       # `cosign verify` looks for by default.
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4
       - uses: actions/download-artifact@v8
         with:
           pattern: bin-*-linux-musl
