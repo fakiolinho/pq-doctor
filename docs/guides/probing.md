@@ -15,6 +15,7 @@ pq-doctor probe <target>...
 | `https://example.com/path` | TLS on 443 (the path is ignored) |
 | `ssh://git.example.com` or `git.example.com:22` | SSH key exchanges |
 | `postgres://db.internal` or `db.internal:5432` | PostgreSQL SSLRequest, then TLS |
+| `mysql://db.internal` or `db.internal:3306` | MySQL/MariaDB SSLRequest, then TLS |
 | `smtp://mx.example.com` or `mx.example.com:587` | SMTP STARTTLS (port 25 by default) |
 | `sips://pbx.example.com` or `pbx:5061` | SIP over TLS |
 | `wss://pbx.example.com:8089` | WebRTC / SIP over secure WebSockets |

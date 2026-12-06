@@ -86,7 +86,7 @@ A real handshake using PostgreSQL's `SSLRequest`, on `localhost:5432` or a `post
 
 ### MySQL / MariaDB {#mysql}
 
-MySQL and MariaDB start TLS inside their own protocol, so pq-doctor reports what it can see on the port and infers the rest from the server's TLS library. **Fix**: a server built against OpenSSL 3.5+. MySQL 8.4+ also has `ssl_groups`. Note that **unknown** here usually just means pq-doctor couldn't do a handshake.
+A real handshake on `localhost:3306` or a `mysql://` target: pq-doctor reads the server's greeting, sends an `SSLRequest` (no user name, no password; it never logs in), then does the TLS handshakes. The row shows the server version from the greeting. A server that doesn't offer TLS is **not PQ**: its connections are plaintext. MySQL 8.4 picks a classical group even on OpenSSL 3.5 and has no setting to change it. **Fix**: MariaDB linked against OpenSSL 3.5+, which negotiates `X25519MLKEM768` by itself; or MySQL 26.7+ built with OpenSSL 3.5+, which prefers PQ groups by default (`tls_kex` lists them, `force_pqc = ON` refuses classical sessions). If TLS is off, turn it on (`ssl_cert`, `ssl_key`, `require_secure_transport = ON`). Clients need OpenSSL 3.5+ too. **Unknown** with a message like "Host ... is not allowed to connect" means the server refused pq-doctor's address before TLS started.
 
 ### Redis {#redis}
 

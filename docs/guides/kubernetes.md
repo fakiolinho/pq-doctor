@@ -62,7 +62,7 @@ kubectl -n pq-doctor run pq-doctor --rm -it --restart=Never \
 | SSH | 22 | `ssh` |
 | PostgreSQL (SSLRequest) | 5432 | `postgres` |
 | TLS or plaintext | 6379/6380 (Redis), 27017–27019 (MongoDB), 9200 (Elasticsearch), 5601 (Kibana), 7700 (Meilisearch), 4317/4318 (OTLP) | `redis`, `valkey`, `mongo`, `elastic`, `opensearch`, `kibana`, `grafana`, `meili`, `otlp`, `kafka` |
-| MySQL (detected only) | 3306 | `mysql`, `mariadb` |
+| MySQL/MariaDB (SSLRequest) | 3306 | `mysql`, `mariadb` |
 
 Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the footer. `--all-ports` tries TLS on every TCP port.
 
