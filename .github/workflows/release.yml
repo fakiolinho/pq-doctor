@@ -393,14 +393,23 @@ jobs:
               echo "verified $image@$digest"
             done
           done
-      - name: Fill in the image name
+      - name: Fill in the image name and version
         if: steps.images.outputs.hub != ''
         env:
           HUB: ${{ steps.images.outputs.hub }}
-        run: sed -i "s#IMAGE#${HUB#docker.io/}#g" .github/dockerhub.md
-      # Needs a token with Read, Write, Delete; with Read & Write only this
-      # step fails, so it never blocks a release.
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          minor=${VERSION%.*}
+          major=${VERSION%%.*}
+          sed -i -e "s#IMAGE#${HUB#docker.io/}#g" \
+                 -e "s#VERSION#$VERSION#g" -e "s#MINOR#$minor#g" -e "s#MAJOR#$major#g" \
+                 .github/dockerhub.md
+          grep -n 'IMAGE\|VERSION\|MINOR\|MAJOR' .github/dockerhub.md && exit 1 || true
+      # Needs a Docker Hub token with Read, Write, Delete; with Read & Write
+      # only, Docker Hub answers Forbidden. It never blocks a release, but the
+      # next step makes the failure visible as a warning.
       - name: Docker Hub description from .github/dockerhub.md
+        id: hub-description
         if: steps.images.outputs.hub != ''
         continue-on-error: true
         uses: peter-evans/dockerhub-description@v5
@@ -410,6 +419,9 @@ jobs:
           repository: ${{ vars.DOCKERHUB_IMAGE || format('{0}/pq-doctor', vars.DOCKERHUB_USERNAME) }}
           short-description: "Post-quantum readiness audit: TLS, SSH, runtimes, databases, containers, Kubernetes"
           readme-filepath: .github/dockerhub.md
+      - name: Say so if the Docker Hub description wasn't updated
+        if: steps.hub-description.outcome == 'failure'
+        run: echo "::warning title=Docker Hub description not updated::Docker Hub refused the update (Forbidden). DOCKERHUB_TOKEN needs Read, Write, Delete access."
       - uses: actions/attest-build-provenance@v4
         with:
           subject-name: ghcr.io/${{ github.repository }}

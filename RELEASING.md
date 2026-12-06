@@ -76,6 +76,7 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 
 - **Pages:** in Settings → Pages, the source is "GitHub Actions" (done).
 - **Branch protection on `main`:** requires the "All checks passed" status, linear history and resolved conversations, and blocks force pushes and deletion (done).
+- **Docker Hub overview:** releases push `.github/dockerhub.md` (with the version filled in) as the repository overview. That needs `DOCKERHUB_TOKEN` with **Read, Write, Delete** access; with less, Docker Hub answers Forbidden and the release shows a warning. To update the overview between releases: `gh workflow run dockerhub-description.yml`.
 - **Image scans:** the release scans both image flavours with Trivy before pushing and stops on a fixable critical or high vulnerability. `image-scan.yml` rescans the published `latest` and `alpine` images every Monday and opens an issue when something becomes fixable: cut a patch release to rebuild.
 - **Private vulnerability reporting:** enabled in Settings → Security, so that [SECURITY.md](SECURITY.md) works.
 - **Container visibility:** after the first image push, make the `pq-doctor` package public in its package settings if it isn't already.
