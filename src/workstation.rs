@@ -1219,7 +1219,20 @@ fn git_https(offline: bool) -> Option<Finding> {
 fn wget(offline: bool) -> Option<Finding> {
     let w = which("wget")?;
     let v = output(&w, &["--version"])?;
-    let first = v.lines().next()?.trim().to_string();
+    // BusyBox's wget (Alpine and other small images) has no --version; its
+    // help names BusyBox, and it hands TLS to `ssl_client`.
+    let first = if v.contains("BusyBox") || v.contains("unrecognized option") {
+        output(&w, &["--help"])
+            .and_then(|h| {
+                h.lines()
+                    .find(|l| l.contains("BusyBox"))
+                    .map(|l| l.trim().to_string())
+            })
+            .map(|b| format!("{b} wget"))
+            .unwrap_or_else(|| "BusyBox wget".to_string())
+    } else {
+        v.lines().next()?.trim().to_string()
+    };
     let lib_line = v
         .lines()
         .find(|l| l.contains("OpenSSL") || l.contains("GnuTLS") || l.contains("LibreSSL"))
