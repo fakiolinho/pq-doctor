@@ -12,27 +12,49 @@ sudo pq-doctor scan
 
 You get one row per layer it found. On a terminal the status words are colored:
 
-```
-pq-doctor · host · 8 layers checked
+<!-- screenshot:scan -->
+![pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 post-quantum, 8 not PQ, 1 info](../assets/scan.svg)
 
-  x System OpenSSL            not PQ
-  x HTTPS on this box (:443)  not PQ
-  x nginx config              not PQ
-  + SSH server (:22)          post-quantum
-  + SSH client (outbound)     post-quantum
-  x curl outbound             not PQ
-  x PHP outbound (curl ext)   not PQ
-  x PostgreSQL (:5432)        not PQ
+??? note "Text version"
 
-  2 post-quantum · 6 not PQ
-  Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
-  classical almost everywhere.
-  Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
+    ```
+      █▀▀▄ ▄▀▀█   pq-doctor  0.9.0
+      █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
+      █       █   host · 11 layers checked
 
-  Fix plan: sudo pq-doctor heal
-```
+      ● System OpenSSL            not PQ        OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
+      ● HTTPS on this box (:443)  not PQ        TLS 1.3, classical only: X25519; cert RSA-2048
+                                                (classical)
+      ● nginx config              not PQ        OpenSSL 3.0.13 has no ML-KEM; no ssl_ecdh_curve override
+      ● SSH server (:22)          post-quantum  OpenSSH_9.6p1: offers
+                                                sntrup761x25519-sha512@openssh.com; host key
+                                                rsa-sha2-512 (classical)
+      ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
+                                                needs 9.9+)
+      ● curl outbound             not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
+      ● PHP outbound (curl ext)   not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
+      ● Asterisk SIP signalling   not PQ        TLS pinned below 1.3, so no PQ is possible:
+                                                transport-tls (method=tlsv1_2)
+      ● Asterisk media (SRTP)     not PQ        1 of 2 endpoints send RTP unencrypted
+                                                (media_encryption=no)
+      ● PostgreSQL (:5432)        not PQ        TLS 1.3, classical only: secp256r1; cert RSA-2048
+                                                (classical)
+      ● Listening services        info          2 listening processes: 0 PQ, 0 not PQ, 0 partial, 0
+                                                unknown; 2 without a verdict of their own (covered
+                                                above, interpreted, or no TLS library); 1 listening port
+                                                owned by other users' processes: run as root to see them
 
-*That's a stock Ubuntu 24.04 with nginx, PHP and PostgreSQL 16. Its OpenSSL is 3.0, and ML-KEM arrived in 3.5.*
+      2 post-quantum · 8 not PQ · 1 info
+      Add -v to list the 2 items behind Listening services.
+      Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
+      classical almost everywhere.
+      Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
+
+      Fix plan: sudo pq-doctor heal
+    ```
+<!-- /screenshot:scan -->
+
+*That's a stock Ubuntu 24.04 with nginx, PHP, PostgreSQL 16 and an Asterisk PBX. Its OpenSSL is 3.0, and ML-KEM arrived in 3.5.*
 
 ## 2. Get the fix plan
 
@@ -40,57 +62,50 @@ pq-doctor · host · 8 layers checked
 sudo pq-doctor heal
 ```
 
-```
-6 things to fix. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
+<!-- screenshot:heal -->
+![pq-doctor heal on the same server: 8 things to fix](../assets/heal.svg)
 
-1. System OpenSSL  not PQ
-   Found  OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
-   Why    The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP,
-          Postfix, ...) is classical.
-   a. Upgrade Ubuntu 24.04 to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so
-      the upgrade is the supported route.
-        sudo do-release-upgrade
-   b. Restart services after the upgrade so they load the new library.
-   Check
-        openssl version   # 3.5.0 or newer
-        openssl list -kem-algorithms | grep -i mlkem
-   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#system-openssl
+??? note "Text version"
 
-...
+    ```
+      █▀▀▄ ▄▀▀█   pq-doctor  0.9.0
+      █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
+      █       █   heal · 11 layers checked
 
-5. PHP outbound (curl ext)  not PQ
-   Found  negotiated X25519, classical (OpenSSL 3.0.13)
-   Why    Outbound PHP calls use a TLS library without ML-KEM.
-   a. Same as step 1a above.
-   b. PHP's curl and openssl extensions use the system OpenSSL. After upgrading, reinstall or
-      restart PHP-FPM so it loads the new library. PPAs that ship newer PHP on an old OS (e.g.
-      ondrej/php on 24.04) still link the old OpenSSL, so the OS upgrade is what fixes it.
-   c. Restart PHP-FPM (adjust the version):
-        sudo systemctl restart php8.4-fpm
-   Check
-        pq-doctor   # the outbound rows should say negotiated X25519MLKEM768
-   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#outbound
+    8 things to fix. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
 
-6. PostgreSQL (:5432)  not PQ
-   Found  TLS 1.3, classical only: secp256r1; auth RSA_PSS_SHA256 (classical)
-   Why    PostgreSQL negotiates only classical groups. Before version 18 it can't use PQ groups at
-          all, even on OpenSSL 3.5.
-   a. Check the server version:
-        psql -c 'SHOW server_version;'
-   b. PostgreSQL 17 or older: upgrade to 18 (pg_upgrade or a dump/restore). Before 18,
-      `ssl_ecdh_curve` takes a single classical curve. Some distros backport multi-group support
-      (e.g. AlmaLinux's PostgreSQL 16).
-   c. PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it),
-      then reload:
-        ssl_groups = 'X25519MLKEM768:X25519:prime256v1'
-        sudo systemctl reload postgresql
-   d. Same as step 1a above.
-   e. Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC
-      driver on JDK 27.
-   Check
-        sudo pq-doctor scan
-   More   https://fakiolinho.github.io/pq-doctor/reference/findings/#postgres
-```
+    1. System OpenSSL  not PQ
+       Found  OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
+       Why    The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP,
+              Postfix, ...) is classical.
+       a. Upgrade Ubuntu 24.04 to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases, so
+          the upgrade is the supported route.
+            sudo do-release-upgrade
+       b. Restart services after the upgrade so they load the new library.
+       Check
+            openssl version   # 3.5.0 or newer
+            openssl list -kem-algorithms | grep -i mlkem
+       More   https://fakiolinho.github.io/pq-doctor/reference/findings/#system-openssl
+
+    2. HTTPS on this box (:443)  not PQ
+       Found  TLS 1.3, classical only: X25519; cert RSA-2048 (classical)
+       Why    This TLS endpoint only negotiates classical key exchange.
+       a. Find what serves port 443 and whether it pins groups:
+            sudo ss -ltnp 'sport = :443'
+            sudo nginx -T 2>/dev/null | grep -n ssl_ecdh_curve
+       b. Same as step 1a above.
+       c. If it's nginx, make sure the groups include a PQ hybrid:
+            ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+       Check
+            sudo pq-doctor scan
+       More   https://fakiolinho.github.io/pq-doctor/reference/findings/#https-local
+
+    3. nginx config  not PQ
+       Found  OpenSSL 3.0.13 has no ML-KEM; no ssl_ecdh_curve override
+
+      ...
+    ```
+<!-- /screenshot:heal -->
 
 The plan is specific to what was found and to your OS. One upgrade usually fixes several rows, and the plan points back to it instead of repeating it. Every item ends with a check command.
 

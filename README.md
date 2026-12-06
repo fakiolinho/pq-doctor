@@ -23,31 +23,49 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
+<!-- screenshot:scan -->
+<p align="center"><img src="docs/assets/scan.svg" alt="pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 post-quantum, 8 not PQ, 1 info" width="860"></p>
+
+<details><summary>Text version</summary>
+
 ```
-$ sudo pq-doctor scan
-pq-doctor · host · 8 layers checked
+  █▀▀▄ ▄▀▀█   pq-doctor  0.9.0
+  █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
+  █       █   host · 11 layers checked
 
-  + System OpenSSL            post-quantum  OpenSSL 3.5.10: supports and offers X25519MLKEM768 by
-                                            default (tested)
-  + HTTPS on this box (:443)  post-quantum  TLS 1.3, negotiates X25519MLKEM768; auth RSA_PSS_SHA512
+  ● System OpenSSL            not PQ        OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)
+  ● HTTPS on this box (:443)  not PQ        TLS 1.3, classical only: X25519; cert RSA-2048
                                             (classical)
-  x nginx config              not PQ        ssl_ecdh_curve pins classical groups (prime256v1); add
-                                            X25519MLKEM768
-  + SSH server (:22)          post-quantum  OpenSSH_10.0p2: offers mlkem768x25519-sha256 (+2 more
-                                            PQ); host key rsa-sha2-512 (classical)
-  + SSH client (outbound)     post-quantum  OpenSSH_10.0p2: offers mlkem768x25519-sha256 by default
-  + curl outbound             post-quantum  negotiated X25519MLKEM768 (OpenSSL 3.5.10)
-  + PHP outbound (curl ext)   post-quantum  negotiated X25519MLKEM768 (OpenSSL 3.5.10)
-  x PostgreSQL (:5432)        not PQ        TLS 1.3, classical only: secp256r1; auth RSA_PSS_SHA256
+  ● nginx config              not PQ        OpenSSL 3.0.13 has no ML-KEM; no ssl_ecdh_curve override
+  ● SSH server (:22)          post-quantum  OpenSSH_9.6p1: offers
+                                            sntrup761x25519-sha512@openssh.com; host key
+                                            rsa-sha2-512 (classical)
+  ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
+                                            needs 9.9+)
+  ● curl outbound             not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
+  ● PHP outbound (curl ext)   not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
+  ● Asterisk SIP signalling   not PQ        TLS pinned below 1.3, so no PQ is possible:
+                                            transport-tls (method=tlsv1_2)
+  ● Asterisk media (SRTP)     not PQ        1 of 2 endpoints send RTP unencrypted
+                                            (media_encryption=no)
+  ● PostgreSQL (:5432)        not PQ        TLS 1.3, classical only: secp256r1; cert RSA-2048
                                             (classical)
+  ● Listening services        info          2 listening processes: 0 PQ, 0 not PQ, 0 partial, 0
+                                            unknown; 2 without a verdict of their own (covered
+                                            above, interpreted, or no TLS library); 1 listening port
+                                            owned by other users' processes: run as root to see them
 
-  6 post-quantum · 2 not PQ
+  2 post-quantum · 8 not PQ · 1 info
+  Add -v to list the 2 items behind Listening services.
   Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
   classical almost everywhere.
   Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
 
   Fix plan: sudo pq-doctor heal
 ```
+
+</details>
+<!-- /screenshot:scan -->
 
 *A real run on Debian 13. The two red rows are typical: PostgreSQL 17 can't use PQ groups even on OpenSSL 3.5, and one nginx server block pinned an old curve years ago.*
 

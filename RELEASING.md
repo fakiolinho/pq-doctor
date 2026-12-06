@@ -27,15 +27,16 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 ## Steps
 
 1. **Make sure `main` is green**: the last CI run's "All checks passed" succeeded.
-2. **Set the version** in `Cargo.toml`, then run `cargo build` so `Cargo.lock` follows.
-3. **Update `CHANGELOG.md`**: rename "Unreleased" to `## 0.4.0 - YYYY-MM-DD` and add a fresh empty "Unreleased" section above it. The release notes are taken from this section.
-4. **Commit and push to `main`:**
+2. **Refresh the screenshots** (needs Docker and `pip install rich`): `python3 scripts/screenshots.py`. It regenerates `docs/assets/scan.svg` and `heal.svg` and the text versions in the README and docs from a real run, so they match this release.
+3. **Set the version** in `Cargo.toml`, then run `cargo build` so `Cargo.lock` follows.
+4. **Update `CHANGELOG.md`**: rename "Unreleased" to `## 0.4.0 - YYYY-MM-DD` and add a fresh empty "Unreleased" section above it. The release notes are taken from this section.
+5. **Commit and push to `main`:**
 
     ```bash
     git commit -am "Release 0.4.0"
     ```
 
-5. **Tag and push the tag:**
+6. **Tag and push the tag:**
 
     ```bash
     git tag -a v0.4.0 -m "pq-doctor 0.4.0"
@@ -45,7 +46,7 @@ Releases are cut by pushing a version tag. Everything after that is automated by
     git push origin v0.4.0
     ```
 
-6. **Watch the Release workflow.** It runs these jobs:
+7. **Watch the Release workflow.** It runs these jobs:
     1. checks the tag against `Cargo.toml` and `CHANGELOG.md`;
     2. runs all of CI (tests, Debian and Ubuntu end-to-end, `pq-doctor docker` against live containers, `install.sh`, docs, package dry run);
     3. builds and smoke-tests the binaries (the Linux ones must be static);
@@ -57,7 +58,7 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 
     Within 4 hours the Homebrew tap and the Scoop bucket pick up the new version. To update them now, run `gh workflow run update.yml -R fakiolinho/homebrew-tap` and `gh workflow run update.yml -R fakiolinho/scoop-bucket`.
 
-7. **Check that the release installs and verifies:**
+8. **Check that the release installs and verifies:**
 
     ```bash
     cargo install pq-doctor --version 0.4.0
