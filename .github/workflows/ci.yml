@@ -155,6 +155,16 @@ jobs:
           if ($s.status -ne 'pq') { throw 'Schannel should be post-quantum after the fix' }
           if ($o -and $o.status -ne 'pq') { throw 'PowerShell outbound should negotiate ML-KEM after the fix' }
 
+  action-refs:
+    name: Workflow action refs exist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Every uses owner/repo@ref resolves
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check_action_refs.sh
+
   docs:
     name: Docs
     runs-on: ubuntu-latest
@@ -189,7 +199,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, e2e, docker-mode, cbom, windows-audit, docs, install-script, package]
+    needs: [test, e2e, docker-mode, cbom, windows-audit, docs, install-script, package, action-refs]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded
