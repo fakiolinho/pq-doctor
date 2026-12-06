@@ -27,6 +27,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
 | `push <URL>` | Send this host's scan (or a saved `--json` report) to a fleet server that accepts pq-doctor JSON. Contacts only the URL you give; `--online` additionally enables the scan's outbound checks | [Push reports to a fleet server](../guides/push.md) |
+| `merge <REPORTS...\|DIR\|->` | Combine saved `--json` reports (files, directories, stdin or NDJSON) into one fleet view: each asset's coverage, what to fix first across the fleet, every row. Reads only local files | [Scan a fleet](../guides/fleet.md) |
 | `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
 | `completions <SHELL>` | Print a shell completion script: `bash`, `zsh`, `fish`, `powershell` or `elvish` | [Shell completions](../getting-started/installation.md#shell-completions-and-man-page) |
 | `man` | Print the man page (roff) | [Man page](../getting-started/installation.md#shell-completions-and-man-page) |
@@ -62,11 +63,11 @@ Each command takes only the options that mean something for it; any other is an 
 
 | Option | Default | Effect | Commands |
 |---|---|---|---|
-| `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `verify`, `completions`, `man` |
+| `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)); for `merge`, over every asset's rows | all but `verify`, `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
 | `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
-| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app` |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `logs`, `pcap`, `app`, `merge` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `docker`, `pcap` |
 | `--ssh-port`, `--https-port`, `--config-root` | | [`scan` options](#scan) | `scan`, `heal` |
 | `--domain <NAME>` | | [`scan` options](#scan) | `scan` |
@@ -249,6 +250,24 @@ The connection goes through the [network gate](security.md#the-network-gate-and-
 | Anything else | The status and the start of the body, exit 1 |
 
 With `--json` it prints what was delivered: `{"status": "created", "http_status": 201, "asset": "web-01", "url_host": "control.example"}`. `push` reports delivery only: its exit status is 0 or 1, never a PQ verdict, and it takes no `--strict` or `--min-coverage`. Run `pq-doctor scan --strict` separately for that.
+
+## `merge`
+
+```
+pq-doctor merge <REPORTS...|DIR|-> [--all] [--group-by BY] [--strict] [--min-coverage PERCENT] [--cbom]
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `<REPORTS...\|DIR\|->` | | Saved `--json` reports: files, directories (every `*.json` and `*.ndjson` under them, recursively, in name order; links to directories are not followed) or `-` for stdin. A file can hold one report or several in a row (NDJSON, `cat *.json`, `kubectl logs` output); at most 64 MiB each |
+| `--all` | off | Keep every report. Without it, only the newest (by `generated_at_unix`) per asset and scope is kept |
+| `--group-by <BY>` | `asset` | Group the table, HTML and Markdown by `asset`, `os` (host audits; other scopes are `not a host audit`), `scope` or `label:<KEY>` (an `--asset-label` key; `<KEY> not set` for assets without it) |
+| `--cbom` | off | One CycloneDX 1.6 CBOM of every report's components, each named under its asset |
+| `--strict`, `--min-coverage` | | Judge the fleet's totals: every row with a verdict, from every asset. Same exit status as every command |
+
+Each document must be a pq-doctor report (`"tool": "pq-doctor"`, `schema_version` 1.x, a `findings` list). Anything else (not JSON, another tool's JSON, a 2.x report, a fleet report) is skipped with a warning on stderr naming the file, the line for multi-report files, and why; with nothing left to merge it exits 1, as it does for a path that doesn't exist.
+
+The output is a fleet: a line per asset (scope, coverage, not PQ ready / partly ready / unknown counts, worst status), the checks that are not PQ ready on the most assets ("fix first across the fleet"), then the totals. `--json` prints the [fleet report](json.md#fleet-reports-merge): `scope` `fleet`, an `assets` list, and every row with its `asset` and an id prefixed `<asset>/`. `--format html` adds a searchable assets table to the [HTML report](../guides/html-report.md); `markdown` gives the totals and the assets table; `sarif` puts each result under its own asset. `--redact` pseudonymises every asset and host name the way it does for one report. `--plan` lists the files it would read. `merge` contacts nothing. See [Scan a fleet](../guides/fleet.md).
 
 ## `trace-server`
 

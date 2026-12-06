@@ -479,17 +479,24 @@ impl Redactor {
         }
     }
 
+    /// An asset name and the hostname of the machine behind it, as
+    /// pseudonyms: the asset is the host's pseudonym when it is the
+    /// hostname, an `asset-` pseudonym otherwise. `merge` uses it for every
+    /// report it reads, so the fleet's names match a single report's.
+    pub fn asset(&self, asset: &str, hostname: &str) -> (String, String) {
+        let a = if asset == hostname {
+            self.host(hostname)
+        } else {
+            self.pseudonym("asset", asset)
+        };
+        (a, self.host(hostname))
+    }
+
     /// The report's own fields: asset, hostname (pseudonyms), machine id
     /// (dropped), contacted hosts, the command's summary.
     pub fn report(&self, r: &mut crate::report::Report) {
         let id = &mut r.identity;
-        let host = id.hostname.clone();
-        id.asset = if id.asset == host {
-            self.host(&host)
-        } else {
-            self.pseudonym("asset", &id.asset)
-        };
-        id.hostname = self.host(&host);
+        (id.asset, id.hostname) = self.asset(&id.asset, &id.hostname);
         id.machine_id = None;
         for c in &mut r.contacted {
             c.host = self.host(&c.host);

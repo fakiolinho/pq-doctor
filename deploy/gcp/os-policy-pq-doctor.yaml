@@ -1,0 +1,68 @@
+# pq-doctor fleet scan with VM Manager (OS Config): an OS policy assignment
+# that installs a pinned pq-doctor release (checked against SHA256SUMS), runs
+# `pq-doctor scan --json` once per RUN_ID on every VM labelled
+# pq-doctor=scan, and uploads the report to a Cloud Storage bucket with the
+# VM's service account. Label only Linux VMs: the script is POSIX sh.
+# See docs/guides/fleet.md.
+#
+#   gcloud compute os-config os-policy-assignments create pq-doctor-scan \
+#       --location=ZONE --file=deploy/gcp/os-policy-pq-doctor.yaml
+#
+# Edit BUCKET (and RUN_ID to scan again: the validate step exits 100,
+# "in the desired state", once a run's marker file exists, so VM Manager's
+# hourly check doesn't rescan). Tested: no (example).
+osPolicies:
+  - id: pq-doctor-scan
+    mode: ENFORCEMENT
+    resourceGroups:
+      - resources:
+          - id: pq-doctor-scan-and-upload
+            exec:
+              validate:
+                interpreter: SHELL
+                script: |
+                  RUN_ID=2026-12-06
+                  if [ -f "/var/lib/pq-doctor/run-$RUN_ID.done" ]; then exit 100; else exit 101; fi
+              enforce:
+                interpreter: SHELL
+                script: |
+                  set -eu
+                  RUN_ID=2026-12-06
+                  VERSION=0.14.0
+                  BUCKET=my-pq-doctor-reports
+                  MD=http://metadata.google.internal/computeMetadata/v1
+                  md() { curl -fsS -H 'Metadata-Flavor: Google' "$MD/$1"; }
+                  PROJECT=$(md project/project-id)
+                  ZONE=$(md instance/zone | sed 's|.*/||')
+                  NAME=$(md instance/name)
+                  case "$(uname -m)" in x86_64|amd64) ARCH=x86_64 ;; aarch64|arm64) ARCH=aarch64 ;; *) exit 1 ;; esac
+                  FILE="pq-doctor-$ARCH-unknown-linux-musl.tar.gz"
+                  BASE="https://github.com/fakiolinho/pq-doctor/releases/download/v$VERSION"
+                  WORK=$(mktemp -d)
+                  trap 'rm -rf "$WORK"' EXIT
+                  curl -fsSL --proto '=https' -o "$WORK/$FILE" "$BASE/$FILE"
+                  curl -fsSL --proto '=https' -o "$WORK/SHA256SUMS" "$BASE/SHA256SUMS"
+                  (cd "$WORK" && grep " $FILE\$" SHA256SUMS | sha256sum -c -)
+                  tar -xzf "$WORK/$FILE" -C "$WORK"
+                  "$WORK/pq-doctor" scan --json --asset "$NAME" \
+                    --asset-label "project=$PROJECT" --asset-label "zone=$ZONE" \
+                    -o "$WORK/report.json"
+                  # Upload with the VM's service account: an access token from
+                  # the metadata server and the JSON API's simple upload, which
+                  # needs only storage.objects.create (roles/storage.objectCreator).
+                  TOKEN=$(md instance/service-accounts/default/token | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')
+                  OBJECT="pq-doctor%2F$PROJECT%2F$ZONE%2F$NAME-$(date -u +%Y%m%dT%H%M%SZ).json"
+                  curl -fsS -X POST --data-binary "@$WORK/report.json" \
+                    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+                    "https://storage.googleapis.com/upload/storage/v1/b/$BUCKET/o?uploadType=media&name=$OBJECT" >/dev/null
+                  mkdir -p /var/lib/pq-doctor
+                  touch "/var/lib/pq-doctor/run-$RUN_ID.done"
+                  exit 100
+instanceFilter:
+  inclusionLabels:
+    - labels:
+        pq-doctor: scan
+rollout:
+  disruptionBudget:
+    percent: 10
+  minWaitDuration: 60s
