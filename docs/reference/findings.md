@@ -164,7 +164,7 @@ macOS. VPN apps pq-doctor recognises, with what's known about their key exchange
 
 ### Browsers {#browser}
 
-Chrome, Edge, Brave, Opera, Vivaldi and Chromium (131+), Firefox (132+) and Safari (macOS 26+) offer `X25519MLKEM768` by default. Older versions don't. **Fix**: update the browser.
+Chrome, Edge, Brave, Opera, Vivaldi and Chromium (131+) and Firefox (132+; over HTTP/3 from 135) offer `X25519MLKEM768` by default. Older versions don't. **Safari** uses Apple's system TLS, so its verdict follows the OS, not Safari's own version: post-quantum on macOS 26+ (and iOS, iPadOS, visionOS 26+), classical before, even with Safari 26. **Fix**: update the browser; for Safari, update macOS.
 
 ### macOS system TLS {#macos-tls}
 

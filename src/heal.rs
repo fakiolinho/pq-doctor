@@ -358,9 +358,15 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             }
         }
 
+        "browser" if f.layer.starts_with("Safari") => Remedy {
+            summary: "Safari uses Apple's system TLS, which offers X25519MLKEM768 only from macOS 26 (iOS, iPadOS and visionOS 26 likewise). Updating Safari alone doesn't change it.".into(),
+            steps: vec![step("Update macOS to 26 or newer: System Settings → General → Software Update.")],
+            verify: Some("pq-doctor   # the Safari row".into()),
+        },
+
         "browser" => Remedy {
             summary: "This browser version doesn't offer post-quantum key exchange by default.".into(),
-            steps: vec![step("Update it: Chrome/Edge/Brave 131+, Firefox 132+ and Safari 26+ use X25519MLKEM768 by default. Managed browsers: check the policy doesn't disable it (Chrome's PostQuantumKeyAgreementEnabled).")],
+            steps: vec![step("Update it: Chrome, Edge, Brave and other Chromium browsers 131+ and Firefox 132+ use X25519MLKEM768 by default (Firefox over HTTP/3 from 135). Managed browsers: check the policy doesn't disable it (Chrome's PostQuantumKeyAgreementEnabled).")],
             verify: Some("pq-doctor".into()),
         },
 
