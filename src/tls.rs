@@ -32,6 +32,13 @@ pub enum StartTls {
     Rdp,
     /// MySQL/MariaDB: read the server's handshake, send an SSLRequest.
     Mysql,
+    /// Microsoft SQL Server: TDS 8.0 strict (TLS first), or a TDS PRELOGIN
+    /// asking for encryption with the TLS handshake carried in PRELOGIN
+    /// packets (TDS 7.x).
+    Mssql,
+    /// NATS: read the server's `INFO {...}` line, then TLS (or TLS first,
+    /// when the server is set to `handshake_first`).
+    Nats,
 }
 
 #[derive(Debug, Clone)]
@@ -151,6 +158,7 @@ impl ServerCertVerifier for RecordingVerifier {
 fn config(
     groups: Vec<&'static dyn SupportedKxGroup>,
     tls13_only: bool,
+    alpn: Option<&[u8]>,
 ) -> Result<(Arc<ClientConfig>, Arc<RecordingVerifier>)> {
     let mut provider = aws_lc_rs::default_provider();
     provider.kx_groups = groups;
@@ -165,12 +173,15 @@ fn config(
     } else {
         &[&rustls::version::TLS13, &rustls::version::TLS12]
     };
-    let cfg = ClientConfig::builder_with_provider(provider)
+    let mut cfg = ClientConfig::builder_with_provider(provider)
         .with_protocol_versions(versions)
         .context("building TLS config")?
         .dangerous()
         .with_custom_certificate_verifier(verifier.clone())
         .with_no_client_auth();
+    if let Some(p) = alpn {
+        cfg.alpn_protocols = vec![p.to_vec()];
+    }
     Ok((Arc::new(cfg), verifier))
 }
 
@@ -198,7 +209,7 @@ pub(crate) fn connect(host: &str, port: u16, timeout: Duration) -> Result<TcpStr
 
 /// Read one CRLF/LF-terminated line a byte at a time, so nothing after it
 /// (the start of TLS) is consumed.
-fn read_line(sock: &mut TcpStream) -> Result<String> {
+fn read_line(sock: &mut TcpStream, max: usize) -> Result<String> {
     let mut buf = Vec::new();
     let mut byte = [0u8; 1];
     loop {
@@ -210,7 +221,7 @@ fn read_line(sock: &mut TcpStream) -> Result<String> {
             break;
         }
         buf.push(byte[0]);
-        if buf.len() > 4096 {
+        if buf.len() > max {
             bail!("line too long");
         }
     }
@@ -222,7 +233,7 @@ fn read_line(sock: &mut TcpStream) -> Result<String> {
 /// Read an SMTP reply (possibly multi-line) and return its code.
 fn smtp_reply(sock: &mut TcpStream) -> Result<u16> {
     loop {
-        let line = read_line(sock)?;
+        let line = read_line(sock, 4096)?;
         if line.len() < 3 {
             bail!("short SMTP reply: {line:?}");
         }
@@ -323,18 +334,296 @@ fn mysql_starttls(sock: &mut TcpStream) -> Result<String> {
     Ok(g.server_version)
 }
 
+/// TDS packet types (MS-TDS 2.2.3.1.1).
+const TDS_TABULAR_RESULT: u8 = 0x04;
+const TDS_PRELOGIN: u8 = 0x12;
+/// PRELOGIN ENCRYPTION option values (MS-TDS 2.2.6.5).
+#[cfg(test)]
+pub const ENCRYPT_OFF: u8 = 0x00;
+pub const ENCRYPT_ON: u8 = 0x01;
+pub const ENCRYPT_NOT_SUP: u8 = 0x02;
+#[cfg(test)]
+pub const ENCRYPT_REQ: u8 = 0x03;
+/// The largest TDS packet pq-doctor sends (the default negotiated size
+/// before login is 4096).
+const TDS_PACKET: usize = 4096;
+/// The ALPN protocol id a TDS 8.0 client offers.
+const TDS8_ALPN: &[u8] = b"tds/8.0";
+
+/// One TDS packet: 8-byte header (type, status, length, SPID, packet id,
+/// window), then the payload.
+fn tds_packet(kind: u8, last: bool, id: u8, payload: &[u8]) -> Vec<u8> {
+    let len = (payload.len() + 8) as u16;
+    let mut p = vec![kind, u8::from(last)];
+    p.extend_from_slice(&len.to_be_bytes());
+    p.extend_from_slice(&[0, 0, id, 0]);
+    p.extend_from_slice(payload);
+    p
+}
+
+/// The PRELOGIN message pq-doctor sends: VERSION (zero), ENCRYPTION=ON,
+/// INSTOPT (default instance), THREADID (zero), MARS off. No login, no
+/// user name, no credentials.
+pub fn tds_prelogin_request() -> Vec<u8> {
+    // (token, data)
+    let opts: [(u8, &[u8]); 5] = [
+        (0x00, &[0, 0, 0, 0, 0, 0]),
+        (0x01, &[ENCRYPT_ON]),
+        (0x02, &[0]),
+        (0x03, &[0, 0, 0, 0]),
+        (0x04, &[0]),
+    ];
+    let mut header = Vec::new();
+    let mut data = Vec::new();
+    let mut offset = (opts.len() * 5 + 1) as u16;
+    for (token, d) in opts {
+        header.push(token);
+        header.extend_from_slice(&offset.to_be_bytes());
+        header.extend_from_slice(&(d.len() as u16).to_be_bytes());
+        data.extend_from_slice(d);
+        offset += d.len() as u16;
+    }
+    header.push(0xff);
+    header.extend_from_slice(&data);
+    tds_packet(TDS_PRELOGIN, true, 1, &header)
+}
+
+/// What a SQL Server's PRELOGIN response says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TdsPrelogin {
+    /// ENCRYPTION option (client-certificate bits masked off).
+    pub encryption: u8,
+    /// Server version from the VERSION option, e.g. "16.0.4135".
+    pub version: Option<String>,
+}
+
+/// Parse the payload of a PRELOGIN response: option tokens (type, offset,
+/// length) up to 0xFF, then their data.
+pub fn tds_prelogin_response(payload: &[u8]) -> Result<TdsPrelogin> {
+    let mut i = 0;
+    let mut encryption = None;
+    let mut version = None;
+    loop {
+        let token = *payload
+            .get(i)
+            .ok_or_else(|| anyhow!("not a SQL Server (truncated PRELOGIN response)"))?;
+        if token == 0xff {
+            break;
+        }
+        let t = payload
+            .get(i + 1..i + 5)
+            .ok_or_else(|| anyhow!("not a SQL Server (truncated PRELOGIN option)"))?;
+        let off = u16::from_be_bytes([t[0], t[1]]) as usize;
+        let len = u16::from_be_bytes([t[2], t[3]]) as usize;
+        let data = payload
+            .get(off..off.saturating_add(len))
+            .ok_or_else(|| anyhow!("not a SQL Server (PRELOGIN option out of bounds)"))?;
+        match token {
+            0x00 if len >= 4 => {
+                version = Some(format!(
+                    "{}.{}.{}",
+                    data[0],
+                    data[1],
+                    u16::from_be_bytes([data[2], data[3]])
+                ))
+            }
+            0x01 if len >= 1 => encryption = Some(data[0] & 0x0f),
+            _ => {}
+        }
+        i += 5;
+        if i > 5 * 64 {
+            bail!("not a SQL Server (too many PRELOGIN options)");
+        }
+    }
+    Ok(TdsPrelogin {
+        encryption: encryption
+            .ok_or_else(|| anyhow!("not a SQL Server (no ENCRYPTION in PRELOGIN response)"))?,
+        version,
+    })
+}
+
+/// Read one TDS packet: (type, last-packet flag, payload).
+fn read_tds_packet(sock: &mut impl Read) -> std::io::Result<(u8, bool, Vec<u8>)> {
+    let mut hdr = [0u8; 8];
+    sock.read_exact(&mut hdr)?;
+    let len = u16::from_be_bytes([hdr[2], hdr[3]]) as usize;
+    if !(8..=32768).contains(&len) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("not a TDS packet (length {len})"),
+        ));
+    }
+    let mut payload = vec![0u8; len - 8];
+    sock.read_exact(&mut payload)?;
+    Ok((hdr[0], hdr[1] & 0x01 != 0, payload))
+}
+
+/// SQL Server TDS 7.x: send PRELOGIN, read the answer. Returns the server
+/// version (if it said) once the server agreed to TLS.
+fn mssql_prelogin(sock: &mut TcpStream) -> Result<Option<String>> {
+    sock.write_all(&tds_prelogin_request())?;
+    let mut payload = Vec::new();
+    loop {
+        let (kind, last, p) = read_tds_packet(sock).context("reading the PRELOGIN response")?;
+        if kind != TDS_TABULAR_RESULT && kind != TDS_PRELOGIN {
+            bail!("not a SQL Server (TDS packet type {kind:#x})");
+        }
+        payload.extend_from_slice(&p);
+        if last || payload.len() > 65536 {
+            break;
+        }
+    }
+    let r = tds_prelogin_response(&payload)?;
+    if r.encryption == ENCRYPT_NOT_SUP {
+        bail!(
+            "SQL Server {} has SSL turned off (encryption not supported)",
+            r.version.as_deref().unwrap_or("")
+        );
+    }
+    Ok(r.version)
+}
+
+/// TLS over TDS 7.x: the handshake travels as the payload of PRELOGIN
+/// packets. Writes are buffered and sent as one TDS message on flush (rustls
+/// flushes after each flight); reads unwrap the server's packets.
+struct TdsTls<'a> {
+    sock: &'a mut TcpStream,
+    out: Vec<u8>,
+    inbuf: Vec<u8>,
+    pos: usize,
+    id: u8,
+}
+
+impl<'a> TdsTls<'a> {
+    fn new(sock: &'a mut TcpStream) -> Self {
+        TdsTls {
+            sock,
+            out: Vec::new(),
+            inbuf: Vec::new(),
+            pos: 0,
+            id: 1,
+        }
+    }
+}
+
+impl Read for TdsTls<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.flush()?;
+        while self.pos == self.inbuf.len() {
+            let (kind, _, p) = read_tds_packet(self.sock)?;
+            if kind != TDS_PRELOGIN && kind != TDS_TABULAR_RESULT {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("unexpected TDS packet type {kind:#x} during the TLS handshake"),
+                ));
+            }
+            self.inbuf = p;
+            self.pos = 0;
+        }
+        let n = buf.len().min(self.inbuf.len() - self.pos);
+        buf[..n].copy_from_slice(&self.inbuf[self.pos..self.pos + n]);
+        self.pos += n;
+        Ok(n)
+    }
+}
+
+impl Write for TdsTls<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.out.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        if self.out.is_empty() {
+            return Ok(());
+        }
+        let out = std::mem::take(&mut self.out);
+        let chunks: Vec<&[u8]> = out.chunks(TDS_PACKET - 8).collect();
+        let mut wire = Vec::with_capacity(out.len() + 8 * chunks.len());
+        for (k, c) in chunks.iter().enumerate() {
+            self.id = self.id.wrapping_add(1);
+            wire.extend_from_slice(&tds_packet(TDS_PRELOGIN, k + 1 == chunks.len(), self.id, c));
+        }
+        self.sock.write_all(&wire)?;
+        self.sock.flush()
+    }
+}
+
+/// The NATS `INFO` fields pq-doctor reads.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NatsInfo {
+    pub version: Option<String>,
+    pub tls_required: bool,
+    pub tls_available: bool,
+}
+
+/// Parse a NATS `INFO {...}` line.
+pub fn nats_info(line: &str) -> Result<NatsInfo> {
+    let json = line
+        .trim()
+        .strip_prefix("INFO")
+        .ok_or_else(|| anyhow!("not a NATS server (no INFO line)"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(json.trim()).map_err(|_| anyhow!("not a NATS server (bad INFO)"))?;
+    let flag = |k: &str| v.get(k).and_then(serde_json::Value::as_bool) == Some(true);
+    Ok(NatsInfo {
+        version: v
+            .get("version")
+            .and_then(serde_json::Value::as_str)
+            .map(|s| s.chars().filter(|c| !c.is_control()).take(40).collect()),
+        tls_required: flag("tls_required"),
+        tls_available: flag("tls_available"),
+    })
+}
+
+/// NATS: the server speaks first with `INFO`, unless it's set to
+/// `handshake_first`, in which case it waits for a ClientHello. Returns
+/// the server version when the INFO line gave one.
+fn nats_starttls(sock: &mut TcpStream, timeout: Duration) -> Result<Option<String>> {
+    // A handshake_first server says nothing; "auto" mode sends INFO after
+    // 50 ms. Wait a little, then assume TLS first.
+    sock.set_read_timeout(Some(timeout.min(Duration::from_millis(1500))))?;
+    let mut b = [0u8; 1];
+    let first = sock.peek(&mut b);
+    sock.set_read_timeout(Some(timeout))?;
+    match first {
+        Ok(0) => bail!("connection closed"),
+        Ok(_) => {}
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            ) =>
+        {
+            return Ok(Some("nats-server (handshake_first)".into()));
+        }
+        Err(e) => return Err(e.into()),
+    }
+    let info = nats_info(&read_line(sock, 64 * 1024)?)?;
+    let version = info.version.map(|v| format!("nats-server {v}"));
+    if !info.tls_required && !info.tls_available {
+        bail!(
+            "NATS server {} has SSL turned off",
+            version.as_deref().unwrap_or("")
+        );
+    }
+    Ok(version)
+}
+
 /// Get the socket to the point where a ClientHello goes next. Returns the
 /// server's version when the protocol announced one.
-fn starttls(sock: &mut TcpStream, mode: StartTls) -> Result<Option<String>> {
+fn starttls(sock: &mut TcpStream, mode: StartTls, timeout: Duration) -> Result<Option<String>> {
     match mode {
         StartTls::Mysql => mysql_starttls(sock).map(Some),
+        StartTls::Nats => nats_starttls(sock, timeout),
         _ => starttls_plain(sock, mode).map(|()| None),
     }
 }
 
 fn starttls_plain(sock: &mut TcpStream, mode: StartTls) -> Result<()> {
     match mode {
-        StartTls::None | StartTls::Mysql => Ok(()),
+        StartTls::None | StartTls::Mysql | StartTls::Nats => Ok(()),
+        StartTls::Mssql => bail!("SQL Server is reached through handshake()"),
         StartTls::Postgres => {
             // Int32 length 8, Int32 SSLRequest code 80877103.
             sock.write_all(&[0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f])?;
@@ -389,24 +678,64 @@ struct Handshake {
     server: Option<String>,
 }
 
+/// How a handshake reaches TLS.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Path {
+    /// TLS on the socket, after this protocol's preamble.
+    Direct(StartTls),
+    /// SQL Server TDS 8.0 strict: TLS first, ALPN `tds/8.0`.
+    TdsStrict,
+    /// SQL Server TDS 7.x: PRELOGIN, then TLS inside PRELOGIN packets.
+    TdsPrelogin,
+}
+
 fn handshake(
     host: &str,
     port: u16,
     sni: Option<&str>,
-    mode: StartTls,
+    path: Path,
     groups: Vec<&'static dyn SupportedKxGroup>,
     tls13_only: bool,
     timeout: Duration,
 ) -> Result<Handshake> {
-    let (cfg, verifier) = config(groups, tls13_only)?;
+    let alpn = (path == Path::TdsStrict).then_some(TDS8_ALPN);
+    let (cfg, verifier) = config(groups, tls13_only, alpn)?;
     let name = ServerName::try_from(sni.unwrap_or(host).to_string())
         .map_err(|e| anyhow!("invalid server name: {e}"))?;
     let mut sock = connect(host, port, timeout)?;
-    let server = starttls(&mut sock, mode)?;
     let mut conn = ClientConnection::new(cfg, name)?;
-    while conn.is_handshaking() {
-        conn.complete_io(&mut sock)?;
-    }
+    let server = match path {
+        Path::Direct(mode) => {
+            let server = starttls(&mut sock, mode, timeout)?;
+            while conn.is_handshaking() {
+                conn.complete_io(&mut sock)?;
+            }
+            conn.send_close_notify();
+            let _ = conn.complete_io(&mut sock);
+            server
+        }
+        Path::TdsStrict => {
+            while conn.is_handshaking() {
+                conn.complete_io(&mut sock)?;
+            }
+            conn.send_close_notify();
+            let _ = conn.complete_io(&mut sock);
+            Some("TDS 8.0 strict encryption".into())
+        }
+        Path::TdsPrelogin => {
+            let version = mssql_prelogin(&mut sock)?;
+            let mut wrapped = TdsTls::new(&mut sock);
+            while conn.is_handshaking() {
+                conn.complete_io(&mut wrapped)?;
+            }
+            // Stop here: after the handshake TDS 7.x switches to bare TLS
+            // records for the login, which pq-doctor never sends.
+            Some(format!(
+                "{} (TDS 7.x)",
+                version.unwrap_or_else(|| "SQL Server".into())
+            ))
+        }
+    };
     let group = conn
         .negotiated_key_exchange_group()
         .map(|g| format!("{:?}", g.name()));
@@ -418,8 +747,6 @@ fn handshake(
         .unwrap()
         .as_deref()
         .and_then(crate::cert::parse);
-    conn.send_close_notify();
-    let _ = conn.complete_io(&mut sock);
     Ok(Handshake {
         group,
         protocol,
@@ -427,6 +754,11 @@ fn handshake(
         cert,
         server,
     })
+}
+
+fn is_connect_error(e: &anyhow::Error) -> bool {
+    let msg = format!("{e:#}");
+    msg.contains("connecting to") || msg.contains("resolving")
 }
 
 /// Probe `host:port`: once offering only PQ hybrids, once offering the usual
@@ -446,15 +778,58 @@ pub fn probe(
         kx_group::SECP384R1,
     ];
 
-    let pq_only = handshake(host, port, sni, mode, pq_groups, true, timeout);
-    let mixed = handshake(host, port, sni, mode, mixed, false, timeout);
+    let (pq_only, mixed) = if mode == StartTls::Mssql {
+        // SQL Server 2022+ takes TLS first (TDS 8.0 strict), and only that
+        // path can reach TLS 1.3, which every PQ group needs. Older servers
+        // close the connection on a ClientHello: fall back to TDS 7.x.
+        match handshake(
+            host,
+            port,
+            sni,
+            Path::TdsStrict,
+            mixed.clone(),
+            false,
+            timeout,
+        ) {
+            Ok(h) => (
+                handshake(host, port, sni, Path::TdsStrict, pq_groups, true, timeout),
+                Ok(h),
+            ),
+            Err(e) if is_connect_error(&e) => return Err(anyhow!("{e:#}")),
+            Err(_) => {
+                let mixed = handshake(host, port, sni, Path::TdsPrelogin, mixed, false, timeout);
+                let pq = handshake(host, port, sni, Path::TdsPrelogin, pq_groups, true, timeout);
+                // TDS 7.x tops out at TLS 1.2, which has no PQ groups; say so
+                // rather than "closed the connection".
+                let pq = match (pq, &mixed) {
+                    (Err(_), Ok(_)) => Err(anyhow!(
+                        "TDS 7.x encryption stops at TLS 1.2; PQ needs TDS 8.0 strict"
+                    )),
+                    (pq, _) => pq,
+                };
+                (pq, mixed)
+            }
+        }
+    } else {
+        (
+            handshake(
+                host,
+                port,
+                sni,
+                Path::Direct(mode),
+                pq_groups,
+                true,
+                timeout,
+            ),
+            handshake(host, port, sni, Path::Direct(mode), mixed, false, timeout),
+        )
+    };
 
     // If neither handshake got anywhere, report the connection problem
     // instead of a misleading "not PQ".
     if let (Err(e), Err(_)) = (&pq_only, &mixed) {
-        let msg = format!("{e:#}");
-        if msg.contains("connecting to") || msg.contains("resolving") {
-            return Err(anyhow!(msg));
+        if is_connect_error(e) {
+            return Err(anyhow!("{e:#}"));
         }
     }
 
@@ -767,6 +1142,269 @@ mod tests {
             Some("localhost"),
             StartTls::Mysql,
             Duration::from_secs(5),
+        )
+        .unwrap_err();
+        assert!(format!("{e:#}").contains("SSL turned off"), "{e:#}");
+    }
+
+    #[test]
+    fn tds_prelogin_request_layout() {
+        let p = tds_prelogin_request();
+        assert_eq!(p[0], TDS_PRELOGIN);
+        assert_eq!(p[1], 1, "one packet, end of message");
+        assert_eq!(u16::from_be_bytes([p[2], p[3]]) as usize, p.len());
+        let payload = &p[8..];
+        // Our own request parses as a PRELOGIN: it asks for encryption.
+        let r = tds_prelogin_response(payload).unwrap();
+        assert_eq!(r.encryption, ENCRYPT_ON);
+        assert_eq!(r.version.as_deref(), Some("0.0.0"));
+        // ENCRYPTION is the second option, at the offset its token says.
+        let off = u16::from_be_bytes([payload[6], payload[7]]) as usize;
+        assert_eq!(payload[5], 0x01);
+        assert_eq!(payload[off], ENCRYPT_ON);
+    }
+
+    /// A PRELOGIN response payload: VERSION and ENCRYPTION.
+    fn prelogin_reply(encryption: u8) -> Vec<u8> {
+        let mut p = vec![0x00, 0, 11, 0, 6, 0x01, 0, 17, 0, 1, 0xff];
+        p.extend_from_slice(&[16, 0, 0x10, 0x27, 0, 0]); // 16.0.4135
+        p.push(encryption);
+        p
+    }
+
+    #[test]
+    fn tds_prelogin_responses() {
+        for (enc, want) in [
+            (ENCRYPT_OFF, ENCRYPT_OFF),
+            (ENCRYPT_ON, ENCRYPT_ON),
+            (ENCRYPT_NOT_SUP, ENCRYPT_NOT_SUP),
+            (ENCRYPT_REQ, ENCRYPT_REQ),
+            (0x81, ENCRYPT_ON), // ENCRYPT_CLIENT_CERT | ON
+        ] {
+            let r = tds_prelogin_response(&prelogin_reply(enc)).unwrap();
+            assert_eq!(r.encryption, want);
+            assert_eq!(r.version.as_deref(), Some("16.0.4135"));
+        }
+    }
+
+    #[test]
+    fn tds_garbage_is_an_error_not_a_panic() {
+        let full = prelogin_reply(ENCRYPT_ON);
+        for n in 0..full.len() {
+            assert!(tds_prelogin_response(&full[..n]).is_err(), "{n} bytes");
+        }
+        // Offsets past the end, huge lengths, no ENCRYPTION, no terminator.
+        assert!(tds_prelogin_response(&[0x01, 0xff, 0xff, 0xff, 0xff, 0xff]).is_err());
+        assert!(tds_prelogin_response(&[0x00, 0, 6, 0, 1, 0xff, 9]).is_err());
+        assert!(tds_prelogin_response(&[0x05; 400]).is_err());
+        assert!(tds_prelogin_response(b"SSH-2.0-OpenSSH_9.9\r\n").is_err());
+        let mut r = &[0x04u8, 1, 0, 3, 0, 0, 1, 0][..];
+        assert!(read_tds_packet(&mut r).is_err(), "length below the header");
+        let mut r = &[0x04u8, 1, 0, 20, 0, 0, 1, 0, 1, 2][..];
+        assert!(read_tds_packet(&mut r).is_err(), "truncated payload");
+    }
+
+    fn server_config(
+        groups: Vec<&'static dyn SupportedKxGroup>,
+        tls12_only: bool,
+    ) -> Arc<ServerConfig> {
+        let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+        let der = CertificateDer::from(cert.cert.der().to_vec());
+        let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der()));
+        let mut provider = aws_lc_rs::default_provider();
+        provider.kx_groups = groups;
+        let versions: &[&'static rustls::SupportedProtocolVersion] = if tls12_only {
+            &[&rustls::version::TLS12]
+        } else {
+            &[&rustls::version::TLS13, &rustls::version::TLS12]
+        };
+        Arc::new(
+            ServerConfig::builder_with_provider(Arc::new(provider))
+                .with_protocol_versions(versions)
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![der], key)
+                .unwrap(),
+        )
+    }
+
+    /// A fake SQL Server. `strict`: TDS 8.0, TLS first (TLS 1.3, PQ).
+    /// Otherwise TDS 7.x: a ClientHello first is dropped (like a pre-2022
+    /// server), PRELOGIN is answered with `encryption`, then TLS 1.2 inside
+    /// PRELOGIN packets.
+    fn mssql_server(strict: bool, encryption: u8, connections: usize) -> u16 {
+        let cfg = if strict {
+            server_config(vec![kx_group::X25519MLKEM768, kx_group::X25519], false)
+        } else {
+            server_config(vec![kx_group::X25519, kx_group::SECP256R1], true)
+        };
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(connections) {
+                let mut sock = stream.unwrap();
+                let mut conn = ServerConnection::new(cfg.clone()).unwrap();
+                if strict {
+                    while conn.is_handshaking() {
+                        if conn.complete_io(&mut sock).is_err() {
+                            break;
+                        }
+                    }
+                    let _ = conn.complete_io(&mut sock);
+                    continue;
+                }
+                let mut first = [0u8; 1];
+                if sock.peek(&mut first).is_err() || first[0] == 0x16 {
+                    continue;
+                }
+                if read_tds_packet(&mut sock).is_err() {
+                    continue;
+                }
+                let reply = tds_packet(TDS_TABULAR_RESULT, true, 1, &prelogin_reply(encryption));
+                sock.write_all(&reply).unwrap();
+                if encryption == ENCRYPT_NOT_SUP {
+                    continue;
+                }
+                let mut wrapped = TdsTls::new(&mut sock);
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut wrapped).is_err() {
+                        break;
+                    }
+                }
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn mssql_strict_tds8() {
+        let port = mssql_server(true, ENCRYPT_ON, 2);
+        let p = probe(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            StartTls::Mssql,
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert_eq!(p.pq_only.as_deref(), Ok("X25519MLKEM768"));
+        assert_eq!(p.protocol.as_deref(), Some("TLSv1_3"));
+        assert_eq!(p.server.as_deref(), Some("TDS 8.0 strict encryption"));
+    }
+
+    #[test]
+    fn mssql_tds7_tls_inside_prelogin() {
+        let port = mssql_server(false, ENCRYPT_ON, 3);
+        let p = probe(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            StartTls::Mssql,
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert!(p.pq_only.is_err());
+        assert_eq!(p.default_group.as_deref(), Some("X25519"));
+        assert_eq!(p.protocol.as_deref(), Some("TLSv1_2"));
+        assert_eq!(p.server.as_deref(), Some("16.0.4135 (TDS 7.x)"));
+        assert!(p.cert.is_some());
+
+        let port = mssql_server(false, ENCRYPT_NOT_SUP, 3);
+        let e = probe(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            StartTls::Mssql,
+            Duration::from_secs(5),
+        )
+        .unwrap_err();
+        assert!(format!("{e:#}").contains("SSL turned off"), "{e:#}");
+    }
+
+    #[test]
+    fn nats_info_lines() {
+        let i = nats_info(r#"INFO {"server_id":"N1","version":"2.10.29","go":"go1.24.9","tls_required":true,"max_payload":1048576}"#).unwrap();
+        assert_eq!(i.version.as_deref(), Some("2.10.29"));
+        assert!(i.tls_required && !i.tls_available);
+        let i = nats_info(r#"INFO {"version":"2.12.1","tls_available":true}"#).unwrap();
+        assert!(i.tls_available);
+        let i = nats_info(r#"INFO {"version":"2.12.1"}"#).unwrap();
+        assert!(!i.tls_required && !i.tls_available);
+        for bad in [
+            "",
+            "INFO",
+            "INFO {",
+            "+OK",
+            "-ERR 'x'",
+            "INFO [1,2]x",
+            "SSH-2.0-x",
+        ] {
+            assert!(nats_info(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    /// A fake NATS server: INFO (TLS required or not), then TLS; or, with
+    /// `first`, TLS straight away like `handshake_first`.
+    fn nats_server(tls: bool, first: bool, connections: usize) -> u16 {
+        let cfg = server_config(vec![kx_group::X25519], false);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(connections) {
+                let mut sock = stream.unwrap();
+                if !first {
+                    let info = format!(
+                        "INFO {{\"server_id\":\"N\",\"version\":\"2.10.29\",\"tls_required\":{tls}}}\r\n"
+                    );
+                    sock.write_all(info.as_bytes()).unwrap();
+                    if !tls {
+                        continue;
+                    }
+                }
+                let mut conn = ServerConnection::new(cfg.clone()).unwrap();
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut sock).is_err() {
+                        break;
+                    }
+                }
+                let _ = conn.complete_io(&mut sock);
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn nats_probe_end_to_end() {
+        let t = Duration::from_secs(5);
+        let p = probe(
+            "127.0.0.1",
+            nats_server(true, false, 2),
+            Some("localhost"),
+            StartTls::Nats,
+            t,
+        )
+        .unwrap();
+        assert!(p.pq_only.is_err());
+        assert_eq!(p.default_group.as_deref(), Some("X25519"));
+        assert_eq!(p.server.as_deref(), Some("nats-server 2.10.29"));
+
+        let p = probe(
+            "127.0.0.1",
+            nats_server(true, true, 2),
+            Some("localhost"),
+            StartTls::Nats,
+            t,
+        )
+        .unwrap();
+        assert_eq!(p.default_group.as_deref(), Some("X25519"));
+        assert_eq!(p.server.as_deref(), Some("nats-server (handshake_first)"));
+
+        let e = probe(
+            "127.0.0.1",
+            nats_server(false, false, 2),
+            Some("localhost"),
+            StartTls::Nats,
+            t,
         )
         .unwrap_err();
         assert!(format!("{e:#}").contains("SSL turned off"), "{e:#}");

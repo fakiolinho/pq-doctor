@@ -16,6 +16,14 @@ pq-doctor probe <target>...
 | `ssh://git.example.com` or `git.example.com:22` | SSH key exchanges |
 | `postgres://db.internal` or `db.internal:5432` | PostgreSQL SSLRequest, then TLS |
 | `mysql://db.internal` or `db.internal:3306` | MySQL/MariaDB SSLRequest, then TLS |
+| `mssql://db.internal` or `db.internal:1433` (also `sqlserver://`) | SQL Server: TDS 8.0 strict (TLS first), else TLS inside TDS 7.x `PRELOGIN` |
+| `oracle://db.internal` or `db.internal:2484` (also `tcps://`) | Oracle TCPS. Native network encryption on 1521 isn't TLS and isn't checked |
+| `cockroach://db` or `db:26257` | CockroachDB: PostgreSQL SSLRequest, then TLS |
+| `yugabyte://db` (5433) | YugabyteDB YSQL: PostgreSQL SSLRequest, then TLS. A bare `db:5433` is probed as `postgres` |
+| `nats://mq` or `mq:4222` | NATS: `INFO`, then TLS (or TLS first with `handshake_first`) |
+| `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://` | Kafka 9093, RabbitMQ 5671, MQTT 8883, etcd 2379, Consul 8501, Vault 8200: TLS, or reported as plaintext |
+| `cassandra://`, `clickhouse://`, `neo4j://`, `couchdb://`, `elasticsearch://`, `memcached://` | 9142, 9440, 7687, 6984, 9200, 11211: TLS, or reported as plaintext |
+| `qdrant://`, `weaviate://`, `milvus://`, `chroma://`, `meilisearch://`, `typesense://` | Vector and search databases: 6333, 8080, 19530, 8000, 7700, 8108 |
 | `smtp://mx.example.com` or `mx.example.com:587` | SMTP STARTTLS (port 25 by default) |
 | `sips://pbx.example.com` or `pbx:5061` | SIP over TLS |
 | `wss://pbx.example.com:8089` | WebRTC / SIP over secure WebSockets |
@@ -24,7 +32,7 @@ pq-doctor probe <target>...
 | `redis://cache:6380`, `mongodb://mongo` | TLS, or reported as plaintext |
 | `[2001:db8::1]:443` | IPv6 |
 
-A bare `host:port` picks the protocol from the port: 22 is SSH, 5432 PostgreSQL, 25/587 SMTP, 5061 SIP-TLS, 6379/6380 Redis, 27017 MongoDB, 9200 Elasticsearch. Anything else is treated as TLS.
+A bare `host:port` picks the protocol from the port: 22 is SSH, 5432/5433 PostgreSQL, 3306 MySQL, 1433 SQL Server, 26257 CockroachDB, 4222 NATS, 25/587 SMTP, 5061 SIP-TLS, 6379/6380 Redis, 27017 MongoDB, 9200 Elasticsearch, and the service ports in the table above. Anything else is treated as TLS. Ports that several products use (8000, 8080, 8200, 8443, 50051) are plain TLS unless you give a scheme, so the row isn't labelled and healed as the wrong product.
 
 Long lists go in a file, one target per line with `#` comments: `pq-doctor probe --file endpoints.txt`. See [`examples/endpoints/voice-ai.txt`](https://github.com/fakiolinho/pq-doctor/blob/main/examples/endpoints/voice-ai.txt).
 

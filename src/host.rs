@@ -261,6 +261,32 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
     f.with_evidence(evidence)
 }
 
+/// A service where TLS is optional: a handshake gives the usual verdict; a
+/// port that doesn't answer TLS at all is plaintext.
+pub fn maybe_tls_finding(layer: &str, name: &str, r: anyhow::Result<TlsProbe>) -> Finding {
+    let e = match r {
+        Ok(p) => return tls_finding(layer, Ok(p)),
+        Err(e) => format!("{e:#}"),
+    };
+    if e.contains("connecting to") || e.contains("resolving") {
+        return Finding::new(layer, Status::Unknown, e);
+    }
+    // A TLS alert means the port speaks TLS: the handshake failed for some
+    // other reason (client certificate required, no common cipher, ...).
+    if e.contains("handshake_failure") || e.contains("fatal alert") || e.contains("TLS 1.3") {
+        return Finding::new(
+            layer,
+            Status::Unknown,
+            format!("speaks TLS, but the handshake failed: {e}"),
+        );
+    }
+    let detail = match name {
+        "oracle" => "no TLS handshake on this port: plain Oracle Net (native network encryption, if on, is classical Diffie-Hellman, not TLS, and isn't checked)".to_string(),
+        _ => format!("no TLS handshake on this port (plaintext {name}?)"),
+    };
+    Finding::new(layer, Status::NotPq, detail)
+}
+
 pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
     match r {
         Err(e) => Finding::new(layer, Status::Unknown, format!("{e:#}")),
@@ -646,6 +672,25 @@ fn snippet(s: &str) -> String {
     s.replace("__URL__", TRACE_URL)
 }
 
+/// Local services the host audit probes when their port is open.
+const LOCAL_SERVICES: &[(u16, &str, crate::target::Kind)] = {
+    use crate::target::Kind::{MaybeTls, Service, Tls};
+    &[
+        (1433, "SQL Server", Tls(StartTls::Mssql)),
+        (2484, "Oracle TCPS", MaybeTls("oracle")),
+        (
+            26257,
+            "CockroachDB",
+            Service("cockroachdb", StartTls::Postgres),
+        ),
+        (9093, "Kafka SSL", MaybeTls("kafka")),
+        (5671, "RabbitMQ AMQPS", MaybeTls("rabbitmq")),
+        (4222, "NATS", Tls(StartTls::Nats)),
+        (2379, "etcd", MaybeTls("etcd")),
+        (8200, "Vault", MaybeTls("vault")),
+    ]
+};
+
 pub fn audit(opts: &Options) -> Vec<Finding> {
     let mut f = Vec::new();
     let off = opts.offline;
@@ -869,6 +914,18 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
                 &format!("SMTP STARTTLS (:{port})"),
                 tls::probe("127.0.0.1", port, Some("localhost"), StartTls::Smtp, t),
             ));
+        }
+    }
+
+    // Other databases, brokers and secret stores, on ports that mostly mean
+    // one product. A closed port costs one refused connect.
+    crate::progress::step("Checking other databases, brokers and Vault");
+    for (port, name, kind) in LOCAL_SERVICES {
+        if tls::port_open("127.0.0.1", *port) {
+            let mut target = crate::target::Target::new(*kind, "127.0.0.1", *port);
+            target.label = Some(format!("{name} (:{port})"));
+            target.sni = Some("localhost".into());
+            f.push(crate::target::probe(&target, t));
         }
     }
 

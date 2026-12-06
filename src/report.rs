@@ -147,6 +147,11 @@ pub const GLOSSARY: &[&str] = &[
     "ssh-client",
     "postgres",
     "mysql",
+    "mssql",
+    "oracle",
+    "cockroachdb",
+    "yugabytedb",
+    "nats",
     "redis",
     "maybe-tls",
     "smtp",
@@ -179,6 +184,13 @@ pub fn glossary_anchor(check: &str) -> &str {
         "outbound"
     } else if check.starts_with("versions-") {
         "versions"
+    } else if let Some(name) = check.strip_prefix("maybe-tls:") {
+        // Services with an entry of their own (Oracle); the rest share one.
+        GLOSSARY
+            .iter()
+            .find(|a| **a == name)
+            .copied()
+            .unwrap_or("maybe-tls")
     } else if check.starts_with("maybe-tls") {
         "maybe-tls"
     } else {
@@ -218,6 +230,9 @@ pub fn check_for_layer(layer: &str) -> &'static str {
         ("Tailscale", "tailscale"),
         ("PostgreSQL", "postgres"),
         ("MySQL", "mysql"),
+        ("SQL Server", "mssql"),
+        ("NATS", "nats"),
+        ("CockroachDB", "cockroachdb"),
         ("Redis", "redis"),
         ("SMTP", "smtp"),
         ("RDP", "rdp"),
@@ -229,6 +244,10 @@ pub fn check_for_layer(layer: &str) -> &'static str {
         ("smtp ", "smtp"),
         ("redis ", "redis"),
         ("mysql ", "mysql"),
+        ("mssql ", "mssql"),
+        ("nats ", "nats"),
+        ("cockroachdb ", "cockroachdb"),
+        ("yugabytedb ", "yugabytedb"),
         ("ingress ", "ingress"),
     ];
     PREFIXES
@@ -305,6 +324,9 @@ mod glossary_tests {
             "Tailscale",
             "PostgreSQL",
             "MySQL",
+            "SQL Server",
+            "NATS",
+            "CockroachDB",
             "Redis",
             "SMTP",
             "RDP",

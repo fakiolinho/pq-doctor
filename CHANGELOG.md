@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **More databases, brokers and services**: SQL Server (`mssql://`, 1433: TDS 8.0 strict, else TLS inside TDS 7.x PRELOGIN, never logging in), NATS (`nats://`, 4222: `INFO`, then TLS, or TLS first), CockroachDB (`cockroach://`, 26257) and YugabyteDB (`yugabyte://`) over PostgreSQL's SSLRequest, Oracle TCPS (`oracle://`, 2484), and named rows and fix plans for Kafka, RabbitMQ, MQTT, etcd, Consul, Vault, Cassandra/ScyllaDB, ClickHouse, Neo4j, CouchDB, Memcached, Qdrant, Weaviate, Milvus, Chroma, Meilisearch and Typesense. Shared ports (8000, 8080, 8200, 50051) need a scheme or a Kubernetes port name. `pq-doctor scan` also checks SQL Server, Oracle TCPS, CockroachDB, Kafka, RabbitMQ, NATS, etcd and Vault when their ports are open locally.
+
 ## 0.9.0 - 2026-12-06
 
 ### Added

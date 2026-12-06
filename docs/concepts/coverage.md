@@ -57,7 +57,28 @@ These matter mostly for **outbound** calls: your app talking to payment gateways
 | **Redis / Valkey** | TLS is opt-in (`tls-port`) and uses the OpenSSL it was built with. Most deployments are plaintext on 6379. | Managed Redis: probe the endpoint. | host, probe (`redis://`), k8s |
 | **MongoDB** | `mongod` uses the system OpenSSL on Linux. Drivers use their runtime's stack: the Go driver is PQ on Go 1.24+, Node and Python follow their OpenSSL, Java needs JDK 27. | Atlas: probe your cluster host. | probe (`mongodb://`), k8s |
 | **Elasticsearch / OpenSearch** | Java: the **bundled JDK** decides. JDK 27+ is needed for PQ by default. | Check `GET /` for the JDK version, or configure `ssl.supported_groups` (verify). | probe, k8s |
-| **Meilisearch** | Built-in TLS uses rustls, so it depends on its crypto provider (verify). It's usually run behind a reverse proxy, which then decides. | | probe, k8s |
+| **Meilisearch** | Built-in TLS uses rustls with the **ring** provider, which has no ML-KEM. It's usually run behind a reverse proxy, which then decides. | | probe (`meilisearch://`), k8s |
+| **SQL Server** | TLS 1.3 is needed for PQ, and SQL Server only does it with **TDS 8.0 strict encryption** (2022+). Classic TDS 7.x encryption (TLS inside `PRELOGIN`) stops at TLS 1.2. Then the OS library: Schannel on Windows, the system OpenSSL (3.5+) on Linux. | **SQL Server 2022 on Linux is classical**: tested 2022 CU27 (OpenSSL 3.0.2) gives X25519 over TLS 1.2, and `mssql-conf` rejects TLS 1.3. Microsoft documents TLS 1.3 on by default from SQL Server 2025. [TDS 8.0](https://learn.microsoft.com/en-us/sql/relational-databases/security/networking/tds-8) | host, probe (`mssql://`), k8s |
+| **Oracle** | TCPS (TLS, conventionally 2484): Oracle's own TLS stack for your release (verify ML-KEM support with Oracle). **Native network encryption on 1521 is not TLS** and uses classical Diffie-Hellman. | pq-doctor checks TCPS only. [Oracle NNE](https://docs.oracle.com/en/database/oracle/oracle-database/19/dbseg/configuring-network-data-encryption-and-integrity.html) | host, probe (`oracle://`), k8s |
+| **CockroachDB** | Go, no curve list of its own: Go 1.24+ builds are PQ. PostgreSQL protocol on 26257. | Tested: v26.4.2 (Go 1.26) negotiates X25519MLKEM768; `--insecure` is plaintext. | host, probe (`cockroach://`), k8s |
+| **YugabyteDB (YSQL)** | PostgreSQL fork on OpenSSL, port 5433. Same group-setting limits as the PostgreSQL version it's based on (verify). | 5433 is also a second Debian PostgreSQL cluster and Vertica: a bare `:5433` is probed as PostgreSQL. | probe (`yugabyte://`), k8s |
+| **Cassandra / ScyllaDB** | Cassandra: JSSE, so JDK 27+. ScyllaDB is C++ (check its TLS library). | Port 9142 is deprecated in Cassandra 5.0 and removed in 6.0; TLS then shares 9042, which pq-doctor doesn't map by number. | probe (`cassandra://`), k8s |
+| **ClickHouse** | OpenSSL (a fork, 3.5 on master), but its Poco TLS layer sets a single ECDH curve, prime256v1 by default. | So it's classical even on OpenSSL 3.5 (from source; not tested). HTTPS on 8443 is a shared port: use a scheme or port name. | probe (`clickhouse://`), k8s |
+| **Neo4j** | JSSE by default (netty-tcnative is opt-in): JDK 27+. | | probe (`neo4j://`), k8s |
+| **CouchDB** | Erlang/OTP `ssl` (see RabbitMQ). | | probe (`couchdb://`), k8s |
+| **Memcached** | OpenSSL, when built with TLS (`-Z`). Same port as plaintext. | | probe (`memcached://`), k8s |
+| **Qdrant** | rustls with the **ring** provider, which has no ML-KEM. | Tested: classical (X25519). Use a PQ reverse proxy. | probe (`qdrant://`), k8s |
+| **Weaviate** | gRPC TLS: Go defaults (1.24+). Its built-in REST TLS pins P-256 (from source); the docs use a reverse proxy. | 8080 and 50051 are shared ports: scheme or port name only. | probe (`weaviate://`), k8s (name) |
+| **Milvus** | Go (1.24+ builds), `tlsMode` in milvus.yaml. | | probe (`milvus://`), k8s |
+| **Chroma** | No built-in TLS in 1.x: a reverse proxy decides. | 8000 is shared: scheme or port name only. | probe (`chroma://`), k8s (name) |
+| **Typesense** | Bundles OpenSSL 3.0 (no ML-KEM). | Use a PQ reverse proxy. | probe (`typesense://`), k8s |
+
+## Secrets and coordination
+
+| System | What decides PQ | pq-doctor |
+|---|---|---|
+| **HashiCorp Vault** | Go. Vault 1.19.4+/1.20+ uses X25519MLKEM768 for TLS 1.3 when the client offers it ([Vault tcp listener](https://developer.hashicorp.com/vault/docs/configuration/listener/tcp)). Tested: Vault 2.2.2, PQ. | host, probe (`vault://`), k8s (name: 8200 is shared with Elastic APM Server) |
+| **etcd** | Go, no curve list of its own: Go 1.24+ builds are PQ. Tested: v3.6.0 (built with Go 1.23) is classical. | host, probe (`etcd://`), k8s (2379/2380) |
 
 ## Observability
 
@@ -74,10 +95,10 @@ These matter mostly for **outbound** calls: your app talking to payment gateways
 
 | System | What decides PQ | pq-doctor |
 |---|---|---|
-| **Kafka** | Brokers use JSSE (JDK 27+) or OpenSSL via a provider. librdkafka clients (Python, Go-confluent, PHP) use OpenSSL. The franz-go and sarama clients use Go crypto/tls. | probe, k8s (9093) |
-| **RabbitMQ** | Erlang/OTP `ssl`: OTP 28.3+ supports the hybrid groups ([OTP 28.3](https://www.erlang.org/news/182)). Whether RabbitMQ enables them by default: verify, and set `versions`/`supported_groups` explicitly. | probe, k8s (5671) |
-| **NATS** | Go server and clients (Go 1.24+). TLS is negotiated after a plaintext `INFO` line. | — (mid-protocol upgrade not implemented) |
-| **MQTT** | Broker's library: Mosquitto uses OpenSSL, EMQX uses Erlang/OTP. | probe, k8s (8883) |
+| **Kafka** | Brokers use JSSE (JDK 27+) or OpenSSL via a provider. librdkafka clients (Python, Go-confluent, PHP) use OpenSSL. The franz-go and sarama clients use Go crypto/tls. | host, probe (`kafka://`), k8s (9093) |
+| **RabbitMQ** | Erlang/OTP `ssl`: OTP 28.3+ supports the hybrid groups ([OTP 28.3](https://www.erlang.org/news/182)), and OTP 29 makes x25519mlkem768 the most preferred default group ([ssl notes](https://github.com/erlang/otp/blob/master/lib/ssl/doc/notes.md)). RabbitMQ 4.3.7+ can restrict them with `ssl_options.supported_groups`. Tested: RabbitMQ 4.4.1 on OTP 29 negotiates X25519MLKEM768. | host, probe (`amqps://`), k8s (5671) |
+| **NATS** | nats-server sets its own curve list: up to 2.11 it's classical only, even on Go 1.24+ (tested: 2.10.29, X25519); 2.12+ puts X25519MLKEM768 first (tested: 2.15.3). TLS starts after a plaintext `INFO` line, or first with `handshake_first`. Go clients: Go 1.24+. | host, probe (`nats://`), k8s |
+| **MQTT** | Broker's library: Mosquitto uses OpenSSL, EMQX uses Erlang/OTP. | probe (`mqtts://`), k8s (8883) |
 | **Cloud pub/sub** (SNS/SQS, Google Pub/Sub, Azure Service Bus) | The provider's endpoint, and the SDK's TLS stack (e.g. the AWS SDKs follow the OS or runtime library). | `pq-doctor probe <endpoint>` |
 | **WebSockets / SSE** | See web protocols | probe |
 
@@ -114,7 +135,7 @@ There are two unrelated questions:
 | API server, kubelet, etcd, controller traffic | Go. Kubernetes 1.33+ is built with Go 1.24+, so it's PQ by default ([Kubernetes blog](https://kubernetes.io/blog/2025/07/18/pqc-in-k8s/)). OpenShift 4.20 documents hybrid ML-KEM for internal TLS. | k8s |
 | Pod to pod, plaintext | Nothing encrypts it unless a mesh or CNI does | k8s footer ("skipped") |
 | **Istio** | Gateways and egress: `meshConfig.tlsDefaults.ecdhCurves` can enable `X25519MLKEM768` (Istio 1.28; [Red Hat OSSM 3.3](https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install)). **Mesh-internal mTLS is not covered by that setting.** | — (sidecar traffic isn't visible to a probe) |
-| **Consul** | Supports `X25519MLKEM768` with Envoy BoringSSL builds ([HashiCorp](https://developer.hashicorp.com/consul/docs/secure/encryption/post-quantum)) | — |
+| **Consul** | Supports `X25519MLKEM768` with Envoy BoringSSL builds ([HashiCorp](https://developer.hashicorp.com/consul/docs/secure/encryption/post-quantum)). Its own HTTPS (8501, off by default) and gRPC TLS (8503) use Go defaults unless a curve list is configured. | probe (`consul://`), k8s (8501/8503; mesh sidecars —) |
 | **Linkerd** | Proxy uses rustls; the crypto provider decides (verify) | — |
 | **CNI encryption** | Cilium/Calico WireGuard is not PQ. IPsec depends on the IKE configuration. | — |
 | **Ingress** | ingress-nginx: its OpenSSL version and the `ssl-ecdh-curve` ConfigMap key. Traefik: Go. Envoy Gateway: BoringSSL. Cloud LBs: the TLS policy you choose. | k8s (Ingress hosts), probe |

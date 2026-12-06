@@ -98,13 +98,56 @@ A real handshake using PostgreSQL's `SSLRequest`, on `localhost:5432` or a `post
 
 A real handshake on `localhost:3306` or a `mysql://` target: pq-doctor reads the server's greeting, sends an `SSLRequest` (no user name, no password; it never logs in), then does the TLS handshakes. The row shows the server version from the greeting. A server that doesn't offer TLS is **not PQ**: its connections are plaintext. MySQL 8.4 picks a classical group even on OpenSSL 3.5 and has no setting to change it. **Fix**: MariaDB linked against OpenSSL 3.5+, which negotiates `X25519MLKEM768` by itself; or MySQL 26.7+ built with OpenSSL 3.5+, which prefers PQ groups by default (`tls_kex` lists them, `force_pqc = ON` refuses classical sessions). If TLS is off, turn it on (`ssl_cert`, `ssl_key`, `require_secure_transport = ON`). Clients need OpenSSL 3.5+ too. **Unknown** with a message like "Host ... is not allowed to connect" means the server refused pq-doctor's address before TLS started.
 
+### SQL Server {#mssql}
+
+A real handshake on `localhost:1433` or an `mssql://` / `sqlserver://` target. pq-doctor first tries TDS 8.0 strict encryption (TLS straight away, ALPN `tds/8.0`, SQL Server 2022+). If the server closes that connection, it falls back to TDS 7.x: a `PRELOGIN` asking for encryption, then the TLS handshake carried inside `PRELOGIN` packets. It never logs in and sends no credentials. The row shows the server version from the `PRELOGIN` response and which path worked. TDS 7.x encryption stops at TLS 1.2, which has no PQ groups, so **only strict encryption can be PQ**. A server that answers `ENCRYPT_NOT_SUP` is **not PQ** (plaintext). The strict attempt shows up in the SQL Server error log as error 17821 ("A valid TLS certificate is not configured to accept strict ... connections") on servers that aren't set up for it. **Fix**: SQL Server 2022+ with a certificate that strict encryption accepts, clients connecting with `Encrypt=Strict`, and a TLS library that offers ML-KEM with TLS 1.3: Schannel with the ML-KEM update on Windows ([Windows Schannel](#schannel)), OpenSSL 3.5+ on Linux. SQL Server 2022 on Linux rejects TLS 1.3 in `mssql-conf set network.tlsprotocols` (tested with 2022 CU27 on OpenSSL 3.0.2); Microsoft documents TLS 1.3 on by default from SQL Server 2025.
+
+### Oracle TCPS {#oracle}
+
+A TLS handshake on `localhost:2484` or an `oracle://` / `tcps://` target (port 2484, the TCPS port in Oracle's examples). Oracle's native network encryption on 1521 is **not TLS**: it uses classical Diffie-Hellman key negotiation, and pq-doctor doesn't check it. A port without TLS is reported as plain Oracle Net, **not PQ**. **Fix**: add a TCPS endpoint to the listener with a wallet and point clients at it; check Oracle's documentation for your release for ML-KEM in TLS.
+
+### CockroachDB {#cockroachdb}
+
+Port 26257 or a `cockroach://` target: CockroachDB speaks the PostgreSQL protocol, so pq-doctor sends a PostgreSQL `SSLRequest`, then does the TLS handshakes. A node started with `--insecure` is **not PQ** (plaintext). CockroachDB is Go and doesn't set a curve list, so releases built with Go 1.24+ negotiate `X25519MLKEM768` (tested: v26.4.2, Go 1.26). **Fix**: certificates instead of `--insecure`; a release built with Go 1.24+ (`cockroach version` shows the Go version).
+
+### YugabyteDB {#yugabytedb}
+
+A `yugabyte://` target (port 5433), or a Kubernetes port named `ysql`/`yugabyte`: YSQL speaks the PostgreSQL protocol, so pq-doctor sends an `SSLRequest`. A bare `host:5433` is probed the same way but labelled `postgres`, because 5433 is also a second PostgreSQL cluster on Debian/Ubuntu and Vertica's port. YSQL is a PostgreSQL fork on OpenSSL. **Fix**: turn on client-to-server encryption if it's off; for PQ, check which PostgreSQL version your release is based on (before 18, `ssl_ecdh_curve` takes one classical curve) and its OpenSSL version.
+
+### NATS {#nats}
+
+Port 4222 or a `nats://` target. The server speaks first with an `INFO {...}` line: pq-doctor reads it (the row shows the server version), and if it offers TLS (`tls_required` or `tls_available`), starts the TLS handshake. A server in `handshake_first` mode says nothing and waits for TLS: after 1.5 s of silence pq-doctor starts TLS. A server that doesn't offer TLS is **not PQ** (plaintext). nats-server sets its own curve list: up to 2.11 it's X25519, P-256, P-384, P-521, so it's classical even on Go 1.24+ (tested: 2.10.29); from 2.12 it starts with `X25519MLKEM768` (tested: 2.15.3). **Fix**: nats-server 2.12+, and no `curve_preferences` that leaves the hybrid out.
+
 ### Redis {#redis}
 
 A TLS handshake on the Redis TLS port, when one is configured. A Redis port without TLS is reported as not PQ, because the traffic isn't encrypted at all (fine only if it never leaves the box). **Fix**: enable `tls-port` with a Redis built against OpenSSL 3.5+, or put a PQ TLS proxy in front of it.
 
 ### Service that may use TLS {#maybe-tls}
 
-Ports for MongoDB, Elasticsearch, Kibana, Grafana, OTLP and others, where TLS is optional. The row says whether the port spoke TLS and, if so, which group it used. **Fix**: enable TLS, and make sure the service's TLS library (often Go, Java or OpenSSL) is new enough.
+Ports where TLS is optional or only a convention. The row says whether the port spoke TLS and, if so, which group it used. A port that answers with a TLS alert speaks TLS but refused pq-doctor's handshake (often a required client certificate): that's **unknown**, not plaintext. **Fix**: enable TLS, and make sure the service's TLS library is new enough. What decides it, per service:
+
+| Service | Port, scheme | What decides PQ |
+|---|---|---|
+| MongoDB | 27017, `mongodb://` | The OpenSSL `mongod` links (3.5+) |
+| Elasticsearch / OpenSearch | 9200, `elasticsearch://` | The bundled JDK: 27+ |
+| Kibana, Grafana, OTLP | 5601, `grafana` name, 4317/4318 | Node 22.20+; Go 1.24+ |
+| Kafka | 9093, `kafka://` | Brokers: JSSE, so JDK 27+. librdkafka clients: OpenSSL 3.5+ |
+| RabbitMQ | 5671, `amqps://` | Erlang/OTP `ssl`: 28.3+ supports the hybrid, 29+ prefers it by default (tested: RabbitMQ 4.4.1 on OTP 29, PQ) |
+| MQTT | 8883, `mqtts://` | Mosquitto: OpenSSL 3.5+. EMQX: Erlang/OTP |
+| etcd | 2379/2380, `etcd://` | Go 1.24+ builds (tested: v3.6.0 built with Go 1.23, classical) |
+| Consul | 8501/8503, `consul://` | Go 1.24+ builds; no explicit curve list |
+| Vault | `vault://` (8200, shared with Elastic APM Server) | Vault 1.19.4+/1.20+ uses the hybrid for TLS 1.3 (tested: 2.2.2, PQ) |
+| Cassandra / ScyllaDB | 9142, `cassandra://` | Cassandra: JDK 27+. Port 9142 is deprecated in Cassandra 5.0 and removed in 6.0 (TLS shares 9042 there) |
+| ClickHouse | 9440, `clickhouse://` (HTTPS 8443 is shared: use a port name) | Sets one ECDH curve, prime256v1 by default, so classical even on OpenSSL 3.5 (from source) |
+| Neo4j | 7687, `neo4j://`, `bolt://` | JSSE by default: JDK 27+ |
+| CouchDB | 6984, `couchdb://` | Erlang/OTP `ssl` |
+| Memcached | 11211, `memcached://` | OpenSSL 3.5+ (TLS is a build option, same port as plaintext) |
+| Qdrant | 6333/6334, `qdrant://` | rustls with the ring provider: no ML-KEM (tested: classical). Use a PQ proxy |
+| Weaviate | `weaviate://` (8080 and 50051 are shared) | gRPC TLS: Go 1.24+. Built-in REST TLS pins P-256 (from source) |
+| Milvus | 19530, `milvus://` | Go 1.24+ builds |
+| Chroma | `chroma://` (8000 is shared) | No built-in TLS: use a PQ proxy |
+| Meilisearch | 7700, `meilisearch://` | rustls with the ring provider: no ML-KEM. Use a PQ proxy |
+| Typesense | 8108, `typesense://` | Bundled OpenSSL 3.0: no ML-KEM. Use a PQ proxy |
 
 ### SMTP STARTTLS {#smtp}
 

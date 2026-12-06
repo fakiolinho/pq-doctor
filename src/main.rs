@@ -108,7 +108,7 @@ struct Cli {
 enum Cmd {
     /// Audit this machine from the inside: TLS libraries, servers, SSH, outbound runtimes, databases, developer tools (the default)
     Scan,
-    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, mysql://, smtp://, sips://, wss://, turns://, redis://, mongodb://
+    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
     Probe {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
         targets: Vec<String>,

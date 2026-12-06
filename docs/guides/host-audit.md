@@ -24,6 +24,10 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **Tailscale** | `tailscale` is installed | Always partial: the WireGuard data plane isn't PQ yet |
 | **PostgreSQL (:5432)** | Port 5432 is open | SSLRequest, then handshakes |
 | **MySQL/MariaDB (:3306)** | Port 3306 is open | SSLRequest, then handshakes |
+| **SQL Server (:1433)** | Port 1433 is open | TDS 8.0 strict, else TLS inside TDS 7.x PRELOGIN |
+| **Oracle TCPS (:2484)**, **Kafka SSL (:9093)**, **RabbitMQ AMQPS (:5671)**, **etcd (:2379)**, **Vault (:8200)** | The port is open | TLS handshakes, or plaintext |
+| **CockroachDB (:26257)** | Port 26257 is open | SSLRequest, then handshakes |
+| **NATS (:4222)** | Port 4222 is open | INFO, then handshakes |
 | **Redis (:6379 / :6380)** | Port open | TLS handshake, or reported as plaintext |
 | **SMTP STARTTLS (:25 / :587)** | Port open | EHLO, STARTTLS, handshakes |
 | **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |
