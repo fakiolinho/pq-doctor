@@ -6,6 +6,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## 0.7.1 - 2026-12-06
 
+### Changed
+
+- `pq-doctor heal` starts with the same header as the audit: the logo on a color terminal, one plain line otherwise.
+
 ### Fixed
 
 - The 0.7.0 release published no container image: the workflow referred to `sigstore/cosign-installer@v4`, a tag that doesn't exist. It's pinned to `v4.1.4` now, so 0.7.1 is the first release with the cosign 3 signatures and the image scans.
