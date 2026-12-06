@@ -13,18 +13,18 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | Command | What it does | Guide |
 |---|---|---|
 | `scan` | Audit this machine from the inside (the default when no command is given) | [Audit this machine](../guides/host-audit.md) |
+| `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
 | `docker [CONTAINERS]...` | Audit running containers from the host | [Docker](../guides/docker.md) |
 | `k8s` | Discover and probe a Kubernetes cluster (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
-| `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
-| `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
+| `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
 | `push <URL>` | Send this host's scan (or a saved `--json` report) to a fleet server that accepts pq-doctor JSON. Contacts only the URL you give; `--online` additionally enables the scan's outbound checks | [Push reports to a fleet server](../guides/push.md) |
+| `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
 | `completions <SHELL>` | Print a shell completion script: `bash`, `zsh`, `fish`, `powershell` or `elvish` | [Shell completions](../getting-started/installation.md#shell-completions-and-man-page) |
 | `man` | Print the man page (roff) | [Man page](../getting-started/installation.md#shell-completions-and-man-page) |
-| `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
 
 ## Options for every command
 
@@ -61,19 +61,31 @@ Each command takes only the options that mean something for it; any other is an 
 | `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `docker`, `pcap` |
-| `--ssh-port`, `--https-port`, `--config-root` | | [Host audit options](#host-audit-and-heal-options) | `scan`, `heal` |
-| `--domain <NAME>` | | [Host audit options](#host-audit-and-heal-options) | `scan` |
+| `--ssh-port`, `--https-port`, `--config-root` | | [`scan` options](#scan) | `scan`, `heal` |
+| `--domain <NAME>` | | [`scan` options](#scan) | `scan` |
 
 With no command, pq-doctor runs `scan` and takes its options: `pq-doctor --domain example.com --strict` is `pq-doctor scan --domain example.com --strict`, and `scan`'s options also work before the word `scan`. Before any other command they are an error, as after it.
 
-## Host audit and `heal` options
+## `scan`
+
+Audit this machine from the inside: its TLS libraries, the services listening on it, outbound clients, runtimes and developer tools. It needs no root and contacts nothing beyond this machine unless you add `--online`. It also takes `--strict`, `--min-coverage`, `--fix`, `--brief`, `--cbom` and `--timeout` (see [Options per command](#options-per-command)). Guide: [Audit this machine](../guides/host-audit.md).
 
 | Option | Default | Effect |
 |---|---|---|
-| `--ssh-port <PORT>` | 22 | Local SSH port (`scan`, `heal`) |
-| `--https-port <PORT>` | 443 | Local HTTPS port (`scan`, `heal`) |
-| `--domain <NAME>` | | `scan` only: also check this host's public name from the outside (HTTPS, SSH) and compare with the inside view (repeatable) |
-| `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory (`scan`, `heal`) |
+| `--ssh-port <PORT>` | 22 | Local SSH port (also `heal`) |
+| `--https-port <PORT>` | 443 | Local HTTPS port (also `heal`) |
+| `--domain <NAME>` | | Also check this host's public name from the outside (HTTPS, SSH) and compare with the inside view (repeatable) |
+| `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory (also `heal`) |
+
+## `heal`
+
+The fix plan for this host (it runs the same audit as `scan` and takes its `--ssh-port`, `--https-port`, `--config-root` and `--timeout`), or for a saved report. Guide: [Fix what's red](../guides/heal.md).
+
+| Option | Effect |
+|---|---|
+| `--from <FILE>` | Heal a report saved with `--json` instead of auditing this host (not with the host audit options or `--timeout`: nothing is audited) |
+| `--brief` | The summary and one line per action, without the commands |
+| `--json` | The report with a `fix` per row, plus the ranked `actions` ([JSON output](json.md)) |
 
 ## `probe`
 
@@ -82,6 +94,14 @@ With no command, pq-doctor runs `scan` and takes its options: `pq-doctor --domai
 | `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
 | `-f, --file <FILE>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <NAME>` | SNI to send instead of the target host |
+
+## `docker`
+
+| Option | Default | Effect |
+|---|---|---|
+| `[CONTAINERS]...` | all running | Names or IDs to audit |
+| `--image <REF>` | `ghcr.io/fakiolinho/pq-doctor:<version>` | Image to take the static Linux binary from |
+| `--binary <PATH>` | | Use this static Linux binary instead |
 
 ## `k8s`
 
@@ -94,30 +114,6 @@ With no command, pq-doctor runs `scan` and takes its options: `pq-doctor --domai
 | `--parallel <N>` | 16 | Concurrent probes |
 | `--services-json <FILE>` | | Use `kubectl get svc -A -o json` output instead of the API |
 | `--ingresses-json <FILE>` | | Use `kubectl get ingress -A -o json` output instead of the API |
-
-## `docker`
-
-| Option | Default | Effect |
-|---|---|---|
-| `[CONTAINERS]...` | all running | Names or IDs to audit |
-| `--image <REF>` | `ghcr.io/fakiolinho/pq-doctor:<version>` | Image to take the static Linux binary from |
-| `--binary <PATH>` | | Use this static Linux binary instead |
-
-## `heal`
-
-| Option | Effect |
-|---|---|
-| `--from <FILE>` | Heal a report saved with `--json` instead of auditing this host (not with the host audit options or `--timeout`: nothing is audited) |
-| `--brief` | The summary and one line per action, without the commands |
-| `--json` | The report with a `fix` per row, plus the ranked `actions` ([JSON output](json.md)) |
-
-## `logs`
-
-| Option | Effect |
-|---|---|
-| `<FILES>...` | Access logs whose lines include the group (nginx `$ssl_curve`) |
-
-`logs --json` uses the same envelope as every other command (`scope` `logs`), with the line and group counts in `summary` ([JSON output](json.md#logs-json)).
 
 ## `pcap`
 
@@ -135,6 +131,14 @@ Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IP
 | `<PACKAGES>...` | App packages: `.apk`, `.aab`, `.ipa`, or an `.app` directory (iOS or macOS). Each is read on its own. |
 
 Reads the manifest or `Info.plist`, native libraries, dex files and framework binaries, and gives one row per TLS stack (Flutter, Cronet, OkHttp and the platform TLS, Conscrypt, bundled OpenSSL, Go, the Apple system TLS against the minimum OS) plus App Transport Security, cleartext and network security config rows. Reads the package locally, extracts and runs nothing, and sends nothing.
+
+## `logs`
+
+| Option | Effect |
+|---|---|
+| `<FILES>...` | Access logs whose lines include the group (nginx `$ssl_curve`) |
+
+`logs --json` uses the same envelope as every other command (`scope` `logs`), with the line and group counts in `summary` ([JSON output](json.md#logs-json)).
 
 ## `verify`
 
@@ -177,6 +181,17 @@ The connection goes through the [network gate](security.md#the-network-gate-and-
 
 With `--json` it prints what was delivered: `{"status": "created", "http_status": 201, "asset": "web-01", "url_host": "control.example"}`. `push` reports delivery only: its exit status is 0 or 1, never a PQ verdict, and it takes no `--strict` or `--min-coverage`. Run `pq-doctor scan --strict` separately for that.
 
+## `trace-server`
+
+| Option | Default | Effect |
+|---|---|---|
+| `--listen <ADDR:PORT>` | `127.0.0.1:8443` | Where to listen. Only there: the default keeps it on this machine |
+| `--cert <FILE>`, `--key <FILE>` | generated | Certificate chain and private key (PEM), e.g. from your internal CA. Give both or neither |
+| `--name <NAME>` | | Another DNS name or IP for the generated certificate (repeatable); it always covers `localhost`, `127.0.0.1`, `::1` and the listen address |
+| `--cert-out <FILE>` | stdout | Write the generated certificate (public) to this file instead of printing it |
+
+Answers `GET /cdn-cgi/trace` over HTTPS with Cloudflare-style `key=value` lines, including `kex=` (the group the connection negotiated, X25519MLKEM768 offered first) and `tls=`. Prints the trace URL and the certificate's SHA-256 fingerprint at start, one line per request on stderr, and runs until stopped.
+
 ## `completions` and `man`
 
 | Command | Prints |
@@ -189,17 +204,6 @@ With `--json` it prints what was delivered: `{"status": "created", "http_status"
 | `man` | One man page (section 1) for the whole CLI: the global options, then each command with its own synopsis and options, exit status and environment |
 
 Both are generated from the same definition as `--help`, so they always match the binary. The release archives, `.deb`/`.rpm` packages, Homebrew and `install.sh` already install them; see [Shell completions and man page](../getting-started/installation.md#shell-completions-and-man-page) for manual setup.
-
-## `trace-server`
-
-| Option | Default | Effect |
-|---|---|---|
-| `--listen <ADDR:PORT>` | `127.0.0.1:8443` | Where to listen. Only there: the default keeps it on this machine |
-| `--cert <FILE>`, `--key <FILE>` | generated | Certificate chain and private key (PEM), e.g. from your internal CA. Give both or neither |
-| `--name <NAME>` | | Another DNS name or IP for the generated certificate (repeatable); it always covers `localhost`, `127.0.0.1`, `::1` and the listen address |
-| `--cert-out <FILE>` | stdout | Write the generated certificate (public) to this file instead of printing it |
-
-Answers `GET /cdn-cgi/trace` over HTTPS with Cloudflare-style `key=value` lines, including `kex=` (the group the connection negotiated, X25519MLKEM768 offered first) and `tls=`. Prints the trace URL and the certificate's SHA-256 fingerprint at start, one line per request on stderr, and runs until stopped.
 
 ## Exit status
 

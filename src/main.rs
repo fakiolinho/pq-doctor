@@ -573,8 +573,10 @@ fn usage_error(e: clap::Error) -> ExitCode {
 #[derive(Subcommand)]
 enum Cmd {
     /// Audit this machine from the inside: TLS libraries, servers, SSH, outbound runtimes, databases, developer tools (the default)
+    #[command(display_order = 1)]
     Scan(ScanArgs),
     /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
+    #[command(display_order = 3)]
     Probe {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
         targets: Vec<String>,
@@ -592,6 +594,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Discover Services and Ingresses in a Kubernetes cluster and probe them (run as a pod).
+    #[command(display_order = 5)]
     K8s {
         /// Only these namespaces (repeatable).
         #[arg(long = "namespace", short = 'n')]
@@ -622,6 +625,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Audit running Docker containers from the host: each one's TLS library, runtimes and services.
+    #[command(display_order = 4)]
     Docker {
         /// Containers to audit (names or IDs). Default: every running container.
         containers: Vec<String>,
@@ -639,6 +643,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Print a step-by-step fix plan for this host (or for a saved --json report). Changes nothing.
+    #[command(display_order = 2)]
     Heal {
         /// Heal a report saved with --json (from any command, any machine) instead of auditing this host.
         #[arg(long, conflicts_with_all = ["ssh_port", "https_port", "config_root", "timeout"])]
@@ -654,6 +659,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
+    #[command(display_order = 8)]
     Logs {
         /// Access-log files whose lines include the key-exchange group (nginx $ssl_curve)
         #[arg(required = true)]
@@ -664,6 +670,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Read TLS and SSH handshakes from packet captures (tcpdump, Wireshark): a verdict per connection, for any device.
+    #[command(display_order = 6)]
     Pcap {
         /// Capture files: .pcap or .pcapng, e.g. from `tcpdump -w capture.pcap`
         #[arg(required = true)]
@@ -679,6 +686,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Read a mobile app package (.apk, .aab, .ipa or an .app bundle): the TLS stacks it ships and whether they can offer ML-KEM.
+    #[command(display_order = 7)]
     App {
         /// App packages: .apk, .aab, .ipa, or an .app directory (iOS or macOS)
         #[arg(required = true)]
@@ -689,6 +697,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Check a signed evidence pack offline (jackline-control-evidence-pack/1): its signature, its signer and every file in it.
+    #[command(display_order = 9)]
     Verify {
         /// The evidence pack: a .zip with MANIFEST.json and MANIFEST.json.sig
         pack: PathBuf,
@@ -698,6 +707,7 @@ enum Cmd {
         key: Option<String>,
     },
     /// Send this host's scan (or a saved --json report) to a fleet server that accepts pq-doctor JSON. Contacts only that URL (--online adds the scan's outbound checks); the token comes from PQ_DOCTOR_TOKEN.
+    #[command(display_order = 10)]
     Push {
         /// The server's ingest URL, e.g. https://control.example/api/v1/reports. HTTPS only
         /// (http:// is accepted for a server on this machine, for testing).
@@ -718,14 +728,17 @@ enum Cmd {
         wait: Wait,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
+    #[command(display_order = 12)]
     Completions {
         /// The shell to complete for.
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
     /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
+    #[command(display_order = 13)]
     Man,
     /// Serve a self-hosted trace endpoint over HTTPS for the outbound checks on an internal network (--trace-url). The only command that listens.
+    #[command(display_order = 11)]
     TraceServer {
         /// Address and port to listen on. Only there: 127.0.0.1 keeps it on this machine.
         #[arg(long, default_value = "127.0.0.1:8443", value_name = "ADDR:PORT")]
