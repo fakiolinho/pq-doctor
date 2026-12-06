@@ -4,6 +4,21 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-06
+
+**Non-intrusive operation.** This release is for teams whose change control forbids running things inside containers or probing without limits:
+- **`pq-doctor image`:** audits an image without running it.
+- **`docker --no-exec`:** audits running containers without executing anything inside them.
+- **`--rate`:** paces probes. pq-doctor's ClientHello and JA4 fingerprints are published so scans can be allow-listed.
+- **`--redact`:** for sharing reports outside the team.
+- **A namespace-scoped Kubernetes manifest.**
+
+Building from source now needs Rust 1.88. That was already true, but Cargo.toml said 1.85.
+
+### Fixed
+
+- **`rust-version` is 1.88**, which the build has needed since comfy-table 8, rcgen 0.14 and time 0.3.55 ([#98](https://github.com/fakiolinho/pq-doctor/issues/98)). CI now builds with exactly that version, so it can't drift again.
+
 ### Added
 
 - **`pq-doctor image <REF|FILE|->`** ([#54](https://github.com/fakiolinho/pq-doctor/issues/54)): audit a container image without running it. It reads a `docker save` archive (Docker or OCI layout, plain or gzip-compressed), an OCI layout directory, an archive on stdin (`docker save myimg | pq-doctor image - --strict`), or an image the local Docker daemon has (`docker image save`, streamed; pulled only with `--online`, through the network gate; air-gapped, a daemon on another machine is refused). Layers (tar, gzip or zstd) are read in memory as a stream and never extracted; whiteouts and opaque directories are applied. It judges the OS (`/etc/os-release`), the system OpenSSL (the version string inside `libcrypto`, else the dpkg or apk database; RPM databases aren't read), Node.js (its own OpenSSL or the system one), Python, Ruby, PHP, curl, Java (the JDK `release` file), Go binaries (their build info) and other executables with OpenSSL linked in, with the same version thresholds as the host audit; every verdict is marked inferred. Limits against archive bombs: 32 GiB decompressed, 4,000,000 entries, 64 KiB names, 64 MiB per kept file; entries with `..` are skipped and symlinks never leave the image. `scope` is `image` (added to the JSON Schema), and `asset` is the reference or the archive's tag or config digest. `--plan` lists what it reads and runs. See [Container images](https://fakiolinho.github.io/pq-doctor/guides/images/). New dependency: `ruzstd` (pure-Rust zstd decoder, no dependencies of its own).

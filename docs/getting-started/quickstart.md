@@ -20,7 +20,7 @@ You get a verdict, then one row per layer it found, grouped by area with the red
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.12.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.13.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
@@ -80,7 +80,7 @@ pq-doctor heal
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.12.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.13.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   heal · 11 layers checked
 
