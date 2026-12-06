@@ -991,19 +991,12 @@ fn header(scope: &str, version: &str, generated: u64, meta: &Meta) -> String {
 const CARD: &str = "rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:shadow-none dark:ring-white/10";
 
 fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> String {
-    let (line, worst) = verdict(c);
+    let (line, _) = verdict(c);
     let total: usize = c.iter().sum();
-    let accent = match worst {
-        Status::NotPq => "from-notpq/15",
-        Status::Partial => "from-partial/20",
-        Status::Unknown => "from-unknown/15",
-        Status::Pq => "from-pq/15",
-        Status::Info => "from-info/15",
-    };
+    // The brand gradient, whatever the verdict: the status colours live in the tiles below.
     let mut out = format!(
-        "<section class=\"{CARD} overflow-hidden\" aria-labelledby=\"verdict\"><div class=\"bg-linear-to-br {accent} to-transparent to-60% px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl {}\">{}</h1></div><div class=\"px-5 pb-6 sm:px-8\">",
+        "<section class=\"{CARD} overflow-hidden\" aria-labelledby=\"verdict\"><div class=\"bg-linear-to-br from-brand-purple/25 via-brand-teal/10 to-transparent to-70% px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1></div><div class=\"px-5 pb-6 sm:px-8\">",
         plural(total, "row", "rows"),
-        text_class(worst),
         escape(&line)
     );
     if rows.is_empty() {
