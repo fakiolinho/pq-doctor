@@ -75,7 +75,7 @@ The site at [fakiolinho.github.io/pq-doctor](https://fakiolinho.github.io/pq-doc
 Running the Site workflow by hand deploys the docs of whatever ref you run it on. To redeploy the released docs (after a failed Pages deploy, say), run it on the release tag:
 
 ```bash
-gh workflow run site.yml --ref v0.9.0
+gh workflow run site.yml --ref v0.10.0
 ```
 
 A docs fix merged to `main` goes live with the next release. If it can't wait, run the workflow on `main` only when `main` documents nothing unreleased; otherwise cut a patch release.
