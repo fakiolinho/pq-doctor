@@ -159,7 +159,7 @@ Apps that use `URLSession` or `Network.framework` offer `X25519MLKEM768` from ma
 
 ### SSH keys {#ssh-keys}
 
-The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on: the row is **info**. It turns **not PQ** only for keys that are weak even today: DSA, or RSA under 2048 bits. **Fix**: replace those with Ed25519.
+The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSSH has no PQ keys yet, so there's nothing to switch on: the row is **info**. It turns **not PQ** only for keys that are weak even today: DSA, or RSA under 2048 bits. With `-v`, each key gets its own line: the file name, type, size and comment, weak keys first. **Fix**: replace those with Ed25519.
 
 ### Docker containers {#docker-hint}
 

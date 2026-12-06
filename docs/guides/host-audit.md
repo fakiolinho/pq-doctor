@@ -49,7 +49,7 @@ These rows appear when the software is there, on macOS and Linux alike:
 | **Browsers** | Chrome, Safari, Firefox, Brave, Edge, ...: their version against the first release with PQ by default |
 | **macOS system TLS** | macOS 26+: URLSession and Network.framework offer X25519MLKEM768 |
 | **VPN apps** | WARP, WireGuard, OpenVPN Connect, AnyConnect, FortiClient, Nord, Proton, Mullvad |
-| **SSH keys (~/.ssh)** | Key types and sizes (authentication: classical everywhere for now) |
+| **SSH keys (~/.ssh)** | Key types and sizes (authentication: classical everywhere for now); `-v` lists each key with type, size and comment |
 | **Docker containers** | A pointer to `pq-doctor docker` when containers are running. Add `-v` for one line per container. |
 
 Add `-v` to see what's behind a summary row. Each version gets its own verdict, TLS library, version manager and path, newest first, and the one first on your `PATH` is marked:

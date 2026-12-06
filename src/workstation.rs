@@ -726,35 +726,129 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// One public key read from `~/.ssh`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SshKey {
+    /// The file it came from (`id_ed25519.pub`).
+    pub name: String,
+    pub kind: String,
+    /// RSA modulus size; None for other types.
+    pub bits: Option<u32>,
+    /// The comment after the key, often `user@host` or an email address.
+    pub comment: String,
+}
+
+/// The first key in a `.pub` file's text, or None when it doesn't parse.
+pub fn parse_ssh_pub(name: &str, text: &str) -> Option<SshKey> {
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))?;
+    let (kind, bits) = ssh_key_type(line)?;
+    let mut parts = line.split_whitespace();
+    if !parts.next()?.starts_with("AAAA") {
+        parts.next();
+    }
+    // Comments are free text: keep them on one line and free of escapes.
+    let comment = parts
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect();
+    Some(SshKey {
+        name: name.to_string(),
+        kind,
+        bits,
+        comment,
+    })
+}
+
+/// Why a key is weak even without a quantum computer, if it is.
+fn ssh_key_weakness(k: &SshKey) -> Option<&'static str> {
+    if k.kind.starts_with("ssh-dss") {
+        Some("weak even today: DSA")
+    } else if k.bits.is_some_and(|b| b < 2048) {
+        Some("weak even today: RSA under 2048 bits")
+    } else {
+        None
+    }
+}
+
+/// One item per key, weak keys first, then by file name.
+pub fn ssh_key_items(keys: &[SshKey]) -> Vec<Item> {
+    let mut keys: Vec<&SshKey> = keys.iter().collect();
+    keys.sort_by(|a, b| {
+        (ssh_key_weakness(a).is_none(), &a.name).cmp(&(ssh_key_weakness(b).is_none(), &b.name))
+    });
+    keys.into_iter()
+        .map(|k| {
+            let mut detail = match k.bits {
+                Some(b) => format!("{} {b}", k.kind),
+                None => k.kind.clone(),
+            };
+            if k.kind.starts_with("sk-") {
+                detail.push_str(" · hardware security key");
+            }
+            if k.kind.contains("-cert-") {
+                detail.push_str(" · certificate");
+            }
+            let weak = ssh_key_weakness(k);
+            if let Some(why) = weak {
+                detail.push_str(&format!(" · {why}"));
+            }
+            if !k.comment.is_empty() {
+                detail.push_str(&format!(" · {}", k.comment));
+            }
+            Item {
+                name: k.name.clone(),
+                status: Some(if weak.is_some() {
+                    Status::NotPq
+                } else {
+                    Status::Info
+                }),
+                detail,
+            }
+        })
+        .collect()
+}
+
 fn ssh_keys() -> Option<Finding> {
-    let mut kinds: Vec<String> = Vec::new();
-    let mut weak = false;
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut keys: Vec<SshKey> = Vec::new();
     for h in homes() {
         let Ok(rd) = std::fs::read_dir(h.join(".ssh")) else {
             continue;
         };
         for e in rd.flatten() {
-            if !e.file_name().to_string_lossy().ends_with(".pub") {
+            let file = e.file_name().to_string_lossy().to_string();
+            // Public keys only: private keys are never opened.
+            if !file.ends_with(".pub") {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(e.path()) else {
                 continue;
             };
-            let Some((kind, bits)) = ssh_key_type(&text) else {
-                continue;
+            // Keys from another home (under sudo) by their full path.
+            let name = if home.as_deref() == Some(h.as_path()) {
+                file
+            } else {
+                e.path().to_string_lossy().to_string()
             };
-            if kind == "ssh-dss" || bits.is_some_and(|b| b < 2048) {
-                weak = true;
-            }
-            kinds.push(match bits {
-                Some(b) => format!("{kind} {b}"),
-                None => kind,
-            });
+            keys.extend(parse_ssh_pub(&name, &text));
         }
     }
-    if kinds.is_empty() {
+    if keys.is_empty() {
         return None;
     }
+    let weak = keys.iter().any(|k| ssh_key_weakness(k).is_some());
+    let mut kinds: Vec<String> = keys
+        .iter()
+        .map(|k| match k.bits {
+            Some(b) => format!("{} {b}", k.kind),
+            None => k.kind.clone(),
+        })
+        .collect();
     kinds.sort();
     let mut counted: Vec<String> = Vec::new();
     for k in kinds.iter().collect::<BTreeSet<_>>() {
@@ -766,17 +860,24 @@ fn ssh_keys() -> Option<Finding> {
         });
     }
     let list = counted.join(", ");
+    // With -v only the part before "; " is kept above the per-key rows, so
+    // that part has to stand on its own.
     Some(
         if weak {
-            Finding::new("SSH keys (~/.ssh)", Status::NotPq, format!("{list}: weak even today (DSA or RSA under 2048 bits)"))
+            Finding::new(
+                "SSH keys (~/.ssh)",
+                Status::NotPq,
+                format!("{list}: weak even today (DSA or RSA under 2048 bits); replace with Ed25519"),
+            )
         } else {
             Finding::new(
                 "SSH keys (~/.ssh)",
                 Status::Info,
-                format!("{list}: used for authentication, not key exchange; OpenSSH has no PQ keys yet, so there's nothing to switch on"),
+                format!("{list}: for authentication, not key exchange, and OpenSSH has no PQ keys yet; nothing to switch on"),
             )
         }
-        .with_check("ssh-keys"),
+        .with_check("ssh-keys")
+        .with_items(ssh_key_items(&keys)),
     )
 }
 
@@ -997,5 +1098,130 @@ mod tests {
             ssh_key_type(&b64(&rsa)),
             Some(("ssh-rsa".into(), Some(2048)))
         );
+    }
+
+    /// Base64 with padding, for synthetic key blobs.
+    fn b64(b: &[u8]) -> String {
+        const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut s = String::new();
+        for c in b.chunks(3) {
+            let n = (c[0] as u32) << 16
+                | (*c.get(1).unwrap_or(&0) as u32) << 8
+                | *c.get(2).unwrap_or(&0) as u32;
+            for i in 0..4 {
+                if i <= c.len() {
+                    s.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+                } else {
+                    s.push('=');
+                }
+            }
+        }
+        s
+    }
+
+    /// A synthetic public key line: the type, then SSH strings of filler.
+    fn pub_line(kind: &str, fields: &[Vec<u8>], comment: &str) -> String {
+        let mut blob = Vec::new();
+        for f in std::iter::once(kind.as_bytes().to_vec()).chain(fields.iter().cloned()) {
+            blob.extend((f.len() as u32).to_be_bytes());
+            blob.extend(f);
+        }
+        format!("{kind} {} {comment}", b64(&blob))
+            .trim_end()
+            .to_string()
+    }
+
+    fn rsa_fields(bits: usize) -> Vec<Vec<u8>> {
+        let mut n = vec![0u8];
+        n.extend(vec![0xab; bits / 8]);
+        vec![vec![1, 0, 1], n]
+    }
+
+    #[test]
+    fn ssh_key_drilldown() {
+        let files = [
+            (
+                "id_ed25519.pub",
+                pub_line("ssh-ed25519", &[vec![7; 32]], "work laptop"),
+            ),
+            (
+                "id_rsa.pub",
+                pub_line("ssh-rsa", &rsa_fields(2048), "me@laptop"),
+            ),
+            ("old_rsa.pub", pub_line("ssh-rsa", &rsa_fields(1024), "")),
+            (
+                "id_dsa.pub",
+                pub_line("ssh-dss", &[vec![1; 128], vec![2; 20]], "ancient"),
+            ),
+            (
+                "id_ed25519_sk.pub",
+                pub_line(
+                    "sk-ssh-ed25519@openssh.com",
+                    &[vec![7; 32], b"ssh:".to_vec()],
+                    "yubikey",
+                ),
+            ),
+            (
+                "ecdsa.pub",
+                pub_line(
+                    "ecdsa-sha2-nistp256",
+                    &[b"nistp256".to_vec(), vec![4; 65]],
+                    "",
+                ),
+            ),
+            ("broken.pub", "ssh-ed25519 !!!not-base64 x".to_string()),
+            ("empty.pub", String::new()),
+            ("short.pub", format!("ssh-rsa {}", b64(&[0, 0, 0, 99, 1]))),
+        ];
+        let keys: Vec<SshKey> = files
+            .iter()
+            .filter_map(|(n, t)| parse_ssh_pub(n, t))
+            .collect();
+        // The malformed ones are skipped.
+        assert_eq!(keys.len(), 6);
+        let items = ssh_key_items(&keys);
+        let got: Vec<(&str, Option<Status>, &str)> = items
+            .iter()
+            .map(|i| (i.name.as_str(), i.status, i.detail.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (
+                    "id_dsa.pub",
+                    Some(Status::NotPq),
+                    "ssh-dss · weak even today: DSA · ancient"
+                ),
+                (
+                    "old_rsa.pub",
+                    Some(Status::NotPq),
+                    "ssh-rsa 1024 · weak even today: RSA under 2048 bits"
+                ),
+                ("ecdsa.pub", Some(Status::Info), "ecdsa-sha2-nistp256"),
+                (
+                    "id_ed25519.pub",
+                    Some(Status::Info),
+                    "ssh-ed25519 · work laptop"
+                ),
+                (
+                    "id_ed25519_sk.pub",
+                    Some(Status::Info),
+                    "sk-ssh-ed25519@openssh.com · hardware security key · yubikey"
+                ),
+                ("id_rsa.pub", Some(Status::Info), "ssh-rsa 2048 · me@laptop"),
+            ]
+        );
+        // Control characters in a comment are dropped (no terminal escapes).
+        let line = format!(
+            "{} \u{1b}[31mred",
+            pub_line("ssh-ed25519", &[vec![7; 32]], "")
+        );
+        assert_eq!(parse_ssh_pub("x.pub", &line).unwrap().comment, "[31mred");
+        // Leading comment lines in the file are skipped.
+        let text = format!(
+            "# mine\n\n{}\n",
+            pub_line("ssh-ed25519", &[vec![7; 32]], "a b")
+        );
+        assert_eq!(parse_ssh_pub("y.pub", &text).unwrap().comment, "a b");
     }
 }
