@@ -200,6 +200,23 @@ fn lib_is_modern(detail: &str) -> bool {
 
 const PQ_GROUPS: &str = "X25519MLKEM768:X25519:prime256v1:secp384r1";
 
+/// Check Apache's config, then reload it, the way this OS runs it.
+fn apache_reload(os: &Os) -> &'static str {
+    match os {
+        Os::Ubuntu(..) | Os::Debian(_) => {
+            "sudo apache2ctl configtest && sudo systemctl reload apache2"
+        }
+        Os::RhelLike(_) | Os::Fedora(_) => {
+            "sudo apachectl configtest && sudo systemctl reload httpd"
+        }
+        Os::Mac => "apachectl configtest && brew services restart httpd",
+        Os::Other(name) if name.contains("Debian") || name.contains("Ubuntu") => {
+            "sudo apache2ctl configtest && sudo systemctl reload apache2"
+        }
+        _ => "sudo apachectl configtest && sudo apachectl graceful",
+    }
+}
+
 /// The remedy for one finding, or `None` when it needs none.
 pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
     if matches!(f.status, Status::Pq | Status::Info) {
@@ -426,6 +443,45 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             ],
             verify: Some("nginx -V 2>&1 | grep -i openssl".into()),
         },
+
+        "apache" => {
+            let reload = apache_reload(os);
+            if d.contains("pins classical") {
+                Remedy {
+                    summary: "An `SSLOpenSSLConfCmd Curves` (or `Groups`) line restricts Apache to classical groups.".into(),
+                    steps: vec![
+                        code("Find the line(s):", "sudo grep -rin 'SSLOpenSSLConfCmd *\\(Curves\\|Groups\\)' /etc/apache2 /etc/httpd 2>/dev/null"),
+                        code(
+                            "Put a PQ hybrid first, keeping classical groups for old clients (or delete the line to use OpenSSL's defaults):",
+                            format!("SSLOpenSSLConfCmd Curves {PQ_GROUPS}"),
+                        ),
+                        code("Test and reload:", reload),
+                    ],
+                    verify: Some("sudo pq-doctor   # Apache config and HTTPS rows".into()),
+                }
+            } else if d.contains("excludes TLSv1.3") {
+                Remedy {
+                    summary: "Apache's protocol settings leave out TLS 1.3, and ML-KEM only exists in TLS 1.3.".into(),
+                    steps: vec![
+                        code("Find the line(s):", "sudo grep -rin 'SSLProtocol\\|MaxProtocol\\|SSLOpenSSLConfCmd *Protocol' /etc/apache2 /etc/httpd 2>/dev/null"),
+                        code("Allow TLS 1.3 (and keep TLS 1.2 for older clients):", "SSLProtocol -all +TLSv1.2 +TLSv1.3"),
+                        step("Remove any `SSLOpenSSLConfCmd MaxProtocol TLSv1.2` or `SSLOpenSSLConfCmd Protocol` line that disables TLSv1.3."),
+                        code("Test and reload:", reload),
+                    ],
+                    verify: Some("sudo pq-doctor   # Apache config and HTTPS rows".into()),
+                }
+            } else {
+                Remedy {
+                    summary: "Apache's mod_ssl is linked against a TLS library without ML-KEM.".into(),
+                    steps: vec![
+                        os.openssl_upgrade(),
+                        step("mod_ssl links the system OpenSSL dynamically (Homebrew's httpd links Homebrew's openssl@3). After the upgrade, Apache's error log shows the OpenSSL it loaded at startup; it should be 3.5+."),
+                        code("Restart Apache so it loads the new library:", reload),
+                    ],
+                    verify: Some("openssl version   # 3.5.0 or newer\nsudo pq-doctor".into()),
+                }
+            }
+        }
 
         "https-local" | "tls" | "ingress" => tls_remedy(f, os, check),
 
@@ -1058,6 +1114,69 @@ mod tests {
         .unwrap();
         assert!(r.steps.iter().any(|s| s.code.as_deref()
             == Some("ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;")));
+    }
+
+    #[test]
+    fn apache_remedies() {
+        let pin = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "SSLOpenSSLConfCmd Curves pins classical groups (prime256v1); add X25519MLKEM768",
+            ),
+            &Os::Debian(13),
+        )
+        .unwrap();
+        let codes: Vec<&str> = pin.steps.iter().filter_map(|s| s.code.as_deref()).collect();
+        assert!(
+            codes.contains(&"SSLOpenSSLConfCmd Curves X25519MLKEM768:X25519:prime256v1:secp384r1")
+        );
+        assert!(codes.contains(&"sudo apache2ctl configtest && sudo systemctl reload apache2"));
+
+        let proto = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "SSLProtocol TLSv1.2 excludes TLSv1.3, and ML-KEM needs TLS 1.3",
+            ),
+            &Os::RhelLike(10),
+        )
+        .unwrap();
+        let codes: Vec<&str> = proto
+            .steps
+            .iter()
+            .filter_map(|s| s.code.as_deref())
+            .collect();
+        assert!(codes.contains(&"SSLProtocol -all +TLSv1.2 +TLSv1.3"));
+        assert!(codes.contains(&"sudo apachectl configtest && sudo systemctl reload httpd"));
+
+        let lib = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "mod_ssl uses the system OpenSSL 3.0.13, which has no ML-KEM; no SSLOpenSSLConfCmd Curves/Groups override",
+            ),
+            &Os::Ubuntu(24, 4),
+        )
+        .unwrap();
+        assert_eq!(
+            lib.steps[0].code.as_deref(),
+            Some("sudo do-release-upgrade")
+        );
+        let mac = remedy(
+            &f(
+                "Apache config",
+                Status::NotPq,
+                "SSLProtocol TLSv1.2 excludes TLSv1.3",
+            ),
+            &Os::Mac,
+        )
+        .unwrap();
+        assert!(mac
+            .steps
+            .iter()
+            .any(|s| s.code.as_deref()
+                == Some("apachectl configtest && brew services restart httpd")));
     }
 
     #[test]

@@ -15,6 +15,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **Homebrew OpenSSL** | Homebrew's `openssl` is installed | Same test |
 | **HTTPS on this box (:443)** | Something listens on 443 | Two real handshakes to `127.0.0.1:443` |
 | **nginx config** | `nginx` is installed | The OpenSSL nginx runs with, and any `ssl_ecdh_curve` that pins classical groups (needs root) |
+| **Apache config** | Apache is installed (`apachectl`, `apache2` or `httpd`) or its config exists | The OpenSSL mod_ssl links, and any `SSLOpenSSLConfCmd Curves`/`Groups` that pins classical groups or `SSLProtocol` that leaves out TLS 1.3 |
 | **SSH server (:22)** | Something listens on 22 | The key exchanges the server offers (from its KEXINIT) |
 | **SSH client (outbound)** | `ssh` is installed | `ssh -V`: 9.0+ offers sntrup761, 9.9+ offers ML-KEM |
 | **curl / PHP / Ruby / Node.js / Python outbound** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
@@ -85,7 +86,7 @@ The same items are always in `--json`, under `items`.
 
 ## Why root?
 
-Only one row needs it: **nginx config** reads the full configuration with `nginx -T`, which usually needs root to read included files and keys. Without root that row says "config not readable", and everything else works the same.
+Two rows need it: **nginx config** reads the full configuration with `nginx -T`, which usually needs root to read included files and keys, and **Apache config** may hit included files only root can read. Without root those rows say the config isn't readable, and everything else works the same.
 
 ## Outbound requests
 

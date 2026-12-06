@@ -619,7 +619,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // Inbound HTTPS on this box.
-    crate::progress::step("Checking HTTPS and nginx");
+    crate::progress::step("Checking HTTPS, nginx and Apache");
     if tls::port_open("127.0.0.1", opts.https_port) {
         f.push(tls_finding(
             &format!("HTTPS on this box (:{})", opts.https_port),
@@ -639,6 +639,28 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             t_out.as_deref(),
             policy.as_ref(),
         ));
+    }
+    // Apache: mod_ssl links the system OpenSSL (Homebrew's httpd, Homebrew's).
+    let apache_installed = ["apachectl", "apache2ctl", "apache2", "httpd"]
+        .iter()
+        .any(|b| run(b, &["-v"], off).is_some_and(|o| o.contains("Apache")));
+    let system_lib = run("openssl", &["version"], off).map(|o| first_line(&o).to_string());
+    let brew_lib = [
+        "/opt/homebrew/opt/openssl/bin/openssl",
+        "/usr/local/opt/openssl/bin/openssl",
+    ]
+    .iter()
+    .find(|b| std::path::Path::new(b).exists())
+    .and_then(|b| run(b, &["version"], off))
+    .map(|o| first_line(&o).to_string());
+    if let Some(row) = crate::apache::audit(
+        &opts.config_root,
+        apache_installed,
+        system_lib.as_deref(),
+        brew_lib.as_deref(),
+        policy.as_ref(),
+    ) {
+        f.push(row);
     }
 
     // SSH.
@@ -747,8 +769,9 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 
     // Telephony: Asterisk, FreeSWITCH, Kamailio configs.
     crate::progress::step("Reading telephony configs");
-    let openssl_pq = run("openssl", &["version"], off)
-        .and_then(|o| version::tls_lib(first_line(&o)))
+    let openssl_pq = system_lib
+        .as_deref()
+        .and_then(version::tls_lib)
         .and_then(|l| l.pq_by_default());
     f.extend(crate::telephony::audit(&opts.config_root, openssl_pq));
 
