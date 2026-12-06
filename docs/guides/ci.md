@@ -55,7 +55,14 @@ To download the binary yourself, check it the same way. Never install a tarball 
 
 ## Check your images before they ship
 
-Run the host audit inside the image you just built, so a base image with old OpenSSL never reaches production. The Linux binary is static, so it runs in any image; mount the one you installed:
+Read the image you just built without running it: `docker save` streams it into [`pq-doctor image`](images.md), which judges its OpenSSL, runtimes and Go binaries from its layers. No registry, no container:
+
+```yaml
+      - name: PQ check of the image
+        run: docker save my-app:${{ github.sha }} | pq-doctor image - --strict
+```
+
+Or run the host audit inside the image you just built, so a base image with old OpenSSL never reaches production. The Linux binary is static, so it runs in any image; mount the one you installed:
 
 ```yaml
       - name: PQ check inside the image

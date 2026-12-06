@@ -631,24 +631,28 @@ fn go_clis(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
                     return Some(row);
                 }
             }
-            Some(
-                if (maj, min) >= (1, 24) {
-                    Finding::new(
-                        layer,
-                        Status::Pq,
-                        format!("built with go{maj}.{min}: X25519MLKEM768 by default (inferred)"),
-                    )
-                } else {
-                    Finding::new(
-                        layer,
-                        Status::NotPq,
-                        format!("built with go{maj}.{min}: no ML-KEM before Go 1.24"),
-                    )
-                }
-                .with_check("go-cli"),
-            )
+            Some(go_finding(layer, (maj, min)))
         })
         .collect()
+}
+
+/// The row for a Go binary from its toolchain version: crypto/tls offers
+/// X25519MLKEM768 by default from Go 1.24. Also `pq-doctor image`'s rows.
+pub fn go_finding(layer: String, (maj, min): (u32, u32)) -> Finding {
+    if (maj, min) >= (1, 24) {
+        Finding::new(
+            layer,
+            Status::Pq,
+            format!("built with go{maj}.{min}: X25519MLKEM768 by default (inferred)"),
+        )
+    } else {
+        Finding::new(
+            layer,
+            Status::NotPq,
+            format!("built with go{maj}.{min}: no ML-KEM before Go 1.24"),
+        )
+    }
+    .with_check("go-cli")
 }
 
 fn plist_version(app: &Path) -> Option<String> {

@@ -5,9 +5,12 @@ A post-quantum host can run classical containers. Each image brings its own Open
 | You want to | Run | Guide |
 |---|---|---|
 | Audit every running container from the host | `pq-doctor docker` | [Docker](../../guides/docker.md#audit-running-containers-from-the-host) |
+| The same, without exec'ing into containers | `pq-doctor docker --no-exec` | [Docker](../../guides/docker.md#without-exec-docker-no-exec) |
+| Check an image without running it (CI, before deploy) | `docker save myimg \| pq-doctor image - --strict` | [Container images](../../guides/images.md) |
 | Check what services offer on a Docker network | `docker run --network ... ghcr.io/fakiolinho/pq-doctor probe ...` | [Docker](../../guides/docker.md#probe-services-on-a-docker-network) |
 | Fail a build when an image is classical | `COPY --from=ghcr.io/fakiolinho/pq-doctor` and `pq-doctor scan --strict` | [Docker](../../guides/docker.md#bake-it-into-your-images-ci-gates) |
 | Audit a whole Kubernetes cluster, weekly | `kubectl apply -f deploy/k8s/pq-doctor.yaml` | [Kubernetes](../../guides/kubernetes.md) |
+| Audit one namespace, without cluster-wide RBAC | `deploy/k8s/pq-doctor-namespaced.yaml` (a Role) | [Kubernetes](../../guides/kubernetes.md#one-namespace-no-cluster-wide-access) |
 
 ## Run the audit inside an image
 

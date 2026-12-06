@@ -441,6 +441,9 @@ pub fn k8s(
         privileges.push(s(
             "RBAC: list services and list networking.k8s.io ingresses, cluster-wide (read-only); get on namespace kube-system, for a stable cluster identity (without it the asset is the API server address)",
         ));
+        privileges.push(s(
+            "or namespace-scoped (deploy/k8s/pq-doctor-namespaced.yaml, a Role): when the cluster-wide list is refused (403), the same lists in the pod's namespace (or each --namespace) only, and the asset is the API server address",
+        ));
     }
     Plan {
         command: s("k8s"),
@@ -540,6 +543,96 @@ pub fn docker(ctx: &Ctx, containers: &[String], image: &str, binary: Option<&Pat
             s("inside containers: runs as the container's root user (docker exec -u 0), read-only"),
         ],
     }
+}
+
+/// `probe` and `k8s`: how fast and how many at once.
+pub fn etiquette(rate: Option<f64>, parallel: u16) -> String {
+    format!(
+        "pace: {}; at most {parallel} target{} probed at once (--parallel); each target takes one or two connections",
+        match rate {
+            Some(r) => format!("at most {r} new connections per second, spaced evenly (--rate)"),
+            None => s("no rate limit (--rate sets one)"),
+        },
+        if parallel == 1 { "" } else { "s" }
+    )
+}
+
+/// `docker --no-exec`: the containers' filesystems, streamed from the daemon.
+pub fn docker_no_exec(ctx: &Ctx, containers: &[String]) -> Plan {
+    let which = if containers.is_empty() {
+        s("every running container (docker ps)")
+    } else {
+        containers.join(", ")
+    };
+    Plan {
+        command: s("docker --no-exec"),
+        reads: vec![format!(
+            "for {which}: its filesystem as a tar stream from `docker export`, read in memory (os-release, package databases, TLS libraries, runtimes, Go build info); nothing is written to disk"
+        )],
+        runs: vec![
+            s("docker version, docker ps"),
+            format!("docker export <container> for {which} (nothing runs inside the containers: no docker cp, no docker exec)"),
+        ],
+        local_connections: vec![s(
+            "the Docker daemon, through the docker CLI (its socket, e.g. /var/run/docker.sock, or DOCKER_HOST)",
+        )],
+        outbound: vec![s("none: rows are inferred from versions, no handshakes")],
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: writes(ctx),
+        privileges: vec![s(
+            "access to the Docker daemon (the docker group or root), which is root-equivalent on this host; nothing inside the containers",
+        )],
+    }
+}
+
+/// `image`: an archive, a directory, stdin, or the local daemon's image.
+pub fn image(ctx: &Ctx, src: &crate::image::Source) -> Plan {
+    use crate::image::Source;
+    let l = crate::image::LIMITS;
+    let how = format!(
+        "read as a stream in memory and never extracted: entry paths with `..` skipped, whiteouts applied; at most {} GiB decompressed, {} entries; os-release, package databases (dpkg, apk) and Java release files kept, TLS libraries and executables scanned for version strings",
+        l.layers >> 30,
+        l.entries
+    );
+    let mut p = files_only(ctx, "image", &[]);
+    match src {
+        Source::Stdin => p.reads = vec![format!("an image archive on stdin, {how}")],
+        Source::File(f) => p.reads = vec![format!("{} (an image archive), {how}", f.display())],
+        Source::Dir(d) => {
+            p.reads = vec![format!(
+                "{}: index.json or manifest.json and the layer files they name (nothing outside the directory), {how}",
+                d.display()
+            )]
+        }
+        Source::Daemon(r) => {
+            p.reads = vec![format!("the image {r} from the Docker daemon, {how}")];
+            let mut runs = vec![format!("docker image inspect {r} (is it on this machine?)")];
+            if ctx.online {
+                runs.push(format!("docker pull {r}, only if it isn't (--online)"));
+                p.outbound = vec![format!(
+                    "{}{}:443/tcp: the Docker daemon pulls {r} (HTTPS), only if it isn't on this machine",
+                    if refused(ctx, &registry_of(r)) { REFUSED } else { "" },
+                    registry_of(r)
+                )];
+            } else {
+                p.outbound = vec![s(
+                    "none: the image must be on this machine's Docker daemon (pq-doctor doesn't pull without --online)",
+                )];
+            }
+            runs.push(format!(
+                "docker image save {r} (its output is read as a stream, never written to disk)"
+            ));
+            p.runs = runs;
+            p.local_connections = vec![s(
+                "the Docker daemon, through the docker CLI (its socket, or DOCKER_HOST; a daemon on another machine is refused air-gapped)",
+            )];
+            p.privileges = vec![s(
+                "access to the Docker daemon (the docker group or root); nothing in the image is run",
+            )];
+        }
+    }
+    p
 }
 
 /// Commands that only read the files they are given.

@@ -10,6 +10,7 @@ mod heal;
 mod host;
 mod html;
 mod identity;
+mod image;
 mod k8s;
 mod logs;
 mod net;
@@ -21,6 +22,7 @@ mod privs;
 mod progress;
 mod push;
 mod quic;
+mod redact;
 mod report;
 mod services;
 mod shell;
@@ -54,7 +56,8 @@ use report::{Coverage, Finding, Report, Status};
     long_about = "Start with `pq-doctor scan` on a machine to audit it from the inside, then\n\
                   `pq-doctor heal` for the fix plan. `probe` checks remote endpoints; `logs` shows\n\
                   what real connections negotiated; `pcap` reads handshakes from a packet capture\n\
-                  (phones, TVs, IoT, terminals); `app` reads a mobile app package (APK, AAB, IPA).\n\
+                  (phones, TVs, IoT, terminals); `app` reads a mobile app package (APK, AAB, IPA);\n\
+                  `image` reads a container image's layers without running it.\n\
                   With no command, pq-doctor runs `scan`.\n\n\
                   Network use: offline by default. `scan` connects only to this machine's own ports\n\
                   (127.0.0.1) and infers outbound runtimes from their library versions. --online adds\n\
@@ -138,6 +141,17 @@ struct Cli {
     /// then exit without doing it.
     #[arg(long, global = true)]
     plan: bool,
+
+    /// Replace host names, IP addresses, file paths and user names in the output (every format)
+    /// with stable pseudonyms, and leave out the machine id: a report to share outside the team.
+    /// Statuses, checks, versions and groups stay.
+    #[arg(long, global = true)]
+    redact: bool,
+
+    /// The key for --redact's pseudonyms (implies --redact): the same key gives the same pseudonyms
+    /// across runs. Default: a random key per run. Also read from PQ_DOCTOR_REDACT_KEY.
+    #[arg(long, global = true, value_name = "KEY")]
+    redact_key: Option<String>,
 
     /// The scan options, for `pq-doctor` with no command (which runs `scan`).
     #[command(
@@ -279,6 +293,9 @@ impl Cli {
         let id = identity::Identity::collect(asset, &self.asset_labels);
         let mut r = Report::new(scope, findings, coverage, summary, id, now());
         r.contacted = net::gate().contacted();
+        if let Some(x) = redact::active() {
+            x.report(&mut r);
+        }
         r
     }
 
@@ -312,10 +329,18 @@ impl Cli {
     fn html(&self, report: &Report, footer: &str, heal: bool) -> Result<String> {
         let local = matches!(report.scope.as_str(), "host" | "heal")
             && !matches!(&self.command, Some(Cmd::Heal { from: Some(_), .. }));
+        let r = redact::active();
         let meta = html::Meta {
-            command: html::command_line(),
+            // The command line names targets and files: withheld when redacting.
+            command: match r {
+                Some(_) => "pq-doctor … --redact (command line withheld)".to_string(),
+                None => html::command_line(),
+            },
             host: local.then(|| report.identity.asset.clone()),
-            footer: footer.to_string(),
+            footer: match r {
+                Some(r) => r.text(footer),
+                None => footer.to_string(),
+            },
             heal,
         };
         Ok(html::render(&serde_json::to_value(report)?, &meta))
@@ -349,6 +374,15 @@ struct Rows {
     /// After the table, print a step-by-step fix plan for every row that isn't PQ ready.
     #[arg(long)]
     fix: bool,
+}
+
+/// Probe etiquette: `probe` and `k8s`.
+#[derive(Args, Clone, Default)]
+struct Pace {
+    /// At most N new connections per second (e.g. 10 or 10/s; 0.5 is one every two seconds),
+    /// spaced evenly across all probes. Each target takes one or two connections. Default: no limit.
+    #[arg(long, value_name = "N", value_parser = net::parse_rate)]
+    rate: Option<f64>,
 }
 
 /// `--timeout`: for every command that connects somewhere.
@@ -456,9 +490,14 @@ impl Cli {
                 self.domains = domains.clone();
                 (None, None, Some(wait), Some(local))
             }
-            (Some(Cmd::Logs { rows, judge, .. } | Cmd::App { rows, judge, .. }), _) => {
-                (Some(rows), Some(judge), None, None)
-            }
+            (
+                Some(
+                    Cmd::Logs { rows, judge, .. }
+                    | Cmd::App { rows, judge, .. }
+                    | Cmd::Image { rows, judge, .. },
+                ),
+                _,
+            ) => (Some(rows), Some(judge), None, None),
             (
                 Some(Cmd::Heal {
                     local,
@@ -581,6 +620,11 @@ enum Cmd {
         /// SNI to send instead of the target host name.
         #[arg(long)]
         sni: Option<String>,
+        /// Probes to run at once.
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
         #[command(flatten)]
         rows: Rows,
         #[command(flatten)]
@@ -589,7 +633,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Discover Services and Ingresses in a Kubernetes cluster and probe them (run as a pod).
-    #[command(display_order = 5)]
+    #[command(display_order = 6)]
     K8s {
         /// Only these namespaces (repeatable).
         #[arg(long = "namespace", short = 'n')]
@@ -604,8 +648,10 @@ enum Cmd {
         #[arg(long)]
         no_ingresses: bool,
         /// Probes to run at once.
-        #[arg(long, default_value_t = 16)]
-        parallel: usize,
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
         /// Read Services from `kubectl get svc -A -o json` output instead of the API.
         #[arg(long)]
         services_json: Option<PathBuf>,
@@ -630,12 +676,30 @@ enum Cmd {
         /// Use this static Linux pq-doctor binary instead of pulling the image.
         #[arg(long)]
         binary: Option<PathBuf>,
+        /// Don't exec into containers: read each one's filesystem from the host (`docker export`,
+        /// streamed, never written to disk) and judge its libraries and runtimes by version, as
+        /// `image` does. No live handshakes inside; listening services aren't checked.
+        #[arg(long, conflicts_with_all = ["binary", "image"])]
+        no_exec: bool,
         #[command(flatten)]
         rows: Rows,
         #[command(flatten)]
         judge: Judge,
         #[command(flatten)]
         wait: Wait,
+    },
+    /// Audit a container image without running it: its OS, TLS libraries, runtimes and Go binaries, from its layers.
+    #[command(display_order = 5)]
+    Image {
+        /// The image: a `docker save` or OCI archive (.tar, .tar.gz), an OCI layout directory, `-`
+        /// for an archive on stdin, or a reference the local Docker daemon has (e.g. nginx:1.27;
+        /// pulled only with --online).
+        #[arg(value_name = "REF|FILE|-")]
+        source: String,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
     },
     /// Print a step-by-step fix plan for this host (or for a saved --json report). Changes nothing.
     #[command(display_order = 2)]
@@ -654,7 +718,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Count the key-exchange groups real connections negotiated (nginx $ssl_curve logs).
-    #[command(display_order = 8)]
+    #[command(display_order = 9)]
     Logs {
         /// Access-log files whose lines include the key-exchange group (nginx $ssl_curve)
         #[arg(required = true)]
@@ -665,7 +729,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Read TLS and SSH handshakes from packet captures (tcpdump, Wireshark): a verdict per connection, for any device.
-    #[command(display_order = 6)]
+    #[command(display_order = 7)]
     Pcap {
         /// Capture files: .pcap or .pcapng, e.g. from `tcpdump -w capture.pcap`
         #[arg(required = true)]
@@ -681,7 +745,7 @@ enum Cmd {
         wait: Wait,
     },
     /// Read a mobile app package (.apk, .aab, .ipa or an .app bundle): the TLS stacks it ships and whether they can offer ML-KEM.
-    #[command(display_order = 7)]
+    #[command(display_order = 8)]
     App {
         /// App packages: .apk, .aab, .ipa, or an .app directory (iOS or macOS)
         #[arg(required = true)]
@@ -692,7 +756,7 @@ enum Cmd {
         judge: Judge,
     },
     /// Check a signed evidence pack offline (jackline-control-evidence-pack/1): its signature, its signer and every file in it.
-    #[command(display_order = 9)]
+    #[command(display_order = 10)]
     Verify {
         /// The evidence pack: a .zip with MANIFEST.json and MANIFEST.json.sig
         pack: PathBuf,
@@ -702,7 +766,7 @@ enum Cmd {
         key: Option<String>,
     },
     /// Send this host's scan (or a saved --json report) to a fleet server that accepts pq-doctor JSON. Contacts only that URL (--online adds the scan's outbound checks); the token comes from PQ_DOCTOR_TOKEN.
-    #[command(display_order = 10)]
+    #[command(display_order = 11)]
     Push {
         /// The server's ingest URL, e.g. https://control.example/api/v1/reports. HTTPS only
         /// (http:// is accepted for a server on this machine, for testing).
@@ -723,17 +787,17 @@ enum Cmd {
         wait: Wait,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
-    #[command(display_order = 12)]
+    #[command(display_order = 13)]
     Completions {
         /// The shell to complete for.
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
     /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
-    #[command(display_order = 13)]
+    #[command(display_order = 14)]
     Man,
     /// Serve a self-hosted trace endpoint over HTTPS for the outbound checks on an internal network (--trace-url). The only command that listens.
-    #[command(display_order = 11)]
+    #[command(display_order = 12)]
     TraceServer {
         /// Address and port to listen on. Only there: 127.0.0.1 keeps it on this machine.
         #[arg(long, default_value = "127.0.0.1:8443", value_name = "ADDR:PORT")]
@@ -821,6 +885,20 @@ fn emit_with(
     if scope == "host" {
         report::assign_sections(&mut findings);
     }
+    let redacted_footer;
+    let (footer, summary) = match redact::active() {
+        Some(r) => {
+            r.findings(&mut findings);
+            redacted_footer = r.text(footer);
+            let summary = summary.map(|mut s| {
+                s.lines = s.lines.iter().map(|l| r.text(l)).collect();
+                r.json(&mut s.json);
+                s
+            });
+            (redacted_footer.as_str(), summary)
+        }
+        None => (footer, summary),
+    };
     let coverage = coverage.unwrap_or_else(|| Coverage::of(&findings));
     let code = exit_for(cli, &findings, &coverage);
     let out = if cli.cbom {
@@ -982,6 +1060,8 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             targets,
             files,
             sni,
+            parallel,
+            pace,
             ..
         }) => {
             // The target lists are read to say what would be contacted.
@@ -1002,7 +1082,9 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 }
             }
             let files: Vec<&std::path::Path> = files.iter().map(PathBuf::as_path).collect();
-            plan::probe(&ctx, &files, &ok, &bad)
+            let mut p = plan::probe(&ctx, &files, &ok, &bad);
+            p.outbound.push(plan::etiquette(pace.rate, *parallel));
+            p
         }
         Some(Cmd::K8s {
             namespaces,
@@ -1011,6 +1093,8 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             no_ingresses,
             services_json,
             ingresses_json,
+            parallel,
+            pace,
             ..
         }) => {
             let files: Vec<&std::path::Path> = services_json
@@ -1018,7 +1102,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 .chain(ingresses_json.iter())
                 .map(PathBuf::as_path)
                 .collect();
-            if files.is_empty() {
+            let mut p = if files.is_empty() {
                 plan::k8s(&ctx, &files, None, *no_ingresses, *all_ports)
             } else {
                 let filter = k8s::Filter {
@@ -1039,14 +1123,22 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                     k8s::ingresses(&read(p)?, &filter, &mut d);
                 }
                 plan::k8s(&ctx, &files, Some(&d.targets), *no_ingresses, *all_ports)
-            }
+            };
+            p.outbound.push(plan::etiquette(pace.rate, *parallel));
+            p
         }
+        Some(Cmd::Docker {
+            containers,
+            no_exec: true,
+            ..
+        }) => plan::docker_no_exec(&ctx, containers),
         Some(Cmd::Docker {
             containers,
             image,
             binary,
             ..
         }) => plan::docker(&ctx, containers, image, binary.as_deref()),
+        Some(Cmd::Image { source, .. }) => plan::image(&ctx, &image::Source::parse(source)?),
         Some(Cmd::Logs { files, .. }) => plan::files_only(&ctx, "logs", &paths(files)),
         Some(Cmd::Pcap { files, probe, .. }) => {
             if *probe && cli.online {
@@ -1113,7 +1205,11 @@ fn main() -> ExitCode {
         }
     };
     if CONTACT_LINE.load(std::sync::atomic::Ordering::Relaxed) {
-        eprintln!("{}", net::gate().contact_line());
+        let line = net::gate().contact_line();
+        match redact::active() {
+            Some(r) => eprintln!("{}", r.text(&line)),
+            None => eprintln!("{line}"),
+        }
     }
     code
 }
@@ -1186,6 +1282,14 @@ fn real_main() -> Result<ExitCode> {
         cli.online,
         cli.trace_url.as_deref(),
     )?);
+    if cli.redact || cli.redact_key.is_some() {
+        let key = cli.redact_key.clone().or_else(|| {
+            std::env::var(redact::KEY_ENV)
+                .ok()
+                .filter(|k| !k.is_empty())
+        });
+        redact::install(redact::Redactor::new(key.as_deref()));
+    }
     if cli.plan {
         return print_plan(&cli);
     }
@@ -1312,12 +1416,20 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                             "a saved report is sent as it is: give --asset and --asset-label when you save it, not to push --file"
                         );
                     }
+                    if redact::active().is_some() {
+                        anyhow::bail!(
+                            "a saved report is sent as it is: give --redact when you save it, not to push --file"
+                        );
+                    }
                     push::read_file(f)?
                 }
                 None => {
                     let (mut findings, _) = scan_host(&cli, timeout)?;
                     heal::attach(&mut findings, &heal::Os::detect());
                     report::assign_sections(&mut findings);
+                    if let Some(r) = redact::active() {
+                        r.findings(&mut findings);
+                    }
                     let coverage = Coverage::of(&findings);
                     let r = cli.report("host", findings, coverage, None);
                     push::Report {
@@ -1360,6 +1472,8 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             targets,
             files,
             sni,
+            parallel,
+            pace,
             ..
         }) => {
             let mut findings = Vec::new();
@@ -1388,8 +1502,11 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             net::refuse_targets(parsed.iter().map(|t| (t.host.as_str(), t.port)), why)?;
             net::set_purpose(why);
             cli.default_asset(identity::probe_asset(all.len(), &parsed));
+            if let Some(r) = pace.rate {
+                net::set_rate(r);
+            }
             let spin = progress::start("Probing", spin_color(cli.color));
-            findings.extend(target::probe_all(&parsed, timeout, 16));
+            findings.extend(target::probe_all(&parsed, timeout, usize::from(*parallel)));
             drop(spin);
             emit(&cli, "probe", findings, FOOTER, &heal::Os::Remote)
         }
@@ -1399,10 +1516,14 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             all_ports,
             no_ingresses,
             parallel,
+            pace,
             services_json,
             ingresses_json,
             ..
         }) => {
+            if let Some(r) = pace.rate {
+                net::set_rate(r);
+            }
             let filter = k8s::Filter {
                 namespaces: namespaces.clone(),
                 exclude_namespaces: exclude_namespaces.clone(),
@@ -1413,6 +1534,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 Ok(serde_json::from_slice(&raw)?)
             };
             let mut d = k8s::Discovery::default();
+            let mut scoped: Option<Vec<String>> = None;
             if services_json.is_none() && ingresses_json.is_none() {
                 // The API server, before any token is read or name looked up.
                 if let Ok(host) = std::env::var("KUBERNETES_SERVICE_HOST") {
@@ -1441,15 +1563,28 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 }
             } else {
                 let api = k8s::InCluster::from_env(timeout)?;
-                k8s::services(&api.list("/api/v1/services")?, &filter, &mut d);
-                if !no_ingresses {
-                    match api.list("/apis/networking.k8s.io/v1/ingresses") {
-                        Ok(list) => k8s::ingresses(&list, &filter, &mut d),
-                        Err(e) => progress::note(&format!("pq-doctor: skipping ingresses: {e:#}")),
-                    }
+                let get = |p: &str| api.get(p);
+                let own = k8s::own_namespace();
+                let (reach, notes) =
+                    k8s::discover(&get, &filter, own.as_deref(), *no_ingresses, &mut d)?;
+                for n in &notes {
+                    progress::note(n);
+                }
+                if let k8s::Reach::Namespaces(ns) = reach {
+                    scoped = Some(ns);
                 }
                 if cli.wants_default_asset() {
-                    let (asset, note) = api.cluster_asset();
+                    // Namespace-scoped RBAC can't read kube-system: don't ask.
+                    let (asset, note) = match &scoped {
+                        Some(_) => {
+                            let api_addr = api.api();
+                            let note = format!(
+                                "pq-doctor: namespace-scoped, so the report's asset is the API server address {api_addr}; pass --asset to name the cluster."
+                            );
+                            (api_addr, Some(note))
+                        }
+                        None => api.cluster_asset(),
+                    };
                     if let Some(n) = note {
                         progress::note(&n);
                     }
@@ -1460,9 +1595,16 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             net::refuse_targets(d.targets.iter().map(|t| (t.host.as_str(), t.port)), why)?;
             net::set_purpose(why);
             let spin = progress::start("Probing", spin_color(cli.color));
-            let findings = target::probe_all(&d.targets, timeout, *parallel);
+            let findings = target::probe_all(&d.targets, timeout, usize::from(*parallel));
             drop(spin);
             let mut footer = FOOTER.to_string();
+            if let Some(ns) = &scoped {
+                footer.push_str(&format!(
+                    "\nNamespace-scoped: listing Services cluster-wide was refused (403), so only {} {} listed.",
+                    ns.join(", "),
+                    if ns.len() == 1 { "was" } else { "were" }
+                ));
+            }
             if !d.skipped.is_empty() {
                 footer.push_str(&format!(
                     "\nSkipped {} port{} that look{} plaintext or unknown (e.g. {}); --all-ports tries TLS on them.",
@@ -1473,6 +1615,34 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 ));
             }
             emit(&cli, "k8s", findings, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Docker {
+            containers,
+            no_exec: true,
+            ..
+        }) => {
+            let spin = progress::start("Looking for containers", spin_color(cli.color));
+            let findings = docker::audit_no_exec(containers);
+            drop(spin);
+            let footer = format!(
+                "{FOOTER}\n{}",
+                "--no-exec: each container's filesystem was read from the host (docker export); nothing ran inside it. \
+                 Rows are inferred from library and runtime versions: no handshakes inside, and listening services aren't checked."
+            );
+            emit(&cli, "docker", findings?, &footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Image { source, .. }) => {
+            let src = image::Source::parse(source)?;
+            let spin = progress::start("Reading the image", spin_color(cli.color));
+            let img = image::load(&src, cli.online, image::LIMITS);
+            drop(spin);
+            let img = img?;
+            if cli.wants_default_asset() {
+                cli.default_asset(src.asset(&img.meta));
+            }
+            let (findings, notes) = image::findings(&img);
+            let footer = format!("{FOOTER}\n{notes}");
+            emit(&cli, "image", findings, &footer, &image::os(&img))
         }
         Some(Cmd::Docker {
             containers,
@@ -1521,6 +1691,9 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 }
             };
             heal::attach(&mut findings, &os);
+            if let Some(r) = redact::active() {
+                r.findings(&mut findings);
+            }
             let coverage = Coverage::of(&findings);
             let code = exit_for(&cli, &findings, &coverage);
             let out = match cli.format() {

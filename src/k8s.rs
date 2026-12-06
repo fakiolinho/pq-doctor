@@ -228,7 +228,7 @@ impl InCluster {
         })
     }
 
-    fn get(&self, path: &str) -> Result<Value> {
+    pub fn get(&self, path: &str) -> Result<Value> {
         let mut sock = crate::tls::connect(&self.host, self.port, self.timeout)?;
         // The API server's certificate always covers this name.
         let name = ServerName::try_from("kubernetes.default.svc").unwrap();
@@ -259,26 +259,120 @@ impl InCluster {
     pub fn cluster_asset(&self) -> (String, Option<String>) {
         cluster_asset(self.get("/api/v1/namespaces/kube-system"), &self.api())
     }
+}
 
-    /// GET a list, following `continue` tokens.
-    pub fn list(&self, path: &str) -> Result<Value> {
-        let mut all = Vec::new();
-        let mut cont = String::new();
-        loop {
-            let mut p = format!("{path}?limit=500");
-            if !cont.is_empty() {
-                p.push_str("&continue=");
-                p.push_str(&urlencode(&cont));
-            }
-            let page = self.get(&p)?;
-            all.extend(items(&page).iter().cloned());
-            cont = s(&page, &["metadata", "continue"]).to_string();
-            if cont.is_empty() {
-                break;
-            }
+/// GET a list through `get`, following `continue` tokens.
+pub fn list_with(get: &dyn Fn(&str) -> Result<Value>, path: &str) -> Result<Value> {
+    let mut all = Vec::new();
+    let mut cont = String::new();
+    loop {
+        let mut p = format!("{path}?limit=500");
+        if !cont.is_empty() {
+            p.push_str("&continue=");
+            p.push_str(&urlencode(&cont));
         }
-        Ok(serde_json::json!({ "items": all }))
+        let page = get(&p)?;
+        all.extend(items(&page).iter().cloned());
+        cont = s(&page, &["metadata", "continue"]).to_string();
+        if cont.is_empty() {
+            break;
+        }
     }
+    Ok(serde_json::json!({ "items": all }))
+}
+
+/// The API refused: HTTP 403 (RBAC).
+pub fn forbidden(e: &anyhow::Error) -> bool {
+    format!("{e:#}").contains("HTTP 403")
+}
+
+/// The pod's own namespace, from its service account.
+pub fn own_namespace() -> Option<String> {
+    std::fs::read_to_string(Path::new(SA_DIR).join("namespace"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// How much of the cluster discovery could list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reach {
+    /// Every namespace (a ClusterRole).
+    Cluster,
+    /// Only these namespaces: cluster-wide lists were refused (a Role, as in
+    /// deploy/k8s/pq-doctor-namespaced.yaml).
+    Namespaces(Vec<String>),
+}
+
+/// List Services (and Ingresses, unless `no_ingresses`) through `get`:
+/// cluster-wide, or, when that is refused with 403, in the namespaces given
+/// with --namespace, else the pod's own (`own_ns`). Returns what was
+/// reached and notes for stderr.
+pub fn discover(
+    get: &dyn Fn(&str) -> Result<Value>,
+    f: &Filter,
+    own_ns: Option<&str>,
+    no_ingresses: bool,
+    d: &mut Discovery,
+) -> Result<(Reach, Vec<String>)> {
+    let mut notes = Vec::new();
+    let reach = match list_with(get, "/api/v1/services") {
+        Ok(list) => {
+            services(&list, f, d);
+            if !no_ingresses {
+                match list_with(get, "/apis/networking.k8s.io/v1/ingresses") {
+                    Ok(list) => ingresses(&list, f, d),
+                    Err(e) => notes.push(format!("pq-doctor: skipping ingresses: {e:#}")),
+                }
+            }
+            Reach::Cluster
+        }
+        Err(e) if forbidden(&e) => {
+            let namespaces: Vec<String> = if f.namespaces.is_empty() {
+                match own_ns {
+                    Some(ns) => vec![ns.to_string()],
+                    None => {
+                        return Err(e.context(
+                            "listing Services cluster-wide was refused, and the pod's namespace is unknown: pass --namespace",
+                        ))
+                    }
+                }
+            } else {
+                f.namespaces.clone()
+            };
+            notes.push(format!(
+                "pq-doctor: can't list Services cluster-wide ({}); namespace-scoped: listing {} only",
+                short(&e),
+                namespaces.join(", ")
+            ));
+            for ns in &namespaces {
+                let enc = urlencode(ns);
+                let list = list_with(get, &format!("/api/v1/namespaces/{enc}/services"))
+                    .with_context(|| format!("listing Services in namespace {ns}"))?;
+                services(&list, f, d);
+                if !no_ingresses {
+                    match list_with(
+                        get,
+                        &format!("/apis/networking.k8s.io/v1/namespaces/{enc}/ingresses"),
+                    ) {
+                        Ok(list) => ingresses(&list, f, d),
+                        Err(e) => notes.push(format!(
+                            "pq-doctor: skipping ingresses in {ns}: {}",
+                            short(&e)
+                        )),
+                    }
+                }
+            }
+            Reach::Namespaces(namespaces)
+        }
+        Err(e) => return Err(e),
+    };
+    Ok((reach, notes))
+}
+
+/// The innermost message of an API error ("HTTP 403: ...").
+fn short(e: &anyhow::Error) -> String {
+    e.root_cause().to_string()
 }
 
 fn urlencode(s: &str) -> String {
@@ -454,6 +548,99 @@ mod tests {
         assert_eq!(context_asset(None), None);
         assert_eq!(context_asset(Some("\n")), None);
         assert_eq!(context_asset(Some(&"x".repeat(300))), None);
+    }
+
+    fn api(routes: Vec<(&'static str, &'static [u8])>) -> impl Fn(&str) -> Result<Value> {
+        move |path: &str| {
+            let (_, raw) = routes
+                .iter()
+                .find(|(p, _)| path.starts_with(p))
+                .unwrap_or_else(|| panic!("unexpected GET {path}"));
+            parse_http(raw).with_context(|| format!("GET {path}"))
+        }
+    }
+
+    const FORBIDDEN: &[u8] = b"HTTP/1.1 403 Forbidden\r\n\r\n{\"message\":\"services is forbidden: User \\\"system:serviceaccount:shop:pq-doctor\\\" cannot list resource \\\"services\\\" in API group \\\"\\\" at the cluster scope\"}";
+
+    #[test]
+    fn cluster_wide_when_allowed() {
+        let get = api(vec![
+            ("/api/v1/services?", b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"metadata\":{\"name\":\"db\",\"namespace\":\"shop\"},\"spec\":{\"ports\":[{\"port\":5432}]}}]}"),
+            ("/apis/networking.k8s.io/v1/ingresses?", b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}"),
+        ]);
+        let mut d = Discovery::default();
+        let (reach, notes) = discover(&get, &all(), Some("pq-doctor"), false, &mut d).unwrap();
+        assert_eq!(reach, Reach::Cluster);
+        assert!(notes.is_empty());
+        assert_eq!(d.targets.len(), 1);
+    }
+
+    #[test]
+    fn namespace_scoped_fallback_on_403() {
+        let get = api(vec![
+            ("/api/v1/services?", FORBIDDEN),
+            ("/api/v1/namespaces/shop/services?", b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"metadata\":{\"name\":\"db\",\"namespace\":\"shop\"},\"spec\":{\"ports\":[{\"port\":5432}]}}]}"),
+            ("/apis/networking.k8s.io/v1/namespaces/shop/ingresses?", b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"metadata\":{\"name\":\"web\",\"namespace\":\"shop\"},\"spec\":{\"tls\":[{\"hosts\":[\"shop.example.com\"]}]}}]}"),
+        ]);
+        let mut d = Discovery::default();
+        let (reach, notes) = discover(&get, &all(), Some("shop"), false, &mut d).unwrap();
+        assert_eq!(reach, Reach::Namespaces(vec!["shop".into()]));
+        assert!(
+            notes[0].contains("403") && notes[0].contains("listing shop only"),
+            "{notes:?}"
+        );
+        let hosts: Vec<&str> = d.targets.iter().map(|t| t.host.as_str()).collect();
+        assert_eq!(hosts, ["db.shop.svc", "shop.example.com"]);
+
+        // --namespace names the namespaces to fall back to.
+        let get = api(vec![
+            ("/api/v1/services?", FORBIDDEN),
+            (
+                "/api/v1/namespaces/shop/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/namespaces/shop/ingresses?",
+                FORBIDDEN,
+            ),
+        ]);
+        let f = Filter {
+            namespaces: vec!["shop".into()],
+            exclude_namespaces: vec![],
+            all_ports: false,
+        };
+        let mut d = Discovery::default();
+        let (reach, notes) = discover(&get, &f, Some("elsewhere"), false, &mut d).unwrap();
+        assert_eq!(reach, Reach::Namespaces(vec!["shop".into()]));
+        assert!(notes[1].contains("skipping ingresses in shop"), "{notes:?}");
+
+        // No namespace to fall back to: the 403, with what to do.
+        let get = api(vec![("/api/v1/services?", FORBIDDEN)]);
+        let e = discover(&get, &all(), None, true, &mut Discovery::default()).unwrap_err();
+        assert!(format!("{e:#}").contains("pass --namespace"), "{e:#}");
+
+        // Other errors are not a reason to fall back.
+        let get = api(vec![(
+            "/api/v1/services?",
+            b"HTTP/1.1 401 Unauthorized\r\n\r\n{}",
+        )]);
+        assert!(discover(&get, &all(), Some("shop"), true, &mut Discovery::default()).is_err());
+    }
+
+    #[test]
+    fn namespaced_manifest_has_no_cluster_scope() {
+        let m: String = include_str!("../deploy/k8s/pq-doctor-namespaced.yaml")
+            .lines()
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !m.contains("ClusterRole"),
+            "the namespaced manifest must not use ClusterRole"
+        );
+        assert!(m.contains("kind: Role") && m.contains("kind: RoleBinding"));
+        assert!(!m.contains("namespaces"), "no access to namespace objects");
+        assert!(m.contains("verbs: [\"list\"]") && !m.contains("\"get\"") && !m.contains("watch"));
     }
 
     #[test]

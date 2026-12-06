@@ -44,10 +44,10 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
-| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `k8s`, `pcap`, `app`, `logs` or `heal`. |
+| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `pcap`, `app`, `logs` or `heal`. |
 | `asset` | string | The name to file the report under: `--asset <NAME>`, or by scope when it isn't given ([below](#asset-by-scope)). |
 | `hostname` | string | The hostname of the machine pq-doctor ran on. |
-| `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container and when the OS has no machine id. |
+| `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container, when the OS has no machine id, and with `--redact`. |
 | `os` | string | The OS name and version of the machine pq-doctor ran on, e.g. `macOS 27.2`, `Ubuntu 24.04`, `Windows 11`. |
 | `labels` | object, optional | `--asset-label KEY=VALUE`, one entry per label (the last value wins for a key given twice). Left out when none are given. |
 | `counts` | object | Rows by status: `pq`, `partial`, `not_pq`, `unknown`, `info`, and `total` (every row, info included). |
@@ -59,7 +59,9 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from. `asset` names what the report is about, which for `k8s` and a single-target `probe` is not that machine.
 
 !!! warning "`machine_id` is the scanner, not the asset"
-    Only for `scan` (scope `host`) is `machine_id` the identity of the asset. For `probe`, `k8s`, `docker`, `pcap`, `app` and `logs` it identifies the machine that made the report. Two endpoints probed from one laptop carry the same `machine_id`. A fleet tool that keys assets by `machine_id` should do so only for scope `host`, and use `asset` otherwise.
+    Only for `scan` (scope `host`) is `machine_id` the identity of the asset. For `probe`, `k8s`, `docker`, `image`, `pcap`, `app` and `logs` it identifies the machine that made the report. Two endpoints probed from one laptop carry the same `machine_id`. A fleet tool that keys assets by `machine_id` should do so only for scope `host`, and use `asset` otherwise.
+
+With [`--redact`](security.md#redacted-reports), `asset` and `hostname` are pseudonyms (`host-1a2b3c4d`, `asset-…`), `machine_id` is left out, and host names, addresses, paths and user names in the rows are pseudonyms too; the shape is the same and the report still validates against the schema.
 
 ### Asset by scope
 
@@ -71,6 +73,7 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `k8s`, from `--services-json` / `--ingresses-json` | The current kubeconfig context, from `kubectl config current-context` (local, no network). Without kubectl or a current context: the hostname. |
 | `probe`, one target | That endpoint as `host:port`, without the scheme or path (`https://shop.example.com/health` is `shop.example.com:443`; IPv6 in brackets, `[2001:db8::1]:443`). |
 | `probe`, several targets | The hostname. |
+| `image` | The reference you gave (`nginx:1.27`); for an archive, its tag (`RepoTags`, or the OCI `io.containerd.image.name` annotation), else the image's config digest (`sha256:…`), else the file name. |
 | everything else | The hostname. |
 
 The `k8s` lookups only happen when the output carries the asset (`--json`, `--format html`, `markdown` or `sarif`), and `--plan` lists them.
@@ -97,7 +100,7 @@ Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the
 | `findings[].layer` | string | Row label, e.g. `nginx config`, `svc shop/db:5432` |
 | `findings[].status` | string | `pq`, `partial`, `not_pq`, `unknown` or `info` (a note, not a verdict, including local-only services; never fails `--strict`). The table and the HTML report show these as the labels "PQ ready", "partly ready", "not PQ ready", "unknown" and "info" ([glossary](findings.md#words-youll-see-in-many-rows)); the values here don't change with the wording. |
 | `findings[].detail` | string | What was seen |
-| `findings[].check` | string | Which check made the row. Host audit (`scan`): `system-openssl`, `homebrew-openssl`, `crypto-policy`, `https-local`, `nginx`, `apache`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-httpie`, `outbound-wget`, `outbound-brew`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `nats`, `redis`, `smtp`, `services`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `inside-outside`, and `maybe-tls:<service>` for Oracle TCPS, Kafka, RabbitMQ, etcd and Vault. Developer machines: `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `versions-java`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`. Windows: `schannel`, `rdp`. `probe` and `k8s`: `tls`, `ssh`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `yugabytedb`, `nats`, `redis`, `smtp`, `rdp`, `ingress`, and `maybe-tls:<service>` for services that may run without TLS (`maybe-tls:oracle`, `maybe-tls:kafka`, `maybe-tls:mongodb`, ...). `docker`: `docker`, plus the host-audit checks of each container. `pcap`: `pcap`. `app`: `app`. `logs`: `tls`. The [findings glossary](findings.md) explains each one. |
+| `findings[].check` | string | Which check made the row. Host audit (`scan`): `system-openssl`, `homebrew-openssl`, `crypto-policy`, `https-local`, `nginx`, `apache`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-httpie`, `outbound-wget`, `outbound-brew`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `nats`, `redis`, `smtp`, `services`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `inside-outside`, and `maybe-tls:<service>` for Oracle TCPS, Kafka, RabbitMQ, etcd and Vault. Developer machines: `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `versions-java`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`. Windows: `schannel`, `rdp`. `probe` and `k8s`: `tls`, `ssh`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `yugabytedb`, `nats`, `redis`, `smtp`, `rdp`, `ingress`, and `maybe-tls:<service>` for services that may run without TLS (`maybe-tls:oracle`, `maybe-tls:kafka`, `maybe-tls:mongodb`, ...). `docker`: `docker`, plus the host-audit checks of each container. `image` (and `docker --no-exec`): `image`, plus `system-openssl`, `outbound-node`, `outbound-python`, `outbound-ruby`, `outbound-php`, `outbound-curl`, `java` and `go-cli`. `pcap`: `pcap`. `app`: `app`. `logs`: `tls`. The [findings glossary](findings.md) explains each one. |
 | `findings[].section` | string, optional | `scan` reports only: the part of the host audit the row is shown in. `machine` (This machine), `outbound`, `services` (Databases and services), `developer-tools`, `outside` (`--domain` rows) or `other`. Findings stay in scan order; the table sorts each section red first. |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
 | `findings[].items` | array, optional | What a summary row is made of (each installed version, each container, each listening process, each captured connection): `name`, `status` (optional), `detail`. `-v` shows them in the table. |

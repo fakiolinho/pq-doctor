@@ -495,6 +495,16 @@ pub fn is_local(host: &str) -> bool {
     }
 }
 
+/// `localhost`, or a loopback or unspecified address literal: names that
+/// say nothing about the network (`--redact` leaves them).
+pub fn is_loopback_name(host: &str) -> bool {
+    let h = host.trim_matches(['[', ']']);
+    h.eq_ignore_ascii_case("localhost")
+        || h.eq_ignore_ascii_case("localhost.")
+        || h.parse::<IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
+}
+
 /// Is `ip` assigned to this host? Binding a socket to it succeeds only if
 /// so; nothing is sent.
 fn own_address(ip: IpAddr) -> bool {
@@ -514,6 +524,64 @@ pub fn literal_addrs(host: &str, port: u16) -> Option<Vec<SocketAddr>> {
     h.parse::<IpAddr>()
         .ok()
         .map(|ip| vec![SocketAddr::new(ip, port)])
+}
+
+/// `--rate`: at most this many new connections per second, spaced evenly.
+/// One pacer for the whole run, shared by every probe thread.
+pub struct Pacer {
+    interval: std::time::Duration,
+    next: Mutex<Option<std::time::Instant>>,
+}
+
+impl Pacer {
+    pub fn new(per_second: f64) -> Pacer {
+        Pacer {
+            interval: std::time::Duration::from_secs_f64(1.0 / per_second),
+            next: Mutex::new(None),
+        }
+    }
+
+    /// Wait for this connection's slot.
+    pub fn wait(&self) {
+        let now = std::time::Instant::now();
+        let slot = {
+            let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+            let slot = match *next {
+                Some(n) if n > now => n,
+                _ => now,
+            };
+            *next = Some(slot + self.interval);
+            slot
+        };
+        if slot > now {
+            std::thread::sleep(slot - now);
+        }
+    }
+}
+
+static PACER: OnceLock<Pacer> = OnceLock::new();
+
+/// Limit new connections to `per_second` for the rest of the run.
+pub fn set_rate(per_second: f64) {
+    let _ = PACER.set(Pacer::new(per_second));
+}
+
+/// Before a TCP connection: wait for its slot under `--rate`.
+pub fn pace() {
+    if let Some(p) = PACER.get() {
+        p.wait();
+    }
+}
+
+/// `--rate` values: `10`, `10/s`, `0.5` (one every two seconds).
+pub fn parse_rate(s: &str) -> std::result::Result<f64, String> {
+    let n = s.trim().strip_suffix("/s").unwrap_or(s.trim());
+    match n.parse::<f64>() {
+        Ok(v) if v.is_finite() && (0.01..=10_000.0).contains(&v) => Ok(v),
+        _ => Err(format!(
+            "{s:?}: expected new connections per second, from 0.01 to 10000 (e.g. 10 or 10/s)"
+        )),
+    }
 }
 
 /// Under air-gap, the first of `hosts` that may not be contacted, as an
@@ -550,6 +618,41 @@ pub fn refuse_targets<'a>(hosts: impl IntoIterator<Item = (&'a str, u16)>, why: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rate_parsing() {
+        assert_eq!(parse_rate("10"), Ok(10.0));
+        assert_eq!(parse_rate("2.5/s"), Ok(2.5));
+        assert_eq!(parse_rate("0.5"), Ok(0.5));
+        for bad in ["0", "-1", "abc", "inf", "NaN", "1e9", "10/m", ""] {
+            assert!(parse_rate(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn pacer_spaces_connections() {
+        // 6 connections at 20/s: the first at once, then one every 50 ms.
+        let p = Pacer::new(20.0);
+        let t = std::time::Instant::now();
+        std::thread::scope(|s| {
+            for _ in 0..3 {
+                s.spawn(|| {
+                    p.wait();
+                    p.wait();
+                });
+            }
+        });
+        let took = t.elapsed();
+        assert!(took >= std::time::Duration::from_millis(245), "{took:?}");
+        assert!(took < std::time::Duration::from_millis(1500), "{took:?}");
+        // Idle time isn't banked: after a pause, no burst.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let t = std::time::Instant::now();
+        p.wait();
+        p.wait();
+        p.wait();
+        assert!(t.elapsed() >= std::time::Duration::from_millis(95));
+    }
 
     fn gate(airgap: Option<AirGap>, online: bool, trace: &str) -> Gate {
         Gate::new(airgap, online, Trace::parse(trace).unwrap()).unwrap()

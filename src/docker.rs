@@ -235,8 +235,9 @@ pub fn remote_daemon_here() -> Option<(String, u16)> {
         .filter(|(h, _)| !crate::net::is_local(h))
 }
 
-pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
-    // Air-gapped: a daemon on another machine is outside contact too.
+/// Before any docker command: air-gapped, a daemon on another machine is
+/// outside contact too, and refused.
+pub fn check_daemon() -> Result<()> {
     if crate::net::gate().airgap.is_some() {
         if let Some((host, port)) = remote_daemon_here() {
             crate::net::refuse_targets(
@@ -245,9 +246,12 @@ pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
             )?;
         }
     }
-    docker(&["version", "--format", "{{.Server.Version}}"])
-        .context("can't reach the Docker daemon")?;
-    let containers = if opts.containers.is_empty() {
+    Ok(())
+}
+
+/// The containers to audit: the ones named, else every running one.
+fn containers(named: &[String]) -> Result<Vec<String>> {
+    let containers = if named.is_empty() {
         let names = docker(&["ps", "--format", "{{.Names}}"])?;
         let mut v: Vec<String> = names
             .lines()
@@ -257,11 +261,68 @@ pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
         v.sort();
         v
     } else {
-        opts.containers.clone()
+        named.to_vec()
     };
     if containers.is_empty() {
         bail!("no running containers (name some, or start them first)");
     }
+    Ok(containers)
+}
+
+/// `docker --no-exec`: read each container's filesystem from the host
+/// (`docker export`, streamed, never written to disk) and judge it the way
+/// `pq-doctor image` judges an image. Nothing runs inside the containers.
+pub fn audit_no_exec(named: &[String]) -> Result<Vec<Finding>> {
+    check_daemon()?;
+    docker(&["version", "--format", "{{.Server.Version}}"])
+        .context("can't reach the Docker daemon")?;
+    let containers = containers(named)?;
+    let mut findings = Vec::new();
+    for (i, c) in containers.iter().enumerate() {
+        crate::progress::step(format!(
+            "Reading container {c} ({} of {})",
+            i + 1,
+            containers.len()
+        ));
+        if c.starts_with('-') {
+            findings.push(
+                Finding::new(c.clone(), Status::Unknown, "not a container name")
+                    .with_check("docker"),
+            );
+            continue;
+        }
+        let read = crate::image::DockerStream::start(&["export", c]).and_then(|mut s| {
+            let r = crate::image::read_flat(s.stdout(), crate::image::LIMITS);
+            s.finish(r)
+        });
+        match read {
+            Ok(img) => {
+                let (mut rows, _) = crate::image::findings(&img);
+                // The fix plan for this container's own base image.
+                crate::heal::attach(&mut rows, &crate::image::os(&img));
+                findings.extend(rows.into_iter().map(|mut f| {
+                    f.layer = format!("{c} · {}", f.layer);
+                    f
+                }));
+            }
+            Err(e) => findings.push(
+                Finding::new(
+                    c.clone(),
+                    Status::Unknown,
+                    format!("couldn't read its filesystem: {e:#}"),
+                )
+                .with_check("docker"),
+            ),
+        }
+    }
+    Ok(findings)
+}
+
+pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
+    check_daemon()?;
+    docker(&["version", "--format", "{{.Server.Version}}"])
+        .context("can't reach the Docker daemon")?;
+    let containers = containers(&opts.containers)?;
 
     let tmp = std::env::temp_dir().join(format!("pq-doctor-docker-{}", std::process::id()));
     std::fs::create_dir_all(&tmp)?;

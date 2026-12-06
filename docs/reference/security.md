@@ -21,7 +21,7 @@ pq-doctor sends no telemetry and never checks for updates. Every connection it m
 | **Network** | Offline. `scan` connects only to this machine's own ports on `127.0.0.1`. The outbound rows (curl, PHP, Node.js, Python, Ruby, HTTPie, wget, Homebrew, git, nvm, PowerShell, gh) are inferred from library versions and say so. | `--online` |
 | **Privileges** | An ordinary user. pq-doctor reads what that user can read and ends the scan with one line naming what it couldn't, if anything. | Run as root, or with the Linux capabilities below. Nothing else to set |
 | **Ingress** | None. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. | `pq-doctor trace-server` (listens only on its `--listen` address) |
-| **Changes** | None. It runs version commands and config dumps and performs handshakes. `heal` only prints a plan. | `docker` copies a binary into each container and removes it |
+| **Changes** | None. It runs version commands and config dumps and performs handshakes. `heal` only prints a plan. | `docker` copies a binary into each container and removes it (`docker --no-exec` and `image` don't) |
 | **Files written** | None. Results go to stdout. | `-o/--output <file>`: created with mode 0600 on unix |
 
 `--offline` is still accepted so old scripts keep working. It does nothing, because offline is the default.
@@ -87,13 +87,20 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `heal --from <file>` | The saved report | None | None |
 | `probe <targets>` | `--file` lists | Each target's host, TCP, its port (TLS handshake, SSH key exchange, or the protocol's STARTTLS step first); DNS for names | None |
 | `k8s` | The pod's service-account token and CA under `/var/run/secrets/kubernetes.io/serviceaccount` | The Kubernetes API (`$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, TCP, HTTPS, certificate verified); each Service port that looks like TLS, SSH or a database (`<svc>.<ns>.svc`, TCP, the Service port; every TCP port with `--all-ports`); each Ingress TLS host TCP 443; cluster DNS | RBAC `list` on `services` and `networking.k8s.io/ingresses`, `get` on namespace `kube-system` (the report's asset; optional); no root, no capabilities |
+| `k8s` with the namespace-scoped manifest | As `k8s`, plus the service account's `namespace` file | As `k8s`, after the cluster-wide list is refused (403): the API lists of one namespace (the pod's, or each `--namespace`), and only its Services and Ingress hosts | RBAC (a Role): `list` on `services` and `networking.k8s.io/ingresses` in that namespace only; nothing cluster-scoped |
 | `k8s --services-json/--ingresses-json` | The JSON files | Only the targets in the files; DNS | None |
+| `probe --rate <n>`, `k8s --rate <n>` | As the command | As the command, at most n new TCP connections per second (and at most `--parallel` targets at once) | As the command |
 | `docker` | `--binary` if given; inside each container, what `scan` reads | **None** from pq-doctor or the daemon by default: the image must already be local (`docker create --pull never`), or use `--binary`. Inside containers the scan is offline | Access to the Docker daemon (root-equivalent on the host); inside containers it runs as the container's root user, read-only |
+| `docker --no-exec` | Each container's filesystem, streamed from `docker export` and read in memory (os-release, package databases, TLS libraries, runtimes, Go build info); nothing written to disk | **None** | Access to the Docker daemon (root-equivalent on the host); nothing runs inside the containers |
+| `image <file\|dir\|->` | The archive or OCI layout, as a stream in memory, never extracted; limits against archive bombs ([Container images](../guides/images.md#limits-against-archive-bombs)) | **None** | None |
+| `image <ref>` | The image from the local Docker daemon (`docker image inspect`, `docker image save`, streamed) | **None**: the image must be on this machine's daemon. Air-gapped, a daemon on another machine is refused | Access to the Docker daemon |
+| `image <ref> --online` | As `image <ref>` | The image's registry, TCP 443, through the Docker daemon, only if the daemon doesn't have the image | Access to the Docker daemon |
 | `docker --online` | As `docker` | The image's registry, TCP 443, through the Docker daemon (`ghcr.io` and its blob host `pkg-containers.githubusercontent.com` for the default image); `pq.cloudflareresearch.com` TCP 443 from inside each container | As `docker` |
 | `logs`, `pcap`, `app` | The files you pass | None | None |
 | `verify <pack>` | The zip, in memory only: nothing is extracted or written | None | None |
 | `pcap --probe --online` | The capture | Each server the capture names for a connection that started before it, TCP on the port the capture saw (usually 443): TLS handshakes, no data; DNS for those names. `--probe` without `--online` stops with an error | None |
 | `-o/--output <file>` (any command, any `--format`) | As the command | As the command | Writes only that file, mode 0600 on unix (an existing file is truncated and tightened) |
+| `--redact` (any command, any `--format`) | As the command | As the command | As the command; host names, addresses, paths and user names in the output become pseudonyms ([below](#redacted-reports)) |
 | `push <url>` | As `scan` (it runs the same audit), or the `--file` report; `--ca` if given; the token from `PQ_DOCTOR_TOKEN` | The URL's host, TCP on its port (443 by default): one HTTPS POST of the JSON report with the bearer token (TLS 1.3/1.2, X25519MLKEM768 first, certificate checked against the Mozilla roots and `--ca`), once more after a 429; DNS for a name. Contacts only that URL: the scan inside stays offline unless `--online`, which adds what `scan --online` contacts. Air-gapped, only a server on this machine is allowed | As `scan`; none with `--file` |
 | `completions`, `man` | Nothing | None | None |
 | `trace-server` | `--cert` and `--key`, if given | None. **Ingress:** HTTPS on its `--listen` address and port only (default `127.0.0.1:8443`), `GET /cdn-cgi/trace`, at most 64 connections at once, until stopped | None (a port above 1023 needs no root) |
@@ -123,10 +130,13 @@ This is every place in the source that makes network contact or benefits from pr
 | `k8s.rs` discovery, then `target.rs` | Handshakes | Services and Ingress TLS hosts the API lists | `k8s` |
 | `docker.rs` | `docker pull`, through the daemon, after the gate | The image's registry | Only with `docker --online` (otherwise `docker create --pull never`) |
 | `docker.rs` | `docker exec` of pq-doctor inside the container, with `--offline` or `--online` | What `scan` contacts, from inside the container | `docker` |
+| `docker.rs` `audit_no_exec` | `docker export`, read as a stream | The local Docker daemon | `docker --no-exec` |
+| `image.rs` `load` | `docker image inspect`, `docker image save` (streamed); `docker pull` after the gate | The local Docker daemon (air-gapped, a remote one is refused); the image's registry only with `--online` and only if the daemon lacks the image | `image <ref>` |
+| `net.rs` `pace` | Waits for a slot before each TCP connection | | Only with `--rate` (`probe`, `k8s`) |
 | `tls.rs` `connect` | The gate, then `to_socket_addrs` | The system resolver, for names only: IP literals and `localhost` are never sent to it (the local checks use the literal `127.0.0.1`) | Every command that contacts a named host; never air-gapped |
 | `push.rs` `send` | HTTPS POST of the JSON report with the bearer token, certificate verified, after the gate (`push`) | The `push` URL's host and port | Only `push` (a named target; air-gapped, only on this machine) |
 | `traceserver.rs` | Listens and answers (the only listening code) | Clients that connect to its `--listen` address | Only `trace-server` |
-| `logs.rs`, `app.rs`, `pcap.rs` (reading) | None | | |
+| `logs.rs`, `app.rs`, `pcap.rs` (reading), `image.rs` (reading archives and directories) | None | | |
 
 ### Privileged reads
 
@@ -246,6 +256,25 @@ http_access allow CONNECT pqdoctor SSL_ports
 ```
 
 A proxy that inspects TLS terminates the client's handshake itself, so the outbound rows then report what the proxy negotiated, not your runtime. Exempt `pq.cloudflareresearch.com` from inspection.
+
+## Redacted reports
+
+`--redact` makes any output (table, JSON, HTML, Markdown, SARIF, CBOM, `heal`) safe to share outside the team: a vendor, an auditor, a public issue. It works on every command and changes only what is printed, never what is checked.
+
+| Replaced with a pseudonym | Kept as it is |
+|---|---|
+| Host names (probed targets, `--domain`, Ingress hosts, the machine's own name, anything that looks like a domain), in `layer`, `detail`, `items`, `evidence`, `fix`, `asset`, `hostname`, `contacted` and the command's summary | Statuses, check ids, sections, counts and coverage |
+| IP addresses (IPv4 and IPv6, with or without a port; the port stays) | Versions (`OpenSSL 3.0.13`, `go1.24`, `JDK 21`), key-exchange groups, signature schemes, protocols |
+| File paths (`/etc/...`, `~/...`, `C:\...`), including the ones in fix steps | `localhost`, `127.0.0.1` and `::1` |
+| User names (the current user, `user@` in URLs and SSH key comments) | The OS name and version, and `--asset-label` labels (you chose them) |
+| Kubernetes namespace and Service names in `svc ns/name` labels; container names in `docker` rows | Ports |
+| Certificate fingerprints (they find the certificate, and its names, in CT logs); names in certificate subjects | Certificate issuers, key types and validity dates |
+
+`machine_id` is left out. The HTML report's command line (which names targets and files) is withheld, and the contact line at the end of the run is redacted too; other progress messages and warnings on stderr aren't.
+
+A pseudonym is the kind of value and 8 hex digits of an HMAC-SHA256 of the value: `host-1a2b3c4d`, `ip-…`, `path-…`, `user-…`, `ns-…`, `container-…`. The same value always gets the same pseudonym in one report, so rows still line up. The key is random for every run, so two redacted reports can't be matched to each other, unless you give one with `--redact-key <KEY>` (or `PQ_DOCTOR_REDACT_KEY`): then the same host has the same pseudonym across runs, and reports can be compared over time. Keep that key private: anyone with it can test guesses ("is `host-1a2b3c4d` db.example.com?").
+
+Row ids are computed from the redacted labels, so they are stable under one key, and differ from an unredacted report's. Redaction works on words: a host name that looks like an ordinary word and was never a target (a bare `web01` in a free-text detail) can survive. Check a redacted report before you publish it.
 
 ## Saving reports
 

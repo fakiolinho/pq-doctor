@@ -42,6 +42,8 @@ Long lists go in a file, one target per line with `#` comments: `pq-doctor probe
 |---|---|
 | `-f, --file <file>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <name>` | Send this server name instead of the target host. Useful for probing an IP, or one backend behind a load balancer. |
+| `--parallel <n>` | Targets probed at once (default 16, 1 to 1024) |
+| `--rate <n>` | At most n new connections per second, spaced evenly across all probes (e.g. `10`, `10/s`, `0.5` for one every two seconds). Default: no limit. See [Probing etiquette](#probing-etiquette) |
 | `--timeout <s>` | Per-connection timeout (default 5) |
 | `--fix` | Fix plan after the table |
 | `--json`, `--cbom`, `--strict`, `--brief` | As everywhere |
@@ -75,3 +77,52 @@ pq-doctor probe postgres://mydb.abc123.eu-west-1.rds.amazonaws.com
 ## What the verdict covers
 
 A probe shows what *pq-doctor's* client negotiated, offering a PQ hybrid first like a modern browser. Clients that don't support PQ, or that take a different network path (through a proxy or a different load balancer), can get something else. To see what your real visitors get, use [`pq-doctor logs`](delivered-pq.md).
+
+## Probing etiquette
+
+Probes are ordinary, complete handshakes with no data after them: usually two per TLS target (up to four for SQL Server, which falls back from TDS 8.0 to TDS 7.x). To keep them gentle on shared or production services, and easy for a security team to recognise:
+
+- **Limit the pace.** `--rate <n>` allows at most n new TCP connections per second, across all probes, evenly spaced (no bursts after an idle moment). `--parallel <n>` caps how many targets are in flight at once (default 16). `k8s` takes both too.
+
+    ```bash
+    pq-doctor probe --file endpoints.txt --rate 5 --parallel 4
+    ```
+
+- **Count the connections.** A TLS target takes two handshakes: one offering only post-quantum groups, one offering the usual mix with ML-KEM first (only one if the first gets no answer at all). An SSH target takes one connection, and STARTTLS protocols one or two. `--plan` lists every target, port and protocol before anything is sent.
+
+### Recognising pq-doctor's probes
+
+pq-doctor doesn't hide what it is, and it doesn't add anything to the handshakes to say so either: what you see is what a TLS client built on rustls (with the aws-lc-rs provider) sends.
+
+| | PQ-only handshake | Mixed handshake |
+|---|---|---|
+| TLS versions | 1.3 | 1.3, 1.2 |
+| Groups offered, in order | `X25519MLKEM768`, `SecP256r1MLKEM768` | `X25519MLKEM768`, `x25519`, `secp256r1`, `secp384r1` |
+| Key shares | `X25519MLKEM768` | `X25519MLKEM768`, `x25519` |
+| Cipher suites, in order | `TLS_AES_256_GCM_SHA384`, `TLS_AES_128_GCM_SHA256`, `TLS_CHACHA20_POLY1305_SHA256`, then 6 ECDHE suites (AES-GCM, ChaCha20) | The same, plus `TLS_EMPTY_RENEGOTIATION_INFO_SCSV` |
+| Extensions | server_name, ec_point_formats, psk_key_exchange_modes, supported_groups, status_request, signature_algorithms, extended_master_secret, supported_versions, key_share | The same, plus session_ticket |
+| SNI | The target's host name, or `--sni`; none for an IP address | As PQ-only |
+| ALPN | None (SQL Server TDS 8.0: `tds/8.0`) | As PQ-only |
+| GREASE | None | None |
+
+rustls sends the extensions in a random order on every connection, so a JA3 fingerprint changes from one probe to the next. **JA4** sorts them and is stable. pq-doctor's JA4 fingerprints (computed by `pcap`'s JA4 code from pq-doctor's own ClientHello, and checked by a test, so this table changes when they do):
+
+| Handshake | JA4 |
+|---|---|
+| PQ-only, to a name | `t13d090900_f91f431d341e_76ad8fd2bde2` |
+| Mixed, to a name | `t13d101000_61a7ad8aa9b6_0d308c48d2a3` |
+| PQ-only, to an IP address (no SNI) | `t13i090800_f91f431d341e_76ad8fd2bde2` |
+| Mixed, to an IP address (no SNI) | `t13i100900_61a7ad8aa9b6_0d308c48d2a3` |
+| SQL Server TDS 8.0, PQ-only | `t13d0910t0_f91f431d341e_76ad8fd2bde2` |
+| SQL Server TDS 8.0, mixed | `t13d1011t0_61a7ad8aa9b6_0d308c48d2a3` |
+
+Other rustls-based clients with the same settings share these fingerprints: a JA4 match says "rustls with pq-doctor's groups", not "certainly pq-doctor". Two more things are pq-doctor's own: SSH probes send the identification string `SSH-2.0-pq-doctor_<version>`, and SMTP probes say `EHLO pq-doctor.invalid`.
+
+### Allow-listing scans
+
+What a security team usually needs, to tell an approved pq-doctor run from an attack:
+
+1. **The source address.** Run probes from a fixed host (a CI runner with a static egress IP, a bastion, the `k8s` CronJob's node pool) and allow-list that address on the IDS/WAF.
+2. **The timing.** A scheduled run (`cron`, the CronJob's `0 6 * * 1`) with a `--rate` you agreed on: for example "Mondays 06:00 UTC, at most 5 connections per second".
+3. **The fingerprint.** The JA4 values above, for an IDS rule that tags (rather than trusts) the traffic.
+4. **The target list.** `pq-doctor probe --file endpoints.txt --plan --json` is the exact list of hosts, ports and protocols, for the change ticket.
