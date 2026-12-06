@@ -454,10 +454,9 @@ fn real_main() -> Result<ExitCode> {
                 };
                 println!("{}", serde_json::to_string_pretty(&r)?);
             } else {
-                print!(
-                    "{}",
-                    heal::render(&findings, &ui::Style::detect(cli.color, cli.style))
-                );
+                let st = ui::Style::detect(cli.color, cli.style);
+                print!("{}", ui::heal_header(&findings, &st));
+                print!("{}", heal::render(&findings, &st));
             }
             Ok(if fail {
                 ExitCode::from(2)

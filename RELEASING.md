@@ -76,6 +76,7 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 
 - **Pages:** in Settings → Pages, the source is "GitHub Actions" (done).
 - **Branch protection on `main`:** requires the "All checks passed" status, linear history and resolved conversations, and blocks force pushes and deletion (done).
+- **Image scans:** the release scans both image flavours with Trivy before pushing and stops on a fixable critical or high vulnerability. `image-scan.yml` rescans the published `latest` and `alpine` images every Monday and opens an issue when something becomes fixable: cut a patch release to rebuild.
 - **Private vulnerability reporting:** enabled in Settings → Security, so that [SECURITY.md](SECURITY.md) works.
 - **Container visibility:** after the first image push, make the `pq-doctor` package public in its package settings if it isn't already.
 - **crates.io (trusted publishing)** (done). 0.3.0 was published by hand, because trusted publishing can only be configured on a crate that already exists. The crate's Settings → Trusted Publishing on crates.io lists GitHub: owner `fakiolinho`, repository `pq-doctor`, workflow `release.yml`, no environment. The `CRATES_PUBLISH` repository variable is `true`, so every release publishes the crate with a short-lived OIDC token. No crates.io token is stored in the repository. To pause publishing: `gh variable set CRATES_PUBLISH --body false --repo fakiolinho/pq-doctor`.
