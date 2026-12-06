@@ -45,6 +45,14 @@ If full Xcode is installed and current, pointing at it also works: `sudo xcode-s
 
 Your local tap is cached. Run `brew update && brew upgrade pq-doctor`. The tap itself updates within a few hours of each release.
 
+## Windows: "VCRUNTIME140.dll was not found"
+
+pq-doctor 0.8.0 and earlier need the Visual C++ Redistributable, which fresh Windows installs, Server Core and minimal containers don't have. Later releases link the C runtime into `pq-doctor.exe` and don't need it. Upgrade, or install the redistributable:
+
+```powershell
+winget install Microsoft.VCRedist.2015+.x64   # arm64: Microsoft.VCRedist.2015+.arm64
+```
+
 ## `rpm -i` says "does not verify: no signature"
 
 New Fedora and RHEL releases refuse unsigned packages with plain `rpm`. Install with dnf instead, which accepts local packages: `sudo dnf install ./pq-doctor-*.rpm`. Integrity is covered by `SHA256SUMS` and build provenance (see [Verify a download](getting-started/verify.md)).

@@ -27,6 +27,17 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # The exe must not need the Visual C++ Redistributable (.cargo/config.toml
+      # links the C runtime statically): check its imports.
+      - name: Windows binary needs no Visual C++ runtime
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo build --release --locked
+          if grep -a -i -o -E 'vcruntime[0-9]+\.dll|api-ms-win-crt-[a-z0-9-]+\.dll|msvcp[0-9]+\.dll' target/release/pq-doctor.exe | sort -u | grep .; then
+            echo "pq-doctor.exe imports the C runtime dynamically"; exit 1
+          fi
+          echo "no C runtime DLL imports"
 
   e2e:
     name: E2E (${{ matrix.distro }})

@@ -11,6 +11,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - Safari's verdict follows the macOS version, not Safari's: it uses Apple's system TLS, which offers X25519MLKEM768 from macOS 26. Safari 26 on macOS 15 was wrongly reported post-quantum.
+- The Windows binaries link the C runtime statically, so they run without the Visual C++ Redistributable (fresh installs, Server Core, minimal containers). 0.8.0 and earlier need it.
 
 ## 0.8.0 - 2026-12-06
 
