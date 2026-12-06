@@ -110,7 +110,7 @@ pq-doctor heal
     ```
 <!-- /screenshot:heal -->
 
-The plan is specific to what was found and to your OS. It's a to-do list: one action per distinct fix, each listing the rows it fixes (one upgrade usually fixes several), ranked under "Do first", "Then" and "Optional". Every action ends with a check command. `sudo pq-doctor heal --brief` prints one line per action.
+The plan is specific to what was found and to your OS. It's a to-do list: one action per distinct fix, each listing the rows it fixes (one upgrade usually fixes several), ranked under "Do first", "Then" and "Optional". Every action ends with a check command. `pq-doctor heal --brief` prints one line per action.
 
 ## 3. Fix, then re-run
 

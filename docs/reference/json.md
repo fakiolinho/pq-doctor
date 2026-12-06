@@ -58,7 +58,7 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
     "title": "Upgrade Ubuntu 24.04 to 26.04 LTS",
     "fixes": ["System OpenSSL", "HTTPS on this box (:443)", "nginx config", "curl outbound", "PHP outbound (curl ext)"],
     "steps": [{ "text": "Upgrade Ubuntu 24.04 to 26.04 LTS. ...", "code": "sudo do-release-upgrade" }],
-    "verify": "openssl version   # 3.5.0 or newer\nsudo pq-doctor scan",
+    "verify": "openssl version   # 3.5.0 or newer\npq-doctor scan",
     "sudo": true
   }
 ]

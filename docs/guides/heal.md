@@ -51,7 +51,7 @@ An action takes the highest group of the rows it fixes. Within a group, the acti
 **`--brief`** prints the summary and one line per action, without the commands:
 
 ```
-$ sudo pq-doctor heal --brief
+$ pq-doctor heal --brief
 ...
 Do first
   1. Upgrade Ubuntu 24.04 to 26.04 LTS  → fixes System OpenSSL, HTTPS on this box (:443), nginx config, curl outbound, PHP outbound (curl ext)
@@ -125,7 +125,7 @@ Do first  network-facing services, the TLS library they link, plaintext
         openssl version   # 3.5.0 or newer
         openssl list -kem-algorithms | grep -i mlkem
         nginx -V 2>&1 | grep -i openssl
-        sudo pq-doctor scan
+        pq-doctor scan
    More   https://fakiolinho.github.io/pq-doctor/reference/findings/#system-openssl
           ...
 
