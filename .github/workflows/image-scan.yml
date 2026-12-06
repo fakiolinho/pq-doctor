@@ -1,0 +1,58 @@
+# Rescans the published images every week. Images are clean when released,
+# but new vulnerabilities are found in their packages later: when one has a
+# fix, this opens (or updates) an issue so the next patch release, which
+# rebuilds with the fixed packages, can ship it.
+name: Image scan
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: [latest, alpine]
+    steps:
+      - name: Scan ghcr.io/${{ github.repository }}:${{ matrix.tag }}
+        id: scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        continue-on-error: true
+        with:
+          image-ref: ghcr.io/${{ github.repository }}:${{ matrix.tag }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy.txt
+      - name: Open or update an issue when something is fixable
+        if: steps.scan.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ matrix.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          title="Published image :$TAG has fixable vulnerabilities"
+          {
+            echo "The weekly scan found critical or high vulnerabilities with fixes available in \`ghcr.io/$REPO:$TAG\`."
+            echo
+            echo "Cut a patch release: the release rebuilds the image with \`apk upgrade\` and current base images, and scans it before pushing."
+            echo
+            echo '```'
+            cat trivy.txt
+            echo '```'
+          } > body.md
+          existing=$(gh issue list -R "$REPO" --state open --search "in:title \"$title\"" --json number -q '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$REPO" --body-file body.md
+          else
+            gh issue create -R "$REPO" --title "$title" --body-file body.md --label dependencies
+          fi
+          exit 1

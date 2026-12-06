@@ -97,6 +97,8 @@ Two flavours, both on GHCR and Docker Hub (`fakiolinho/pq-doctor`), for linux/am
 
 The alias and `-alpine` tags start with 0.6.0; 0.5.0 and earlier have only the full version and `latest`. Pin `0.6` to get fixes automatically, or the full version for reproducible builds.
 
+Both flavours are scanned for vulnerabilities (Trivy) before every release, and a release with a fixable critical or high finding doesn't publish. The published images are rescanned every week; when a fix appears in a base package, a patch release ships it. The distroless flavour has almost nothing to patch; the Alpine one carries Alpine's packages, so prefer distroless unless you need the shell.
+
 | | |
 |---|---|
 | Name | `ghcr.io/fakiolinho/pq-doctor:<tag>` or `fakiolinho/pq-doctor:<tag>` |

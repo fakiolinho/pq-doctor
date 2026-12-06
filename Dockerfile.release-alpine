@@ -2,8 +2,11 @@
 # release binary, plus a shell and openssl, curl and jq for interactive
 # debugging and scripts. Use the default (distroless) image unless you need
 # those.
-FROM alpine:3.22
-RUN apk add --no-cache ca-certificates openssl curl jq \
+FROM alpine:3.25
+# Upgrade everything the base ships, so an image built today carries today's
+# security fixes even before a new Alpine point release.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates openssl curl jq \
     && adduser -D -H -u 65532 -s /sbin/nologin pqdoctor
 ARG TARGETARCH
 COPY dist/linux-${TARGETARCH}/pq-doctor /usr/local/bin/pq-doctor
