@@ -1,5 +1,6 @@
-# pq-doctor in-cluster audit: read-only access to Services and Ingresses,
-# then a TLS/SSH handshake to each port that looks like TLS, SSH or a database.
+# pq-doctor in-cluster audit: read-only access to Services and Ingresses (and
+# the kube-system namespace, whose UID names the cluster in reports), then a
+# TLS/SSH handshake to each port that looks like TLS, SSH or a database.
 #   kubectl apply -f deploy/k8s/pq-doctor.yaml
 #   kubectl -n pq-doctor create job --from=cronjob/pq-doctor pq-doctor-now
 #   kubectl -n pq-doctor logs job/pq-doctor-now
@@ -25,6 +26,11 @@ rules:
   - apiGroups: ["networking.k8s.io"]
     resources: ["ingresses"]
     verbs: ["list"]
+  # The report's asset: the kube-system namespace UID, a stable cluster id.
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["kube-system"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

@@ -141,6 +141,46 @@ pub fn ingresses(list: &Value, f: &Filter, d: &mut Discovery) {
     }
 }
 
+/// The report's default `asset` in the cluster: the UID of the
+/// `kube-system` namespace (stable for the cluster's life, the same from
+/// every pod), or the API server address `api` when the namespace can't be
+/// read. The second value says why, for a note.
+pub fn cluster_asset(kube_system: Result<Value>, api: &str) -> (String, Option<String>) {
+    let why = match kube_system {
+        Ok(ns) => match s(&ns, &["metadata", "uid"]) {
+            "" => "it has no metadata.uid".to_string(),
+            uid => return (uid.to_string(), None),
+        },
+        Err(e) => format!("{e:#}"),
+    };
+    (
+        api.to_string(),
+        Some(format!(
+            "pq-doctor: can't read namespace kube-system ({why}); the report's asset is the API server address {api}. \
+             Grant get on namespaces/kube-system (deploy/k8s/pq-doctor.yaml does) or pass --asset."
+        )),
+    )
+}
+
+/// The report's default `asset` from kubectl files: the current kubeconfig
+/// context, from `kubectl config current-context` output (`None` if kubectl
+/// is missing or failed, or the name isn't a valid asset: then the hostname).
+pub fn context_asset(kubectl_output: Option<&str>) -> Option<String> {
+    crate::identity::parse_asset(kubectl_output?.trim()).ok()
+}
+
+/// `kubectl config current-context`: reads the local kubeconfig, no network.
+pub fn current_context() -> Option<String> {
+    let out = std::process::Command::new("kubectl")
+        .args(["config", "current-context"])
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 /// A minimal, read-only Kubernetes API client using the pod's service account.
 pub struct InCluster {
     host: String,
@@ -208,6 +248,16 @@ impl InCluster {
             Err(e) => return Err(e.into()),
         }
         parse_http(&buf).with_context(|| format!("GET {path}"))
+    }
+
+    /// The API server as `host:port`.
+    pub fn api(&self) -> String {
+        crate::identity::endpoint(&self.host, self.port)
+    }
+
+    /// [`cluster_asset`] for this cluster: one GET of the kube-system namespace.
+    pub fn cluster_asset(&self) -> (String, Option<String>) {
+        cluster_asset(self.get("/api/v1/namespaces/kube-system"), &self.api())
     }
 
     /// GET a list, following `continue` tokens.
@@ -367,6 +417,43 @@ mod tests {
         let e = parse_http(denied).unwrap_err().to_string();
         assert!(e.contains("403") && e.contains("forbidden"), "{e}");
         assert!(parse_http(b"garbage").is_err());
+    }
+
+    #[test]
+    fn cluster_asset_is_the_kube_system_uid_or_the_api() {
+        let ns = json!({"kind": "Namespace", "metadata": {"name": "kube-system",
+                        "uid": "5a7c1f2e-0b1d-4c8e-9f3a-2d6e8b4c1a90"}});
+        assert_eq!(
+            cluster_asset(Ok(ns), "10.96.0.1:443"),
+            ("5a7c1f2e-0b1d-4c8e-9f3a-2d6e8b4c1a90".to_string(), None)
+        );
+        // An older manifest without the rule: 403, so the API address.
+        let denied = parse_http(
+            b"HTTP/1.1 403 Forbidden\r\n\r\n{\"message\":\"namespaces \\\"kube-system\\\" is forbidden\"}",
+        );
+        let (asset, note) = cluster_asset(denied, "10.96.0.1:443");
+        assert_eq!(asset, "10.96.0.1:443");
+        let note = note.unwrap();
+        assert!(note.contains("403") && note.contains("--asset"), "{note}");
+        let (asset, note) = cluster_asset(Ok(json!({"metadata": {}})), "[fd00::1]:443");
+        assert_eq!(asset, "[fd00::1]:443");
+        assert!(note.unwrap().contains("no metadata.uid"));
+    }
+
+    #[test]
+    fn context_asset_from_kubectl() {
+        assert_eq!(
+            context_asset(Some("prod-eu-west\n")).as_deref(),
+            Some("prod-eu-west")
+        );
+        assert_eq!(
+            context_asset(Some("arn:aws:eks:eu-west-1:123456789012:cluster/prod\n")).as_deref(),
+            Some("arn:aws:eks:eu-west-1:123456789012:cluster/prod")
+        );
+        // No kubectl, no context, or a name that isn't a valid asset: the hostname.
+        assert_eq!(context_asset(None), None);
+        assert_eq!(context_asset(Some("\n")), None);
+        assert_eq!(context_asset(Some(&"x".repeat(300))), None);
     }
 
     #[test]

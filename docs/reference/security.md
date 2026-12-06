@@ -86,7 +86,7 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `heal` | As `scan` (it runs the same audit) | As `scan`, with the same flags | As `scan` |
 | `heal --from <file>` | The saved report | None | None |
 | `probe <targets>` | `--file` lists | Each target's host, TCP, its port (TLS handshake, SSH key exchange, or the protocol's STARTTLS step first); DNS for names | None |
-| `k8s` | The pod's service-account token and CA under `/var/run/secrets/kubernetes.io/serviceaccount` | The Kubernetes API (`$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, TCP, HTTPS, certificate verified); each Service port that looks like TLS, SSH or a database (`<svc>.<ns>.svc`, TCP, the Service port; every TCP port with `--all-ports`); each Ingress TLS host TCP 443; cluster DNS | RBAC `list` on `services` and `networking.k8s.io/ingresses`; no root, no capabilities |
+| `k8s` | The pod's service-account token and CA under `/var/run/secrets/kubernetes.io/serviceaccount` | The Kubernetes API (`$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, TCP, HTTPS, certificate verified); each Service port that looks like TLS, SSH or a database (`<svc>.<ns>.svc`, TCP, the Service port; every TCP port with `--all-ports`); each Ingress TLS host TCP 443; cluster DNS | RBAC `list` on `services` and `networking.k8s.io/ingresses`, `get` on namespace `kube-system` (the report's asset; optional); no root, no capabilities |
 | `k8s --services-json/--ingresses-json` | The JSON files | Only the targets in the files; DNS | None |
 | `docker` | `--binary` if given; inside each container, what `scan` reads | **None** from pq-doctor or the daemon by default: the image must already be local (`docker create --pull never`), or use `--binary`. Inside containers the scan is offline | Access to the Docker daemon (root-equivalent on the host); inside containers it runs as the container's root user, read-only |
 | `docker --online` | As `docker` | The image's registry, TCP 443, through the Docker daemon (`ghcr.io` and its blob host `pkg-containers.githubusercontent.com` for the default image); `pq.cloudflareresearch.com` TCP 443 from inside each container | As `docker` |
@@ -136,7 +136,7 @@ This is every place in the source that makes network contact or benefits from pr
 | `services.rs` (Linux) | `/proc/<pid>/fd` (which process owns each listening socket), `exe`, `maps`, `environ`, `root` of other users' processes | Root or `CAP_SYS_PTRACE` (ptrace read access). `/proc/net/tcp` itself is world-readable | Those ports are counted as "owned by other users' processes" |
 | `services.rs` (macOS) | `lsof` of other users' processes | Root (macOS has no capability for it) | Only your own processes are listed |
 | `docker.rs` | The Docker daemon | Membership of the `docker` group, or root | `docker` fails with "can't reach the Docker daemon" |
-| `k8s.rs` | Services and Ingresses | RBAC `list` (see [Kubernetes](../guides/kubernetes.md)) | `k8s` fails, or skips Ingresses |
+| `k8s.rs` | Services and Ingresses; the `kube-system` namespace | RBAC `list`; `get` on namespace `kube-system` (see [Kubernetes](../guides/kubernetes.md)) | `k8s` fails, or skips Ingresses; without the `get`, the asset is the API server address |
 
 pq-doctor doesn't need `CAP_NET_ADMIN` or `CAP_NET_RAW`: it reads `/proc/net/tcp` instead of using netlink socket diagnostics (`ss -p`), and it never captures packets (`pcap` reads files you captured).
 

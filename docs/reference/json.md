@@ -45,7 +45,7 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
 | `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `k8s`, `pcap`, `app`, `logs` or `heal`. |
-| `asset` | string | The name to file the report under: `--asset <NAME>`, or the hostname when it isn't given. |
+| `asset` | string | The name to file the report under: `--asset <NAME>`, or by scope when it isn't given ([below](#asset-by-scope)). |
 | `hostname` | string | The hostname of the machine pq-doctor ran on. |
 | `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container and when the OS has no machine id. |
 | `os` | string | The OS name and version of the machine pq-doctor ran on, e.g. `macOS 27.2`, `Ubuntu 24.04`, `Windows 11`. |
@@ -56,7 +56,21 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `contacted` | array, optional | Every host outside this machine the run contacted, as the network gate recorded it: `host`, `port`, `why` (`probe`, `--domain`, `k8s`, `Kubernetes API`, `pcap --probe`, `outbound checks`, `gh API handshake`, `docker pull`). Left out when nothing was contacted. See [the contact line](security.md#the-contact-line) |
 | `findings` | array | One entry per row, in scan order |
 
-`asset`, `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from.
+`hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from. `asset` names what the report is about, which for `k8s` and a single-target `probe` is not that machine.
+
+### Asset by scope
+
+`--asset` always wins. Without it:
+
+| Scope | `asset` |
+|---|---|
+| `k8s`, in the cluster | The UID of the `kube-system` namespace (one `GET /api/v1/namespaces/kube-system`; the [manifest](../guides/kubernetes.md#install) grants `get` on that one namespace). If it can't be read (403, an older manifest), the API server address `$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, with a note on stderr. Never the pod's hostname. |
+| `k8s`, from `--services-json` / `--ingresses-json` | The current kubeconfig context, from `kubectl config current-context` (local, no network). Without kubectl or a current context: the hostname. |
+| `probe`, one target | That endpoint as `host:port`, without the scheme or path (`https://shop.example.com/health` is `shop.example.com:443`; IPv6 in brackets, `[2001:db8::1]:443`). |
+| `probe`, several targets | The hostname. |
+| everything else | The hostname. |
+
+The `k8s` lookups only happen when the output carries the asset (`--json`, `--format html`, `markdown` or `sarif`), and `--plan` lists them.
 
 ### Machine identity
 

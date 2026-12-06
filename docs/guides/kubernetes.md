@@ -30,9 +30,11 @@ This creates:
 |---|---|
 | Namespace `pq-doctor` | Everything lives here |
 | ServiceAccount `pq-doctor` | The identity the pod uses |
-| ClusterRole `pq-doctor` | **`list` on `services` and `networking.k8s.io/ingresses`. Nothing else**: no Secrets, no Pods, no writes |
+| ClusterRole `pq-doctor` | **`list` on `services` and `networking.k8s.io/ingresses`; `get` on namespace `kube-system`, for a stable cluster identity. Nothing else**: no Secrets, no Pods, no writes |
 | ClusterRoleBinding | Grants that role to the ServiceAccount |
 | CronJob `pq-doctor` | Weekly (Mondays 06:00), `pq-doctor k8s --json`, non-root, read-only filesystem, all capabilities dropped |
+
+The report's `asset` (the name a fleet tool files it under) is the UID of the `kube-system` namespace: it is the same from every pod and lasts as long as the cluster. The `get` on that one namespace is all it needs. Without it (an older copy of the manifest, or a role that leaves it out) the asset is the API server address, `$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT` (usually a `10.x` ClusterIP, so not unique across clusters), and pq-doctor says so on stderr. `--asset <NAME>` overrides both, and with it the namespace isn't read. The table output doesn't show the asset, so it isn't read then either.
 
 To restrict the pod's egress to cluster DNS, the API server and your Services, apply the NetworkPolicy in [Security, network and privileges](../reference/security.md#kubernetes-networkpolicy).
 
@@ -96,6 +98,8 @@ kubectl get svc -A -o json > svc.json
 kubectl get ingress -A -o json > ing.json
 pq-doctor k8s --services-json svc.json --ingresses-json ing.json
 ```
+
+The report's `asset` is then the current kubeconfig context, from `kubectl config current-context` (it reads your kubeconfig; nothing goes over the network). Without kubectl, or without a current context, it's the hostname. `--asset` overrides it.
 
 `*.svc` names only resolve inside the cluster, so from outside this mainly helps with ExternalName services and Ingress hosts. Use `kubectl port-forward` plus `pq-doctor probe` for a single in-cluster service.
 

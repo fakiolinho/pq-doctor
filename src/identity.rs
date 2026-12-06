@@ -14,7 +14,8 @@ pub const MACHINE_ID_KEY: &str = "pq-doctor machine-id v1";
 /// The identity fields at the top of every report.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Identity {
-    /// `--asset`, or the hostname.
+    /// `--asset`, else the scope's default ([`probe_asset`],
+    /// `k8s::cluster_asset`, `k8s::context_asset`), else the hostname.
     pub asset: String,
     pub hostname: String,
     /// HMAC-SHA256 of the OS machine id, keyed by [`MACHINE_ID_KEY`]; left
@@ -214,6 +215,24 @@ pub fn windows_name(reg_product_name: Option<&str>, build: Option<u32>) -> Strin
     }
 }
 
+/// `host:port`, with an IPv6 address in brackets.
+pub fn endpoint(host: &str, port: u16) -> String {
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
+}
+
+/// `probe`'s default asset: the endpoint when exactly one target was given
+/// (and it parsed), else `None` (the hostname).
+pub fn probe_asset(given: usize, targets: &[crate::target::Target]) -> Option<String> {
+    match targets {
+        [t] if given == 1 => Some(endpoint(&t.host, t.port)),
+        _ => None,
+    }
+}
+
 /// Characters no identity value may hold.
 fn has_control(s: &str) -> bool {
     s.chars().any(char::is_control)
@@ -359,6 +378,28 @@ mod tests {
         for bad in ["", "  ", "a\tb", &"x".repeat(257)] {
             assert!(parse_asset(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn probe_asset_is_the_single_endpoint() {
+        use crate::target::parse_target;
+        let one = [parse_target("https://shop.example.com/path").unwrap()];
+        assert_eq!(
+            probe_asset(1, &one).as_deref(),
+            Some("shop.example.com:443")
+        );
+        let db = [parse_target("postgres://db.internal:5433").unwrap()];
+        assert_eq!(probe_asset(1, &db).as_deref(), Some("db.internal:5433"));
+        let v6 = [parse_target("[2001:db8::1]:8443").unwrap()];
+        assert_eq!(probe_asset(1, &v6).as_deref(), Some("[2001:db8::1]:8443"));
+        let two = [
+            parse_target("a.example.com").unwrap(),
+            parse_target("b.example.com").unwrap(),
+        ];
+        assert_eq!(probe_asset(2, &two), None);
+        // Two given, one of them unparseable: still several targets.
+        assert_eq!(probe_asset(2, &one), None);
+        assert_eq!(probe_asset(0, &[]), None);
     }
 
     #[test]
