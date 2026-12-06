@@ -271,7 +271,7 @@ struct Rows {
     #[arg(long)]
     cbom: bool,
 
-    /// Hide the detail column.
+    /// Hide the detail column. With --fix: one line per action in the plan.
     #[arg(long)]
     brief: bool,
 
@@ -378,10 +378,17 @@ impl Cli {
             }
             (
                 Some(Cmd::Heal {
-                    local, judge, wait, ..
+                    local,
+                    judge,
+                    wait,
+                    brief,
+                    ..
                 }),
                 _,
-            ) => (None, Some(judge), Some(wait), Some(local)),
+            ) => {
+                self.brief = *brief;
+                (None, Some(judge), Some(wait), Some(local))
+            }
             _ => (None, None, None, None),
         };
         if let Some(r) = rows {
@@ -534,6 +541,9 @@ enum Cmd {
         /// Heal a report saved with --json (from any command, any machine) instead of auditing this host.
         #[arg(long, conflicts_with_all = ["ssh_port", "https_port", "config_root", "timeout"])]
         from: Option<PathBuf>,
+        /// One line per action in the plan: what to do, without the steps.
+        #[arg(long)]
+        brief: bool,
         #[command(flatten)]
         local: Local,
         #[command(flatten)]
@@ -782,7 +792,7 @@ fn table(
         }
     }
     if cli.fix {
-        out.push_str(&format!("\n{}\n", heal::render(findings, &st)));
+        out.push_str(&format!("\n{}\n", heal::render(findings, &st, cli.brief)));
     } else if findings.iter().any(|f| f.fix.is_some()) {
         out.push_str(&format!(
             "\n  {} {}\n",
@@ -1143,10 +1153,22 @@ fn real_main() -> Result<ExitCode> {
             let coverage = Coverage::of(&findings);
             let code = exit_for(&cli, &findings, &coverage);
             let out = match cli.format() {
-                Format::Json => format!(
-                    "{}\n",
-                    serde_json::to_string_pretty(&cli.report("heal", findings, coverage, None))?
-                ),
+                Format::Json => {
+                    // The report as every command prints it, plus the plan's
+                    // actions (ranked, grouped) as a field of their own.
+                    #[derive(serde::Serialize)]
+                    struct HealReport {
+                        #[serde(flatten)]
+                        report: Report,
+                        actions: Vec<heal::Action>,
+                    }
+                    let actions = heal::plan(&findings);
+                    let r = HealReport {
+                        report: cli.report("heal", findings, coverage, None),
+                        actions,
+                    };
+                    format!("{}\n", serde_json::to_string_pretty(&r)?)
+                }
                 Format::Html => {
                     let mut footer = FOOTER.to_string();
                     if from.is_none() && cli.online {
@@ -1162,7 +1184,7 @@ fn real_main() -> Result<ExitCode> {
                     format!(
                         "{}{}",
                         ui::heal_header(&findings, &coverage, &st),
-                        heal::render(&findings, &st)
+                        heal::render(&findings, &st, cli.brief)
                     )
                 }
             };

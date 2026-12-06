@@ -52,7 +52,7 @@ Each command takes only the options that mean something for it; any other is an 
 | `--strict` | off | Exit 2 if any row is not PQ, 3 if no row has a verdict (see [Exit status](#exit-status)) | all but `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are post-quantum, 3 if no row has a verdict. Partial counts as not yet post-quantum; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
-| `--brief` | off | Hide the detail column | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
+| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `k8s`, `docker`, `logs`, `pcap`, `app` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `docker`, `pcap` |
 | `--ssh-port`, `--https-port`, `--config-root` | | [Host audit options](#host-audit-and-heal-options) | `scan`, `heal` |
@@ -102,6 +102,8 @@ With no command, pq-doctor runs `scan` and takes its options: `pq-doctor --domai
 | Option | Effect |
 |---|---|
 | `--from <FILE>` | Heal a report saved with `--json` instead of auditing this host (not with the host audit options or `--timeout`: nothing is audited) |
+| `--brief` | The summary and one line per action, without the commands |
+| `--json` | The report with a `fix` per row, plus the ranked `actions` ([JSON output](json.md)) |
 
 ## `logs`
 

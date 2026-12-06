@@ -51,6 +51,7 @@ pub enum Os {
     Fedora(u32),
     Alpine(u32, u32),
     Mac,
+    Windows,
     Other(String),
     /// A remote target: its OS isn't known.
     Remote,
@@ -62,6 +63,9 @@ impl Os {
     pub fn detect() -> Os {
         if cfg!(target_os = "macos") {
             return Os::Mac;
+        }
+        if cfg!(windows) {
+            return Os::Windows;
         }
         let os = match std::fs::read_to_string("/etc/os-release") {
             Ok(s) => Os::from_os_release(&s),
@@ -112,7 +116,7 @@ impl Os {
                 };
                 code(
                     format!(
-                        "This is a container: don't upgrade packages inside it. Rebuild the image on a newer base: {base}. Then redeploy."
+                        "Rebuild the image on a newer base: {base}. This is a container: don't upgrade packages inside it; rebuild, then redeploy."
                     ),
                     "# in the Dockerfile\nFROM ubuntu:26.04   # or the debian:trixie variant of your runtime image",
                 )
@@ -133,9 +137,11 @@ impl Os {
                 "Upgrade to an Alpine release whose openssl package is 3.5 or newer, then rebuild images that use it.",
                 "apk update && apk policy openssl",
             ),
-            Os::Mac => code(
-                "macOS's own tools use LibreSSL. Install a current OpenSSL with Homebrew and use Homebrew builds of the tools that matter (curl, Ruby, Python).",
-                "brew install openssl curl",
+            // Homebrew's servers and runtimes link Homebrew's OpenSSL, not
+            // macOS's LibreSSL: upgrading it is the "system" upgrade here.
+            Os::Mac => homebrew_upgrade(),
+            Os::Windows => step(
+                "Windows has no system OpenSSL: each program ships its own. Update the program to a release built with OpenSSL 3.5+ (Windows' own TLS, Schannel, has a row of its own).",
             ),
             Os::Remote => step(
                 "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), Go 1.24+, JDK 27+, or rustls with aws-lc-rs.",
@@ -197,6 +203,124 @@ fn lib_is_modern(detail: &str) -> bool {
 
 const PQ_GROUPS: &str = "X25519MLKEM768:X25519:prime256v1:secp384r1";
 
+// Steps that several remedies share. Being the same `Step`, they print once
+// in the plan, and rows whose fix starts with one become a single action.
+
+/// macOS: Homebrew's OpenSSL and the formulae that link it.
+fn homebrew_upgrade() -> Step {
+    code(
+        "Upgrade Homebrew's OpenSSL and the formulae that link it (Homebrew's curl, nginx, httpd, PostgreSQL, PHP, Ruby and Python use it, not macOS's LibreSSL):",
+        "brew update && brew upgrade openssl curl php ruby python",
+    )
+}
+
+/// macOS: Homebrew's OpenSSL, curl and git first on PATH. Fixes the system
+/// openssl, curl, git over HTTPS and nvm downloads rows at once.
+fn mac_homebrew_tools() -> Step {
+    code(
+        "Install Homebrew's OpenSSL, curl and git, and put them first on PATH (macOS's own use LibreSSL, which has no ML-KEM):",
+        "brew install openssl curl git\necho 'export PATH=\"$(brew --prefix openssl)/bin:$(brew --prefix curl)/bin:$(brew --prefix)/bin:$PATH\"' >> ~/.zshrc\nexec zsh   # or open a new terminal",
+    )
+}
+
+fn node_lts_step() -> Step {
+    code(
+        "Install a current Node.js LTS (22.20+ bundles OpenSSL 3.5; with nvm, or from nodejs.org or NodeSource) and make it the default:",
+        "nvm install 22 && nvm alias default 22",
+    )
+}
+
+fn python_install_step(os: &Os) -> Step {
+    code(
+        if is_mac(os) {
+            "Use a Python that bundles OpenSSL 3.5 (python.org builds 3.14.6+, or uv; not macOS's /usr/bin/python3, which uses LibreSSL):"
+        } else {
+            "Use a Python that bundles OpenSSL 3.5 (python.org builds 3.14.6+, or uv):"
+        },
+        "uv python install 3.14",
+    )
+}
+
+fn python_venv_step() -> Step {
+    step("Remove old interpreters you don't need (pyenv uninstall, uv python uninstall) and recreate virtualenvs on the new one.")
+}
+
+fn ruby_build_step() -> Step {
+    code(
+        "Build a current Ruby against a current OpenSSL:",
+        "brew install openssl\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl)\" rbenv install 3.4.7\nrbenv global 3.4.7",
+    )
+}
+
+/// macOS gets `brew services` and Homebrew paths. Everything else that isn't
+/// Windows gets the Linux commands: remote targets are usually Linux too.
+fn is_mac(os: &Os) -> bool {
+    matches!(os, Os::Mac)
+}
+
+/// Restart or reload a service the way this OS runs it: `brew services` on
+/// macOS, the Windows service on Windows, systemd elsewhere.
+fn service_cmd(os: &Os, verb: &str, unit: &str, formula: &str, windows: &str) -> String {
+    match os {
+        Os::Mac => format!("brew services restart {formula}"),
+        Os::Windows if !windows.is_empty() => windows.to_string(),
+        _ => format!("sudo systemctl {verb} {unit}"),
+    }
+}
+
+/// Where Homebrew (Apple silicon) or Linux keep config files, for literal
+/// paths inside config files, where `$(brew --prefix)` isn't expanded.
+fn etc_dir(os: &Os) -> &'static str {
+    if is_mac(os) {
+        "/opt/homebrew/etc"
+    } else {
+        "/etc"
+    }
+}
+
+/// On macOS, a note for paths under /opt/homebrew.
+fn intel_note(os: &Os) -> &'static str {
+    if is_mac(os) {
+        " (Intel Macs: /usr/local/etc instead of /opt/homebrew/etc)"
+    } else {
+        ""
+    }
+}
+
+/// `sudo ` where config and services belong to root (not Homebrew's, not Windows').
+fn sudo(os: &Os) -> &'static str {
+    if matches!(os, Os::Mac | Os::Windows) {
+        ""
+    } else {
+        "sudo "
+    }
+}
+
+fn nginx_bin(os: &Os) -> &'static str {
+    if matches!(os, Os::Mac | Os::Windows) {
+        "nginx"
+    } else {
+        "sudo nginx"
+    }
+}
+
+/// Test nginx's config, then reload it, the way this OS runs it.
+fn nginx_reload(os: &Os) -> &'static str {
+    match os {
+        Os::Mac => "nginx -t && brew services restart nginx",
+        Os::Windows => "nginx -t && nginx -s reload",
+        _ => "sudo nginx -t && sudo systemctl reload nginx",
+    }
+}
+
+fn apache_dirs(os: &Os) -> &'static str {
+    match os {
+        Os::Mac => "\"$(brew --prefix)/etc/httpd\"",
+        Os::Windows => "\"C:/Apache24/conf\"",
+        _ => "/etc/apache2 /etc/httpd",
+    }
+}
+
 /// Check Apache's config, then reload it, the way this OS runs it.
 fn apache_reload(os: &Os) -> &'static str {
     match os {
@@ -207,6 +331,7 @@ fn apache_reload(os: &Os) -> &'static str {
             "sudo apachectl configtest && sudo systemctl reload httpd"
         }
         Os::Mac => "apachectl configtest && brew services restart httpd",
+        Os::Windows => "httpd -t && httpd -k restart",
         Os::Other(name) if name.contains("Debian") || name.contains("Ubuntu") => {
             "sudo apache2ctl configtest && sudo systemctl reload apache2"
         }
@@ -220,14 +345,12 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         return None;
     }
     let d = f.detail.as_str();
-    if f.status == Status::Unknown
-        && (d.contains("connecting to") || d.contains("resolving") || d.contains("timed out"))
-    {
+    if unreachable(f) {
         return Some(Remedy {
             summary: "pq-doctor couldn't reach it, so there's no verdict yet.".into(),
             steps: vec![
                 step("Check that the host and port are right and that it's listening."),
-                step("Run pq-doctor from somewhere that can reach it: firewalls, security groups and Kubernetes NetworkPolicies often block the probe."),
+                step("Run pq-doctor from somewhere that can reach it (firewalls, security groups and Kubernetes NetworkPolicies often block the probe)."),
             ],
             verify: Some(probe_cmd(f)),
         });
@@ -295,19 +418,16 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "versions-node" | "versions-python" | "versions-ruby" | "versions-php" | "versions-java" => {
             let (what, steps) = match check {
                 "versions-node" => ("Node.js", vec![
-                    code("Install a current LTS (22.20+ bundles OpenSSL 3.5) and make it the default:", "nvm install 22 && nvm alias default 22"),
+                    node_lts_step(),
                     code("Remove versions you no longer need (each one listed as classical):", "nvm ls\nnvm uninstall <version>"),
                     step("Projects pinned to an old Node in .nvmrc or engines stay classical until they move up."),
                 ]),
                 "versions-python" => ("Python", vec![
-                    code("Use a Python that bundles OpenSSL 3.5:", "uv python install 3.14"),
-                    step("Remove old interpreters (pyenv uninstall, uv python uninstall) and recreate virtualenvs on the new one. macOS's /usr/bin/python3 uses LibreSSL: don't use it for anything that talks to the network."),
+                    python_install_step(os),
+                    python_venv_step(),
                 ]),
                 "versions-ruby" => ("Ruby", vec![
-                    code(
-                        "Build a current Ruby against a current OpenSSL:",
-                        "brew install openssl\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl)\" rbenv install 3.4.7\nrbenv global 3.4.7",
-                    ),
+                    ruby_build_step(),
                     step("Rubies built against OpenSSL 1.1.1 (e.g. 2.7) are end-of-life twice over: remove them (`rbenv uninstall <version>`)."),
                 ]),
                 "versions-java" => ("Java", vec![
@@ -399,9 +519,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
         "homebrew-openssl" => Remedy {
             summary: "Homebrew's OpenSSL is older than 3.5, so Homebrew builds of curl, PHP, Ruby and Python stay classical.".into(),
-            steps: vec![
-                code("Upgrade it, then the tools that link it:", "brew update && brew upgrade openssl curl php ruby python"),
-            ],
+            steps: vec![homebrew_upgrade()],
             verify: Some("$(brew --prefix openssl)/bin/openssl version   # 3.5.0 or newer".into()),
         },
 
@@ -420,10 +538,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "system-openssl" if cfg!(target_os = "macos") && f.detail.contains("LibreSSL") => Remedy {
             summary: "macOS's built-in openssl is LibreSSL without ML-KEM. Your servers matter more than this Mac, but local tools that use it (system curl, Python, Ruby) are classical.".into(),
             steps: vec![
-                code(
-                    "Use Homebrew's OpenSSL and tools instead of the system ones:",
-                    "brew install openssl curl\nexport PATH=\"$(brew --prefix openssl)/bin:$(brew --prefix curl)/bin:$PATH\"   # add to ~/.zshrc",
-                ),
+                mac_homebrew_tools(),
                 step("Leave /usr/bin/openssl alone: macOS needs it, and it can't be upgraded."),
             ],
             verify: Some("openssl version   # should now say OpenSSL 3.5+\npq-doctor".into()),
@@ -445,12 +560,12 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "nginx" if d.contains("pins classical") => Remedy {
             summary: "An `ssl_ecdh_curve` line restricts nginx to classical groups.".into(),
             steps: vec![
-                code("Find the line(s):", "sudo nginx -T 2>/dev/null | grep -n ssl_ecdh_curve"),
+                code("Find the line(s):", format!("{} -T 2>/dev/null | grep -n ssl_ecdh_curve", nginx_bin(os))),
                 code(
                     "Put a PQ hybrid first, keeping classical groups for old clients (or delete the line to use OpenSSL's defaults):",
                     format!("ssl_ecdh_curve {PQ_GROUPS};"),
                 ),
-                code("Test and reload:", "sudo nginx -t && sudo systemctl reload nginx"),
+                code("Test and reload:", nginx_reload(os)),
             ],
             verify: Some("pq-doctor scan   # nginx config and HTTPS rows".into()),
         },
@@ -459,7 +574,10 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             steps: vec![
                 os.openssl_upgrade(),
                 step("nginx links the system OpenSSL dynamically. After the OS upgrade, `nginx -V` should say OpenSSL 3.5+. If you use a vendor or custom build (OpenResty, nginx Plus, a static build), rebuild or update it against OpenSSL 3.5."),
-                code("Restart nginx so it loads the new library:", "sudo systemctl restart nginx"),
+                code(
+                    "Restart nginx so it loads the new library:",
+                    service_cmd(os, "restart", "nginx", "nginx", "nginx -s stop; start nginx"),
+                ),
             ],
             verify: Some("nginx -V 2>&1 | grep -i openssl".into()),
         },
@@ -470,7 +588,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 Remedy {
                     summary: "An `SSLOpenSSLConfCmd Curves` (or `Groups`) line restricts Apache to classical groups.".into(),
                     steps: vec![
-                        code("Find the line(s):", "sudo grep -rin 'SSLOpenSSLConfCmd *\\(Curves\\|Groups\\)' /etc/apache2 /etc/httpd 2>/dev/null"),
+                        code("Find the line(s):", format!("{}grep -rin 'SSLOpenSSLConfCmd *\\(Curves\\|Groups\\)' {} 2>/dev/null", sudo(os), apache_dirs(os))),
                         code(
                             "Put a PQ hybrid first, keeping classical groups for old clients (or delete the line to use OpenSSL's defaults):",
                             format!("SSLOpenSSLConfCmd Curves {PQ_GROUPS}"),
@@ -483,7 +601,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 Remedy {
                     summary: "Apache's protocol settings leave out TLS 1.3, and ML-KEM only exists in TLS 1.3.".into(),
                     steps: vec![
-                        code("Find the line(s):", "sudo grep -rin 'SSLProtocol\\|MaxProtocol\\|SSLOpenSSLConfCmd *Protocol' /etc/apache2 /etc/httpd 2>/dev/null"),
+                        code("Find the line(s):", format!("{}grep -rin 'SSLProtocol\\|MaxProtocol\\|SSLOpenSSLConfCmd *Protocol' {} 2>/dev/null", sudo(os), apache_dirs(os))),
                         code("Allow TLS 1.3 (and keep TLS 1.2 for older clients):", "SSLProtocol -all +TLSv1.2 +TLSv1.3"),
                         step("Remove any `SSLOpenSSLConfCmd MaxProtocol TLSv1.2` or `SSLOpenSSLConfCmd Protocol` line that disables TLSv1.3."),
                         code("Test and reload:", reload),
@@ -535,7 +653,11 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             ));
             steps.push(code(
                 "Test the config and reload (keep your current session open while you test a new login):",
-                "sudo sshd -t && sudo systemctl reload ssh || sudo systemctl reload sshd",
+                if is_mac(os) {
+                    "sudo sshd -t && sudo launchctl kickstart -k system/com.openssh.sshd"
+                } else {
+                    "sudo sshd -t && sudo systemctl reload ssh || sudo systemctl reload sshd"
+                },
             ));
             Remedy {
                 summary: "The SSH server offers no post-quantum key exchange.".into(),
@@ -560,23 +682,23 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             summary: "git's HTTPS goes through the libcurl it was built with; changing PATH for curl doesn't change it.".into(),
             steps: vec![
                 match os {
-                    Os::Mac => code(
-                        "Apple's git uses macOS's libcurl (LibreSSL). Use Homebrew's git, which links Homebrew's curl, and put it first on PATH:",
-                        "brew install git\nwhich git   # should be $(brew --prefix)/bin/git",
-                    ),
+                    Os::Mac => mac_homebrew_tools(),
                     _ => os.openssl_upgrade(),
                 },
-                step("Or use SSH remotes (git@host:org/repo.git): OpenSSH 10 negotiates mlkem768x25519-sha256 by default."),
-            ],
+            ]
+            .into_iter()
+            .chain(is_mac(os).then(|| code(
+                "Apple's git uses macOS's libcurl whatever curl is on PATH; Homebrew's git links Homebrew's curl. Make sure the shell finds Homebrew's:",
+                "which git   # should be $(brew --prefix)/bin/git",
+            )))
+            .chain([step("Or use SSH remotes (git@host:org/repo.git): OpenSSH 10 negotiates mlkem768x25519-sha256 by default.")])
+            .collect(),
             verify: Some("pq-doctor scan --online   # the git over HTTPS row".into()),
         },
         "outbound-curl" if f.layer == "nvm downloads" => Remedy {
             summary: "nvm downloads Node.js with the first curl on PATH, which here has no ML-KEM.".into(),
             steps: vec![match os {
-                Os::Mac => code(
-                    "Put Homebrew's curl first on PATH (nvm picks it up in new shells):",
-                    "brew install curl\necho 'export PATH=\"$(brew --prefix curl)/bin:$PATH\"' >> ~/.zshrc",
-                ),
+                Os::Mac => mac_homebrew_tools(),
                 _ => os.openssl_upgrade(),
             }],
             verify: Some("pq-doctor scan --online   # the nvm downloads row".into()),
@@ -758,9 +880,19 @@ fn tls_remedy(f: &Finding, os: &Os, check: &str) -> Remedy {
         ));
         steps.push(step("Other controllers: Traefik is Go (PQ with Go 1.24+ builds). Envoy Gateway and Istio gateways: `ecdhCurves`. Cloud load balancers: pick a TLS policy with ML-KEM (e.g. AWS ELB PQ policies)."));
     } else if check == "https-local" {
+        let who = match os {
+            Os::Mac => "sudo lsof -nP -iTCP:443 -sTCP:LISTEN",
+            Os::Windows => {
+                "Get-NetTCPConnection -LocalPort 443 -State Listen | Select-Object OwningProcess"
+            }
+            _ => "sudo ss -ltnp 'sport = :443'",
+        };
         steps.push(code(
             "Find what serves port 443 and whether it pins groups:",
-            "sudo ss -ltnp 'sport = :443'\nsudo nginx -T 2>/dev/null | grep -n ssl_ecdh_curve",
+            format!(
+                "{who}\n{} -T 2>/dev/null | grep -n ssl_ecdh_curve",
+                nginx_bin(os)
+            ),
         ));
         steps.push(os.openssl_upgrade());
         steps.push(code(
@@ -983,27 +1115,36 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
         "php" => vec![
             os.openssl_upgrade(),
             step("PHP's curl and openssl extensions use the system OpenSSL. After upgrading, reinstall or restart PHP-FPM so it loads the new library. PPAs that ship newer PHP on an old OS (e.g. ondrej/php on 24.04) still link the old OpenSSL, so the OS upgrade is what fixes it."),
-            code("Restart PHP-FPM (adjust the version):", "sudo systemctl restart php8.4-fpm"),
+            code(
+                "Restart PHP-FPM (adjust the version):",
+                service_cmd(
+                    os,
+                    "restart",
+                    "php8.4-fpm",
+                    "php",
+                    "iisreset   # or restart the web server that runs PHP",
+                ),
+            ),
         ],
         "node" => vec![
-            step("Use Node.js 22.20+ (LTS) or 24.x from nodejs.org or NodeSource: they bundle OpenSSL 3.5. Distro packages built with `--shared-openssl` follow the system library instead."),
+            node_lts_step(),
+            step("Node.js 24.x bundles OpenSSL 3.5 too. Distro packages built with `--shared-openssl` follow the system library instead."),
             code("Check which OpenSSL Node uses:", "node -p process.versions.openssl"),
         ],
-        "python" => vec![
-            step("Python's `ssl` uses the OpenSSL it was built against. Either upgrade the system OpenSSL and the distro Python with it, or install a Python build that bundles 3.5 (python.org builds 3.14.6+, or `uv python install`)."),
-            if matches!(os, Os::Mac) {
-                code("On macOS, don't use /usr/bin/python3 (LibreSSL):", "uv python install 3.14")
-            } else {
-                os.openssl_upgrade()
-            },
-            step("Then recreate virtualenvs so they use the new interpreter."),
-        ],
+        "python" => {
+            // Python's `ssl` uses the OpenSSL it was built against.
+            let mut steps = vec![python_install_step(os)];
+            if !is_mac(os) {
+                steps.push(step("Or keep the distro Python and upgrade the system OpenSSL under it:"));
+                steps.push(os.openssl_upgrade());
+            }
+            steps.push(python_venv_step());
+            steps
+        }
         "ruby" => vec![
             match os {
-                Os::Mac => code(
-                    "macOS's system Ruby uses LibreSSL. Build Ruby against Homebrew's OpenSSL:",
-                    "brew install openssl\nRUBY_CONFIGURE_OPTS=\"--with-openssl-dir=$(brew --prefix openssl)\" rbenv install 3.4.7",
-                ),
+                // macOS's system Ruby uses LibreSSL.
+                Os::Mac => ruby_build_step(),
                 _ => os.openssl_upgrade(),
             },
             step("Rebuild Ruby (rbenv/ruby-build/asdf) after upgrading OpenSSL, then reinstall gems with native extensions (`bundle pristine`). Puma, Net::HTTP, Faraday and ActionMailer all inherit Ruby's OpenSSL."),
@@ -1028,7 +1169,7 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
         ],
         _ => vec![
             match os {
-                Os::Mac => code("macOS's curl uses LibreSSL. Use Homebrew's curl:", "brew install curl   # then put $(brew --prefix curl)/bin first in PATH"),
+                Os::Mac => mac_homebrew_tools(),
                 _ => os.openssl_upgrade(),
             },
         ],
@@ -1160,18 +1301,41 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
     }
 }
 
+/// Reload PostgreSQL the way this OS runs it.
+fn postgres_reload(os: &Os) -> String {
+    service_cmd(
+        os,
+        "reload",
+        "postgresql",
+        "postgresql@18   # the name `brew services list` shows",
+        "Restart-Service postgresql-x64-18   # the name Get-Service postgresql* shows",
+    )
+}
+
 fn postgres_remedy(f: &Finding, os: &Os) -> Remedy {
     let d = f.detail.as_str();
+    // `ssl_groups` exists from 18 only: check before suggesting it.
+    let version = code(
+        "Check the version first (`ssl_groups`, which can offer the hybrid, needs PostgreSQL 18+) and where the config file is:",
+        "psql -c 'SHOW server_version;'\npsql -c 'SHOW config_file;'",
+    );
     if d.contains("SSL turned off") {
+        let cert = match os {
+            // Relative paths are in the data directory, wherever that is.
+            Os::Mac | Os::Windows => "ssl = on\nssl_cert_file = 'server.crt'   # relative to the data directory\nssl_key_file = 'server.key'",
+            _ => "ssl = on\nssl_cert_file = '/etc/ssl/certs/server.crt'\nssl_key_file = '/etc/ssl/private/server.key'",
+        };
         return Remedy {
             summary: "PostgreSQL has TLS turned off, so connections are plaintext.".into(),
             steps: vec![
+                version,
+                code("Turn TLS on in postgresql.conf, with your certificate:", cert),
                 code(
-                    "Turn TLS on in postgresql.conf, with your certificate:",
-                    "ssl = on\nssl_cert_file = '/etc/ssl/certs/server.crt'\nssl_key_file = '/etc/ssl/private/server.key'\nssl_groups = 'X25519MLKEM768:X25519:prime256v1'   # PostgreSQL 18+",
+                    "PostgreSQL 18+ only: also offer the hybrid first (17 and older reject this line; upgrade to 18 for PQ):",
+                    "ssl_groups = 'X25519MLKEM768:X25519:prime256v1'",
                 ),
                 step("Require it for remote clients: use `hostssl` instead of `host` lines in pg_hba.conf."),
-                code("Reload:", "sudo systemctl reload postgresql"),
+                code("Reload:", postgres_reload(os)),
             ],
             verify: Some(probe_cmd(f)),
         };
@@ -1179,12 +1343,13 @@ fn postgres_remedy(f: &Finding, os: &Os) -> Remedy {
     Remedy {
         summary: "PostgreSQL negotiates only classical groups. Before version 18 it can't use PQ groups at all, even on OpenSSL 3.5.".into(),
         steps: vec![
-            code("Check the server version:", "psql -c 'SHOW server_version;'"),
+            version,
             step("PostgreSQL 17 or older: upgrade to 18 (pg_upgrade or a dump/restore). Before 18, `ssl_ecdh_curve` takes a single classical curve. Some distros backport multi-group support (e.g. AlmaLinux's PostgreSQL 16)."),
             code(
-                "PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it), then reload:",
-                "ssl_groups = 'X25519MLKEM768:X25519:prime256v1'\nsudo systemctl reload postgresql",
+                "PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it):",
+                "ssl_groups = 'X25519MLKEM768:X25519:prime256v1'",
             ),
+            code("Reload:", postgres_reload(os)),
             if matches!(os, Os::Remote) {
                 step("The server also needs OpenSSL 3.5+. Managed databases (RDS, Cloud SQL, ...): set `ssl_groups` in the parameter group if the engine version allows it (RDS PostgreSQL 18 does).")
             } else {
@@ -1205,10 +1370,25 @@ fn mysql_remedy(f: &Finding, os: &Os) -> Remedy {
             steps: vec![
                 step("MySQL 8.0+ and MariaDB 11.4+ turn TLS on by default with a self-signed certificate. If it's off, something disabled it: look for `skip_ssl`, `ssl=0` or `--skip-ssl` in my.cnf and the service's command line."),
                 code(
-                    "Turn TLS on in the [mysqld] (or [mariadbd]) section of my.cnf, with your certificate, and refuse plaintext:",
-                    "[mysqld]\nssl_cert = /etc/mysql/tls/server-cert.pem\nssl_key = /etc/mysql/tls/server-key.pem\nrequire_secure_transport = ON",
+                    format!(
+                        "Turn TLS on in the [mysqld] (or [mariadbd]) section of my.cnf{}, with your certificate, and refuse plaintext:",
+                        if is_mac(os) { " ($(brew --prefix)/etc/my.cnf)" } else { "" }
+                    ),
+                    format!(
+                        "[mysqld]\nssl_cert = {etc}/mysql/tls/server-cert.pem\nssl_key = {etc}/mysql/tls/server-key.pem\nrequire_secure_transport = ON",
+                        etc = etc_dir(os)
+                    ),
                 ),
-                code("Restart:", "sudo systemctl restart mysql   # or mariadb"),
+                code(
+                    "Restart:",
+                    service_cmd(
+                        os,
+                        "restart",
+                        "mysql   # or mariadb",
+                        "mysql   # or mariadb",
+                        "Restart-Service MySQL84   # the name Get-Service *mysql*,*maria* shows",
+                    ),
+                ),
                 step("Then run pq-doctor again: with TLS on, the next question is whether the key exchange is PQ."),
             ],
             verify,
@@ -1262,11 +1442,20 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
         }
         return r;
     }
+    let redis_how = format!(
+        "Turn on TLS in Redis/Valkey, with a build that has it (`BUILD_TLS=yes`; distro and Homebrew packages do) linked to OpenSSL 3.5+. In redis.conf{}:",
+        if is_mac(os) {
+            " ($(brew --prefix)/etc/redis.conf)"
+        } else {
+            ""
+        }
+    );
+    let redis_cfg = format!(
+        "tls-port 6380\nport 0\ntls-cert-file {etc}/redis/tls/redis.crt\ntls-key-file {etc}/redis/tls/redis.key\ntls-ca-cert-file {etc}/redis/tls/ca.crt\ntls-protocols \"TLSv1.3\"",
+        etc = etc_dir(os)
+    );
     let (how, cfg) = match name {
-        "redis" => (
-            "Redis/Valkey: use a build with TLS (`BUILD_TLS=yes`; distro packages have it) linked to OpenSSL 3.5+, then in redis.conf:",
-            "tls-port 6380\nport 0\ntls-cert-file /etc/redis/tls/redis.crt\ntls-key-file /etc/redis/tls/redis.key\ntls-ca-cert-file /etc/redis/tls/ca.crt\ntls-protocols \"TLSv1.3\"",
-        ),
+        "redis" => (redis_how.as_str(), redis_cfg.as_str()),
         "mongodb" => (
             "MongoDB: in mongod.conf:",
             "net:\n  tls:\n    mode: requireTLS\n    certificateKeyFile: /etc/mongodb/tls/mongod.pem",
@@ -1373,6 +1562,18 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
         "If the port never leaves the host (bound to 127.0.0.1 or a Unix socket), plaintext may be acceptable: decide, and document it. On a network, including inside a Kubernetes cluster, encrypt it.",
     ));
     steps.push(step("Point clients at the TLS port and give them the CA."));
+    if name == "redis" && !matches!(os, Os::Remote | Os::Container(_) | Os::Windows) {
+        steps.push(code(
+            format!("Restart it{}:", intel_note(os)),
+            service_cmd(
+                os,
+                "restart",
+                "redis-server   # redis on RHEL/Fedora, valkey for Valkey",
+                "redis   # or valkey",
+                "",
+            ),
+        ));
+    }
     Remedy {
         summary: format!("{name} accepts plaintext connections, with no encryption at all."),
         steps,
@@ -1530,48 +1731,515 @@ pub fn attach(findings: &mut [Finding], os: &Os) {
     }
 }
 
-/// The plan as text for a terminal.
-pub fn render(findings: &[Finding], st: &Style) -> String {
-    let todo: Vec<&Finding> = findings.iter().filter(|f| f.fix.is_some()).collect();
-    if todo.is_empty() {
+// ---------------------------------------------------------------------------
+// The plan: rows → actions, ranked.
+//
+// Rows that share a fix become one action: the same first real step (one OS
+// upgrade fixes nginx, curl and PHP; Homebrew's curl fixes curl, git and nvm
+// on a Mac), or the same runtime (its outbound row and its installed
+// versions row). Actions are then ranked by `priority` and numbered.
+
+/// How soon an action matters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Priority {
+    /// Network-facing services, the system TLS library they link, and
+    /// plaintext reachable from the network.
+    First,
+    /// Outbound clients, runtimes, tunnels, databases bound to loopback.
+    Then,
+    /// Developer tools, installed versions, browsers, local-only listeners,
+    /// and notes with nothing to switch on yet.
+    Optional,
+}
+
+impl Priority {
+    pub fn heading(self) -> &'static str {
+        match self {
+            Priority::First => "Do first",
+            Priority::Then => "Then",
+            Priority::Optional => "Optional",
+        }
+    }
+
+    fn about(self) -> &'static str {
+        match self {
+            Priority::First => "network-facing services, the TLS library they link, plaintext",
+            Priority::Then => "outbound clients, runtimes, local databases",
+            Priority::Optional => "developer tools, installed versions, browsers, local-only",
+        }
+    }
+}
+
+/// pq-doctor couldn't connect: no verdict yet.
+fn unreachable(f: &Finding) -> bool {
+    let d = f.detail.as_str();
+    f.status == Status::Unknown
+        && (d.contains("connecting to") || d.contains("resolving") || d.contains("timed out"))
+}
+
+/// The ranking, in one place: how soon a row's fix matters. `all` is the
+/// whole report, so a local database can be looked up in the Listening
+/// services row to see whether it listens beyond loopback.
+pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
+    use Priority::*;
+    if unreachable(f) {
+        return Then;
+    }
+    let c = f.check.as_str();
+    let database = matches!(
+        c,
+        "postgres" | "mysql" | "mssql" | "nats" | "cockroachdb" | "yugabytedb" | "redis"
+    ) || c.starts_with("maybe-tls");
+    match c {
+        // macOS's LibreSSL: no server links it, only local tools do.
+        "system-openssl" if f.detail.contains("LibreSSL") => Then,
+        "system-openssl" | "crypto-policy" | "https-local" | "nginx" | "apache" | "ssh-server"
+        | "ssh" | "tls" | "ingress" | "smtp" | "schannel" | "rdp" | "inside-outside"
+        | "asterisk-sip" | "asterisk-media" | "freeswitch-sip" | "freeswitch-media"
+        | "kamailio-sip" => First,
+        _ if database => {
+            if loopback_only(f, all) {
+                Then
+            } else {
+                First
+            }
+        }
+        // A service gets a row of its own when it listens beyond loopback.
+        "services" if f.items.is_empty() && !f.detail.contains("loopback only") => First,
+        "services" => Optional,
+        _ if c.starts_with("versions-") => Optional,
+        "browser" | "go-cli" | "ssh-keys" | "docker-hint" | "tailscale" => Optional,
+        // outbound-*, homebrew-openssl, ssh-client, java, cloudflared, vpn,
+        // macos-tls, app, pcap.
+        _ => Then,
+    }
+}
+
+/// `PostgreSQL (:5432)` → `5432`.
+fn local_port(layer: &str) -> Option<&str> {
+    let (_, rest) = layer.split_once("(:")?;
+    let port = rest.split(')').next()?;
+    (!port.is_empty() && port.chars().all(|c| c.is_ascii_digit())).then_some(port)
+}
+
+/// Does the Listening services row say this local port is loopback only?
+/// Unknown (no such row, or the process isn't visible) counts as reachable.
+fn loopback_only(f: &Finding, all: &[Finding]) -> bool {
+    let Some(port) = local_port(&f.layer) else {
+        return false;
+    };
+    let token = format!(":{port}");
+    all.iter()
+        .filter(|x| x.check == "services")
+        .flat_map(|x| {
+            x.items
+                .iter()
+                .map(|i| (i.name.as_str(), i.detail.as_str()))
+                .chain(std::iter::once((x.layer.as_str(), x.detail.as_str())))
+        })
+        .find(|(name, _)| {
+            name.split(|c: char| c == ',' || c.is_whitespace())
+                .any(|t| t == token)
+        })
+        .is_some_and(|(_, d)| d.contains("loopback only"))
+}
+
+/// One thing to do, and the rows it fixes.
+#[derive(Debug, Clone, Serialize)]
+pub struct Action {
+    /// Its number in the plan, from 1.
+    pub number: usize,
+    pub priority: Priority,
+    /// One line: what to do.
+    pub title: String,
+    /// The rows (layers) this action fixes, in scan order.
+    pub fixes: Vec<String>,
+    /// Every step of every row, each once.
+    pub steps: Vec<Step>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verify: Option<String>,
+    /// Some command in it runs with sudo.
+    pub sudo: bool,
+    /// Indices into the findings: the row the action is named after first.
+    #[serde(skip)]
+    rows: Vec<usize>,
+    /// For each step, the finding it came from.
+    #[serde(skip)]
+    origin: Vec<usize>,
+}
+
+/// Steps that look before they change anything.
+fn is_diagnostic(s: &Step) -> bool {
+    ["Find ", "Check ", "See "]
+        .iter()
+        .any(|p| s.text.starts_with(p))
+}
+
+/// The step that does the work: the first one that isn't a look-up.
+fn lead_step(r: &Remedy) -> Option<&Step> {
+    r.steps
+        .iter()
+        .find(|s| !is_diagnostic(s))
+        .or(r.steps.first())
+}
+
+/// A step's text as a one-line title: the first sentence, without
+/// parentheses or a trailing colon, at most about 90 characters.
+fn short(text: &str) -> String {
+    // Outside parentheses: stop at the end of the first sentence (". " before
+    // a capital or a backtick, or "; "), and leave the parentheses out.
+    let mut out = String::new();
+    let mut depth = 0usize;
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '(' => {
+                depth += 1;
+                if depth == 1 {
+                    out.truncate(out.trim_end().len());
+                }
+            }
+            ')' => depth = depth.saturating_sub(1),
+            _ if depth > 0 => {}
+            '.' | ';' if chars.peek() == Some(&' ') => {
+                let mut rest = chars.clone();
+                rest.next();
+                let next = rest.next().unwrap_or(' ');
+                if c == ';' || next.is_uppercase() || next == '`' {
+                    break;
+                }
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    let mut out = out
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim_end_matches([':', '.', ',', ' '])
+        .to_string();
+    if out.chars().count() > 90 {
+        let cut: String = out.chars().take(88).collect();
+        let at = cut.rfind(' ').unwrap_or(cut.len());
+        out = format!("{}…", cut[..at].trim_end_matches([',', ':', ' ']));
+    }
+    out
+}
+
+fn title_for(f: &Finding, lead: Option<&Step>) -> String {
+    if f.check == "services" && !f.items.is_empty() {
+        return "Update the TLS stack of each local listening service".into();
+    }
+    match lead {
+        Some(s) => short(&s.text),
+        None => f.layer.clone(),
+    }
+}
+
+/// A re-run of pq-doctor itself (several rows' checks collapse into one).
+fn is_rerun(line: &str) -> bool {
+    let l = line.trim_start_matches("sudo ");
+    l == "pq-doctor" || l.starts_with("pq-doctor scan") || l.starts_with("pq-doctor  ")
+}
+
+fn build(findings: &[Finding], rows: Vec<usize>) -> Action {
+    let anchor = &findings[rows[0]];
+    let mut steps: Vec<Step> = Vec::new();
+    let mut origin = Vec::new();
+    for &i in &rows {
+        for s in &findings[i].fix.as_ref().expect("rows have fixes").steps {
+            if !steps.contains(s) {
+                steps.push(s.clone());
+                origin.push(i);
+            }
+        }
+    }
+    let verify = if rows.len() == 1 {
+        anchor.fix.as_ref().and_then(|r| r.verify.clone())
+    } else {
+        let mut lines: Vec<&str> = Vec::new();
+        let mut reruns: Vec<&str> = Vec::new();
+        for &i in &rows {
+            if let Some(v) = findings[i].fix.as_ref().and_then(|r| r.verify.as_deref()) {
+                for line in v.lines() {
+                    let list = if is_rerun(line) {
+                        &mut reruns
+                    } else {
+                        &mut lines
+                    };
+                    if !list.contains(&line) {
+                        list.push(line);
+                    }
+                }
+            }
+        }
+        let rerun = match reruns.as_slice() {
+            [] => None,
+            [one] => Some(one.to_string()),
+            many => Some(format!(
+                "{}pq-doctor scan{}",
+                if many.iter().any(|l| l.starts_with("sudo ")) {
+                    "sudo "
+                } else {
+                    ""
+                },
+                if many.iter().any(|l| l.contains(" -v")) {
+                    " -v"
+                } else {
+                    ""
+                }
+            )),
+        };
+        let mut all: Vec<String> = lines.into_iter().map(String::from).collect();
+        all.extend(rerun);
+        (!all.is_empty()).then(|| all.join("\n"))
+    };
+    let mut fixes_rows = rows.clone();
+    fixes_rows.sort_unstable();
+    Action {
+        number: 0,
+        priority: rows
+            .iter()
+            .map(|&i| priority(&findings[i], findings))
+            .min()
+            .unwrap_or(Priority::Then),
+        title: title_for(anchor, anchor.fix.as_ref().and_then(lead_step)),
+        fixes: fixes_rows
+            .iter()
+            .map(|&i| findings[i].layer.clone())
+            .collect(),
+        sudo: steps
+            .iter()
+            .any(|s| s.code.as_deref().is_some_and(|c| c.contains("sudo "))),
+        steps,
+        verify,
+        rows,
+        origin,
+    }
+}
+
+/// The plan: every row with a fix, grouped into actions, ranked and
+/// numbered. No row is dropped: each is in exactly one action.
+pub fn plan(findings: &[Finding]) -> Vec<Action> {
+    #[derive(PartialEq)]
+    enum Key {
+        Runtime(String),
+        Step(Step),
+        Alone(usize),
+    }
+    let todo: Vec<usize> = (0..findings.len())
+        .filter(|&i| findings[i].fix.is_some())
+        .collect();
+    let has = |check: &str| todo.iter().any(|&i| findings[i].check == check);
+    let mut groups: Vec<(Key, Vec<usize>)> = Vec::new();
+    for &i in &todo {
+        let f = &findings[i];
+        let runtime = f
+            .check
+            .strip_prefix("outbound-")
+            .or_else(|| f.check.strip_prefix("versions-"));
+        let key = match runtime {
+            Some(rt) if has(&format!("outbound-{rt}")) && has(&format!("versions-{rt}")) => {
+                Key::Runtime(rt.to_string())
+            }
+            _ => match f.fix.as_ref().and_then(lead_step) {
+                Some(s) => Key::Step(s.clone()),
+                None => Key::Alone(i),
+            },
+        };
+        match groups.iter_mut().find(|g| g.0 == key) {
+            Some(g) => g.1.push(i),
+            None => groups.push((key, vec![i])),
+        }
+    }
+    let mut actions: Vec<Action> = groups
+        .into_iter()
+        .map(|(key, mut rows)| {
+            // A runtime's action is named after its versions row: installing a
+            // current version is what fixes both.
+            if matches!(key, Key::Runtime(_)) {
+                if let Some(p) = rows
+                    .iter()
+                    .position(|&i| findings[i].check.starts_with("versions-"))
+                {
+                    let r = rows.remove(p);
+                    rows.insert(0, r);
+                }
+            }
+            build(findings, rows)
+        })
+        .collect();
+    actions.sort_by_key(|a| {
+        (
+            a.priority,
+            std::cmp::Reverse(a.rows.len()),
+            a.rows.iter().copied().min(),
+        )
+    });
+    for (n, a) in actions.iter_mut().enumerate() {
+        a.number = n + 1;
+    }
+    actions
+}
+
+/// `1–3` or `4`.
+fn span(nums: &[usize]) -> String {
+    match nums {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [first, .., last] if last - first + 1 == nums.len() => format!("{first}–{last}"),
+        _ => nums
+            .iter()
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(", "),
+    }
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// The lines above the plan: how many actions, how they're ranked, which
+/// one fixes the most rows, what needs root.
+pub fn summary(actions: &[Action], st: &Style) -> String {
+    let rows: usize = actions.iter().map(|a| a.fixes.len()).sum();
+    let mut out = format!(
+        "{} {}\n",
+        st.bold(&format!(
+            "{} {} {}.",
+            plural(actions.len(), "action", "actions"),
+            if actions.len() == 1 { "fixes" } else { "fix" },
+            plural(rows, "row", "rows"),
+        )),
+        st.dim("pq-doctor changes nothing: run these yourself, then run pq-doctor again.")
+    );
+    let groups: Vec<String> = [Priority::First, Priority::Then, Priority::Optional]
+        .iter()
+        .filter_map(|p| {
+            let nums: Vec<usize> = actions
+                .iter()
+                .filter(|a| a.priority == *p)
+                .map(|a| a.number)
+                .collect();
+            (!nums.is_empty()).then(|| format!("{}: {}", p.heading(), span(&nums)))
+        })
+        .collect();
+    out.push_str(&format!("  {}\n", groups.join(" · ")));
+    if let Some(top) = actions
+        .iter()
+        .filter(|a| a.fixes.len() > 1)
+        .max_by_key(|a| (a.fixes.len(), std::cmp::Reverse(a.number)))
+    {
+        out.push_str(&format!(
+            "  Fixes the most: {}. {} ({})\n",
+            top.number,
+            top.title,
+            plural(top.fixes.len(), "row", "rows")
+        ));
+    }
+    let root: Vec<usize> = actions
+        .iter()
+        .filter(|a| a.sudo)
+        .map(|a| a.number)
+        .collect();
+    out.push_str(&format!(
+        "  Needs root: {}\n",
+        if root.is_empty() {
+            "none".to_string()
+        } else {
+            span(&root)
+        }
+    ));
+    out
+}
+
+/// A row name, with its status when that isn't plain "not PQ".
+fn row_name(f: &Finding) -> String {
+    if f.status == Status::NotPq {
+        f.layer.clone()
+    } else {
+        format!("{} ({})", f.layer, f.status.word())
+    }
+}
+
+/// The plan as text for a terminal. `brief`: one line per action.
+pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
+    let actions = plan(findings);
+    if actions.is_empty() {
         return format!(
             "{} every layer pq-doctor checked is post-quantum.\n",
             st.status(Status::Pq)
         );
     }
-    let mut out = String::new();
-    out.push_str(&format!(
-        "{} {}\n",
-        st.bold(&format!(
-            "{} thing{} to fix.",
-            todo.len(),
-            if todo.len() == 1 { "" } else { "s" }
-        )),
-        st.dim("pq-doctor changes nothing: run these yourself, then run pq-doctor again.")
-    ));
-    // The same step often fixes several rows (one OS upgrade fixes nginx,
-    // curl and PHP). Print it once and point back to it.
+    let mut out = summary(&actions, st);
+    let w = st.width.saturating_sub(10);
+    // A step shared with an earlier action is printed once and pointed back to.
     let mut seen: std::collections::HashMap<&Step, String> = std::collections::HashMap::new();
-    for (i, f) in todo.iter().enumerate() {
-        let r = f.fix.as_ref().unwrap();
+    let mut group = None;
+    for a in &actions {
+        if group != Some(a.priority) {
+            group = Some(a.priority);
+            if brief {
+                out.push_str(&format!("\n{}\n", st.bold(a.priority.heading())));
+            } else {
+                out.push_str(&format!(
+                    "\n{}  {}\n",
+                    st.bold(a.priority.heading()),
+                    st.dim(a.priority.about())
+                ));
+            }
+        }
+        let names: Vec<String> = {
+            let mut rows = a.rows.clone();
+            rows.sort_unstable();
+            rows.iter().map(|&i| row_name(&findings[i])).collect()
+        };
+        if brief {
+            out.push_str(&format!(
+                "  {} {}  {}\n",
+                st.bold(&format!("{}.", a.number)),
+                a.title,
+                st.dim(&format!("→ fixes {}", names.join(", ")))
+            ));
+            continue;
+        }
         out.push_str(&format!(
-            "\n{} {}  {}\n",
-            st.bold(&format!("{}.", i + 1)),
-            st.bold(&f.layer),
-            st.status(f.status)
+            "\n{} {}{}\n",
+            st.bold(&format!("{}.", a.number)),
+            st.bold(&a.title),
+            if a.sudo {
+                format!("  {}", st.dim("(sudo)"))
+            } else {
+                String::new()
+            }
         ));
-        let w = st.width.saturating_sub(10);
-        for (k, line) in crate::ui::wrap(&f.detail, w).iter().enumerate() {
-            let label = if k == 0 { "Found" } else { "     " };
-            out.push_str(&format!("   {}  {}\n", st.dim(label), line));
+        let label = |out: &mut String, name: &str, text: &str| {
+            for (k, line) in crate::ui::wrap(text, w).iter().enumerate() {
+                let l = if k == 0 { name } else { "     " };
+                out.push_str(&format!("   {}  {}\n", st.dim(l), line));
+            }
+        };
+        label(&mut out, "Fixes", &names.join(", "));
+        let multi = a.rows.len() > 1;
+        let mut rows = a.rows.clone();
+        rows.sort_unstable();
+        for (k, &i) in rows.iter().enumerate() {
+            let f = &findings[i];
+            let text = if multi {
+                format!("{}: {}", f.layer, f.detail)
+            } else {
+                f.detail.clone()
+            };
+            label(&mut out, if k == 0 { "Found" } else { "     " }, &text);
         }
-        for (k, line) in crate::ui::wrap(&r.summary, w).iter().enumerate() {
-            let label = if k == 0 { "Why  " } else { "     " };
-            out.push_str(&format!("   {}  {}\n", st.dim(label), line));
+        if let Some(r) = findings[a.rows[0]].fix.as_ref() {
+            label(&mut out, "Why  ", &r.summary);
         }
-        for (j, s) in r.steps.iter().enumerate() {
-            let id = format!("{}{}", i + 1, (b'a' + j as u8) as char);
-            let letter = (b'a' + j as u8) as char;
+        for (j, s) in a.steps.iter().enumerate() {
+            let letter = (b'a' + (j as u8).min(25)) as char;
             if let Some(first) = seen.get(s) {
                 out.push_str(&format!(
                     "   {letter}. {}\n",
@@ -1579,8 +2247,14 @@ pub fn render(findings: &[Finding], st: &Style) -> String {
                 ));
                 continue;
             }
-            seen.insert(s, id);
-            for (k, line) in crate::ui::wrap(&s.text, st.width.saturating_sub(6))
+            seen.insert(s, format!("{}{letter}", a.number));
+            // A step only one of the rows needs says which.
+            let text = if multi && a.origin[j] != a.rows[0] {
+                format!("For {}: {}", findings[a.origin[j]].layer, s.text)
+            } else {
+                s.text.clone()
+            };
+            for (k, line) in crate::ui::wrap(&text, st.width.saturating_sub(6))
                 .iter()
                 .enumerate()
             {
@@ -1596,16 +2270,31 @@ pub fn render(findings: &[Finding], st: &Style) -> String {
                 }
             }
         }
-        if let Some(v) = &r.verify {
+        if let Some(v) = &a.verify {
             out.push_str(&format!("   {}\n", st.dim("Check")));
             for line in v.lines() {
                 out.push_str(&format!("        {}\n", st.code(line)));
             }
         }
+        let mut links: Vec<String> = Vec::new();
+        for &i in &a.rows {
+            let l = crate::report::glossary_link(&findings[i].check);
+            if !links.contains(&l) {
+                links.push(l);
+            }
+        }
+        for (k, l) in links.iter().enumerate() {
+            out.push_str(&format!(
+                "   {}   {}\n",
+                st.dim(if k == 0 { "More" } else { "    " }),
+                st.dim(l)
+            ));
+        }
+    }
+    if brief {
         out.push_str(&format!(
-            "   {}   {}\n",
-            st.dim("More"),
-            st.dim(&crate::report::glossary_link(&f.check))
+            "\n{}\n",
+            st.dim("The commands for each: the same command without --brief.")
         ));
     }
     out
@@ -1963,8 +2652,8 @@ mod tests {
             ),
         ];
         attach(&mut fs, &Os::Debian(13));
-        let out = render(&fs, &Style::plain(100));
-        assert!(out.starts_with("1 thing to fix"));
+        let out = render(&fs, &Style::plain(100), false);
+        assert!(out.starts_with("1 action fixes 1 row."), "{out}");
         assert!(out.contains("Tailscale") && !out.contains("SSH server"));
         // A shared step is printed once.
         let mut two = vec![
@@ -1980,10 +2669,13 @@ mod tests {
             ),
         ];
         attach(&mut two, &Os::Ubuntu(24, 4));
-        let out = render(&two, &Style::plain(100));
+        let out = render(&two, &Style::plain(100), false);
         assert_eq!(out.matches("do-release-upgrade").count(), 1, "{out}");
-        assert!(out.contains("Same as step 1a above."));
-        let none = render(&fs[..1], &Style::plain(100));
+        assert!(
+            out.contains("Fixes  System OpenSSL, curl outbound"),
+            "{out}"
+        );
+        let none = render(&fs[..1], &Style::plain(100), false);
         assert!(none.starts_with("post-quantum every layer"));
     }
     #[test]
@@ -2026,5 +2718,531 @@ mod tests {
             .any(|t| t.starts_with("haproxy :443: links the system OpenSSL")));
         assert!(text.iter().any(|t| t.contains("aws-lc-rs")));
         assert!(!text.iter().any(|t| t.contains("caddy")));
+    }
+
+    fn ubuntu_server() -> Vec<Finding> {
+        let mut fs = vec![
+            f(
+                "System OpenSSL",
+                Status::NotPq,
+                "OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested)",
+            ),
+            f(
+                "HTTPS on this box (:443)",
+                Status::NotPq,
+                "TLS 1.3, classical only: X25519",
+            ),
+            f(
+                "nginx config",
+                Status::NotPq,
+                "OpenSSL 3.0.13 has no ML-KEM; no ssl_ecdh_curve override",
+            ),
+            f("SSH server (:22)", Status::Pq, "OpenSSH_9.6p1"),
+            f(
+                "curl outbound",
+                Status::NotPq,
+                "negotiated X25519, classical (OpenSSL 3.0.13)",
+            ),
+            f(
+                "PHP outbound (curl ext)",
+                Status::NotPq,
+                "negotiated X25519, classical (OpenSSL 3.0.13)",
+            ),
+            f(
+                "PostgreSQL (:5432)",
+                Status::NotPq,
+                "TLS 1.3, classical only: secp256r1",
+            ),
+            f(
+                "Google Chrome (browser)",
+                Status::NotPq,
+                "120.0: no ML-KEM by default",
+            )
+            .with_check("browser"),
+        ];
+        attach(&mut fs, &Os::Ubuntu(24, 4));
+        fs
+    }
+
+    #[test]
+    fn priority_ranking() {
+        use Priority::*;
+        let p = |row: Finding| priority(&row, std::slice::from_ref(&row));
+        // Network-facing, and the system library servers link.
+        assert_eq!(
+            p(f("System OpenSSL", Status::NotPq, "OpenSSL 3.0.13")),
+            First
+        );
+        assert_eq!(p(f("nginx config", Status::NotPq, "x")), First);
+        assert_eq!(p(f("SSH server (:22)", Status::NotPq, "x")), First);
+        assert_eq!(p(f("tls api.example.com:443", Status::NotPq, "x")), First);
+        assert_eq!(p(f("postgres db:5432", Status::NotPq, "x")), First);
+        assert_eq!(
+            p(f("Asterisk media (SRTP)", Status::NotPq, "x").with_check("asterisk-media")),
+            First
+        );
+        // macOS's LibreSSL: only local tools use it.
+        assert_eq!(
+            p(f("System OpenSSL", Status::NotPq, "LibreSSL 3.3.6")),
+            Then
+        );
+        // Outbound clients and runtimes.
+        assert_eq!(p(f("curl outbound", Status::NotPq, "x")), Then);
+        assert_eq!(p(f("Java", Status::NotPq, "x")), Then);
+        assert_eq!(p(f("Homebrew OpenSSL", Status::NotPq, "x")), Then);
+        // No verdict yet.
+        assert_eq!(
+            p(f(
+                "tls x:443",
+                Status::Unknown,
+                "connecting to x:443: timed out"
+            )),
+            Then
+        );
+        // Developer tools, installed versions, browsers, notes.
+        assert_eq!(
+            p(f("Node.js versions installed", Status::Partial, "x").with_check("versions-node")),
+            Optional
+        );
+        assert_eq!(
+            p(f("gh (Go CLI)", Status::NotPq, "x").with_check("go-cli")),
+            Optional
+        );
+        assert_eq!(
+            p(f("Safari (browser)", Status::NotPq, "x").with_check("browser")),
+            Optional
+        );
+        assert_eq!(p(f("Tailscale", Status::Partial, "x")), Optional);
+        // Listening services: a row of its own means it listens beyond loopback.
+        assert_eq!(
+            p(
+                f("phpstorm :9000 (JVM)", Status::NotPq, "JVM: JDK 25 · pid 1")
+                    .with_check("services")
+            ),
+            First
+        );
+        let summary = f(
+            "Listening services",
+            Status::Partial,
+            "3 listening processes",
+        )
+        .with_check("services")
+        .with_items(vec![
+            crate::report::Item {
+                name: "postgres :5432,:5433".into(),
+                status: None,
+                detail: "covered above · pid 7 · loopback only".into(),
+            },
+            crate::report::Item {
+                name: "redis-server :6379".into(),
+                status: None,
+                detail: "covered above · pid 8".into(),
+            },
+        ]);
+        assert_eq!(p(summary.clone()), Optional);
+        // A local database: loopback only per the services row → Then;
+        // listening beyond it, or not known → First.
+        let pg = f("PostgreSQL (:5432)", Status::NotPq, "SSL turned off");
+        let redis = f("Redis (:6379)", Status::NotPq, "no TLS on this port");
+        let mysql = f("MySQL/MariaDB (:3306)", Status::NotPq, "SSL turned off");
+        let all = vec![pg.clone(), redis.clone(), mysql.clone(), summary];
+        assert_eq!(priority(&pg, &all), Then);
+        assert_eq!(priority(&redis, &all), First);
+        assert_eq!(priority(&mysql, &all), First);
+        assert_eq!(local_port("PostgreSQL (:5432)"), Some("5432"));
+        assert_eq!(local_port("postgres db:5432"), None);
+    }
+
+    #[test]
+    fn rows_sharing_a_fix_become_one_action() {
+        let fs = ubuntu_server();
+        let actions = plan(&fs);
+        // Nothing disappears: every row with a fix is in exactly one action.
+        let mut fixed: Vec<&str> = actions
+            .iter()
+            .flat_map(|a| a.fixes.iter().map(String::as_str))
+            .collect();
+        fixed.sort_unstable();
+        let mut want: Vec<&str> = fs
+            .iter()
+            .filter(|x| x.fix.is_some())
+            .map(|x| x.layer.as_str())
+            .collect();
+        want.sort_unstable();
+        assert_eq!(fixed, want);
+        // The OS upgrade fixes the library, nginx, HTTPS, curl and PHP.
+        let os = &actions[0];
+        assert_eq!(os.number, 1);
+        assert_eq!(os.priority, Priority::First);
+        assert_eq!(os.title, "Upgrade Ubuntu 24.04 to 26.04 LTS");
+        assert_eq!(
+            os.fixes,
+            [
+                "System OpenSSL",
+                "HTTPS on this box (:443)",
+                "nginx config",
+                "curl outbound",
+                "PHP outbound (curl ext)"
+            ]
+        );
+        assert!(os.sudo);
+        assert_eq!(
+            os.steps
+                .iter()
+                .filter(|s| s.code.as_deref() == Some("sudo do-release-upgrade"))
+                .count(),
+            1
+        );
+        // One check: the reruns of pq-doctor collapse into one line.
+        let v = os.verify.as_deref().unwrap();
+        assert_eq!(
+            v.lines().filter(|l| l.contains("pq-doctor")).count(),
+            1,
+            "{v}"
+        );
+        assert!(
+            v.contains("openssl version") && v.contains("nginx -V"),
+            "{v}"
+        );
+        // PostgreSQL needs more than the upgrade: its own action, pointing back.
+        let pg = actions
+            .iter()
+            .find(|a| a.fixes == ["PostgreSQL (:5432)"])
+            .unwrap();
+        assert_eq!(pg.priority, Priority::First);
+        assert!(
+            pg.title
+                .starts_with("PostgreSQL 17 or older: upgrade to 18"),
+            "{}",
+            pg.title
+        );
+        let out = render(&fs, &Style::plain(100), false);
+        assert_eq!(out.matches("sudo do-release-upgrade").count(), 1, "{out}");
+        assert!(out.contains("Same as step 1a above."), "{out}");
+        assert!(out.contains("For nginx config: Restart nginx"), "{out}");
+        // Ranked: the browser is optional and comes last.
+        let last = actions.last().unwrap();
+        assert_eq!(last.priority, Priority::Optional);
+        assert_eq!(last.fixes, ["Google Chrome (browser)"]);
+        let first = out.find("Do first").unwrap();
+        let optional = out.find("\nOptional").unwrap();
+        assert!(
+            first < out.find("Upgrade Ubuntu").unwrap()
+                && optional > out.find("PostgreSQL 17").unwrap()
+        );
+    }
+
+    #[test]
+    fn a_runtime_outbound_and_versions_rows_merge() {
+        let mut fs = vec![
+            f(
+                "Node.js outbound",
+                Status::NotPq,
+                "OpenSSL 3.0.19 has no ML-KEM; needs OpenSSL 3.5+",
+            ),
+            f(
+                "Python outbound",
+                Status::NotPq,
+                "LibreSSL 2.8.3 has no ML-KEM; needs OpenSSL 3.5+",
+            ),
+            f(
+                "Node.js versions installed",
+                Status::Partial,
+                "3 of 12 installed versions PQ",
+            )
+            .with_check("versions-node"),
+        ];
+        attach(&mut fs, &Os::Mac);
+        let actions = plan(&fs);
+        assert_eq!(actions.len(), 2);
+        let node = &actions[0];
+        assert_eq!(
+            node.fixes,
+            ["Node.js outbound", "Node.js versions installed"]
+        );
+        // Named after the versions row: installing a current version fixes both.
+        assert_eq!(
+            node.title,
+            "Install a current Node.js LTS and make it the default"
+        );
+        assert_eq!(
+            node.steps
+                .iter()
+                .filter(|s| s.code.as_deref() == Some("nvm install 22 && nvm alias default 22"))
+                .count(),
+            1
+        );
+        assert_eq!(node.verify.as_deref(), Some("pq-doctor scan"));
+        // No versions row for Python: its outbound row stands alone.
+        assert_eq!(actions[1].fixes, ["Python outbound"]);
+    }
+
+    #[test]
+    fn homebrew_curl_fixes_the_mac_rows_at_once() {
+        let mut fs = vec![
+            f(
+                "System OpenSSL",
+                Status::NotPq,
+                "LibreSSL 3.3.6: doesn't support X25519MLKEM768 (tested)",
+            ),
+            f(
+                "curl outbound",
+                Status::NotPq,
+                "LibreSSL 3.3.6 has no ML-KEM; needs OpenSSL 3.5+",
+            ),
+            f(
+                "git over HTTPS",
+                Status::NotPq,
+                "git version 2.54.0 (Apple Git-157): LibreSSL 3.3.6 has no ML-KEM",
+            )
+            .with_check("outbound-curl"),
+            f(
+                "nvm downloads",
+                Status::NotPq,
+                "nvm downloads Node.js with /usr/bin/curl",
+            )
+            .with_check("outbound-curl"),
+        ];
+        attach(&mut fs, &Os::Mac);
+        let actions = plan(&fs);
+        assert_eq!(actions.len(), 1, "{actions:#?}");
+        let a = &actions[0];
+        assert_eq!(a.fixes.len(), 4);
+        assert_eq!(a.priority, Priority::Then);
+        assert_eq!(
+            a.title,
+            "Install Homebrew's OpenSSL, curl and git, and put them first on PATH"
+        );
+        assert!(!a.sudo);
+        // git's own alternatives are still there, and say which row they're for.
+        let out = render(&fs, &Style::plain(100), false);
+        assert!(
+            out.contains("For git over HTTPS: Or use SSH remotes"),
+            "{out}"
+        );
+        assert_eq!(
+            out.matches("brew install openssl curl git").count(),
+            1,
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn summary_says_how_many_what_first_and_what_needs_root() {
+        let fs = ubuntu_server();
+        let actions = plan(&fs);
+        let s = summary(&actions, &Style::plain(100));
+        let lines: Vec<&str> = s.lines().collect();
+        assert!((3..=5).contains(&lines.len()), "{s}");
+        assert!(
+            lines[0].starts_with(&format!("{} actions fix 7 rows.", actions.len())),
+            "{s}"
+        );
+        assert!(
+            lines[1].contains("Do first: 1–")
+                && lines[1].contains(&format!("Optional: {}", actions.len())),
+            "{s}"
+        );
+        assert!(
+            lines[2].contains("Fixes the most: 1. Upgrade Ubuntu 24.04 to 26.04 LTS (5 rows)"),
+            "{s}"
+        );
+        assert!(lines[3].starts_with("  Needs root: 1"), "{s}");
+        assert_eq!(span(&[1, 2, 3]), "1–3");
+        assert_eq!(span(&[2, 5]), "2, 5");
+        assert_eq!(span(&[4]), "4");
+        // Nothing needs root: say so.
+        let mut mac = vec![f("Safari (browser)", Status::NotPq, "x").with_check("browser")];
+        attach(&mut mac, &Os::Mac);
+        let s = summary(&plan(&mac), &Style::plain(100));
+        assert!(
+            s.contains("Needs root: none") && !s.contains("Fixes the most"),
+            "{s}"
+        );
+    }
+
+    #[test]
+    fn brief_is_one_line_per_action() {
+        let fs = ubuntu_server();
+        let actions = plan(&fs);
+        let out = render(&fs, &Style::plain(100), true);
+        let items: Vec<&str> = out
+            .lines()
+            .filter(|l| {
+                l.trim_start()
+                    .split('.')
+                    .next()
+                    .is_some_and(|n| n.parse::<usize>().is_ok())
+            })
+            .collect();
+        assert_eq!(items.len(), actions.len(), "{out}");
+        assert!(
+            items[0]
+                .starts_with("  1. Upgrade Ubuntu 24.04 to 26.04 LTS  → fixes System OpenSSL, "),
+            "{out}"
+        );
+        assert!(
+            !out.contains("sudo do-release-upgrade") && !out.contains("Check"),
+            "{out}"
+        );
+        assert!(
+            out.contains("\nDo first\n") && out.contains("\nOptional\n"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn titles_are_one_short_line() {
+        assert_eq!(
+            short("Upgrade Ubuntu 24.04 to 26.04 LTS. Ubuntu doesn't backport OpenSSL 3.5 to older releases."),
+            "Upgrade Ubuntu 24.04 to 26.04 LTS"
+        );
+        assert_eq!(
+            short("Upgrade Debian 12 to Debian 13 (trixie), which ships OpenSSL 3.5. Follow the notes"),
+            "Upgrade Debian 12 to Debian 13, which ships OpenSSL 3.5"
+        );
+        assert_eq!(
+            short("phpstorm :9000 (JVM): runs on a JDK before 27. Move it"),
+            "phpstorm :9000: runs on a JDK before 27"
+        );
+        // A `;` inside parentheses doesn't end the sentence.
+        assert_eq!(short("Turn it on (`a`; b) now. More"), "Turn it on now");
+        let long = short(&"word ".repeat(40));
+        assert!(long.chars().count() <= 90 && long.ends_with('…'), "{long}");
+    }
+
+    #[test]
+    fn service_commands_follow_the_os() {
+        let pg_off = f(
+            "PostgreSQL (:5432)",
+            Status::NotPq,
+            "SSL turned off: connections are plaintext",
+        );
+        let pg = f(
+            "PostgreSQL (:5432)",
+            Status::NotPq,
+            "TLS 1.3, classical only: secp256r1",
+        );
+        let redis = f(
+            "Redis (:6379)",
+            Status::NotPq,
+            "no TLS on this port (plaintext)",
+        );
+        let mysql = f(
+            "MySQL/MariaDB (:3306)",
+            Status::NotPq,
+            "SSL turned off: connections are plaintext",
+        );
+        let nginx_pin = f(
+            "nginx config",
+            Status::NotPq,
+            "ssl_ecdh_curve pins classical groups (prime256v1)",
+        );
+        let nginx_lib = f(
+            "nginx config",
+            Status::NotPq,
+            "OpenSSL 3.0.13 has no ML-KEM",
+        );
+        let apache_pin = f(
+            "Apache config",
+            Status::NotPq,
+            "SSLOpenSSLConfCmd Curves pins classical groups",
+        );
+        let https = f(
+            "HTTPS on this box (:443)",
+            Status::NotPq,
+            "TLS 1.3, classical only: X25519",
+        );
+        let php = f(
+            "PHP outbound (curl ext)",
+            Status::NotPq,
+            "negotiated X25519, classical (OpenSSL 3.0.13)",
+        );
+        let rows = [
+            &pg_off,
+            &pg,
+            &redis,
+            &mysql,
+            &nginx_pin,
+            &nginx_lib,
+            &apache_pin,
+            &https,
+            &php,
+        ];
+        let codes = |os: &Os| -> String {
+            rows.iter()
+                .flat_map(|r| remedy(r, os).unwrap().steps)
+                .filter_map(|s| s.code)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        // macOS: Homebrew services and paths, no systemd, nothing under /etc.
+        let mac = codes(&Os::Mac);
+        assert!(
+            !mac.contains("systemctl") && !mac.contains(" /etc/") && !mac.contains("'/etc/"),
+            "{mac}"
+        );
+        for want in [
+            "brew services restart postgresql@18",
+            "brew services restart redis",
+            "brew services restart mysql",
+            "nginx -t && brew services restart nginx",
+            "brew services restart nginx",
+            "$(brew --prefix)/etc/httpd",
+            "brew services restart php",
+            "sudo lsof -nP -iTCP:443",
+        ] {
+            assert!(mac.contains(want), "missing {want} in {mac}");
+        }
+        // Linux keeps systemd.
+        let linux = codes(&Os::Ubuntu(24, 4));
+        for want in [
+            "sudo systemctl reload postgresql",
+            "sudo systemctl restart redis-server",
+            "sudo systemctl restart mysql",
+            "sudo nginx -t && sudo systemctl reload nginx",
+            "sudo systemctl restart php8.4-fpm",
+            "/etc/redis/tls/redis.crt",
+        ] {
+            assert!(linux.contains(want), "missing {want} in {linux}");
+        }
+        assert!(!linux.contains("brew services"), "{linux}");
+        // Windows: its services.
+        let win = codes(&Os::Windows);
+        assert!(
+            win.contains("Restart-Service postgresql-x64-18")
+                && win.contains("Restart-Service MySQL84"),
+            "{win}"
+        );
+        assert!(
+            win.contains("nginx -t && nginx -s reload") && !win.contains("systemctl"),
+            "{win}"
+        );
+        // ssl_groups needs PostgreSQL 18: the plan checks the version first.
+        for row in [&pg_off, &pg] {
+            let r = remedy(row, &Os::Mac).unwrap();
+            let check = r
+                .steps
+                .iter()
+                .position(|s| s.text.starts_with("Check the version first"))
+                .unwrap();
+            let groups = r
+                .steps
+                .iter()
+                .position(|s| s.code.as_deref().is_some_and(|c| c.contains("ssl_groups")))
+                .unwrap();
+            assert!(check < groups);
+        }
+    }
+
+    #[test]
+    fn actions_in_json() {
+        let actions = plan(&ubuntu_server());
+        let v = serde_json::to_value(&actions[0]).unwrap();
+        assert_eq!(v["number"], 1);
+        assert_eq!(v["priority"], "first");
+        assert_eq!(v["sudo"], true);
+        assert!(v["fixes"].as_array().unwrap().len() == 5);
+        assert!(v.get("rows").is_none() && v.get("origin").is_none());
     }
 }

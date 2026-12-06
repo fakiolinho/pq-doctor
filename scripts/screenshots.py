@@ -68,10 +68,10 @@ def run(cmd: str) -> str:
 
 
 def alt(name: str, text: str) -> str:
-    """The alt text, with the run's own summary line (counts or "N things to fix")."""
+    """The alt text, with the run's own summary line (counts or "N actions fix M rows")."""
     lines = [l.strip() for l in text.split("\n")]
     summary = next((l for l in lines if " · " in l and ("post-quantum" in l or "not PQ" in l)), None) \
-        or next((l.split(".")[0] for l in lines if "things to fix" in l), "")
+        or next((l.split(".")[0] for l in lines if re.search(r"\d+ actions? fix", l)), "")
     return ALT[name].format(summary=summary.replace(" · ", ", "))
 
 
