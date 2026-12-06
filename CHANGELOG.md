@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Docs: [Who it's for](https://fakiolinho.github.io/pq-doctor/getting-started/who-is-it-for/)** ([#79](https://github.com/fakiolinho/pq-doctor/issues/79)). It gives eight paths, each with the commands to run in order and what to expect: Linux server admins, platform teams (containers, Kubernetes, CI), endpoint assessors, migration and security leads, developers on laptops, device and app owners, telephony teams, and locked-down environments. It also has a "What pq-doctor does, and what it doesn't" section that sets expectations: key exchange only, measured vs inferred, read-only, not a vulnerability scanner, and most fixes are upgrades. It is linked from the home page, the quickstart and the README.
+
 ## 0.11.2 - 2026-12-06
 
 ### Changed

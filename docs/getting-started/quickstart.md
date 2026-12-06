@@ -1,6 +1,6 @@
 # Quickstart
 
-Five minutes from install to your first fix.
+Five minutes from install to your first fix. This is the server path. For containers, endpoints, devices, laptops or reports for a security lead, see [Who it's for](who-is-it-for.md).
 
 ## 1. Audit a server
 

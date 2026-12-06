@@ -122,6 +122,8 @@ There are also `.deb` and `.rpm` packages, static binaries and a container image
 
 ## Quick start
 
+Pick your path, with the commands for your role and what to expect: [Who it's for](https://fakiolinho.github.io/pq-doctor/getting-started/who-is-it-for/).
+
 ```bash
 # 1. Audit this server: no root needed, and nothing leaves the machine
 pq-doctor scan
