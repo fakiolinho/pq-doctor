@@ -18,7 +18,7 @@ You get one row per layer it found. On a terminal the status words are colored:
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.9.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.10.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
@@ -68,7 +68,7 @@ sudo pq-doctor heal
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.9.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.10.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   heal · 11 layers checked
 
