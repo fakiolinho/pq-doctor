@@ -80,6 +80,7 @@ cargo binstall pq-doctor                                            # or: cargo 
 
 ```powershell
 irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex          # Windows (x64, ARM64)
+winget install fakiolinho.pq-doctor                                    # or winget
 scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket  # or Scoop
 scoop install fakiolinho/pq-doctor
 ```

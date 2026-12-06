@@ -466,6 +466,25 @@ jobs:
 
   # Skipped until the owner has published once, added a trusted publisher on
   # crates.io and set CRATES_PUBLISH to "true" (see RELEASING.md).
+  winget:
+    name: Update the winget package
+    needs: [version, github-release]
+    # Set the WINGET_PUBLISH variable to true and the WINGET_TOKEN secret (a
+    # classic token with public_repo, from the account that owns the
+    # winget-pkgs fork) to turn this on. It opens the update PR in
+    # microsoft/winget-pkgs; it never blocks a release.
+    if: vars.WINGET_PUBLISH == 'true' && !contains(needs.version.outputs.version, '-')
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: fakiolinho.pq-doctor
+          version: ${{ needs.version.outputs.version }}
+          release-tag: v${{ needs.version.outputs.version }}
+          installers-regex: '-pc-windows-msvc\.zip$'
+          token: ${{ secrets.WINGET_TOKEN }}
+
   crates-publish:
     name: Publish to crates.io
     needs: [version, github-release]

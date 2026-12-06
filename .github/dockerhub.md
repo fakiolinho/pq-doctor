@@ -49,6 +49,7 @@ To audit a **server** or **all running containers** from the host, install the b
 ```bash
 brew install fakiolinho/tap/pq-doctor                               # macOS, Linux
 curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh   # Linux, macOS
+winget install fakiolinho.pq-doctor                                 # Windows
 scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket; scoop install fakiolinho/pq-doctor   # Windows
 ```
 
