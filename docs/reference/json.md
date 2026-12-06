@@ -142,6 +142,9 @@ If two rows of one report still get the same id, the later ones get `-2`, `-3`, 
 
 Each report's `hostname` and `os` describe the machine that made it, which is the asset itself only for `scan`. With `--redact`, each report's asset and host names are pseudonyms (the same ones `--redact` gives that report on its own, with the same key), and so are the names in its rows; ids are made again from the redacted rows.
 
+!!! note "Unpacking a fleet report"
+    Every finding's `asset` equals the `asset` of an entry in `assets[]` (and its `scope`, when the finding has one), also with `--redact`, where both get the same pseudonym. A tool can split a fleet report back into one report per asset by matching the two. A test (`every_finding_names_an_entry_of_assets`) keeps this true. Without `--all`, each (`asset`, `scope`) appears once in `assets[]`. With `--all`, one asset can appear once per merged report, and its findings can't be told apart by report, so don't unpack `--all` output per asset.
+
 ## `heal --json`
 
 `heal --json` adds one field, `actions`: the plan as `heal` prints it, ranked and grouped.

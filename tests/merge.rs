@@ -335,3 +335,64 @@ fn plan_lists_the_files_and_contacts_nothing() {
     assert!(reads[1].as_str().unwrap().starts_with("stdin"));
     assert_eq!(p["outbound"][0], "none");
 }
+
+/// The contract fleet consumers rely on (a server unpacks a fleet report into
+/// one report per asset): every finding's `asset` (and `scope`, when it has
+/// one) names an entry of `assets[]`, also when names are redacted.
+#[test]
+fn every_finding_names_an_entry_of_assets() {
+    let d = dir("contract");
+    samples(&d);
+    for args in [
+        vec!["--json"],
+        vec!["--json", "--redact-key", "k"],
+        vec!["--json", "--all"],
+    ] {
+        let mut a = vec!["merge", d.to_str().unwrap()];
+        a.extend(args.iter().copied());
+        let v = json_of(&run(&a));
+        let assets: Vec<(String, String)> = v["assets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| {
+                (
+                    x["asset"].as_str().unwrap().to_string(),
+                    x["scope"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        let findings = v["findings"].as_array().unwrap();
+        assert!(!findings.is_empty(), "{args:?}");
+        for f in findings {
+            let asset = f["asset"].as_str().unwrap();
+            let ok = match f.get("scope").and_then(|s| s.as_str()) {
+                Some(scope) => assets.iter().any(|(a, s)| a == asset && s == scope),
+                None => assets.iter().any(|(a, _)| a == asset),
+            };
+            assert!(ok, "{args:?}: finding asset {asset} not in assets[]");
+        }
+        // And each asset's row count is the number of findings tagged with it
+        // (an asset may have none: a cluster with nothing to probe). With --all
+        // one asset can appear once per report, so its entries are summed.
+        for (a, _) in &assets {
+            let n = findings.iter().filter(|f| f["asset"] == a.as_str()).count() as u64;
+            let total: u64 = v["assets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|x| x["asset"] == a.as_str())
+                .map(|x| x["counts"]["total"].as_u64().unwrap())
+                .sum();
+            assert_eq!(total, n, "{args:?}: {a}");
+        }
+        // Without --all, each (asset, scope) appears once: safe to unpack.
+        if !args.contains(&"--all") {
+            let mut seen = std::collections::HashSet::new();
+            assert!(
+                assets.iter().all(|k| seen.insert(k.clone())),
+                "{args:?}: duplicate asset"
+            );
+        }
+    }
+}
