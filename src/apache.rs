@@ -419,16 +419,16 @@ pub fn audit(
                 _ => (system_lib, "system"),
             };
             let mut row = finding(Ok(&cfg.text), lib, src, policy);
+            // No TLS at all (macOS ships Apache like this): nothing about
+            // key exchange to report, so no row.
             if row.status == Status::Info {
-                row.detail = format!(
-                    "no `SSLEngine on` in {} or its includes: Apache serves no TLS here",
-                    cfg.main
-                );
+                return None;
             }
             if !cfg.unreadable.is_empty() && row.status != Status::NotPq {
                 row.detail.push_str(&format!(
-                    " ({} included file(s) not readable; run as root)",
-                    cfg.unreadable.len()
+                    " ({} file(s) included from {} not readable; run as root)",
+                    cfg.unreadable.len(),
+                    cfg.main
                 ));
             }
             Some(row)
@@ -581,8 +581,8 @@ mod tests {
         assert!(f.detail.contains("(prime256v1)"), "{}", f.detail);
 
         std::fs::remove_file(root.join("etc/apache2/sites-enabled/default-ssl.conf")).unwrap();
-        let f = audit(&root, false, OSSL35, None, None).unwrap();
-        assert_eq!(f.status, Status::Info, "the available site isn't read");
+        // Only sites-available has TLS, and it isn't read: no TLS, so no row.
+        assert!(audit(&root, false, OSSL35, None, None).is_none());
         assert!(audit(Path::new("/nonexistent-pqd"), false, OSSL35, None, None).is_none());
         assert_eq!(
             audit(Path::new("/nonexistent-pqd"), true, OSSL35, None, None)
