@@ -70,13 +70,21 @@ Each row comes from a known check (`nginx`, `postgres`, `outbound-php`, ...). Th
 |---|---|
 | OpenSSL older than 3.5 on **Ubuntu 22.04/24.04** | `do-release-upgrade` to 26.04: Ubuntu doesn't backport OpenSSL 3.5 |
 | ... on **Debian 12** | Upgrade to Debian 13 (trixie) |
-| ... on **RHEL/Alma/Rocky 9** | Move to EL10 |
+| ... on **RHEL/Alma/Rocky/Oracle 9** | `dnf upgrade` to 9.7+ (OpenSSL 3.5), add the crypto policy's PQ module, or move to EL10 |
+| ... on **EL8** | Move to EL10 (Leapp or ELevate, or reinstall) |
+| ... on **Amazon Linux 2** | No in-place path: move to Amazon Linux 2023 |
+| ... on **Amazon Linux 2023** | `dnf upgrade --releasever=latest`, then the crypto policy's PQ module |
+| ... on **SLES 15 / openSUSE Leap 15** | Migrate to 16 (`opensuse-migration-tool` on Leap) |
+| ... on **Tumbleweed, Arch, Wolfi** (rolling) | `zypper dup`, `pacman -Syu`, or pull the latest image and rebuild |
+| ... on **FreeBSD 14** | `freebsd-update` to FreeBSD 15 (base OpenSSL 3.5) |
+| ... on **OpenBSD** with LibreSSL older than 4.3 | `sysupgrade` |
+| ... on **Bottlerocket, Flatcar, Talos** | No package commands: scan the workloads with `pq-doctor docker` / `pq-doctor k8s` |
 | ... on **macOS** | Homebrew's OpenSSL, curl and git first on PATH, and a rebuilt Ruby/Python |
 | nginx **pins classical groups** | The exact `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;` line, then `nginx -t` and reload |
 | A runtime has OpenSSL 3.5 **but negotiated classical** | Look for what removed it: the RHEL crypto policy, an `openssl.cnf` `Groups` line, or per-app pins (`CURLOPT_SSL_EC_CURVES`, Node `ecdhCurve`, Python `set_ecdh_curve`, Ruby `ecdh_curves=`) |
 | **PostgreSQL 17 or older** | Check the version first, upgrade to 18, then `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (18's default doesn't include it) |
 | **PostgreSQL with TLS off** | Check the version first, `ssl = on`, `ssl_groups` on 18+, `hostssl` in pg_hba.conf |
-| **Reloading a service** | The OS's way: `systemctl` on Linux, `brew services restart` and `$(brew --prefix)/etc/...` paths on macOS, `Restart-Service` on Windows |
+| **Reloading a service** | The OS's way: `systemctl` on Linux, `service` on FreeBSD, `rcctl` (with `doas`) on OpenBSD, `brew services restart` and `$(brew --prefix)/etc/...` paths on macOS, `Restart-Service` on Windows |
 | **OpenSSH older than 9.9** | Upgrade. **9.9 or newer** but no PQ: a `KexAlgorithms` line is excluding it; here's the line |
 | **Redis, MongoDB, Elasticsearch, Kibana, Grafana, OTLP, Kafka, Meilisearch in plaintext** | That product's TLS config block |
 | A **remote TLS endpoint** that's classical | The library and config to change, and to ask the provider if it isn't yours |

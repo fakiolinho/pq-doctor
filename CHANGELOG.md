@@ -33,6 +33,23 @@ Building from source now needs Rust 1.88. That was already true, but Cargo.toml 
 - The security page lists `image`, `docker --no-exec`, `--rate`, `--redact` and the namespace-scoped manifest in its per-command table and network audit.
 - Commands, in `--help`, the docs, the README and llms.txt: scan, heal, probe, docker, **image**, k8s, pcap, app, logs, verify, push, trace-server, completions, man.
 
+### Added
+
+- **More OSes** ([#55](https://github.com/fakiolinho/pq-doctor/issues/55)). The host audit recognizes them from `/etc/os-release`, and `heal` gives each one its own commands and says plainly where a release has no path to ML-KEM:
+    - **Amazon Linux 2** (OpenSSL 1.0.2/1.1.1, end of support 2026-06-30): no in-place path, move to Amazon Linux 2023. Before, it was taken for an EL2 box. **Amazon Linux 2023**: `dnf upgrade --releasever=latest` (OpenSSL 3.5 since 2023.10.20260330), then `update-crypto-policies --set DEFAULT:PQ`, since its DEFAULT policy leaves ML-KEM out.
+    - **SUSE**: SLES 15 and openSUSE Leap 15 (OpenSSL 3.1) migrate to 16 (`opensuse-migration-tool` on Leap); SLES/Leap 16 (OpenSSL 3.5, OpenSSH 10, ML-KEM in DEFAULT) and Tumbleweed get `zypper` commands.
+    - **Arch** and Arch-based distros: `pacman -Syu`. **Wolfi and Chainguard images**: pull the latest image and rebuild (`apk upgrade` on a long-lived box).
+    - **Oracle Linux 8/9/10**, with RHEL: EL9 now gets `dnf upgrade` to 9.7+ (which rebased OpenSSL to 3.5) and the crypto policy's PQ module, instead of only "move to EL10"; EL8 gets Leapp/ELevate to EL10.
+    - **Bottlerocket, Flatcar and Talos**: the host isn't where TLS terminates, so the plan has no package commands and points at `pq-doctor docker` and `pq-doctor k8s`.
+    - **FreeBSD** (from os-release, or `uname -r` where it's missing): FreeBSD 14's base OpenSSL is 3.0, so `freebsd-update` to 15 (base OpenSSL 3.5); services restart with `service`. **OpenBSD**: `sysupgrade`, `rcctl`, and `doas` instead of `sudo`.
+    - Inside containers on these bases, the rebuild advice names the right base image (`amazonlinux:2023`, `opensuse/leap:16.0`, `archlinux:latest`, the latest Chainguard tag).
+- **A FreeBSD binary**: `pq-doctor-x86_64-unknown-freebsd.tar.gz` in every release, for FreeBSD 14 and newer on amd64, cross-compiled against a FreeBSD 14 sysroot (`scripts/build_freebsd.sh`) and smoke-tested on FreeBSD 14.4 and 15.1 in a VM before the release. `install.sh` picks it on FreeBSD. CI cross-compiles it on every pull request. There's no OpenBSD binary (Rust's OpenBSD targets are tier 3): build it there with `cargo install pq-doctor`. See [FreeBSD and OpenBSD](https://fakiolinho.github.io/pq-doctor/platforms/bsd/).
+- **End-to-end images in CI for Amazon Linux 2023, openSUSE Leap 16.0, Arch and Wolfi**, each with nginx and sshd, checking the verdicts each one should give.
+
+### Changed
+
+- **LibreSSL 4.3 and newer count as PQ ready.** LibreSSL 4.3.0 added the X25519MLKEM768 key share to TLS, and its libssl offers it first by default (OpenBSD 8.0 ships 4.4). LibreSSL 4.0 to 4.2 are now "not PQ ready" instead of "unknown": they have ML-KEM inside libcrypto at most, never in TLS. Rows that infer from a LibreSSL version say "needs LibreSSL 4.3+ or OpenSSL 3.5+".
+
 ## 0.12.0 - 2026-12-06
 
 **Upgrading from 0.11:**

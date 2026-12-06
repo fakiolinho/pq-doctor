@@ -1,7 +1,8 @@
 # Pushing a tag like v0.3.0 publishes a release:
 #   1. the tag must match Cargo.toml, and every CI check runs;
-#   2. static Linux (musl), macOS and Windows binaries are built and
-#      smoke-tested; every archive carries shell completions and a man page;
+#   2. static Linux (musl), macOS, Windows and FreeBSD binaries are built
+#      and smoke-tested (FreeBSD in a VM); every archive carries shell
+#      completions and a man page;
 #   3. .deb and .rpm packages are built and test-installed (Ubuntu, Fedora);
 #   4. a GitHub Release is created with the binaries, packages, install.sh,
 #      SHA256SUMS, build provenance and the CHANGELOG section as notes;
@@ -132,6 +133,65 @@ jobs:
           name: bin-${{ matrix.target }}
           path: out/*
 
+  # FreeBSD: cross-compiled on Linux with clang and a FreeBSD 14 sysroot
+  # (scripts/build_freebsd.sh), then smoke-tested on a real FreeBSD in a VM.
+  # The binary runs on FreeBSD 14 and newer. OpenBSD has no release binary:
+  # Rust's OpenBSD targets are tier 3 (no prebuilt std), so build from source
+  # there (docs/platforms/bsd.md).
+  freebsd:
+    name: Binary (x86_64-unknown-freebsd)
+    needs: [version, shell-files]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: shell-files
+          path: shell-files
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-freebsd
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm
+      - name: Build
+        run: scripts/build_freebsd.sh
+      - name: Package
+        run: |
+          mkdir -p out
+          cp -R shell-files/completions shell-files/man .
+          cp target/x86_64-unknown-freebsd/release/pq-doctor .
+          tar -czf out/pq-doctor-x86_64-unknown-freebsd.tar.gz pq-doctor README.md LICENSE completions man
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-x86_64-unknown-freebsd
+          path: out/*
+
+  freebsd-smoke:
+    name: FreeBSD ${{ matrix.release }} smoke test
+    needs: [freebsd]
+    strategy:
+      matrix:
+        # The oldest release the binary supports, and the newest.
+        release: ["14.4", "15.1"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: bin-x86_64-unknown-freebsd
+          path: out
+      - run: tar -xzf out/pq-doctor-x86_64-unknown-freebsd.tar.gz
+      - uses: vmactions/freebsd-vm@v1.6.0
+        with:
+          release: ${{ matrix.release }}
+          usesh: true
+          copyback: false
+          run: |
+            freebsd-version
+            ./pq-doctor --version
+            ./pq-doctor --brief
+            ./pq-doctor probe cloudflare.com --brief
+            ./pq-doctor man | cmp - man/pq-doctor.1
+            ./pq-doctor completions zsh | cmp - completions/pq-doctor.zsh
+
   packages:
     name: .deb and .rpm
     needs: [version, binaries]
@@ -180,7 +240,7 @@ jobs:
 
   github-release:
     name: GitHub Release
-    needs: [version, checks, binaries, packages]
+    needs: [version, checks, binaries, freebsd-smoke, packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write

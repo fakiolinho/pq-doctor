@@ -4,14 +4,15 @@
 
 | If it uses... | It's PQ by default when... |
 |---|---|
-| OpenSSL | **3.5 or newer**, and nothing pins `groups`/`curves`. Ubuntu 26.04, Debian 13 and RHEL 10 ship it; Ubuntu 24.04 and Debian 12 don't. **EL9 (Rocky, Alma, RHEL 9.x) ships 3.5 but its DEFAULT crypto policy removes ML-KEM:** run `update-crypto-policies --set DEFAULT:PQ`. |
+| OpenSSL | **3.5 or newer**, and nothing pins `groups`/`curves`. Ubuntu 26.04, Debian 13, RHEL 10, SLES/openSUSE Leap 16, FreeBSD 15, and the rolling Tumbleweed, Arch and Wolfi ship it; Ubuntu 24.04, Debian 12, Amazon Linux 2, SLES/Leap 15 and FreeBSD 14 don't. **EL9 (Rocky, Alma, RHEL, Oracle 9.7+) and Amazon Linux 2023 ([3.5 since 2023.10.20260330](https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes-2023.10.20260330.html)) ship 3.5 but their DEFAULT crypto policy removes ML-KEM:** run `update-crypto-policies --set DEFAULT:PQ`. Per-distro table: [Linux servers](../platforms/linux.md#your-distro-decides-most-of-it). |
 | Go `crypto/tls` | Built with **Go 1.24+** |
 | Java JSSE | **JDK 27+** (JEP 527), and `jdk.tls.namedGroups` isn't overridden |
 | Rust rustls | Uses the **aws-lc-rs** provider, **0.23.27+** (it prefers `X25519MLKEM768`; 0.23.22 to 0.23.26 support it at low priority). The `ring` provider has no ML-KEM. |
 | BoringSSL / AWS-LC | Both implement `X25519MLKEM768`. Whether it's offered depends on the application (Chrome and Envoy builds do). |
 | Erlang/OTP `ssl` | **OTP 28.3+** supports the hybrid groups. Whether they're on by default depends on the application's `ssl` options (verify). |
 | GnuTLS, wolfSSL | Support exists in recent versions (GnuTLS 3.8.8–3.8.10+, depending on the build; wolfSSL built with `--enable-mlkem`), but not by default everywhere |
-| LibreSSL, macOS SecureTransport, mbedTLS | Treat as **not PQ ready** unless proven otherwise |
+| LibreSSL | **4.3 or newer** ([4.3.0 release notes](https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.3.0-relnotes.txt); libssl offers `X25519MLKEM768` first by default). OpenBSD 8.0 ships 4.4; macOS ships 3.3, which has none. See [FreeBSD and OpenBSD](../platforms/bsd.md#openbsd). |
+| macOS SecureTransport, mbedTLS | Treat as **not PQ ready** unless proven otherwise |
 | OpenSSH | **9.0+** offers sntrup761, **9.9+** offers ML-KEM, and 10.0 makes ML-KEM the default |
 | WireGuard (incl. Tailscale, Cilium/Calico encryption) | **Not PQ**, unless a pre-shared key is distributed over a PQ channel |
 
