@@ -56,7 +56,7 @@ only CAP_DAC_READ_SEARCH (config files) and CAP_SYS_PTRACE (process-to-port mapp
 See https://fakiolinho.github.io/pq-doctor/reference/security/
 ```
 
-The rows themselves say "not readable as this user" where that changed the result. There is no flag to set: what pq-doctor reads depends only on how it runs. As root there is no line. On Linux, pq-doctor reads its own capabilities, so the line names only the ones this process lacks. If it has them and a read still fails (file permissions, SELinux or AppArmor), the line says so. `--privileged`, added in 0.11.0, does nothing and goes away in 0.12.
+The rows themselves say "not readable as this user" where that changed the result. There is no flag to set: what pq-doctor reads depends only on how it runs. As root there is no line. On Linux, pq-doctor reads its own capabilities, so the line names only the ones this process lacks. If it has them and a read still fails (file permissions, SELinux or AppArmor), the line says so. (`--privileged`, briefly a flag in 0.11, was removed in 0.12.)
 
 ## What sudo adds, per service
 

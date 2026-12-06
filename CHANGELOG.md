@@ -4,6 +4,24 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-06
+
+**Upgrading from 0.11:**
+- **Labels:** the table and the HTML report say "PQ ready", "not PQ ready" and "partly ready". JSON values are unchanged, so scripts should read `--json`, not table text.
+- **`logs --json`** now uses the same envelope as every other command; its counts are under `summary`.
+- **`--privileged` is gone.** Run as root, or grant the two Linux capabilities, to include root-only reads.
+- **Kubernetes:** re-apply `deploy/k8s/pq-doctor.yaml`, which adds a read-only `get` on the `kube-system` namespace so reports name the cluster.
+- **New, for fleets and regulated networks:**
+  - a stable JSON envelope with a published schema and machine identity;
+  - `--format sarif` and `--format markdown`;
+  - `pq-doctor verify` for signed evidence packs;
+  - `pq-doctor push`;
+  - an enforced air-gapped mode with a contact log, and `pq-doctor trace-server`.
+
+### Removed
+
+- **`--privileged`** ([#92](https://github.com/fakiolinho/pq-doctor/issues/92)): it was hidden and did nothing since 0.11.1. What pq-doctor reads depends only on how it runs (as root, or with `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` on Linux). Passing it is now a usage error (exit 1).
+
 ### Added
 
 - **`pq-doctor push <URL> [--file <FILE>] [--ca <FILE>]`** ([#78](https://github.com/fakiolinho/pq-doctor/issues/78)): send a JSON report to a fleet server that accepts pq-doctor JSON (for example Jackline Control). Without `--file` it runs the same audit as `scan` (with `scan`'s options, and `--asset`/`--asset-label` to name it) and sends that report; with `--file` it sends a saved `--json` report as it is (`-` reads stdin). It contacts only the URL you give, like `probe`'s targets: the connection goes through the network gate as `push`, the contact line and `contacted` name it, and air-gapped machines refuse any server not on this machine. The scan inside stays offline; `--online` additionally enables the scan's outbound checks, as for `scan --online`. HTTPS only (plain `http://` only for this machine, for testing), TLS 1.3/1.2 with X25519MLKEM768 offered first, the certificate checked against the Mozilla roots built in plus `--ca` for a private CA, with no option to skip the check. The token comes from `PQ_DOCTOR_TOKEN` only (no flag) and is never printed, not in errors and not in `--plan`. One `POST` with `Authorization: Bearer`, gzip-compressed over 64 KiB; redirects aren't followed. 201 (created) and 200 `{"status":"duplicate"}` (already stored) exit 0; 401, 403, 413 and 422 exit 1 with the reason (422 shows the server's message); 429 waits for `Retry-After` (at most 60 s) and tries once more. It prints `Pushed <asset> to <host> (created)`, or with `--json` `{status, http_status, asset, url_host}`; it reports delivery, not readiness, so its exit status is 0 or 1 and `--strict` stays with `scan`. `--plan` lists the reads, the server's host and port, and whether the token is set. See [Push reports to a fleet server](https://fakiolinho.github.io/pq-doctor/guides/push/). New dependency: `webpki-roots` (Mozilla's root certificates).
@@ -26,6 +44,11 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 - **Status labels read "PQ ready", "not PQ ready" and "partly ready"** ([#73](https://github.com/fakiolinho/pq-doctor/issues/73)), instead of "post-quantum", "not PQ" and "partial" ("unknown" and "info" stay). The new words fit rows that don't negotiate anything themselves, such as a TLS library, and match how readiness is talked about. They are used everywhere people read a status: the terminal table, tally and verdict ("Verdict: 17 of 31 layers PQ ready (54%); 14 need action (11 not PQ ready, 3 partly ready)."), the `heal` header, the HTML report (verdict headline, coverage line, tiles, filter chips, badges), the Markdown export (summary and the table's status column) and SARIF message text. The inferred marker stays (`PQ ready*`). **JSON is unchanged:** the values `pq`, `partial`, `not_pq`, `unknown` and `info`, every field name, the JSON Schema, the CSV export and SARIF levels stay as they are. If you grep the table output for "post-quantum" or "not PQ", switch to `--json` (`jq '.findings[] | select(.status == "not_pq")'`).
 - **`asset` names the cluster for `k8s` and the endpoint for a single-target `probe`** ([#83](https://github.com/fakiolinho/pq-doctor/issues/83)), instead of the machine pq-doctor ran on. In the cluster it's the UID of the `kube-system` namespace, which needs one more read-only RBAC rule: `get` on namespace `kube-system` (added to `deploy/k8s/pq-doctor.yaml`; re-apply it). Without that rule the asset is the API server address, with a note. From `--services-json` / `--ingresses-json` it's the current kubeconfig context (`kubectl config current-context`, local), else the hostname. `probe` with one target uses that `host:port`; with several, the hostname as before. `--asset` still wins, and `--plan` lists the extra read. See [Asset by scope](https://fakiolinho.github.io/pq-doctor/reference/json/#asset-by-scope).
 - **Breaking for `logs --json` consumers:** `logs --json` now prints the same envelope as every other command (`scope` `logs`, rows in `findings`). The fields it printed at the top level (`lines`, `with_group`, `pq`, `groups`) are under `summary`; `coverage` stays at the top level and still counts connections.
+
+### Fixed
+
+- **A row could turn unknown with "Interrupted system call (os error 4)"** ([#93](https://github.com/fakiolinho/pq-doctor/issues/93)). Since 0.11.2, checks run in parallel and start child processes, and a signal could interrupt a socket read in a handshake. Every handshake now retries reads and writes that a signal interrupts (EINTR). Seen on the SSH row on Ubuntu 24.04.
+
 
 ## 0.11.2 - 2026-12-06
 

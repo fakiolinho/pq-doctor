@@ -314,7 +314,7 @@ fn send(
         // The handshake now, so a certificate problem reads as one.
         while s.conn.is_handshaking() {
             s.conn
-                .complete_io(&mut s.sock)
+                .complete_io(&mut crate::tls::NoIntr(&mut s.sock))
                 .context("TLS handshake (the server's certificate is checked against the Mozilla roots and --ca)")?;
         }
         Box::new(s)
