@@ -40,6 +40,11 @@ const LAYOUTS: &[(&str, &str, bool)] = &[
     ("etc/apache2/httpd.conf", "/usr", false),
 ];
 
+/// The main config files looked for, relative to the config root.
+pub fn config_paths() -> impl Iterator<Item = &'static str> {
+    LAYOUTS.iter().map(|l| l.0)
+}
+
 /// The config as read from disk.
 #[derive(Debug, Default)]
 pub struct Config {
@@ -405,14 +410,20 @@ pub fn audit(
             "system",
             policy,
         )),
-        Read::Unreadable(main) => Some(finding(
-            Err(&format!(
-                "{main} not readable (run as root to check SSLOpenSSLConfCmd and SSLProtocol)"
-            )),
-            system_lib,
-            "system",
-            policy,
-        )),
+        Read::Unreadable(main) => {
+            crate::privs::limited(
+                crate::privs::Need::Config,
+                format!("Apache config ({main})"),
+            );
+            Some(finding(
+                Err(&format!(
+                    "{main} not readable as this user (SSLOpenSSLConfCmd and SSLProtocol not checked)"
+                )),
+                system_lib,
+                "system",
+                policy,
+            ))
+        }
         Read::Ok(cfg) => {
             let (lib, src) = match (cfg.homebrew, brew_lib) {
                 (true, Some(b)) => (Some(b), "Homebrew"),
@@ -425,8 +436,12 @@ pub fn audit(
                 return None;
             }
             if !cfg.unreadable.is_empty() && row.status != Status::NotPq {
+                crate::privs::limited(
+                    crate::privs::Need::Config,
+                    format!("files included from {}", cfg.main),
+                );
                 row.detail.push_str(&format!(
-                    " ({} file(s) included from {} not readable; run as root)",
+                    " ({} file(s) included from {} not readable as this user)",
                     cfg.unreadable.len(),
                     cfg.main
                 ));
@@ -539,9 +554,9 @@ mod tests {
     #[test]
     fn no_tls_and_unreadable() {
         assert_eq!(row("Listen 80\n", OSSL35).status, Status::Info);
-        let f = finding(Err("not readable (run as root)"), OSSL30, "system", None);
+        let f = finding(Err("not readable as this user"), OSSL30, "system", None);
         assert_eq!(f.status, Status::NotPq);
-        assert!(f.detail.contains("run as root"));
+        assert!(f.detail.contains("not readable as this user"));
     }
 
     fn tree(name: &str, files: &[(&str, &str)]) -> PathBuf {

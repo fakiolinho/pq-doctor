@@ -1,7 +1,7 @@
 # Fix what's red: `heal`
 
 ```bash
-sudo pq-doctor heal
+pq-doctor heal
 ```
 
 `heal` runs the host audit and turns every row that isn't post-quantum into a fix plan: what's wrong, why it matters, the exact commands and config lines, and how to confirm the fix.
@@ -99,7 +99,7 @@ Each item ends with a **More** link to its entry in the [findings glossary](../r
    e. Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC
       driver on JDK 27.
    Check
-        sudo pq-doctor scan
+        pq-doctor scan
    More   https://fakiolinho.github.io/pq-doctor/reference/findings/#postgres
 ```
 
@@ -112,7 +112,7 @@ Each item ends with a **More** link to its entry in the [findings glossary](../r
 3. **Plaintext services** on the network.
 4. **Things you don't run**: ask providers, and re-probe them now and then.
 
-Then run `sudo pq-doctor scan` again. Every plan item ends with its own check command.
+Then run `pq-doctor scan` again. Every plan item ends with its own check command.
 
 ## Wrong or missing advice?
 

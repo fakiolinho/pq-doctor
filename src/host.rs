@@ -1,7 +1,7 @@
 //! Checks for the machine pq-doctor runs on. Everything here is read-only:
 //! version commands, config dumps, and TLS/SSH handshakes to local ports.
-//! The only outside contact is the optional outbound check against
-//! Cloudflare's public trace endpoint, which `--offline` turns off.
+//! Nothing leaves this machine unless `--online` is given: then the outbound
+//! rows make one request each to Cloudflare's public trace endpoint.
 
 use std::process::Command;
 use std::time::Duration;
@@ -555,7 +555,7 @@ pub fn nginx_finding_with_policy(
             "ssl_ecdh_curve includes a PQ group"
         }
     } else {
-        "config not readable (run as root to check ssl_ecdh_curve)"
+        "config not readable as this user (ssl_ecdh_curve not checked)"
     };
     if let (Some((name, false)), true) = (policy, curves.is_empty()) {
         return Finding::new(
@@ -672,6 +672,48 @@ fn snippet(s: &str) -> String {
     s.replace("__URL__", TRACE_URL)
 }
 
+/// RDP on this box.
+pub const RDP_PORT: u16 = 3389;
+/// PostgreSQL and MySQL/MariaDB on this box.
+pub const POSTGRES_PORT: u16 = 5432;
+pub const MYSQL_PORT: u16 = 3306;
+/// Redis: TLS port first, then the plain one.
+pub const REDIS_PORTS: [u16; 2] = [6380, 6379];
+/// SMTP and submission (STARTTLS).
+pub const SMTP_PORTS: [u16; 2] = [25, 587];
+
+/// Every local TCP port `scan` connects to (on 127.0.0.1) when it's open,
+/// with what it expects there. `--plan` prints this list.
+pub fn local_ports(https_port: u16, ssh_port: u16) -> Vec<(u16, String)> {
+    let mut v = vec![
+        (https_port, "HTTPS".to_string()),
+        (ssh_port, "SSH".to_string()),
+        (RDP_PORT, "RDP".to_string()),
+        (POSTGRES_PORT, "PostgreSQL".to_string()),
+        (MYSQL_PORT, "MySQL/MariaDB".to_string()),
+    ];
+    v.extend(REDIS_PORTS.iter().map(|p| (*p, "Redis".to_string())));
+    v.extend(SMTP_PORTS.iter().map(|p| (*p, "SMTP STARTTLS".to_string())));
+    v.extend(LOCAL_SERVICES.iter().map(|(p, n, _)| (*p, n.to_string())));
+    v
+}
+
+/// The clients whose outbound rows make a real request with `--online`, one
+/// each, to `TRACE_URL`. Without `--online` they are inferred from versions.
+pub const OUTBOUND_CLIENTS: &[&str] = &[
+    "curl",
+    "HTTPie (http)",
+    "PHP (curl extension)",
+    "Node.js",
+    "Python",
+    "Ruby",
+    "Homebrew's curl and Ruby",
+    "the curl matching git's libcurl",
+    "wget",
+    "the curl nvm uses",
+    "PowerShell (Windows)",
+];
+
 /// Local services the host audit probes when their port is open.
 const LOCAL_SERVICES: &[(u16, &str, crate::target::Kind)] = {
     use crate::target::Kind::{MaybeTls, Service, Tls};
@@ -785,6 +827,12 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
     if let Some(v) = run("nginx", &["-V"], off) {
         let t_out = run("nginx", &["-T"], off);
+        if !t_out
+            .as_deref()
+            .is_some_and(|t| t.contains("configuration file"))
+        {
+            crate::privs::limited(crate::privs::Need::Config, "nginx config (nginx -T)");
+        }
         f.push(nginx_finding_with_policy(
             &v,
             t_out.as_deref(),
@@ -908,11 +956,11 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
     }
 
     // Remote Desktop (RDP negotiates, then TLS).
-    if tls::port_open("127.0.0.1", 3389) {
-        probed.push((f.len(), 3389));
+    if tls::port_open("127.0.0.1", RDP_PORT) {
+        probed.push((f.len(), RDP_PORT));
         f.push(tls_finding(
-            "RDP (:3389)",
-            tls::probe("127.0.0.1", 3389, Some("localhost"), StartTls::Rdp, t),
+            &format!("RDP (:{RDP_PORT})"),
+            tls::probe("127.0.0.1", RDP_PORT, Some("localhost"), StartTls::Rdp, t),
         ));
     }
 
@@ -934,21 +982,33 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
 
     // Data stores and mail.
     crate::progress::step("Checking databases, Redis and mail");
-    if tls::port_open("127.0.0.1", 5432) {
-        probed.push((f.len(), 5432));
+    if tls::port_open("127.0.0.1", POSTGRES_PORT) {
+        probed.push((f.len(), POSTGRES_PORT));
         f.push(tls_finding(
-            "PostgreSQL (:5432)",
-            tls::probe("127.0.0.1", 5432, Some("localhost"), StartTls::Postgres, t),
+            &format!("PostgreSQL (:{POSTGRES_PORT})"),
+            tls::probe(
+                "127.0.0.1",
+                POSTGRES_PORT,
+                Some("localhost"),
+                StartTls::Postgres,
+                t,
+            ),
         ));
     }
-    if tls::port_open("127.0.0.1", 3306) {
-        probed.push((f.len(), 3306));
+    if tls::port_open("127.0.0.1", MYSQL_PORT) {
+        probed.push((f.len(), MYSQL_PORT));
         f.push(tls_finding(
-            "MySQL/MariaDB (:3306)",
-            tls::probe("127.0.0.1", 3306, Some("localhost"), StartTls::Mysql, t),
+            &format!("MySQL/MariaDB (:{MYSQL_PORT})"),
+            tls::probe(
+                "127.0.0.1",
+                MYSQL_PORT,
+                Some("localhost"),
+                StartTls::Mysql,
+                t,
+            ),
         ));
     }
-    for port in [6380u16, 6379] {
+    for port in REDIS_PORTS {
         if tls::port_open("127.0.0.1", port) {
             let r = tls::probe("127.0.0.1", port, Some("localhost"), StartTls::None, t);
             let finding = match r {
@@ -963,7 +1023,7 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             f.push(finding);
         }
     }
-    for port in [25u16, 587] {
+    for port in SMTP_PORTS {
         if tls::port_open("127.0.0.1", port) {
             probed.push((f.len(), port));
             f.push(tls_finding(

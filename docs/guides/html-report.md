@@ -1,7 +1,7 @@
 # Share an HTML report
 
 ```bash
-sudo pq-doctor scan --format html -o report.html
+pq-doctor scan --format html -o report.html
 ```
 
 `--format html` turns any run into one HTML file you can open in a browser, attach to a ticket, or email. It works for every command: `scan`, `probe`, `docker`, `k8s`, `pcap`, `app` and `heal`.
@@ -9,7 +9,7 @@ sudo pq-doctor scan --format html -o report.html
 ```bash
 pq-doctor probe --file endpoints.txt --format html -o endpoints.html
 pq-doctor pcap capture.pcapng --format html -o capture.html
-sudo pq-doctor heal --format html -o plan.html
+pq-doctor heal --format html -o plan.html
 pq-doctor heal --from saved.json --format html -o plan.html   # a report saved with --json
 ```
 
@@ -23,7 +23,7 @@ With `-o`, pq-doctor prints `Wrote report.html` on stderr (and, on a terminal, t
 - **Tables by section**: TLS libraries, web servers, SSH, outbound runtimes, databases, tunnels, containers, and so on. Each row has a status badge; verdicts inferred from versions rather than tested with a handshake carry a small *inferred* marker.
 - **Expandable rows**: click a row to see its items (what `-v` lists: each installed runtime version, each container), the handshake evidence (protocol, key exchange, signature, certificate key, issuer, expiry, SHA-256; SSH key exchanges and host keys), the fix with copyable commands and the command that checks it, and a link to the row's entry in the [findings glossary](../reference/findings.md).
 - **Fix plan**: every row with a fix, numbered, as a to-do list (the checkboxes are for you; they aren't saved). A step that already appeared is shown as "Same as step 1a above", like in the terminal. For `heal`, the plan comes first.
-- **Footer**: what pq-doctor contacted (the endpoints it connected to, and for a scan without `--offline` the one request per runtime to `pq.cloudflareresearch.com`), and the same caveats as under the table.
+- **Footer**: what pq-doctor contacted (the endpoints it connected to, and for a scan with `--online` the one request per runtime to `pq.cloudflareresearch.com`), and the same caveats as under the table.
 - Captures and fix plans that come with a summary (connection totals, grouped actions) show it under the verdict.
 
 ## Finding your way around

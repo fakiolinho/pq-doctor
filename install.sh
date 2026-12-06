@@ -121,4 +121,4 @@ case ":$PATH:" in
     *":$dir:"*) ;;
     *) say "note: $dir is not on your PATH" ;;
 esac
-say "next: sudo pq-doctor   (then: sudo pq-doctor heal)"
+say "next: pq-doctor scan   (then: pq-doctor heal)"

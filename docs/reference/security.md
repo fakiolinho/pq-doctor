@@ -1,0 +1,229 @@
+# Security, network and privileges
+
+pq-doctor is built to pass change control in locked-down environments. Its defaults follow least privilege and deny by default, as in the Security pillar of the AWS Well-Architected Framework: with no flags it contacts nothing beyond the machine it runs on, needs no root, opens no port and writes no file (unless you ask for one with `-o`). Everything more is an opt-in, and this page lists exactly what each opt-in reads, which egress rules it needs and which privileges it uses.
+
+!!! tip "Approve from the real thing"
+    Add `--plan` to any command. pq-doctor prints what that command would read, run and connect to (local ports, outbound host, port and protocol) and which privileges it would use, then exits 0 without doing any of it. `--plan --json` prints the same as JSON for a ticket or a policy check.
+
+    ```bash
+    pq-doctor scan --plan
+    pq-doctor scan --online --plan
+    pq-doctor probe --file endpoints.txt --plan
+    pq-doctor k8s --plan
+    ```
+
+## Defaults
+
+| | Default | Opt in with |
+|---|---|---|
+| **Network** | Offline. `scan` connects only to this machine's own ports on `127.0.0.1`. The outbound rows (curl, PHP, Node.js, Python, Ruby, HTTPie, wget, Homebrew, git, nvm, PowerShell, gh) are inferred from library versions and say so. | `--online` |
+| **Privileges** | An ordinary user. pq-doctor reads what that user can read and ends the scan with one line naming what it couldn't, if anything. | Run as root, or with `--privileged` and the Linux capabilities below |
+| **Ingress** | None. pq-doctor never listens on a port. | (none) |
+| **Changes** | None. It runs version commands and config dumps and performs handshakes. `heal` only prints a plan. | `docker` copies a binary into each container and removes it |
+| **Files written** | None. Results go to stdout. | `-o/--output <file>`: created with mode 0600 on unix |
+
+`--offline` is still accepted so old scripts keep working. It does nothing, because offline is the default.
+
+### The closing line
+
+Without root, `pq-doctor scan` doesn't stop, and it doesn't ask you to re-run with sudo. It checks everything it can and, only if something was unreadable, prints one line at the end, for example:
+
+```
+Not readable as this user: nginx config (nginx -T), the owners of 2 listening ports. To include them, opt in:
+`pq-doctor scan --privileged`, run as root, or with only CAP_DAC_READ_SEARCH (config files) and
+CAP_SYS_PTRACE (process-to-port mapping). See https://fakiolinho.github.io/pq-doctor/reference/security/
+```
+
+The rows themselves say "not readable as this user" where that changed the result. When the process runs as root, the line is not printed: root is the opt-in. With `--privileged` but without root or the capabilities, the line says which capability is missing.
+
+## Per command
+
+Egress is listed as destination, protocol and port. DNS means lookups through the system resolver (53/udp and 53/tcp to its name servers), only for names, never for IP addresses. Ingress is none for every command.
+
+| Command or flag | Reads | Egress | Privileges |
+|---|---|---|---|
+| `scan` (default) | Config files under `--config-root` (crypto policy, Apache, Asterisk, FreeSWITCH, Kamailio), `nginx -T`, version output of installed tools and runtimes, `/proc/net/tcp{,6}` and `/proc/<pid>/…` of listening processes (Linux) or `lsof` (macOS), `~/.ssh/*.pub` (never private keys) | **None.** Local only: `127.0.0.1` on the HTTPS and SSH ports, 3389, 5432, 3306, 6380, 6379, 25, 587, 1433, 2484, 26257, 9093, 5671, 4222, 2379 and 8200, each only if open | None. Root or the capabilities below add root-only configs and other users' processes |
+| `scan --online` | Also `~/.config/gh/hosts.yml` | `pq.cloudflareresearch.com` TCP 443 (HTTPS GET `/cdn-cgi/trace`, one per installed client); `api.github.com` TCP 443, or your GitHub Enterprise hosts, a TLS handshake only, if `gh` is installed; DNS for those names | As `scan` |
+| `scan --domain <name>` | As `scan` | `<name>` TCP 443 (TLS handshake) and TCP 22 (SSH key exchange); DNS | As `scan` |
+| `scan --privileged` | As `scan`, and reports reads that still fail | As `scan` | Root, or on Linux `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` |
+| `heal` | As `scan` (it runs the same audit) | As `scan`, with the same flags | As `scan` |
+| `heal --from <file>` | The saved report | None | None |
+| `probe <targets>` | `--file` lists | Each target's host, TCP, its port (TLS handshake, SSH key exchange, or the protocol's STARTTLS step first); DNS for names | None |
+| `k8s` | The pod's service-account token and CA under `/var/run/secrets/kubernetes.io/serviceaccount` | The Kubernetes API (`$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, TCP, HTTPS, certificate verified); each Service port that looks like TLS, SSH or a database (`<svc>.<ns>.svc`, TCP, the Service port; every TCP port with `--all-ports`); each Ingress TLS host TCP 443; cluster DNS | RBAC `list` on `services` and `networking.k8s.io/ingresses`; no root, no capabilities |
+| `k8s --services-json/--ingresses-json` | The JSON files | Only the targets in the files; DNS | None |
+| `docker` | `--binary` if given; inside each container, what `scan` reads | **None** from pq-doctor or the daemon by default: the image must already be local (`docker create --pull never`), or use `--binary`. Inside containers the scan is offline | Access to the Docker daemon (root-equivalent on the host); inside containers it runs as the container's root user, read-only |
+| `docker --online` | As `docker` | The image's registry, TCP 443, through the Docker daemon (`ghcr.io` and its blob host `pkg-containers.githubusercontent.com` for the default image); `pq.cloudflareresearch.com` TCP 443 from inside each container | As `docker` |
+| `logs`, `pcap`, `app` | The files you pass | None | None |
+| `pcap --probe --online` | The capture | Each server the capture names for a connection that started before it, TCP on the port the capture saw (usually 443): TLS handshakes, no data; DNS for those names. `--probe` without `--online` stops with an error | None |
+| `-o/--output <file>` (any command, any `--format`) | As the command | As the command | Writes only that file, mode 0600 on unix (an existing file is truncated and tightened) |
+| `completions`, `man` | Nothing | None | None |
+
+`--plan` works with every row above and changes nothing about it: it just prints the row for your exact flags.
+
+## Network and privilege audit
+
+This is every place in the source that makes network contact or benefits from privilege. It's the source of truth for the tables above; if the code changes, this table changes with it.
+
+### Network contact
+
+| Where (`src/`) | Contact | Destination | When |
+|---|---|---|---|
+| `host.rs` `openssl_knows_mlkem` | `openssl s_client -groups X25519MLKEM768 -connect 127.0.0.1:9` | This machine, a closed port: tests whether the group name is accepted, no handshake | `scan`, `heal` |
+| `host.rs` `audit`, `ssh.rs` | `tls::port_open` and a TLS, STARTTLS or SSH handshake | `127.0.0.1` on the ports in `host::local_ports` (HTTPS and SSH ports, RDP, PostgreSQL, MySQL, Redis, SMTP, and `LOCAL_SERVICES`) | `scan`, `heal`; a closed port costs one refused connect |
+| `host.rs` curl, HTTPie, PHP, Node.js, Python, Ruby | One HTTPS GET of `TRACE_URL` per client, with that client's own TLS stack | `pq.cloudflareresearch.com:443` | Only with `--online` (`PQD_OFFLINE=1` is set for the snippets otherwise) |
+| `workstation.rs` Homebrew (curl, Ruby), git over HTTPS, wget, nvm | One HTTPS GET of `TRACE_URL` per client | `pq.cloudflareresearch.com:443` | Only with `--online` |
+| `workstation.rs` `gh_finding` | TLS handshake, no HTTP request, no credentials | `api.github.com:443`, or the hosts in `~/.config/gh/hosts.yml` | Only with `--online`, if `gh` is installed |
+| `workstation.rs` `docker_hint` | `docker ps` | The local Docker daemon | `scan`, if the `docker` CLI is installed |
+| `windows.rs` | PowerShell `Invoke-WebRequest` of `TRACE_URL` | `pq.cloudflareresearch.com:443` | Windows, only with `--online` |
+| `outside.rs` | TLS handshake and SSH key exchange | `--domain` names, TCP 443 and 22 | Only with `--domain` |
+| `main.rs` pcap arm, `pcap::probe_targets` | TLS handshakes (as `probe`) | Servers named in the capture (DNS answers, SNI), TCP on their port, usually 443 | Only `pcap --probe --online` |
+| `target.rs` `probe_all` | Handshakes | The targets named on the command line or in `--file` | `probe` |
+| `k8s.rs` `InCluster` | HTTPS GET with the service-account token, certificate verified | The Kubernetes API server | `k8s` without JSON files |
+| `k8s.rs` discovery, then `target.rs` | Handshakes | Services and Ingress TLS hosts the API lists | `k8s` |
+| `docker.rs` | `docker pull`, through the daemon | The image's registry | Only with `docker --online` (otherwise `docker create --pull never`) |
+| `docker.rs` | `docker exec` of pq-doctor inside the container, with `--offline` or `--online` | What `scan` contacts, from inside the container | `docker` |
+| `tls.rs` `connect` | `to_socket_addrs` | The system resolver, for names only (the local checks use the literal `127.0.0.1`) | Every command that contacts a named host |
+| `logs.rs`, `app.rs`, `pcap.rs` (reading) | None | | |
+
+### Privileged reads
+
+| Where (`src/`) | Read | Needs | Without it |
+|---|---|---|---|
+| `host.rs` | `nginx -T` (the full config with includes) | Usually root: the config and TLS keys are root-only. Linux: `CAP_DAC_READ_SEARCH` as an ambient capability, so the `nginx` child inherits it | The nginx row is judged by nginx's TLS library alone and says "config not readable as this user" |
+| `apache.rs` | The Apache main config and its includes | Read access to them: root or `CAP_DAC_READ_SEARCH` | The row says which file was not readable |
+| `telephony.rs` | `pjsip.conf`, `vars.xml`, `sip_profiles/*.xml`, `kamailio.cfg`, `tls.cfg` | Read access: root or `CAP_DAC_READ_SEARCH` | That PBX's rows are skipped |
+| `services.rs` (Linux) | `/proc/<pid>/fd` (which process owns each listening socket), `exe`, `maps`, `environ`, `root` of other users' processes | Root or `CAP_SYS_PTRACE` (ptrace read access). `/proc/net/tcp` itself is world-readable | Those ports are counted as "owned by other users' processes" |
+| `services.rs` (macOS) | `lsof` of other users' processes | Root (macOS has no capability for it) | Only your own processes are listed |
+| `docker.rs` | The Docker daemon | Membership of the `docker` group, or root | `docker` fails with "can't reach the Docker daemon" |
+| `k8s.rs` | Services and Ingresses | RBAC `list` (see [Kubernetes](../guides/kubernetes.md)) | `k8s` fails, or skips Ingresses |
+
+pq-doctor doesn't need `CAP_NET_ADMIN` or `CAP_NET_RAW`: it reads `/proc/net/tcp` instead of using netlink socket diagnostics (`ss -p`), and it never captures packets (`pcap` reads files you captured).
+
+### Granting only the capabilities (Linux)
+
+Running as root is simplest. To grant only the two capabilities for one run, as your own user, without setting file capabilities on the binary (which would give them to every user who runs it):
+
+```bash
+sudo systemd-run --pty --quiet --uid="$(id -u)" --gid="$(id -g)" \
+  -p AmbientCapabilities="CAP_DAC_READ_SEARCH CAP_SYS_PTRACE" \
+  -p CapabilityBoundingSet="CAP_DAC_READ_SEARCH CAP_SYS_PTRACE" \
+  "$(command -v pq-doctor)" scan --privileged
+```
+
+Ambient capabilities pass to the commands pq-doctor runs (`nginx -T`), which file capabilities would not.
+
+## Egress allow-lists for the opt-in modes
+
+The default needs no egress rule at all. These are for `--online`, `probe`, `--domain`, `pcap --probe --online`, `docker --online` and `k8s`.
+
+### AWS security group
+
+Security groups filter by address, not by name. `pq.cloudflareresearch.com` is served from Cloudflare's anycast ranges, published at <https://www.cloudflare.com/ips-v4> and <https://www.cloudflare.com/ips-v6>. If the instance's security group no longer has the default allow-all egress rule, add HTTPS to those ranges for `scan --online`:
+
+```bash
+SG=sg-0123456789abcdef0   # the instance's security group
+for cidr in $(curl -sSf https://www.cloudflare.com/ips-v4); do
+  aws ec2 authorize-security-group-egress --group-id "$SG" \
+    --ip-permissions "IpProtocol=tcp,FromPort=443,ToPort=443,IpRanges=[{CidrIp=$cidr,Description=pq-doctor --online}]"
+done
+```
+
+The same rule as JSON (`aws ec2 authorize-security-group-egress --group-id "$SG" --ip-permissions file://pq-doctor-egress.json`), one `IpRanges` entry per Cloudflare range:
+
+```json
+[
+  {
+    "IpProtocol": "tcp",
+    "FromPort": 443,
+    "ToPort": 443,
+    "IpRanges": [
+      { "CidrIp": "104.16.0.0/13", "Description": "pq-doctor --online (Cloudflare)" }
+    ]
+  }
+]
+```
+
+Security groups don't filter DNS to the Amazon-provided resolver, so no DNS rule is needed there. For `probe`, `--domain` and `pcap --probe --online`, add TCP egress to each target's address and port instead (443 for HTTPS, 22 for SSH, 5432 for PostgreSQL, and so on: `--plan` lists them). If you'd rather allow by name, put the names below in an AWS Network Firewall domain list or your proxy.
+
+### Kubernetes NetworkPolicy
+
+For the CronJob in [`deploy/k8s/pq-doctor.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor.yaml), in the `pq-doctor` namespace. It allows cluster DNS, the API server and in-cluster Services, and nothing else. Your CNI has to enforce NetworkPolicy for it to take effect.
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pq-doctor-egress
+  namespace: pq-doctor
+spec:
+  podSelector: {}            # every pod in the pq-doctor namespace
+  policyTypes: [Ingress, Egress]
+  ingress: []                # pq-doctor listens on nothing
+  egress:
+    # Cluster DNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # The API server: its endpoint address and port, from
+    #   kubectl get endpoints kubernetes -n default -o jsonpath='{.subsets[*].addresses[*].ip}:{.subsets[*].ports[*].port}'
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.1/32          # replace with the endpoint IP
+      ports:
+        - { protocol: TCP, port: 443 } # often 6443: use the endpoint port
+    # The Services it probes, in every namespace
+    - to:
+        - namespaceSelector: {}
+```
+
+The last rule allows every port on every pod, because the probed ports are whatever your Services expose. To narrow it, list the ports from `pq-doctor k8s --services-json svc.json --plan` (with `kubectl get svc -A -o json > svc.json`). Ingress TLS hosts usually resolve to your ingress controller's load balancer: add its address as an `ipBlock` on TCP 443, or run with `--no-ingresses`.
+
+### Proxy allow-list
+
+| Mode | Allow (CONNECT, TCP 443) | Through the proxy? |
+|---|---|---|
+| `scan --online` | `pq.cloudflareresearch.com` | curl, PHP (libcurl), Python, Ruby, HTTPie and wget honour `https_proxy`; PowerShell uses the Windows proxy settings; Node.js connects directly (unless `NODE_USE_ENV_PROXY=1` on Node.js 24+) |
+| `scan --online` with `gh` | `api.github.com` (or your GitHub Enterprise hosts) | No: pq-doctor connects directly. Without a route the gh row falls back to the inferred version |
+| `docker --online` | `ghcr.io`, `pkg-containers.githubusercontent.com` (or your `--image` registry) | Yes, through the Docker daemon's proxy settings |
+| `probe`, `--domain`, `k8s`, `pcap --probe --online` | The targets (for `pcap`, the servers the capture names, usually on 443) | No: pq-doctor's own handshakes are direct TCP |
+
+A Squid example for `--online`:
+
+```
+acl pqdoctor dstdomain pq.cloudflareresearch.com
+acl SSL_ports port 443
+http_access allow CONNECT pqdoctor SSL_ports
+```
+
+A proxy that inspects TLS terminates the client's handshake itself, so the outbound rows then report what the proxy negotiated, not your runtime. Exempt `pq.cloudflareresearch.com` from inspection.
+
+## Saving reports
+
+Reports hold host names, addresses, ports and software versions. Without `-o` they go to stdout only. With `-o/--output <file>` (any `--format`: table, JSON, HTML), pq-doctor creates the file with mode 0600 on unix, readable only by you; an existing file is truncated and tightened to 0600:
+
+```bash
+pq-doctor scan --format html -o report.html   # -rw-------
+```
+
+`--plan` shows the file a run would write.
+
+## AWS Well-Architected Security pillar
+
+What pq-doctor's defaults do for each question. It covers only what the tool itself does; your account, cluster and hosts still need their own controls.
+
+| Question | Practice | What pq-doctor does |
+|---|---|---|
+| **SEC03** How do you manage permissions for people and machines? | Grant least privilege | Runs as an ordinary user; root is an explicit opt-in, and the two Linux capabilities it can use instead are named. The Kubernetes manifest grants only `list` on Services and Ingresses, runs as UID 65532 with no privilege escalation, all capabilities dropped, a read-only root filesystem and the runtime-default seccomp profile. The container image runs as non-root |
+| **SEC04** How do you detect and investigate security events? | Make actions reviewable before and traceable after | `--plan` shows exactly what a run would touch, for approval. `--json` and `--cbom` record the pq-doctor version, the time and, for every handshake, the endpoint contacted. pq-doctor keeps no logs of its own |
+| **SEC05** How do you protect your network resources? | Deny by default; allow only the traffic you need | No egress beyond this machine unless `--online` or a target is given; no listening port. The exact egress rules for each opt-in are on this page, with security group, NetworkPolicy and proxy examples |
+| **SEC08** How do you protect your data at rest? | Don't create data you don't need; protect what you keep | Writes no files unless asked: `-o` files are created with mode 0600 on unix, and `docker`'s temporary binary copies are deleted after use. Never opens private keys: only `~/.ssh/*.pub`. Saved reports are yours to protect (see [Saving reports](#saving-reports)) |
+| **SEC09** How do you protect your data in transit? | Authenticate and encrypt; send no more than needed | The Kubernetes API connection verifies the cluster CA before sending its token. Probes complete or abort a handshake and send no credentials or application data. With `--online`, each client sends one plain GET to Cloudflare's trace endpoint and nothing about your host |
+
+The probes don't validate certificates, by design: they have to work on `127.0.0.1`, self-signed origins and internal CAs, and they send nothing that a certificate would protect.

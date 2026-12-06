@@ -51,8 +51,8 @@ TARGETS = [
 
 SHOTS = [
     # (file, window title, command inside the container, lines to keep)
-    ("scan.svg", "sudo pq-doctor scan", "pq-doctor scan", None),
-    ("heal.svg", "sudo pq-doctor heal", "pq-doctor heal", 34),
+    ("scan.svg", "pq-doctor scan", "pq-doctor scan", None),
+    ("heal.svg", "pq-doctor heal", "pq-doctor heal", 34),
 ]
 
 

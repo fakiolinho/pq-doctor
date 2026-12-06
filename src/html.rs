@@ -61,7 +61,7 @@ apply()})})();"#;
 
 /// What the page says about the run, beside the report itself.
 pub struct Meta {
-    /// The command line, e.g. `pq-doctor scan --offline --format html -o r.html`.
+    /// The command line, e.g. `pq-doctor scan --online --format html -o r.html`.
     pub command: String,
     /// This machine's name, for runs that audit it (scan, heal).
     pub host: Option<String>,
@@ -1335,7 +1335,7 @@ mod tests {
                 text: "Edit nginx.conf".into(),
                 code: Some("ssl_ecdh_curve X25519MLKEM768:X25519;".into()),
             }],
-            verify: Some("sudo pq-doctor scan".into()),
+            verify: Some("pq-doctor scan".into()),
         });
         vec![
             Finding::new("System OpenSSL", Status::Pq, "OpenSSL 3.5 (inferred)"),
@@ -1549,7 +1549,7 @@ mod tests {
         assert!(html.contains("Let OpenSSL choose groups"));
         assert!(html.contains("id=\"fix-1\""));
         assert!(html.contains("href=\"#fix-1\""));
-        assert!(html.contains("sudo pq-doctor scan"));
+        assert!(html.contains("pq-doctor scan"));
         assert!(html.contains(&format!("{GLOSSARY_URL}#nginx")));
         assert!(html.contains("ecdsa_secp256r1_sha256") && html.contains("TLS 1.3"));
         assert!(html.contains(">inferred<"));

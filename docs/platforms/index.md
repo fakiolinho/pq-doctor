@@ -4,7 +4,7 @@ pq-doctor runs on Linux, macOS and Windows, and checks containers, clusters, pho
 
 | You want to check | Run | Read |
 |---|---|---|
-| A Linux server or VM | `sudo pq-doctor scan` | [Linux servers](linux.md) |
+| A Linux server or VM | `pq-doctor scan` | [Linux servers](linux.md) |
 | Your Mac, or any developer laptop | `pq-doctor scan` | [macOS and developer laptops](macos.md) |
 | A Windows machine or Windows Server | `pq-doctor scan` in PowerShell | [Windows](windows.md) |
 | Docker containers, images, a Kubernetes cluster | `pq-doctor docker`, `pq-doctor k8s` | [Containers and Kubernetes](containers/index.md) |

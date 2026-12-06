@@ -211,4 +211,6 @@ pq-doctor --version
 pq-doctor probe cloudflare.com
 ```
 
+Run it as an ordinary user: no command needs root, and by default nothing but the targets you name is contacted. Before approving it for a locked-down environment, see [Security, network and privileges](../reference/security.md), or run any command with `--plan` to see what it would read and connect to.
+
 `cloudflare.com` negotiates `X25519MLKEM768`, so that row should be post-quantum.

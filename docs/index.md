@@ -29,8 +29,8 @@ hide:
                                                 rsa-sha2-512 (classical)
       ● SSH client (outbound)     post-quantum  OpenSSH_9.6p1: offers sntrup761x25519 by default (ML-KEM
                                                 needs 9.9+)
-      ● curl outbound             not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
-      ● PHP outbound (curl ext)   not PQ        negotiated X25519, classical (OpenSSL 3.0.13)
+      ● curl outbound             not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
+      ● PHP outbound (curl ext)   not PQ        OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+
       ● Asterisk SIP signalling   not PQ        TLS pinned below 1.3, so no PQ is possible:
                                                 transport-tls (method=tlsv1_2)
       ● Asterisk media (SRTP)     not PQ        1 of 2 endpoints send RTP unencrypted
@@ -40,15 +40,16 @@ hide:
       ● Listening services        info          2 listening processes: 0 PQ, 0 not PQ, 0 partial, 0
                                                 unknown; 2 without a verdict of their own (covered
                                                 above, interpreted, or no TLS library); 1 listening port
-                                                owned by other users' processes: run as root to see them
+                                                with no visible owning process
 
       2 post-quantum · 8 not PQ · 1 info
       Add -v to list the 2 items behind Listening services.
       Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
       classical almost everywhere.
-      Outbound rows made one request each to https://pq.cloudflareresearch.com/cdn-cgi/trace.
+      Outbound rows are inferred from library versions; --online tests them (one HTTPS request each to
+      pq.cloudflareresearch.com).
 
-      Fix plan: sudo pq-doctor heal
+      Fix plan: pq-doctor heal
     ```
 <!-- /screenshot:scan -->
 
@@ -90,7 +91,7 @@ pq-doctor finds those layers and tells you how to fix each one.
 
     ```bash
     curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
-    sudo pq-doctor scan
+    pq-doctor scan
     ```
 
 === "Windows"

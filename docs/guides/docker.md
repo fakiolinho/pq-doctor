@@ -31,7 +31,7 @@ pq-doctor · docker · 17 layers checked
 
 For each container, pq-doctor:
 
-1. takes a **static Linux pq-doctor** for that container's CPU architecture from `ghcr.io/fakiolinho/pq-doctor:<version>` (or `--binary`);
+1. takes a **static Linux pq-doctor** for that container's CPU architecture from `ghcr.io/fakiolinho/pq-doctor:<version>` (or `--binary`). The image must already be local: pq-doctor pulls it only with `--online` (otherwise `docker pull` it first);
 2. copies it to `/tmp/.pq-doctor` inside the container (`docker cp`);
 3. runs the host audit **inside** (`docker exec`, as root, read-only), so it sees that container's own TLS library, runtimes, config and listening services;
 4. reads the JSON back, then **removes the copy**. That works even in distroless images without `rm`.
@@ -43,7 +43,8 @@ Your images, Compose files and running processes aren't changed. It needs the `d
 | `[CONTAINERS]...` | Names or IDs. Default: every running container. |
 | `--image <ref>` | Where to take the static binary from (default: the matching pq-doctor release image) |
 | `--binary <path>` | Use this static Linux binary instead (e.g. from a release `.tar.gz`) |
-| `--offline` | No outbound requests from inside the containers |
+| `--online` | Pull the image if it isn't local, and test outbound rows for real from inside the containers. Without it, nothing is pulled and the in-container scans are offline: the image must be present locally (`docker pull`), or use `--binary` |
+| `--plan` | Print every `docker` command it would run and what it would contact, then exit |
 | `--fix`, `--json`, `--strict`, `--brief` | As everywhere |
 
 **The fix plan knows it's a container.** Instead of `do-release-upgrade`, it tells you to rebuild on a newer base image: `ubuntu:26.04`, the `trixie` variants of `php`, `node` and `python`, or an EL10 UBI. Upgrading packages inside a running container doesn't survive a redeploy.
@@ -76,7 +77,7 @@ The image's binary is static, so you can copy it into any base, Debian, Ubuntu, 
 ```dockerfile
 FROM php:8.4-fpm-trixie
 COPY --from=ghcr.io/fakiolinho/pq-doctor:latest /usr/local/bin/pq-doctor /usr/local/bin/pq-doctor
-RUN pq-doctor scan --offline --strict --brief
+RUN pq-doctor scan --strict --brief
 ```
 
 Or check the finished image in CI without changing it:
