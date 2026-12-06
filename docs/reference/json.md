@@ -5,7 +5,7 @@ Every command except `logs` prints the same shape with `--json` (or `--format js
 ```json
 {
   "tool": "pq-doctor",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "generated_at_unix": 1796489003,
   "scope": "probe",
   "coverage": { "pq": 0, "partial": 0, "not_pq": 1, "unknown": 0, "total": 1, "percent": 0 },
