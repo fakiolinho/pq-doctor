@@ -83,6 +83,6 @@ Behind Cloudflare, your origin's clients are Cloudflare's edge (which prefers PQ
 ## Known limits
 
 - **Key exchange only.** Signatures, certificate chains and code signing are reported, not graded.
-- **TCP only.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed.
+- **TCP only.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed. `pq-doctor pcap` does read QUIC handshakes from a capture.
 - **One vantage point.** A probe shows what *pq-doctor's* client gets. A path through a proxy, load balancer or mesh sidecar can differ. Run it from where the real clients are.
 - **NATS** uses a mid-protocol TLS upgrade that isn't implemented yet.

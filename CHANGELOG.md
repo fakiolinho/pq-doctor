@@ -7,6 +7,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 ### Added
 
 - **Shell completions and a man page** ([#47](https://github.com/fakiolinho/pq-doctor/issues/47)): `pq-doctor completions <bash|zsh|fish|powershell|elvish>` and `pq-doctor man`, generated from the CLI definition. Every release archive carries `completions/` and `man/pq-doctor.1`; the `.deb` and `.rpm` packages, Homebrew and `install.sh` install them where bash, zsh, fish and `man` look. PowerShell (install.ps1, winget, Scoop): one line in your profile, see [Shell completions and man page](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page).
+- **QUIC in `pq-doctor pcap`**: HTTP/3 and other QUIC connections (UDP/443) now get the same verdicts as TLS over TCP, in `quic <name>:443` rows. pq-doctor decrypts QUIC v1 (RFC 9001) and v2 (RFC 9369) Initial packets with the keys anyone can derive from the client's connection ID, reassembles the ClientHello across packets (split, reordered or duplicated CRYPTO frames), reads the ServerHello, and follows Retry. Coalesced Handshake and 0-RTT packets are skipped. The info row now counts only the QUIC connections it couldn't read, and says why. On a 15-minute capture of a Mac, all 37 QUIC connections got a verdict.
 - The terminal logo (the half-block "pq" mark and its gradient) as SVG: at the top of the README, as the docs site's logo and favicon, and on the docs home page, in light and dark variants.
 
 ### Changed
