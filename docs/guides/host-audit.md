@@ -22,7 +22,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
 | **Tailscale** | `tailscale` is installed | Always partial: the WireGuard data plane isn't PQ yet |
 | **PostgreSQL (:5432)** | Port 5432 is open | SSLRequest, then handshakes |
-| **MySQL/MariaDB (:3306)** | Port 3306 is open | Detected only, for now |
+| **MySQL/MariaDB (:3306)** | Port 3306 is open | SSLRequest, then handshakes |
 | **Redis (:6379 / :6380)** | Port open | TLS handshake, or reported as plaintext |
 | **SMTP STARTTLS (:25 / :587)** | Port open | EHLO, STARTTLS, handshakes |
 | **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |

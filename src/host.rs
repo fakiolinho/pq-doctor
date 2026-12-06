@@ -161,6 +161,11 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         cert: p.cert.clone(),
         ..Default::default()
     };
+    // MySQL/MariaDB announce their version before TLS starts.
+    let auth = match &p.server {
+        Some(v) => format!("{auth}; server {v}"),
+        None => auth,
+    };
     let default = p.default_group.clone().unwrap_or_else(|| "?".into());
     let proto = p
         .protocol
@@ -756,14 +761,9 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         ));
     }
     if tls::port_open("127.0.0.1", 3306) {
-        let v = run("mysqld", &["--version"], off)
-            .or_else(|| run("mariadbd", &["--version"], off))
-            .map(|s| first_line(&s).to_string())
-            .unwrap_or_else(|| "MySQL/MariaDB".into());
-        f.push(Finding::new(
+        f.push(tls_finding(
             "MySQL/MariaDB (:3306)",
-            Status::Unknown,
-            format!("{v}: not probed yet; PQ needs a build on OpenSSL 3.5+ (MySQL: force_pqc)"),
+            tls::probe("127.0.0.1", 3306, Some("localhost"), StartTls::Mysql, t),
         ));
     }
     for port in [6380u16, 6379] {

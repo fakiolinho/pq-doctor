@@ -173,6 +173,7 @@ pub fn probe_cmd(f: &Finding) -> String {
         ("tls ", ""),
         ("ssh ", "ssh://"),
         ("postgres ", "postgres://"),
+        ("mysql ", "mysql://"),
         ("smtp ", "smtp://"),
         ("redis ", "redis://"),
         ("mongodb ", "mongodb://"),
@@ -508,19 +509,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
         "postgres" => postgres_remedy(f, os),
 
-        "mysql" => Remedy {
-            summary: "MySQL/MariaDB TLS isn't probed yet. Here's how to make it PQ.".into(),
-            steps: vec![
-                step("MariaDB: link it against OpenSSL 3.5+ (e.g. the OS packages on Ubuntu 26.04 or Debian 13). It then negotiates ML-KEM automatically for TLS 1.3."),
-                step("MySQL: use 26.7+ built with OpenSSL 3.5+, and require TLS 1.3 (`tls_version=TLSv1.3`)."),
-                code(
-                    "MySQL: once every client supports it, refuse classical sessions:",
-                    "SET PERSIST force_pqc = ON;",
-                ),
-                step("Clients need OpenSSL 3.5+ too: PHP's mysqlnd, the Python and Node drivers and the mysql CLI all inherit their library."),
-            ],
-            verify: Some("openssl s_client -starttls mysql -groups X25519MLKEM768 -connect <host>:3306 </dev/null 2>&1 | grep -i 'negotiated\\|group'".into()),
-        },
+        "mysql" => mysql_remedy(f, os),
 
         "redis" => maybe_tls_remedy(f, os, "redis"),
         c if c.starts_with("maybe-tls:") => maybe_tls_remedy(f, os, &c["maybe-tls:".len()..]),
@@ -800,6 +789,58 @@ fn postgres_remedy(f: &Finding, os: &Os) -> Remedy {
     }
 }
 
+fn mysql_remedy(f: &Finding, os: &Os) -> Remedy {
+    let d = f.detail.as_str();
+    let verify = Some(probe_cmd(f));
+    if d.contains("SSL turned off") {
+        return Remedy {
+            summary: "MySQL/MariaDB has TLS turned off, so connections are plaintext.".into(),
+            steps: vec![
+                step("MySQL 8.0+ and MariaDB 11.4+ turn TLS on by default with a self-signed certificate. If it's off, something disabled it: look for `skip_ssl`, `ssl=0` or `--skip-ssl` in my.cnf and the service's command line."),
+                code(
+                    "Turn TLS on in the [mysqld] (or [mariadbd]) section of my.cnf, with your certificate, and refuse plaintext:",
+                    "[mysqld]\nssl_cert = /etc/mysql/tls/server-cert.pem\nssl_key = /etc/mysql/tls/server-key.pem\nrequire_secure_transport = ON",
+                ),
+                code("Restart:", "sudo systemctl restart mysql   # or mariadb"),
+                step("Then run pq-doctor again: with TLS on, the next question is whether the key exchange is PQ."),
+            ],
+            verify,
+        };
+    }
+    if d.contains("refused the connection") {
+        return Remedy {
+            summary: "The MySQL/MariaDB server refused pq-doctor's connection before TLS started, so its TLS couldn't be checked.".into(),
+            steps: vec![
+                step("\"Host ... is not allowed to connect\" means no account matches this client's address. Run the probe from a host the server accepts (an app server, or the database host itself)."),
+                step("\"Too many connections\" or a blocked host: retry later, or `FLUSH HOSTS` if the server blocked this address after errors."),
+            ],
+            verify,
+        };
+    }
+    Remedy {
+        summary: "MySQL/MariaDB negotiates only classical groups.".into(),
+        steps: vec![
+            code(
+                "Check the server version and its TLS library:",
+                "mysql -e \"SELECT VERSION(); SHOW GLOBAL STATUS LIKE 'Tls_library_version'; SHOW GLOBAL VARIABLES LIKE 'version_ssl_library';\"",
+            ),
+            step("MariaDB: needs OpenSSL 3.5+ (MariaDB 10.5.17, 10.6.9, 10.8.1 or newer). It then negotiates X25519MLKEM768 for TLS 1.3 by itself; there is no group setting. The official Docker images (Ubuntu 24.04) and older distro packages use OpenSSL 3.0; the OS packages on Ubuntu 26.04 or Debian 13 use 3.5."),
+            step("MySQL before 26.7 has no setting for key-exchange groups, and 8.4 picks a classical group even on OpenSSL 3.5. Upgrade to MySQL 26.7+ built with OpenSSL 3.5+: it prefers PQ groups by default, and `tls_kex` lists the groups if you need to."),
+            code(
+                "MySQL 26.7+: require TLS 1.3, and once every client supports PQ, refuse classical sessions:",
+                "SET PERSIST tls_version = 'TLSv1.3';\nSET PERSIST force_pqc = ON;\nALTER INSTANCE RELOAD TLS;",
+            ),
+            if matches!(os, Os::Remote) {
+                step("Managed databases (RDS, Cloud SQL, Azure): the provider picks the engine build; check its engine versions for MySQL 26.7+ or a MariaDB on OpenSSL 3.5.")
+            } else {
+                os.openssl_upgrade()
+            },
+            step("Clients need OpenSSL 3.5+ too: PHP's mysqlnd, the Python and Node drivers and the mysql CLI all inherit their library."),
+        ],
+        verify,
+    }
+}
+
 fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
     if !f.detail.contains("no TLS handshake") && !f.detail.contains("plaintext") {
         // It speaks TLS, but classical.
@@ -1059,6 +1100,40 @@ mod tests {
             .steps
             .iter()
             .any(|s| s.code.as_deref().is_some_and(|c| c.contains("ssl_groups"))));
+
+        let off = remedy(
+            &f(
+                "mysql db:3306",
+                Status::NotPq,
+                "SSL turned off: connections are plaintext (fine only if it never leaves the box)",
+            )
+            .with_check("mysql"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(off.summary.contains("plaintext"));
+        assert!(off.steps.iter().any(|s| s
+            .code
+            .as_deref()
+            .is_some_and(|c| c.contains("require_secure_transport"))));
+        assert_eq!(
+            off.verify.as_deref(),
+            Some("pq-doctor probe mysql://db:3306")
+        );
+        let classical = remedy(
+            &f(
+                "mysql db:3306",
+                Status::NotPq,
+                "TLS 1.3, classical only: secp256r1; cert RSA-2048 (classical); server 8.4.13",
+            )
+            .with_check("mysql"),
+            &Os::Remote,
+        )
+        .unwrap();
+        assert!(classical
+            .steps
+            .iter()
+            .any(|s| s.code.as_deref().is_some_and(|c| c.contains("force_pqc"))));
 
         let redis = remedy(
             &f(
