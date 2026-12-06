@@ -196,7 +196,7 @@ fn pcapng(mut r: impl Read, a: &mut Analyzer) -> Result<bool> {
             ifaces.clear();
             procs.clear();
             let len = e.u32(&hdr[4..8]) as usize;
-            if len < 28 || len % 4 != 0 || len > MAX_BLOCK {
+            if len < 28 || !len.is_multiple_of(4) || len > MAX_BLOCK {
                 bail!("corrupt pcapng section header");
             }
             body.resize(len - 12, 0);
@@ -210,7 +210,7 @@ fn pcapng(mut r: impl Read, a: &mut Analyzer) -> Result<bool> {
         };
         let typ = e.u32(&hdr[0..4]);
         let len = e.u32(&hdr[4..8]) as usize;
-        if len < 12 || len % 4 != 0 || len > MAX_BLOCK {
+        if len < 12 || !len.is_multiple_of(4) || len > MAX_BLOCK {
             bail!("corrupt pcapng block ({len} bytes)");
         }
         body.resize(len - 8, 0);
@@ -1032,7 +1032,7 @@ struct ClientHello {
 }
 
 fn u16s(b: &[u8]) -> Vec<u16> {
-    b.chunks_exact(2).map(be16).collect()
+    b.as_chunks::<2>().0.iter().map(|w| be16(w)).collect()
 }
 
 fn parse_client_hello(b: &[u8]) -> Option<ClientHello> {
@@ -2884,7 +2884,7 @@ mod tests {
         };
         let block = |typ: u32, body: &[u8]| {
             let mut body = body.to_vec();
-            while body.len() % 4 != 0 {
+            while !body.len().is_multiple_of(4) {
                 body.push(0);
             }
             let len = (body.len() + 12) as u32;
@@ -3958,7 +3958,7 @@ mod tests {
         };
         let block = |typ: u32, body: &[u8]| {
             let mut body = body.to_vec();
-            while body.len() % 4 != 0 {
+            while !body.len().is_multiple_of(4) {
                 body.push(0);
             }
             let len = (body.len() + 12) as u32;
