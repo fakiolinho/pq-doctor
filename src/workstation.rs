@@ -670,9 +670,31 @@ pub fn browser_verdict(name: &str, ver: &str) -> Option<bool> {
             m >= 131 || (name == "Brave Browser" && m == 1)
         }
         "Firefox" => m >= 132,
-        "Safari" => m >= 26,
+        // Safari uses the OS's TLS: see `safari_finding`.
         _ => return None,
     })
+}
+
+/// Safari's TLS is Apple's system networking, which offers X25519MLKEM768
+/// from macOS 26 (iOS/iPadOS/visionOS 26 likewise). Safari 26 also runs on
+/// macOS 15, so the verdict follows the OS, not Safari's own version.
+pub fn safari_finding(safari: &str, macos: Option<&str>) -> Finding {
+    let layer = "Safari (browser)";
+    let os = macos.unwrap_or("?");
+    match macos.and_then(major) {
+        Some(m) if m >= 26 => Finding::new(
+            layer,
+            Status::Pq,
+            format!("{safari} on macOS {os}: the system TLS offers X25519MLKEM768 by default"),
+        ),
+        Some(_) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("{safari} on macOS {os}: Safari uses the system TLS, which has no ML-KEM before macOS 26"),
+        ),
+        None => Finding::new(layer, Status::Unknown, format!("{safari}: macOS version unknown")),
+    }
+    .with_check("browser")
 }
 
 fn browsers() -> Vec<Finding> {
@@ -701,6 +723,11 @@ fn browsers() -> Vec<Finding> {
             let Some(ver) = plist_version(&app) else {
                 continue;
             };
+            if name == "Safari" {
+                let macos = output(Path::new("/usr/bin/sw_vers"), &["-productVersion"]);
+                out.push(safari_finding(&ver, macos.as_deref().map(str::trim)));
+                continue;
+            }
             let layer = format!("{name} (browser)");
             out.push(
                 match browser_verdict(name, &ver) {
@@ -1440,7 +1467,12 @@ mod tests {
         );
         assert_eq!(browser_verdict("Google Chrome", "120.0"), Some(false));
         assert_eq!(browser_verdict("Firefox", "131.0"), Some(false));
-        assert_eq!(browser_verdict("Safari", "27.2"), Some(true));
+        // Safari 26 on macOS 15 is classical: the OS decides.
+        assert_eq!(safari_finding("26.1", Some("15.7")).status, Status::NotPq);
+        assert_eq!(safari_finding("26.1", Some("26.0")).status, Status::Pq);
+        assert_eq!(safari_finding("27.2", Some("27.2.1")).status, Status::Pq);
+        assert_eq!(safari_finding("26.1", None).status, Status::Unknown);
+        assert_eq!(browser_verdict("Safari", "27.2"), None);
         assert_eq!(browser_verdict("Brave Browser", "1.100.59"), Some(true));
     }
 

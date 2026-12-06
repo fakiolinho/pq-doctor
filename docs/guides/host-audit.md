@@ -47,7 +47,7 @@ These rows appear when the software is there, on macOS and Linux alike:
 |---|---|
 | **Node.js / Python / Ruby / PHP / Java versions installed** | *Every* installed version, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs. Shows how many are PQ and lists the classical ones. Add `-v` for one line per version. |
 | **`<tool>` (Go CLI)** | `gh`, `kubectl`, `docker`, `helm`, `terraform`, `hugo`, `minikube` and ~30 more. Reads the Go version embedded in the binary: Go 1.24+ means PQ by default. `gh` is also tested against the hosts it's logged in to, since the server has to accept PQ too. `GODEBUG=tlsmlkem=0` turns them all red. |
-| **Browsers** | Chrome, Safari, Firefox, Brave, Edge, ...: their version against the first release with PQ by default |
+| **Browsers** | Chrome, Firefox, Brave, Edge, ...: their version against the first release with PQ by default. Safari: the macOS version, since it uses the system TLS |
 | **macOS system TLS** | macOS 26+: URLSession and Network.framework offer X25519MLKEM768 |
 | **VPN apps** | WARP, WireGuard, OpenVPN Connect, AnyConnect, FortiClient, Nord, Proton, Mullvad |
 | **SSH keys (~/.ssh)** | Key types and sizes (authentication: classical everywhere for now); `-v` lists each key with type, size and comment |
