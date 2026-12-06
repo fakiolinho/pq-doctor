@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- Fleet reports: the JSON reference documents the contract for splitting a `merge` report per asset. Every finding's `asset` names an entry of `assets[]`, also with `--redact`, and each (asset, scope) appears once without `--all`. A test enforces it ([#107](https://github.com/fakiolinho/pq-doctor/issues/107)).
+
 ## 0.16.0 - 2026-12-06
 
 **Cloud-wide and fleet.**
