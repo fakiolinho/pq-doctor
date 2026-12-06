@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "2.2",
+  "description": "pq-doctor fleet scan: install a pinned pq-doctor release (checked against SHA256SUMS), run `pq-doctor scan --json` on this instance and upload the report to S3. Example, not tested: see docs/guides/fleet.md.",
+  "parameters": {
+    "Version": {
+      "type": "String",
+      "description": "pq-doctor release to install, e.g. 0.14.0.",
+      "default": "0.14.0",
+      "allowedPattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "Bucket": {
+      "type": "String",
+      "description": "S3 bucket for the reports.",
+      "allowedPattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+    },
+    "Prefix": {
+      "type": "String",
+      "description": "Key prefix in the bucket (no leading or trailing slash).",
+      "default": "pq-doctor",
+      "allowedPattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "pqDoctorScan",
+      "inputs": {
+        "timeoutSeconds": "900",
+        "runCommand": [
+          "set -eu",
+          "VERSION='{{ Version }}'",
+          "BUCKET='{{ Bucket }}'",
+          "PREFIX='{{ Prefix }}'",
+          "# Account, region and instance id from the instance identity document (IMDSv2).",
+          "TOKEN=$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')",
+          "DOC=$(curl -fsS -H \"X-aws-ec2-metadata-token: $TOKEN\" http://169.254.169.254/latest/dynamic/instance-identity/document)",
+          "field() { printf '%s' \"$DOC\" | sed -n \"s/.*\\\"$1\\\" *: *\\\"\\([^\\\"]*\\)\\\".*/\\1/p\" | head -n1; }",
+          "ACCOUNT=$(field accountId)",
+          "REGION=$(field region)",
+          "INSTANCE=$(field instanceId)",
+          "# The pinned release, checked against its SHA256SUMS.",
+          "case \"$(uname -m)\" in x86_64|amd64) ARCH=x86_64 ;; aarch64|arm64) ARCH=aarch64 ;; *) echo \"no pq-doctor binary for $(uname -m)\" >&2; exit 1 ;; esac",
+          "FILE=\"pq-doctor-$ARCH-unknown-linux-musl.tar.gz\"",
+          "BASE=\"https://github.com/fakiolinho/pq-doctor/releases/download/v$VERSION\"",
+          "WORK=$(mktemp -d)",
+          "trap 'rm -rf \"$WORK\"' EXIT",
+          "curl -fsSL --proto '=https' -o \"$WORK/$FILE\" \"$BASE/$FILE\"",
+          "curl -fsSL --proto '=https' -o \"$WORK/SHA256SUMS\" \"$BASE/SHA256SUMS\"",
+          "(cd \"$WORK\" && grep \" $FILE\\$\" SHA256SUMS | sha256sum -c -)",
+          "tar -xzf \"$WORK/$FILE\" -C \"$WORK\"",
+          "# The scan: local only, nothing leaves the instance but the upload below.",
+          "\"$WORK/pq-doctor\" scan --json --asset \"$INSTANCE\" --asset-label \"account=$ACCOUNT\" --asset-label \"region=$REGION\" --asset-label \"instance=$INSTANCE\" -o \"$WORK/report.json\"",
+          "KEY=\"$PREFIX/$ACCOUNT/$REGION/$INSTANCE-$(date -u +%Y%m%dT%H%M%SZ).json\"",
+          "aws s3 cp \"$WORK/report.json\" \"s3://$BUCKET/$KEY\" --only-show-errors",
+          "echo \"uploaded s3://$BUCKET/$KEY\""
+        ]
+      }
+    }
+  ]
+}

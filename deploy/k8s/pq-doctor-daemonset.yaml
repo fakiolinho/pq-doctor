@@ -1,0 +1,107 @@
+# pq-doctor on every node: `pq-doctor scan --json` once per node, from the
+# node's network namespace, with the node's /etc mounted read-only. Not
+# privileged, no hostPID, no capabilities, no API access. See
+# docs/guides/fleet.md#kubernetes-nodes for what this can and can't see.
+#
+#   kubectl apply -f deploy/k8s/pq-doctor-daemonset.yaml
+#   kubectl -n pq-doctor-nodes logs daemonset/pq-doctor-node -c scan   # one pod
+#   (the guide collects every node's report and merges them)
+#
+# The scan runs as an init container, so it runs once per pod; the pause
+# container keeps the pod (and its log) until you scan again with
+#   kubectl -n pq-doctor-nodes rollout restart daemonset/pq-doctor-node
+#
+# hostNetwork and hostPath are outside the Baseline Pod Security Standard,
+# so this namespace has to allow the Privileged level. Tested: no (example).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pq-doctor-nodes
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pq-doctor-node
+  namespace: pq-doctor-nodes
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: pq-doctor-node
+  namespace: pq-doctor-nodes
+spec:
+  selector:
+    matchLabels:
+      app: pq-doctor-node
+  template:
+    metadata:
+      labels:
+        app: pq-doctor-node
+    spec:
+      serviceAccountName: pq-doctor-node
+      automountServiceAccountToken: false
+      # The node's network namespace: loopback is the node's, so the scan's
+      # local handshakes (SSH, HTTPS, databases) reach the node's own ports.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      tolerations:
+        # Control-plane nodes too; remove to scan workers only.
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      initContainers:
+        - name: scan
+          image: ghcr.io/fakiolinho/pq-doctor:0.14.0
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          # --config-root /host: the crypto policy and Asterisk, FreeSWITCH
+          # and Kamailio configs are read from the node's /etc.
+          args:
+            - scan
+            - --json
+            - --config-root
+            - /host
+            - --asset
+            - $(NODE_NAME)
+            - --asset-label
+            - kind=k8s-node
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: host-etc
+              mountPath: /host/etc
+              readOnly: true
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 1m, memory: 4Mi }
+            limits: { memory: 16Mi }
+      volumes:
+        - name: host-etc
+          hostPath:
+            path: /etc
+            type: Directory

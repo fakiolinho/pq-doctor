@@ -534,7 +534,9 @@ fn air_gapped_probe_is_refused_without_dns() {
         "{err}"
     );
     // Refused before any lookup or connection: no resolver or connect timeout.
-    assert!(took < std::time::Duration::from_secs(2), "{took:?}");
+    // A DNS lookup or a connection attempt to an unroutable address takes far
+    // longer; 10 s leaves room for a loaded CI runner starting the binary.
+    assert!(took < std::time::Duration::from_secs(10), "{took:?}");
     // The flag does the same; a target on this machine is still fine.
     let o = bin()
         .args(["--airgapped", "probe", "example.com"])

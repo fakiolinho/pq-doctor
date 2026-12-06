@@ -165,6 +165,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 | `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
 | `pq-doctor push <URL>` | Sends this host's scan (or a saved report with `--file`) to a fleet server that accepts pq-doctor JSON (for example Jackline Control). Contacts only the URL you give; `--online` additionally enables the scan's outbound checks. HTTPS with X25519MLKEM768 first and the certificate checked; the token comes from `PQ_DOCTOR_TOKEN` only and is never printed. |
+| `pq-doctor merge <REPORTS\|DIR>` | Combines saved `--json` reports from many machines into one fleet view: each asset's coverage, what to fix first across the fleet, every row (table, JSON, HTML, Markdown, SARIF, CBOM). Reads only local files. |
 
 | Flag | Effect |
 |---|---|
@@ -258,6 +259,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 - [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/): in-cluster audits, RBAC, CronJob
 - [Other runtimes and orchestrators](https://fakiolinho.github.io/pq-doctor/guides/orchestrators/): Podman, containerd, Incus, Swarm, Nomad, OpenShift, ECS/Fargate, service meshes
 - [Push reports to a fleet server](https://fakiolinho.github.io/pq-doctor/guides/push/): `pq-doctor push` from cron, a systemd timer or CI
+- [Scan a fleet](https://fakiolinho.github.io/pq-doctor/guides/fleet/): `scan --json` everywhere (AWS Systems Manager, GCP OS Config, Azure Run Command, a Kubernetes DaemonSet), then `pq-doctor merge`
 - [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/): cosign, attestations, checksums, SBOM
 - [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): languages, protocols, databases, observability, telephony, messaging, containers
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/): the exact test behind every row

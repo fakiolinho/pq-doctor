@@ -44,7 +44,7 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
-| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `pcap`, `app`, `logs` or `heal`. |
+| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `pcap`, `app`, `logs` or `heal`; `fleet` for [`merge`](#fleet-reports-merge). |
 | `asset` | string | The name to file the report under: `--asset <NAME>`, or by scope when it isn't given ([below](#asset-by-scope)). |
 | `hostname` | string | The hostname of the machine pq-doctor ran on. |
 | `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container, when the OS has no machine id, and with `--redact`. |
@@ -106,6 +106,7 @@ Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the
 | `findings[].detail` | string | What was seen |
 | `findings[].check` | string | Which check made the row. Host audit (`scan`): `system-openssl`, `homebrew-openssl`, `crypto-policy`, `https-local`, `nginx`, `apache`, `ssh-server`, `ssh-client`, `outbound-curl`, `outbound-httpie`, `outbound-wget`, `outbound-brew`, `outbound-php`, `outbound-ruby`, `outbound-node`, `outbound-python`, `java`, `cloudflared`, `tailscale`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `nats`, `redis`, `smtp`, `services`, `asterisk-sip`, `asterisk-media`, `freeswitch-sip`, `freeswitch-media`, `kamailio-sip`, `inside-outside`, and `maybe-tls:<service>` for Oracle TCPS, Kafka, RabbitMQ, etcd and Vault. Developer machines: `versions-node`, `versions-python`, `versions-ruby`, `versions-php`, `versions-java`, `go-cli`, `browser`, `macos-tls`, `vpn`, `ssh-keys`, `docker-hint`. Windows: `schannel`, `rdp`. `probe` and `k8s`: `tls`, `ssh`, `postgres`, `mysql`, `mssql`, `cockroachdb`, `yugabytedb`, `nats`, `redis`, `smtp`, `rdp`, `ingress`, and `maybe-tls:<service>` for services that may run without TLS (`maybe-tls:oracle`, `maybe-tls:kafka`, `maybe-tls:mongodb`, ...). `docker`: `docker`, plus the host-audit checks of each container. `image` (and `docker --no-exec`): `image`, plus `system-openssl`, `outbound-node`, `outbound-python`, `outbound-ruby`, `outbound-php`, `outbound-curl`, `java` and `go-cli`. `pcap`: `pcap`. `app`: `app`. `logs`: `tls`. The [findings glossary](findings.md) explains each one. |
 | `findings[].section` | string, optional | `scan` reports only: the part of the host audit the row is shown in. `machine` (This machine), `outbound`, `services` (Databases and services), `developer-tools`, `outside` (`--domain` rows) or `other`. Findings stay in scan order; the table sorts each section red first. |
+| `findings[].asset` | string, optional | Fleet reports (`merge`) only: the asset the row is about ([below](#fleet-reports-merge)) |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
 | `findings[].items` | array, optional | What a summary row is made of (each installed version, each container, each listening process, each captured connection): `name`, `status` (optional), `detail`. `-v` shows them in the table. |
 | `findings[].evidence` | object, optional | What the handshake showed: `protocol` (`tls`/`ssh`), `endpoint`, `version`, `key_exchange`, `pq_key_exchange`, `signature`, `cert`, `ssh_kex`, `ssh_host_keys` |
@@ -123,6 +124,19 @@ Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the
 - Rows that share a check get their own slug: `git over HTTPS` and `nvm downloads` are `outbound-curl:git-over-https` and `outbound-curl:nvm-downloads`.
 
 If two rows of one report still get the same id, the later ones get `-2`, `-3`, ... in row order.
+
+## Fleet reports (`merge`)
+
+`pq-doctor merge --json` prints the same envelope with `scope` `fleet`. Its `asset` is `fleet` (or `--asset`), and `hostname`, `os` and `machine_id` are the machine that ran `merge`. On top of the usual fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `assets` | array | One entry per merged report (the newest per `asset` and `scope`, unless `--all`), sorted by group, then asset: `asset`, `scope`, `hostname`, `os`, `labels` (if any), `generated_at_unix` and `version` from that report; its own `counts` and `coverage` (rows); `worst` (its worst status: `not_pq`, `partial`, `unknown`, `pq`, or `info` when nothing was judged); and `group`, its `--group-by` group |
+| `counts`, `coverage` | object | Over every row of every asset. Coverage counts rows, `logs` reports included |
+| `summary` | object | `group_by`, `reports_read`, `reports_skipped`, `duplicates_dropped`, and `fix_first`: up to 10 checks that are not PQ ready on the most assets, each with `check`, `assets` and `rows` |
+| `findings[]` | array | Every row of every asset, by group and asset, each with `asset` set and its `id` prefixed: `<asset>/<check>:<slug>`. If two rows still share an id (`--all` with two reports of one asset), the later get `-2`, `-3`, ... |
+
+Each report's `hostname` and `os` describe the machine that made it, which is the asset itself only for `scan`. With `--redact`, each report's asset and host names are pseudonyms (the same ones `--redact` gives that report on its own, with the same key), and so are the names in its rows; ids are made again from the redacted rows.
 
 ## `heal --json`
 
