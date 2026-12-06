@@ -9,6 +9,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 - **Shell completions and a man page** ([#47](https://github.com/fakiolinho/pq-doctor/issues/47)): `pq-doctor completions <bash|zsh|fish|powershell|elvish>` and `pq-doctor man`, generated from the CLI definition. Every release archive carries `completions/` and `man/pq-doctor.1`; the `.deb` and `.rpm` packages, Homebrew and `install.sh` install them where bash, zsh, fish and `man` look. PowerShell (install.ps1, winget, Scoop): one line in your profile, see [Shell completions and man page](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page).
 - **QUIC in `pq-doctor pcap`**: HTTP/3 and other QUIC connections (UDP/443) now get the same verdicts as TLS over TCP, in `quic <name>:443` rows. pq-doctor decrypts QUIC v1 (RFC 9001) and v2 (RFC 9369) Initial packets with the keys anyone can derive from the client's connection ID, reassembles the ClientHello across packets (split, reordered or duplicated CRYPTO frames), reads the ServerHello, and follows Retry. Coalesced Handshake and 0-RTT packets are skipped. The info row now counts only the QUIC connections it couldn't read, and says why. On a 15-minute capture of a Mac, all 37 QUIC connections got a verdict.
 - The terminal logo (the half-block "pq" mark and its gradient) as SVG: at the top of the README, as the docs site's logo and favicon, and on the docs home page, in light and dark variants.
+- **`pcap` says who to fix**: a summary above the rows lists the clients holding PQ back (they offered only classical groups), grouped by JA4 fingerprint and named when the stack is recognisable (Chromium/BoringSSL, Apple, Go, JDK, OpenSSL, NSS, rustls), and the servers that refused ML-KEM when it was offered, each with connection counts and server names; local-network servers (RFC 1918, link-local, ULA) are listed on their own. `--json` has it as `summary`.
+- **`pcap` names servers and judges connections that started before the capture**: DNS answers in the capture (UDP and TCP port 53, through CNAME chains) and other connections' SNI name servers that had no name in their handshake. A connection that was already open when the capture started joins its server's row with the server-side verdict, marked inferred: not PQ if the same server refused ML-KEM when other connections offered it, info if it accepts it. The rest share one `started before the capture` info row, with how to avoid it.
+- **`pcap --probe`** (off by default; it contacts servers): does `probe`'s TLS handshakes with the named servers of connections that started before the capture, and reports whether they accept ML-KEM.
+- **`pcap` shows the process behind each connection** in macOS pktap captures (`sudo tcpdump -i pktap,en0 -w capture.pcapng`), read from Apple's pcapng process blocks, and groups the clients to fix by process.
 
 ### Changed
 
@@ -19,6 +23,9 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 - **Inferred verdicts are marked**: a `*` after the status (`post-quantum*`) when the verdict comes from a version number rather than a handshake, explained under the table.
 - The Listening services summary leaves out zero counts and says what the rest are ("2 listening processes: 1 not PQ, 1 covered above").
 - The "Fix plan:" hint says `pq-doctor heal` without `sudo` on macOS, Windows and inside containers; Linux keeps `sudo pq-doctor heal`.
+- **`pcap` output is readable at scale**: identical connections in a row are collapsed into one line with a count (`74 connections, 0 post-quantum: client offered only classical groups (...)`), `-v` lists each kind of connection once with its count, and `--json` keeps every connection under `connections`. No row is `unknown` just because a connection started before the capture.
+- Every group in the IANA TLS Supported Groups registry is named (sect571r1, brainpoolP512r1, GOST, SM2, FFDHE, standalone ML-KEM) instead of shown in hex; GREASE values are shown as `GREASE` and never count towards a verdict.
+- Servers on dynamic ports (49152 and up, e.g. peer-to-peer links between local devices) share one row per address.
 
 ## 0.10.0 - 2026-12-06
 
@@ -32,6 +39,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 - **winget**: `winget install fakiolinho.pq-doctor` (Windows x64 and ARM64). Releases open the winget update automatically once `WINGET_PUBLISH` and `WINGET_TOKEN` are set.
 
 ### Changed
+
 
 
 

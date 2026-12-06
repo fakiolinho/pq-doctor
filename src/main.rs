@@ -176,6 +176,9 @@ enum Cmd {
         /// Capture files: .pcap or .pcapng, e.g. from `tcpdump -w capture.pcap`
         #[arg(required = true)]
         files: Vec<PathBuf>,
+        /// Contact the named servers of connections that started before the capture (TLS handshakes, no data) to judge them.
+        #[arg(long)]
+        probe: bool,
     },
     /// Read a mobile app package (.apk, .aab, .ipa or an .app bundle): the TLS stacks it ships and whether they can offer ML-KEM.
     App {
@@ -232,9 +235,27 @@ fn spin_color(c: ui::ColorChoice) -> bool {
 fn emit(
     cli: &Cli,
     scope: &str,
+    findings: Vec<Finding>,
+    footer: &str,
+    os: &heal::Os,
+) -> Result<ExitCode> {
+    emit_with(cli, scope, findings, footer, os, None)
+}
+
+/// A summary above the rows: text lines (headings, and entries starting
+/// with "- ") and the same as JSON.
+struct Summary {
+    lines: Vec<String>,
+    json: serde_json::Value,
+}
+
+fn emit_with(
+    cli: &Cli,
+    scope: &str,
     mut findings: Vec<Finding>,
     footer: &str,
     os: &heal::Os,
+    summary: Option<Summary>,
 ) -> Result<ExitCode> {
     heal::attach(&mut findings, os);
     if scope == "host" {
@@ -250,6 +271,7 @@ fn emit(
             version: env!("CARGO_PKG_VERSION"),
             generated_at_unix: now(),
             scope: scope.to_string(),
+            summary: summary.map(|s| s.json),
             findings,
         };
         println!("{}", serde_json::to_string_pretty(&r)?);
@@ -259,7 +281,15 @@ fn emit(
         if findings.is_empty() {
             println!("Nothing to report: no known services, ports or runtimes found.");
         } else {
-            print!("{}", ui::render(&findings, scope, !cli.brief, &st));
+            let table = ui::render(&findings, scope, !cli.brief, &st);
+            match summary.filter(|s| !s.lines.is_empty()) {
+                // The summary goes under the title, above the rows.
+                Some(s) => {
+                    let (title, rows) = table.split_once("\n\n").unwrap_or(("", &table));
+                    print!("{title}\n\n{}\n{rows}", summary_text(&s.lines, &st));
+                }
+                None => print!("{table}"),
+            }
             if let Some(h) = ui::verbose_hint(&findings, &st) {
                 print!("{}", ui::note(&h, &st));
             }
@@ -295,6 +325,24 @@ fn fix_hint(scope: &str, os: &heal::Os) -> &'static str {
         ("host", _) => "sudo pq-doctor heal",
         _ => "add --fix",
     }
+}
+
+/// Summary lines for the terminal: headings in bold, entries indented and
+/// wrapped.
+fn summary_text(lines: &[String], st: &ui::Style) -> String {
+    let mut out = String::new();
+    for l in lines {
+        match l.strip_prefix("- ") {
+            Some(e) => {
+                for (i, w) in ui::wrap(e, st.width.saturating_sub(8)).iter().enumerate() {
+                    let lead = if i == 0 { "    - " } else { "      " };
+                    out.push_str(&format!("{lead}{w}\n"));
+                }
+            }
+            None => out.push_str(&format!("  {}\n", st.bold(l))),
+        }
+    }
+    out
 }
 
 fn main() -> ExitCode {
@@ -504,6 +552,7 @@ fn real_main() -> Result<ExitCode> {
                     version: env!("CARGO_PKG_VERSION"),
                     generated_at_unix: now(),
                     scope: "heal".into(),
+                    summary: None,
                     findings,
                 };
                 println!("{}", serde_json::to_string_pretty(&r)?);
@@ -561,11 +610,45 @@ fn real_main() -> Result<ExitCode> {
             }
             emit(&cli, "logs", findings, "", &heal::Os::Remote)
         }
-        Some(Cmd::Pcap { files }) => {
+        Some(Cmd::Pcap { files, probe }) => {
             let spin = progress::start("Reading the capture", spin_color(cli.color));
             let analysis = pcap::scan(files);
             drop(spin);
-            let analysis = analysis?;
+            let mut analysis = analysis?;
+            let targets = pcap::probe_targets(&analysis);
+            if *probe && !cli.offline && !targets.is_empty() {
+                let _spin = progress::start(
+                    &format!("Probing {} servers", targets.len()),
+                    spin_color(cli.color),
+                );
+                let mut results = Vec::new();
+                for chunk in targets.chunks(16) {
+                    let got: Vec<pcap::ProbeResult> = std::thread::scope(|s| {
+                        let hs: Vec<_> = chunk
+                            .iter()
+                            .map(|(host, port)| {
+                                s.spawn(move || {
+                                    tls::probe(
+                                        host,
+                                        *port,
+                                        Some(host),
+                                        tls::StartTls::None,
+                                        timeout,
+                                    )
+                                })
+                            })
+                            .collect();
+                        hs.into_iter()
+                            .map(|h| match h.join() {
+                                Ok(r) => r.into(),
+                                Err(_) => pcap::ProbeResult::Failed("probe panicked".into()),
+                            })
+                            .collect()
+                    });
+                    results.extend(chunk.iter().cloned().zip(got).map(|((h, p), r)| (h, p, r)));
+                }
+                pcap::apply_probes(&mut analysis, &results);
+            }
             let (mut findings, footer) = pcap::findings(&analysis);
             if findings.is_empty() {
                 findings.push(
@@ -580,7 +663,19 @@ fn real_main() -> Result<ExitCode> {
                     .with_check("pcap"),
                 );
             }
-            emit(&cli, "pcap", findings, &footer, &heal::Os::Remote)
+            let summary = pcap::summary(&analysis);
+            let summary = Summary {
+                lines: summary.lines(),
+                json: serde_json::to_value(&summary)?,
+            };
+            emit_with(
+                &cli,
+                "pcap",
+                findings,
+                &footer,
+                &heal::Os::Remote,
+                Some(summary),
+            )
         }
         Some(Cmd::App { packages }) => {
             let spin = progress::start("Reading the app", spin_color(cli.color));
