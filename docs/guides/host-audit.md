@@ -31,6 +31,7 @@ The host audit checks every layer it can find on the machine it runs on. Rows on
 | **Redis (:6379 / :6380)** | Port open | TLS handshake, or reported as plaintext |
 | **SMTP STARTTLS (:25 / :587)** | Port open | EHLO, STARTTLS, handshakes |
 | **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |
+| **Listening services** | Any process listens on a TCP port | The TLS stack in each listening process's binary: the Go release it was built with, its JDK, the OpenSSL it loads or embeds, rustls and its provider. One `-v` line per process; a service that's clearly not PQ and listens beyond loopback also gets its own row, like `traefik :443 (Go)`. See [Listening services](../reference/findings.md#services). |
 
 ### On Windows
 
@@ -86,11 +87,13 @@ The same items are always in `--json`, under `items`.
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
 | `--strict` | off | Exit 2 if any row is not PQ |
 | `--brief` | off | Hide the detail column |
-| `-v`, `--verbose` | off | Expand summary rows: one line per installed version and per running container |
+| `-v`, `--verbose` | off | Expand summary rows: one line per installed version, per running container and per listening service |
 
 ## Why root?
 
 Two rows need it: **nginx config** reads the full configuration with `nginx -T`, which usually needs root to read included files and keys, and **Apache config** may hit included files only root can read. Without root those rows say the config isn't readable, and everything else works the same.
+
+**Listening services** needs root on Linux to see other users' processes (`/proc/<pid>/fd` and the binary behind `/proc/<pid>/exe`): without it the row says how many listening ports it couldn't attribute. On macOS, `lsof` only lists your own processes unless you use `sudo`.
 
 ## Outbound requests
 

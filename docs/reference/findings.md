@@ -221,6 +221,23 @@ The keys in `~/.ssh`. These are for authentication, not key exchange, and OpenSS
 
 An **info** row: containers bring their own OpenSSL, so the host's verdict doesn't cover them. `-v` lists each running container and its image. **Fix**: `pq-doctor docker`, which audits each container from the inside.
 
+### Listening services {#services}
+
+Every process listening on a TCP port, and the TLS stack its binary carries. pq-doctor judges a service by its TLS library, not its language, so this row covers what the specific rows don't: Go services (Traefik, Caddy, Prometheus, Grafana, Vault, Consul, etcd, MinIO, ...), C and C++ daemons (HAProxy, Envoy, Postfix, your own), Rust services and anything on the JVM (Kafka, Elasticsearch, Tomcat, Spring, Scala and Kotlin apps). Nothing is contacted: it reads the socket table (Linux `/proc/net/tcp{,6}`, macOS `lsof`, Windows `Get-NetTCPConnection`), each binary, and the libraries the process has loaded.
+
+- **Go**: the Go release in the binary's build info. Go 1.24+ offers `X25519MLKEM768` by default, unless `GODEBUG=tlsmlkem=0` is in the process's environment (read on Linux) or in the build's default GODEBUG. A Go 1.24+ toolchain builds a module whose `go.mod` says `go 1.23` or older with `tlsmlkem=0`, so such a service is **not PQ** even with a new toolchain.
+- **JVM** (the `java` launcher, or anything that loads `libjvm`): the JDK's `release` file. JDK 27+ is PQ by default; earlier JDKs are **not PQ** unless a PQ provider such as Bouncy Castle is configured.
+- **OpenSSL loaded as a shared library** (Linux `/proc/<pid>/maps`, macOS `lsof`): the version text inside the exact `libcrypto` the process loaded. 3.5+ is PQ unless the service pins its groups.
+- **Statically linked**: OpenSSL's version text, rustls's crate version and provider (from the source paths Rust keeps for panic messages), BoringSSL, AWS-LC, wolfSSL. rustls 0.23.27+ with aws-lc-rs prefers `X25519MLKEM768` (0.23.22 to 0.23.26 support it at low priority: **partial**); rustls with ring is **not PQ**. These are marked *inferred*.
+- **GnuTLS, wolfSSL, mbedTLS, BoringSSL, AWS-LC**: **unknown**. GnuTLS needs a leancrypto build and a priority string that enables the hybrid groups; wolfSSL turns ML-KEM on in its default build from 5.9.1, but what a service offers depends on its build. Probe the port to know.
+- **Interpreters** (Node.js, Python, Ruby, PHP) point to their outbound and versions rows. Services with rows of their own (sshd, nginx, Apache, PostgreSQL on 5432, MySQL/MariaDB on 3306, Redis) are marked *covered above*. Binaries with no TLS library of their own are listed without a verdict: on Windows they use Schannel, on macOS Apple's TLS, or they don't do TLS at all.
+
+Add `-v` to list each process with its ports, binary, stack and verdict; `--json` always has them under `items`. A service that is clearly **not PQ** and listens beyond loopback also gets a row of its own, like `traefik :443 (Go)`, so it shows without `-v`. Loopback-only services stay in the list: nothing outside the machine reaches them.
+
+On Linux, seeing other users' processes needs root; without it the row counts the listening ports it couldn't attribute. pq-doctor looks at up to 64 processes, reads at most 128 MiB of each binary (Go build info is read straight from its section, whatever the size), and stops scanning after 20 seconds. Containers have their own network namespace: audit them with `pq-doctor docker`.
+
+**Fix**: per stack: a Go 1.24+ build (and no `tlsmlkem=0`), JDK 27+, the OS's OpenSSL 3.5+ and a restart, or rustls with aws-lc-rs. `heal` names the services for each step.
+
 ## Docker, Kubernetes and outside view
 
 ### Container audit {#docker}

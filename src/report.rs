@@ -168,6 +168,7 @@ pub const GLOSSARY: &[&str] = &[
     "macos-tls",
     "ssh-keys",
     "docker-hint",
+    "services",
     "docker",
     "inside-outside",
     "asterisk-sip",
@@ -291,6 +292,7 @@ mod glossary_tests {
             include_str!("k8s.rs"),
             include_str!("logs.rs"),
             include_str!("pcap.rs"),
+            include_str!("services.rs"),
             include_str!("main.rs"),
             include_str!("report.rs"),
         ]
