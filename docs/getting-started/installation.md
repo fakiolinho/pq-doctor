@@ -10,7 +10,7 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
     curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
     ```
 
-    Picks the right binary, verifies it against `SHA256SUMS`, and installs to `/usr/local/bin` (with sudo if needed) or `~/.local/bin`, with [shell completions and the man page](#shell-completions-and-man-page) under the matching `share/`. Pin a version with `PQ_DOCTOR_VERSION=0.15.0` (`curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | PQ_DOCTOR_VERSION=0.15.0 sh`), choose the directory with `PQ_DOCTOR_DIR`, or skip the completions and man page with `PQ_DOCTOR_NO_EXTRAS=1`. [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.sh) first if you like; it's short.
+    Picks the right binary, verifies it against `SHA256SUMS`, and installs to `/usr/local/bin` (with sudo if needed) or `~/.local/bin`, with [shell completions and the man page](#shell-completions-and-man-page) under the matching `share/`. Pin a version with `PQ_DOCTOR_VERSION=0.16.0` (`curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | PQ_DOCTOR_VERSION=0.16.0 sh`), choose the directory with `PQ_DOCTOR_DIR`, or skip the completions and man page with `PQ_DOCTOR_NO_EXTRAS=1`. [Read the script](https://github.com/fakiolinho/pq-doctor/blob/main/install.sh) first if you like; it's short.
 
 === "Windows (PowerShell)"
 
