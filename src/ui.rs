@@ -394,12 +394,9 @@ pub fn note(text: &str, st: &Style) -> String {
 /// The findings as a table with rounded borders (`--style boxed`).
 fn boxed(findings: &[Finding], with_detail: bool, st: &Style) -> String {
     use comfy_table::presets::UTF8_FULL_CONDENSED;
-    use comfy_table::{
-        modifiers::UTF8_ROUND_CORNERS, Attribute, Cell, Color, ContentArrangement, Table,
-    };
+    use comfy_table::{Attribute, Cell, Color, ContentArrangement, Table};
     let mut t = Table::new();
-    t.load_preset(UTF8_FULL_CONDENSED)
-        .apply_modifier(UTF8_ROUND_CORNERS)
+    t.load_style(UTF8_FULL_CONDENSED.with_rounded_corners())
         .set_content_arrangement(ContentArrangement::Dynamic)
         .set_width(st.width.saturating_sub(2) as u16);
     if st.color {
