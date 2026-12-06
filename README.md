@@ -101,6 +101,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Container-aware.** `pq-doctor docker` audits every running container from the host (with `--no-exec`, without exec'ing into them), and `pq-doctor image` reads an image's layers without running it, e.g. `docker save myimg | pq-doctor image - --strict` in CI. The pq-doctor image is about 3 MB to download: a static binary you can `COPY --from` into any image as a CI gate.
 - **Kubernetes-native.** `pq-doctor k8s` discovers every Service, Ingress and OpenShift Route in a cluster and probes them, with read-only RBAC and a ready-made CronJob (an SCC-compatible one for OpenShift).
 - **Beyond Docker and Kubernetes.** `docker --engine` covers Podman (rootless too), containerd (nerdctl) and Incus; `swarm` probes Swarm services' published ports; `nomad` probes Nomad's service catalog; `ecs` judges ECS/Fargate load balancers' TLS policies (PQ or not) and probes them; `mesh` judges Istio, Linkerd and Consul mesh mTLS between services, which no probe sees.
+- **Whole cloud accounts.** `pq-doctor cloud aws|gcp|azure` judges every load balancer, CloudFront distribution, API Gateway domain, Google Cloud SSL policy, Front Door domain, Application Gateway and App Service by its TLS settings, through the cloud's own CLI (read-only, `--online`) or its saved JSON, and puts ACM, Certificate Manager and Key Vault certificates in the CBOM.
 - **Heals.** `pq-doctor heal` turns every red row into exact steps for your OS: the upgrade, the config line, the reload, and the check. It changes nothing itself.
 - **Honest about authentication.** "Post-quantum" here means key exchange. Every row also shows the signature scheme, because certificates and SSH host keys are still classical almost everywhere.
 
@@ -160,6 +161,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `pq-doctor nomad` | Probes the services in Nomad's service catalog, through its API. |
 | `pq-doctor ecs` | Amazon ECS/Fargate: each load balancer listener's TLS policy (PQ or not), then the listener. Runs the aws CLI with `--online`, or reads its saved JSON. |
 | `pq-doctor mesh` | Istio, Linkerd and Consul: the mesh's own mTLS between services, judged from its version and configuration. |
+| `pq-doctor cloud aws\|gcp\|azure` | An AWS account, Google Cloud project or Azure subscription: every load balancer, CDN, API and app front end's TLS policy (PQ or not) and the managed certificates. Runs the cloud's CLI with `--online`, or reads its saved JSON. |
 | `pq-doctor pcap <files>` | Reads a packet capture (tcpdump, Wireshark) and gives a verdict per TLS and SSH connection: for phones, TVs, IoT devices and payment terminals that can't run pq-doctor. Says whether the client or the server wasn't ready. |
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
@@ -186,7 +188,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
 | `--online` | Opt in to outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com` to see what it negotiates. Off by default: outbound rows are inferred from library versions. |
 | `--plan` | Dry run: print what the command would read, run and connect to, and the privileges it needs, then exit. |
-| `--timeout <s>` | Commands that connect (`scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `docker`, `pcap`): per-connection timeout (default 5). |
+| `--timeout <s>` | Commands that connect (`scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `docker`, `pcap`): per-connection timeout (default 5). |
 | `--domain <name>` | `scan`: also check this host's public name from the outside (HTTPS, SSH) and compare it with the inside view. Repeatable. |
 | `--ssh-port <port>` | `scan`, `heal`: the local SSH port to probe (default 22). |
 | `--https-port <port>` | `scan`, `heal`: the local HTTPS port to probe (default 443). |
@@ -234,7 +236,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 ## Safety
 
-- **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `swarm`, `nomad`, `mesh`, `docker` and `--domain` contact only what you name or what the cluster, daemon or API lists; `ecs` runs the aws CLI only with `--online`; `push` sends a report only to the URL you give. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. No telemetry, no update checks.
+- **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `swarm`, `nomad`, `mesh`, `docker` and `--domain` contact only what you name or what the cluster, daemon or API lists; `ecs` and `cloud` run the aws, gcloud or az CLI only with `--online`; `push` sends a report only to the URL you give. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. No telemetry, no update checks.
 - **Air-gapped, enforced.** `network = "off"` in `/etc/pq-doctor/config.toml` (or `PQ_DOCTOR_NETWORK=off`, or `--airgapped`): every connection goes through one gate in the code, which then refuses anything but this machine, whatever the flags, and looks up no names. Every run ends with what it contacted (`Contacted: nothing outside this machine`), also as `contacted` in `--json`. `pq-doctor trace-server` and `--trace-url` keep the outbound checks working inside a closed network. See [Air-gapped and regulated networks](https://fakiolinho.github.io/pq-doctor/guides/air-gapped/).
 - **No root needed.** Run it as an ordinary user. If something was unreadable, the scan ends with one line saying what root (or which Linux capability) would add; run it as root (or with the capabilities) to include that. There's no flag to set.
 - **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes. It never authenticates, sends application data or changes configuration, and writes no file unless you give `-o`. `heal` only prints a plan.
@@ -258,6 +260,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 - [Container images](https://fakiolinho.github.io/pq-doctor/guides/images/): audit an image without running it
 - [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/): in-cluster audits, RBAC, CronJob
 - [Other runtimes and orchestrators](https://fakiolinho.github.io/pq-doctor/guides/orchestrators/): Podman, containerd, Incus, Swarm, Nomad, OpenShift, ECS/Fargate, service meshes
+- [Cloud accounts](https://fakiolinho.github.io/pq-doctor/guides/cloud/): AWS, Google Cloud and Azure, with minimal IAM policies and an offline review flow
 - [Push reports to a fleet server](https://fakiolinho.github.io/pq-doctor/guides/push/): `pq-doctor push` from cron, a systemd timer or CI
 - [Scan a fleet](https://fakiolinho.github.io/pq-doctor/guides/fleet/): `scan --json` everywhere (AWS Systems Manager, GCP OS Config, Azure Run Command, a Kubernetes DaemonSet), then `pq-doctor merge`
 - [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/): cosign, attestations, checksums, SBOM

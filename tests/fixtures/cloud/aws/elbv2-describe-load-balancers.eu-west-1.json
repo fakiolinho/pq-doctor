@@ -1,0 +1,39 @@
+{
+    "LoadBalancers": [
+        {
+            "LoadBalancerArn": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/app/shop-alb/50dc6c495c0c9188",
+            "DNSName": "shop-alb-1234.eu-west-1.elb.amazonaws.com",
+            "CanonicalHostedZoneId": "Z32O12XQLNTSW2",
+            "CreatedTime": "2024-03-01T10:00:00.000Z",
+            "LoadBalancerName": "shop-alb",
+            "Scheme": "internet-facing",
+            "VpcId": "vpc-3ac0fb5f",
+            "State": {"Code": "active"},
+            "Type": "application",
+            "AvailabilityZones": [{"ZoneName": "eu-west-1a", "SubnetId": "subnet-8360a9e7"}],
+            "SecurityGroups": ["sg-5943793c"],
+            "IpAddressType": "ipv4"
+        },
+        {
+            "LoadBalancerArn": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/net/mqtt-nlb/73e2d6bc24d8a067",
+            "DNSName": "mqtt-nlb-5678.elb.eu-west-1.amazonaws.com",
+            "CanonicalHostedZoneId": "Z2IFOLAFXWLO4F",
+            "CreatedTime": "2025-06-12T08:30:00.000Z",
+            "LoadBalancerName": "mqtt-nlb",
+            "Scheme": "internet-facing",
+            "VpcId": "vpc-3ac0fb5f",
+            "State": {"Code": "active"},
+            "Type": "network",
+            "IpAddressType": "ipv4"
+        },
+        {
+            "LoadBalancerArn": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/gwy/inspect-gwlb/1a2b3c4d5e6f7a8b",
+            "DNSName": "",
+            "LoadBalancerName": "inspect-gwlb",
+            "Scheme": "internal",
+            "VpcId": "vpc-3ac0fb5f",
+            "State": {"Code": "active"},
+            "Type": "gateway"
+        }
+    ]
+}

@@ -1,0 +1,572 @@
+//! `pq-doctor cloud gcp`: the Application and proxy Network Load
+//! Balancers' target HTTPS and SSL proxies, judged from their SSL policy's
+//! `postQuantumKeyExchange`, and Certificate Manager and Compute Engine SSL
+//! certificates for the CBOM.
+//!
+//! `postQuantumKeyExchange` is `DEFAULT`, `ENABLED` or `DEFERRED`. With
+//! `DEFAULT`, or no SSL policy on the proxy, the load balancer negotiates
+//! X25519MLKEM768 from October 2026; `DEFERRED` holds it off until October
+//! 2027. Frontend (client to load balancer) TLS only.
+//! https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls
+//! https://docs.cloud.google.com/compute/docs/reference/rest/v1/sslPolicies
+
+use anyhow::Result;
+use serde_json::Value;
+
+use super::{last, parse_time, s, Analysis, CloudCert};
+use crate::heal::{Remedy, Step};
+use crate::report::{Finding, Status};
+use crate::target::{Kind, Target};
+use crate::tls::StartTls;
+
+/// The gcloud CLI's JSON (`--format=json`), gathered from files or calls.
+#[derive(Debug, Default)]
+pub struct Data {
+    /// `gcloud compute target-https-proxies list`.
+    pub https_proxies: Vec<Value>,
+    /// `gcloud compute target-ssl-proxies list`.
+    pub ssl_proxies: Vec<Value>,
+    /// `gcloud compute ssl-policies list`.
+    pub policies: Vec<Value>,
+    /// `gcloud compute forwarding-rules list`.
+    pub rules: Vec<Value>,
+    /// `gcloud compute ssl-certificates list`.
+    pub ssl_certs: Vec<Value>,
+    /// `gcloud certificate-manager certificates list`.
+    pub cm_certs: Vec<Value>,
+    /// `--project`, `gcloud config get-value project`, or the input's URLs.
+    pub project: Option<String>,
+    /// Calls that failed.
+    pub notes: Vec<String>,
+}
+
+/// The project in a Compute Engine URL or a resource name.
+fn project_in(url: &str) -> Option<&str> {
+    let rest = url.split("projects/").nth(1)?;
+    rest.split('/').next().filter(|p| !p.is_empty())
+}
+
+/// The region in a regional resource's URL (`.../regions/europe-west1/...`).
+fn region_in(url: &str) -> Option<&str> {
+    let rest = url.split("/regions/").nth(1)?;
+    rest.split('/').next().filter(|p| !p.is_empty())
+}
+
+/// `projects/P/global/sslPolicies/N`: the same resource across API versions.
+fn key(url: &str) -> &str {
+    url.find("projects/").map_or(url, |i| &url[i..])
+}
+
+impl Data {
+    /// Add one output: a list (recognised by its items' `kind`, or their
+    /// Certificate Manager names) or `gcloud config list --format=json`.
+    pub fn ingest(&mut self, v: &Value) -> Result<()> {
+        if let Some(p) = v.pointer("/core/project").and_then(Value::as_str) {
+            self.project = Some(p.to_string());
+            return Ok(());
+        }
+        let Some(items) = v.as_array() else {
+            anyhow::bail!("not gcloud JSON pq-doctor reads: expected the output of `gcloud compute target-https-proxies list`, `target-ssl-proxies list`, `ssl-policies list`, `forwarding-rules list`, `ssl-certificates list` or `gcloud certificate-manager certificates list`, with --format=json");
+        };
+        for it in items {
+            let into = match s(it, "kind") {
+                "compute#targetHttpsProxy" => &mut self.https_proxies,
+                "compute#targetSslProxy" => &mut self.ssl_proxies,
+                "compute#sslPolicy" => &mut self.policies,
+                "compute#forwardingRule" => &mut self.rules,
+                "compute#sslCertificate" => &mut self.ssl_certs,
+                "" if s(it, "name").contains("/certificates/") => &mut self.cm_certs,
+                // Other gcloud lists (target HTTP proxies, URL maps): nothing to judge.
+                k if k.starts_with("compute#") => continue,
+                _ => anyhow::bail!("not a gcloud list pq-doctor reads (item without a known kind)"),
+            };
+            into.push(it.clone());
+            if self.project.is_none() {
+                let link = match s(it, "selfLink") {
+                    "" => s(it, "name"),
+                    l => l,
+                };
+                self.project = project_in(link).map(String::from);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// 2026-10-01, 2026-11-01, 2027-11-01, Unix seconds.
+const OCT_2026: i64 = 1_790_812_800;
+const NOV_2026: i64 = 1_793_491_200;
+const NOV_2027: i64 = 1_825_027_200;
+
+/// The verdict for a `postQuantumKeyExchange` value (`""`: no SSL policy,
+/// or the field left out, which is `DEFAULT`) at `now`.
+pub fn pq_setting(value: &str, now: i64) -> (Status, String) {
+    match value {
+        "" | "DEFAULT" => {
+            if now >= NOV_2026 {
+                (Status::Pq, "post-quantum key exchange DEFAULT: X25519MLKEM768 on TLS 1.3, on by default since October 2026".into())
+            } else if now >= OCT_2026 {
+                (Status::Unknown, "post-quantum key exchange DEFAULT: X25519MLKEM768 turns on by default during October 2026".into())
+            } else {
+                (Status::NotPq, "post-quantum key exchange DEFAULT: off until October 2026, when it turns on by default".into())
+            }
+        }
+        "ENABLED" => (
+            Status::Pq,
+            "post-quantum key exchange ENABLED: X25519MLKEM768 on TLS 1.3".into(),
+        ),
+        "DEFERRED" if now >= NOV_2027 => (
+            Status::Pq,
+            "post-quantum key exchange DEFERRED: on again since October 2027".into(),
+        ),
+        "DEFERRED" => (
+            Status::NotPq,
+            "post-quantum key exchange DEFERRED: X25519MLKEM768 is held off until October 2027"
+                .into(),
+        ),
+        other => (
+            Status::Unknown,
+            format!("post-quantum key exchange {other}: a value pq-doctor doesn't know"),
+        ),
+    }
+}
+
+/// Judge every target HTTPS/SSL proxy; list the certificates.
+pub fn analyse(d: &Data, now: i64) -> Analysis {
+    let mut a = Analysis::default();
+    a.notes.extend(d.notes.iter().cloned());
+    let policy = |url: &str| {
+        d.policies
+            .iter()
+            .find(|p| key(s(p, "selfLink")) == key(url))
+    };
+    let mut proxies: Vec<(&str, &Value)> = d
+        .https_proxies
+        .iter()
+        .map(|p| ("HTTPS", p))
+        .chain(d.ssl_proxies.iter().map(|p| ("SSL", p)))
+        .collect();
+    proxies.sort_by_key(|(kind, p)| (s(p, "name").to_string(), *kind));
+    for (kind, p) in proxies {
+        let name = s(p, "name");
+        a.names.insert(name.to_string());
+        let link = s(p, "selfLink");
+        let region = region_in(link);
+        let policy_url = s(p, "sslPolicy");
+        let pol = (!policy_url.is_empty())
+            .then(|| policy(policy_url))
+            .flatten();
+        let (value, policy_desc) = match (policy_url, pol) {
+            ("", _) => ("", "no SSL policy (Google's default)".to_string()),
+            (url, None) => {
+                a.notes.push(format!(
+                    "SSL policy {} of proxy {name} wasn't in the input (`gcloud compute ssl-policies list`).",
+                    last(url)
+                ));
+                ("?", format!("SSL policy {}", last(url)))
+            }
+            (url, Some(pol)) => {
+                a.names.insert(last(url).to_string());
+                let v = match s(pol, "postQuantumKeyExchange") {
+                    "" => "DEFAULT",
+                    v => v,
+                };
+                (
+                    v,
+                    format!(
+                        "SSL policy {}{} ({}, TLS {} minimum)",
+                        last(url),
+                        region_in(url)
+                            .map(|r| format!(" in {r}"))
+                            .unwrap_or_default(),
+                        match s(pol, "profile") {
+                            "" => "COMPATIBLE",
+                            p => p,
+                        },
+                        match s(pol, "minTlsVersion") {
+                            "" => "1.0".to_string(),
+                            v => v.trim_start_matches("TLS_").replace('_', "."),
+                        }
+                    ),
+                )
+            }
+        };
+        let (status, why) = if value == "?" {
+            (
+                Status::Unknown,
+                "its post-quantum setting wasn't in the input".to_string(),
+            )
+        } else {
+            pq_setting(value, now)
+        };
+        // The forwarding rules in front of the proxy.
+        let mut fronts = vec![];
+        for r in d.rules.iter().filter(|r| key(s(r, "target")) == key(link)) {
+            let ip = s(r, "IPAddress");
+            let port = s(r, "portRange")
+                .split('-')
+                .next()
+                .and_then(|p| p.parse::<u16>().ok())
+                .or_else(|| {
+                    r.get("ports")
+                        .and_then(Value::as_array)
+                        .and_then(|p| p.first())
+                        .and_then(Value::as_str)
+                        .and_then(|p| p.parse().ok())
+                })
+                .unwrap_or(443);
+            let scheme = s(r, "loadBalancingScheme");
+            fronts.push(format!("{ip}:{port} {scheme}"));
+            if !ip.is_empty() && scheme.starts_with("EXTERNAL") {
+                let mut t = Target::new(Kind::Tls(StartTls::None), ip, port);
+                t.label = Some(format!("{kind} proxy {name}"));
+                a.targets.push(t);
+            }
+        }
+        let mut detail = format!("{policy_desc}: {why}");
+        if !fronts.is_empty() {
+            detail.push_str(&format!("; serves {}", fronts.join(", ")));
+        }
+        if status != Status::Unknown {
+            detail.push_str(" (inferred)");
+        }
+        a.rows.push(
+            Finding::new(
+                format!(
+                    "{kind} proxy {name}{} TLS policy",
+                    region.map(|r| format!(" ({r})")).unwrap_or_default()
+                ),
+                status,
+                detail,
+            )
+            .with_check("gcp-ssl-policy"),
+        );
+    }
+    if d.https_proxies.is_empty() && d.ssl_proxies.is_empty() && !d.policies.is_empty() {
+        a.notes.push("SSL policies but no target proxies in the input: add `gcloud compute target-https-proxies list` and `target-ssl-proxies list` output.".into());
+    }
+
+    for c in &d.ssl_certs {
+        let name = s(c, "name");
+        a.names.insert(name.to_string());
+        let domains: Vec<String> = c
+            .pointer("/managed/domains")
+            .or_else(|| c.get("subjectAlternativeNames"))
+            .and_then(Value::as_array)
+            .map(|v| {
+                v.iter()
+                    .filter_map(Value::as_str)
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut cert = CloudCert {
+            provider: "gcp-compute".into(),
+            id: s(c, "selfLink").to_string(),
+            domain: domains.first().cloned().unwrap_or_else(|| name.to_string()),
+            sans: domains.iter().skip(1).cloned().collect(),
+            not_after_unix: c.get("expireTime").and_then(parse_time),
+            state: c
+                .pointer("/managed/status")
+                .and_then(Value::as_str)
+                .map(String::from),
+            ..Default::default()
+        };
+        cert.fill_from_pem(s(c, "certificate"));
+        a.rows.push(cert.finding("Compute SSL", now));
+    }
+    for c in &d.cm_certs {
+        let full = s(c, "name");
+        a.names.insert(last(full).to_string());
+        let domains: Vec<String> = c
+            .get("sanDnsnames")
+            .or_else(|| c.pointer("/managed/domains"))
+            .and_then(Value::as_array)
+            .map(|v| {
+                v.iter()
+                    .filter_map(Value::as_str)
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut cert = CloudCert {
+            provider: "gcp-certificate-manager".into(),
+            id: full.to_string(),
+            domain: domains
+                .first()
+                .cloned()
+                .unwrap_or_else(|| last(full).to_string()),
+            sans: domains.iter().skip(1).cloned().collect(),
+            not_after_unix: c.get("expireTime").and_then(parse_time),
+            state: c
+                .pointer("/managed/state")
+                .and_then(Value::as_str)
+                .map(String::from),
+            ..Default::default()
+        };
+        cert.fill_from_pem(s(c, "pemCertificate"));
+        a.rows.push(cert.finding("Certificate Manager", now));
+    }
+    if let Some(p) = &d.project {
+        a.names.insert(p.clone());
+    }
+    a.account = d.project.clone();
+    a
+}
+
+/// The `gcp-ssl-policy` row's fix.
+pub fn remedy(f: &Finding) -> Option<Remedy> {
+    if f.check != "gcp-ssl-policy" || f.status != Status::NotPq {
+        return None;
+    }
+    let (kind, rest) = f.layer.split_once(" proxy ")?;
+    let proxy = rest.split(' ').next().unwrap_or("<proxy>");
+    let region = f
+        .layer
+        .split_once(" (")
+        .and_then(|(_, r)| r.split(')').next());
+    let scope = region
+        .map(|r| format!(" --region {r}"))
+        .unwrap_or_else(|| " --global".into());
+    let proxies = if kind == "SSL" {
+        "target-ssl-proxies"
+    } else {
+        "target-https-proxies"
+    };
+    let steps = match f.detail.strip_prefix("SSL policy ") {
+        Some(rest) => {
+            let name = rest.split([' ', ':']).next().unwrap_or("<policy>");
+            vec![Step {
+                text: "Turn post-quantum key exchange on in the proxy's SSL policy (every proxy using the policy gets it):".into(),
+                code: Some(format!(
+                    "gcloud compute ssl-policies update {name}{scope} --post-quantum-key-exchange=ENABLED"
+                )),
+            }]
+        }
+        None => vec![
+            Step {
+                text: "Create an SSL policy with post-quantum key exchange on (pick the profile and minimum TLS version you need):".into(),
+                code: Some(format!(
+                    "gcloud compute ssl-policies create pq-modern{scope} --profile MODERN --min-tls-version 1.2 --post-quantum-key-exchange=ENABLED"
+                )),
+            },
+            Step {
+                text: "Attach it to the proxy:".into(),
+                code: Some(format!(
+                    "gcloud compute {proxies} update {proxy}{scope} --ssl-policy pq-modern"
+                )),
+            },
+        ],
+    };
+    let mut steps = steps;
+    steps.push(Step {
+        text: "Only TLS 1.3 clients that offer X25519MLKEM768 use it; others are unaffected. https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls".into(),
+        code: None,
+    });
+    Some(Remedy {
+        summary: "The load balancer holds post-quantum key exchange off: set the SSL policy's post-quantum key exchange to ENABLED.".into(),
+        steps,
+        verify: Some("pq-doctor cloud gcp --online".into()),
+    })
+}
+
+/// The hosts gcloud contacts.
+pub const API_HOSTS: [&str; 2] = [
+    "compute.googleapis.com",
+    "certificatemanager.googleapis.com",
+];
+
+/// The project gcloud will use: `--project`, else
+/// `gcloud config get-value project` (a local read).
+pub fn project(flag: Option<&str>) -> Result<String> {
+    if let Some(p) = flag.filter(|p| !p.is_empty()) {
+        return Ok(p.to_string());
+    }
+    let out = std::process::Command::new("gcloud")
+        .args(["config", "get-value", "project"])
+        .output()
+        .map_err(|e| {
+            anyhow::anyhow!(
+                "running `gcloud` (is the Google Cloud CLI installed and on PATH?): {e}"
+            )
+        })?;
+    let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if p.is_empty() || p == "(unset)" {
+        anyhow::bail!(
+            "no Google Cloud project: pass --project, or `gcloud config set project <id>`"
+        );
+    }
+    Ok(p)
+}
+
+/// The read-only gcloud lists `fetch` runs, without the project and format flags.
+pub const LISTS: [&[&str]; 6] = [
+    &["compute", "target-https-proxies", "list"],
+    &["compute", "target-ssl-proxies", "list"],
+    &["compute", "ssl-policies", "list"],
+    &["compute", "forwarding-rules", "list"],
+    &["compute", "ssl-certificates", "list"],
+    &["certificate-manager", "certificates", "list"],
+];
+
+/// Gather everything through gcloud. The first list failing (no
+/// credentials, no access) stops the run; later ones become notes (the
+/// Certificate Manager API may not be enabled).
+pub fn fetch(project: &str) -> Result<Data> {
+    super::record(
+        API_HOSTS.iter().map(|h| h.to_string()),
+        "cloud gcp: Google Cloud API, called by gcloud",
+    );
+    let mut d = Data {
+        project: Some(project.to_string()),
+        ..Default::default()
+    };
+    let pflag = format!("--project={project}");
+    for (i, l) in LISTS.iter().enumerate() {
+        crate::progress::step(format!("gcloud {}", l.join(" ")));
+        let mut args = l.to_vec();
+        args.extend([pflag.as_str(), "--format=json"]);
+        match super::run("gcloud", &args) {
+            Ok(v) => d.ingest(&v)?,
+            Err(e) if i == 0 => return Err(e),
+            Err(e) => d.notes.push(format!("gcloud {} failed: {e}", l.join(" "))),
+        }
+    }
+    d.project = Some(project.to_string());
+    Ok(d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn fixture(name: &str) -> Value {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/cloud/gcp")
+            .join(name);
+        serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap()
+    }
+
+    fn data() -> Data {
+        let mut d = Data::default();
+        for f in [
+            "compute-target-https-proxies-list.json",
+            "compute-target-ssl-proxies-list.json",
+            "compute-ssl-policies-list.json",
+            "compute-forwarding-rules-list.json",
+            "compute-ssl-certificates-list.json",
+            "certificate-manager-certificates-list.json",
+        ] {
+            d.ingest(&fixture(f)).unwrap();
+        }
+        d
+    }
+
+    const NOW: i64 = 1_796_489_003; // 2026-12-06
+
+    #[test]
+    fn dates() {
+        assert_eq!(parse_time(&json!("2026-10-01")), Some(OCT_2026));
+        assert_eq!(parse_time(&json!("2026-11-01")), Some(NOV_2026));
+        assert_eq!(parse_time(&json!("2027-11-01")), Some(NOV_2027));
+    }
+
+    #[test]
+    fn the_setting_over_time() {
+        assert_eq!(pq_setting("", NOW).0, Status::Pq);
+        assert_eq!(pq_setting("DEFAULT", OCT_2026 - 1).0, Status::NotPq);
+        assert_eq!(pq_setting("DEFAULT", OCT_2026 + 86_400).0, Status::Unknown);
+        assert_eq!(pq_setting("ENABLED", 0).0, Status::Pq);
+        assert_eq!(pq_setting("DEFERRED", NOW).0, Status::NotPq);
+        assert_eq!(pq_setting("DEFERRED", NOV_2027).0, Status::Pq);
+        assert_eq!(pq_setting("LATER", NOW).0, Status::Unknown);
+    }
+
+    #[test]
+    fn proxies_and_certificates() {
+        let a = analyse(&data(), NOW);
+        let rows: Vec<(&str, Status)> = a
+            .rows
+            .iter()
+            .map(|f| (f.layer.as_str(), f.status))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    "HTTPS proxy api-proxy (europe-west1) TLS policy",
+                    Status::Pq
+                ),
+                ("SSL proxy mqtt-proxy TLS policy", Status::NotPq),
+                ("HTTPS proxy shop-proxy TLS policy", Status::Pq),
+                ("Compute SSL certificate shop.example.com", Status::Info),
+                (
+                    "Certificate Manager certificate api.example.com",
+                    Status::Info
+                ),
+            ]
+        );
+        assert!(a.rows[0].detail.starts_with("SSL policy pq-strict in europe-west1 (RESTRICTED, TLS 1.2 minimum): post-quantum key exchange ENABLED"), "{}", a.rows[0].detail);
+        assert!(a.rows[1].detail.contains("DEFERRED") && a.rows[1].inferred());
+        assert!(
+            a.rows[2].detail.starts_with("no SSL policy"),
+            "{}",
+            a.rows[2].detail
+        );
+        assert!(a.rows[2]
+            .detail
+            .contains("34.120.10.20:443 EXTERNAL_MANAGED"));
+        assert_eq!(a.account.as_deref(), Some("shop-prod-4821"));
+        assert!(a.names.contains("shop-prod-4821") && a.names.contains("shop-proxy"));
+        // The PEM gave the key; the managed certificate without one is unknown.
+        assert!(
+            a.rows[3].detail.starts_with("EC P-256"),
+            "{}",
+            a.rows[3].detail
+        );
+        assert!(
+            a.rows[4].detail.starts_with("unknown key"),
+            "{}",
+            a.rows[4].detail
+        );
+        let targets: Vec<String> = a
+            .targets
+            .iter()
+            .map(|t| format!("{}:{}", t.host, t.port))
+            .collect();
+        // External rules only; the internal one isn't reachable from here.
+        assert_eq!(targets, ["34.111.5.6:8883", "34.120.10.20:443"]);
+    }
+
+    #[test]
+    fn remedies() {
+        let a = analyse(&data(), NOW);
+        let r = remedy(&a.rows[1]).unwrap();
+        assert_eq!(
+            r.steps[0].code.as_deref(),
+            Some("gcloud compute ssl-policies update legacy-compat --global --post-quantum-key-exchange=ENABLED")
+        );
+        assert!(remedy(&a.rows[0]).is_none());
+        // Before October 2026, no policy: create one and attach it.
+        let early = analyse(&data(), OCT_2026 - 1);
+        let r = remedy(&early.rows[2]).unwrap();
+        assert!(r.steps[1]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("target-https-proxies update shop-proxy --global --ssl-policy pq-modern"));
+    }
+
+    #[test]
+    fn input_is_recognised() {
+        let mut d = Data::default();
+        d.ingest(&json!([])).unwrap();
+        d.ingest(&json!({"core": {"project": "p-1"}})).unwrap();
+        assert_eq!(d.project.as_deref(), Some("p-1"));
+        assert!(d.ingest(&json!({"items": []})).is_err());
+        assert!(d.ingest(&json!([{"name": "x"}])).is_err());
+        d.ingest(&json!([{"kind": "compute#urlMap", "name": "m"}]))
+            .unwrap();
+    }
+}

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Web/sites/shop-web",
+    "name": "shop-web",
+    "type": "Microsoft.Web/sites",
+    "kind": "app,linux",
+    "location": "West Europe",
+    "resourceGroup": "shop-rg",
+    "state": "Running",
+    "enabled": true,
+    "defaultHostName": "shop-web.azurewebsites.net",
+    "hostNames": [
+      "shop-web.azurewebsites.net",
+      "www.example.com"
+    ],
+    "httpsOnly": false,
+    "hostingEnvironmentProfile": null,
+    "siteConfig": {
+      "minTlsVersion": "1.2",
+      "linuxFxVersion": "NODE|22-lts"
+    }
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Web/sites/shop-web-ase",
+    "name": "shop-web-ase",
+    "type": "Microsoft.Web/sites",
+    "kind": "app",
+    "location": "West Europe",
+    "resourceGroup": "shop-rg",
+    "state": "Running",
+    "enabled": true,
+    "defaultHostName": "shop-web-ase.shop-ase.appserviceenvironment.net",
+    "hostNames": [
+      "shop-web-ase.shop-ase.appserviceenvironment.net"
+    ],
+    "httpsOnly": true,
+    "hostingEnvironmentProfile": {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Web/hostingEnvironments/shop-ase",
+      "name": "shop-ase",
+      "type": "Microsoft.Web/hostingEnvironments"
+    },
+    "siteConfig": {
+      "minTlsVersion": null,
+      "linuxFxVersion": ""
+    }
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Web/sites/shop-jobs",
+    "name": "shop-jobs",
+    "type": "Microsoft.Web/sites",
+    "kind": "functionapp,linux,container,azurecontainerapps",
+    "location": "West Europe",
+    "resourceGroup": "shop-rg",
+    "state": "Running",
+    "enabled": true,
+    "defaultHostName": "shop-jobs.azurewebsites.net",
+    "hostNames": [
+      "shop-jobs.azurewebsites.net"
+    ],
+    "httpsOnly": true,
+    "hostingEnvironmentProfile": null,
+    "siteConfig": {
+      "minTlsVersion": null,
+      "linuxFxVersion": ""
+    },
+    "managedEnvironmentId": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.App/managedEnvironments/shop-env"
+  }
+]

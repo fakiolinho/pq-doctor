@@ -270,6 +270,60 @@ Rows from `pq-doctor mesh` (checks `mesh-istio`, `mesh-linkerd`, `mesh-consul`):
 - **info**: no Istio, Linkerd or Consul control plane in the namespaces looked in.
 - **Fix**: per mesh, in the [orchestrators guide](../guides/orchestrators.md#service-meshes).
 
+## Cloud accounts
+
+Rows from [`pq-doctor cloud aws|gcp|azure`](../guides/cloud.md), judged from each resource's TLS settings and the provider's documentation, without a connection (marked inferred). `--probe` adds a [TLS endpoint](#tls) row per public endpoint. ALB and NLB listeners are [AWS load balancer TLS policy](#aws-elb-policy) rows, as for `ecs`.
+
+### CloudFront distribution {#aws-cloudfront}
+
+- **PQ ready**: always. CloudFront offers `X25519MLKEM768` and `SecP256r1MLKEM768` on TLS 1.3 to viewers under every security policy, on by default since September 2025 ([AWS](https://aws.amazon.com/about-aws/whats-new/2025/09/amazon-cloudfront-TLS-policy-post-quantum-support), [ciphers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html)). TLS 1.2 clients get a classical group; CloudFront to the origin is a separate connection.
+- **partly ready**: a cache behavior's `ViewerProtocolPolicy` is `allow-all`, so plain HTTP is served too.
+- **Fix**: `redirect-to-https` (or `https-only`) on every behavior.
+
+### API Gateway custom domain {#aws-apigw-policy}
+
+- **PQ ready**: a Regional or private domain with a `PQ` security policy (`SecurityPolicy_TLS13_1_2_PQ_2025_09`, `…_PFS_PQ_2025_09`, `…_FIPS_PFS_PQ_2025_09`): hybrid post-quantum key exchange ([policies](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies-list.html)).
+- **not PQ ready**: any other policy (`TLS_1_0`, `TLS_1_2`, `SecurityPolicy_TLS13_1_3_2025_09`, ...).
+- **unknown**: edge-optimized domains (no PQ policy is listed for them, and AWS doesn't say whether their CloudFront edge negotiates ML-KEM), or no policy in the input.
+- **Fix**: `aws apigateway update-domain-name` with the PQ policy and `endpointAccessMode` `STRICT`; `heal` names the policy (FIPS if it was FIPS). Enhanced policies can't be combined with mutual TLS or HTTP API mappings.
+
+### Google Cloud load balancer SSL policy {#gcp-ssl-policy}
+
+One row per target HTTPS or SSL proxy, from its SSL policy's `postQuantumKeyExchange` ([Google](https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls)).
+
+- **PQ ready**: `ENABLED`; or `DEFAULT` / no SSL policy, from November 2026 (Google turned `X25519MLKEM768` on by default during October 2026).
+- **not PQ ready**: `DEFERRED` (held off until October 2027); `DEFAULT` before October 2026.
+- **unknown**: `DEFAULT` during October 2026; a policy missing from the input; a value pq-doctor doesn't know.
+- **Fix**: `gcloud compute ssl-policies update <policy> --post-quantum-key-exchange=ENABLED`.
+
+### Azure Front Door TLS key exchange {#azure-afd-tls}
+
+Front Door Standard and Premium endpoints and custom domains ([Microsoft](https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy)).
+
+- **PQ ready**: default `*.azurefd.net` domains (always Standard); custom domains whose `serverTlsGroupPolicy` is `Standard` (the default) or `Enhanced`, or `Custom` with at least one hybrid group (`SecP256r1MLKEM768`, `X25519MLKEM768`, `SecP384r1MLKEM1024`).
+- **not PQ ready**: `Custom` with only classical groups.
+- **Fix**: the domain's TLS key exchange policy back to Standard, or a hybrid group added to the Custom list.
+
+### Azure Application Gateway TLS policy {#azure-appgw-policy}
+
+One row per gateway with an HTTPS listener, and one per SSL profile ([Microsoft](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-ssl-policy-overview)).
+
+- **not PQ ready**: no TLS 1.3, which hybrid ML-KEM needs: v1 SKUs, the 2015 and 2017 predefined policies, v1 `Custom` policies, and old gateways with no policy (default `AppGwSslPolicy20150501`).
+- **unknown**: TLS 1.3 (v2 with `AppGwSslPolicy20220101`, `20220101S` or `CustomV2`): Microsoft documents no post-quantum key exchange for Application Gateway. `pq-doctor probe` a listener to see what it negotiates.
+- **Fix**: v2 and a 2022 or CustomV2 policy (the precondition); for post-quantum key exchange today, Front Door in front of it.
+
+### Azure App Service {#azure-appservice-tls}
+
+App Service and Function apps ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/overview-tls)).
+
+- **PQ ready**: in public Azure, App Service's front end negotiates `X25519MLKEM768` with TLS 1.3 clients, platform-managed, with no setting.
+- **partly ready**: `httpsOnly` is off, so plain HTTP is served too. **Fix**: `az webapp update --https-only true`.
+- **unknown**: Functions on Azure Container Apps (not covered), an App Service Environment (not named), a sovereign cloud.
+
+### Cloud certificates {#cloud-cert}
+
+Info rows, one per managed certificate (ACM, Google Certificate Manager and Compute SSL certificates, Azure Key Vault): key algorithm and size, expiry, state, in use. Not a verdict: certificates are classical almost everywhere, and key exchange is what protects recorded traffic. Metadata only, never a private key; each is a certificate in [`--cbom`](cbom.md).
+
 ## Packet captures
 
 ### Connections in a capture {#pcap}

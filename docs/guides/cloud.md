@@ -1,0 +1,192 @@
+# Cloud accounts
+
+`pq-doctor cloud aws|gcp|azure` lists every TLS-terminating resource in an AWS account, a Google Cloud project or an Azure subscription, judges each one's TLS settings against what the provider documents about post-quantum key exchange, and lists the managed certificates for the [CBOM](../reference/cbom.md).
+
+```bash
+pq-doctor cloud aws --online --all-regions
+pq-doctor cloud gcp --online --project shop-prod
+pq-doctor cloud azure --online --subscription "Shop Production" --fix
+```
+
+| Cloud | Resources judged | Certificates listed |
+|---|---|---|
+| AWS | ALB and NLB listeners (every load balancer, not only ECS ones), CloudFront distributions, API Gateway custom domains | ACM |
+| Google Cloud | Target HTTPS and SSL proxies (Application Load Balancers, proxy Network Load Balancers) and their SSL policies | Certificate Manager, Compute Engine SSL certificates |
+| Azure | Front Door (Standard and Premium) endpoints and custom domains, Application Gateway TLS policies, App Service and Function apps | Key Vault |
+
+The verdicts need no connection to the resources: they come from each resource's TLS policy and the provider's documentation (sources below), and are marked inferred. `--probe` also connects to the public endpoints it found (load balancer DNS names and IPs, CloudFront, API, Front Door and App Service host names) for a TLS handshake each, as [`probe`](probing.md) does, with `--parallel` and `--rate`. Probing is off by default.
+
+Every row that isn't PQ ready carries its fix (`--fix`, [`heal --from`](heal.md)): the policy to switch to and the command or setting.
+
+## How it reads the cloud
+
+**No SDKs.** pq-doctor runs the cloud's own CLI (`aws`, `gcloud`, `az`) with your existing credentials, profile or SSO session, and makes only read-only list, describe, get and show calls (the full list per cloud is below and in `--plan`). The CLI calls the cloud's APIs itself; pq-doctor's network gate can't see inside it, so:
+
+- running the CLI needs `--online`, and is refused [air-gapped](air-gapped.md) (with `--airgapped`, `PQ_DOCTOR_NETWORK=off` or `network = "off"`);
+- the API hosts the CLI contacts are recorded in the run's [contact line](../reference/security.md#the-contact-line) and the report's `contacted` list;
+- pq-doctor itself never reads your credentials, and never asks for a secret, a private key or a certificate's private part.
+
+A call that fails for lack of permission (one service, one vault) becomes a note under the table; the rest of the run goes on. Only the first call (who am I) failing stops the run.
+
+**Offline review.** Run the commands anywhere (a jump host, CloudShell, a colleague's laptop), save their JSON, and give the files or a directory of them with `--from-json`. Each file is recognised by its contents, so names and order don't matter. Nothing leaves the machine, so this works air-gapped:
+
+```bash
+pq-doctor cloud aws --from-json ./aws-out/ --json -o aws.json
+```
+
+`--from-json` takes files and directories (their `*.json` files, not recursive), and is repeatable.
+
+## The report
+
+| Field | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| `scope` | `cloud-aws` | `cloud-gcp` | `cloud-azure` |
+| `asset` (unless `--asset`) | the account id | the project id | the subscription id |
+| `labels` (under any `--asset-label`) | `cloud=aws`, `regions=<the regions scanned or seen>` | `cloud=gcp` | `cloud=azure` |
+
+Rows: one per listener, distribution, domain, proxy, gateway policy or app, then one `info` row per certificate (check `cloud-cert`). Certificate rows are not verdicts: every certificate there is classical today, and key exchange is what protects recorded traffic. Their metadata (key algorithm and size, expiry, domains, state) is in the row's `evidence.cloud_cert` and becomes a certificate in `--cbom`; nothing private is read. Each check is in the [findings glossary](../reference/findings.md#cloud-accounts).
+
+`--redact` replaces account, project and subscription ids, resource group and resource names (also inside ARNs and resource ids), host names and addresses with pseudonyms, in every format and in the CBOM. `--strict` and `--min-coverage` work as for every command; with only certificates (info rows) there is nothing to judge (exit 3).
+
+## AWS
+
+```bash
+pq-doctor cloud aws --online                      # the CLI's region
+pq-doctor cloud aws --online --region eu-west-1 --region us-east-1
+pq-doctor cloud aws --online --all-regions        # every region enabled in the account
+```
+
+The region is `--region` (repeatable), else `AWS_REGION`, `AWS_DEFAULT_REGION`, else the CLI profile's. CloudFront is global and listed once. ACM certificates for CloudFront live in `us-east-1`: include it to list them.
+
+**Verdicts**
+
+| Resource | PQ ready | Not PQ ready | Unknown |
+|---|---|---|---|
+| ALB / NLB listener (HTTPS, TLS) | An SSL policy with a `PQ` part: `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, `…-TLS13-1-3-PQ-2025-09`, the `…-FIPS-PQ-2025-09` and CNSA 2.0 ones. `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` on TLS 1.3 ([ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html), [NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html)) | Every other policy, including `ELBSecurityPolicy-2016-08` | No policy in the input |
+| CloudFront distribution | Always: hybrid post-quantum key exchange is on for viewer connections under every security policy, automatically, since September 2025: `X25519MLKEM768` and `SecP256r1MLKEM768`, TLS 1.3 only ([announcement](https://aws.amazon.com/about-aws/whats-new/2025/09/amazon-cloudfront-TLS-policy-post-quantum-support), [supported protocols and ciphers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html)). *Partly ready* when a cache behavior's `ViewerProtocolPolicy` is `allow-all`: plain HTTP is served too | | |
+| API Gateway custom domain (Regional, private) | A security policy with a `PQ` part: `SecurityPolicy_TLS13_1_2_PQ_2025_09`, `…_PFS_PQ_2025_09`, `…_FIPS_PFS_PQ_2025_09` ([supported security policies](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies-list.html)) | `TLS_1_0`, `TLS_1_2`, and the enhanced policies without `PQ` (`SecurityPolicy_TLS13_1_3_2025_09`, ...) | |
+| API Gateway custom domain (edge-optimized) | | | Always: API Gateway lists no PQ policy for edge-optimized domains, and AWS doesn't say whether the CloudFront edge in front of them negotiates ML-KEM. `--probe` shows what it does |
+
+CloudFront's ML-KEM covers viewer (client to edge) connections; CloudFront to your origin is a separate connection (an ALB origin is judged on its own row). The fixes: `aws elbv2 modify-listener --ssl-policy <PQ policy>` for listeners, `aws apigateway update-domain-name` with the PQ policy and `endpointAccessMode` `STRICT` for API domains ([how](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-custom-domain-tls-version.html); enhanced policies can't be combined with mutual TLS or HTTP API mappings), and `redirect-to-https` for CloudFront behaviors that allow HTTP. Load balancers without TLS listeners and gateway load balancers are listed under the table, not judged.
+
+**What it runs** (read-only, `--output json`):
+
+```bash
+aws sts get-caller-identity
+aws ec2 describe-regions                                  # --all-regions only
+aws cloudfront list-distributions
+# in each region:
+aws elbv2 describe-load-balancers
+aws elbv2 describe-listeners --load-balancer-arn <arn>    # per ALB and NLB
+aws apigateway get-domain-names
+aws acm list-certificates --includes keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1
+```
+
+`acm list-certificates` lists only RSA 1024/2048 certificates unless `--includes keyTypes=...` names the others. Contacted: `sts.<home region>.amazonaws.com`, `ec2.<home region>.amazonaws.com` (with `--all-regions`), `cloudfront.amazonaws.com`, and `elasticloadbalancing.`, `apigateway.` and `acm.<region>.amazonaws.com` per region.
+
+**Offline:** run the same commands, one file per command and region (`> elbv2-lbs.eu-west-1.json`, ...), and give the directory. The account id comes from `sts get-caller-identity` or, without it, from the ARNs; regions from the ARNs and host names.
+
+**Minimal IAM policy.** `sts:GetCallerIdentity` needs no permission. API Gateway's read action is `apigateway:GET` on the resource path.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PqDoctorCloudRead",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeRegions",
+        "elasticloadbalancing:DescribeLoadBalancers",
+        "elasticloadbalancing:DescribeListeners",
+        "cloudfront:ListDistributions",
+        "acm:ListCertificates"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "PqDoctorApiGatewayDomains",
+      "Effect": "Allow",
+      "Action": "apigateway:GET",
+      "Resource": "arn:aws:apigateway:*::/domainnames"
+    }
+  ]
+}
+```
+
+The AWS managed `SecurityAudit` or `ReadOnlyAccess` policies cover it too.
+
+## Google Cloud
+
+```bash
+pq-doctor cloud gcp --online --project shop-prod
+```
+
+The project is `--project`, else `gcloud config get-value project` (a local read).
+
+**Verdicts.** Each target HTTPS proxy (global, classic and regional, external and internal Application Load Balancers) and target SSL proxy (proxy Network Load Balancers) is judged by its SSL policy's `postQuantumKeyExchange` ([post-quantum TLS](https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls), [SslPolicy reference](https://docs.cloud.google.com/compute/docs/reference/rest/v1/sslPolicies)):
+
+| Setting | Verdict |
+|---|---|
+| `ENABLED` | PQ ready: `X25519MLKEM768` on TLS 1.3 |
+| `DEFAULT`, or no SSL policy on the proxy | PQ ready from November 2026: Google turned it on by default during October 2026 (*unknown* during October, *not PQ ready* before) |
+| `DEFERRED` | Not PQ ready: held off until October 2027, when it turns on anyway |
+
+It covers the client to load balancer connection only. The fix for `DEFERRED` is `gcloud compute ssl-policies update <policy> --post-quantum-key-exchange=ENABLED` (with `--global` or `--region`); every proxy using that policy gets it. The row's detail also names the forwarding rules in front of the proxy (address, port, scheme); `--probe` contacts the external ones.
+
+**What it runs** (read-only, `--project=<id> --format=json`):
+
+```bash
+gcloud compute target-https-proxies list
+gcloud compute target-ssl-proxies list
+gcloud compute ssl-policies list
+gcloud compute forwarding-rules list
+gcloud compute ssl-certificates list
+gcloud certificate-manager certificates list
+```
+
+The `compute` lists cover global and regional resources together. `gcloud certificate-manager certificates list` lists the global location; for regional Certificate Manager certificates, save `gcloud certificate-manager certificates list --location=<region> --format=json` too and give it with `--from-json`. Certificates whose public PEM is in the output get their key algorithm, size and SHA-256 from it. Contacted: `compute.googleapis.com` and `certificatemanager.googleapis.com` (gcloud may also refresh its token at `oauth2.googleapis.com`).
+
+**Offline:** the same commands with `--format=json`, one file each. The project comes from the resources' URLs, or from `gcloud config list --format=json`.
+
+**Permissions.** The predefined roles `roles/compute.viewer` and `roles/certificatemanager.viewer` on the project, or a custom role with only: `compute.targetHttpsProxies.list`, `compute.regionTargetHttpsProxies.list`, `compute.targetSslProxies.list`, `compute.sslPolicies.list`, `compute.regionSslPolicies.list`, `compute.globalForwardingRules.list`, `compute.forwardingRules.list`, `compute.sslCertificates.list`, `compute.regionSslCertificates.list`, `certificatemanager.certs.list`.
+
+## Azure
+
+```bash
+pq-doctor cloud azure --online
+pq-doctor cloud azure --online --subscription 00000000-1111-2222-3333-444444444444
+```
+
+The subscription is `--subscription` (name or id), else the az CLI's current one.
+
+**Verdicts**
+
+| Resource | Verdict | Source |
+|---|---|---|
+| Front Door endpoint (default `*.azurefd.net` domain) | PQ ready: always the Standard TLS key exchange policy, `SecP256r1MLKEM768` and `X25519MLKEM768` on TLS 1.3 | [TLS key exchange policy](https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy) |
+| Front Door custom domain | `tlsSettings.serverTlsGroupPolicy`: `Standard` (the default, also when absent) or `Enhanced` (`SecP256r1MLKEM768`, no X25519 groups): PQ ready. `Custom`: PQ ready if `serverTlsGroups` has a hybrid group (`SecP256r1MLKEM768`, `X25519MLKEM768`, `SecP384r1MLKEM1024`), not PQ ready if only classical ones | [TLS key exchange policy](https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy), [customDomains schema](https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/customdomains) |
+| App Service, Function app | PQ ready: App Service's front end negotiates `X25519MLKEM768` with TLS 1.3 clients in public Azure, platform-managed, with no setting. *Partly ready* when `httpsOnly` is off. *Unknown*: Functions on Azure Container Apps (not covered), apps in an App Service Environment (not named in the documentation), sovereign clouds (`environmentName` other than `AzureCloud`) | [TLS/SSL in App Service](https://learn.microsoft.com/en-us/azure/app-service/overview-tls), [rollout post](https://azure.github.io/AppService/2026/11/09/post-quantum-tls-app-service-azure-functions.html) |
+| Application Gateway (gateway policy and each SSL profile) | Not PQ ready when it can't offer TLS 1.3 (hybrid ML-KEM needs TLS 1.3): v1 SKUs, the 2015 and 2017 predefined policies, v1 `Custom` policies, and gateways with no policy that predate the 2022 default. *Unknown* with TLS 1.3 (v2 with `AppGwSslPolicy20220101`/`20220101S` or `CustomV2`): Microsoft documents no post-quantum key exchange for Application Gateway | [TLS policy overview](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-ssl-policy-overview) |
+
+Front Door's key exchange policy covers the client to Front Door connection only; Front Door to your origin is separate. Classic CDN profiles (`Standard_Microsoft` and the like) and Front Door (classic) aren't judged; they are listed under the table. Gateways without an HTTPS listener are listed, not judged.
+
+**What it runs** (read-only, `-o json`, with `--subscription`):
+
+```bash
+az account show
+az network application-gateway list
+az afd profile list
+az afd endpoint list --profile-name <profile> --resource-group <rg>        # per Front Door profile
+az afd custom-domain list --profile-name <profile> --resource-group <rg>   # per Front Door profile
+az webapp list
+az keyvault list
+az keyvault certificate list --vault-name <vault>                          # per vault
+az keyvault certificate show --id <certificate id>                         # per certificate
+```
+
+`az keyvault certificate show` returns the certificate's metadata and policy (key type and size, subject, names, expiry); pq-doctor never calls `az keyvault secret show`, which would return the private key. Contacted: `management.azure.com` and `<vault>.vault.azure.net` per Key Vault (az may also refresh its token at `login.microsoftonline.com`).
+
+**Offline:** the same commands, one file each. The subscription comes from `az account show`, or from the resource ids.
+
+**Permissions.** The built-in **Reader** role on the subscription covers everything but Key Vault certificates. For those: **Key Vault Reader** on each vault that uses Azure RBAC ("read metadata of key vaults and its certificates, keys, and secrets", without secret values or key material: [built-in roles](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/security#key-vault-reader)), or the `list` and `get` certificate permissions in a vault's access policy. Without them the vault is a note under the table.

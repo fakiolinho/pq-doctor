@@ -180,6 +180,10 @@ jobs:
           done
           ./target/debug/pq-doctor probe cloudflare.com github.com ssh://github.com --cbom > cbom.json
           uvx --with jsonschema --with referencing python scripts/validate_cbom.py schema cbom.json
+          for c in aws gcp azure; do
+            ./target/debug/pq-doctor cloud "$c" --from-json "tests/fixtures/cloud/$c" --cbom > "cbom-$c.json"
+            uvx --with jsonschema --with referencing python scripts/validate_cbom.py schema "cbom-$c.json"
+          done
 
   windows-audit:
     name: Windows host audit

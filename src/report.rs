@@ -113,6 +113,9 @@ pub struct Evidence {
     /// SSH: host key algorithms offered by the server.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ssh_host_keys: Vec<String>,
+    /// `cloud`: a managed certificate's metadata (protocol `x509`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_cert: Option<crate::cloud::CloudCert>,
 }
 
 impl Finding {
@@ -361,6 +364,13 @@ pub const GLOSSARY: &[&str] = &[
     "image",
     "aws-elb-policy",
     "mesh",
+    "aws-cloudfront",
+    "aws-apigw-policy",
+    "gcp-ssl-policy",
+    "azure-appgw-policy",
+    "azure-afd-tls",
+    "azure-appservice-tls",
+    "cloud-cert",
 ];
 
 /// The glossary anchor for a check (several checks share one entry).
@@ -1108,6 +1118,11 @@ mod glossary_tests {
             include_str!("services.rs"),
             include_str!("app.rs"),
             include_str!("image.rs"),
+            include_str!("ecs.rs"),
+            include_str!("cloud/mod.rs"),
+            include_str!("cloud/aws.rs"),
+            include_str!("cloud/gcp.rs"),
+            include_str!("cloud/azure.rs"),
             include_str!("main.rs"),
             include_str!("report.rs"),
         ]

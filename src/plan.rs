@@ -789,6 +789,150 @@ pub fn ecs(
     }
 }
 
+/// What `cloud` was told to look at.
+pub struct CloudScope<'a> {
+    pub regions: &'a [String],
+    pub all_regions: bool,
+    pub project: Option<&'a str>,
+    pub subscription: Option<&'a str>,
+}
+
+/// `cloud aws|gcp|azure`. `files`: saved CLI JSON; else the CLI runs.
+pub fn cloud(
+    ctx: &Ctx,
+    p: crate::cloud::Provider,
+    files: &[&Path],
+    discovered: Option<&[Target]>,
+    scope: &CloudScope,
+    probe: bool,
+) -> Plan {
+    use crate::cloud::Provider;
+    let cli = p.cli();
+    let mut reads = json_reads(files, &format!("{cli} CLI JSON"));
+    let mut runs = vec![];
+    let mut outbound = vec![];
+    let mut privileges = vec![s("no root")];
+    if files.is_empty() {
+        let gate = if ctx.gate.airgap.is_some() {
+            "REFUSED (air-gapped): "
+        } else if !ctx.online {
+            "REFUSED (needs --online): "
+        } else {
+            ""
+        };
+        reads.push(format!(
+            "the {cli} CLI reads your credentials and config ({}); pq-doctor doesn't",
+            match p {
+                Provider::Aws => "~/.aws, AWS_* variables",
+                Provider::Gcp => "~/.config/gcloud, CLOUDSDK_* variables",
+                Provider::Azure => "~/.azure, AZURE_* variables",
+            }
+        ));
+        let via = "contacted by the CLI with your credentials (pq-doctor's network gate can't see inside it, so this needs --online and is refused air-gapped)";
+        match p {
+            Provider::Aws => {
+                let home = scope.regions.first().cloned().or_else(|| {
+                    std::env::var("AWS_REGION")
+                        .or_else(|_| std::env::var("AWS_DEFAULT_REGION"))
+                        .ok()
+                });
+                let regions: Vec<String> = if scope.all_regions {
+                    vec![s("<every enabled region>")]
+                } else if scope.regions.is_empty() {
+                    vec![home.clone().unwrap_or_else(|| {
+                        s("<AWS_REGION, AWS_DEFAULT_REGION or the CLI profile's>")
+                    })]
+                } else {
+                    scope.regions.to_vec()
+                };
+                let home = home.unwrap_or_else(|| s("<the CLI profile's region>"));
+                runs.push(format!(
+                    "{gate}aws sts get-caller-identity (--region {home})"
+                ));
+                if scope.all_regions {
+                    runs.push(format!("{gate}aws ec2 describe-regions (--region {home})"));
+                }
+                runs.push(format!("{gate}aws cloudfront list-distributions"));
+                runs.push(format!(
+                    "{gate}in {}: aws elbv2 describe-load-balancers, describe-listeners (per ALB/NLB); aws apigateway get-domain-names; aws acm list-certificates --includes {} (read-only, --output json)",
+                    regions.join(", "),
+                    crate::cloud::aws::ACM_KEY_TYPES
+                ));
+                outbound.push(format!(
+                    "{gate}{}:443/tcp: the AWS APIs, HTTPS, {via}",
+                    crate::cloud::aws::api_hosts(&home, &regions, scope.all_regions)
+                        .join(":443/tcp, ")
+                ));
+                privileges.push(s("AWS credentials allowed (read-only): sts:GetCallerIdentity, ec2:DescribeRegions (--all-regions), elasticloadbalancing:DescribeLoadBalancers, elasticloadbalancing:DescribeListeners, cloudfront:ListDistributions, apigateway:GET on /domainnames, acm:ListCertificates"));
+            }
+            Provider::Gcp => {
+                let project = scope.project.unwrap_or("<gcloud config get-value project>");
+                runs.push(s("gcloud config get-value project (local, no network), unless --project is given"));
+                for l in crate::cloud::gcp::LISTS {
+                    runs.push(format!(
+                        "{gate}gcloud {} --project={project} --format=json",
+                        l.join(" ")
+                    ));
+                }
+                outbound.push(format!(
+                    "{gate}{}:443/tcp: the Google Cloud APIs, HTTPS, {via} (gcloud may also refresh its token at oauth2.googleapis.com)",
+                    crate::cloud::gcp::API_HOSTS.join(":443/tcp, ")
+                ));
+                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer and roles/certificatemanager.viewer on the project, or the list permissions in the cloud guide"));
+            }
+            Provider::Azure => {
+                let sub = scope
+                    .subscription
+                    .map(|x| format!(" --subscription {x}"))
+                    .unwrap_or_default();
+                runs.push(format!("{gate}az account show{sub}"));
+                runs.push(format!(
+                    "{gate}az network application-gateway list; az afd profile list, and per Front Door profile az afd endpoint list, az afd custom-domain list; az webapp list; az keyvault list (read-only, -o json){sub}"
+                ));
+                runs.push(format!(
+                    "{gate}per vault: az keyvault certificate list, az keyvault certificate show (metadata and policy; never secrets or private keys)"
+                ));
+                outbound.push(format!(
+                    "{gate}{}:443/tcp and <vault>.vault.azure.net:443/tcp per Key Vault: the Azure APIs, HTTPS, {via} (az may also refresh its token at login.microsoftonline.com)",
+                    crate::cloud::azure::ARM_HOST
+                ));
+                privileges.push(s("Azure: the Reader role on the subscription; for Key Vault certificates, Key Vault Reader (RBAC vaults) or list/get on certificates (access-policy vaults)"));
+            }
+        }
+        if probe {
+            outbound.push(format!(
+                "{}<each public endpoint found>:<port>/tcp (load balancer DNS names and IPs, CloudFront, API, Front Door and App Service host names): a TLS handshake",
+                if ctx.gate.airgap.is_some() { REFUSED } else { "" }
+            ));
+        }
+    } else {
+        privileges = vec![s("none")];
+        if let Some(t) = discovered {
+            outbound.extend(target_lines(ctx, t, ""));
+        }
+    }
+    if outbound.is_empty() {
+        outbound.push(s("none: the TLS settings are judged from the files"));
+    }
+    if reads.is_empty() {
+        reads.push(s("nothing"));
+    }
+    if runs.is_empty() {
+        runs.push(s("nothing"));
+    }
+    Plan {
+        command: format!("cloud {}", p.word()),
+        reads,
+        runs,
+        local_connections: vec![s("none")],
+        outbound,
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: writes(ctx),
+        privileges,
+    }
+}
+
 /// `mesh`.
 pub fn mesh(ctx: &Ctx, files: &[&Path], namespaces: &[String]) -> Plan {
     let mut reads = json_reads(files, "kubectl or consul JSON");

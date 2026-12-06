@@ -1,0 +1,54 @@
+{
+    "DistributionList": {
+        "Marker": "",
+        "MaxItems": 100,
+        "IsTruncated": false,
+        "Quantity": 2,
+        "Items": [
+            {
+                "Id": "E2QWRUHAPOMQZL",
+                "ARN": "arn:aws:cloudfront::123456789012:distribution/E2QWRUHAPOMQZL",
+                "Status": "Deployed",
+                "LastModifiedTime": "2026-10-01T12:00:00.000Z",
+                "DomainName": "d111111abcdef8.cloudfront.net",
+                "Aliases": {"Quantity": 1, "Items": ["shop.example.com"]},
+                "Origins": {"Quantity": 1, "Items": [{"Id": "shop-alb", "DomainName": "shop-alb-1234.eu-west-1.elb.amazonaws.com"}]},
+                "DefaultCacheBehavior": {"TargetOriginId": "shop-alb", "ViewerProtocolPolicy": "redirect-to-https"},
+                "CacheBehaviors": {"Quantity": 0},
+                "Comment": "shop",
+                "PriceClass": "PriceClass_100",
+                "Enabled": true,
+                "ViewerCertificate": {
+                    "CloudFrontDefaultCertificate": false,
+                    "ACMCertificateArn": "arn:aws:acm:us-east-1:123456789012:certificate/9a8b7c6d-2222-4e5f-8a9b-0c1d2e3f4a5b",
+                    "SSLSupportMethod": "sni-only",
+                    "MinimumProtocolVersion": "TLSv1.2_2021",
+                    "Certificate": "arn:aws:acm:us-east-1:123456789012:certificate/9a8b7c6d-2222-4e5f-8a9b-0c1d2e3f4a5b",
+                    "CertificateSource": "acm"
+                },
+                "HttpVersion": "http2and3",
+                "IsIPV6Enabled": true,
+                "Staging": false
+            },
+            {
+                "Id": "E1LEGACYALLOW",
+                "ARN": "arn:aws:cloudfront::123456789012:distribution/E1LEGACYALLOW",
+                "Status": "Deployed",
+                "LastModifiedTime": "2021-04-01T09:00:00.000Z",
+                "DomainName": "d2legacy.cloudfront.net",
+                "Aliases": {"Quantity": 0},
+                "DefaultCacheBehavior": {"TargetOriginId": "legacy-bucket", "ViewerProtocolPolicy": "allow-all"},
+                "CacheBehaviors": {"Quantity": 1, "Items": [{"PathPattern": "/api/*", "ViewerProtocolPolicy": "https-only"}]},
+                "Enabled": true,
+                "ViewerCertificate": {
+                    "CloudFrontDefaultCertificate": true,
+                    "SSLSupportMethod": "vip",
+                    "MinimumProtocolVersion": "TLSv1",
+                    "CertificateSource": "cloudfront"
+                },
+                "HttpVersion": "http2",
+                "Staging": false
+            }
+        ]
+    }
+}
