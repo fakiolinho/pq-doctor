@@ -6,7 +6,7 @@ pq-doctor [OPTIONS] [COMMAND]
 
 Start with `pq-doctor scan`. With no command, pq-doctor runs `scan`, so older scripts keep working.
 
-By default pq-doctor contacts nothing beyond the machine it runs on and needs no root. `--online` opts in to network checks, and running as root adds root-only reads; `--plan` shows what any command would read and contact. [Security, network and privileges](security.md) lists it all per command.
+By default pq-doctor contacts nothing beyond the machine it runs on and needs no root. `--online` opts in to network checks, and running as root adds root-only reads; `--plan` shows what any command would read and contact. Air-gapped mode (`--airgapped`, `PQ_DOCTOR_NETWORK=off`, or `network = "off"` in `/etc/pq-doctor/config.toml`) refuses everything but this machine, whatever the flags. Every audit ends with a line on stderr naming what it contacted outside this machine (`Contacted: nothing outside this machine`). [Security, network and privileges](security.md) lists it all per command.
 
 ## Commands
 
@@ -23,6 +23,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
 | `completions <SHELL>` | Print a shell completion script: `bash`, `zsh`, `fish`, `powershell` or `elvish` | [Shell completions](../getting-started/installation.md#shell-completions-and-man-page) |
 | `man` | Print the man page (roff) | [Man page](../getting-started/installation.md#shell-completions-and-man-page) |
+| `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
 
 ## Options for every command
 
@@ -41,6 +42,8 @@ These go before or after the command name.
 | `--style <LAYOUT>` | plain | `plain` (aligned rows) or `boxed` (a bordered table) |
 | `--color <WHEN>` | auto | `auto` (color only on a terminal, never when `NO_COLOR` is set), `always` or `never` |
 | `--online` | off | Allow outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com:443`, a TLS handshake with gh's API hosts, and (for `docker`) pulling the image and testing outbound rows inside containers. Without it nothing leaves the machine and outbound rows are inferred from library versions. `--offline` is still accepted and does nothing |
+| `--airgapped` | off | Connect to nothing but this machine (loopback and its own addresses, as literal IPs or `localhost`) and look up no names, whatever the other flags. `--online` is then an error, and a command whose targets are elsewhere stops with exit 1 before any connection. Also on with `PQ_DOCTOR_NETWORK=off`, or machine-wide (beyond any flag) with `network = "off"` in `/etc/pq-doctor/config.toml` (`%ProgramData%\pq-doctor\config.toml` on Windows). See [Air-gapped and regulated networks](../guides/air-gapped.md) |
+| `--trace-url <URL>` | Cloudflare's | The HTTPS URL the outbound checks fetch to see what each client negotiates, e.g. a [`trace-server`](../guides/air-gapped.md#a-trace-server-inside-the-network). Needs `--online` unless it is on this machine. Also set by `trace_url` in the config file; the flag wins |
 | `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON. For a report format (`json`, `html`, `markdown`, `sarif`) it also lists the local reads behind the [identity fields](json.md#machine-identity) |
 | `-h, --help` | | Help: the command's own options, then these |
 | `-V, --version` | | Version |
@@ -154,12 +157,23 @@ Checks, in order, and reports every problem: the format is known; the Ed25519 si
 
 Both are generated from the same definition as `--help`, so they always match the binary. The release archives, `.deb`/`.rpm` packages, Homebrew and `install.sh` already install them; see [Shell completions and man page](../getting-started/installation.md#shell-completions-and-man-page) for manual setup.
 
+## `trace-server`
+
+| Option | Default | Effect |
+|---|---|---|
+| `--listen <ADDR:PORT>` | `127.0.0.1:8443` | Where to listen. Only there: the default keeps it on this machine |
+| `--cert <FILE>`, `--key <FILE>` | generated | Certificate chain and private key (PEM), e.g. from your internal CA. Give both or neither |
+| `--name <NAME>` | | Another DNS name or IP for the generated certificate (repeatable); it always covers `localhost`, `127.0.0.1`, `::1` and the listen address |
+| `--cert-out <FILE>` | stdout | Write the generated certificate (public) to this file instead of printing it |
+
+Answers `GET /cdn-cgi/trace` over HTTPS with Cloudflare-style `key=value` lines, including `kex=` (the group the connection negotiated, X25519MLKEM768 offered first) and `tls=`. Prints the trace URL and the certificate's SHA-256 fingerprint at start, one line per request on stderr, and runs until stopped.
+
 ## Exit status
 
 | Status | Meaning |
 |---|---|
 | 0 | Success (and, with `--strict`, nothing is not PQ; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
-| 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials |
+| 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, or a contact air-gapped mode refuses (`--online`, a target elsewhere) |
 | 2 | `--strict` and at least one row is not PQ (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 

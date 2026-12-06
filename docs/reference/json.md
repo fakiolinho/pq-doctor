@@ -53,6 +53,7 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `counts` | object | Rows by status: `pq`, `partial`, `not_pq`, `unknown`, `info`, and `total` (every row, info included). |
 | `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts, their `total` (info rows are left out), and `percent`, `pq` out of `total` as an integer rounded down (99.6 is 99). `percent` is `null` when `total` is 0 (nothing to judge). For `logs` it counts connections, not rows. A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
 | `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)). |
+| `contacted` | array, optional | Every host outside this machine the run contacted, as the network gate recorded it: `host`, `port`, `why` (`probe`, `--domain`, `k8s`, `Kubernetes API`, `pcap --probe`, `outbound checks`, `gh API handshake`, `docker pull`). Left out when nothing was contacted. See [the contact line](security.md#the-contact-line) |
 | `findings` | array | One entry per row, in scan order |
 
 `asset`, `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from.

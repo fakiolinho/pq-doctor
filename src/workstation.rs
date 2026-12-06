@@ -542,6 +542,7 @@ fn gh_finding(
         .iter()
         .map(|h| {
             let api = gh_api_host(h);
+            let _gh = crate::net::purpose(crate::net::Why::Gh);
             let r = crate::tls::probe(&api, 443, Some(&api), crate::tls::StartTls::None, timeout);
             match r {
                 Ok(p) if p.pq_only.is_ok() => Item {
@@ -1047,6 +1048,10 @@ fn ssh_keys() -> Option<Finding> {
 
 fn docker_hint() -> Option<Finding> {
     let docker = which("docker")?;
+    // Air-gapped, a daemon on another machine is outside contact: skip it.
+    if crate::net::gate().airgap.is_some() && crate::docker::remote_daemon_here().is_some() {
+        return None;
+    }
     let out = Command::new(docker)
         .args(["ps", "--format", "{{.Names}}\t{{.Image}}\t{{.Status}}"])
         .output()
@@ -1116,14 +1121,14 @@ pub fn curl_for_libcurl(lib: &str) -> Option<&'static str> {
 }
 
 /// A real request with a curl binary: (version line, trace output).
-fn curl_trace(curl: &str, offline: bool) -> Option<(String, Option<String>)> {
+fn curl_trace(curl: &str) -> Option<(String, Option<String>)> {
     let v = output(Path::new(curl), &["-V"])?;
     let first = v.lines().next()?.to_string();
-    let trace = (!offline)
+    let trace = crate::net::trace_request()
         .then(|| {
             output(
                 Path::new(curl),
-                &["-s", "--max-time", "8", crate::host::TRACE_URL],
+                &["-s", "--max-time", "8", &crate::net::trace_url()],
             )
         })
         .flatten();
@@ -1150,12 +1155,12 @@ fn worst(statuses: &[Status]) -> Status {
 
 /// Homebrew: bottles come down with Homebrew's curl; `brew` itself (API,
 /// formulae JSON) runs on its portable Ruby. Both tested for real.
-fn homebrew(offline: bool) -> Option<Finding> {
+fn homebrew() -> Option<Finding> {
     let brew = which("brew")?;
     let config = output(&brew, &["config"])?;
     let mut items = Vec::new();
     if let Some(curl) = brew_config_path(&config, "Curl") {
-        if let Some((v, trace)) = curl_trace(&curl, offline) {
+        if let Some((v, trace)) = curl_trace(&curl) {
             let f = crate::host::outbound_finding("downloads", Some(&v), trace.as_deref());
             items.push(item_from(&format!("downloads (curl {curl})"), &f));
         }
@@ -1165,7 +1170,7 @@ fn homebrew(offline: bool) -> Option<Finding> {
             Path::new(&ruby),
             &["-ropenssl", "-e", "puts OpenSSL::OPENSSL_LIBRARY_VERSION"],
         );
-        let trace = (!offline)
+        let trace = crate::net::trace_request()
             .then(|| {
                 output(
                     Path::new(&ruby),
@@ -1173,7 +1178,7 @@ fn homebrew(offline: bool) -> Option<Finding> {
                         "-rnet/http",
                         "-e",
                         "puts Net::HTTP.get(URI(ARGV[0]))",
-                        crate::host::TRACE_URL,
+                        &crate::net::trace_url(),
                     ],
                 )
             })
@@ -1203,7 +1208,7 @@ fn homebrew(offline: bool) -> Option<Finding> {
 
 /// git over HTTPS goes through the libcurl its `git-remote-https` links, so
 /// test the curl that uses the same libcurl.
-fn git_https(offline: bool) -> Option<Finding> {
+fn git_https() -> Option<Finding> {
     let git = which("git")?;
     let version = output(&git, &["--version"])?;
     let version = version.lines().next()?.trim().to_string();
@@ -1229,7 +1234,7 @@ fn git_https(offline: bool) -> Option<Finding> {
                 .to_string()
         })?;
     let curl = curl_for_libcurl(&lib)?;
-    let (v, trace) = curl_trace(curl, offline)?;
+    let (v, trace) = curl_trace(curl)?;
     let f = crate::host::outbound_finding("git (HTTPS)", Some(&v), trace.as_deref());
     Some(
         Finding::new(
@@ -1245,7 +1250,7 @@ fn git_https(offline: bool) -> Option<Finding> {
 }
 
 /// wget uses OpenSSL or GnuTLS; a real request shows which group it gets.
-fn wget(offline: bool) -> Option<Finding> {
+fn wget() -> Option<Finding> {
     let w = which("wget")?;
     let v = output(&w, &["--version"])?;
     // BusyBox's wget (Alpine and other small images) has no --version; its
@@ -1266,8 +1271,8 @@ fn wget(offline: bool) -> Option<Finding> {
         .lines()
         .find(|l| l.contains("OpenSSL") || l.contains("GnuTLS") || l.contains("LibreSSL"))
         .map(str::to_string);
-    let trace = (!offline)
-        .then(|| output(&w, &["-qO-", "--timeout=8", crate::host::TRACE_URL]))
+    let trace = crate::net::trace_request()
+        .then(|| output(&w, &["-qO-", "--timeout=8", &crate::net::trace_url()]))
         .flatten();
     let f = crate::host::outbound_finding("wget outbound", lib_line.as_deref(), trace.as_deref());
     Some(
@@ -1278,7 +1283,7 @@ fn wget(offline: bool) -> Option<Finding> {
 
 /// nvm is a shell function that downloads Node.js with curl (or wget): its
 /// TLS is whichever comes first on PATH.
-fn nvm(offline: bool) -> Option<Finding> {
+fn nvm() -> Option<Finding> {
     let dir = std::env::var_os("NVM_DIR").map(PathBuf::from).or_else(|| {
         homes()
             .into_iter()
@@ -1289,7 +1294,7 @@ fn nvm(offline: bool) -> Option<Finding> {
         return None;
     }
     let curl = which("curl")?;
-    let (v, trace) = curl_trace(&curl.to_string_lossy(), offline)?;
+    let (v, trace) = curl_trace(&curl.to_string_lossy())?;
     let f = crate::host::outbound_finding("nvm downloads", Some(&v), trace.as_deref());
     Some(
         Finding::new(
@@ -1318,11 +1323,11 @@ pub fn audit(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
         Box::new(|| rows(runtimes())),
         Box::new(move || {
             crate::progress::step("Checking brew, git, wget and nvm downloads");
-            rows(homebrew(offline))
+            rows(homebrew())
         }),
-        Box::new(move || rows(git_https(offline))),
-        Box::new(move || rows(wget(offline))),
-        Box::new(move || rows(nvm(offline))),
+        Box::new(move || rows(git_https())),
+        Box::new(move || rows(wget())),
+        Box::new(move || rows(nvm())),
         Box::new(move || {
             crate::progress::step("Reading Go CLIs");
             rows(go_clis(offline, timeout))

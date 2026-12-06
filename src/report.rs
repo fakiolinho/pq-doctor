@@ -544,6 +544,10 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<serde_json::Value>,
     pub findings: Vec<Finding>,
+    /// Every host outside this machine the run contacted, and why (left
+    /// out when nothing was).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub contacted: Vec<crate::net::Contact>,
 }
 
 impl Report {
@@ -569,6 +573,7 @@ impl Report {
             coverage,
             summary,
             findings,
+            contacted: Vec::new(),
         }
     }
 }

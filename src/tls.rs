@@ -256,11 +256,18 @@ fn config(
     Ok((Arc::new(cfg), verifier))
 }
 
+/// Every TCP connection pq-doctor makes starts here, and asks the network
+/// gate first: before a name is looked up. `localhost` and IP literals are
+/// never sent to the resolver.
 pub(crate) fn connect(host: &str, port: u16, timeout: Duration) -> Result<TcpStream> {
-    let addrs: Vec<_> = (host, port)
-        .to_socket_addrs()
-        .with_context(|| format!("resolving {host}"))?
-        .collect();
+    crate::net::allow_connect(host, port)?;
+    let addrs: Vec<_> = match crate::net::literal_addrs(host, port) {
+        Some(a) => a,
+        None => (host, port)
+            .to_socket_addrs()
+            .with_context(|| format!("resolving {host}"))?
+            .collect(),
+    };
     let mut last = None;
     for addr in addrs {
         match TcpStream::connect_timeout(&addr, timeout) {

@@ -115,7 +115,7 @@ fn run(cmd: &str, args: &[&str]) -> Option<String> {
 
 /// Every Windows check. Empty on other systems.
 #[cfg(windows)]
-pub fn audit(offline: bool) -> Vec<Finding> {
+pub fn audit() -> Vec<Finding> {
     let mut f = Vec::new();
     let build = run("cmd", &["/c", "ver"]).and_then(|v| parse_build(&v));
     let curves = run(
@@ -147,10 +147,10 @@ pub fn audit(offline: bool) -> Vec<Finding> {
     }
 
     // PowerShell / .NET outbound goes through Schannel: test it for real.
-    if !offline {
+    if crate::net::trace_request() {
         let script = format!(
             "try {{ (Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 '{}').Content }} catch {{ 'error=' + $_ }}",
-            crate::host::TRACE_URL
+            crate::net::trace_url()
         );
         if let Some(out) = run("powershell", &["-NoProfile", "-Command", &script]) {
             if out.contains("kex=") {
@@ -169,7 +169,7 @@ pub fn audit(offline: bool) -> Vec<Finding> {
 }
 
 #[cfg(not(windows))]
-pub fn audit(_offline: bool) -> Vec<Finding> {
+pub fn audit() -> Vec<Finding> {
     Vec::new()
 }
 

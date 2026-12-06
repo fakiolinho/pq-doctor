@@ -32,6 +32,9 @@ pub struct Options {
 #[derive(Deserialize)]
 struct ReportIn {
     findings: Vec<Finding>,
+    /// What pq-doctor contacted from inside the container (0.12+).
+    #[serde(default)]
+    contacted: Vec<crate::net::Contact>,
 }
 
 fn docker(args: &[&str]) -> Result<String> {
@@ -65,6 +68,13 @@ fn container_arch(container: &str) -> Result<String> {
 fn extract_binary(image: &str, arch: &str, dir: &Path, online: bool) -> Result<PathBuf> {
     let platform = format!("linux/{arch}");
     let id = if online {
+        // The pull goes through the network gate like every outside contact.
+        let registry = crate::plan::registry_of(image);
+        let (host, port) = match registry.rsplit_once(':') {
+            Some((h, p)) if p.parse::<u16>().is_ok() => (h, p.parse().unwrap_or(443)),
+            _ => (registry.as_str(), 443),
+        };
+        crate::net::gate().allow(host, port, crate::net::Why::Pull)?;
         // Best effort: a local image (or one already pulled) works without a pull.
         let pulled = docker(&["pull", "--quiet", "--platform", &platform, image]);
         docker(&["create", "--platform", &platform, image]).map_err(|e| match pulled {
@@ -111,10 +121,13 @@ fn audit_one(container: &str, bin: &Path, opts: &Options) -> Vec<Finding> {
         ));
     }
     let timeout = opts.timeout_secs.to_string();
-    let mut args = vec![
-        "exec",
-        "-u",
-        "0",
+    let mut args = vec!["exec", "-u", "0"];
+    // Air-gapped here: air-gapped in there too (0.12+ reads it; older
+    // binaries run offline anyway, with --offline).
+    if crate::net::gate().airgap.is_some() {
+        args.extend(["-e", "PQ_DOCTOR_NETWORK=off"]);
+    }
+    args.extend([
         container,
         IN_CONTAINER,
         "--json",
@@ -122,7 +135,7 @@ fn audit_one(container: &str, bin: &Path, opts: &Options) -> Vec<Finding> {
         "never",
         "--timeout",
         &timeout,
-    ];
+    ]);
     // `--offline` is accepted (as the default) by every release, so an
     // older --binary still runs offline.
     args.push(if opts.offline {
@@ -151,6 +164,10 @@ fn audit_one(container: &str, bin: &Path, opts: &Options) -> Vec<Finding> {
         Ok(r) => r,
         Err(e) => return fail(format!("unexpected output from the audit: {e}")),
     };
+    for mut c in report.contacted {
+        c.why = format!("{}, from container {container}", c.why);
+        crate::net::gate().record(c);
+    }
     if report.findings.is_empty() {
         return vec![Finding::new(
             container,
@@ -169,7 +186,65 @@ fn audit_one(container: &str, bin: &Path, opts: &Options) -> Vec<Finding> {
         .collect()
 }
 
+/// Where the docker CLI sends its requests: `DOCKER_HOST`, else the current
+/// context's endpoint (read from the CLI's config; nothing is contacted).
+fn daemon_endpoint() -> Option<String> {
+    std::env::var("DOCKER_HOST")
+        .ok()
+        .filter(|h| !h.is_empty())
+        .or_else(|| {
+            docker(&[
+                "context",
+                "inspect",
+                "--format",
+                "{{.Endpoints.docker.Host}}",
+            ])
+            .ok()
+        })
+}
+
+/// The host of a remote daemon endpoint (`tcp://h:2376`, `ssh://u@h`), or
+/// `None` for a local socket or pipe.
+pub fn remote_daemon(endpoint: &str) -> Option<(String, u16)> {
+    let (scheme, rest) = endpoint.split_once("://")?;
+    let default = match scheme {
+        "tcp" | "http" | "https" => 2375,
+        "ssh" => 22,
+        _ => return None,
+    };
+    let authority = rest.split('/').next().unwrap_or("");
+    let authority = authority.rsplit('@').next().unwrap_or(authority);
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(v6) => {
+            let (h, after) = v6.split_once(']')?;
+            (h, after.strip_prefix(':').and_then(|p| p.parse().ok()))
+        }
+        None => match authority.rsplit_once(':') {
+            Some((h, p)) => (h, p.parse().ok()),
+            None => (authority, None),
+        },
+    };
+    Some((host.to_string(), port.unwrap_or(default)))
+}
+
+/// The docker CLI's daemon, when it is on another machine.
+pub fn remote_daemon_here() -> Option<(String, u16)> {
+    daemon_endpoint()
+        .as_deref()
+        .and_then(remote_daemon)
+        .filter(|(h, _)| !crate::net::is_local(h))
+}
+
 pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
+    // Air-gapped: a daemon on another machine is outside contact too.
+    if crate::net::gate().airgap.is_some() {
+        if let Some((host, port)) = remote_daemon_here() {
+            crate::net::refuse_targets(
+                [(host.as_str(), port)],
+                crate::net::Why::Target("Docker daemon"),
+            )?;
+        }
+    }
     docker(&["version", "--format", "{{.Server.Version}}"])
         .context("can't reach the Docker daemon")?;
     let containers = if opts.containers.is_empty() {
@@ -255,4 +330,27 @@ pub fn in_container() -> bool {
     Path::new("/.dockerenv").exists()
         || Path::new("/run/.containerenv").exists()
         || std::env::var_os("KUBERNETES_SERVICE_HOST").is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remote_daemons() {
+        assert_eq!(remote_daemon("unix:///var/run/docker.sock"), None);
+        assert_eq!(remote_daemon("npipe:////./pipe/docker_engine"), None);
+        assert_eq!(
+            remote_daemon("tcp://10.0.0.5:2376"),
+            Some(("10.0.0.5".into(), 2376))
+        );
+        assert_eq!(
+            remote_daemon("ssh://me@build.internal"),
+            Some(("build.internal".into(), 22))
+        );
+        assert_eq!(
+            remote_daemon("tcp://[::1]:2375"),
+            Some(("::1".into(), 2375))
+        );
+    }
 }
