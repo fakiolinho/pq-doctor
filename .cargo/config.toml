@@ -1,0 +1,8 @@
+# Link the C runtime statically on Windows, so pq-doctor.exe runs on machines
+# without the Visual C++ Redistributable (fresh installs, Server Core, minimal
+# containers). It then depends only on Windows itself.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
