@@ -389,6 +389,7 @@ fn runtimes() -> Vec<Finding> {
     [NODE, PYTHON, RUBY, PHP, JAVA]
         .iter()
         .filter_map(|f| {
+            crate::progress::step(format!("Listing installed {} versions", f.name));
             let exe = match f.name {
                 "Node.js" => "node",
                 "Python" => "python3",
@@ -827,11 +828,15 @@ pub fn container_items(out: &str) -> Vec<Item> {
 /// Every workstation check.
 pub fn audit() -> Vec<Finding> {
     let mut f = runtimes();
+    crate::progress::step("Reading Go CLIs");
     f.extend(go_clis());
+    crate::progress::step("Checking browsers and system TLS");
     f.extend(macos_tls());
     f.extend(browsers());
     f.extend(vpn_apps());
+    crate::progress::step("Reading SSH keys");
     f.extend(ssh_keys());
+    crate::progress::step("Listing running containers");
     f.extend(docker_hint());
     f
 }

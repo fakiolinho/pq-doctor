@@ -19,6 +19,8 @@ With no command, pq-doctor audits the host it runs on.
 
 ## Options for every command
 
+While a scan runs for more than a moment, a spinner on stderr shows what pq-doctor is checking and for how long. It appears only on a terminal (not in pipes, CI logs, or when `CI` is set), and it's erased before the results print, so `--json`, `--cbom` and redirected output are unchanged.
+
 | Option | Default | Effect |
 |---|---|---|
 | `--json` | off | Print [JSON](json.md) instead of a table |

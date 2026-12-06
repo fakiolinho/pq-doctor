@@ -220,7 +220,13 @@ fn probe_inner(t: &Target, timeout: Duration) -> Finding {
 /// Probe many targets, a bounded number at a time, keeping input order.
 pub fn probe_all(targets: &[Target], timeout: Duration, parallel: usize) -> Vec<Finding> {
     let mut out = Vec::with_capacity(targets.len());
+    let n = targets.len();
     for chunk in targets.chunks(parallel.max(1)) {
+        crate::progress::step(if n == 1 {
+            format!("Probing {}", chunk[0].label())
+        } else {
+            format!("Probing {} endpoints ({} done)", n, out.len())
+        });
         let results: Vec<Finding> = std::thread::scope(|s| {
             let handles: Vec<_> = chunk
                 .iter()

@@ -8,6 +8,7 @@ mod host;
 mod k8s;
 mod logs;
 mod outside;
+mod progress;
 mod report;
 mod ssh;
 mod target;
@@ -174,6 +175,19 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
+/// Color for the spinner on stderr, following `--color`.
+fn spin_color(c: ui::ColorChoice) -> bool {
+    use std::io::IsTerminal;
+    match c {
+        ui::ColorChoice::Always => true,
+        ui::ColorChoice::Never => false,
+        ui::ColorChoice::Auto => {
+            std::io::stderr().is_terminal()
+                && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty())
+        }
+    }
+}
+
 fn emit(
     cli: &Cli,
     scope: &str,
@@ -278,13 +292,16 @@ fn real_main() -> Result<ExitCode> {
                 ssh_port: cli.ssh_port,
                 https_port: cli.https_port,
             };
+            let spin = progress::start("Checking this host", spin_color(cli.color));
             let mut findings = host::audit(&opts);
             if !cli.domains.is_empty() {
+                progress::step(format!("Checking {} from outside", cli.domains.join(", ")));
                 let outside = outside::probe(&cli.domains, timeout);
                 let compared = outside::compare(&findings, &outside);
                 findings.extend(outside);
                 findings.extend(compared);
             }
+            drop(spin);
             let mut footer = FOOTER.to_string();
             if !cli.offline {
                 footer.push_str(&format!(
@@ -321,7 +338,9 @@ fn real_main() -> Result<ExitCode> {
                     }
                 }
             }
+            let spin = progress::start("Probing", spin_color(cli.color));
             findings.extend(target::probe_all(&parsed, timeout, 16));
+            drop(spin);
             emit(&cli, "probe", findings, FOOTER, &heal::Os::Remote)
         }
         Some(Cmd::K8s {
@@ -358,11 +377,13 @@ fn real_main() -> Result<ExitCode> {
                 if !no_ingresses {
                     match api.list("/apis/networking.k8s.io/v1/ingresses") {
                         Ok(list) => k8s::ingresses(&list, &filter, &mut d),
-                        Err(e) => eprintln!("pq-doctor: skipping ingresses: {e:#}"),
+                        Err(e) => progress::note(&format!("pq-doctor: skipping ingresses: {e:#}")),
                     }
                 }
             }
+            let spin = progress::start("Probing", spin_color(cli.color));
             let findings = target::probe_all(&d.targets, timeout, *parallel);
+            drop(spin);
             let mut footer = FOOTER.to_string();
             if !d.skipped.is_empty() {
                 footer.push_str(&format!(
@@ -387,8 +408,10 @@ fn real_main() -> Result<ExitCode> {
                 image: image.clone(),
                 binary: binary.clone(),
             };
-            let findings = docker::audit(&opts)?;
-            emit(&cli, "docker", findings, FOOTER, &heal::Os::Remote)
+            let spin = progress::start("Looking for containers", spin_color(cli.color));
+            let findings = docker::audit(&opts);
+            drop(spin);
+            emit(&cli, "docker", findings?, FOOTER, &heal::Os::Remote)
         }
         Some(Cmd::Heal { from }) => {
             let (mut findings, os) = match from {
@@ -414,6 +437,7 @@ fn real_main() -> Result<ExitCode> {
                         ssh_port: cli.ssh_port,
                         https_port: cli.https_port,
                     };
+                    let _spin = progress::start("Checking this host", spin_color(cli.color));
                     (host::audit(&opts), heal::Os::detect())
                 }
             };
@@ -441,7 +465,10 @@ fn real_main() -> Result<ExitCode> {
             })
         }
         Some(Cmd::Logs { files }) => {
-            let stats = logs::scan(files)?;
+            let spin = progress::start("Reading the logs", spin_color(cli.color));
+            let stats = logs::scan(files);
+            drop(spin);
+            let stats = stats?;
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&stats)?);
                 let classical_seen = stats.pq < stats.with_group;

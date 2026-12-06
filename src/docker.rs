@@ -169,7 +169,12 @@ pub fn audit(opts: &Options) -> Result<Vec<Finding>> {
     std::fs::create_dir_all(&tmp)?;
     let mut binaries: HashMap<String, Result<PathBuf, String>> = HashMap::new();
     let mut findings = Vec::new();
-    for c in &containers {
+    for (i, c) in containers.iter().enumerate() {
+        crate::progress::step(format!(
+            "Auditing container {c} ({} of {})",
+            i + 1,
+            containers.len()
+        ));
         let bin = match &opts.binary {
             Some(b) => Ok(b.clone()),
             None => {
