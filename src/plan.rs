@@ -373,8 +373,12 @@ pub fn k8s(
         .map(|f| format!("{} (kubectl JSON)", f.display()))
         .collect();
     let mut outbound = Vec::new();
+    let mut runs = vec![s("nothing")];
     match discovered {
         Some(t) => {
+            runs = vec![s(
+                "kubectl config current-context, if kubectl is installed (reads the local kubeconfig, no network): the context names the cluster in the report's asset; not with --asset or the table",
+            )];
             outbound.extend(target_lines(ctx, t, ""));
             if outbound.is_empty() {
                 outbound.push(s("none: no targets in the files"));
@@ -398,7 +402,7 @@ pub fn k8s(
                 _ => s("$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT/tcp (unset here: not in a pod)"),
             };
             outbound.push(format!(
-                "{api}: the Kubernetes API, HTTPS (certificate verified against the cluster CA): GET /api/v1/services{}",
+                "{api}: the Kubernetes API, HTTPS (certificate verified against the cluster CA): GET /api/v1/services{}; GET /api/v1/namespaces/kube-system, whose UID names the cluster in the report's asset (not with --asset or the table)",
                 if no_ingresses {
                     ""
                 } else {
@@ -435,13 +439,13 @@ pub fn k8s(
     )];
     if discovered.is_none() {
         privileges.push(s(
-            "RBAC: list services and list networking.k8s.io ingresses, cluster-wide (read-only)",
+            "RBAC: list services and list networking.k8s.io ingresses, cluster-wide (read-only); get on namespace kube-system, for a stable cluster identity (without it the asset is the API server address)",
         ));
     }
     Plan {
         command: s("k8s"),
         reads,
-        runs: vec![s("nothing")],
+        runs,
         local_connections: vec![s("none")],
         outbound,
         inbound: vec![s(NO_INBOUND)],
@@ -743,6 +747,22 @@ mod tests {
         assert!(p.outbound[1].starts_with("10.0.0.5:22/tcp: SSH"));
         assert!(p.outbound.iter().any(|l| l.ends_with("for: db.internal")));
         assert!(p.outbound.iter().any(|l| l.contains("not contacted")));
+    }
+
+    #[test]
+    fn k8s_names_the_asset_reads() {
+        let c = ctx(false, &[]);
+        let p = k8s(&c, &[], None, false, false);
+        assert!(p.outbound[0].contains("GET /api/v1/namespaces/kube-system"));
+        assert!(p
+            .privileges
+            .iter()
+            .any(|l| l.contains("get on namespace kube-system")));
+        assert_eq!(p.runs, vec!["nothing"]);
+        let files = [Path::new("svc.json")];
+        let p = k8s(&c, &files, Some(&[]), false, false);
+        assert!(p.runs[0].starts_with("kubectl config current-context"));
+        assert!(!render(&p).contains("namespaces/kube-system"));
     }
 
     #[test]

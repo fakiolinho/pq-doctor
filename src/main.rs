@@ -127,8 +127,9 @@ struct Cli {
     #[arg(long, global = true, hide = true)]
     privileged: bool,
 
-    /// Name this machine in reports (JSON, HTML, Markdown, SARIF): their `asset` field. Default: the
-    /// hostname.
+    /// Name the report (JSON, HTML, Markdown, SARIF): its `asset` field. Default: the hostname; for
+    /// `k8s` the cluster (kube-system namespace UID, or the kubectl context with --services-json /
+    /// --ingresses-json); for `probe` with one target, that host:port.
     #[arg(long, global = true, value_name = "NAME", value_parser = identity::parse_asset)]
     asset: Option<String>,
 
@@ -169,6 +170,9 @@ struct Cli {
     https_port: u16,
     #[arg(skip = PathBuf::from("/"))]
     config_root: PathBuf,
+    /// The scope's default asset, set by the command (see [`Cli::default_asset`]).
+    #[arg(skip)]
+    scope_asset: std::cell::OnceCell<String>,
     #[arg(skip)]
     domains: Vec<String>,
 }
@@ -272,10 +276,28 @@ impl Cli {
         coverage: Coverage,
         summary: Option<serde_json::Value>,
     ) -> Report {
-        let id = identity::Identity::collect(self.asset.as_deref(), &self.asset_labels);
+        let asset = self
+            .asset
+            .as_deref()
+            .or(self.scope_asset.get().map(String::as_str));
+        let id = identity::Identity::collect(asset, &self.asset_labels);
         let mut r = Report::new(scope, findings, coverage, summary, id, now());
         r.contacted = net::gate().contacted();
         r
+    }
+
+    /// Whether the output carries the report's identity and `--asset` leaves
+    /// the asset to the command: only then is a scope's default worked out.
+    fn wants_default_asset(&self) -> bool {
+        self.asset.is_none() && !self.cbom && self.format() != Format::Table
+    }
+
+    /// Set the scope's default asset (`k8s`, single-target `probe`): `None`,
+    /// or a value `--asset` wouldn't accept, leaves the hostname.
+    fn default_asset(&self, asset: Option<String>) {
+        if let Some(a) = asset.filter(|a| identity::parse_asset(a).is_ok()) {
+            let _ = self.scope_asset.set(a);
+        }
     }
 
     /// A report in a text format: JSON, Markdown or SARIF.
@@ -1250,6 +1272,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let why = net::Why::Target("probe");
             net::refuse_targets(parsed.iter().map(|t| (t.host.as_str(), t.port)), why)?;
             net::set_purpose(why);
+            cli.default_asset(identity::probe_asset(all.len(), &parsed));
             let spin = progress::start("Probing", spin_color(cli.color));
             findings.extend(target::probe_all(&parsed, timeout, 16));
             drop(spin);
@@ -1298,6 +1321,9 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         k8s::ingresses(&read(p)?, &filter, &mut d);
                     }
                 }
+                if cli.wants_default_asset() {
+                    cli.default_asset(k8s::context_asset(k8s::current_context().as_deref()));
+                }
             } else {
                 let api = k8s::InCluster::from_env(timeout)?;
                 k8s::services(&api.list("/api/v1/services")?, &filter, &mut d);
@@ -1306,6 +1332,13 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         Ok(list) => k8s::ingresses(&list, &filter, &mut d),
                         Err(e) => progress::note(&format!("pq-doctor: skipping ingresses: {e:#}")),
                     }
+                }
+                if cli.wants_default_asset() {
+                    let (asset, note) = api.cluster_asset();
+                    if let Some(n) = note {
+                        progress::note(&n);
+                    }
+                    cli.default_asset(Some(asset));
                 }
             }
             let why = net::Why::Target("k8s");

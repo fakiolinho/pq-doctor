@@ -15,7 +15,11 @@ kubectl -n pqtest wait --for=condition=Available deploy --all --timeout=300s >/d
 kubectl apply -f deploy/k8s/pq-doctor.yaml >/dev/null
 kubectl -n pq-doctor delete job pq-doctor-e2e --ignore-not-found >/dev/null
 kubectl -n pq-doctor create job --from=cronjob/pq-doctor pq-doctor-e2e --dry-run=client -o json \
-  | sed 's#ghcr.io/fakiolinho/pq-doctor:latest#pq-doctor:dev#; s#"imagePullPolicy": *"Always"#"imagePullPolicy": "Never"#; s#"--json"#"--exclude-namespace","kube-system"#' \
+  | sed 's#ghcr.io/fakiolinho/pq-doctor:latest#pq-doctor:dev#; s#"imagePullPolicy": *"Always"#"imagePullPolicy": "Never"#; s#"--json"#"--format","markdown","--exclude-namespace","kube-system"#' \
   | kubectl apply -f - >/dev/null
 kubectl -n pq-doctor wait --for=condition=Complete job/pq-doctor-e2e --timeout=180s >/dev/null || true
-kubectl -n pq-doctor logs job/pq-doctor-e2e
+out=$(kubectl -n pq-doctor logs job/pq-doctor-e2e)
+echo "$out"
+# The report is filed under the cluster: the kube-system namespace UID.
+uid=$(kubectl get namespace kube-system -o jsonpath='{.metadata.uid}')
+grep -qF "Asset: $uid" <<<"$out" || { echo "e2e: asset is not the kube-system UID ($uid)" >&2; exit 1; }

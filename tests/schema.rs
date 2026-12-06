@@ -137,6 +137,73 @@ fn probe_errors_match_the_schema() {
     assert_eq!(v["scope"], "probe");
 }
 
+/// A local port nothing listens on: probes are refused at once.
+fn closed_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+#[test]
+fn probe_asset_is_the_endpoint_for_one_target() {
+    let one = format!("127.0.0.1:{}", closed_port());
+    let v = validate(&["probe", &one, "--json", "--timeout", "1"]);
+    assert_eq!(v["asset"], one.as_str());
+    assert_ne!(v["asset"], v["hostname"]);
+    // A scheme and a path are not part of it.
+    let url = format!("https://127.0.0.1:{}/health", closed_port());
+    let v = validate(&["probe", &url, "--json", "--timeout", "1"]);
+    assert!(v["asset"].as_str().unwrap().starts_with("127.0.0.1:"));
+    // Two targets: the machine that ran the probes.
+    let two = format!("127.0.0.1:{}", closed_port());
+    let v = validate(&["probe", &one, &two, "--json", "--timeout", "1"]);
+    assert_eq!(v["asset"], v["hostname"]);
+    // --asset always wins.
+    let v = validate(&["probe", &one, "--json", "--timeout", "1", "--asset", "edge"]);
+    assert_eq!(v["asset"], "edge");
+}
+
+/// `k8s` from kubectl files: the asset is the current context, read with
+/// `kubectl config current-context`; without kubectl, the hostname.
+#[cfg(unix)]
+#[test]
+fn k8s_files_asset_is_the_kubectl_context() {
+    use std::os::unix::fs::PermissionsExt;
+    let svc = tmp("services.json");
+    std::fs::write(&svc, r#"{"items":[]}"#).unwrap();
+    let bin_dir = tmp("bin");
+    std::fs::create_dir_all(&bin_dir).unwrap();
+    let kubectl = bin_dir.join("kubectl");
+    std::fs::write(
+        &kubectl,
+        "#!/bin/sh\n[ \"$1 $2\" = \"config current-context\" ] && echo prod-eu-west\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&kubectl, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let run = |path: &std::path::Path, extra: &[&str]| -> Value {
+        let mut args = vec!["k8s", "--services-json", svc.to_str().unwrap(), "--json"];
+        args.extend(extra);
+        let o = bin().env("PATH", path).args(&args).output().unwrap();
+        assert_eq!(
+            o.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        serde_json::from_slice(&o.stdout).unwrap()
+    };
+    let v = run(&bin_dir, &[]);
+    assert_eq!(v["scope"], "k8s");
+    assert_eq!(v["asset"], "prod-eu-west");
+    assert_eq!(run(&bin_dir, &["--asset", "eu"])["asset"], "eu");
+    let empty = bin_dir.with_file_name("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let v = run(&empty, &[]);
+    assert_eq!(v["asset"], v["hostname"]);
+}
+
 #[test]
 fn scan_matches_the_schema_with_asset_and_labels() {
     let v = validate(&[

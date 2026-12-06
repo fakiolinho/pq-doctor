@@ -31,7 +31,7 @@
       "enum": ["host", "probe", "docker", "k8s", "pcap", "app", "logs", "heal"]
     },
     "asset": {
-      "description": "--asset, or the hostname. The machine pq-doctor ran on, also for probe, k8s and docker.",
+      "description": "--asset; else for k8s the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for probe with one target its host:port; else the hostname.",
       "type": "string",
       "minLength": 1,
       "maxLength": 256
