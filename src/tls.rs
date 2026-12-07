@@ -1101,7 +1101,7 @@ pub fn probe(
         }
     }
 
-    let (default_group, protocol, mut auth_scheme, mut cert, mut server) = match &mixed {
+    let (default_group, mut protocol, mut auth_scheme, mut cert, mut server) = match &mixed {
         Ok(h) => (
             h.group.clone(),
             h.protocol.clone(),
@@ -1131,7 +1131,17 @@ pub fn probe(
         )),
         (true, Some(path)) => Some(
             match handshake(host, port, sni, path, mlkem1024_groups(), true, timeout) {
-                Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
+                Ok(h) => {
+                    // A server that takes only ML-KEM-1024 refused the
+                    // default handshakes: this one shows its certificate.
+                    if mixed.is_err() {
+                        protocol = protocol.or(h.protocol.clone());
+                        auth_scheme = auth_scheme.or(h.auth_scheme.clone());
+                        cert = cert.or(h.cert.clone());
+                        server = server.or(h.server.clone());
+                    }
+                    Ok(h.group.unwrap_or_else(|| "unknown".into()))
+                }
                 Err(e) => {
                     let why = refused_how(&e);
                     // How close: does it take the hybrid form?

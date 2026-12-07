@@ -257,11 +257,20 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
             } else {
                 format!(" ({why})")
             };
-            Finding::new(
-                layer,
-                Status::NotPq,
-                format!("{proto}, classical only: {default}{why}; {auth}"),
-            )
+            if p.default_group.is_none() && matches!(p.mlkem1024, Some(Ok(_))) {
+                // Only the `--profile cnsa2` handshake got through.
+                Finding::new(
+                    layer,
+                    Status::NotPq,
+                    format!("{proto}, refuses X25519MLKEM768, X25519, secp256r1 and secp384r1; takes only ML-KEM-1024; {auth}"),
+                )
+            } else {
+                Finding::new(
+                    layer,
+                    Status::NotPq,
+                    format!("{proto}, classical only: {default}{why}; {auth}"),
+                )
+            }
         }
     };
     f.with_evidence(evidence)
