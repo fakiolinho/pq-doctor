@@ -5,7 +5,8 @@
 #      completions and a man page;
 #   3. .deb and .rpm packages are built and test-installed (Ubuntu, Fedora);
 #   4. a GitHub Release is created with the binaries, packages, install.sh,
-#      SHA256SUMS, build provenance and the CHANGELOG section as notes;
+#      SHA256SUMS, the krew manifest, build provenance and the CHANGELOG
+#      section as notes;
 #   5. the container image is pushed to ghcr.io (linux/amd64, linux/arm64),
 #      and mirrored to Docker Hub when configured, with an SBOM and
 #      provenance, and signed with cosign (keyless) in every registry;
@@ -269,6 +270,12 @@ jobs:
           cp pq-doctor.cdx.json dist/
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      # The krew manifest for `kubectl pq-doctor`, from these archives and
+      # checksums: attached to the release, and what krew-index gets.
+      - name: krew manifest
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python3 scripts/krew_manifest.py "$VERSION" dist/SHA256SUMS > pq-doctor.krew.yaml && cat pq-doctor.krew.yaml
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
@@ -290,7 +297,7 @@ jobs:
         run: |
           flags=()
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" dist/* --title "pq-doctor $GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
+          gh release create "$GITHUB_REF_NAME" dist/* pq-doctor.krew.yaml --title "pq-doctor $GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
 
   # Install the just-published release on real Windows with install.ps1.
   windows-install:

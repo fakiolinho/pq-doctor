@@ -458,6 +458,73 @@ pub fn k8s(
     }
 }
 
+/// `cluster` (`kubectl pq-doctor`): what it creates in the cluster, what
+/// runs there, and what it contacts from here. `api`: the context's API
+/// server, if the kubeconfig has one.
+pub fn cluster(
+    ctx: &Ctx,
+    o: &crate::cluster::Options,
+    api: Option<(String, u16)>,
+    job_args: &[String],
+) -> Plan {
+    let ns = &o.namespace;
+    let api_line = match &api {
+        Some((h, p)) => format!(
+            "{}{h}:{p}/tcp: the Kubernetes API of the kubeconfig context ({}), through kubectl with your credentials",
+            if refused(ctx, h) { REFUSED } else { "" },
+            o.context.as_deref().unwrap_or("current context")
+        ),
+        None => format!(
+            "the Kubernetes API server of the kubeconfig context ({}), through kubectl with your credentials; refused air-gapped unless it is on this machine",
+            o.context.as_deref().unwrap_or("current context")
+        ),
+    };
+    let mut outbound = vec![api_line];
+    outbound.push(format!(
+        "from the cluster, not from here: the Job's node pulls {} (from {}), and the Job probes Services, Ingress and Route hosts as `pq-doctor k8s` does (see `pq-doctor k8s --plan`)",
+        o.image,
+        registry_of(&o.image)
+    ));
+    Plan {
+        command: s("cluster"),
+        reads: vec![s(
+            "the kubeconfig (kubectl's: --kubeconfig, $KUBECONFIG or ~/.kube/config)",
+        )],
+        runs: vec![
+            o.kubectl_line("config view --minify (local, no network): the API server"),
+            o.kubectl_line(&format!("get namespace {ns}")),
+            o.kubectl_line(&format!(
+                "apply -f - : a ServiceAccount and a Job pq-doctor-run-<id> in namespace {ns} (and the namespace, if it doesn't exist), a ClusterRole and ClusterRoleBinding pq-doctor-run-<id>, all labelled app.kubernetes.io/managed-by={}",
+                crate::cluster::MANAGED_BY
+            )),
+            format!(
+                "in the cluster: {} {} (non-root UID 65532, read-only root filesystem, no capabilities, backoffLimit 0, removed 600s after it finishes even if this run is interrupted)",
+                o.image,
+                job_args.join(" ")
+            ),
+            o.kubectl_line(&format!("get pods -n {ns} -l job-name=pq-doctor-run-<id>, every 2s, for up to {}s", o.wait.as_secs())),
+            o.kubectl_line(&format!("logs -n {ns} <pod>: the Job's JSON report, shown here in the format you asked for")),
+            if o.keep {
+                s("nothing is removed (--keep)")
+            } else {
+                o.kubectl_line(
+                    "delete: the Job, ServiceAccount, ClusterRole, ClusterRoleBinding (and the namespace, if this run created it). `pq-doctor cluster --cleanup` removes what an interrupted run left",
+                )
+            },
+        ],
+        local_connections: vec![s("none (kubectl makes the connections)")],
+        outbound,
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: writes(ctx),
+        privileges: vec![
+            s("here: no root; kubectl with your kubeconfig user"),
+            format!("your kubectl user must be able to create and delete: a ServiceAccount and a Job in {ns} (and the namespace, if it doesn't exist), a ClusterRole and a ClusterRoleBinding"),
+            s("the run's ClusterRole: list services, list networking.k8s.io ingresses, list route.openshift.io routes, get namespace kube-system: read-only"),
+        ],
+    }
+}
+
 /// The registry host an image reference pulls from.
 pub fn registry_of(image: &str) -> String {
     let first = image.split('/').next().unwrap_or("");

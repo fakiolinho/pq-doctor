@@ -6,7 +6,12 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=web.pqtest.svc \
   -keyout "$tmp/tls.key" -out "$tmp/tls.crt" 2>/dev/null
-minikube image build -t pq-doctor:dev . >/dev/null
+# Built with the host's Docker, then loaded: much faster than building
+# inside minikube. E2E_SKIP_BUILD=1 reuses a loaded image.
+if [ -z "${E2E_SKIP_BUILD:-}" ]; then
+  docker build -q -t pq-doctor:dev . >/dev/null
+  minikube image load pq-doctor:dev
+fi
 kubectl create namespace pqtest --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 kubectl -n pqtest create secret tls web-tls --cert "$tmp/tls.crt" --key "$tmp/tls.key" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
@@ -50,4 +55,15 @@ expect pqtest/pg18:5432 "not PQ ready" "$cnsa2" "cnsa2: ML-KEM-768 only"
 # A plaintext row keeps its own fix: turn TLS on.
 grep -F "| svc pqtest/cache:6379 |" <<<"$cnsa2" | grep -q "plaintext connections" \
   || { echo "e2e: cnsa2 replaced the plaintext Redis fix" >&2; exit 1; }
+# From the laptop: `pq-doctor cluster` (kubectl pq-doctor) runs the same audit
+# as a short-lived Job from the dev image, and removes what it created.
+plugin_dir=$(mktemp -d)
+cargo build -q
+ln -sf "$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')/debug/pq-doctor" "$plugin_dir/kubectl-pq_doctor"
+laptop=$(PATH="$plugin_dir:$PATH" kubectl pq-doctor --image pq-doctor:dev -n pqtest --profile cnsa2 --format markdown)
+echo "$laptop"
+expect pqtest/web:9443 "PQ ready" "$laptop" "kubectl pq-doctor, cnsa2"
+expect pqtest/web:443 "not PQ ready" "$laptop" "kubectl pq-doctor, cnsa2"
+left=$( (kubectl get job,sa -A -l app.kubernetes.io/managed-by=pq-doctor-cluster -o name; kubectl get clusterrole,clusterrolebinding -l app.kubernetes.io/managed-by=pq-doctor-cluster -o name) | wc -l)
+[ "$left" -eq 0 ] || { echo "e2e: kubectl pq-doctor left $left objects" >&2; exit 1; }
 echo "e2e: ok"
