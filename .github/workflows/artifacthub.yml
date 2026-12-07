@@ -1,0 +1,48 @@
+# Push charts/artifacthub-repo.yml next to the Helm chart, as the OCI
+# artifact Artifact Hub reads for repository ownership and the
+# verified-publisher badge (tag artifacthub.io; RELEASING.md, "Artifact Hub").
+# helm ignores the tag: it isn't semver.
+name: Artifact Hub metadata
+
+on:
+  push:
+    branches: [main]
+    paths: [charts/artifacthub-repo.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    name: Push artifacthub-repo.yml
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the file
+        run: |
+          grep -Eq '^repositoryID: [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' charts/artifacthub-repo.yml \
+            || { echo "::error::charts/artifacthub-repo.yml has no repositoryID"; exit 1; }
+      - name: Push with oras
+        env:
+          OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "$TOKEN" | docker run --rm -i -v "$PWD/charts:/charts:ro" -w /charts \
+            ghcr.io/oras-project/oras:v1.2.3 push "ghcr.io/$owner/charts/pq-doctor:artifacthub.io" \
+            --username "$ACTOR" --password-stdin \
+            --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+            artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+      - name: Check that anyone can read it
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          owner=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          docker run --rm ghcr.io/oras-project/oras:v1.2.3 manifest fetch "ghcr.io/$owner/charts/pq-doctor:artifacthub.io" \
+            | grep -q application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+          echo "ghcr.io/$owner/charts/pq-doctor:artifacthub.io is published"
