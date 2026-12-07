@@ -4,11 +4,12 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "tool": "pq-doctor",
   "version": "0.16.1",
   "generated_at_unix": 1796489003,
   "scope": "probe",
+  "profile": "pq",
   "asset": "web-01",
   "hostname": "web-01.internal",
   "machine_id": "3f0c9a4e5b1d2c7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f",
@@ -40,11 +41,12 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | string | The version of this shape, `"1.0"`. Fields are only added within a major version, and each addition bumps the minor (`"1.1"`); a breaking change would bump the major. |
+| `schema_version` | string | The version of this shape, `"1.1"`. Fields are only added within a major version, and each addition bumps the minor; a breaking change would bump the major. 1.1 added `profile`, `exposure`, the `mlkem1024_*` evidence fields and the fleet `assets[].profile`. |
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
 | `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud-aws`, `cloud-gcp`, `cloud-azure`, `pcap`, `app`, `logs` or `heal`; `fleet` for [`merge`](#fleet-reports-merge). |
+| `profile` | string | What PQ ready means in this report: `pq` (any ML-KEM key exchange, the default) or `cnsa2` (only ML-KEM-1024, [CNSA 2.0](../guides/cnsa2.md)); `mixed` for a fleet whose reports differ. Reports from before 1.1 have none: read it as `pq`. |
 | `asset` | string | The name to file the report under: `--asset <NAME>`, or by scope when it isn't given ([below](#asset-by-scope)). |
 | `hostname` | string | The hostname of the machine pq-doctor ran on. |
 | `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container, when the OS has no machine id, and with `--redact`. |
@@ -55,6 +57,7 @@ Every command prints the same shape with `--json` (or `--format json`, the same 
 | `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)). |
 | `contacted` | array, optional | Every host outside this machine the run contacted, as the network gate recorded it: `host`, `port`, `why` (`probe`, `--domain`, `k8s`, `Kubernetes API`, `swarm`, `nomad`, `Nomad API`, `ecs`, `ecs: AWS API, called by the aws CLI`, `cloud aws: AWS API, called by the aws CLI`, `cloud gcp: Google Cloud API, called by gcloud`, `cloud azure: Azure API, called by the az CLI`, `cloud --probe`, `pcap --probe`, `outbound checks`, `gh API handshake`, `docker pull`). Left out when nothing was contacted. See [the contact line](security.md#the-contact-line) |
 | `findings` | array | One entry per row, in scan order |
+| `exposure` | object, optional | The [classical public-key exposure](../concepts/what-is-pq.md#ai-disclosures-and-your-inventory) summary ([below](#classical-public-key-exposure)). Left out when no row shows a classical algorithm. |
 
 `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from. `asset` names what the report is about, which for `k8s` and a single-target `probe` is not that machine.
 
@@ -112,7 +115,7 @@ Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the
 | `findings[].asset` | string, optional | Fleet reports (`merge`) only: the asset the row is about ([below](#fleet-reports-merge)) |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
 | `findings[].items` | array, optional | What a summary row is made of (each installed version, each container, each listening process, each captured connection): `name`, `status` (optional), `detail`. `-v` shows them in the table. |
-| `findings[].evidence` | object, optional | What the handshake showed: `protocol` (`tls`/`ssh`; `x509` for `cloud` certificate rows), `endpoint`, `version`, `key_exchange`, `pq_key_exchange`, `signature`, `cert`, `ssh_kex`, `ssh_host_keys`, `cloud_cert` |
+| `findings[].evidence` | object, optional | What the handshake showed: `protocol` (`tls`/`ssh`; `x509` for `cloud` certificate rows), `endpoint`, `version`, `key_exchange`, `pq_key_exchange`, `mlkem1024_key_exchange` and `mlkem1024_refused` (`--profile cnsa2` only: the ML-KEM-1024 group the server took when offered only SecP384r1MLKEM1024 and MLKEM1024, or why that handshake failed), `signature`, `cert`, `ssh_kex`, `ssh_host_keys`, `cloud_cert` |
 | `evidence.cert` | object, optional | `subject`, `issuer`, `key_algorithm`, `key_size`, `curve`, `signature_algorithm`, `not_before_unix`, `not_after_unix`, `sha256`, `pq` |
 | `evidence.cloud_cert` | object, optional | `cloud` only: a managed certificate as the cloud lists it, metadata only: `provider` (`aws-acm`, `gcp-compute`, `gcp-certificate-manager`, `azure-key-vault`), `id` (ARN, resource name or URL), `domain`, `sans`, `key_algorithm` (`RSA`, `EC`, or empty when the cloud doesn't say), `key_size`, `curve`, `not_before_unix`, `not_after_unix`, `issuer`, `sha256` (when the public PEM was listed), `state`, `in_use` |
 | `fix.summary` | string | Why it matters |
@@ -129,13 +132,43 @@ Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the
 
 If two rows of one report still get the same id, the later ones get `-2`, `-3`, ... in row order.
 
+## Classical public-key exposure
+
+`exposure` lists the classical public-key algorithms the rows' evidence shows in use. It is built from the same evidence as the [CBOM](cbom.md), and a test keeps the two in agreement. It makes no claim about which algorithms are weakened.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `note` | string | What the summary is and isn't |
+| `statement` | string | The ONCD/NSA/CISA joint statement of 2 December 2026 |
+| `key_exchange[]` | array | Rows whose key exchange is classical only, with no ML-KEM accepted: the TLS group negotiated, or every method an SSH server offers. Each entry: `family` (`ECDH`, `X25519`, `X448`, `FFDH`), `algorithm` (the name as the evidence and the CBOM give it), `count` (rows) and `rows` (their ids) |
+| `signatures[]` | array | Classical signatures and keys: `family` (`RSA`, `ECDSA`, `EdDSA`, `DSA`), `algorithm`, `role` (`certificate key`, `certificate signature`, `handshake signature`, `SSH host key`), `count`, `rows` |
+| `certificates[]` | array | Each certificate behind those, soonest to expire first: `subject`, `key` (`RSA-2048`, `EC P-256`, ...), `family`, `signature_algorithm`, `not_after_unix`, `id` (SHA-256 fingerprint, or `<provider>:<id>` for a cloud certificate without one), `rows` |
+
+```json
+"exposure": {
+  "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+  "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+  "key_exchange": [
+    { "family": "X25519", "algorithm": "X25519", "count": 1, "rows": ["tls:github.com-443"] }
+  ],
+  "signatures": [
+    { "family": "ECDSA", "algorithm": "EC P-256", "role": "certificate key", "count": 1, "rows": ["tls:github.com-443"] }
+  ],
+  "certificates": [
+    { "subject": "github.com", "key": "EC P-256", "family": "ECDSA", "signature_algorithm": "ecdsa-with-SHA256", "not_after_unix": 1802649599, "id": "…", "rows": ["tls:github.com-443"] }
+  ]
+}
+```
+
+In a fleet report (`merge`) the rows are the fleet's `<asset>/<id>` ids, so each algorithm counts rows across every asset.
+
 ## Fleet reports (`merge`)
 
 `pq-doctor merge --json` prints the same envelope with `scope` `fleet`. Its `asset` is `fleet` (or `--asset`), and `hostname`, `os` and `machine_id` are the machine that ran `merge`. On top of the usual fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `assets` | array | One entry per merged report (the newest per `asset` and `scope`, unless `--all`), sorted by group, then asset: `asset`, `scope`, `hostname`, `os`, `labels` (if any), `generated_at_unix` and `version` from that report; its own `counts` and `coverage` (rows); `worst` (its worst status: `not_pq`, `partial`, `unknown`, `pq`, or `info` when nothing was judged); and `group`, its `--group-by` group |
+| `assets` | array | One entry per merged report (the newest per `asset` and `scope`, unless `--all`), sorted by group, then asset: `asset`, `scope`, `hostname`, `os`, `labels` (if any), `generated_at_unix`, `version` and `profile` from that report; its own `counts` and `coverage` (rows); `worst` (its worst status: `not_pq`, `partial`, `unknown`, `pq`, or `info` when nothing was judged); and `group`, its `--group-by` group |
 | `counts`, `coverage` | object | Over every row of every asset. Coverage counts rows, `logs` reports included |
 | `summary` | object | `group_by`, `reports_read`, `reports_skipped`, `duplicates_dropped`, and `fix_first`: up to 10 checks that are not PQ ready on the most assets, each with `check`, `assets` and `rows` |
 | `findings[]` | array | Every row of every asset, by group and asset, each with `asset` set and its `id` prefixed: `<asset>/<check>:<slug>`. If two rows still share an id (`--all` with two reports of one asset), the later get `-2`, `-3`, ... |
@@ -181,7 +214,7 @@ Each report's `hostname` and `os` describe the machine that made it, which is th
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "scope": "logs",
   "counts": { "pq": 1, "partial": 1, "not_pq": 2, "unknown": 0, "info": 0, "total": 4 },
   "coverage": { "pq": 166656, "partial": 0, "not_pq": 15674, "unknown": 0, "total": 182330, "percent": 91 },

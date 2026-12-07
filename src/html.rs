@@ -943,6 +943,7 @@ pub fn render(report: &Value, meta: &Meta) -> String {
         generated,
         meta,
         report.get("labels"),
+        str_at(report, "profile"),
     ));
     out.push_str(&summary_card(report, scope, &rows, &c));
     if let Some(fm) = &meta.fleet {
@@ -979,9 +980,21 @@ fn header(
     generated: u64,
     meta: &Meta,
     labels: Option<&Value>,
+    profile: &str,
 ) -> String {
     let (when, iso) = utc(generated);
     let mut facts = Vec::new();
+    // `--profile cnsa2` (or a fleet of mixed ones): say what PQ ready means.
+    let profile = match profile {
+        "cnsa2" => Some("CNSA 2.0"),
+        "mixed" => Some("mixed"),
+        _ => None,
+    };
+    if let Some(p) = profile {
+        facts.push(format!(
+            "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Profile</dt><dd class=\"font-medium\">{p}</dd></div>"
+        ));
+    }
     if let Some(h) = &meta.host {
         facts.push(format!(
             "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Host</dt><dd class=\"font-medium\">{}</dd></div>",
@@ -1079,6 +1092,11 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
             plural(total, "row", "rows")
         ),
         None => plural(total, "row", "rows"),
+    };
+    let eyebrow = match str_at(report, "profile") {
+        "cnsa2" => format!("{eyebrow} · CNSA 2.0 profile"),
+        "mixed" => format!("{eyebrow} · mixed profiles"),
+        _ => eyebrow,
     };
     let mut out = format!(
         "<section class=\"{CARD} relative isolate overflow-hidden\" aria-labelledby=\"verdict\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-linear-to-br from-brand-purple/20 via-brand-teal/8 to-transparent mask-b-from-20% mask-b-to-100% print:hidden\"></div><div class=\"px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1>{cov}</div><div class=\"px-5 pb-6 sm:px-8\">",
@@ -1190,8 +1208,95 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
             value_html(s, 0)
         );
     }
+    if let Some(x) = report.get("exposure").filter(|x| x.is_object()) {
+        out.push_str(&exposure_html(x));
+    }
     out.push_str("</div></section>\n");
     out
+}
+
+/// The classical public-key exposure: per algorithm, the rows using it;
+/// the certificates with key and expiry. Neutral: what is in use.
+fn exposure_html(x: &Value) -> String {
+    let empty = Vec::new();
+    let list = |k: &str| x.get(k).and_then(Value::as_array).unwrap_or(&empty);
+    let rows = |u: &Value| -> String {
+        list_of(u.get("rows"))
+            .iter()
+            .map(|r| mono(r))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let uses = |k: &str| -> Vec<(String, String)> {
+        list(k)
+            .iter()
+            .map(|u| {
+                let role = str_at(u, "role");
+                let role = if role.is_empty() {
+                    String::new()
+                } else {
+                    format!(", {role}")
+                };
+                let n = u.get("count").and_then(Value::as_u64).unwrap_or(0);
+                (
+                    format!(
+                        "{} ({}{role}) · {}",
+                        str_at(u, "algorithm"),
+                        str_at(u, "family"),
+                        plural(n as usize, "row", "rows")
+                    ),
+                    rows(u),
+                )
+            })
+            .collect()
+    };
+    let h = |t: &str| {
+        format!("<h4 class=\"mt-4 mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">{t}</h4>")
+    };
+    let mut out = String::from("<div class=\"mt-6 border-t border-zinc-200/80 pt-5 dark:border-white/10\"><h2 id=\"exposure\" class=\"mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100\">Classical public-key exposure</h2>");
+    let statement = str_at(x, "statement");
+    let _ = write!(
+        out,
+        "<p class=\"text-sm text-zinc-600 dark:text-zinc-400\">{} <a class=\"inline-flex items-center gap-1 font-medium text-violet-700 underline decoration-violet-300 underline-offset-2 hover:decoration-violet-600 dark:text-violet-300 dark:decoration-violet-500/50\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">Joint statement, 2 December 2026{EXTERNAL}</a></p>",
+        escape(str_at(x, "note")),
+        escape(statement)
+    );
+    let kex = uses("key_exchange");
+    if !kex.is_empty() {
+        out.push_str(&h("Key exchange, classical only (no ML-KEM)"));
+        out.push_str(&dl(&kex));
+    }
+    let sig = uses("signatures");
+    if !sig.is_empty() {
+        out.push_str(&h("Signatures and keys"));
+        out.push_str(&dl(&sig));
+    }
+    let certs: Vec<(String, String)> = list("certificates")
+        .iter()
+        .map(|c| {
+            let exp = c
+                .get("not_after_unix")
+                .and_then(Value::as_i64)
+                .map(|t| format!("expires {}", crate::cert::date(t)))
+                .unwrap_or_else(|| "expiry not given".into());
+            (
+                format!("{} · {}", str_at(c, "subject"), str_at(c, "key")),
+                format!("{} · {}", escape(&exp), rows(c)),
+            )
+        })
+        .collect();
+    if !certs.is_empty() {
+        out.push_str(&h("Certificates"));
+        out.push_str(&dl(&certs));
+    }
+    out.push_str("</div>");
+    out
+}
+
+fn list_of(v: Option<&Value>) -> Vec<&str> {
+    v.and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default()
 }
 
 /// A fleet's "fix first": the checks not PQ ready on the most assets.
@@ -1754,6 +1859,33 @@ mod tests {
         ] {
             assert!(!html.contains(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn exposure_and_profile_are_shown() {
+        let fs = crate::exposure::tests::sample();
+        let coverage = Coverage::of(&fs);
+        let mut r = Report::new(
+            "probe",
+            fs,
+            coverage,
+            None,
+            Default::default(),
+            1_765_000_000,
+        );
+        r.profile = "cnsa2".into();
+        let html = render(&serde_json::to_value(&r).unwrap(), &meta());
+        assert!(html.contains("Classical public-key exposure"));
+        assert!(html.contains(crate::exposure::STATEMENT_URL));
+        assert!(html.contains("tls:a-443"));
+        assert!(html.contains("diffie-hellman-group14-sha256 (FFDH) · 1 row"));
+        assert!(html.contains("RSA-2048 (RSA, certificate key) · 2 rows"));
+        assert!(html.contains("CNSA 2.0 profile"));
+        assert!(html.contains(">Profile</dt><dd class=\"font-medium\">CNSA 2.0<"));
+        // The default profile says nothing about profiles.
+        r.profile = "pq".into();
+        let html = render(&serde_json::to_value(&r).unwrap(), &meta());
+        assert!(!html.contains("CNSA"));
     }
 
     #[test]

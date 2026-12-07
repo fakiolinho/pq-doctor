@@ -95,6 +95,9 @@ pub struct Input {
     pub os: String,
     #[serde(default)]
     pub labels: BTreeMap<String, String>,
+    /// `pq` or `cnsa2`; reports from before 0.17 have none (`pq`).
+    #[serde(default)]
+    pub profile: String,
     pub findings: Vec<Finding>,
 }
 
@@ -295,6 +298,8 @@ pub struct Asset {
     pub generated_at_unix: u64,
     /// The pq-doctor that made the report.
     pub version: String,
+    /// The `--profile` its verdicts follow: `pq` or `cnsa2`.
+    pub profile: String,
     pub counts: Counts,
     pub coverage: Coverage,
     /// Its worst row: not_pq, partial, unknown, pq, or info (nothing judged).
@@ -395,6 +400,11 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
             labels: r.labels,
             generated_at_unix: r.generated_at_unix,
             version: r.version,
+            profile: if r.profile.is_empty() {
+                "pq".into()
+            } else {
+                r.profile
+            },
             counts: Counts::of(&r.findings),
             coverage: Coverage::of(&r.findings),
             worst: worst(&r.findings),
@@ -461,6 +471,17 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
 pub const FIX_FIRST_SHOWN: usize = 10;
 
 impl Fleet {
+    /// The fleet's profile: its reports' when they all share one, else
+    /// `mixed` (verdicts judged under different rules).
+    pub fn profile(&self) -> String {
+        let mut it = self.assets.iter().map(|a| a.profile.as_str());
+        match it.next() {
+            None => "pq".into(),
+            Some(first) if it.all(|p| p == first) => first.into(),
+            Some(_) => "mixed".into(),
+        }
+    }
+
     /// The report's `summary`: how it was merged and what to fix first.
     pub fn summary(&self, by: &GroupBy, skipped: usize) -> Value {
         json!({
@@ -622,10 +643,23 @@ pub fn table(f: &Fleet, by: &GroupBy, skipped: usize, st: &ui::Style) -> String 
     if let Some(c) = ui::coverage_text(&cov, st) {
         total.push_str(&format!("{}{c}", st.dim(" · ")));
     }
+    match f.profile().as_str() {
+        "pq" => {}
+        p => total.push_str(&format!("{}profile {p}", st.dim(" · "))),
+    }
     out.push_str(&format!(
         "\n  {total}\n  {}\n",
         ui::summary(&f.findings, st)
     ));
+    if let Some(x) = crate::exposure::build(&f.findings) {
+        let now = f
+            .assets
+            .iter()
+            .map(|a| a.generated_at_unix)
+            .max()
+            .unwrap_or(0) as i64;
+        out.push_str(&ui::exposure(&x, now, st));
+    }
     let mut notes = Vec::new();
     if f.dropped > 0 {
         notes.push(format!(
@@ -675,6 +709,9 @@ pub fn markdown(f: &Fleet, by: &GroupBy) -> String {
             c.total,
             Status::Pq.word()
         ));
+    }
+    if f.profile() != "pq" {
+        o.push(format!("Profile: {}  ", f.profile()));
     }
     let n = Counts::of(&f.findings);
     o.push(format!(
@@ -733,6 +770,15 @@ pub fn markdown(f: &Fleet, by: &GroupBy) -> String {
                 plural(x.rows as usize, "row", "rows")
             ));
         }
+    }
+    if let Some(x) = crate::exposure::build(&f.findings) {
+        let now = f
+            .assets
+            .iter()
+            .map(|a| a.generated_at_unix)
+            .max()
+            .unwrap_or(0) as i64;
+        o.extend(crate::exposure::markdown(&x, now, &|s| cell(s)));
     }
     o.join("\n") + "\n"
 }

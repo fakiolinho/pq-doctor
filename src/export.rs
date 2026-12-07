@@ -35,6 +35,13 @@ pub fn markdown(r: &Report) -> String {
     if !r.identity.asset.is_empty() {
         o.push(format!("Asset: {}  ", cell(&r.identity.asset)));
     }
+    match r.profile.as_str() {
+        "cnsa2" => o.push("Profile: CNSA 2.0 (only ML-KEM-1024 key exchange is PQ ready)  ".into()),
+        "mixed" => {
+            o.push("Profile: mixed (the reports were judged under different profiles)  ".into())
+        }
+        _ => {}
+    }
     if let Some(p) = r.coverage.percent {
         o.push(format!(
             "Coverage: {} of {} {} ({p}%)  ",
@@ -70,6 +77,13 @@ pub fn markdown(r: &Report) -> String {
             cell(&f.detail),
             cell(&f.check),
             cell(fix)
+        ));
+    }
+    if let Some(x) = &r.exposure {
+        o.extend(crate::exposure::markdown(
+            x,
+            r.generated_at_unix as i64,
+            &|s| cell(s),
         ));
     }
     o.join("\n") + "\n"

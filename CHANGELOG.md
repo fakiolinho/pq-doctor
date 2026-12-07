@@ -12,6 +12,25 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
     - **Values.** Schedule, image tag or digest, `--format`, `--rate`, asset and asset labels, extra arguments, resources and scheduling. `values.schema.json` checks them.
     - **Checks.** `helm test` runs the command with `--plan`. CI lints the chart, renders every mode, validates it with kubeconform and checks parity with the manifests (`scripts/helm_check.sh`).
     - **Release.** Every release pushes the chart to ghcr.io with the release's version and signs it with cosign. The chart carries Artifact Hub metadata (`charts/artifacthub-repo.yml`).
+- **`--profile cnsa2`: judge key exchange against CNSA 2.0** ([#112](https://github.com/fakiolinho/pq-doctor/issues/112)). Under it, only ML-KEM-1024 key establishment is PQ ready. The default, `--profile pq`, keeps today's verdicts.
+    - **TLS probes** make one more TLS 1.3 handshake that offers only SecP384r1MLKEM1024 (RFC 10024) and MLKEM1024. A server that takes either is PQ ready. One that takes only X25519MLKEM768 or SecP256r1MLKEM768 is partly ready, with the reason "PQ, but CNSA 2.0 requires ML-KEM-1024". A server that takes only ML-KEM-1024, such as an AWS CNSA 2.0 policy, is PQ ready. rustls ships no SecP384r1MLKEM1024, so pq-doctor builds it from rustls's P-384 and ML-KEM-1024; it was checked against OpenSSL 3.6. The evidence adds `mlkem1024_key_exchange` and `mlkem1024_refused`.
+    - **SSH:** `mlkem1024nistp384-sha384` or `mlkem1024-sha384` is PQ ready; `mlkem768x25519-sha256` is partly ready. OpenSSH has neither ML-KEM-1024 method yet, and the fix says so.
+    - **Inferred and policy rows:** OpenSSL 3.5+ defaults and other inferred rows are partly ready, with the fix to prefer SecP384r1MLKEM1024. AWS ELB `…-PQ-2025-09` and CNSA 2.0 policies are PQ ready. CloudFront, GCP, Azure and the meshes, which document ML-KEM-768 only, are partly ready. Rows with nothing to go by are unknown.
+    - **Output:** `profile` in the JSON envelope, fleet assets and schema. It is also in the table title, the verdict line, the HTML header and Markdown. Fixes per platform: OpenSSL `Groups`, nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`, Go, AWS ELB, OpenSSH.
+    - **CI and signatures:** works with `--strict` and `--min-coverage`. Use `--min-coverage 100` as the CNSA 2.0 gate, since partly ready doesn't fail `--strict`. Signatures are listed against ML-DSA-87 for information, not judged.
+    - **Docs:** the new [CNSA 2.0 guide](https://fakiolinho.github.io/pq-doctor/guides/cnsa2/) covers what it checks and doesn't (it is not a certification), with sources.
+    - `merge` keeps each report's verdicts. A fleet of mixed profiles is `mixed`.
+- **Classical public-key exposure summary** ([#113](https://github.com/fakiolinho/pq-doctor/issues/113)). Every report now ends with where classical public-key cryptography is still in use, built from the evidence the rows already carry:
+    - **What it lists:** classical-only key exchange (ECDH, X25519, X448, finite-field DH, for TLS and SSH); certificate keys and signatures, handshake signatures and SSH host keys (RSA, ECDSA, EdDSA, DSA); and certificates with key and expiry. Each algorithm has a count and the ids of the rows that use it.
+    - **Where:** in the table after the rows, the HTML report, Markdown, `merge` (aggregated across the fleet), and JSON as the top-level `exposure` object (schema 1.1).
+    - **Wording:** it is neutral. It lists what is in use, makes no claim about which algorithms are weakened, and links to the 2 December 2026 ONCD/NSA/CISA joint statement.
+    - **Agreement with the CBOM:** it is built from the same evidence, and a test keeps the two in agreement.
+    - **Docs:** a new "AI disclosures and your inventory" section on the concepts page.
+
+### Changed
+
+- JSON `schema_version` is `1.1`. All the changes are additive: `profile`, `exposure`, the `mlkem1024_*` evidence fields and `assets[].profile`.
+- The CBOM also lists the ML-KEM-1024 group a server accepted under `--profile cnsa2`.
 
 ### Fixed
 

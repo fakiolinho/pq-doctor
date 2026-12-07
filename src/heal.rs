@@ -3720,3 +3720,173 @@ mod tests {
         assert!(v.get("rows").is_none() && v.get("origin").is_none());
     }
 }
+
+// ---------------------------------------------------------------------------
+// `--profile cnsa2`: rows that are post-quantum with ML-KEM-768 but not
+// ML-KEM-1024, or that pq-doctor can't tell about.
+
+/// The group lists that put ML-KEM-1024 first and keep ML-KEM-768 and a
+/// classical group for clients without it. OpenSSL 3.5+ knows
+/// SecP384r1MLKEM1024 but its default list doesn't offer it
+/// (`TLS_DEFAULT_GROUP_LIST`, ssl/t1_lib.c; SSL_CTX_set1_groups_list(3)).
+pub const CNSA2_GROUPS: &str = "SecP384r1MLKEM1024:X25519MLKEM768:X25519:secp384r1";
+
+fn cnsa2_verify(f: &Finding) -> String {
+    let cmd = probe_cmd(f);
+    match cmd.split_once("   #") {
+        Some((c, rest)) => format!("{c} --profile cnsa2   #{rest}"),
+        None => format!("{cmd} --profile cnsa2"),
+    }
+}
+
+/// The remedy for a row `--profile cnsa2` made partly ready or unknown.
+/// `None` for rows it left alone.
+pub fn cnsa2_remedy(f: &Finding, os: &Os) -> Option<Remedy> {
+    if !f.detail.contains("CNSA 2.0") {
+        return None;
+    }
+    let guide = format!(
+        "What CNSA 2.0 asks for, and what pq-doctor checks: {}",
+        crate::profile::GUIDE_URL
+    );
+    let check = f.check.as_str();
+    let tls_server_steps = || {
+        vec![
+            code(
+                "nginx (built with OpenSSL 3.5+): put ML-KEM-1024 first in the server's groups:",
+                format!("ssl_ecdh_curve {CNSA2_GROUPS};"),
+            ),
+            code(
+                "Apache httpd (mod_ssl on OpenSSL 3.5+):",
+                format!("SSLOpenSSLConfCmd Groups {CNSA2_GROUPS}"),
+            ),
+            code(
+                "Anything else on OpenSSL 3.5+: the Groups setting in openssl.cnf (system_default section; see SSL_CONF_cmd(3)):",
+                format!("[system_default_sect]\nGroups = {CNSA2_GROUPS}"),
+            ),
+            step("Go 1.26+ enables SecP384r1MLKEM1024 by default; if `tls.Config.CurvePreferences` is set, add `tls.SecP384r1MLKEM1024` to it (https://go.dev/doc/go1.26). AWS load balancers: an ELB policy with PQ-2025-09 offers SecP384r1MLKEM1024, the CNSA2 ones (…-CNSA2-…-FIPS-PQ-2026-07) offer only pure MLKEM1024."),
+            step(guide.clone()),
+        ]
+    };
+    if f.status == Status::Unknown {
+        return Some(Remedy {
+            summary: "pq-doctor can't tell from this row whether ML-KEM-1024 (CNSA 2.0) is used.".into(),
+            steps: vec![
+                step("Probe the endpoint with `--profile cnsa2`: it offers only ML-KEM-1024 groups in one extra handshake and says whether the server takes them."),
+                step("For a managed service, ask the provider whether it supports SecP384r1MLKEM1024 or MLKEM1024."),
+                step(guide),
+            ],
+            verify: Some(cnsa2_verify(f)),
+        });
+    }
+    let ssh = f.evidence.as_ref().is_some_and(|e| e.protocol == "ssh")
+        || matches!(check, "ssh-server" | "ssh" | "ssh-client")
+        || f.layer.starts_with("ssh ");
+    let r = if ssh {
+        Remedy {
+            summary: "SSH is post-quantum with ML-KEM-768; CNSA 2.0 asks for ML-KEM-1024.".into(),
+            steps: vec![
+                step("The ML-KEM-1024 SSH methods are mlkem1024nistp384-sha384 (RFC 10042) and pure mlkem1024-sha384 (NSA's draft CNSA 2.0 SSH profile). OpenSSH's release notes, through 10.x, list neither: keep mlkem768x25519-sha256 and watch for support."),
+                step("When your SSH server or a CNSA 2.0 product offers one, put it first in `KexAlgorithms`."),
+                step(guide),
+            ],
+            verify: Some(cnsa2_verify(f)),
+        }
+    } else if check == "aws-elb-policy" {
+        Remedy {
+            summary: "The listener's TLS policy offers ML-KEM-768 only.".into(),
+            steps: vec![
+                step("Use a policy that offers ML-KEM-1024: any ELBSecurityPolicy-…-PQ-2025-09 (adds SecP384r1MLKEM1024), or a CNSA 2.0 one, ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07 or ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07 (pure MLKEM1024). Source: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"),
+                step(guide),
+            ],
+            verify: None,
+        }
+    } else if check.starts_with("aws-")
+        || check.starts_with("gcp-")
+        || check.starts_with("azure-")
+        || check.starts_with("mesh")
+    {
+        Remedy {
+            summary: "The platform offers ML-KEM-768; its documentation doesn't list ML-KEM-1024.".into(),
+            steps: vec![
+                step("There is no setting to change here: ask the provider (or the mesh project) for SecP384r1MLKEM1024 or MLKEM1024 support, or terminate TLS on something that offers it."),
+                step(guide),
+            ],
+            verify: None,
+        }
+    } else if f.inferred()
+        || check.contains("openssl")
+        || check == "crypto-policy"
+        || check.starts_with("outbound-")
+    {
+        let mut steps = vec![code(
+            "OpenSSL 3.5+ supports SecP384r1MLKEM1024 but offers X25519MLKEM768 by default. Prefer ML-KEM-1024 in openssl.cnf (system_default section):",
+            format!("[system_default_sect]\nGroups = {CNSA2_GROUPS}"),
+        )];
+        if matches!(os, Os::RhelLike(_) | Os::Fedora(_)) {
+            steps.push(step("On RHEL-like systems the crypto policy writes the group list: add SecP384r1MLKEM1024 with a policy module (update-crypto-policies) rather than editing openssl.cnf."));
+        }
+        steps.push(step("Servers that set their own list (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`) need it there too. Go 1.26+ enables SecP384r1MLKEM1024 by default."));
+        steps.push(step(guide));
+        Remedy {
+            summary: "Post-quantum with ML-KEM-768 by default; CNSA 2.0 asks for ML-KEM-1024 (SecP384r1MLKEM1024).".into(),
+            steps,
+            verify: Some(cnsa2_verify(f)),
+        }
+    } else {
+        Remedy {
+            summary: "The server is post-quantum with ML-KEM-768 but doesn't take ML-KEM-1024, which CNSA 2.0 requires.".into(),
+            steps: tls_server_steps(),
+            verify: Some(cnsa2_verify(f)),
+        }
+    };
+    Some(r)
+}
+
+#[cfg(test)]
+mod cnsa2_tests {
+    use super::*;
+
+    #[test]
+    fn remedies_per_platform() {
+        let mut nginx = Finding::new(
+            "tls a:443",
+            Status::Partial,
+            "x; PQ (X25519MLKEM768), but CNSA 2.0 requires ML-KEM-1024",
+        );
+        nginx.check = "tls".into();
+        let r = cnsa2_remedy(&nginx, &Os::Remote).unwrap();
+        let codes: Vec<&str> = r.steps.iter().filter_map(|s| s.code.as_deref()).collect();
+        assert!(
+            codes.contains(&"ssl_ecdh_curve SecP384r1MLKEM1024:X25519MLKEM768:X25519:secp384r1;")
+        );
+        assert!(codes
+            .iter()
+            .any(|c| c.starts_with("SSLOpenSSLConfCmd Groups SecP384r1MLKEM1024")));
+        assert_eq!(
+            r.verify.as_deref(),
+            Some("pq-doctor probe a:443 --profile cnsa2")
+        );
+
+        let ssh = Finding::new(
+            "ssh b:22",
+            Status::Partial,
+            "PQ (mlkem768x25519-sha256), but CNSA 2.0 requires ML-KEM-1024",
+        );
+        let r = cnsa2_remedy(&ssh, &Os::Remote).unwrap();
+        assert!(r.steps[0].text.contains("mlkem1024nistp384-sha384"));
+
+        let lib = Finding::new("System OpenSSL", Status::Partial, "OpenSSL 3.5.1 offers X25519MLKEM768 by default (inferred); PQ (X25519MLKEM768), but CNSA 2.0 requires ML-KEM-1024");
+        let r = cnsa2_remedy(&lib, &Os::Remote).unwrap();
+        assert!(r.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("Groups = SecP384r1MLKEM1024"));
+
+        // Rows the profile didn't touch get the usual remedy.
+        assert!(
+            cnsa2_remedy(&Finding::new("x", Status::NotPq, "classical"), &Os::Remote).is_none()
+        );
+    }
+}
