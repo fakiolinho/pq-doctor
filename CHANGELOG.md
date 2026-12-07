@@ -35,6 +35,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **`--profile cnsa2` keeps the "turn TLS on" fix on plaintext rows** ([#122](https://github.com/fakiolinho/pq-doctor/issues/122)), such as a Redis that answers in plaintext, instead of giving them the TLS group fix. The in-cluster e2e (`e2e/k8s.sh`) now runs `--profile cnsa2` too, against an nginx listener set up as the CNSA 2.0 fix says (TLS 1.3, `MLKEM1024:secp384r1`), and checks the verdicts under both profiles.
 - **`--profile cnsa2`, from a live AWS run** ([#120](https://github.com/fakiolinho/pq-doctor/issues/120)): an AWS CNSA2 ELB policy row is now PQ ready (policy rows judged by name were taken for version inferences). A server that takes ML-KEM-1024 but refuses ML-KEM-768 is no longer described as "classical only". The fallback check for the hybrid SecP384r1MLKEM1024 says "refuses" only when the server refused, not when it timed out. A server that chooses TLS 1.2 when offered 1.3 is not CNSA 2.0 ready, even if the extra handshake timed out. A read timeout on macOS reads "timed out" instead of "Resource temporarily unavailable (os error 35)".
 - `k8s` on plain Kubernetes no longer prints "skipping OpenShift routes: HTTP 403". It checks API discovery for the Route API first, since some API servers (k3s) answer a list of a group that isn't installed with 403 ([#117](https://github.com/fakiolinho/pq-doctor/issues/117)).
 

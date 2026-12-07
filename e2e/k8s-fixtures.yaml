@@ -6,6 +6,8 @@ data:
   default.conf: |
     server { listen 443 ssl; ssl_certificate /tls/tls.crt; ssl_certificate_key /tls/tls.key; }
     server { listen 8443 ssl; ssl_certificate /tls/tls.crt; ssl_certificate_key /tls/tls.key; ssl_ecdh_curve prime256v1; }
+    # The CNSA 2.0 fix pq-doctor gives (docs/guides/cnsa2.md): TLS 1.3, pure ML-KEM-1024 first.
+    server { listen 9443 ssl; ssl_certificate /tls/tls.crt; ssl_certificate_key /tls/tls.key; ssl_protocols TLSv1.3; ssl_ecdh_curve MLKEM1024:secp384r1; }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -33,6 +35,7 @@ spec:
   ports:
     - { name: https, port: 443 }
     - { name: https-legacy, port: 8443 }
+    - { name: https-cnsa2, port: 9443 }
     - { name: http, port: 80 }
 ---
 apiVersion: apps/v1

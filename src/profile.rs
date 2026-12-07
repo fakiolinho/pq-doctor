@@ -104,10 +104,24 @@ pub fn apply(findings: &mut [Finding], p: Profile, os: &crate::heal::Os) {
         return;
     }
     for f in findings.iter_mut() {
+        let before = f.status;
         judge_cnsa2(f);
-        // The default profile's fix (enable ML-KEM-768) isn't the CNSA 2.0
-        // one: replace it.
-        if matches!(f.status, Status::NotPq | Status::Unknown) {
+        // This runs before the default fixes are attached. The CNSA 2.0 fix
+        // is the one to give for a row that was PQ or partly ready, a row
+        // with a handshake (its groups are what to change), or a cloud
+        // policy. A row that was already not ready for another reason (no
+        // TLS at all, a library too old for ML-KEM) keeps the default
+        // fix: that first step comes before any group setting.
+        let handshake = f
+            .evidence
+            .as_ref()
+            .is_some_and(|e| matches!(e.protocol.as_str(), "tls" | "ssh" | "ike"));
+        let policy = ["aws-", "gcp-", "azure-", "mesh"]
+            .iter()
+            .any(|p| f.check.starts_with(p));
+        let replace =
+            matches!(before, Status::Pq | Status::Partial | Status::Unknown) || handshake || policy;
+        if replace && matches!(f.status, Status::NotPq | Status::Unknown) {
             if let Some(r) = crate::heal::cnsa2_remedy(f, os) {
                 f.fix = Some(r);
             }
@@ -452,6 +466,24 @@ mod tests {
             e13,
         )]);
         assert_eq!(fs[0].status, Status::Unknown);
+    }
+
+    #[test]
+    fn a_plaintext_row_keeps_its_fix() {
+        let plain = Finding::new(
+            "svc pqtest/cache:6379",
+            Status::NotPq,
+            "no TLS on this port: plaintext Redis (it answered PING)",
+        )
+        .with_check("redis")
+        .with_evidence(Evidence {
+            endpoint: Some("cache.pqtest.svc:6379".into()),
+            ..Default::default()
+        });
+        // Fixes are attached after the profile: it must leave none here.
+        let fs = run(vec![plain]);
+        assert_eq!(fs[0].status, Status::NotPq);
+        assert!(fs[0].fix.is_none(), "{:?}", fs[0].fix);
     }
 
     #[test]
