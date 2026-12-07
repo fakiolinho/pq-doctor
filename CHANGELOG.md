@@ -13,6 +13,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
     - **Checks.** `helm test` runs the command with `--plan`. CI lints the chart, renders every mode, validates it with kubeconform and checks parity with the manifests (`scripts/helm_check.sh`).
     - **Release.** Every release pushes the chart to ghcr.io with the release's version and signs it with cosign. The chart carries Artifact Hub metadata (`charts/artifacthub-repo.yml`).
 
+### Fixed
+
+- `k8s` on plain Kubernetes no longer prints "skipping OpenShift routes: HTTP 403". It checks API discovery for the Route API first, since some API servers (k3s) answer a list of a group that isn't installed with 403 ([#117](https://github.com/fakiolinho/pq-doctor/issues/117)).
+
 ## 0.16.1 - 2026-12-06
 
 Docs and contract fixes: link previews for the docs site, and the documented, tested asset contract for fleet reports.

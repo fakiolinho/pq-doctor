@@ -188,7 +188,11 @@ pub fn not_found(e: &anyhow::Error) -> bool {
 const ROUTES: &str = "/apis/route.openshift.io/v1";
 
 /// List Routes through `get` at `path`: on a cluster without the Route API
-/// (404) nothing, quietly; any other error is a note.
+/// nothing, quietly; any other error is a note. Whether the API exists comes
+/// from discovery (`/apis/route.openshift.io/v1`), which every authenticated
+/// client may read: some API servers answer a list of a group that isn't
+/// installed with 403 rather than 404 when the role doesn't cover it, which
+/// would otherwise read as "OpenShift without the permission".
 fn list_routes(
     get: &dyn Fn(&str) -> Result<Value>,
     path: &str,
@@ -196,6 +200,11 @@ fn list_routes(
     d: &mut Discovery,
     notes: &mut Vec<String>,
 ) {
+    if let Err(e) = get(ROUTES) {
+        if not_found(&e) {
+            return;
+        }
+    }
     match list_with(get, path) {
         Ok(list) => routes(&list, f, d),
         Err(e) if not_found(&e) => {}
@@ -617,6 +626,7 @@ mod tests {
 
     #[test]
     fn routes_from_the_api_and_without_it() {
+        const GROUP: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"kind\":\"APIResourceList\",\"groupVersion\":\"route.openshift.io/v1\",\"resources\":[{\"name\":\"routes\"}]}";
         const ROUTE: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"metadata\":{\"name\":\"r\",\"namespace\":\"shop\"},\"spec\":{\"host\":\"r.apps.example.com\",\"tls\":{\"termination\":\"edge\"}}}]}";
         let get = api(vec![
             (
@@ -628,6 +638,7 @@ mod tests {
                 b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
             ),
             ("/apis/route.openshift.io/v1/routes?", ROUTE),
+            ("/apis/route.openshift.io/v1", GROUP),
         ]);
         let mut d = Discovery::default();
         let (_, notes) = discover(&get, &all(), None, false, &mut d).unwrap();
@@ -654,9 +665,30 @@ mod tests {
                 b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
             ),
             ("/apis/route.openshift.io/v1/routes?", FORBIDDEN),
+            ("/apis/route.openshift.io/v1", GROUP),
         ]);
         let (_, notes) = discover(&get, &all(), None, false, &mut Discovery::default()).unwrap();
         assert!(notes[0].contains("skipping OpenShift routes"), "{notes:?}");
+
+        // Plain Kubernetes whose API server answers the Routes list with 403
+        // (seen on k3s): discovery says there's no Route API, so no note.
+        let get = api(vec![
+            (
+                "/api/v1/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/ingresses?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            ("/apis/route.openshift.io/v1/routes?", FORBIDDEN),
+            (
+                "/apis/route.openshift.io/v1",
+                b"HTTP/1.1 404 Not Found\r\n\r\n{}",
+            ),
+        ]);
+        let (_, notes) = discover(&get, &all(), None, false, &mut Discovery::default()).unwrap();
+        assert!(notes.is_empty(), "{notes:?}");
 
         // --no-ingresses: no Route request either.
         let asked = std::cell::RefCell::new(Vec::<String>::new());
