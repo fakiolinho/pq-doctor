@@ -35,7 +35,11 @@ rows.forEach(function(r){var ok=(!on.size||on.has(r.dataset.status))&&(!q||r.dat
 groups.forEach(function(g){g.hidden=!g.querySelector('[data-row]:not([hidden])')});
 if(count)count.textContent=(on.size||q)?n+' of '+total+' rows':total+(total===1?' row':' rows');
 if(empty)empty.hidden=n>0}
+d.querySelectorAll('[data-chip][aria-pressed="true"]').forEach(function(c){on.add(c.dataset.chip)});
 d.querySelectorAll('[data-chip]').forEach(function(c){c.addEventListener('click',function(){var s=c.dataset.chip;if(on.has(s))on.delete(s);else on.add(s);c.setAttribute('aria-pressed',on.has(s)?'true':'false');apply()})});
+var all=d.getElementById('allrows');
+if(all)all.addEventListener('click',function(){on.clear();d.querySelectorAll('[data-chip]').forEach(function(c){c.setAttribute('aria-pressed','false')});all.hidden=true;apply()});
+d.querySelectorAll('[data-goto]').forEach(function(b){b.addEventListener('click',function(){if(!input)return;input.value=b.dataset.goto;q=input.value.toLowerCase();apply();var bar=d.getElementById('bar');if(bar)bar.scrollIntoView({behavior:'smooth'})})});
 if(input)input.addEventListener('input',function(){q=input.value.trim().toLowerCase();apply()});
 var aon=new Set(),aqv='',arows=d.querySelectorAll('[data-asset]'),aq=d.getElementById('aq'),ae=d.getElementById('aempty');
 function aapply(){var n=0;arows.forEach(function(r){var ok=(!aon.size||aon.has(r.dataset.worst))&&(!aqv||r.dataset.asset.indexOf(aqv)>=0);r.hidden=!ok;if(ok)n++});if(ae)ae.hidden=n>0}
@@ -390,6 +394,29 @@ pub fn command_line() -> String {
     parts.join(" ")
 }
 
+/// The command line with each file path cut to its name: the full one is
+/// in the tooltip. URLs and OCI references stay whole.
+fn short_command(cmd: &str) -> String {
+    cmd.split(' ')
+        .map(|w| {
+            if w.contains("://") || !w.contains('/') {
+                return w.to_string();
+            }
+            let (flag, path) = match w.split_once('=') {
+                Some((f, p)) if f.starts_with("--") => (format!("{f}="), p),
+                _ => (String::new(), w),
+            };
+            let name = path
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .unwrap_or(path);
+            format!("{flag}{name}")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The "pq" half-block mark in the brand gradient (from docs/assets).
 fn mark(id: &str, class: &str) -> String {
     const CELLS: &[(u8, u8, u8)] = &[
@@ -742,7 +769,12 @@ fn row_html(r: &Row, scope: &str) -> String {
         )
     };
     let mut out = format!(
-        "<div data-row=\"finding\" data-status=\"{}\" data-search=\"{}\" class=\"border-t border-zinc-200/80 first:border-t-0 dark:border-white/[0.07]\"><details class=\"group\"><summary class=\"grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-3 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-500 md:grid-cols-[auto_minmax(0,15rem)_11.5rem_minmax(0,1fr)] md:gap-x-4 dark:hover:bg-white/[0.03]\">{CHEVRON}<div class=\"min-w-0 font-medium break-words text-zinc-900 dark:text-zinc-100\">{}{more}</div><div class=\"col-start-2 md:col-start-auto\"><span class=\"inline-flex items-center gap-1.5\">{}{inferred}</span></div><p class=\"col-start-2 min-w-0 text-sm leading-relaxed break-words text-zinc-600 md:col-start-auto dark:text-zinc-400\">{}</p></summary>",
+        "<div{} data-row=\"finding\" data-status=\"{}\" data-search=\"{}\" class=\"border-t border-zinc-200/80 first:border-t-0 dark:border-white/[0.07]\"><details class=\"group\"><summary class=\"grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-3 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-500 md:grid-cols-[auto_minmax(0,15rem)_11.5rem_minmax(0,1fr)] md:gap-x-4 dark:hover:bg-white/[0.03]\">{CHEVRON}<div class=\"min-w-0 font-medium break-words text-zinc-900 dark:text-zinc-100\">{}{more}</div><div class=\"col-start-2 md:col-start-auto\"><span class=\"inline-flex items-center gap-1.5\">{}{inferred}</span></div><p class=\"col-start-2 min-w-0 text-sm leading-relaxed break-words text-zinc-600 md:col-start-auto dark:text-zinc-400\">{}</p></summary>",
+        // An anchor for "Fix first" to link to.
+        match str_at(r.v, "id") {
+            "" => String::new(),
+            id => format!(" id=\"row-{}\"", escape(id)),
+        },
         key(r.status),
         search_text(r),
         escape(&r.title),
@@ -954,7 +986,7 @@ pub fn render(report: &Value, meta: &Meta) -> String {
     if meta.heal {
         out.push_str(&plan);
     }
-    out.push_str(&toolbar(&c, total));
+    out.push_str(&toolbar(&c, total, meta.fleet.is_some()));
     out.push_str(&tables(&rows, scope, meta.heal));
     if !meta.heal {
         out.push_str(&plan);
@@ -1038,11 +1070,12 @@ fn header(
 <span class=\"dark:hidden\">Dark</span><span class=\"hidden dark:inline\">Light</span></button></div>\
 <div class=\"mt-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between\">\
 <div class=\"min-w-0\"><p class=\"text-sm font-semibold tracking-wide text-violet-700 uppercase dark:text-violet-300\">{}</p>\
-<p class=\"mt-1 font-mono text-sm break-all text-zinc-600 dark:text-zinc-400\"><span class=\"select-none text-zinc-400 dark:text-zinc-600\">$ </span>{}</p></div>\
+<p class=\"mt-1 font-mono text-sm break-words text-zinc-600 dark:text-zinc-400\" title=\"{}\"><span class=\"select-none text-zinc-400 dark:text-zinc-600\">$ </span>{}</p></div>\
 <dl class=\"flex shrink-0 flex-wrap gap-x-8 gap-y-2 text-sm\">{}</dl></div></header>\n",
         mark("pqg-head", "h-10 w-auto sm:h-12"),
         escape(scope_title(scope)),
         escape(&meta.command),
+        escape(&short_command(&meta.command)),
         facts.join("")
     )
 }
@@ -1098,6 +1131,9 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
         "mixed" => format!("{eyebrow} · mixed profiles"),
         _ => eyebrow,
     };
+    if fleet_assets.is_some() {
+        return fleet_card(report, rows, c, &eyebrow, &cov);
+    }
     let mut out = format!(
         "<section class=\"{CARD} relative isolate overflow-hidden\" aria-labelledby=\"verdict\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-linear-to-br from-brand-purple/20 via-brand-teal/8 to-transparent mask-b-from-20% mask-b-to-100% print:hidden\"></div><div class=\"px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Verdict · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1>{cov}</div><div class=\"px-5 pb-6 sm:px-8\">",
         eyebrow,
@@ -1158,10 +1194,6 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
                 .filter(|r| r.fix.is_some() && r.status == Status::Partial),
         );
         let fixable = rows.iter().filter(|r| r.fix.is_some()).count();
-        if fleet_assets.is_some() {
-            out.push_str(&fleet_fix_first(report));
-            first.clear();
-        }
         if !first.is_empty() {
             let _ = write!(
                 out,
@@ -1212,6 +1244,232 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
         out.push_str(&exposure_html(x));
     }
     out.push_str("</div></section>\n");
+    out
+}
+
+/// The fleet's verdict card: how many assets need action, what to fix
+/// first (grouped by cause, from `summary.causes`), and the counts.
+fn fleet_card(report: &Value, rows: &[Row], c: &[usize; 5], eyebrow: &str, cov: &str) -> String {
+    let empty = Vec::new();
+    let assets = report
+        .get("assets")
+        .and_then(Value::as_array)
+        .unwrap_or(&empty);
+    let causes = report
+        .get("summary")
+        .and_then(|s| s.get("causes"))
+        .and_then(Value::as_array)
+        .unwrap_or(&empty);
+    let need = assets
+        .iter()
+        .filter(|a| {
+            matches!(
+                a.get("worst").and_then(parse_status),
+                Some(Status::NotPq | Status::Partial)
+            )
+        })
+        .count();
+    let bad = c[0] + c[1];
+    let rows_of = |x: &Value| x.get("rows").and_then(Value::as_array).map_or(0, Vec::len);
+    let headline = if need > 0 {
+        format!(
+            "{need} of {} need action.",
+            plural(assets.len(), "asset", "assets")
+        )
+    } else if c[2] > 0 {
+        format!(
+            "No asset has rows that aren't PQ ready; {} unknown.",
+            plural(c[2], "row is", "rows are")
+        )
+    } else {
+        "Every asset is PQ ready.".to_string()
+    };
+    let shown = causes.len().min(3);
+    let covered: usize = causes.iter().take(shown).map(rows_of).sum();
+    let sub = if shown == 0 {
+        String::new()
+    } else if shown == causes.len() {
+        format!(
+            "{} below {} all {} that aren't ready.",
+            if shown == 1 {
+                "The fix".to_string()
+            } else {
+                format!("These {shown} fixes")
+            },
+            if shown == 1 { "covers" } else { "cover" },
+            plural(bad, "row", "rows")
+        )
+    } else {
+        format!(
+            "{} {covered} of the {} that aren't ready.",
+            if shown == 1 {
+                "The first fix below covers".to_string()
+            } else {
+                format!("The first {shown} fixes below cover")
+            },
+            plural(bad, "row", "rows")
+        )
+    };
+    let mut out = format!(
+        "<section class=\"{CARD} relative isolate overflow-hidden\" aria-labelledby=\"verdict\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-linear-to-br from-brand-purple/20 via-brand-teal/8 to-transparent mask-b-from-20% mask-b-to-100% print:hidden\"></div><div class=\"px-5 pt-6 pb-5 sm:px-8\"><p class=\"text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Fleet · {}</p><h1 id=\"verdict\" class=\"mt-1 bg-linear-to-r from-brand-purple to-brand-teal bg-clip-text text-2xl font-semibold tracking-tight text-balance text-transparent sm:text-3xl print:bg-none print:text-zinc-900\">{}</h1>",
+        escape(eyebrow),
+        escape(&headline)
+    );
+    if !sub.is_empty() {
+        let _ = write!(
+            out,
+            "<p class=\"mt-2 text-zinc-700 dark:text-zinc-300\">{}</p>",
+            escape(&sub)
+        );
+    }
+    out.push_str(cov);
+    out.push_str("</div><div class=\"px-5 pb-6 sm:px-8\">");
+    // The bar, with one line of counts under it (no tiles: the causes come first).
+    let total: usize = c.iter().sum();
+    if total > 0 {
+        out.push_str("<div class=\"flex h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800\" aria-hidden=\"true\">");
+        for (i, s) in STATUSES.iter().enumerate() {
+            if c[i] > 0 {
+                let _ = write!(
+                    out,
+                    "<div class=\"seg-{} {} h-full border-r-2 border-white last:border-r-0 dark:border-zinc-900\"></div>",
+                    key(*s),
+                    bg_class(*s)
+                );
+            }
+        }
+        out.push_str("</div><p class=\"mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-600 tabular-nums dark:text-zinc-400\">");
+        for (i, s) in STATUSES.iter().enumerate() {
+            if c[i] > 0 {
+                let _ = write!(
+                    out,
+                    "<span class=\"inline-flex items-center gap-1.5\"><span class=\"size-2 rounded-full {}\" aria-hidden=\"true\"></span><span class=\"font-semibold text-zinc-900 dark:text-zinc-100\">{}</span> {}</span>",
+                    bg_class(*s),
+                    c[i],
+                    s.word()
+                );
+            }
+        }
+        out.push_str("</p>");
+    }
+    if !causes.is_empty() {
+        out.push_str("<div class=\"mt-6\"><h2 class=\"text-sm font-semibold text-zinc-900 dark:text-zinc-100\">Fix first</h2><ol class=\"mt-2 space-y-2\">");
+        for (i, x) in causes.iter().take(5).enumerate() {
+            out.push_str(&cause_html(i + 1, x, rows));
+        }
+        out.push_str("</ol>");
+        if causes.len() > 5 {
+            let _ = write!(
+                out,
+                "<details class=\"group/more mt-2\"><summary class=\"cursor-pointer text-sm font-medium text-violet-700 hover:underline dark:text-violet-300\">{} more {}</summary><ol class=\"mt-2 space-y-2\">",
+                causes.len() - 5,
+                if causes.len() - 5 == 1 { "cause" } else { "causes" }
+            );
+            for (i, x) in causes.iter().enumerate().skip(5) {
+                out.push_str(&cause_html(i + 1, x, rows));
+            }
+            out.push_str("</ol></details>");
+        }
+        out.push_str("</div>");
+    }
+    if let Some(x) = report.get("exposure").filter(|x| x.is_object()) {
+        let _ = write!(
+            out,
+            "<details class=\"mt-6 border-t border-zinc-200/80 pt-4 dark:border-white/10\"><summary class=\"cursor-pointer text-sm font-semibold text-zinc-900 dark:text-zinc-100\">Classical public-key exposure <span class=\"font-normal text-zinc-500 dark:text-zinc-400\">(an inventory)</span></summary>{}</details>",
+            exposure_html(x)
+        );
+    }
+    out.push_str("</div></section>\n");
+    out
+}
+
+/// One cause in "Fix first": what is wrong, what to do, where; the rows and
+/// the first row's steps when opened.
+fn cause_html(n: usize, x: &Value, rows: &[Row]) -> String {
+    let empty = Vec::new();
+    let assets = list_of(x.get("assets"));
+    let crows = x.get("rows").and_then(Value::as_array).unwrap_or(&empty);
+    let place = if assets.len() <= 3 {
+        assets.join(", ")
+    } else {
+        plural(assets.len(), "asset", "assets")
+    };
+    let worst = if crows
+        .iter()
+        .any(|r| r.get("status").and_then(parse_status) == Some(Status::NotPq))
+    {
+        Status::NotPq
+    } else {
+        Status::Partial
+    };
+    let mut out = format!(
+        "<li><details class=\"group rounded-xl bg-white ring-1 ring-zinc-200/80 dark:bg-white/[0.02] dark:ring-white/10\"><summary class=\"flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-white/[0.03]\"><span class=\"mt-0.5 w-5 shrink-0 font-mono text-xs font-semibold text-zinc-400 tabular-nums\">{n}.</span><span class=\"min-w-0 flex-1\"><span class=\"flex flex-wrap items-center gap-x-2 gap-y-1\"><span class=\"font-medium text-zinc-900 dark:text-zinc-100\">{}</span>{}</span><span class=\"mt-0.5 block text-sm text-zinc-700 dark:text-zinc-300\">{}</span><span class=\"mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400\">{} · {}</span></span>{CHEVRON}</summary><div class=\"border-t border-zinc-200/80 px-4 py-3 text-sm dark:border-white/[0.07]\"><ul class=\"space-y-1\">",
+        escape(str_at(x, "title")),
+        badge(worst),
+        escape(str_at(x, "action")),
+        escape(&place),
+        plural(crows.len(), "row", "rows")
+    );
+    let mut steps: Option<(&Row, &Value)> = None;
+    // Up to 25 rows here; the rest are in the list below.
+    const LISTED: usize = 25;
+    for cr in crows.iter().take(LISTED) {
+        let id = str_at(cr, "id");
+        let st = cr
+            .get("status")
+            .and_then(parse_status)
+            .unwrap_or(Status::NotPq);
+        let _ = write!(
+            out,
+            "<li class=\"flex flex-wrap items-center gap-2\"><a class=\"text-violet-700 underline decoration-violet-300 underline-offset-2 hover:decoration-violet-600 dark:text-violet-300 dark:decoration-violet-500/50\" href=\"#row-{}\">{} · {}</a>{}</li>",
+            escape(id),
+            escape(str_at(cr, "asset")),
+            escape(str_at(cr, "layer")),
+            badge(st)
+        );
+        if steps.is_none() {
+            if let Some(r) = rows.iter().find(|r| str_at(r.v, "id") == id) {
+                if let Some(f) = r.fix {
+                    steps = Some((r, f));
+                }
+            }
+        }
+    }
+    if crows.len() > LISTED {
+        let more = crows.len() - LISTED;
+        let more = plural(more, "more row", "more rows");
+        // A library cause can be found by its name in the rows' details.
+        match str_at(x, "key").strip_prefix("lib:") {
+            Some(lib) => {
+                let _ = write!(
+                    out,
+                    "<li class=\"text-zinc-500 dark:text-zinc-400\">and {more}: <button type=\"button\" data-goto=\"{}\" class=\"cursor-pointer text-violet-700 underline underline-offset-2 dark:text-violet-300\">show them all</button></li>",
+                    escape(&lib.to_lowercase())
+                );
+            }
+            None => {
+                let _ = write!(
+                    out,
+                    "<li class=\"text-zinc-500 dark:text-zinc-400\">and {more} in the list below</li>"
+                );
+            }
+        }
+    }
+    out.push_str("</ul>");
+    if let Some((r, f)) = steps {
+        let _ = write!(
+            out,
+            "<p class=\"mt-4 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400\">Steps for {}{}</p><div class=\"mt-1\">{}</div>",
+            escape(&r.title),
+            if crows.len() > 1 {
+                "; each row has its own steps"
+            } else {
+                ""
+            },
+            fix_html(f, None, None)
+        );
+    }
+    out.push_str("</div></details></li>");
     out
 }
 
@@ -1299,36 +1557,6 @@ fn list_of(v: Option<&Value>) -> Vec<&str> {
         .unwrap_or_default()
 }
 
-/// A fleet's "fix first": the checks not PQ ready on the most assets.
-fn fleet_fix_first(report: &Value) -> String {
-    let Some(list) = report
-        .get("summary")
-        .and_then(|s| s.get("fix_first"))
-        .and_then(Value::as_array)
-        .filter(|l| !l.is_empty())
-    else {
-        return String::new();
-    };
-    let mut out = String::from("<div class=\"mt-6\"><h2 class=\"text-sm font-semibold text-zinc-900 dark:text-zinc-100\">Fix first across the fleet</h2><ol class=\"mt-2 divide-y divide-zinc-200/80 overflow-hidden rounded-xl ring-1 ring-zinc-200/80 dark:divide-white/[0.07] dark:ring-white/10\">");
-    for (i, x) in list.iter().enumerate() {
-        let check = str_at(x, "check");
-        let assets = x.get("assets").and_then(Value::as_u64).unwrap_or(0) as usize;
-        let n = x.get("rows").and_then(Value::as_u64).unwrap_or(0) as usize;
-        let _ = write!(
-            out,
-            "<li class=\"flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5\"><span class=\"w-6 shrink-0 font-mono text-xs font-semibold text-zinc-400 tabular-nums\">{}.</span><code class=\"font-mono text-[13px] font-medium text-zinc-900 dark:text-zinc-100\">{}</code>{}<span class=\"text-sm text-zinc-500 dark:text-zinc-400\">on {} ({})</span><span class=\"ml-auto text-xs\">{}</span></li>",
-            i + 1,
-            escape(check),
-            badge(Status::NotPq),
-            plural(assets, "asset", "assets"),
-            plural(n, "row", "rows"),
-            glossary_a(check)
-        );
-    }
-    out.push_str("</ol></div>");
-    out
-}
-
 /// A fleet's assets: one row each, with a search box and filters by
 /// worst status.
 fn assets_table(report: &Value, fm: &FleetMeta) -> String {
@@ -1386,6 +1614,34 @@ fn assets_table(report: &Value, fm: &FleetMeta) -> String {
         "</tr></thead><tbody class=\"divide-y divide-zinc-200 dark:divide-white/[0.07]\">",
     );
     let td = "px-4 py-2 align-top";
+    // Worst first: what needs action at the top.
+    let rank = |s: Status| match s {
+        Status::NotPq => 0,
+        Status::Partial => 1,
+        Status::Unknown => 2,
+        Status::Pq => 3,
+        Status::Info => 4,
+    };
+    let count_of = |a: &Value, k: &str| {
+        a.get("counts")
+            .and_then(|c| c.get(k))
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+    };
+    let mut assets: Vec<&Value> = assets.iter().collect();
+    assets.sort_by(|a, b| {
+        (
+            rank(worst_of(a)),
+            std::cmp::Reverse(count_of(a, "not_pq")),
+            std::cmp::Reverse(count_of(a, "partial")),
+        )
+            .cmp(&(
+                rank(worst_of(b)),
+                std::cmp::Reverse(count_of(b, "not_pq")),
+                std::cmp::Reverse(count_of(b, "partial")),
+            ))
+            .then_with(|| str_at(a, "asset").cmp(str_at(b, "asset")))
+    });
     for a in assets {
         let worst = worst_of(a);
         let labels: Vec<String> = a
@@ -1447,7 +1703,8 @@ fn assets_table(report: &Value, fm: &FleetMeta) -> String {
             .unwrap_or(0));
         let _ = write!(
             out,
-            "<td class=\"{td}\"><div class=\"font-medium break-all text-zinc-900 dark:text-zinc-100\">{}</div><div class=\"mt-1 flex flex-wrap gap-1\">{chips}</div></td><td class=\"{td} font-mono text-[13px]\">{}</td><td class=\"{td} text-zinc-600 dark:text-zinc-400\">{}</td><td class=\"{td} tabular-nums\">{pct}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} whitespace-nowrap\">{}</td><td class=\"{td} whitespace-nowrap text-zinc-500 dark:text-zinc-400\"><time data-local datetime=\"{iso}\">{when}</time></td></tr>",
+            "<td class=\"{td}\"><button type=\"button\" data-goto=\"{}\" title=\"Show this asset's rows\" class=\"cursor-pointer text-left font-medium break-all text-zinc-900 hover:text-violet-700 hover:underline dark:text-zinc-100 dark:hover:text-violet-300\">{}</button><div class=\"mt-1 flex flex-wrap gap-1\">{chips}</div></td><td class=\"{td} font-mono text-[13px]\">{}</td><td class=\"{td} text-zinc-600 dark:text-zinc-400\">{}</td><td class=\"{td} tabular-nums\">{pct}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} tabular-nums\">{}</td><td class=\"{td} whitespace-nowrap\">{}</td><td class=\"{td} whitespace-nowrap text-zinc-500 dark:text-zinc-400\"><time data-local datetime=\"{iso}\">{when}</time></td></tr>",
+            escape(&str_at(a, "asset").to_lowercase()),
             escape(str_at(a, "asset")),
             escape(str_at(a, "scope")),
             // A report's `os` is the machine that made it: the asset's own
@@ -1467,7 +1724,9 @@ fn assets_table(report: &Value, fm: &FleetMeta) -> String {
     out
 }
 
-fn toolbar(c: &[usize; 5], total: usize) -> String {
+/// `need_action`: start with only the rows that need action shown (not PQ
+/// ready, partly ready, unknown), with a button to show all; for fleets.
+fn toolbar(c: &[usize; 5], total: usize, need_action: bool) -> String {
     if total == 0 {
         return String::new();
     }
@@ -1485,12 +1744,16 @@ fn toolbar(c: &[usize; 5], total: usize) -> String {
         };
         let _ = write!(
             chips,
-            "<button type=\"button\" data-chip=\"{}\" aria-pressed=\"false\" class=\"inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-medium text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-white/10 dark:hover:bg-zinc-800 {pressed}\"><span class=\"size-2 rounded-full {}\" aria-hidden=\"true\"></span>{}<span class=\"text-zinc-400 tabular-nums dark:text-zinc-500\">{}</span></button>",
+            "<button type=\"button\" data-chip=\"{}\" aria-pressed=\"{}\" class=\"inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-medium text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-white/10 dark:hover:bg-zinc-800 {pressed}\"><span class=\"size-2 rounded-full {}\" aria-hidden=\"true\"></span>{}<span class=\"text-zinc-400 tabular-nums dark:text-zinc-500\">{}</span></button>",
             key(*s),
+            need_action && matches!(s, Status::NotPq | Status::Partial | Status::Unknown),
             bg_class(*s),
             s.word(),
             c[i]
         );
+    }
+    if need_action && c[3] + c[4] > 0 {
+        chips.push_str("<button id=\"allrows\" type=\"button\" class=\"cursor-pointer rounded-lg px-2.5 py-1 text-sm font-medium text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-500/10\">Show all rows</button>");
     }
     format!(
         "<div id=\"bar\" data-js hidden class=\"sticky top-0 z-10 -mx-4 mt-8 bg-zinc-50/85 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 dark:bg-zinc-950/85\">\
@@ -1499,8 +1762,8 @@ fn toolbar(c: &[usize; 5], total: usize) -> String {
 <svg class=\"pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400\" viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z\" clip-rule=\"evenodd\"/></svg>\
 <input id=\"q\" type=\"search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Search layers, details, hosts…\" class=\"w-full rounded-lg bg-white py-2 pr-3 pl-9 text-sm text-zinc-900 ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:ring-2 focus:ring-violet-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10\"></label>\
 <div class=\"flex flex-wrap items-center gap-2\" role=\"group\" aria-label=\"Filter by status\">{chips}</div>\
-<div class=\"flex items-center gap-3 lg:ml-auto\"><span id=\"count\" class=\"text-sm text-zinc-500 tabular-nums dark:text-zinc-400\" aria-live=\"polite\"></span>\
-<button id=\"expand\" type=\"button\" aria-pressed=\"false\" class=\"cursor-pointer rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 dark:text-zinc-300 dark:hover:bg-white/10\">Expand all</button>\
+<div class=\"flex items-center gap-3 lg:ml-auto\"><span id=\"count\" class=\"text-sm whitespace-nowrap text-zinc-500 tabular-nums dark:text-zinc-400\" aria-live=\"polite\"></span>\
+<button id=\"expand\" type=\"button\" aria-pressed=\"false\" class=\"cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 dark:text-zinc-300 dark:hover:bg-white/10\">Expand all</button>\
 <div class=\"flex items-center rounded-lg bg-white ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-white/10\" role=\"group\" aria-label=\"Export\">\
 <button type=\"button\" data-export=\"pdf\" title=\"Open the print dialog: choose Save as PDF\" class=\"inline-flex cursor-pointer items-center gap-1.5 rounded-l-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-zinc-800\"><svg class=\"size-4 text-brand-purple\" viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z\"/><path d=\"M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z\"/></svg>PDF</button>\
 <button type=\"button\" data-export=\"json\" title=\"Download the report as JSON\" class=\"cursor-pointer border-l border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800\">JSON</button>\
@@ -2051,7 +2314,9 @@ mod tests {
         let v = serde_json::json!({
             "scope": "fleet", "version": "9.9.9", "generated_at_unix": 1,
             "coverage": {"pq": 1, "partial": 0, "not_pq": 1, "unknown": 0, "total": 2, "percent": 50},
-            "summary": {"group_by": "label:env", "fix_first": [{"check": "nginx", "assets": 1, "rows": 1}]},
+            "summary": {"group_by": "label:env", "fix_first": [{"check": "nginx", "assets": 1, "rows": 1}],
+                "causes": [{"key": "check:nginx", "title": evil, "action": "Offer X25519MLKEM768", "assets": [evil],
+                    "rows": [{"asset": evil, "id": "a/nginx:x", "layer": "nginx config", "status": "not_pq"}]}]},
             "findings": [
                 {"id": "a/nginx:x", "asset": evil, "layer": "nginx config", "status": "not_pq", "detail": "", "check": "nginx"},
                 {"id": "b/tls:y", "asset": "b", "layer": "tls y:443", "status": "pq", "detail": "", "check": "tls"}
@@ -2074,13 +2339,39 @@ mod tests {
         };
         let html = render(&v, &m);
         assert!(!html.contains(evil), "unescaped asset name");
-        assert!(html.contains("Fix first across the fleet"));
+        assert!(html.contains("1 of 2 assets need action."));
+        assert!(html.contains(">Fix first</h2>"));
+        assert!(html.contains("Offer X25519MLKEM768"));
+        // The cause links to its row, which has the anchor.
+        assert!(html.contains("href=\"#row-a/nginx:x\""));
+        assert!(html.contains("id=\"row-a/nginx:x\""));
         assert!(html.contains("id=\"aq\""));
         assert_eq!(html.matches("data-asset=").count(), 2);
-        assert!(html.contains("2 assets · 2 rows"));
+        assert!(html.contains("Fleet · 2 assets · 2 rows"));
+        // Only rows that need action at first, with a way to show all.
+        assert!(html.contains("data-chip=\"not_pq\" aria-pressed=\"true\""));
+        assert!(html.contains("data-chip=\"pq\" aria-pressed=\"false\""));
+        assert!(html.contains("id=\"allrows\""));
+        // The worst asset first, and its name filters the rows.
+        let first = html.find("data-goto=").unwrap();
+        assert!(html[first..].starts_with("data-goto=\"&lt;img"));
         // Rows are under their group, named with their asset.
         assert!(html.contains(">env=prod<span"));
         assert!(html.contains("&lt;img src=x onerror=alert(1)&gt; · nginx config"));
         assert_eq!(html.matches("<script>").count(), 1);
+    }
+
+    #[test]
+    fn the_command_shows_file_names() {
+        assert_eq!(
+            short_command(
+                "pq-doctor merge /a/b/host.json reports/ --format html -o /tmp/x/fleet.html"
+            ),
+            "pq-doctor merge host.json reports --format html -o fleet.html"
+        );
+        assert_eq!(
+            short_command("pq-doctor probe https://a.example/x --push=https://f/x --out=/a/b.json"),
+            "pq-doctor probe https://a.example/x --push=https://f/x --out=b.json"
+        );
     }
 }
