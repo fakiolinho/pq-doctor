@@ -7,6 +7,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 ### Added
 
 - **The Helm chart is on [Artifact Hub](https://artifacthub.io/packages/helm/pq-doctor/pq-doctor)** ([#125](https://github.com/fakiolinho/pq-doctor/issues/125)). A workflow pushes the repository metadata (`charts/artifacthub-repo.yml`) next to the chart, for the verified-publisher badge.
+- An Artifact Hub badge in the README ([#128](https://github.com/fakiolinho/pq-doctor/issues/128)).
 
 ## 0.17.0 - 2026-12-07
 
