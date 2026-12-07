@@ -101,7 +101,7 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 
 | Option | Effect |
 |---|---|
-| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
+| `<TARGETS>...` | `host[:port]` (`host:500` is IKE), `https://`, `tls://`, `ssh://`, `ike://` (IKEv2 over UDP 500; [VPNs](../guides/vpn.md)), `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
 | `-f, --file <FILE>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <NAME>` | SNI to send instead of the target host |
 | `--parallel <N>` | Targets probed at once (default 16, 1 to 1024) |

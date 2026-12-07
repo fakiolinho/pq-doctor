@@ -1076,6 +1076,11 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             }
             p
         }),
+        // Site-to-site and remote-access VPNs: strongSwan, Libreswan, WireGuard.
+        Box::new(move || {
+            let run = |cmd: &str, args: &[&str]| run(cmd, args, off);
+            Part::of(crate::vpn::audit(&opts.config_root, &run))
+        }),
         // Remote Desktop (RDP negotiates, then TLS).
         tls_port(RDP_PORT, format!("RDP (:{RDP_PORT})"), StartTls::Rdp),
         // Windows: Schannel groups, IIS, PowerShell outbound.

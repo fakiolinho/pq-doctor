@@ -201,6 +201,22 @@ The Cloudflare Tunnel daemon. Releases from 2024 on use PQ key agreement to Clou
 
 The control connection can be PQ, but the WireGuard data path has no PQ key exchange, so the row is **partly ready**. **Fix**: nothing in Tailscale today. Treat the tunnel as classical for traffic that must stay secret for years.
 
+### IKEv2 / IPsec endpoint {#ike}
+
+From `probe ike://host` (or `host:500`): one IKE_SA_INIT over UDP that offers classical groups plus ML-KEM-768/1024/512 as RFC 9370 additional key exchanges. **Post-quantum** when the responder picks an ML-KEM additional key exchange (or asks for ML-KEM as its only key exchange); **not PQ** when it picks a classical group only, or answers in IKEv1; **unknown** when it doesn't answer, rejects every proposal (NO_PROPOSAL_CHOSEN) or asks for a group pq-doctor doesn't offer. Read-only: no IKE_AUTH, no SA. A FortiGate or NetScaler TLS row may say "likely <vendor>" from the appliance's default certificate. **Fix**: strongSwan 6.0+ `proposals = ...-x25519-ke1_mlkem768`; Libreswan 5.4+ `addke1=ml_kem_768` with `intermediate=yes`; appliances: the vendor's firmware. See [VPNs and appliances](../guides/vpn.md).
+
+### strongSwan {#strongswan}
+
+`scan` reads `swanctl.conf` (and `conf.d/*.conf`) and, for the stroke interface, `ipsec.conf`: each connection's IKE `proposals`. A connection whose every proposal has an ML-KEM additional key exchange (`ke1_mlkem768`) is **post-quantum**; ML-KEM alongside a classical proposal or `ke1_none` is **partly ready**; no `proposals` means the default, which has no ML-KEM. strongSwan before 6.0.0 has no ML-KEM at all. Per-connection rows with `--verbose`; root-only configs need `sudo`. **Fix**: upgrade to 6.0+ and add `ke1_mlkem768`.
+
+### Libreswan {#libreswan}
+
+`scan` reads `ipsec.conf` and `ipsec.d/*.conf`: each `conn`'s `ike=`. ML-KEM (`ml_kem_768`, as `addke1=` or the key exchange) makes a connection **post-quantum**; IKEv1 connections (`ikev2=no`) are **not PQ**. Libreswan before 5.4 has no ML-KEM. **Fix**: upgrade to 5.4+ (NSS 3.118.1+), add `addke1=ml_kem_768` and `intermediate=yes`.
+
+### WireGuard {#wireguard}
+
+`wg` is installed or `/etc/wireguard` exists. WireGuard's key exchange is Curve25519, so tunnels are **not PQ**. The row says how many peers set a `PresharedKey` (from `wg show all preshared-keys` as root, else from the wg-quick configs; key values are never kept): a PSK is a mitigation only if it was shared over a post-quantum channel. **Fix**: [Rosenpass](https://rosenpass.eu/), which sets the PSK from a post-quantum key exchange.
+
 ### VPN apps {#vpn}
 
 macOS. VPN apps pq-doctor recognises, with what's known about their key exchange: WARP is PQ by default, Mullvad has a quantum-resistant setting, and WireGuard needs a pre-shared key (for example Rosenpass).

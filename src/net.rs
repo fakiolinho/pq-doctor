@@ -477,6 +477,38 @@ pub fn trace_request() -> bool {
     g.allow(&g.trace.host, g.trace.port, Why::Outbound).is_ok()
 }
 
+/// Every UDP exchange pq-doctor makes (the IKE probe) starts here, and asks
+/// the network gate first, like [`allow_connect`] for TCP: before a name is
+/// looked up. `localhost` and IP literals are never sent to the resolver.
+/// The socket is connected, so only the target's datagrams are read.
+pub fn udp_connect(host: &str, port: u16) -> Result<UdpSocket> {
+    use std::net::ToSocketAddrs;
+    allow_connect(host, port)?;
+    let addrs: Vec<SocketAddr> = match literal_addrs(host, port) {
+        Some(a) => a,
+        None => (host, port)
+            .to_socket_addrs()
+            .with_context(|| format!("resolving {host}"))?
+            .collect(),
+    };
+    let mut last = None;
+    for addr in addrs {
+        let local: SocketAddr = if addr.is_ipv4() {
+            (Ipv4Addr::UNSPECIFIED, 0).into()
+        } else {
+            (Ipv6Addr::UNSPECIFIED, 0).into()
+        };
+        match UdpSocket::bind(local).and_then(|s| s.connect(addr).map(|()| s)) {
+            Ok(s) => return Ok(s),
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(match last {
+        Some(e) => anyhow::anyhow!(e).context(format!("connecting to {host}:{port}/udp")),
+        None => anyhow::anyhow!("{host} resolved to no addresses"),
+    })
+}
+
 /// The trace URL for this run.
 pub fn trace_url() -> String {
     gate().trace.url.clone()

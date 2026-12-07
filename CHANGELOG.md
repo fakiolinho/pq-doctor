@@ -4,14 +4,14 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
-### Changed
-
-- **The fleet report leads with what to fix first, grouped by cause** ([#130](https://github.com/fakiolinho/pq-doctor/issues/130)). Rows that aren't ready are grouped by why, so one fix shows once with every row and asset it covers: a TLS library too old for ML-KEM, named with its version and what to upgrade to ("LibreSSL 3.3.6 has no ML-KEM: needs LibreSSL 4.3+ or OpenSSL 3.5+"), services with no TLS, classical-only servers, old runtime versions. The HTML opens with how many assets need action and how much the first fixes cover; each cause opens to its rows and steps. The assets table lists the worst first, and clicking an asset filters the rows to it. The rows start filtered to those that need action (**Show all rows** brings back the rest). The command line shows file names, with the full one on hover. The table and Markdown list the same causes, and the JSON adds `summary.causes` (`fix_first` is unchanged).
-
 ### Added
 
 - **The Helm chart is on [Artifact Hub](https://artifacthub.io/packages/helm/pq-doctor/pq-doctor)** ([#125](https://github.com/fakiolinho/pq-doctor/issues/125)). A workflow pushes the repository metadata (`charts/artifacthub-repo.yml`) next to the chart, for the verified-publisher badge.
 - An Artifact Hub badge in the README ([#128](https://github.com/fakiolinho/pq-doctor/issues/128)).
+
+### Changed
+
+- **The fleet report leads with what to fix first, grouped by cause** ([#130](https://github.com/fakiolinho/pq-doctor/issues/130)). Rows that aren't ready are grouped by why, so one fix shows once with every row and asset it covers: a TLS library too old for ML-KEM, named with its version and what to upgrade to ("LibreSSL 3.3.6 has no ML-KEM: needs LibreSSL 4.3+ or OpenSSL 3.5+"), services with no TLS, classical-only servers, old runtime versions. The HTML opens with how many assets need action and how much the first fixes cover; each cause opens to its rows and steps. The assets table lists the worst first, and clicking an asset filters the rows to it. The rows start filtered to those that need action (**Show all rows** brings back the rest). The command line shows file names, with the full one on hover. The table and Markdown list the same causes, and the JSON adds `summary.causes` (`fix_first` is unchanged).
 
 ## 0.17.0 - 2026-12-07
 
@@ -49,6 +49,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 - **`--profile cnsa2` keeps the "turn TLS on" fix on plaintext rows** ([#122](https://github.com/fakiolinho/pq-doctor/issues/122)), such as a Redis that answers in plaintext, instead of giving them the TLS group fix. The in-cluster e2e (`e2e/k8s.sh`) now runs `--profile cnsa2` too, against an nginx listener set up as the CNSA 2.0 fix says (TLS 1.3, `MLKEM1024:secp384r1`), and checks the verdicts under both profiles.
 - **`--profile cnsa2`, from a live AWS run** ([#120](https://github.com/fakiolinho/pq-doctor/issues/120)): an AWS CNSA2 ELB policy row is now PQ ready (policy rows judged by name were taken for version inferences). A server that takes ML-KEM-1024 but refuses ML-KEM-768 is no longer described as "classical only". The fallback check for the hybrid SecP384r1MLKEM1024 says "refuses" only when the server refused, not when it timed out. A server that chooses TLS 1.2 when offered 1.3 is not CNSA 2.0 ready, even if the extra handshake timed out. A read timeout on macOS reads "timed out" instead of "Resource temporarily unavailable (os error 35)".
 - `k8s` on plain Kubernetes no longer prints "skipping OpenShift routes: HTTP 403". It checks API discovery for the Route API first, since some API servers (k3s) answer a list of a group that isn't installed with 403 ([#117](https://github.com/fakiolinho/pq-doctor/issues/117)).
+
+### Added
+
+- **VPNs and appliances** ([#114](https://github.com/fakiolinho/pq-doctor/issues/114)): `probe ike://host` (or `host:500`; `:4500` adds the NAT-T marker) sends an IKEv2 IKE_SA_INIT over UDP that offers ML-KEM-768/1024/512 as RFC 9370 additional key exchanges (IANA IDs 35-37) next to classical groups, and reports what the responder chose: PQ ready with an ML-KEM additional key exchange, not PQ ready with a classical group only or IKEv1. It follows one COOKIE and one INVALID_KE_PAYLOAD, and never sends IKE_AUTH: no SA is set up. UDP goes through the network gate like TCP (refused air-gapped, before any lookup) and honours `--rate`. `scan` adds strongSwan (6.0+, `ke1_mlkem768` in `proposals`), Libreswan (5.4+, `addke1=ml_kem_768`) and WireGuard (Curve25519; peers with a PresharedKey; Rosenpass) rows, and a TLS row showing a FortiGate's or NetScaler's default certificate says "likely <vendor>" with a fix that links the vendor's PQC documentation. New guide: [VPNs and appliances](https://fakiolinho.github.io/pq-doctor/guides/vpn/); new checks `ike`, `strongswan`, `libreswan`, `wireguard`.
 
 ## 0.16.1 - 2026-12-06
 

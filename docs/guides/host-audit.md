@@ -39,6 +39,8 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **Java (JSSE)** | `java` is installed | Version: JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
 | **Tailscale** | `tailscale` is installed | Always partly ready: the WireGuard data plane isn't PQ yet |
+| **strongSwan**, **Libreswan** | `swanctl` or `ipsec` is installed | Version (strongSwan 6.0+, Libreswan 5.4+ have ML-KEM) and each connection's IKE proposals; root-only configs need sudo ([VPNs](vpn.md)) |
+| **WireGuard** | `wg` is installed or `/etc/wireguard` exists | Always not PQ (Curve25519); how many peers set a PresharedKey, and whether Rosenpass is installed |
 | **PostgreSQL (:5432)** | Port 5432 is open | SSLRequest, then handshakes |
 | **MySQL/MariaDB (:3306)** | Port 3306 is open | SSLRequest, then handshakes |
 | **SQL Server (:1433)** | Port 1433 is open | TDS 8.0 strict, else TLS inside TDS 7.x PRELOGIN |

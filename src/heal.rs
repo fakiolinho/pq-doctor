@@ -536,6 +536,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
     if let Some(r) = crate::ecs::remedy(f)
         .or_else(|| crate::mesh::remedy(f))
         .or_else(|| crate::cloud::remedy(f))
+        .or_else(|| crate::vpn::remedy(f))
     {
         return Some(r);
     }
@@ -1996,6 +1997,8 @@ pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
         | "ssh" | "tls" | "ingress" | "smtp" | "schannel" | "rdp" | "inside-outside"
         | "asterisk-sip" | "asterisk-media" | "freeswitch-sip" | "freeswitch-media"
         | "kamailio-sip" => First,
+        // VPN gateways carry long-lived traffic for whole networks.
+        "ike" | "strongswan" | "libreswan" | "wireguard" => First,
         _ if database => {
             if loopback_only(f, all) {
                 Then
