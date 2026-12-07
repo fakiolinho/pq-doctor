@@ -1,21 +1,27 @@
 //! `--profile`: what "PQ ready" means.
 //!
 //! `pq` (the default) is today's verdict: any ML-KEM key exchange counts.
-//! `cnsa2` is stricter: only ML-KEM-1024 key establishment counts, as NSA's
-//! Commercial National Security Algorithm Suite 2.0 requires. A row that is
-//! post-quantum with ML-KEM-768 (X25519MLKEM768, SecP256r1MLKEM768,
-//! mlkem768x25519-sha256) is partly ready under `cnsa2`, with the reason; a
-//! row pq-doctor can't tell about is unknown, never a guess.
+//! `cnsa2` is strict: a row is PQ ready only when it meets CNSA 2.0 key
+//! establishment as NSA's protocol profiles state it, and not PQ ready
+//! otherwise, with the reason, so `--strict` fails it. A row pq-doctor
+//! can't tell about is unknown, never a guess. There is no "partly ready"
+//! under `cnsa2`.
 //!
-//! The verdicts are re-judged here, from what the rows already say (their
-//! evidence and detail), after every check has run. TLS probes add one
-//! handshake under `cnsa2` that offers only ML-KEM-1024 groups
-//! ([`crate::tls::probe`]); its answer is in the evidence
-//! (`mlkem1024_key_exchange` / `mlkem1024_refused`).
+//! - TLS: TLS 1.3 with pure ML-KEM-1024 (`MLKEM1024`), which the server
+//!   MUST select whenever a client offers it (draft-becker-cnsa2-tls-profile,
+//!   7.2). Hybrids such as SecP384r1MLKEM1024 don't count. A probe adds a
+//!   handshake offering only MLKEM1024 and, if accepted, one offering it
+//!   first among other groups ([`crate::tls::probe`]; evidence
+//!   `mlkem1024_key_exchange`, `mlkem1024_refused`, `mlkem1024_preferred`).
+//! - SSH: `mlkem1024-sha384` first in the server's KEXINIT list
+//!   (draft-becker-cnsa2-ssh-profile, 5.2).
+//! - IKEv2: ECP-384 plus an ML-KEM-1024 additional key exchange (RFC 9370).
+//! - Rows inferred from versions are never ready: a library that can do
+//!   ML-KEM-1024 doesn't show that it's configured to.
 //!
 //! Sources: NSA, "Announcing the Commercial National Security Algorithm
-//! Suite 2.0" and the CNSA 2.0 FAQ; RFC 10024 (SecP384r1MLKEM1024);
-//! RFC 10042 (mlkem1024nistp384-sha384). See docs/guides/cnsa2.md.
+//! Suite 2.0" and the CNSA 2.0 FAQ; the drafts above. See
+//! docs/guides/cnsa2.md.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -67,164 +73,211 @@ pub fn current() -> Profile {
 /// The guide, cited in rows and remedies.
 pub const GUIDE_URL: &str = "https://fakiolinho.github.io/pq-doctor/guides/cnsa2/";
 
-/// An ML-KEM-1024 key exchange name: TLS `SecP384r1MLKEM1024` and pure
-/// `MLKEM1024`, SSH `mlkem1024nistp384-sha384` and `mlkem1024-sha384`.
+/// Pure ML-KEM-1024, the only key establishment NSA's CNSA 2.0 profiles
+/// accept: TLS `MLKEM1024` (draft-becker-cnsa2-tls-profile) and SSH
+/// `mlkem1024-sha384` (draft-becker-cnsa2-ssh-profile). Hybrids such as
+/// SecP384r1MLKEM1024 don't count.
+pub fn is_pure_mlkem1024(name: &str) -> bool {
+    let n = name.trim().to_ascii_uppercase().replace('_', "-");
+    n == "MLKEM1024" || n == "MLKEM-1024" || n == "MLKEM1024-SHA384"
+}
+
+/// Any ML-KEM-1024 name, hybrid included (to explain how close a row is).
 pub fn is_mlkem1024(name: &str) -> bool {
     let n = name.to_ascii_uppercase().replace(['-', '_'], "");
     n.contains("MLKEM1024")
 }
 
-/// The post-quantum key exchange a row names that is not ML-KEM-1024
-/// (X25519MLKEM768, mlkem768x25519-sha256, sntrup761x25519-sha512, ...).
-fn other_pq_group(f: &Finding) -> Option<String> {
-    if let Some(e) = &f.evidence {
-        let named = [&e.pq_key_exchange, &e.key_exchange]
-            .into_iter()
-            .flatten()
-            .chain(e.ssh_kex.iter())
-            .find(|g| crate::tls::is_pq_group(g) || g.contains("sntrup"));
-        if let Some(g) = named {
-            return Some(g.clone());
-        }
-    }
-    const NAMES: [&str; 7] = [
-        "X25519MLKEM768",
-        "SecP256r1MLKEM768",
-        "MLKEM768",
-        "mlkem768x25519-sha256",
-        "mlkem768nistp256-sha256",
-        "sntrup761x25519-sha512",
-        "X25519Kyber768Draft00",
-    ];
-    NAMES
-        .iter()
-        .find(|n| {
-            f.detail
-                .to_ascii_lowercase()
-                .contains(&n.to_ascii_lowercase())
-        })
-        .map(|n| n.to_string())
-}
-
-/// Whether a row shows ML-KEM-1024: in its evidence (negotiated, accepted,
-/// or offered by an SSH server), or in a policy row's detail (an AWS ELB
-/// policy that lists SecP384r1MLKEM1024 or MLKEM1024).
-fn shows_mlkem1024(f: &Finding) -> Option<String> {
-    if let Some(e) = &f.evidence {
-        let named = [
-            &e.mlkem1024_key_exchange,
-            &e.key_exchange,
-            &e.pq_key_exchange,
-        ]
-        .into_iter()
-        .flatten()
-        .chain(e.ssh_kex.iter())
-        .find(|g| is_mlkem1024(g));
-        if let Some(g) = named {
-            return Some(g.clone());
-        }
-    }
-    f.detail
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
-        .find(|w| is_mlkem1024(w))
-        .map(str::to_string)
-}
-
-/// The ML-KEM-1024 handshake failed because the server said no (an alert,
-/// a dropped connection, no TLS 1.3), not for want of an answer.
-fn refused(why: &str) -> bool {
-    why.starts_with("refused")
-        || why.contains("handshake_failure")
-        || why.contains("does not speak TLS 1.3")
-        || why.contains("stops at TLS 1.2")
-}
-
-const NEEDS_1024: &str = "CNSA 2.0 requires ML-KEM-1024";
+/// What CNSA 2.0 asks for, per protocol, in one line for row details.
+const TLS_RULE: &str = "the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it";
+const SSH_RULE: &str =
+    "the CNSA 2.0 SSH profile asks for mlkem1024-sha384 as the server's first key exchange method";
+const IKE_RULE: &str =
+    "CNSA 2.0 asks IKEv2 for ECP-384 plus an ML-KEM-1024 additional key exchange";
 
 /// Re-judge rows under `p`. The default profile leaves them as they are.
-/// Idempotent: a row it changed is not post-quantum any more, so a second
-/// pass leaves it alone.
+/// Under `cnsa2`, "PQ ready" means the row meets CNSA 2.0 key establishment
+/// as NSA's protocol profiles describe it; everything else is not, with the
+/// reason; what pq-doctor can't test is unknown. Idempotent.
 pub fn apply(findings: &mut [Finding], p: Profile, os: &crate::heal::Os) {
     if p == Profile::Pq {
         return;
     }
     for f in findings.iter_mut() {
         judge_cnsa2(f);
-        if f.fix.is_none() && matches!(f.status, Status::Partial | Status::Unknown) {
-            f.fix = crate::heal::cnsa2_remedy(f, os);
+        // The default profile's fix (enable ML-KEM-768) isn't the CNSA 2.0
+        // one: replace it.
+        if matches!(f.status, Status::NotPq | Status::Unknown) {
+            if let Some(r) = crate::heal::cnsa2_remedy(f, os) {
+                f.fix = Some(r);
+            }
         }
     }
 }
 
+/// Mark a row: once judged, a second pass leaves it alone.
+const MARK: &str = " [CNSA 2.0]";
+
+fn verdict(f: &mut Finding, status: Status, why: String) {
+    f.status = status;
+    f.detail = format!("{}; {why}{MARK}", f.detail);
+}
+
+fn is_ssh(f: &Finding) -> bool {
+    f.evidence.as_ref().is_some_and(|e| e.protocol == "ssh") || f.check.starts_with("ssh")
+}
+
+fn is_ike(f: &Finding) -> bool {
+    f.check == "ike" || f.layer.starts_with("ike ")
+}
+
 /// One row under CNSA 2.0.
 fn judge_cnsa2(f: &mut Finding) {
-    // A TLS probe that offered only ML-KEM-1024 groups has the answer.
-    let probed = f.evidence.as_ref().and_then(|e| {
-        e.mlkem1024_key_exchange
-            .clone()
-            .map(Ok)
-            .or_else(|| e.mlkem1024_refused.clone().map(Err))
-    });
-    match (probed, f.status) {
-        (Some(Ok(g)), Status::Pq | Status::NotPq) => {
-            if !f.detail.contains("ML-KEM-1024") {
-                f.detail = format!("{}; accepts {g} (ML-KEM-1024)", f.detail);
+    if f.detail.ends_with(MARK) || matches!(f.status, Status::Info) {
+        return;
+    }
+    let e = f.evidence.clone().unwrap_or_default();
+
+    // TLS, probed: the extra handshake offered only pure MLKEM1024.
+    if let Some(r) = e
+        .mlkem1024_key_exchange
+        .clone()
+        .map(Ok)
+        .or_else(|| e.mlkem1024_refused.clone().map(Err))
+    {
+        match r {
+            Ok(g) if is_pure_mlkem1024(&g) => match e.mlkem1024_preferred.as_deref() {
+                Some(p) if is_pure_mlkem1024(p) => {
+                    // What clients that don't offer ML-KEM-1024 get is
+                    // outside a CNSA-compliant connection; say it anyway.
+                    let others = [&e.key_exchange, &e.pq_key_exchange]
+                        .into_iter()
+                        .flatten()
+                        .find(|x| !is_pure_mlkem1024(x))
+                        .map(|o| format!("; clients that don't offer ML-KEM-1024 get {o}, which isn't a CNSA-compliant connection"))
+                        .unwrap_or_default();
+                    verdict(
+                        f,
+                        Status::Pq,
+                        format!("selects pure ML-KEM-1024 whenever a client offers it (CNSA 2.0 TLS profile){others}"),
+                    )
+                }
+                Some(p) => verdict(
+                    f,
+                    Status::NotPq,
+                    format!("accepts pure ML-KEM-1024, but selects {p} when a client offers ML-KEM-1024 first among other groups: {TLS_RULE}"),
+                ),
+                None => verdict(
+                    f,
+                    Status::Unknown,
+                    "accepts pure ML-KEM-1024, but the handshake offering ML-KEM-1024 first among other groups didn't complete, so whether it selects ML-KEM-1024 is unknown".into(),
+                ),
+            },
+            Ok(g) => verdict(
+                f,
+                Status::NotPq,
+                format!("negotiated {g}, not pure ML-KEM-1024: {TLS_RULE}"),
+            ),
+            Err(why) if why.starts_with("refused") || why.contains("stops at TLS 1.2") => {
+                verdict(f, Status::NotPq, format!("{why}: {TLS_RULE}"))
             }
-            // A server that takes only ML-KEM-1024 (AWS's CNSA 2.0
-            // policies: pure MLKEM1024) refuses the default profile's
-            // ML-KEM-768 probe, but is what CNSA 2.0 asks for.
-            if f.status == Status::NotPq && f.detail.contains("classical only") {
-                f.detail = f.detail.replacen(
-                    "classical only",
-                    "no ML-KEM-768 and a classical group when offered both",
-                    1,
+            Err(why) => verdict(
+                f,
+                Status::Unknown,
+                format!("the ML-KEM-1024 handshake (CNSA 2.0) didn't complete: {why}"),
+            ),
+        }
+        return;
+    }
+
+    if f.status == Status::Unknown {
+        return;
+    }
+
+    // SSH: the server's KEXINIT list, in its order.
+    if is_ssh(f) {
+        if e.ssh_kex.is_empty() {
+            if f.status != Status::NotPq {
+                verdict(
+                    f,
+                    Status::Unknown,
+                    format!("the server's key exchange list wasn't read; {SSH_RULE}"),
                 );
             }
-            f.status = Status::Pq;
             return;
         }
-        (Some(Err(why)), Status::Pq) => {
-            let pq = other_pq_group(f).unwrap_or_else(|| "ML-KEM-768".into());
-            if refused(&why) {
-                f.status = Status::Partial;
-                f.detail = format!(
-                    "{}; PQ ({pq}), but {NEEDS_1024}: {} when offered only SecP384r1MLKEM1024 and MLKEM1024",
-                    f.detail,
-                    why.strip_prefix("refused").map(|r| format!("refused{r}")).unwrap_or(why.clone())
-                );
-            } else {
-                f.status = Status::Unknown;
-                f.detail = format!(
-                    "{}; PQ ({pq}), but the ML-KEM-1024 handshake (CNSA 2.0) failed: {why}",
-                    f.detail
-                );
-            }
-            return;
+        match e.ssh_kex.iter().position(|k| is_pure_mlkem1024(k)) {
+            Some(0) => verdict(
+                f,
+                Status::Pq,
+                "offers mlkem1024-sha384 first (CNSA 2.0 SSH profile)".into(),
+            ),
+            Some(_) => verdict(
+                f,
+                Status::NotPq,
+                format!("offers mlkem1024-sha384, but not first: {SSH_RULE}"),
+            ),
+            None => verdict(
+                f,
+                Status::NotPq,
+                format!("doesn't offer mlkem1024-sha384: {SSH_RULE}"),
+            ),
         }
-        (Some(_), _) => return,
-        (None, _) => {}
-    }
-    if f.status != Status::Pq {
         return;
     }
-    if shows_mlkem1024(f).is_some() {
+
+    // IKEv2: classical ECP-384 plus an ML-KEM-1024 additional key exchange.
+    if is_ike(f) {
+        let kem = e.pq_key_exchange.as_deref().is_some_and(is_mlkem1024);
+        let p384 = e.key_exchange.as_deref().is_some_and(|k| k.contains("384"));
+        match (kem, p384) {
+            (true, true) => verdict(
+                f,
+                Status::Pq,
+                "ECP-384 with an ML-KEM-1024 additional key exchange (CNSA 2.0)".into(),
+            ),
+            _ => verdict(
+                f,
+                Status::NotPq,
+                format!(
+                    "selected {} + {}: {IKE_RULE}",
+                    e.key_exchange.as_deref().unwrap_or("?"),
+                    e.pq_key_exchange.as_deref().unwrap_or("no ML-KEM")
+                ),
+            ),
+        }
         return;
     }
-    if let Some(g) = other_pq_group(f) {
-        f.status = Status::Partial;
-        let fix = if f.inferred() {
-            " (inferred: the default offers ML-KEM-768; configure the groups to prefer SecP384r1MLKEM1024)"
-        } else {
-            ""
-        };
-        f.detail = format!("{}; PQ ({g}), but {NEEDS_1024}{fix}", f.detail);
+
+    // Rows judged without a handshake of their own: versions, configs,
+    // policies. Only an explicit pure ML-KEM-1024-only statement counts.
+    if f.status == Status::NotPq {
+        verdict(f, Status::NotPq, format!("classical: {TLS_RULE}"));
         return;
     }
-    f.status = Status::Unknown;
-    f.detail = format!(
-        "{}; PQ ready under the default profile, but pq-doctor can't tell whether ML-KEM-1024 (CNSA 2.0) is used",
-        f.detail
-    );
+    let words: Vec<&str> = f
+        .detail
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let pure = words.iter().any(|w| is_pure_mlkem1024(w));
+    // Another PQ group next to it might be the one selected; a classical
+    // one only serves clients that don't offer ML-KEM-1024.
+    let other_pq = words
+        .iter()
+        .any(|w| crate::tls::is_pq_group(w) && !is_pure_mlkem1024(w));
+    if pure && !other_pq && !f.inferred() {
+        verdict(f, Status::Pq, "offers pure ML-KEM-1024 and no other PQ group (CNSA 2.0); a probe with --profile cnsa2 confirms the server selects it".into());
+        return;
+    }
+    let why = if f.inferred() {
+        format!("inferred from versions; a library can be configured for pure ML-KEM-1024, but nothing shows it is: {TLS_RULE}")
+    } else if words.iter().any(|w| is_mlkem1024(w)) {
+        format!("ML-KEM-1024 only as a hybrid or alongside other PQ groups: {TLS_RULE}")
+    } else {
+        format!("no pure ML-KEM-1024 shown: {TLS_RULE}")
+    };
+    verdict(f, Status::NotPq, why);
 }
 
 #[cfg(test)]
@@ -251,92 +304,199 @@ mod tests {
 
     #[test]
     fn probe_rows_follow_the_ml_kem_1024_handshake() {
-        let accepted = Evidence {
+        let tls_e = |kx: Option<&str>, r: Result<&str, &str>, pref: Option<&str>| Evidence {
             protocol: "tls".into(),
-            key_exchange: Some("X25519MLKEM768".into()),
-            pq_key_exchange: Some("X25519MLKEM768".into()),
-            mlkem1024_key_exchange: Some("SecP384r1MLKEM1024".into()),
+            key_exchange: kx.map(Into::into),
+            pq_key_exchange: kx.filter(|k| crate::tls::is_pq_group(k)).map(Into::into),
+            mlkem1024_key_exchange: r.ok().map(Into::into),
+            mlkem1024_refused: r.err().map(Into::into),
+            mlkem1024_preferred: pref.map(Into::into),
             ..Default::default()
         };
-        let refused = Evidence {
-            mlkem1024_key_exchange: None,
-            mlkem1024_refused: Some("refused (handshake_failure)".into()),
-            ..accepted.clone()
-        };
-        let only_1024 = Evidence {
-            protocol: "tls".into(),
-            key_exchange: Some("secp384r1".into()),
-            mlkem1024_key_exchange: Some("MLKEM1024".into()),
-            ..Default::default()
-        };
+        let hybrid_only = "refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024";
         let fs = run(vec![
-            tls(Status::Pq, "TLS 1.3, negotiates X25519MLKEM768", accepted),
-            tls(Status::Pq, "TLS 1.3, negotiates X25519MLKEM768", refused),
+            // Only ML-KEM-1024: the default handshakes fail.
+            tls(
+                Status::Unknown,
+                "refused every group offered",
+                tls_e(None, Ok("MLKEM1024"), Some("MLKEM1024")),
+            ),
+            // ML-KEM-1024 for clients that offer it, secp384r1 for others.
             tls(
                 Status::NotPq,
                 "TLS 1.3, classical only: secp384r1",
-                only_1024,
+                tls_e(Some("secp384r1"), Ok("MLKEM1024"), Some("MLKEM1024")),
             ),
+            // Accepts ML-KEM-1024 alone, but prefers ML-KEM-768.
             tls(
-                Status::Partial,
-                "accepts X25519MLKEM768 but chose X25519",
-                Evidence {
-                    protocol: "tls".into(),
-                    mlkem1024_refused: Some("refused".into()),
-                    ..Default::default()
-                },
+                Status::Pq,
+                "TLS 1.3, negotiates X25519MLKEM768",
+                tls_e(
+                    Some("X25519MLKEM768"),
+                    Ok("MLKEM1024"),
+                    Some("X25519MLKEM768"),
+                ),
+            ),
+            // The preference handshake failed.
+            tls(Status::Pq, "x", tls_e(None, Ok("MLKEM1024"), None)),
+            // Only the hybrid.
+            tls(
+                Status::Pq,
+                "TLS 1.3, negotiates X25519MLKEM768",
+                tls_e(Some("X25519MLKEM768"), Err(hybrid_only), None),
+            ),
+            // A timeout isn't a verdict.
+            tls(
+                Status::Pq,
+                "TLS 1.3, negotiates X25519MLKEM768",
+                tls_e(Some("X25519MLKEM768"), Err("timed out"), None),
+            ),
+            // TDS 7.x can't do TLS 1.3 at all.
+            tls(
+                Status::NotPq,
+                "TDS 7.4",
+                tls_e(
+                    None,
+                    Err("TDS 7.x encryption stops at TLS 1.2; ML-KEM-1024 needs TDS 8.0 strict"),
+                    None,
+                ),
             ),
         ]);
-        assert_eq!(fs[0].status, Status::Pq);
-        assert!(fs[0]
-            .detail
-            .contains("accepts SecP384r1MLKEM1024 (ML-KEM-1024)"));
-        assert_eq!(fs[1].status, Status::Partial);
+        let st: Vec<Status> = fs.iter().map(|f| f.status).collect();
+        assert_eq!(
+            st,
+            [
+                Status::Pq,
+                Status::Pq,
+                Status::NotPq,
+                Status::Unknown,
+                Status::NotPq,
+                Status::Unknown,
+                Status::NotPq
+            ]
+        );
+        assert!(
+            fs[0].detail.contains("selects pure ML-KEM-1024 whenever"),
+            "{}",
+            fs[0].detail
+        );
+        assert!(
+            !fs[0].detail.contains("clients that don't"),
+            "{}",
+            fs[0].detail
+        );
         assert!(
             fs[1]
                 .detail
-                .contains("PQ (X25519MLKEM768), but CNSA 2.0 requires ML-KEM-1024"),
+                .contains("clients that don't offer ML-KEM-1024 get secp384r1"),
             "{}",
             fs[1].detail
         );
-        assert!(fs[1].fix.is_some());
-        assert_eq!(fs[2].status, Status::Pq);
-        assert!(!fs[2].detail.contains("classical only"), "{}", fs[2].detail);
-        assert_eq!(fs[3].status, Status::Partial);
-        assert_eq!(fs[3].detail, "accepts X25519MLKEM768 but chose X25519");
+        assert!(
+            fs[2]
+                .detail
+                .contains("selects X25519MLKEM768 when a client offers ML-KEM-1024 first"),
+            "{}",
+            fs[2].detail
+        );
+        assert!(
+            fs[4].detail.contains("accepts only the hybrid"),
+            "{}",
+            fs[4].detail
+        );
+        assert!(
+            fs[4].detail.contains("MUST select whenever"),
+            "{}",
+            fs[4].detail
+        );
+        assert!(fs[2].fix.is_some() && fs[4].fix.is_some());
+    }
+
+    #[test]
+    fn ssh_wants_mlkem1024_sha384_first() {
+        let ssh = |kex: &[&str]| {
+            Finding::new("ssh a:22", Status::Pq, "x").with_evidence(Evidence {
+                protocol: "ssh".into(),
+                ssh_kex: kex.iter().map(|k| k.to_string()).collect(),
+                ..Default::default()
+            })
+        };
+        let fs = run(vec![
+            ssh(&["mlkem1024-sha384", "ecdh-sha2-nistp384"]),
+            ssh(&["mlkem768x25519-sha256", "mlkem1024-sha384"]),
+            ssh(&["mlkem768x25519-sha256", "curve25519-sha256"]),
+            ssh(&["mlkem1024nistp384-sha384"]),
+            ssh(&[]),
+        ]);
+        let st: Vec<Status> = fs.iter().map(|f| f.status).collect();
+        assert_eq!(
+            st,
+            [
+                Status::Pq,
+                Status::NotPq,
+                Status::NotPq,
+                Status::NotPq,
+                Status::Unknown
+            ]
+        );
+        assert!(fs[1].detail.contains("but not first"), "{}", fs[1].detail);
+        assert!(
+            fs[2].detail.contains("doesn't offer mlkem1024-sha384"),
+            "{}",
+            fs[2].detail
+        );
+    }
+
+    #[test]
+    fn ike_wants_p384_plus_ml_kem_1024() {
+        let ike = |kx: &str, pq: Option<&str>| {
+            Finding::new("ike vpn:500", Status::Pq, "IKEv2")
+                .with_check("ike")
+                .with_evidence(Evidence {
+                    protocol: "ike".into(),
+                    key_exchange: Some(kx.into()),
+                    pq_key_exchange: pq.map(Into::into),
+                    ..Default::default()
+                })
+        };
+        let fs = run(vec![
+            ike("ecp384", Some("mlkem1024")),
+            ike("ecp256", Some("mlkem1024")),
+            ike("ecp384", Some("mlkem768")),
+            ike("ecp384", None),
+        ]);
+        let st: Vec<Status> = fs.iter().map(|f| f.status).collect();
+        assert_eq!(
+            st,
+            [Status::Pq, Status::NotPq, Status::NotPq, Status::NotPq]
+        );
     }
 
     #[test]
     fn rows_without_the_handshake_go_by_what_they_name() {
         let fs = run(vec![
-            // A policy that lists ML-KEM-1024.
+            // A policy that lists ML-KEM-1024 among others.
             Finding::new(
                 "ALB a:443 TLS policy",
                 Status::Pq,
                 "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09: X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024 on TLS 1.3",
             )
             .with_check("aws-elb-policy"),
-            // Inferred from a version: ML-KEM-768 by default.
+            // A policy with pure ML-KEM-1024 only.
+            Finding::new(
+                "ALB b:443 TLS policy",
+                Status::Pq,
+                "ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07: MLKEM1024 (pure ML-KEM, no hybrid) and secp384r1 on TLS 1.3",
+            )
+            .with_check("aws-elb-policy"),
+            // Inferred from a version.
             Finding::new(
                 "System OpenSSL",
                 Status::Pq,
                 "OpenSSL 3.5.1 offers X25519MLKEM768 by default (inferred)",
             ),
-            // SSH: mlkem768x25519 only.
-            Finding::new("ssh a:22", Status::Pq, "OpenSSH_10.0").with_evidence(Evidence {
-                protocol: "ssh".into(),
-                key_exchange: Some("mlkem768x25519-sha256".into()),
-                ssh_kex: vec!["mlkem768x25519-sha256".into(), "curve25519-sha256".into()],
-                ..Default::default()
-            }),
-            // SSH with the CNSA 2.0 method.
-            Finding::new("ssh b:22", Status::Pq, "x").with_evidence(Evidence {
-                protocol: "ssh".into(),
-                ssh_kex: vec!["mlkem1024nistp384-sha384".into()],
-                ..Default::default()
-            }),
-            // Nothing to go by.
             Finding::new("Tailscale", Status::Pq, "post-quantum"),
+            Finding::new("partly", Status::Partial, "accepts X25519MLKEM768 but chose X25519"),
             Finding::new("b", Status::NotPq, "classical"),
             Finding::new("c", Status::Info, "note"),
         ]);
@@ -344,19 +504,24 @@ mod tests {
         assert_eq!(
             st,
             [
+                Status::NotPq,
                 Status::Pq,
-                Status::Partial,
-                Status::Partial,
-                Status::Pq,
-                Status::Unknown,
+                Status::NotPq,
+                Status::NotPq,
+                Status::NotPq,
                 Status::NotPq,
                 Status::Info
             ]
         );
-        assert!(fs[1].detail.contains("prefer SecP384r1MLKEM1024"));
-        assert!(fs[2].detail.contains("PQ (mlkem768x25519-sha256)"));
-        assert!(fs[4].detail.contains("can't tell"));
-        assert!(fs[1].fix.is_some() && fs[2].fix.is_some());
+        assert!(
+            fs[0]
+                .detail
+                .contains("only as a hybrid or alongside other PQ groups"),
+            "{}",
+            fs[0].detail
+        );
+        assert!(fs[2].detail.contains("inferred"), "{}", fs[2].detail);
+        assert!(fs[0].fix.is_some() && fs[2].fix.is_some());
     }
 
     #[test]
@@ -389,5 +554,9 @@ mod tests {
         assert!(is_mlkem1024("mlkem1024nistp384-sha384"));
         assert!(is_mlkem1024("ML-KEM-1024"));
         assert!(!is_mlkem1024("X25519MLKEM768"));
+        assert!(is_pure_mlkem1024("MLKEM1024"));
+        assert!(is_pure_mlkem1024("mlkem1024-sha384"));
+        assert!(!is_pure_mlkem1024("SecP384r1MLKEM1024"));
+        assert!(!is_pure_mlkem1024("mlkem1024nistp384-sha384"));
     }
 }

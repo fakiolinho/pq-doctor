@@ -102,14 +102,18 @@ pub struct Evidence {
     /// PQ group the server accepted when offered only PQ groups.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pq_key_exchange: Option<String>,
-    /// `--profile cnsa2`: the ML-KEM-1024 group the server accepted when
-    /// offered only ML-KEM-1024 groups (SecP384r1MLKEM1024, MLKEM1024).
+    /// `--profile cnsa2`: the group the server accepted when offered only
+    /// pure MLKEM1024.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mlkem1024_key_exchange: Option<String>,
     /// `--profile cnsa2`: why that handshake failed (the server refused
     /// ML-KEM-1024, or it couldn't be tried).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mlkem1024_refused: Option<String>,
+    /// `--profile cnsa2`: the group the server selected when offered
+    /// ML-KEM-1024 first among other groups (it must be MLKEM1024).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mlkem1024_preferred: Option<String>,
     /// Handshake signature scheme.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,

@@ -32,7 +32,7 @@ pq-doctor shows the signature scheme on every TLS row (`auth ECDSA_NISTP256_SHA2
 
 | Who | What | When | Source |
 |---|---|---|---|
-| US NSA, CNSA 2.0 | New National Security System purchases must support it | 1 Jan 2027 | [NSA: CNSA 2.0 announcement](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) |
+| US NSA, CNSA 2.0 | New National Security System purchases must support it (check with [`--profile cnsa2`](../guides/cnsa2.md)) | 1 Jan 2027 | [NSA: CNSA 2.0 announcement](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) |
 | US NIST IR 8547 (final, Oct 2026) | RSA and elliptic curves *deprecated* | After 2030 | [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) |
 | | ... and *disallowed* | After 2035 | [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) |
 | US federal (OMB M-26-15) | High-value systems: PQ key establishment | 31 Dec 2030 | [OMB M-26-15 (PDF)](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) |

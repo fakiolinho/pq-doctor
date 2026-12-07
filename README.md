@@ -182,7 +182,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
 | `--strict` | Exit status 2 if any row is not PQ ready, 3 if there was nothing to judge: drop it into CI, cron or a deploy gate. Usage errors exit 1. |
 | `--min-coverage <PERCENT>` | Exit status 2 if fewer than PERCENT of the judged rows are PQ ready (the verdict's "17 of 31 layers PQ ready (54%)"), 3 if there was nothing to judge: gate on progress before you reach zero red rows. A count, not a score. |
-| `--profile cnsa2` | Judge against CNSA 2.0 key establishment: only ML-KEM-1024 (SecP384r1MLKEM1024 or MLKEM1024) is PQ ready, and ML-KEM-768 is partly ready, with the fix. Pair it with `--min-coverage 100` in CI. Not a certification. [Guide](https://fakiolinho.github.io/pq-doctor/guides/cnsa2/). |
+| `--profile cnsa2` | Judge strictly against CNSA 2.0 key establishment, as NSA's TLS and SSH profiles state it: TLS servers must select pure ML-KEM-1024, SSH servers must list `mlkem1024-sha384` first. Everything else is not PQ ready, with the fix, so `--strict` is the CI gate. Not a certification. [Guide](https://fakiolinho.github.io/pq-doctor/guides/cnsa2/). |
 | `--brief` | Row and status only: hide the detail column. |
 | `--style boxed` | A bordered table instead of plain rows. |
 | `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |

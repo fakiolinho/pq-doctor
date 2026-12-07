@@ -12,6 +12,7 @@ pq-doctor answers one question: **does this connection, or this layer, use post-
 | [Responsible for devices, apps or the network](#devices) | Do phones, TVs, IoT devices and our mobile app negotiate PQ? | `pq-doctor pcap`, `pq-doctor app` |
 | [Running telephony or voice AI](#telephony) | Are SIP signalling and media protected? | `pq-doctor scan`, `pq-doctor probe sips://` |
 | [Working in a locked-down environment](#locked-down) | What will it touch, and can I prove it? | `pq-doctor scan --plan` |
+| [Selling to or running National Security Systems](#cnsa2) | Does it meet CNSA 2.0 key establishment, not just "PQ"? | `pq-doctor probe --profile cnsa2 --strict` |
 
 ## What pq-doctor does, and what it doesn't
 
@@ -172,3 +173,20 @@ pq-doctor scan                 # contacts nothing beyond this machine, needs no 
 - The security page has egress allow-lists (an AWS security group, a Kubernetes NetworkPolicy and a proxy allow-list) for the opt-in modes, and maps the defaults to the AWS Well-Architected Security pillar.
 
 **Next:** [Security, network and privileges](../reference/security.md) · [Verify a download](verify.md)
+
+## Selling to or running National Security Systems { #cnsa2 }
+
+**You build or run** products for US National Security Systems, or customers ask you for CNSA 2.0. New NSS purchases must support it from 1 January 2027.
+
+```bash
+pq-doctor probe vpn.example.com:443 api.example.com --profile cnsa2              # one verdict per endpoint, with the rule it failed
+pq-doctor probe -f endpoints.txt --profile cnsa2 --strict --format html -o cnsa2.html   # the gate, and a report to hand over
+```
+
+**What to expect**
+
+- It's strict, by design. TLS servers must select pure ML-KEM-1024 when a client offers it; SSH servers must list `mlkem1024-sha384` first. X25519MLKEM768 and the hybrid SecP384r1MLKEM1024 don't count. Each rule cites the section of NSA's draft profile it comes from.
+- Most of today's stack fails it. OpenSSL 3.5+ can be configured for it, AWS has CNSA2 load balancer policies, and OpenSSH doesn't have the method yet. Run the gate on the endpoints that serve CNSA 2.0 clients, not on public ones.
+- It's evidence of what was negotiated, not a certification. It doesn't check FIPS validation, symmetric algorithms, or ML-DSA-87 signatures.
+
+**Next:** [CNSA 2.0](../guides/cnsa2.md)

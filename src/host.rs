@@ -218,6 +218,7 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         pq_key_exchange: p.pq_only.as_ref().ok().cloned(),
         mlkem1024_key_exchange: p.mlkem1024.clone().and_then(Result::ok),
         mlkem1024_refused: p.mlkem1024.clone().and_then(Result::err),
+        mlkem1024_preferred: p.mlkem1024_preferred.clone(),
         signature: p.auth_scheme.clone(),
         cert: p.cert.clone(),
         ..Default::default()

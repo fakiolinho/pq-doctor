@@ -64,9 +64,14 @@ pub struct TlsProbe {
     /// (MySQL/MariaDB).
     pub server: Option<String>,
     /// `--profile cnsa2` only: the group the server accepted when offered
-    /// only ML-KEM-1024 groups (SecP384r1MLKEM1024, MLKEM1024), or why the
-    /// handshake failed. `None` when it wasn't tried.
+    /// only pure MLKEM1024, or why the handshake failed (and whether it
+    /// would take the hybrid SecP384r1MLKEM1024). `None` when not tried.
     pub mlkem1024: Option<Result<String, String>>,
+    /// `--profile cnsa2`, when pure MLKEM1024 was accepted: the group the
+    /// server selected when offered ML-KEM-1024 first among other groups.
+    /// The CNSA 2.0 TLS profile says it MUST be ML-KEM-1024. `None` when
+    /// not tried or the handshake failed.
+    pub mlkem1024_preferred: Option<String>,
 }
 
 impl TlsProbe {
@@ -977,8 +982,29 @@ impl ActiveKeyExchange for ActiveSecp384r1Mlkem1024 {
 /// `--profile cnsa2`'s extra handshake: ML-KEM-1024 only (TLS 1.3), the
 /// hybrid first, then pure ML-KEM-1024 (what NSA's draft CNSA 2.0 TLS
 /// profile names).
+/// `--profile cnsa2`: NSA's CNSA 2.0 TLS profile (draft-becker-cnsa2-tls-profile)
+/// asks for pure ML-KEM-1024, so that's the only group offered.
 fn mlkem1024_groups() -> Vec<&'static dyn SupportedKxGroup> {
-    vec![SECP384R1MLKEM1024, kx_group::MLKEM1024]
+    vec![kx_group::MLKEM1024]
+}
+
+/// Asked only after a server refused pure ML-KEM-1024, to say how close it is:
+/// the hybrid SecP384r1MLKEM1024 is ML-KEM-1024 too, but not what the profile
+/// asks for.
+/// ML-KEM-1024 first, then what a typical client also offers: a CNSA 2.0
+/// server MUST select ML-KEM-1024 from this list.
+fn mlkem1024_first_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![
+        kx_group::MLKEM1024,
+        kx_group::X25519MLKEM768,
+        SECP384R1MLKEM1024,
+        kx_group::X25519,
+        kx_group::SECP384R1,
+    ]
+}
+
+fn hybrid1024_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![SECP384R1MLKEM1024]
 }
 
 /// The first handshake's groups: post-quantum hybrids only (TLS 1.3).
@@ -1087,22 +1113,41 @@ pub fn probe(
     };
     // `--profile cnsa2`: does it take ML-KEM-1024? Only asked of a server
     // that answered at all.
+    // Asked even when both default handshakes failed: a CNSA 2.0 server
+    // refuses everything but ML-KEM-1024. Not after a connection error.
+    let unreachable = matches!((&pq_only, &mixed), (Err(a), Err(_)) if is_connect_error(a));
+    let refused_how = |e: &anyhow::Error| {
+        let s = short_error(e);
+        match s.strip_prefix("server refused every PQ group (") {
+            Some(how) => format!("refused ({how}"),
+            None => s,
+        }
+    };
     let mlkem1024 = match (cnsa2, tls13_path) {
         (false, _) => None,
-        _ if pq_only.is_err() && mixed.is_err() => None,
+        _ if unreachable => None,
         (true, None) => Some(Err(
             "TDS 7.x encryption stops at TLS 1.2; ML-KEM-1024 needs TDS 8.0 strict".to_string(),
         )),
         (true, Some(path)) => Some(
-            handshake(host, port, sni, path, mlkem1024_groups(), true, timeout)
-                .map(|h| h.group.unwrap_or_else(|| "unknown".into()))
-                .map_err(|e| {
-                    let s = short_error(&e);
-                    match s.strip_prefix("server refused every PQ group (") {
-                        Some(how) => format!("refused ({how}"),
-                        None => s,
-                    }
-                }),
+            match handshake(host, port, sni, path, mlkem1024_groups(), true, timeout) {
+                Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
+                Err(e) => {
+                    let why = refused_how(&e);
+                    // How close: does it take the hybrid form?
+                    let hybrid =
+                        handshake(host, port, sni, path, hybrid1024_groups(), true, timeout);
+                    Err(match hybrid {
+                        Ok(_) if why.starts_with("refused") => format!(
+                            "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
+                        ),
+                        _ if why.starts_with("refused") => format!(
+                            "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
+                        ),
+                        _ => why,
+                    })
+                }
+            },
         ),
     };
     let pq_only = match pq_only {
@@ -1120,7 +1165,23 @@ pub fn probe(
         }
         Err(e) => Err(short_error(&e)),
     };
-    if pq_only.is_err() && mixed.is_err() {
+    let mlkem1024_preferred = match (&mlkem1024, tls13_path) {
+        (Some(Ok(_)), Some(path)) => handshake(
+            host,
+            port,
+            sni,
+            path,
+            mlkem1024_first_groups(),
+            true,
+            timeout,
+        )
+        .ok()
+        .and_then(|h| h.group),
+        _ => None,
+    };
+    // Neither default handshake worked: an error, unless pure ML-KEM-1024
+    // did (a CNSA 2.0 server refuses every other group, as it should).
+    if pq_only.is_err() && mixed.is_err() && !matches!(mlkem1024, Some(Ok(_))) {
         if let Err(e) = mixed {
             return Err(anyhow!("TLS handshake failed: {}", short_error(&e)));
         }
@@ -1134,6 +1195,7 @@ pub fn probe(
         auth_scheme,
         server,
         mlkem1024,
+        mlkem1024_preferred,
     })
 }
 
@@ -1319,8 +1381,8 @@ mod tests {
                 t,
             )
         };
-        let h = run(vec![SECP384R1MLKEM1024, kx_group::X25519]).unwrap();
-        assert_eq!(h.group.as_deref(), Some("SecP384r1MLKEM1024"));
+        // Only pure ML-KEM-1024 is offered: a hybrid-only server refuses it.
+        assert!(run(vec![SECP384R1MLKEM1024, kx_group::X25519]).is_err());
         let h = run(vec![kx_group::MLKEM1024, kx_group::SECP384R1]).unwrap();
         assert_eq!(h.group.as_deref(), Some("MLKEM1024"));
         let Err(e) = run(vec![kx_group::X25519MLKEM768, kx_group::X25519]) else {

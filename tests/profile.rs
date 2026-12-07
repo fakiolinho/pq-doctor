@@ -113,21 +113,29 @@ fn cnsa2_judges_ml_kem_1024() {
     let v = json(&args);
     assert_eq!(v["profile"], "cnsa2");
     assert_eq!(v["schema_version"], "1.1");
-    assert_eq!(statuses(&v), ["partial", "pq", "not_pq"]);
+    assert_eq!(statuses(&v), ["not_pq", "pq", "not_pq"]);
     let f = &v["findings"];
+    let detail = |i: usize| f[i]["detail"].as_str().unwrap().to_string();
     assert!(
-        f[0]["detail"]
-            .as_str()
-            .unwrap()
-            .contains("PQ (X25519MLKEM768), but CNSA 2.0 requires ML-KEM-1024"),
+        detail(0).contains("when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"),
         "{}",
-        f[0]["detail"]
+        detail(0)
     );
     assert!(f[0]["evidence"]["mlkem1024_refused"].is_string());
     assert!(f[0]["fix"]["steps"]
         .to_string()
-        .contains("ssl_ecdh_curve SecP384r1MLKEM1024"));
+        .contains("ssl_ecdh_curve MLKEM1024:secp384r1"));
     assert_eq!(f[1]["evidence"]["mlkem1024_key_exchange"], "MLKEM1024");
+    assert_eq!(f[1]["evidence"]["mlkem1024_preferred"], "MLKEM1024");
+    assert!(
+        detail(1).contains("clients that don't offer ML-KEM-1024 get secp384r1"),
+        "{}",
+        detail(1)
+    );
+    // The classical server: the CNSA 2.0 fix, not the ML-KEM-768 one.
+    assert!(f[2]["fix"]["steps"]
+        .to_string()
+        .contains("MLKEM1024:secp384r1"));
     // The classical server's key exchange is in the exposure summary.
     let x = &v["exposure"]["key_exchange"];
     assert_eq!(x[0]["algorithm"], "X25519");
@@ -154,13 +162,13 @@ fn cnsa2_works_with_strict_and_min_coverage() {
         args.extend(targets);
         run(&args).status.code()
     };
-    // Partly ready is not "not PQ ready": --strict passes it, as it does
-    // under the default profile...
+    // ML-KEM-768 is PQ ready but not CNSA 2.0 ready: --strict fails it
+    // under the profile, and passes it without.
     assert_eq!(
         code(&["--profile", "cnsa2", "--strict"], &[&mlkem768]),
-        Some(0)
+        Some(2)
     );
-    // ...and --min-coverage 100 doesn't: the CNSA 2.0 gate.
+    assert_eq!(code(&["--strict"], &[&mlkem768]), Some(0));
     assert_eq!(
         code(
             &["--profile", "cnsa2", "--min-coverage", "100"],
@@ -168,7 +176,10 @@ fn cnsa2_works_with_strict_and_min_coverage() {
         ),
         Some(2)
     );
-    assert_eq!(code(&["--min-coverage", "100"], &[&mlkem768]), Some(0));
+    assert_eq!(
+        code(&["--profile", "cnsa2", "--strict"], &[&mlkem1024]),
+        Some(0)
+    );
     assert_eq!(
         code(
             &["--profile", "cnsa2", "--min-coverage", "100", "--strict"],
@@ -247,9 +258,10 @@ fn heal_from_a_saved_report_judges_by_its_evidence() {
         "cnsa2",
     ]);
     assert_eq!(v["profile"], "cnsa2");
-    assert_eq!(statuses(&v), ["partial", "partial", "not_pq"]);
+    // No ML-KEM-1024 evidence anywhere: none is CNSA 2.0 ready.
+    assert_eq!(statuses(&v), ["not_pq", "not_pq", "not_pq"]);
     let ssh_fix = v["findings"][0]["fix"].to_string();
-    assert!(ssh_fix.contains("mlkem1024nistp384-sha384"), "{ssh_fix}");
+    assert!(ssh_fix.contains("mlkem1024-sha384"), "{ssh_fix}");
     // The summary lists what the evidence shows, with the rows' ids.
     let x = &v["exposure"];
     assert_eq!(x["key_exchange"][0]["algorithm"], "secp256r1");
@@ -321,7 +333,7 @@ fn merge_keeps_profiles_and_aggregates_exposure() {
 fn plan_says_what_cnsa2_adds() {
     let o = run(&["probe", "127.0.0.1:9", "--profile", "cnsa2", "--plan"]);
     let out = String::from_utf8(o.stdout).unwrap();
-    assert!(out.contains("only ML-KEM-1024 groups"), "{out}");
+    assert!(out.contains("pure MLKEM1024"), "{out}");
     let o = run(&["probe", "127.0.0.1:9", "--plan"]);
     assert!(!String::from_utf8(o.stdout).unwrap().contains("ML-KEM-1024"));
 }

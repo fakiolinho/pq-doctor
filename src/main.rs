@@ -386,9 +386,10 @@ struct Judge {
     #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     min_coverage: Option<u8>,
 
-    /// What PQ ready means: pq (any ML-KEM key exchange) or cnsa2 (CNSA 2.0: only ML-KEM-1024;
-    /// ML-KEM-768 is partly ready). cnsa2 adds one TLS handshake per target that offers only
-    /// ML-KEM-1024. Not a certification.
+    /// What PQ ready means: pq (any ML-KEM key exchange) or cnsa2 (CNSA 2.0 key establishment,
+    /// strictly: TLS servers must select pure ML-KEM-1024, SSH servers list mlkem1024-sha384
+    /// first, IKEv2 uses ECP-384 plus ML-KEM-1024; everything else is not ready). cnsa2 adds up to
+    /// two TLS handshakes per target. Not a certification.
     #[arg(long, value_enum, value_name = "PROFILE", default_value = "pq")]
     profile: profile::Profile,
 }
@@ -1566,7 +1567,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         plan::add_identity(&mut p);
     }
     if cli.profile == profile::Profile::Cnsa2 {
-        let extra = "--profile cnsa2: one more TLS handshake per TLS target, offering only ML-KEM-1024 groups (SecP384r1MLKEM1024, MLKEM1024), to the same host and port";
+        let extra = "--profile cnsa2: up to two more TLS handshakes per TLS target, to the same host and port: one offering only pure MLKEM1024 (if refused, one more offering the hybrid SecP384r1MLKEM1024, to say how close it is), and, if accepted, one offering MLKEM1024 first among other groups";
         if !p.outbound.is_empty() {
             p.outbound.push(extra.into());
         } else if !p.local_connections.is_empty() {
