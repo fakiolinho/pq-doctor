@@ -2,6 +2,8 @@
 
 `pq-doctor k8s` runs as a pod. It lists every Service and Ingress through the Kubernetes API, and probes each port that looks like TLS, SSH or a database from *inside* the cluster, the way your workloads see them.
 
+To run it once from your laptop, with the kubectl context you already use, see [From your laptop: `kubectl pq-doctor`](#kubectl-pq-doctor). To run it on a schedule, install it with Helm or kubectl.
+
 ```
 pq-doctor · k8s · 6 layers checked
 
@@ -17,6 +19,36 @@ pq-doctor · k8s · 6 layers checked
 ```
 
 *(A real run on minikube: see [`e2e/k8s.sh`](https://github.com/fakiolinho/pq-doctor/blob/main/e2e/k8s.sh).)*
+
+## From your laptop: `kubectl pq-doctor` { #kubectl-pq-doctor }
+
+```bash
+kubectl krew install pq-doctor      # or: any pq-doctor binary works as `pq-doctor cluster`
+kubectl pq-doctor --plan            # what it would create and contact, without doing it
+kubectl pq-doctor                   # audit the current context's cluster
+kubectl pq-doctor -n shop --profile cnsa2 --strict --format html -o shop.html
+```
+
+A laptop can't reach ClusterIP services, so `kubectl pq-doctor` (the same as `pq-doctor cluster`) runs the audit in the cluster:
+
+1. With your kubeconfig and credentials, through `kubectl`, it creates a ServiceAccount and a Job `pq-doctor-run-<id>` in the namespace `pq-doctor` (`--job-namespace`, created if it doesn't exist), and a ClusterRole and binding with the read-only rules of the manifest below: list Services, Ingresses and OpenShift Routes, get the `kube-system` namespace.
+2. The Job runs `pq-doctor k8s` from the image of the same version, `ghcr.io/fakiolinho/pq-doctor:<version>`. It runs as non-root with a read-only root filesystem and no capabilities.
+3. It reads the Job's report and shows it here in the format you asked for (`--format`, `-o`, `--profile`, `--strict`, `--redact`), and exits as `pq-doctor k8s` would.
+4. It removes everything it created, also when something fails. Every object is labelled `app.kubernetes.io/managed-by=pq-doctor-cluster`. If a run is interrupted, `kubectl pq-doctor --cleanup` removes what it left, and the Job removes itself 10 minutes after it ends anyway.
+
+Your kubectl user needs to be allowed to create those objects. `--plan` lists them, with the exact rules.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--context <name>`, `--kubeconfig <file>` | kubectl's | Which cluster. kubectl doesn't pass its own `--context` to plugins, so give it here |
+| `--image <ref>` | `ghcr.io/fakiolinho/pq-doctor:<version>` | Where the cluster can't pull from ghcr.io: a copy in your registry |
+| `--job-namespace <ns>` | `pq-doctor` | Where the ServiceAccount and Job go |
+| `--wait <seconds>` | 300 | How long to wait for the Job |
+| `--keep` | off | Leave the objects, for debugging |
+| `--cleanup` | | Remove what earlier runs left, then exit |
+| `-n`, `--exclude-namespace`, `--all-ports`, `--no-ingresses`, `--parallel`, `--rate`, `--timeout` | as `k8s` | Passed to the in-cluster run |
+
+If the image can't be pulled, it stops within seconds with the reason, instead of waiting.
 
 ## Install with Helm
 
@@ -179,9 +211,9 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 | `--services-json <file>`, `--ingresses-json <file>`, `--routes-json <file>` | Read `kubectl get ... -o json` (or `oc get routes -A -o json`) output instead of the API (see [Outside the cluster](#outside-the-cluster)) |
 | `--json`, `--fix`, `--strict`, `--brief`, `--timeout` | As everywhere else |
 
-## Outside the cluster
+## Outside the cluster, without creating anything
 
-Discovery needs the in-cluster service account. From a laptop, feed it `kubectl` output instead:
+[`kubectl pq-doctor`](#kubectl-pq-doctor) runs the audit in the cluster for you. If you can't create objects in the cluster, `k8s` can read `kubectl` output instead:
 
 ```bash
 kubectl get svc -A -o json > svc.json

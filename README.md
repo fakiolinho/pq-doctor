@@ -179,6 +179,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.17.
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself; `--no-exec` reads each container's filesystem from the host instead (`docker export`), running nothing inside. |
 | `pq-doctor image <ref\|file.tar\|->` | Audits a container image without running it: reads its layers (a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has) in memory and judges its OS, system OpenSSL, runtimes and Go binaries by version. Never pulls without `--online`. |
 | `pq-doctor k8s` | Discovers Services, Ingresses and OpenShift Routes through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
+| `kubectl pq-doctor` (`pq-doctor cluster`) | The same audit, from your laptop: runs `k8s` in the current context's cluster as a short-lived Job, prints the report, removes what it created. Install with `kubectl krew install pq-doctor`. |
 | `pq-doctor swarm` | Probes the published ports of Docker Swarm services. |
 | `pq-doctor nomad` | Probes the services in Nomad's service catalog, through its API. |
 | `pq-doctor ecs` | Amazon ECS/Fargate: each load balancer listener's TLS policy (PQ or not), then the listener. Runs the aws CLI with `--online`, or reads its saved JSON. |

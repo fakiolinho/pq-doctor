@@ -10,6 +10,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **`kubectl pq-doctor` (`pq-doctor cluster`): audit a cluster from your laptop** ([#127](https://github.com/fakiolinho/pq-doctor/issues/127)). It runs `k8s` in the current kubectl context's cluster as a short-lived Job (image of the same version, read-only ClusterRole, non-root), shows the Job's report here in any format, with `--profile`, `--strict` and exit codes as usual, and removes everything it created. `--plan` shows what it would create; `--cleanup` removes what an interrupted run left; `--image` takes an internal registry; `--context` and `--kubeconfig` pick the cluster. Named `kubectl-pq_doctor`, as krew installs it, the binary runs `cluster`. Each release attaches a krew manifest, `pq-doctor.krew.yaml`.
+
 - **The Helm chart is on [Artifact Hub](https://artifacthub.io/packages/helm/pq-doctor/pq-doctor)** ([#125](https://github.com/fakiolinho/pq-doctor/issues/125)). A workflow pushes the repository metadata (`charts/artifacthub-repo.yml`) next to the chart, for the verified-publisher badge.
 - An Artifact Hub badge in the README ([#128](https://github.com/fakiolinho/pq-doctor/issues/128)).
 
