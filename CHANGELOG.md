@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-07
+
 ### Added
 
 - **Helm chart** ([#115](https://github.com/fakiolinho/pq-doctor/issues/115)): `helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor`.

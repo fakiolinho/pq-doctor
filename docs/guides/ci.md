@@ -36,14 +36,14 @@ jobs:
         run: pq-doctor probe --strict --fix https://shop.example.com https://api.example.com
 ```
 
-`install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.16.1` (put it before `sh`) so a new release can't change a build by itself.
+`install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.17.0` (put it before `sh`) so a new release can't change a build by itself.
 
 To download the binary yourself, check it the same way. Never install a tarball you haven't checked:
 
 ```yaml
       - name: Install pq-doctor (checked against SHA256SUMS)
         run: |
-          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.16.1
+          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.17.0
           curl -sSfLO "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
           curl -sSfLO "$base/SHA256SUMS"
           sha256sum --check --ignore-missing SHA256SUMS
