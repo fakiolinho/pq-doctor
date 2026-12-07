@@ -21,6 +21,7 @@
   <a href="https://crates.io/crates/pq-doctor"><img alt="crates.io" src="https://img.shields.io/crates/v/pq-doctor.svg"></a>
   <a href="https://fakiolinho.github.io/pq-doctor/"><img alt="Docs" src="https://img.shields.io/badge/docs-fakiolinho.github.io%2Fpq--doctor-7e57c2.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <a href="https://artifacthub.io/packages/helm/pq-doctor/pq-doctor"><img alt="Artifact Hub" src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/pq-doctor"></a>
 </p>
 
 <!-- screenshot:scan -->
