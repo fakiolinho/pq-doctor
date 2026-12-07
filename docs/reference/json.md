@@ -69,7 +69,7 @@ With [`--redact`](security.md#redacted-reports), `asset` and `hostname` are pseu
 
 | Scope | `asset` |
 |---|---|
-| `k8s`, in the cluster | The UID of the `kube-system` namespace (one `GET /api/v1/namespaces/kube-system`; the [manifest](../guides/kubernetes.md#install) grants `get` on that one namespace). If it can't be read (403, an older manifest), the API server address `$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, with a note on stderr. Never the pod's hostname. |
+| `k8s`, in the cluster | The UID of the `kube-system` namespace (one `GET /api/v1/namespaces/kube-system`; the [manifest](../guides/kubernetes.md#install-with-kubectl) grants `get` on that one namespace). If it can't be read (403, an older manifest), the API server address `$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, with a note on stderr. Never the pod's hostname. |
 | `k8s`, from `--services-json` / `--ingresses-json` | The current kubeconfig context, from `kubectl config current-context` (local, no network). Without kubectl or a current context: the hostname. |
 | `mesh` | As `k8s`: the `kube-system` namespace UID in the cluster, the kubectl context from `--from-json` files. |
 | `swarm` | The swarm's cluster ID (`docker info`); with `--services-json`, the `--swarm-host` address. |

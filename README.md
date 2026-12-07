@@ -99,7 +99,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Telephony-aware.** It reads Asterisk, FreeSWITCH and Kamailio configs (plaintext SIP, TLS pinned to 1.2, unencrypted or SDES media), and probes `sips://`, `wss://` and `turns://`.
 - **Audit-ready.** Every TLS row records the certificate (key, size, expiry), and `--cbom` turns any run into a CycloneDX 1.6 cryptography bill of materials.
 - **Container-aware.** `pq-doctor docker` audits every running container from the host (with `--no-exec`, without exec'ing into them), and `pq-doctor image` reads an image's layers without running it, e.g. `docker save myimg | pq-doctor image - --strict` in CI. The pq-doctor image is about 3 MB to download: a static binary you can `COPY --from` into any image as a CI gate.
-- **Kubernetes-native.** `pq-doctor k8s` discovers every Service, Ingress and OpenShift Route in a cluster and probes them, with read-only RBAC and a ready-made CronJob (an SCC-compatible one for OpenShift).
+- **Kubernetes-native.** `pq-doctor k8s` discovers every Service, Ingress and OpenShift Route in a cluster and probes them, with read-only RBAC and a ready-made CronJob (an SCC-compatible one for OpenShift), installed by a signed Helm chart or plain manifests.
 - **Beyond Docker and Kubernetes.** `docker --engine` covers Podman (rootless too), containerd (nerdctl) and Incus; `swarm` probes Swarm services' published ports; `nomad` probes Nomad's service catalog; `ecs` judges ECS/Fargate load balancers' TLS policies (PQ or not) and probes them; `mesh` judges Istio, Linkerd and Consul mesh mTLS between services, which no probe sees.
 - **Whole cloud accounts.** `pq-doctor cloud aws|gcp|azure` judges every load balancer, CloudFront distribution, API Gateway domain, Google Cloud SSL policy, Front Door domain, Application Gateway and App Service by its TLS settings, through the cloud's own CLI (read-only, `--online`) or its saved JSON, and puts ACM, Certificate Manager and Key Vault certificates in the CBOM.
 - **Heals.** `pq-doctor heal` turns every red row into exact steps for your OS: the upgrade, the config line, the reload, and the check. It changes nothing itself.
@@ -142,8 +142,8 @@ pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://
 # 4. Measure what real visitors negotiated
 pq-doctor logs /var/log/nginx/pq.log
 
-# 5. Audit a whole Kubernetes cluster
-kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/pq-doctor.yaml
+# 5. Audit a whole Kubernetes cluster (or kubectl apply -f deploy/k8s/pq-doctor.yaml)
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 -n pq-doctor --create-namespace
 ```
 
 ## Commands
@@ -258,7 +258,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 - [CBOM and certificate inventory](https://fakiolinho.github.io/pq-doctor/reference/cbom/)
 - [Docker](https://fakiolinho.github.io/pq-doctor/guides/docker/): audit running containers, probe Docker networks, CI gates in images
 - [Container images](https://fakiolinho.github.io/pq-doctor/guides/images/): audit an image without running it
-- [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/): in-cluster audits, RBAC, CronJob
+- [Kubernetes](https://fakiolinho.github.io/pq-doctor/guides/kubernetes/): Helm chart, in-cluster audits, RBAC, CronJob
 - [Other runtimes and orchestrators](https://fakiolinho.github.io/pq-doctor/guides/orchestrators/): Podman, containerd, Incus, Swarm, Nomad, OpenShift, ECS/Fargate, service meshes
 - [Cloud accounts](https://fakiolinho.github.io/pq-doctor/guides/cloud/): AWS, Google Cloud and Azure, with minimal IAM policies and an offline review flow
 - [Push reports to a fleet server](https://fakiolinho.github.io/pq-doctor/guides/push/): `pq-doctor push` from cron, a systemd timer or CI

@@ -1,0 +1,199 @@
+# pq-doctor Helm chart. Every mode mirrors a manifest in deploy/k8s, with the
+# same RBAC and the same least-privilege securityContext.
+# Guide: https://fakiolinho.github.io/pq-doctor/guides/kubernetes/
+
+# What to install:
+#   cluster    `pq-doctor k8s` as a weekly CronJob, with a read-only
+#              ClusterRole: list Services and Ingresses, get namespace
+#              kube-system (deploy/k8s/pq-doctor.yaml).
+#   namespaced The same CronJob with a Role per namespace, no cluster-wide
+#              access (deploy/k8s/pq-doctor-namespaced.yaml).
+#   daemonset  `pq-doctor scan` once on every node, from the node's network
+#              namespace with its /etc read-only; no API access
+#              (deploy/k8s/pq-doctor-daemonset.yaml). Needs a namespace that
+#              allows the Privileged Pod Security Standard.
+mode: cluster
+
+# OpenShift (deploy/k8s/pq-doctor-openshift.yaml): no fixed UID or GID in the
+# pod securityContext, so the restricted-v2 SCC assigns one from the
+# namespace's range, and `list` on route.openshift.io Routes in the
+# ClusterRole (cluster mode) or the Roles (namespaced mode).
+openshift: false
+
+# The service-mesh audit, `pq-doctor mesh` (deploy/k8s/pq-doctor-mesh.yaml):
+# a separate ClusterRole, bound with a RoleBinding only in each namespace
+# below, that can list Deployments, DaemonSets, StatefulSets and Consul
+# Meshes, and its own CronJob. The default role is not widened. Cluster and
+# namespaced modes only. Each namespace must exist: list only the meshes
+# you run.
+mesh:
+  enabled: false
+  namespaces:
+    - istio-system
+    - linkerd
+    - consul
+  schedule: "30 6 * * 1" # Mondays 06:30
+  # Extra arguments for `pq-doctor mesh`, e.g. ["--strict"].
+  extraArgs: []
+
+image:
+  repository: ghcr.io/fakiolinho/pq-doctor
+  # Default: the chart's appVersion (the pq-doctor release it was cut with).
+  tag: ""
+  # sha256:... pins the image by digest; it wins over the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# --- CronJob (cluster, namespaced, mesh) ---
+
+schedule: "0 6 * * 1" # Mondays 06:00
+# An IANA time zone for the schedules, e.g. Europe/Athens. Empty: the
+# controller manager's time zone (usually UTC).
+timeZone: ""
+suspend: false
+concurrencyPolicy: Forbid
+successfulJobsHistoryLimit: 3
+failedJobsHistoryLimit: 1
+# Seconds after the schedule a missed run may still start. null: no limit.
+startingDeadlineSeconds: null
+backoffLimit: 0
+ttlSecondsAfterFinished: 604800 # a week, so last run's logs stay
+
+# --- What pq-doctor runs ---
+
+# Output in the pod's log: json (one report, for log pipelines) or table.
+format: json
+# At most N new connections per second (`--rate`), e.g. "10" or "0.5".
+# Empty: no limit in cluster mode, 10 in namespaced mode (as its manifest).
+rate: ""
+# The report's `asset` (`--asset`). Empty: the cluster (the kube-system
+# namespace UID; in namespaced mode the API server address). The DaemonSet
+# always names each report after its node.
+asset: ""
+# `--asset-label` for every report, e.g. {env: prod, team: platform}.
+assetLabels: {}
+# `--online`: the scan's outbound checks. Not needed to push.
+online: false
+# Extra arguments for `pq-doctor k8s` (or `scan` in daemonset mode), e.g.
+# ["--exclude-namespace", "kube-system", "--all-ports"].
+extraArgs: []
+
+namespaced:
+  # Namespaces to audit in namespaced mode: a Role and RoleBinding in each,
+  # and `--namespace` for each. Empty: the release namespace only.
+  namespaces: []
+
+# Send each report to a fleet server that accepts pq-doctor JSON
+# (`pq-doctor push`, https://fakiolinho.github.io/pq-doctor/guides/push/).
+# The CronJob writes its report to an emptyDir and a second container pushes
+# it; the DaemonSet pushes each node's scan.
+push:
+  enabled: false
+  # The server's ingest URL, e.g. https://control.example/api/v1/reports.
+  url: ""
+  # The token is read only from this Secret, into PQ_DOCTOR_TOKEN. It is
+  # never a value of this chart. Create it first:
+  #   kubectl -n pq-doctor create secret generic pq-doctor-push --from-literal=token=...
+  tokenSecret:
+    name: ""
+    key: token
+  # A private CA for the server's certificate (`--ca`), from a ConfigMap.
+  # The Mozilla roots are always trusted.
+  ca:
+    configMap: ""
+    key: ca.pem
+
+# --- Pod settings ---
+
+serviceAccount:
+  create: true
+  # Default: the full name of the release.
+  name: ""
+  annotations: {}
+
+# Create the ClusterRole/Role and bindings. With false, bind your own.
+rbac:
+  create: true
+
+# As every manifest in deploy/k8s: non-root as 65532 (distroless nonroot),
+# seccomp RuntimeDefault. With openshift: true, runAsUser, runAsGroup and
+# fsGroup are left out for the SCC to assign.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# The CronJobs' container (and the push container).
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    memory: 64Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""
+
+# Added to every object, and to pods only.
+commonLabels: {}
+commonAnnotations: {}
+podLabels: {}
+podAnnotations: {}
+
+# --- DaemonSet (mode: daemonset) ---
+
+daemonset:
+  # The node's network namespace, so the scan's local handshakes reach the
+  # node's own SSH, HTTPS and database ports. Without it the scan sees the pod.
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  # The node's /etc, read-only at /host/etc (`--config-root /host`): the
+  # crypto policy and Asterisk, FreeSWITCH and Kamailio configs.
+  hostEtc:
+    enabled: true
+    path: /etc
+  # Merged with assetLabels.
+  assetLabels:
+    kind: k8s-node
+  # Control-plane nodes too; set [] to scan workers only.
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  updateStrategy: {}
+  # The scan (an init container: it runs once per pod).
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  # Keeps the pod, and the scan's log, until the next rollout restart.
+  pause:
+    image: registry.k8s.io/pause:3.10
+    pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 1m
+        memory: 4Mi
+      limits:
+        memory: 16Mi
+
+# `helm test`: runs the configured command with --plan (reads and contacts
+# nothing) to check that the image starts and the arguments parse.
+tests:
+  enabled: true

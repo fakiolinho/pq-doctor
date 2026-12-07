@@ -4,6 +4,15 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Helm chart** ([#115](https://github.com/fakiolinho/pq-doctor/issues/115)): `helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor`.
+    - **Modes.** Every manifest in `deploy/k8s`, with the same RBAC and securityContext: the cluster CronJob (default), `mode: namespaced`, `openshift: true`, `mesh.enabled` and the node DaemonSet (`mode: daemonset`).
+    - **Push.** `push.enabled` sends every report to a fleet server. The token comes only from a Secret.
+    - **Values.** Schedule, image tag or digest, `--format`, `--rate`, asset and asset labels, extra arguments, resources and scheduling. `values.schema.json` checks them.
+    - **Checks.** `helm test` runs the command with `--plan`. CI lints the chart, renders every mode, validates it with kubeconform and checks parity with the manifests (`scripts/helm_check.sh`).
+    - **Release.** Every release pushes the chart to ghcr.io with the release's version and signs it with cosign. The chart carries Artifact Hub metadata (`charts/artifacthub-repo.yml`).
+
 ## 0.16.1 - 2026-12-06
 
 Docs and contract fixes: link previews for the docs site, and the documented, tested asset contract for fleet reports.

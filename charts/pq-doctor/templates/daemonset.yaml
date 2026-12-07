@@ -1,0 +1,119 @@
+{{- if eq .Values.mode "daemonset" }}
+{{- $v := .Values }}
+{{- $d := .Values.daemonset }}
+{{- $name := printf "%s-node" (include "pq-doctor.fullname" .) | trunc 63 | trimSuffix "-" }}
+# `pq-doctor scan` once per node (an init container), from the node's network
+# namespace with the node's /etc read-only. Not privileged, no hostPID, no
+# capabilities, no API access. hostNetwork and hostPath are outside the
+# Baseline Pod Security Standard: the namespace has to allow Privileged.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pq-doctor.labels" . | nindent 4 }}
+    app.kubernetes.io/component: node
+  {{- with $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "pq-doctor.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: node
+  {{- with $d.updateStrategy }}
+  updateStrategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "pq-doctor.labels" . | nindent 8 }}
+        app.kubernetes.io/component: node
+        {{- with $v.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $v.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "pq-doctor.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      hostNetwork: {{ $d.hostNetwork }}
+      {{- with $d.dnsPolicy }}
+      dnsPolicy: {{ . }}
+      {{- end }}
+      {{- with $v.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $v.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- include "pq-doctor.podSecurityContext" . | nindent 8 }}
+      {{- $tolerations := concat $d.tolerations $v.tolerations }}
+      {{- with $tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $v.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $v.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: scan
+          image: {{ include "pq-doctor.image" . }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            {{- if $v.push.enabled }}
+            {{- include "pq-doctor.tokenEnv" . | nindent 12 }}
+            {{- end }}
+          args:
+            {{- include "pq-doctor.nodeArgs" . | fromJsonArray | toYaml | nindent 12 }}
+          securityContext:
+            {{- toYaml $v.securityContext | nindent 12 }}
+          {{- $mounts := list }}
+          {{- if $d.hostEtc.enabled }}
+          {{- $mounts = append $mounts (dict "name" "host-etc" "mountPath" "/host/etc" "readOnly" true) }}
+          {{- end }}
+          {{- if and $v.push.enabled $v.push.ca.configMap }}
+          {{- $mounts = append $mounts (dict "name" "push-ca" "mountPath" "/etc/pq-doctor/ca" "readOnly" true) }}
+          {{- end }}
+          {{- with $mounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml $d.resources | nindent 12 }}
+      containers:
+        - name: pause
+          image: {{ $d.pause.image }}
+          imagePullPolicy: {{ $d.pause.pullPolicy }}
+          securityContext:
+            {{- toYaml $v.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml $d.pause.resources | nindent 12 }}
+      {{- $volumes := list }}
+      {{- if $d.hostEtc.enabled }}
+      {{- $volumes = append $volumes (dict "name" "host-etc" "hostPath" (dict "path" $d.hostEtc.path "type" "Directory")) }}
+      {{- end }}
+      {{- if and $v.push.enabled $v.push.ca.configMap }}
+      {{- $volumes = append $volumes (dict "name" "push-ca" "configMap" (dict "name" $v.push.ca.configMap "items" (list (dict "key" $v.push.ca.key "path" $v.push.ca.key)))) }}
+      {{- end }}
+      {{- with $volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

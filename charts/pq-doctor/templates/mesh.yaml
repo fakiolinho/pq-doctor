@@ -1,0 +1,58 @@
+{{- if and .Values.mesh.enabled (ne .Values.mode "daemonset") }}
+{{- $name := printf "%s-mesh" (include "pq-doctor.fullname" .) | trunc 52 | trimSuffix "-" }}
+{{- if .Values.rbac.create }}
+# A separate role: the default one is not widened. Pod templates can hold
+# env values: pq-doctor reads them in memory and reports only image tags and
+# COMPLIANCE_POLICY.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pq-doctor.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mesh
+  {{- with $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "daemonsets", "statefulsets"]
+    verbs: ["list"]
+  - apiGroups: ["consul.hashicorp.com"]
+    resources: ["meshes"]
+    verbs: ["list"]
+{{- range $ns := .Values.mesh.namespaces }}
+---
+# Bound only in {{ $ns }}.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "pq-doctor.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: mesh
+  {{- with $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "pq-doctor.serviceAccountName" $ }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+---
+{{- end }}
+{{ include "pq-doctor.cronJob" (dict
+  "root" .
+  "name" $name
+  "component" "mesh"
+  "schedule" .Values.mesh.schedule
+  "command" "mesh"
+  "args" (include "pq-doctor.meshArgs" .)) }}
+{{- end }}

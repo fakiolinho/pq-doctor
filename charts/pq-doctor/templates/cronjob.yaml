@@ -1,0 +1,9 @@
+{{- if ne .Values.mode "daemonset" }}
+{{- include "pq-doctor.cronJob" (dict
+  "root" .
+  "name" (include "pq-doctor.fullname" .)
+  "component" "k8s"
+  "schedule" .Values.schedule
+  "command" "k8s"
+  "args" (include "pq-doctor.k8sArgs" .)) }}
+{{- end }}

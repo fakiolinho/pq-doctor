@@ -1,0 +1,251 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "pq-doctor chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "labelMap": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9_.-]{1,63}$" },
+      "additionalProperties": { "type": "string", "maxLength": 256 }
+    },
+    "stringList": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "dns1123": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+      "maxLength": 63
+    },
+    "schedule": {
+      "type": "string",
+      "minLength": 1
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "type": "object" },
+        "limits": { "type": "object" },
+        "claims": { "type": "array" }
+      }
+    },
+    "pullPolicy": {
+      "type": "string",
+      "enum": ["Always", "IfNotPresent", "Never"]
+    }
+  },
+  "properties": {
+    "mode": {
+      "description": "cluster: the CronJob with a read-only ClusterRole; namespaced: Roles only; daemonset: a scan on every node",
+      "type": "string",
+      "enum": ["cluster", "namespaced", "daemonset"]
+    },
+    "openshift": {
+      "description": "No fixed UID/GID (restricted-v2 SCC) and list on route.openshift.io Routes",
+      "type": "boolean"
+    },
+    "mesh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "namespaces", "schedule"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "namespaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/dns1123" }
+        },
+        "schedule": { "$ref": "#/definitions/schedule" },
+        "extraArgs": { "$ref": "#/definitions/stringList" }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "digest": {
+          "type": "string",
+          "pattern": "^(sha256:[a-f0-9]{64})?$"
+        },
+        "pullPolicy": { "$ref": "#/definitions/pullPolicy" }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" } }
+      }
+    },
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "schedule": { "$ref": "#/definitions/schedule" },
+    "timeZone": { "type": "string" },
+    "suspend": { "type": "boolean" },
+    "concurrencyPolicy": {
+      "type": "string",
+      "enum": ["Allow", "Forbid", "Replace"]
+    },
+    "successfulJobsHistoryLimit": { "type": "integer", "minimum": 0 },
+    "failedJobsHistoryLimit": { "type": "integer", "minimum": 0 },
+    "startingDeadlineSeconds": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "backoffLimit": { "type": "integer", "minimum": 0 },
+    "ttlSecondsAfterFinished": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "format": {
+      "description": "What the pod's log shows: one JSON report, or a table",
+      "type": "string",
+      "enum": ["json", "table"]
+    },
+    "rate": {
+      "description": "--rate: at most N new connections per second; empty for the mode's default",
+      "type": ["string", "number"],
+      "pattern": "^([0-9]+(\\.[0-9]+)?(/s)?)?$",
+      "minimum": 0
+    },
+    "asset": { "type": "string" },
+    "assetLabels": { "$ref": "#/definitions/labelMap" },
+    "online": { "type": "boolean" },
+    "extraArgs": { "$ref": "#/definitions/stringList" },
+    "namespaced": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "namespaces": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/dns1123" }
+        }
+      }
+    },
+    "push": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "url": {
+          "description": "The fleet server's ingest URL; https:// (http:// only reaches a server on the same machine)",
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        },
+        "tokenSecret": {
+          "description": "The Secret holding the token (read into PQ_DOCTOR_TOKEN); the token itself is never a value",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "key": { "type": "string", "minLength": 1 }
+          }
+        },
+        "ca": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "configMap": { "type": "string" },
+            "key": { "type": "string", "minLength": 1 }
+          }
+        }
+      },
+      "if": {
+        "properties": { "enabled": { "const": true } }
+      },
+      "then": {
+        "required": ["url", "tokenSecret"],
+        "properties": {
+          "url": { "minLength": 1 },
+          "tokenSecret": {
+            "required": ["name", "key"],
+            "properties": { "name": { "minLength": 1 } }
+          }
+        }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": { "type": "string" },
+        "annotations": { "$ref": "#/definitions/stringMap" }
+      }
+    },
+    "rbac": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "boolean" }
+      }
+    },
+    "podSecurityContext": { "type": "object" },
+    "securityContext": { "type": "object" },
+    "resources": { "$ref": "#/definitions/resources" },
+    "nodeSelector": { "$ref": "#/definitions/stringMap" },
+    "tolerations": { "type": "array", "items": { "type": "object" } },
+    "affinity": { "type": "object" },
+    "priorityClassName": { "type": "string" },
+    "commonLabels": { "$ref": "#/definitions/stringMap" },
+    "commonAnnotations": { "$ref": "#/definitions/stringMap" },
+    "podLabels": { "$ref": "#/definitions/stringMap" },
+    "podAnnotations": { "$ref": "#/definitions/stringMap" },
+    "daemonset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hostNetwork": { "type": "boolean" },
+        "dnsPolicy": {
+          "type": "string",
+          "enum": ["", "ClusterFirstWithHostNet", "ClusterFirst", "Default", "None"]
+        },
+        "hostEtc": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "path": { "type": "string", "pattern": "^/" }
+          }
+        },
+        "assetLabels": { "$ref": "#/definitions/labelMap" },
+        "tolerations": { "type": "array", "items": { "type": "object" } },
+        "updateStrategy": { "type": "object" },
+        "resources": { "$ref": "#/definitions/resources" },
+        "pause": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": { "type": "string", "minLength": 1 },
+            "pullPolicy": { "$ref": "#/definitions/pullPolicy" },
+            "resources": { "$ref": "#/definitions/resources" }
+          }
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "global": {
+      "description": "Set by Helm for subcharts",
+      "type": "object"
+    }
+  }
+}

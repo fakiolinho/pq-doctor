@@ -1,0 +1,8 @@
+mode: daemonset
+push:
+  enabled: true
+  url: https://control.example/api/v1/reports
+  tokenSecret:
+    name: pq-doctor-push
+assetLabels:
+  env: prod

@@ -1,0 +1,61 @@
+{{- $ns := .Release.Namespace }}
+{{- $name := include "pq-doctor.fullname" . }}
+{{- if eq .Values.mode "daemonset" }}
+pq-doctor scans every node once: DaemonSet {{ $ns }}/{{ $name }}-node.
+
+hostNetwork and the hostPath mount need a namespace that allows the
+Privileged Pod Security Standard. If pods don't start, label it:
+
+  kubectl label namespace {{ $ns }} pod-security.kubernetes.io/enforce=privileged --overwrite
+
+{{- if .Values.push.enabled }}
+
+Each node's report is pushed to {{ .Values.push.url }}.
+Delivery, per pod:
+
+  kubectl -n {{ $ns }} logs <pod> -c scan
+{{- else }}
+
+Collect every node's report and merge them:
+
+  mkdir -p reports
+  for p in $(kubectl -n {{ $ns }} get pods -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=node -o name); do
+    kubectl -n {{ $ns }} logs "$p" -c scan > "reports/${p#pod/}.json"
+  done
+  pq-doctor merge reports/
+{{- end }}
+
+Scan again:
+
+  kubectl -n {{ $ns }} rollout restart daemonset/{{ $name }}-node
+{{- else }}
+pq-doctor audits {{ if eq .Values.mode "namespaced" }}{{ if .Values.namespaced.namespaces }}{{ join ", " .Values.namespaced.namespaces }}{{ else }}namespace {{ $ns }}{{ end }} (namespace-scoped Roles only){{ else }}the cluster's Services{{ if .Values.openshift }}, Ingresses and Routes{{ else }} and Ingresses{{ end }} (read-only ClusterRole){{ end }}
+on schedule "{{ .Values.schedule }}": CronJob {{ $ns }}/{{ $name }}.
+
+Run it now:
+
+  kubectl -n {{ $ns }} create job --from=cronjob/{{ $name }} {{ $name }}-now
+  kubectl -n {{ $ns }} wait --for=condition=Complete job/{{ $name }}-now --timeout=10m
+{{- if .Values.push.enabled }}
+  kubectl -n {{ $ns }} logs job/{{ $name }}-now -c push
+
+The report goes to {{ .Values.push.url }}; the token comes from
+Secret {{ .Values.push.tokenSecret.name }} (key {{ .Values.push.tokenSecret.key }}). Create it if it doesn't exist:
+
+  kubectl -n {{ $ns }} create secret generic {{ .Values.push.tokenSecret.name }} --from-literal={{ .Values.push.tokenSecret.key }}=<token>
+{{- else }}
+  kubectl -n {{ $ns }} logs job/{{ $name }}-now
+
+To send every report to a fleet server, set push.enabled, push.url and
+push.tokenSecret.name (a Secret with the token).
+{{- end }}
+{{- if .Values.mesh.enabled }}
+
+Mesh audit (CronJob {{ $ns }}/{{ $name }}-mesh, bound in {{ join ", " .Values.mesh.namespaces }}):
+
+  kubectl -n {{ $ns }} create job --from=cronjob/{{ $name }}-mesh {{ $name }}-mesh-now
+{{- end }}
+{{- end }}
+
+Check the release: helm test {{ .Release.Name }} -n {{ $ns }}
+Guide: https://fakiolinho.github.io/pq-doctor/guides/kubernetes/
