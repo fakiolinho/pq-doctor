@@ -18,10 +18,13 @@ pq-doctor · fleet · 3 assets from 3 reports
     local-ports                 probe        0%       0       0        4  unknown
     web-01                      host        54%      11       3        0  not PQ ready
 
-  Fix first across the fleet
-   1. outbound-curl    not PQ ready on 2 assets (4 rows)
-   2. system-openssl   not PQ ready on 2 assets (2 rows)
-   3. outbound-node    not PQ ready on 1 asset (1 row)
+  Fix first
+   1. LibreSSL 3.3.6 has no ML-KEM
+      Upgrade: needs LibreSSL 4.3+ or OpenSSL 3.5+ · web-01 · 5 rows
+   2. OpenSSL 3.0.13 has no ML-KEM
+      Upgrade: needs OpenSSL 3.5+ · pq-doctor-heal-plan:ubuntu · 3 rows
+   3. No encryption at all: the service accepts plaintext
+      Turn TLS on, then make it post-quantum · web-01 · 3 rows
    ...
 
   Fleet: 3 assets · 17 of 38 layers PQ ready (44%)
@@ -64,12 +67,14 @@ If nothing readable is left, `merge` exits 1.
 | `os` | By the OS of host audits. A report's `os` is the machine that made it, which is the asset only for `scan`, so every other scope is grouped as `not a host audit` |
 | `scope` | By command: `host`, `probe`, `k8s`, ... |
 
+**What to fix first.** `merge` groups the rows that aren't ready by cause, so one fix shows once with every row it covers. Most red rows on a machine share a cause: a TLS library too old for ML-KEM, named with its version in the rows ("LibreSSL 3.3.6 has no ML-KEM": curl, Ruby, git and the system library all at once). The other causes are services with no TLS at all, servers configured with classical groups only, and old runtime versions left installed. Rows that fit none of these are grouped by their own fix. Causes are ordered by how many assets they touch, then how many rows.
+
 **Outputs.** Every `--format` works:
 
-- `table`: a line per asset, what to fix first across the fleet, and the totals.
+- `table`: a line per asset, what to fix first (grouped by cause, below), and the totals.
 - `json`: the fleet report: the same envelope as every command, with `scope` `fleet`, an `assets` list, and every row tagged with its `asset` ([JSON output](../reference/json.md#fleet-reports-merge)).
-- `html`: the [HTML report](html-report.md) with fleet coverage in the verdict card, a searchable assets table, and the rows grouped as `--group-by` says.
-- `markdown`: the totals, the assets table and what to fix first.
+- `html`: the [HTML report](html-report.md), fleet-shaped: how many assets need action, what to fix first by cause (each opens to its rows and steps), the assets worst first (click one to see its rows), then the rows grouped as `--group-by` says, showing only those that need action until you press **Show all rows**.
+- `markdown`: the totals, the assets table and what to fix first, by cause.
 - `sarif`: every row that isn't PQ ready, each under its own asset.
 - `--cbom`: one CycloneDX CBOM of every report's components.
 

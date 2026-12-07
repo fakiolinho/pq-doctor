@@ -330,6 +330,129 @@ pub struct FixFirst {
     pub rows: u64,
 }
 
+/// One row a cause covers.
+#[derive(Debug, Clone, Serialize)]
+pub struct CauseRow {
+    pub asset: String,
+    pub id: String,
+    pub layer: String,
+    pub status: Status,
+}
+
+/// Rows not PQ ready (or partly ready) for one reason, across the fleet:
+/// what to fix first, in plain words.
+#[derive(Debug, Clone, Serialize)]
+pub struct Cause {
+    /// Stable key: `lib:LibreSSL 3.3.6`, `plaintext`, `classical-groups`,
+    /// `versions`, or `check:<check>`.
+    pub key: String,
+    /// What is wrong ("LibreSSL 3.3.6 has no ML-KEM").
+    pub title: String,
+    /// What to do ("Upgrade: needs LibreSSL 4.3+ or OpenSSL 3.5+").
+    pub action: String,
+    /// Assets with at least one of its rows.
+    pub assets: Vec<String>,
+    pub rows: Vec<CauseRow>,
+}
+
+/// TLS libraries a row's detail names with a version: "LibreSSL 3.3.6".
+const LIBS: &[&str] = &[
+    "OpenSSL",
+    "LibreSSL",
+    "BoringSSL",
+    "GnuTLS",
+    "wolfSSL",
+    "mbedTLS",
+    "NSS",
+];
+
+/// The first "<Library> <version>" in `text`.
+fn named_library(text: &str) -> Option<String> {
+    let words: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | ',' | ';' | ':'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    for w in words.windows(2) {
+        let v = w[1];
+        if LIBS.contains(&w[0])
+            && v.starts_with(|c: char| c.is_ascii_digit())
+            && v.contains('.')
+            && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')
+        {
+            return Some(format!("{} {}", w[0], v.trim_end_matches('.')));
+        }
+    }
+    None
+}
+
+/// "needs LibreSSL 4.3+ or OpenSSL 3.5+" from a detail, without the rest
+/// of the sentence.
+fn needs(text: &str) -> Option<String> {
+    let i = text.find("needs ")?;
+    let rest = &text[i + "needs ".len()..];
+    let end = rest.find([';', '(', '\n']).unwrap_or(rest.len());
+    let n = rest[..end].trim().trim_end_matches('.');
+    (!n.is_empty()).then(|| n.to_string())
+}
+
+/// Why a row isn't PQ ready, as a cause shared across rows and assets.
+pub fn cause_of(f: &Finding) -> (String, String, String) {
+    let d = f.detail.as_str();
+    let fix = f
+        .fix
+        .as_ref()
+        .map(|r| r.summary.clone())
+        .unwrap_or_default();
+    if d.contains("no TLS") || d.contains("plaintext") || d.contains("TLS turned off") {
+        return (
+            "plaintext".into(),
+            "No encryption at all: the service accepts plaintext".into(),
+            "Turn TLS on, then make it post-quantum".into(),
+        );
+    }
+    if f.check.starts_with("versions-") {
+        return (
+            "versions".into(),
+            "Old runtime versions installed alongside new ones".into(),
+            "Remove the old versions, or move what runs on them to a version with ML-KEM".into(),
+        );
+    }
+    if let Some(lib) = named_library(d) {
+        let action = match needs(d) {
+            Some(n) => format!("Upgrade: needs {n}"),
+            None if lib.starts_with("LibreSSL") => {
+                "Upgrade: needs LibreSSL 4.3+ or OpenSSL 3.5+".into()
+            }
+            None => "Upgrade: needs OpenSSL 3.5+".into(),
+        };
+        return (format!("lib:{lib}"), format!("{lib} has no ML-KEM"), action);
+    }
+    if d.contains("classical only") {
+        return (
+            "classical-groups".into(),
+            "Servers that negotiate only classical key exchange".into(),
+            if fix.is_empty() {
+                "Offer X25519MLKEM768 in the server's TLS groups".into()
+            } else {
+                fix
+            },
+        );
+    }
+    let title = if fix.is_empty() {
+        f.layer.clone()
+    } else {
+        fix.trim_end_matches('.').to_string()
+    };
+    let action = f
+        .fix
+        .as_ref()
+        .and_then(|r| r.steps.first())
+        .map(|st| st.text.trim_end_matches(':').to_string())
+        .filter(|t| !t.is_empty() && t.len() <= 160)
+        .unwrap_or_else(|| "See the row's fix".into());
+    (format!("check:{}", f.check), title, action)
+}
+
 /// The fleet: assets, every row (tagged and with unique ids) and what to
 /// fix first.
 #[derive(Debug, Default)]
@@ -339,6 +462,8 @@ pub struct Fleet {
     /// The group of each row, in `findings` order.
     pub groups: Vec<String>,
     pub fix_first: Vec<FixFirst>,
+    /// What to fix, grouped by cause: most assets first.
+    pub causes: Vec<Cause>,
     /// Reports read, and older ones dropped as duplicates.
     pub read: usize,
     pub dropped: usize,
@@ -429,6 +554,7 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
     };
     let mut seen = HashSet::new();
     let mut bad: BTreeMap<String, (BTreeSet<String>, u64)> = BTreeMap::new();
+    let mut causes: BTreeMap<String, Cause> = BTreeMap::new();
     for (a, findings) in assets {
         for mut f in findings {
             let base = format!("{}/{}", a.asset, f.id);
@@ -444,6 +570,25 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
                 let e = bad.entry(f.check.clone()).or_default();
                 e.0.insert(a.asset.clone());
                 e.1 += 1;
+            }
+            if matches!(f.status, Status::NotPq | Status::Partial) {
+                let (key, title, action) = cause_of(&f);
+                let c = causes.entry(key.clone()).or_insert_with(|| Cause {
+                    key,
+                    title,
+                    action,
+                    assets: Vec::new(),
+                    rows: Vec::new(),
+                });
+                if !c.assets.contains(&a.asset) {
+                    c.assets.push(a.asset.clone());
+                }
+                c.rows.push(CauseRow {
+                    asset: a.asset.clone(),
+                    id: f.id.clone(),
+                    layer: f.layer.clone(),
+                    status: f.status,
+                });
             }
             fleet.groups.push(a.group.clone());
             fleet.findings.push(f);
@@ -464,7 +609,28 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
             .then_with(|| a.check.cmp(&b.check))
     });
     fleet.fix_first = first;
+    let mut causes: Vec<Cause> = causes.into_values().collect();
+    // Most assets, then most rows not PQ ready, then most rows.
+    causes.sort_by(|a, b| {
+        let bad = |c: &Cause| c.rows.iter().filter(|r| r.status == Status::NotPq).count();
+        (b.assets.len(), bad(b), b.rows.len())
+            .cmp(&(a.assets.len(), bad(a), a.rows.len()))
+            .then_with(|| a.key.cmp(&b.key))
+    });
+    fleet.causes = causes;
     fleet
+}
+
+/// How many causes the table shows (HTML: 5, then the rest folded).
+pub const CAUSES_SHOWN: usize = 5;
+
+/// Where a cause is: its assets by name, up to three.
+pub fn where_(c: &Cause) -> String {
+    if c.assets.len() <= 3 {
+        c.assets.join(", ")
+    } else {
+        plural(c.assets.len(), "asset", "assets")
+    }
 }
 
 /// How many of the "fix first" checks the outputs show.
@@ -490,6 +656,7 @@ impl Fleet {
             "reports_skipped": skipped,
             "duplicates_dropped": self.dropped,
             "fix_first": self.fix_first.iter().take(FIX_FIRST_SHOWN).collect::<Vec<_>>(),
+            "causes": self.causes,
         })
     }
 
@@ -605,31 +772,32 @@ pub fn table(f: &Fleet, by: &GroupBy, skipped: usize, st: &ui::Style) -> String 
             st.status(a.worst)
         ));
     }
-    if !f.fix_first.is_empty() {
-        out.push_str(&format!("\n  {}\n", st.bold("Fix first across the fleet")));
-        let wc = f
-            .fix_first
-            .iter()
-            .take(FIX_FIRST_SHOWN)
-            .map(|x| x.check.chars().count())
-            .max()
-            .unwrap_or(0);
-        for (i, x) in f.fix_first.iter().take(FIX_FIRST_SHOWN).enumerate() {
+    if !f.causes.is_empty() {
+        out.push_str(&format!("\n  {}\n", st.bold("Fix first")));
+        for (i, c) in f.causes.iter().take(CAUSES_SHOWN).enumerate() {
             out.push_str(&format!(
-                "  {}. {}  {} on {} ({})\n",
+                "  {}. {}\n      {}\n",
                 lpad(&(i + 1).to_string(), 2),
-                pad(&x.check, wc),
-                st.status(Status::NotPq),
-                plural(x.assets as usize, "asset", "assets"),
-                plural(x.rows as usize, "row", "rows")
+                st.bold(&c.title),
+                st.dim(&format!(
+                    "{} · {} · {}",
+                    c.action,
+                    where_(c),
+                    plural(c.rows.len(), "row", "rows")
+                ))
             ));
         }
-        if f.fix_first.len() > FIX_FIRST_SHOWN {
+        if f.causes.len() > CAUSES_SHOWN {
             out.push_str(&format!(
                 "  {}\n",
                 st.dim(&format!(
-                    "and {} more checks; every row is in --json and --format html",
-                    f.fix_first.len() - FIX_FIRST_SHOWN
+                    "and {} more {}; every cause and row is in --format html and --json",
+                    f.causes.len() - CAUSES_SHOWN,
+                    if f.causes.len() - CAUSES_SHOWN == 1 {
+                        "cause"
+                    } else {
+                        "causes"
+                    }
                 ))
             ));
         }
@@ -756,18 +924,18 @@ pub fn markdown(f: &Fleet, by: &GroupBy) -> String {
         ));
         o.push(line);
     }
-    if !f.fix_first.is_empty() {
+    if !f.causes.is_empty() {
         o.push(String::new());
-        o.push("## Fix first across the fleet".into());
+        o.push("## Fix first".into());
         o.push(String::new());
-        for (i, x) in f.fix_first.iter().take(FIX_FIRST_SHOWN).enumerate() {
+        for (i, c) in f.causes.iter().enumerate() {
             o.push(format!(
-                "{}. `{}`: {} on {} ({})",
+                "{}. **{}**: {}. {}, {}.",
                 i + 1,
-                x.check,
-                Status::NotPq.word(),
-                plural(x.assets as usize, "asset", "assets"),
-                plural(x.rows as usize, "row", "rows")
+                cell(&c.title),
+                cell(&c.action),
+                cell(&where_(c)),
+                plural(c.rows.len(), "row", "rows")
             ));
         }
     }
@@ -868,7 +1036,7 @@ mod tests {
         let st = ui::Style::plain(100);
         let t = table(&f, &by, 0, &st);
         assert!(t.contains("env=prod (2 assets)"), "{t}");
-        assert!(t.contains("Fix first across the fleet"), "{t}");
+        assert!(t.contains("Fix first"), "{t}");
         assert!(t.contains("2 of 5 layers PQ ready (40%)"), "{t}");
         let md = markdown(&f, &by);
         assert!(md.contains("| label:env | asset |"), "{md}");
@@ -990,5 +1158,70 @@ mod tests {
         assert!(f.findings[0]
             .id
             .starts_with(&format!("{}/", f.assets[0].asset)));
+    }
+
+    #[test]
+    fn causes_group_rows_by_what_is_wrong() {
+        let row = |check: &str, status: Status, detail: &str| {
+            let mut f = Finding::new("x", status, detail);
+            f.check = check.into();
+            f
+        };
+        let (k, t, a) = cause_of(&row(
+            "outbound-curl",
+            Status::NotPq,
+            "LibreSSL 3.3.6 has no ML-KEM in TLS; needs LibreSSL 4.3+ or OpenSSL 3.5+",
+        ));
+        assert_eq!(k, "lib:LibreSSL 3.3.6");
+        assert_eq!(t, "LibreSSL 3.3.6 has no ML-KEM");
+        assert_eq!(a, "Upgrade: needs LibreSSL 4.3+ or OpenSSL 3.5+");
+        // The same library through another tool: the same cause.
+        let (k2, ..) = cause_of(&row(
+            "outbound-curl",
+            Status::NotPq,
+            "git version 2.54.0, through /usr/lib/libcurl.4.dylib: LibreSSL 3.3.6 has no ML-KEM in TLS",
+        ));
+        assert_eq!(k2, k);
+        assert_eq!(
+            cause_of(&row(
+                "system-openssl",
+                Status::NotPq,
+                "OpenSSL 3.0.13 has no ML-KEM; needs OpenSSL 3.5+; /usr/lib/x (inferred)"
+            ))
+            .2,
+            "Upgrade: needs OpenSSL 3.5+"
+        );
+        assert_eq!(
+            cause_of(&row(
+                "redis",
+                Status::NotPq,
+                "no TLS on this port: plaintext Redis"
+            ))
+            .0,
+            "plaintext"
+        );
+        assert_eq!(
+            cause_of(&row(
+                "versions-node",
+                Status::Partial,
+                "3 of 12 installed versions PQ; classical: 16.14.2 (OpenSSL 1.1.1)"
+            ))
+            .0,
+            "versions"
+        );
+        assert_eq!(
+            cause_of(&row(
+                "tls",
+                Status::NotPq,
+                "TLS 1.3, classical only: secp256r1"
+            ))
+            .0,
+            "classical-groups"
+        );
+        assert_eq!(named_library("OpenSSL 3.5+ needed"), None);
+        assert_eq!(
+            named_library("(LibreSSL 2.8.3)").as_deref(),
+            Some("LibreSSL 2.8.3")
+        );
     }
 }

@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- **The fleet report leads with what to fix first, grouped by cause** ([#130](https://github.com/fakiolinho/pq-doctor/issues/130)). Rows that aren't ready are grouped by why, so one fix shows once with every row and asset it covers: a TLS library too old for ML-KEM, named with its version and what to upgrade to ("LibreSSL 3.3.6 has no ML-KEM: needs LibreSSL 4.3+ or OpenSSL 3.5+"), services with no TLS, classical-only servers, old runtime versions. The HTML opens with how many assets need action and how much the first fixes cover; each cause opens to its rows and steps. The assets table lists the worst first, and clicking an asset filters the rows to it. The rows start filtered to those that need action (**Show all rows** brings back the rest). The command line shows file names, with the full one on hover. The table and Markdown list the same causes, and the JSON adds `summary.causes` (`fix_first` is unchanged).
+
 ### Added
 
 - **The Helm chart is on [Artifact Hub](https://artifacthub.io/packages/helm/pq-doctor/pq-doctor)** ([#125](https://github.com/fakiolinho/pq-doctor/issues/125)). A workflow pushes the repository metadata (`charts/artifacthub-repo.yml`) next to the chart, for the verified-publisher badge.
