@@ -102,6 +102,18 @@ pub struct Evidence {
     /// PQ group the server accepted when offered only PQ groups.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pq_key_exchange: Option<String>,
+    /// `--profile cnsa2`: the group the server accepted when offered only
+    /// pure MLKEM1024.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mlkem1024_key_exchange: Option<String>,
+    /// `--profile cnsa2`: why that handshake failed (the server refused
+    /// ML-KEM-1024, or it couldn't be tried).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mlkem1024_refused: Option<String>,
+    /// `--profile cnsa2`: the group the server selected when offered
+    /// ML-KEM-1024 first among other groups (it must be MLKEM1024).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mlkem1024_preferred: Option<String>,
     /// Handshake signature scheme.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
@@ -521,7 +533,7 @@ impl Coverage {
 
 /// The version of the report's JSON shape (`docs/reference/report.schema.json`).
 /// Additive changes bump the minor, breaking ones the major.
-pub const SCHEMA_VERSION: &str = "1.0";
+pub const SCHEMA_VERSION: &str = "1.1";
 
 /// Rows by status: every row, info included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -555,6 +567,10 @@ pub struct Report {
     pub version: &'static str,
     pub generated_at_unix: u64,
     pub scope: String,
+    /// What PQ ready means in this report: `pq` (any ML-KEM) or `cnsa2`
+    /// (CNSA 2.0: ML-KEM-1024 only). A fleet whose reports differ is
+    /// `mixed`.
+    pub profile: String,
     /// The machine pq-doctor ran on (for `probe`, `k8s` and `docker`
     /// too: not the targets).
     #[serde(flatten)]
@@ -568,6 +584,10 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<serde_json::Value>,
     pub findings: Vec<Finding>,
+    /// Classical public-key algorithms the rows show in use (left out when
+    /// none do).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exposure: Option<crate::exposure::Exposure>,
     /// Every host outside this machine the run contacted, and why (left
     /// out when nothing was).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -592,10 +612,12 @@ impl Report {
             version: env!("CARGO_PKG_VERSION"),
             generated_at_unix,
             scope: scope.to_string(),
+            profile: crate::profile::current().id().to_string(),
             identity,
             counts: Counts::of(&findings),
             coverage,
             summary,
+            exposure: crate::exposure::build(&findings),
             findings,
             contacted: Vec::new(),
         }
@@ -875,7 +897,7 @@ mod id_tests {
             }
         );
         assert!(r.findings.iter().all(|f| !f.id.is_empty()));
-        assert_eq!(r.schema_version, "1.0");
+        assert_eq!(r.schema_version, "1.1");
     }
 }
 

@@ -15,9 +15,14 @@ use std::time::Duration;
 use anyhow::{anyhow, bail, Context, Result};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::aws_lc_rs::{self, kx_group};
-use rustls::crypto::{CryptoProvider, SupportedKxGroup};
+use rustls::crypto::{
+    ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SharedSecret, SupportedKxGroup,
+};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureScheme};
+use rustls::{
+    ClientConfig, ClientConnection, DigitallySignedStruct, NamedGroup, ProtocolVersion,
+    SignatureScheme,
+};
 
 /// How to get from TCP to a TLS ClientHello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +63,15 @@ pub struct TlsProbe {
     /// Server software version, when the protocol announces it before TLS
     /// (MySQL/MariaDB).
     pub server: Option<String>,
+    /// `--profile cnsa2` only: the group the server accepted when offered
+    /// only pure MLKEM1024, or why the handshake failed (and whether it
+    /// would take the hybrid SecP384r1MLKEM1024). `None` when not tried.
+    pub mlkem1024: Option<Result<String, String>>,
+    /// `--profile cnsa2`, when pure MLKEM1024 was accepted: the group the
+    /// server selected when offered ML-KEM-1024 first among other groups.
+    /// The CNSA 2.0 TLS profile says it MUST be ML-KEM-1024. `None` when
+    /// not tried or the handshake failed.
+    pub mlkem1024_preferred: Option<String>,
 }
 
 impl TlsProbe {
@@ -848,7 +862,10 @@ fn handshake(
     };
     let group = conn
         .negotiated_key_exchange_group()
-        .map(|g| format!("{:?}", g.name()));
+        .map(|g| match g.name() {
+            NamedGroup::Unknown(c) => group_name(c),
+            n => format!("{n:?}"),
+        });
     let protocol = conn.protocol_version().map(|v| format!("{v:?}"));
     let auth_scheme = verifier.scheme.lock().unwrap().map(|s| format!("{s:?}"));
     let cert = verifier
@@ -869,6 +886,125 @@ fn handshake(
 fn is_connect_error(e: &anyhow::Error) -> bool {
     let msg = format!("{e:#}");
     msg.contains("connecting to") || msg.contains("resolving")
+}
+
+/// SecP384r1MLKEM1024 (RFC 10024, codepoint 0x11ED): ECDH on P-384 and
+/// ML-KEM-1024, the hybrid CNSA 2.0 systems can use. rustls 0.23 ships
+/// the pieces (`SECP384R1`, `MLKEM1024`, both aws-lc-rs) but not the
+/// combination, so it is put together here. Unlike X25519MLKEM768, the
+/// classical part comes first: the client share is the P-384 point (97
+/// bytes) then the ML-KEM-1024 encapsulation key (1568), the server share
+/// the point then the ciphertext (1568), the secret the ECDH secret then
+/// the ML-KEM one.
+#[derive(Debug)]
+pub(crate) struct Secp384r1Mlkem1024;
+
+pub(crate) static SECP384R1MLKEM1024: &dyn SupportedKxGroup = &Secp384r1Mlkem1024;
+
+const P384_SHARE: usize = 97;
+const MLKEM1024_SHARE: usize = 1568;
+
+fn bad_share() -> rustls::Error {
+    rustls::Error::PeerMisbehaved(rustls::PeerMisbehaved::InvalidKeyShare)
+}
+
+fn split_share(share: &[u8]) -> Result<(&[u8], &[u8]), rustls::Error> {
+    if share.len() != P384_SHARE + MLKEM1024_SHARE {
+        return Err(bad_share());
+    }
+    Ok(share.split_at(P384_SHARE))
+}
+
+impl SupportedKxGroup for Secp384r1Mlkem1024 {
+    fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, rustls::Error> {
+        let ecdh = kx_group::SECP384R1.start()?;
+        let kem = kx_group::MLKEM1024.start()?;
+        let share = [ecdh.pub_key(), kem.pub_key()].concat();
+        Ok(Box::new(ActiveSecp384r1Mlkem1024 { ecdh, kem, share }))
+    }
+
+    /// The server side (pq-doctor's own tests run a server with it).
+    fn start_and_complete(&self, client: &[u8]) -> Result<CompletedKeyExchange, rustls::Error> {
+        let (ec, kem) = split_share(client)?;
+        let ec = kx_group::SECP384R1.start_and_complete(ec)?;
+        let kem = kx_group::MLKEM1024.start_and_complete(kem)?;
+        Ok(CompletedKeyExchange {
+            group: self.name(),
+            pub_key: [ec.pub_key, kem.pub_key].concat(),
+            secret: SharedSecret::from(
+                [ec.secret.secret_bytes(), kem.secret.secret_bytes()].concat(),
+            ),
+        })
+    }
+
+    fn ffdhe_group(&self) -> Option<rustls::ffdhe_groups::FfdheGroup<'static>> {
+        None
+    }
+
+    fn name(&self) -> NamedGroup {
+        NamedGroup::from(0x11ed)
+    }
+
+    fn usable_for_version(&self, v: ProtocolVersion) -> bool {
+        v == ProtocolVersion::TLSv1_3
+    }
+}
+
+struct ActiveSecp384r1Mlkem1024 {
+    ecdh: Box<dyn ActiveKeyExchange>,
+    kem: Box<dyn ActiveKeyExchange>,
+    share: Vec<u8>,
+}
+
+impl ActiveKeyExchange for ActiveSecp384r1Mlkem1024 {
+    fn complete(self: Box<Self>, server: &[u8]) -> Result<SharedSecret, rustls::Error> {
+        let (ec, kem) = split_share(server)?;
+        let ec = self.ecdh.complete(ec)?;
+        let kem = self.kem.complete(kem)?;
+        Ok(SharedSecret::from(
+            [ec.secret_bytes(), kem.secret_bytes()].concat(),
+        ))
+    }
+
+    fn pub_key(&self) -> &[u8] {
+        &self.share
+    }
+
+    fn ffdhe_group(&self) -> Option<rustls::ffdhe_groups::FfdheGroup<'static>> {
+        None
+    }
+
+    fn group(&self) -> NamedGroup {
+        NamedGroup::from(0x11ed)
+    }
+}
+
+/// `--profile cnsa2`'s extra handshake: ML-KEM-1024 only (TLS 1.3), the
+/// hybrid first, then pure ML-KEM-1024 (what NSA's draft CNSA 2.0 TLS
+/// profile names).
+/// `--profile cnsa2`: NSA's CNSA 2.0 TLS profile (draft-becker-cnsa2-tls-profile)
+/// asks for pure ML-KEM-1024, so that's the only group offered.
+fn mlkem1024_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![kx_group::MLKEM1024]
+}
+
+/// Asked only after a server refused pure ML-KEM-1024, to say how close it is:
+/// the hybrid SecP384r1MLKEM1024 is ML-KEM-1024 too, but not what the profile
+/// asks for.
+/// ML-KEM-1024 first, then what a typical client also offers: a CNSA 2.0
+/// server MUST select ML-KEM-1024 from this list.
+fn mlkem1024_first_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![
+        kx_group::MLKEM1024,
+        kx_group::X25519MLKEM768,
+        SECP384R1MLKEM1024,
+        kx_group::X25519,
+        kx_group::SECP384R1,
+    ]
+}
+
+fn hybrid1024_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![SECP384R1MLKEM1024]
 }
 
 /// The first handshake's groups: post-quantum hybrids only (TLS 1.3).
@@ -898,6 +1034,9 @@ pub fn probe(
 ) -> Result<TlsProbe> {
     let pq_groups = pq_only_groups();
     let mixed = mixed_groups();
+    let cnsa2 = crate::profile::current() == crate::profile::Profile::Cnsa2;
+    // The path TLS 1.3 handshakes take (SQL Server: TDS 8.0 strict only).
+    let mut tls13_path = Some(Path::Direct(mode));
 
     let (pq_only, mixed) = if mode == StartTls::Mssql {
         // SQL Server 2022+ takes TLS first (TDS 8.0 strict), and only that
@@ -912,12 +1051,16 @@ pub fn probe(
             false,
             timeout,
         ) {
-            Ok(h) => (
-                handshake(host, port, sni, Path::TdsStrict, pq_groups, true, timeout),
-                Ok(h),
-            ),
+            Ok(h) => {
+                tls13_path = Some(Path::TdsStrict);
+                (
+                    handshake(host, port, sni, Path::TdsStrict, pq_groups, true, timeout),
+                    Ok(h),
+                )
+            }
             Err(e) if is_connect_error(&e) => return Err(anyhow!("{e:#}")),
             Err(_) => {
+                tls13_path = None;
                 let mixed = handshake(host, port, sni, Path::TdsPrelogin, mixed, false, timeout);
                 let pq = handshake(host, port, sni, Path::TdsPrelogin, pq_groups, true, timeout);
                 // TDS 7.x tops out at TLS 1.2, which has no PQ groups; say so
@@ -958,7 +1101,7 @@ pub fn probe(
         }
     }
 
-    let (default_group, protocol, mut auth_scheme, mut cert, mut server) = match &mixed {
+    let (default_group, mut protocol, mut auth_scheme, mut cert, mut server) = match &mixed {
         Ok(h) => (
             h.group.clone(),
             h.protocol.clone(),
@@ -967,6 +1110,55 @@ pub fn probe(
             h.server.clone(),
         ),
         Err(_) => (None, None, None, None, None),
+    };
+    // `--profile cnsa2`: does it take ML-KEM-1024? Only asked of a server
+    // that answered at all.
+    // Asked even when both default handshakes failed: a CNSA 2.0 server
+    // refuses everything but ML-KEM-1024. Not after a connection error.
+    let unreachable = matches!((&pq_only, &mixed), (Err(a), Err(_)) if is_connect_error(a));
+    let refused_how = |e: &anyhow::Error| {
+        let s = short_error(e);
+        match s.strip_prefix("server refused every PQ group (") {
+            Some(how) => format!("refused ({how}"),
+            None => s,
+        }
+    };
+    let mlkem1024 = match (cnsa2, tls13_path) {
+        (false, _) => None,
+        _ if unreachable => None,
+        (true, None) => Some(Err(
+            "TDS 7.x encryption stops at TLS 1.2; ML-KEM-1024 needs TDS 8.0 strict".to_string(),
+        )),
+        (true, Some(path)) => Some(
+            match handshake(host, port, sni, path, mlkem1024_groups(), true, timeout) {
+                Ok(h) => {
+                    // A server that takes only ML-KEM-1024 refused the
+                    // default handshakes: this one shows its certificate.
+                    if mixed.is_err() {
+                        protocol = protocol.or(h.protocol.clone());
+                        auth_scheme = auth_scheme.or(h.auth_scheme.clone());
+                        cert = cert.or(h.cert.clone());
+                        server = server.or(h.server.clone());
+                    }
+                    Ok(h.group.unwrap_or_else(|| "unknown".into()))
+                }
+                Err(e) => {
+                    let why = refused_how(&e);
+                    // How close: does it take the hybrid form?
+                    let hybrid =
+                        handshake(host, port, sni, path, hybrid1024_groups(), true, timeout);
+                    Err(match hybrid {
+                        Ok(_) if why.starts_with("refused") => format!(
+                            "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
+                        ),
+                        _ if why.starts_with("refused") => format!(
+                            "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
+                        ),
+                        _ => why,
+                    })
+                }
+            },
+        ),
     };
     let pq_only = match pq_only {
         Ok(h) => {
@@ -983,7 +1175,23 @@ pub fn probe(
         }
         Err(e) => Err(short_error(&e)),
     };
-    if pq_only.is_err() && mixed.is_err() {
+    let mlkem1024_preferred = match (&mlkem1024, tls13_path) {
+        (Some(Ok(_)), Some(path)) => handshake(
+            host,
+            port,
+            sni,
+            path,
+            mlkem1024_first_groups(),
+            true,
+            timeout,
+        )
+        .ok()
+        .and_then(|h| h.group),
+        _ => None,
+    };
+    // Neither default handshake worked: an error, unless pure ML-KEM-1024
+    // did (a CNSA 2.0 server refuses every other group, as it should).
+    if pq_only.is_err() && mixed.is_err() && !matches!(mlkem1024, Some(Ok(_))) {
         if let Err(e) = mixed {
             return Err(anyhow!("TLS handshake failed: {}", short_error(&e)));
         }
@@ -996,6 +1204,8 @@ pub fn probe(
         protocol,
         auth_scheme,
         server,
+        mlkem1024,
+        mlkem1024_preferred,
     })
 }
 
@@ -1160,6 +1370,47 @@ mod tests {
             }
         });
         port
+    }
+
+    /// `--profile cnsa2`'s handshake: SecP384r1MLKEM1024 against a server
+    /// that has it (pq-doctor's own server side; interop with OpenSSL 3.6's
+    /// `s_server -groups SecP384r1MLKEM1024` was checked by hand), pure
+    /// MLKEM1024, and a server with neither.
+    #[test]
+    fn mlkem1024_handshake() {
+        let t = Duration::from_secs(5);
+        let run = |groups: Vec<&'static dyn SupportedKxGroup>| {
+            let port = server(groups, 1);
+            handshake(
+                "127.0.0.1",
+                port,
+                Some("localhost"),
+                Path::Direct(StartTls::None),
+                mlkem1024_groups(),
+                true,
+                t,
+            )
+        };
+        // Only pure ML-KEM-1024 is offered: a hybrid-only server refuses it.
+        assert!(run(vec![SECP384R1MLKEM1024, kx_group::X25519]).is_err());
+        let h = run(vec![kx_group::MLKEM1024, kx_group::SECP384R1]).unwrap();
+        assert_eq!(h.group.as_deref(), Some("MLKEM1024"));
+        let Err(e) = run(vec![kx_group::X25519MLKEM768, kx_group::X25519]) else {
+            panic!("an ML-KEM-768 server took ML-KEM-1024");
+        };
+        assert!(
+            short_error(&e).starts_with("server refused every PQ group"),
+            "{e:#}"
+        );
+    }
+
+    #[test]
+    fn secp384r1mlkem1024_rejects_a_short_share() {
+        assert!(SECP384R1MLKEM1024.start_and_complete(&[4u8; 97]).is_err());
+        let kx = SECP384R1MLKEM1024.start().unwrap();
+        assert_eq!(kx.pub_key().len(), 97 + 1568);
+        assert_eq!(u16::from(kx.group()), 0x11ed);
+        assert!(kx.complete(&[0u8; 10]).is_err());
     }
 
     #[test]

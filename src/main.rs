@@ -8,6 +8,7 @@ mod cloud;
 mod docker;
 mod ecs;
 mod export;
+mod exposure;
 mod fleet;
 mod heal;
 mod host;
@@ -24,6 +25,7 @@ mod par;
 mod pcap;
 mod plan;
 mod privs;
+mod profile;
 mod progress;
 mod push;
 mod quic;
@@ -180,6 +182,8 @@ struct Cli {
     strict: bool,
     #[arg(skip)]
     min_coverage: Option<u8>,
+    #[arg(skip)]
+    profile: profile::Profile,
     #[arg(skip = 5u64)]
     timeout: u64,
     #[arg(skip = 22u16)]
@@ -381,6 +385,27 @@ struct Judge {
     /// as not yet), 3 if there was nothing to judge. 0 to 100; works with or without --strict.
     #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     min_coverage: Option<u8>,
+
+    /// What PQ ready means: pq (any ML-KEM key exchange) or cnsa2 (CNSA 2.0 key establishment,
+    /// strictly: TLS servers must select pure ML-KEM-1024, SSH servers list mlkem1024-sha384
+    /// first, IKEv2 uses ECP-384 plus ML-KEM-1024; everything else is not ready). cnsa2 adds up to
+    /// two TLS handshakes per target. Not a certification.
+    #[arg(long, value_enum, value_name = "PROFILE", default_value = "pq")]
+    profile: profile::Profile,
+}
+
+/// `merge`'s `--strict` and `--min-coverage`: a fleet keeps each report's
+/// verdicts, so there is no `--profile` to apply.
+#[derive(Args, Clone, Default)]
+struct MergeJudge {
+    /// Exit with status 2 if any row is not PQ ready, 3 if there was nothing to judge.
+    #[arg(long)]
+    strict: bool,
+
+    /// Exit with status 2 if less than PERCENT of the judged rows are PQ ready (partly ready counts
+    /// as not yet), 3 if there was nothing to judge. 0 to 100; works with or without --strict.
+    #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
+    min_coverage: Option<u8>,
 }
 
 /// The table's extras and the CBOM: for every command that prints findings.
@@ -551,7 +576,9 @@ impl Cli {
             }
             (Some(Cmd::Merge { judge, cbom, .. }), _) => {
                 self.cbom = *cbom;
-                (None, Some(judge), None, None)
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                (None, None, None, None)
             }
             _ => (None, None, None, None),
         };
@@ -561,6 +588,7 @@ impl Cli {
         if let Some(j) = judge {
             self.strict = j.strict;
             self.min_coverage = j.min_coverage;
+            self.profile = j.profile;
         }
         if let Some(w) = wait {
             self.timeout = w.timeout;
@@ -614,6 +642,7 @@ fn merge_scan(top: &ScanArgs, sub: &ScanArgs, m: &ArgMatches) -> ScanArgs {
         judge: Judge {
             strict: top.judge.strict || sub.judge.strict,
             min_coverage: pick("min_coverage").judge.min_coverage,
+            profile: pick("profile").judge.profile,
         },
         wait: pick("timeout").wait.clone(),
     }
@@ -988,7 +1017,7 @@ enum Cmd {
         #[arg(long)]
         cbom: bool,
         #[command(flatten)]
-        judge: Judge,
+        judge: MergeJudge,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
@@ -1085,6 +1114,7 @@ fn emit_with(
     summary: Option<Summary>,
     coverage: Option<Coverage>,
 ) -> Result<ExitCode> {
+    profile::apply(&mut findings, cli.profile, os);
     heal::attach(&mut findings, os);
     if scope == "host" {
         report::assign_sections(&mut findings);
@@ -1219,6 +1249,18 @@ fn table(
         }
         if let Some(h) = ui::verbose_hint(findings, &st) {
             out.push_str(&ui::note(&h, &st));
+        }
+        let mut with_ids = findings.to_vec();
+        report::assign_ids(&mut with_ids);
+        let x = exposure::build(&with_ids);
+        if !cli.brief {
+            if let Some(x) = &x {
+                out.push_str(&ui::exposure(x, now() as i64, &st));
+            }
+        }
+        if cli.profile == profile::Profile::Cnsa2 {
+            out.push('\n');
+            out.push_str(&ui::note(&ui::cnsa2_signature_note(x.as_ref()), &st));
         }
     }
     if !footer.is_empty() {
@@ -1524,6 +1566,14 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
     {
         plan::add_identity(&mut p);
     }
+    if cli.profile == profile::Profile::Cnsa2 {
+        let extra = "--profile cnsa2: up to two more TLS handshakes per TLS target, to the same host and port: one offering only pure MLKEM1024 (if refused, one more offering the hybrid SecP384r1MLKEM1024, to say how close it is), and, if accepted, one offering MLKEM1024 first among other groups";
+        if !p.outbound.is_empty() {
+            p.outbound.push(extra.into());
+        } else if !p.local_connections.is_empty() {
+            p.local_connections.push(extra.into());
+        }
+    }
     // The plan itself always goes to stdout: --plan writes nothing.
     if cli.format() == Format::Json {
         println!("{}", serde_json::to_string_pretty(&p)?);
@@ -1765,6 +1815,7 @@ fn real_main() -> Result<ExitCode> {
     if let Err(e) = cli.resolve(&matches) {
         return Ok(usage_error(e));
     }
+    profile::set(cli.profile);
     let timeout = Duration::from_secs(cli.timeout.max(1));
     if cli.offline {
         use std::io::IsTerminal;
@@ -1885,6 +1936,8 @@ fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Resu
                 for (x, id) in report.findings.iter_mut().zip(ids) {
                     x.id = id;
                 }
+                report.exposure = exposure::build(&report.findings);
+                report.profile = f.profile();
                 #[derive(serde::Serialize)]
                 struct FleetReport<'a> {
                     #[serde(flatten)]
@@ -2575,6 +2628,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                     (host::audit(&opts), heal::Os::detect())
                 }
             };
+            profile::apply(&mut findings, cli.profile, &os);
             heal::attach(&mut findings, &os);
             if let Some(r) = redact::active() {
                 r.findings(&mut findings);

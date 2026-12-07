@@ -3720,3 +3720,201 @@ mod tests {
         assert!(v.get("rows").is_none() && v.get("origin").is_none());
     }
 }
+
+// ---------------------------------------------------------------------------
+// `--profile cnsa2`: rows that don't meet CNSA 2.0 key establishment, or
+// that pq-doctor can't tell about.
+
+/// The server group list for a CNSA 2.0 TLS endpoint: pure ML-KEM-1024
+/// first, which the server then selects whenever a client offers it, and
+/// P-384 (CNSA 1.0) for clients that don't, as in AWS's CNSA2 ELB policies.
+/// OpenSSL 3.5+ knows MLKEM1024 but its default list doesn't offer it
+/// (`TLS_DEFAULT_GROUP_LIST`, ssl/t1_lib.c; SSL_CTX_set1_groups_list(3)).
+pub const CNSA2_GROUPS: &str = "MLKEM1024:secp384r1";
+
+fn cnsa2_verify(f: &Finding) -> String {
+    let cmd = probe_cmd(f);
+    match cmd.split_once("   #") {
+        Some((c, rest)) => format!("{c} --profile cnsa2   #{rest}"),
+        None => format!("{cmd} --profile cnsa2"),
+    }
+}
+
+/// The remedy for a row `--profile cnsa2` judged not ready or unknown.
+/// `None` for rows it left alone.
+pub fn cnsa2_remedy(f: &Finding, os: &Os) -> Option<Remedy> {
+    if !f.detail.contains("CNSA 2.0") {
+        return None;
+    }
+    let guide = format!(
+        "What CNSA 2.0 asks for, and what pq-doctor checks: {}",
+        crate::profile::GUIDE_URL
+    );
+    let separate = step("This list drops ML-KEM-768 for clients that don't offer ML-KEM-1024 (most browsers and runtimes today): they get P-384 only. Serve CNSA 2.0 clients from their own listener or host, and keep X25519MLKEM768 on the general one.");
+    let check = f.check.as_str();
+    let tls_server_steps = || {
+        vec![
+            code(
+                "nginx (built with OpenSSL 3.5+), on the listener for CNSA 2.0 clients: TLS 1.3 only, pure ML-KEM-1024 first:",
+                format!("ssl_protocols TLSv1.3;\nssl_ecdh_curve {CNSA2_GROUPS};"),
+            ),
+            code(
+                "Apache httpd (mod_ssl on OpenSSL 3.5+):",
+                format!("SSLProtocol TLSv1.3\nSSLOpenSSLConfCmd Groups {CNSA2_GROUPS}"),
+            ),
+            code(
+                "Anything else on OpenSSL 3.5+: the Groups setting in openssl.cnf (system_default section; see SSL_CONF_cmd(3)):",
+                format!("[system_default_sect]\nMinProtocol = TLSv1.3\nGroups = {CNSA2_GROUPS}"),
+            ),
+            separate.clone(),
+            step("AWS load balancers: the CNSA2 policies (ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07, …-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07) offer pure MLKEM1024. The PQ-2025-09 ones offer only hybrids, which CNSA 2.0 doesn't accept. Go's crypto/tls: Go 1.26 adds the hybrid SecP384r1MLKEM1024, which doesn't count either; check that your Go release offers pure MLKEM1024 before relying on it."),
+            step(guide.clone()),
+        ]
+    };
+    if f.status == Status::Unknown {
+        return Some(Remedy {
+            summary: "pq-doctor can't tell from this row whether CNSA 2.0 key establishment (pure ML-KEM-1024) is used.".into(),
+            steps: vec![
+                step("Probe the endpoint with `--profile cnsa2`: two extra handshakes check that the server accepts pure MLKEM1024 and selects it when a client offers it first among other groups."),
+                step("For a managed service, ask the provider whether it supports pure MLKEM1024 (TLS group 0x0202) and selects it when offered."),
+                step(guide),
+            ],
+            verify: Some(cnsa2_verify(f)),
+        });
+    }
+    let ssh = f.evidence.as_ref().is_some_and(|e| e.protocol == "ssh")
+        || matches!(check, "ssh-server" | "ssh" | "ssh-client")
+        || f.layer.starts_with("ssh ");
+    let ike = check == "ike" || f.layer.starts_with("ike ");
+    let r = if ssh {
+        Remedy {
+            summary: "CNSA 2.0 asks SSH servers to list mlkem1024-sha384 first in their key exchange methods.".into(),
+            steps: vec![
+                step("The CNSA 2.0 SSH profile (draft-becker-cnsa2-ssh-profile) requires pure mlkem1024-sha384 as the first (most preferred) key exchange method; the hybrids mlkem768x25519-sha256 and mlkem1024nistp384-sha384 don't count. OpenSSH's release notes, through 10.x, don't list mlkem1024-sha384: keep mlkem768x25519-sha256 for now and watch for support."),
+                step("When your SSH server or a CNSA 2.0 product offers it, put it first in `KexAlgorithms` (OpenSSH syntax: `KexAlgorithms ^mlkem1024-sha384`)."),
+                step(guide),
+            ],
+            verify: Some(cnsa2_verify(f)),
+        }
+    } else if ike {
+        Remedy {
+            summary: "CNSA 2.0 asks IKEv2 for ECP-384 plus an ML-KEM-1024 additional key exchange (RFC 9370).".into(),
+            steps: vec![
+                code(
+                    "strongSwan 6.0+ (swanctl.conf), in the connection's proposals:",
+                    "proposals = aes256gcm16-prfsha384-ecp384-ke1_mlkem1024",
+                ),
+                step("Other gateways: set the IKE proposal to DH group 20 (ECP-384) with an additional key exchange of ML-KEM-1024 (IANA transform ID 37), if the vendor supports RFC 9370."),
+                step(guide),
+            ],
+            verify: Some(cnsa2_verify(f)),
+        }
+    } else if check == "aws-elb-policy" {
+        Remedy {
+            summary: "The listener's TLS policy doesn't offer pure ML-KEM-1024.".into(),
+            steps: vec![
+                step("For listeners that serve CNSA 2.0 clients, use a CNSA2 policy: ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07 or ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07 (pure MLKEM1024). The PQ-2025-09 policies offer only hybrids, which CNSA 2.0 doesn't accept. Source: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"),
+                separate,
+                step(guide),
+            ],
+            verify: None,
+        }
+    } else if check.starts_with("aws-")
+        || check.starts_with("gcp-")
+        || check.starts_with("azure-")
+        || check.starts_with("mesh")
+    {
+        Remedy {
+            summary: "The platform's documentation doesn't list pure ML-KEM-1024.".into(),
+            steps: vec![
+                step("There is no setting to change here: ask the provider (or the mesh project) for pure MLKEM1024 support, or terminate TLS for CNSA 2.0 clients on something that offers it."),
+                step(guide),
+            ],
+            verify: None,
+        }
+    } else if f.inferred()
+        || check.contains("openssl")
+        || check == "crypto-policy"
+        || check.starts_with("outbound-")
+    {
+        let mut steps = vec![code(
+            "OpenSSL 3.5+ supports pure MLKEM1024 but doesn't offer it by default. For a process that talks only to CNSA 2.0 peers, set it in openssl.cnf (system_default section):",
+            format!("[system_default_sect]\nMinProtocol = TLSv1.3\nGroups = {CNSA2_GROUPS}"),
+        )];
+        if matches!(os, Os::RhelLike(_) | Os::Fedora(_)) {
+            steps.push(step("On RHEL-like systems the crypto policy writes the group list: add MLKEM1024 with a policy module (update-crypto-policies) rather than editing openssl.cnf."));
+        }
+        steps.push(separate);
+        steps.push(step("Servers that set their own list (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`) need it there too."));
+        steps.push(step(guide));
+        Remedy {
+            summary:
+                "Nothing here shows pure ML-KEM-1024, which CNSA 2.0 key establishment requires."
+                    .into(),
+            steps,
+            verify: Some(cnsa2_verify(f)),
+        }
+    } else {
+        Remedy {
+            summary: "The server doesn't select pure ML-KEM-1024 for clients that offer it, which the CNSA 2.0 TLS profile requires.".into(),
+            steps: tls_server_steps(),
+            verify: Some(cnsa2_verify(f)),
+        }
+    };
+    Some(r)
+}
+
+#[cfg(test)]
+mod cnsa2_tests {
+    use super::*;
+
+    #[test]
+    fn remedies_per_platform() {
+        let mut nginx = Finding::new(
+            "tls a:443",
+            Status::NotPq,
+            "x; negotiated X25519MLKEM768, not pure ML-KEM-1024 [CNSA 2.0]",
+        );
+        nginx.check = "tls".into();
+        let r = cnsa2_remedy(&nginx, &Os::Remote).unwrap();
+        let codes: Vec<&str> = r.steps.iter().filter_map(|s| s.code.as_deref()).collect();
+        assert!(codes.contains(&"ssl_protocols TLSv1.3;\nssl_ecdh_curve MLKEM1024:secp384r1;"));
+        assert!(codes
+            .iter()
+            .any(|c| c.contains("SSLOpenSSLConfCmd Groups MLKEM1024:secp384r1")));
+        assert_eq!(
+            r.verify.as_deref(),
+            Some("pq-doctor probe a:443 --profile cnsa2")
+        );
+
+        let ssh = Finding::new(
+            "ssh b:22",
+            Status::NotPq,
+            "doesn't offer mlkem1024-sha384 [CNSA 2.0]",
+        );
+        let r = cnsa2_remedy(&ssh, &Os::Remote).unwrap();
+        assert!(r.steps[0].text.contains("mlkem1024-sha384"));
+
+        let mut ike = Finding::new("ike vpn:500", Status::NotPq, "selected ecp256 [CNSA 2.0]");
+        ike.check = "ike".into();
+        let r = cnsa2_remedy(&ike, &Os::Remote).unwrap();
+        assert!(r.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("ecp384-ke1_mlkem1024"));
+
+        let lib = Finding::new("System OpenSSL", Status::NotPq, "OpenSSL 3.5.1 offers X25519MLKEM768 by default (inferred); inferred from versions [CNSA 2.0]");
+        let r = cnsa2_remedy(&lib, &Os::Remote).unwrap();
+        assert!(r.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("Groups = MLKEM1024:secp384r1"));
+
+        // Rows the profile didn't touch get the usual remedy.
+        assert!(
+            cnsa2_remedy(&Finding::new("x", Status::NotPq, "classical"), &Os::Remote).is_none()
+        );
+    }
+}

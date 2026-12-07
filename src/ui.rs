@@ -262,10 +262,14 @@ const INFERRED_MARK: &str = "*";
 pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) -> String {
     let mut out = String::new();
     let n = findings.len();
-    let sub = format!(
+    let mut sub = format!(
         "{scope} · {n} layer{} checked",
         if n == 1 { "" } else { "s" }
     );
+    let p = crate::profile::current();
+    if p != crate::profile::Profile::Pq {
+        sub.push_str(&format!(" · {} profile", p.title()));
+    }
     if st.color {
         out.push_str(&st.banner(&sub));
         out.push('\n');
@@ -328,6 +332,10 @@ pub fn coverage_text(c: &Coverage, st: &Style) -> Option<String> {
 /// The overall picture in a line or two, above the table: coverage, what
 /// needs action, and what to fix first.
 pub fn verdict(findings: &[Finding], by_section: bool, st: &Style) -> String {
+    let label = match crate::profile::current() {
+        crate::profile::Profile::Pq => "Verdict:".to_string(),
+        p => format!("Verdict ({}):", p.title()),
+    };
     let cov = Coverage::of(findings);
     let (not, partial, unknown) = (cov.not_pq, cov.partial, cov.unknown);
     let todo = report::needs_action(findings, by_section);
@@ -340,10 +348,10 @@ pub fn verdict(findings: &[Finding], by_section: bool, st: &Style) -> String {
     let first = match coverage_text(&cov, st) {
         None => format!(
             "{} nothing to judge: no row has a post-quantum verdict.",
-            st.bold("Verdict:")
+            st.bold(&label)
         ),
         Some(c) if todo.is_empty() => {
-            let mut t = format!("{} nothing classical found: {c}", st.bold("Verdict:"));
+            let mut t = format!("{} nothing classical found: {c}", st.bold(&label));
             if unknown > 0 {
                 t.push_str(&unknown_text(", "));
             }
@@ -360,7 +368,7 @@ pub fn verdict(findings: &[Finding], by_section: bool, st: &Style) -> String {
             }
             let mut t = format!(
                 "{} {c}; {} need{} action ({})",
-                st.bold("Verdict:"),
+                st.bold(&label),
                 todo.len(),
                 if todo.len() == 1 { "s" } else { "" },
                 parts.join(", ")
@@ -580,6 +588,38 @@ pub fn heal_header(findings: &[Finding], coverage: &Coverage, st: &Style) -> Str
         out.push_str(&format!("{} {c}.\n\n", st.bold("Now:")));
     }
     out
+}
+
+/// The classical public-key exposure summary, after the rows: a heading,
+/// then indented, wrapped lines. `now` is Unix seconds.
+pub fn exposure(x: &crate::exposure::Exposure, now: i64, st: &Style) -> String {
+    let mut out = String::from("\n");
+    for (level, line) in crate::exposure::lines(x, now) {
+        let indent = 2 + 2 * level as usize;
+        let lines = wrap(&line, st.width.saturating_sub(indent + 2));
+        for (i, l) in lines.iter().enumerate() {
+            let pad = " ".repeat(if i == 0 { indent } else { indent + 2 });
+            let text = match level {
+                0 => st.bold(l),
+                1 if i == 0 && l.ends_with(':') => l.clone(),
+                1 => st.dim(l),
+                _ => l.clone(),
+            };
+            out.push_str(&format!("{pad}{text}\n"));
+        }
+    }
+    out
+}
+
+/// Under `--profile cnsa2`: signatures are listed, not judged.
+pub fn cnsa2_signature_note(x: Option<&crate::exposure::Exposure>) -> String {
+    let n = x.map_or(0, |x| x.signatures.iter().map(|u| u.count).sum::<u64>());
+    let seen = if n == 0 {
+        "no classical signature or certificate key was seen".to_string()
+    } else {
+        format!("{n} classical signature/key uses are listed under Classical public-key exposure")
+    };
+    format!("CNSA 2.0 also names ML-DSA-87 for signatures; pq-doctor lists signatures for information and doesn't judge them yet: {seen}.")
 }
 
 /// Dim, wrapped lines indented by two spaces (footers and hints).

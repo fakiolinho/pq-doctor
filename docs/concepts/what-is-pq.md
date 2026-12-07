@@ -32,7 +32,7 @@ pq-doctor shows the signature scheme on every TLS row (`auth ECDSA_NISTP256_SHA2
 
 | Who | What | When | Source |
 |---|---|---|---|
-| US NSA, CNSA 2.0 | New National Security System purchases must support it | 1 Jan 2027 | [NSA: CNSA 2.0 announcement](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) |
+| US NSA, CNSA 2.0 | New National Security System purchases must support it (check with [`--profile cnsa2`](../guides/cnsa2.md)) | 1 Jan 2027 | [NSA: CNSA 2.0 announcement](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) |
 | US NIST IR 8547 (final, Oct 2026) | RSA and elliptic curves *deprecated* | After 2030 | [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) |
 | | ... and *disallowed* | After 2035 | [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) |
 | US federal (OMB M-26-15) | High-value systems: PQ key establishment | 31 Dec 2030 | [OMB M-26-15 (PDF)](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) |
@@ -43,6 +43,18 @@ pq-doctor shows the signature scheme on every TLS row (`auth ECDSA_NISTP256_SHA2
 | | Complete | 2035 | [NCSC: migration timelines](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines) |
 
 For most organisations the near-term ask is **inventory and evidence**: know what's classical, have a plan, and show progress. A pq-doctor run with `--json` is a dated, per-layer record of exactly that.
+
+## AI disclosures and your inventory
+
+On 2 December 2026 the White House Office of the National Cyber Director (ONCD), NSA and CISA issued a [joint statement on recent advances in cryptographic and cybersecurity capabilities](https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/). It says American companies building advanced AI ("SI", super intelligence, in the statement's words) have disclosed discoveries that affect the security of some cryptography in use today. It doesn't name the algorithms, and it says the advances don't present an immediate and widespread threat. ([PDF of the statement](https://www.whitehouse.gov/wp-content/uploads/2026/12/Encryption-Statement.pdf).)
+
+The practical question it raises: where do we still depend on classical public-key cryptography? pq-doctor answers it from evidence it already collects. Every report (table, JSON, HTML, Markdown, and `merge` across a fleet) ends with a **Classical public-key exposure** summary:
+
+- **Key exchange, classical only:** the TLS groups (X25519, secp256r1, ffdhe2048, ...) and SSH methods (curve25519-sha256, diffie-hellman-group14-sha256, ...) of rows with no ML-KEM.
+- **Signatures and keys:** certificate keys (RSA-2048, EC P-256, Ed25519) and certificate signatures, handshake signature schemes, and SSH host keys (ssh-ed25519, rsa-sha2-512, ecdsa-sha2-nistp256, ssh-dss).
+- **Certificates:** each one, with its key and expiry.
+
+The summary gives a count per algorithm and the ids of the rows that use each, so you can go from an algorithm to its endpoints. It only lists what is in use. It makes no claim about which algorithms the statement concerns, and pq-doctor doesn't guess. It is built from the same evidence as the [CBOM](../reference/cbom.md), and a test keeps the two in agreement. In JSON it is the top-level `exposure` object ([JSON output](../reference/json.md#the-envelope)).
 
 ## Further reading
 

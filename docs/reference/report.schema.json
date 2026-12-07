@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "Version of this shape: \"1.0\". Additive changes bump the minor.",
+      "description": "Version of this shape: \"1.1\" (1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
       "type": "string",
       "pattern": "^1\\.[0-9]+$"
     },
@@ -29,6 +29,10 @@
     "scope": {
       "description": "The command that made the report; fleet for pq-doctor merge.",
       "enum": ["host", "probe", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "cloud-aws", "cloud-gcp", "cloud-azure", "pcap", "app", "logs", "heal", "fleet"]
+    },
+    "profile": {
+      "description": "What PQ ready means in this report (--profile): pq, any ML-KEM key exchange (the default); cnsa2, CNSA 2.0 key establishment, only ML-KEM-1024. A fleet whose reports differ is mixed. Reports made before schema 1.1 have none: read it as pq.",
+      "enum": ["pq", "cnsa2", "mixed"]
     },
     "asset": {
       "description": "--asset; else for k8s and mesh the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for swarm the cluster ID (or the probed address with --services-json), for nomad NOMAD_REGION or the API address (from files: the one datacenter), for ecs the cluster ARN when there is one, for cloud-aws the account id, for cloud-gcp the project id, for cloud-azure the subscription id, for probe with one target its host:port, for image the reference or the archive's tag or config digest; for fleet (merge) \"fleet\"; else the hostname. With --redact, a pseudonym.",
@@ -82,6 +86,42 @@
       "type": "array",
       "items": { "$ref": "#/$defs/finding" }
     },
+    "exposure": {
+      "description": "Classical public-key exposure: the classical key exchange, signature and certificate-key algorithms the rows' evidence shows in use, per algorithm, with the ids of the rows using each. Built from the same evidence as the CBOM; it makes no claim about which algorithms are weakened. Left out when no row shows one.",
+      "type": "object",
+      "required": ["note", "statement"],
+      "properties": {
+        "note": { "type": "string" },
+        "statement": { "description": "The ONCD/NSA/CISA joint statement of 2 December 2026.", "type": "string" },
+        "key_exchange": {
+          "description": "Rows whose key exchange is classical only (no ML-KEM accepted): the TLS group negotiated, or every method an SSH server offers.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/exposure_use" }
+        },
+        "signatures": {
+          "description": "Classical certificate keys and signatures, handshake signature schemes and SSH host keys.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/exposure_use" }
+        },
+        "certificates": {
+          "description": "The certificates behind those, soonest to expire first.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["subject", "key", "family", "id", "rows"],
+            "properties": {
+              "subject": { "type": "string" },
+              "key": { "description": "RSA-2048, EC P-256, Ed25519, ...", "type": "string" },
+              "family": { "enum": ["RSA", "ECDSA", "EdDSA", "DSA"] },
+              "signature_algorithm": { "type": "string" },
+              "not_after_unix": { "type": "integer" },
+              "id": { "description": "SHA-256 fingerprint, or <provider>:<id> for a cloud certificate without one.", "type": "string" },
+              "rows": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
     "contacted": {
       "description": "Every host outside this machine the run contacted, as the network gate recorded it. Left out when nothing was contacted.",
       "type": "array",
@@ -110,6 +150,17 @@
   "$defs": {
     "count": { "type": "integer", "minimum": 0 },
     "status": { "enum": ["pq", "partial", "not_pq", "unknown", "info"] },
+    "exposure_use": {
+      "type": "object",
+      "required": ["family", "algorithm", "count", "rows"],
+      "properties": {
+        "family": { "enum": ["ECDH", "X25519", "X448", "FFDH", "RSA", "ECDSA", "EdDSA", "DSA"] },
+        "algorithm": { "description": "The name as the evidence (and the CBOM) gives it.", "type": "string" },
+        "role": { "description": "Signatures only.", "enum": ["certificate key", "certificate signature", "handshake signature", "SSH host key"] },
+        "count": { "description": "Rows using it.", "type": "integer", "minimum": 1 },
+        "rows": { "description": "Their ids.", "type": "array", "items": { "type": "string" } }
+      }
+    },
     "step": {
       "type": "object",
       "required": ["text"],
@@ -169,6 +220,9 @@
             "version": { "type": "string" },
             "key_exchange": { "type": "string" },
             "pq_key_exchange": { "type": "string" },
+            "mlkem1024_key_exchange": { "description": "--profile cnsa2: the group the server accepted when offered only pure MLKEM1024.", "type": "string" },
+            "mlkem1024_refused": { "description": "--profile cnsa2: why that handshake failed (refused, or couldn't be tried), and whether the server takes the hybrid SecP384r1MLKEM1024 instead.", "type": "string" },
+            "mlkem1024_preferred": { "description": "--profile cnsa2: the group the server selected when offered MLKEM1024 first among other groups; the CNSA 2.0 TLS profile requires MLKEM1024.", "type": "string" },
             "signature": { "type": "string" },
             "cert": {
               "type": "object",
@@ -228,6 +282,7 @@
         "labels": { "type": "object", "additionalProperties": { "type": "string" } },
         "generated_at_unix": { "type": "integer", "minimum": 0 },
         "version": { "description": "The pq-doctor that made the report.", "type": "string" },
+        "profile": { "description": "The --profile its verdicts follow.", "enum": ["pq", "cnsa2"] },
         "counts": { "type": "object" },
         "coverage": { "type": "object" },
         "worst": { "description": "The asset's worst row; info when nothing was judged.", "$ref": "#/$defs/status" },

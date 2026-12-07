@@ -66,6 +66,7 @@ Each command takes only the options that mean something for it; any other is an 
 |---|---|---|---|
 | `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)); for `merge`, over every asset's rows | all but `verify`, `push`, `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `push`, `completions`, `man` |
+| `--profile <PROFILE>` | `pq` | What PQ ready means: `pq` (any ML-KEM key exchange) or `cnsa2` (CNSA 2.0 key establishment, strictly: pure ML-KEM-1024 that the TLS server selects, `mlkem1024-sha384` first for SSH; everything else is not PQ ready). `cnsa2` adds up to two TLS handshakes per TLS target. With `--strict` it is the CNSA 2.0 gate ([CNSA 2.0](../guides/cnsa2.md)) | all but `merge`, `verify`, `push`, `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app` |
 | `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app` |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `merge` |
@@ -279,7 +280,7 @@ pq-doctor merge <REPORTS...|DIR|-> [--all] [--group-by BY] [--strict] [--min-cov
 | `--all` | off | Keep every report. Without it, only the newest (by `generated_at_unix`) per asset and scope is kept |
 | `--group-by <BY>` | `asset` | Group the table, HTML and Markdown by `asset`, `os` (host audits; other scopes are `not a host audit`), `scope` or `label:<KEY>` (an `--asset-label` key; `<KEY> not set` for assets without it) |
 | `--cbom` | off | One CycloneDX 1.6 CBOM of every report's components, each named under its asset |
-| `--strict`, `--min-coverage` | | Judge the fleet's totals: every row with a verdict, from every asset. Same exit status as every command |
+| `--strict`, `--min-coverage` | | Judge the fleet's totals: every row with a verdict, from every asset. Same exit status as every command. There is no `--profile`: each report keeps its verdicts, and the fleet's `profile` is theirs, or `mixed` |
 
 Each document must be a pq-doctor report (`"tool": "pq-doctor"`, `schema_version` 1.x, a `findings` list). Anything else (not JSON, another tool's JSON, a 2.x report, a fleet report) is skipped with a warning on stderr naming the file, the line for multi-report files, and why; with nothing left to merge it exits 1, as it does for a path that doesn't exist.
 

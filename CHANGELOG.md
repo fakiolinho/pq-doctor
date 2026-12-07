@@ -12,6 +12,26 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
     - **Values.** Schedule, image tag or digest, `--format`, `--rate`, asset and asset labels, extra arguments, resources and scheduling. `values.schema.json` checks them.
     - **Checks.** `helm test` runs the command with `--plan`. CI lints the chart, renders every mode, validates it with kubeconform and checks parity with the manifests (`scripts/helm_check.sh`).
     - **Release.** Every release pushes the chart to ghcr.io with the release's version and signs it with cosign. The chart carries Artifact Hub metadata (`charts/artifacthub-repo.yml`).
+- **`--profile cnsa2`: judge key establishment against CNSA 2.0, strictly** ([#112](https://github.com/fakiolinho/pq-doctor/issues/112)). A row is PQ ready only when it meets the rule NSA's protocol profiles state. Every other row is not PQ ready, with the reason, so `--strict` fails it. Nothing is "partly ready" under `cnsa2`, and hybrids don't count. The default, `--profile pq`, keeps today's verdicts.
+    - **TLS** (draft-becker-cnsa2-tls-profile-07, 7.2.1): the server accepts pure MLKEM1024 on TLS 1.3 and selects it when a client offers it first among other groups. Probes make up to two more handshakes: one offering only MLKEM1024 (if refused, one offering only the hybrid SecP384r1MLKEM1024 says how close the server is), then one offering MLKEM1024 first among others. The evidence adds `mlkem1024_key_exchange`, `mlkem1024_refused` and `mlkem1024_preferred`. A server that takes only ML-KEM-1024, such as an AWS CNSA2 policy, is PQ ready. rustls ships no SecP384r1MLKEM1024, so pq-doctor builds it from rustls's P-384 and ML-KEM-1024; it was checked against OpenSSL 3.6.
+    - **SSH** (draft-becker-cnsa2-ssh-profile-08, 5.2): `mlkem1024-sha384` first in the server's key exchange list. OpenSSH doesn't have it yet, and the fix says so.
+    - **IKEv2:** ECP-384 with an ML-KEM-1024 additional key exchange (RFC 9370).
+    - **Inferred and policy rows:** rows inferred from versions are never ready under `cnsa2`. AWS's CNSA2 ELB policies are ready; the `…-PQ-2025-09` ones (hybrids only), CloudFront, GCP, Azure and the meshes aren't. Rows with nothing to go by are unknown.
+    - **Output:** `profile` in the JSON envelope, fleet assets and schema. It is also in the table title, the verdict line, the HTML header and Markdown. Under `cnsa2` the CNSA 2.0 fix replaces the default one: `MLKEM1024:secp384r1` and TLS 1.3 only for OpenSSL, nginx and Apache (on a listener for CNSA 2.0 clients), AWS's CNSA2 policies, strongSwan proposals, and where OpenSSH and Go stand.
+    - **CI and signatures:** `--profile cnsa2 --strict` is the CNSA 2.0 gate. Signatures are listed against ML-DSA-87 for information, not judged.
+    - **Docs:** the new [CNSA 2.0 guide](https://fakiolinho.github.io/pq-doctor/guides/cnsa2/) gives each rule with the section of the profile it comes from, and what pq-doctor doesn't check (it is not a certification).
+    - `merge` keeps each report's verdicts. A fleet of mixed profiles is `mixed`.
+- **Classical public-key exposure summary** ([#113](https://github.com/fakiolinho/pq-doctor/issues/113)). Every report now ends with where classical public-key cryptography is still in use, built from the evidence the rows already carry:
+    - **What it lists:** classical-only key exchange (ECDH, X25519, X448, finite-field DH, for TLS and SSH); certificate keys and signatures, handshake signatures and SSH host keys (RSA, ECDSA, EdDSA, DSA); and certificates with key and expiry. Each algorithm has a count and the ids of the rows that use it.
+    - **Where:** in the table after the rows, the HTML report, Markdown, `merge` (aggregated across the fleet), and JSON as the top-level `exposure` object (schema 1.1).
+    - **Wording:** it is neutral. It lists what is in use, makes no claim about which algorithms are weakened, and links to the 2 December 2026 ONCD/NSA/CISA joint statement.
+    - **Agreement with the CBOM:** it is built from the same evidence, and a test keeps the two in agreement.
+    - **Docs:** a new "AI disclosures and your inventory" section on the concepts page.
+
+### Changed
+
+- JSON `schema_version` is `1.1`. All the changes are additive: `profile`, `exposure`, the `mlkem1024_*` evidence fields and `assets[].profile`.
+- The CBOM also lists the ML-KEM-1024 group a server accepted under `--profile cnsa2`.
 
 ### Fixed
 

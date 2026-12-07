@@ -237,9 +237,14 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
             continue;
         }
         let mut refs = Vec::new();
-        for alg in [&e.key_exchange, &e.pq_key_exchange, &e.signature]
-            .into_iter()
-            .flatten()
+        for alg in [
+            &e.key_exchange,
+            &e.pq_key_exchange,
+            &e.mlkem1024_key_exchange,
+            &e.signature,
+        ]
+        .into_iter()
+        .flatten()
         {
             refs.push(b.algorithm(alg));
         }
