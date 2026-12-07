@@ -211,7 +211,7 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 | `--services-json <file>`, `--ingresses-json <file>`, `--routes-json <file>` | Read `kubectl get ... -o json` (or `oc get routes -A -o json`) output instead of the API (see [Outside the cluster](#outside-the-cluster)) |
 | `--json`, `--fix`, `--strict`, `--brief`, `--timeout` | As everywhere else |
 
-## Outside the cluster, without creating anything
+## Outside the cluster, without creating anything { #outside-the-cluster }
 
 [`kubectl pq-doctor`](#kubectl-pq-doctor) runs the audit in the cluster for you. If you can't create objects in the cluster, `k8s` can read `kubectl` output instead:
 

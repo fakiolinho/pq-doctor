@@ -1,8 +1,20 @@
 # Link the C runtime statically on Windows, so pq-doctor.exe runs on machines
 # without the Visual C++ Redistributable (fresh installs, Server Core, minimal
 # containers). It then depends only on Windows itself.
+#
+# Also reserve 8 MiB for the main thread. Windows' default is 1 MiB; Linux and
+# macOS give 8 MiB. `Cli::command()` builds every subcommand on that stack, and
+# `cluster` pushed it past 1 MiB, so the process died with STATUS_STACK_OVERFLOW
+# before `--help` or a scan could run. 8 MiB is what the other platforms already
+# provide, and what the Ubuntu and macOS CI jobs run with.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = [
+    "-C", "target-feature=+crt-static",
+    "-C", "link-arg=/STACK:8388608",
+]
 
 [target.aarch64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = [
+    "-C", "target-feature=+crt-static",
+    "-C", "link-arg=/STACK:8388608",
+]

@@ -15,6 +15,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 - **The Helm chart is on [Artifact Hub](https://artifacthub.io/packages/helm/pq-doctor/pq-doctor)** ([#125](https://github.com/fakiolinho/pq-doctor/issues/125)). A workflow pushes the repository metadata (`charts/artifacthub-repo.yml`) next to the chart, for the verified-publisher badge.
 - An Artifact Hub badge in the README ([#128](https://github.com/fakiolinho/pq-doctor/issues/128)).
 
+### Fixed
+
+- **Windows:** the binary reserves 8 MiB for the main thread, the same as Linux and macOS. Windows' 1 MiB default overflowed while building the command line once `cluster` was added, so every command, including `--help`, crashed before it ran.
+
 ## 0.17.0 - 2026-12-07
 
 ### Added
