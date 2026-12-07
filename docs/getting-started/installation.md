@@ -145,6 +145,16 @@ The image is about 3 MB to download (compressed): a static binary on distroless,
 COPY --from=ghcr.io/fakiolinho/pq-doctor:latest /usr/local/bin/pq-doctor /usr/local/bin/pq-doctor
 ```
 
+## Helm chart (Kubernetes)
+
+`pq-doctor k8s` as a weekly CronJob with read-only RBAC (or namespaced, OpenShift, service-mesh and node DaemonSet modes), from the OCI chart on ghcr.io, signed with cosign:
+
+```bash
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 -n pq-doctor --create-namespace
+```
+
+The chart's version is the pq-doctor release it installs. See [Kubernetes](../guides/kubernetes.md#install-with-helm) for the modes, pushing reports to a fleet server and verifying the chart.
+
 ## From source
 
 ```bash

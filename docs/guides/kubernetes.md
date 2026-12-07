@@ -18,7 +18,75 @@ pq-doctor · k8s · 6 layers checked
 
 *(A real run on minikube: see [`e2e/k8s.sh`](https://github.com/fakiolinho/pq-doctor/blob/main/e2e/k8s.sh).)*
 
-## Install
+## Install with Helm
+
+The chart installs the same objects as the manifests below, with the same RBAC and securityContext. It is published as an OCI artifact on ghcr.io with every release, signed with cosign:
+
+```bash
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 \
+  -n pq-doctor --create-namespace
+```
+
+Run it now instead of waiting for Monday, then read the report:
+
+```bash
+kubectl -n pq-doctor create job --from=cronjob/pq-doctor pq-doctor-now
+kubectl -n pq-doctor wait --for=condition=Complete job/pq-doctor-now
+kubectl -n pq-doctor logs job/pq-doctor-now
+```
+
+`helm test pq-doctor -n pq-doctor` runs the release's command with `--plan` (it reads and contacts nothing), which checks that the image starts and the arguments parse.
+
+### Modes
+
+| Values | Installs | Same as |
+|---|---|---|
+| (defaults) `mode: cluster` | ServiceAccount, read-only ClusterRole and binding, weekly CronJob running `k8s --json` | [`pq-doctor.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor.yaml) |
+| `mode: namespaced` | A Role and RoleBinding in the release namespace (or in each of `namespaced.namespaces`, passed as `--namespace`), nothing cluster-wide; `--rate 10` unless `rate` is set | [`pq-doctor-namespaced.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-namespaced.yaml) |
+| `openshift: true` | No fixed UID or GID (restricted-v2 assigns one), and `list` on Routes | [`pq-doctor-openshift.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-openshift.yaml) |
+| `mesh.enabled: true` | A separate `-mesh` ClusterRole bound by RoleBinding only in `mesh.namespaces`, and a `mesh` CronJob (Mondays 06:30). The default role isn't widened | [`pq-doctor-mesh.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-mesh.yaml) |
+| `mode: daemonset` | A DaemonSet that scans every node once; see [Scan a fleet](fleet.md#kubernetes-nodes) | [`pq-doctor-daemonset.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-daemonset.yaml) |
+
+```bash
+# One team's namespace, no cluster-wide access
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 \
+  -n shop --set mode=namespaced
+
+# OpenShift, plus the service-mesh audit for Istio only
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 \
+  -n pq-doctor --create-namespace --set openshift=true \
+  --set mesh.enabled=true --set 'mesh.namespaces={istio-system}'
+```
+
+Other values: `schedule`, `timeZone`, `format` (`json` or `table`), `rate`, `asset`, `assetLabels` (each one an `--asset-label`), `extraArgs` (e.g. `[--exclude-namespace, kube-system]`), `image.tag` or `image.digest`, `resources`, `nodeSelector`, `tolerations`, `affinity`, `serviceAccount.*` and `rbac.create`. Every value is documented in the chart's [`values.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/charts/pq-doctor/values.yaml) (`helm show values oci://ghcr.io/fakiolinho/charts/pq-doctor`), and `values.schema.json` rejects misspelled or invalid ones.
+
+### Push to a fleet server
+
+With `push.enabled`, every report goes to a fleet server that accepts pq-doctor JSON (see [Push reports to a fleet server](push.md)). The CronJob's first container writes the report to an `emptyDir`; a second runs `pq-doctor push --file`. The token is read only from a Secret into `PQ_DOCTOR_TOKEN`: it is never a chart value, so it never lands in Helm's release history.
+
+```bash
+kubectl -n pq-doctor create secret generic pq-doctor-push --from-literal=token=...
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 -n pq-doctor \
+  --set push.enabled=true \
+  --set push.url=https://control.example/api/v1/reports \
+  --set push.tokenSecret.name=pq-doctor-push \
+  --set assetLabels.env=prod
+kubectl -n pq-doctor logs job/pq-doctor-now -c push   # Pushed ... (created)
+```
+
+A private CA for the server goes in a ConfigMap: `--set push.ca.configMap=fleet-ca` (key `ca.pem`, or `push.ca.key`). Allow the pod's egress to the server if a NetworkPolicy restricts it.
+
+### Verify the chart
+
+The chart is signed in the release workflow the same way as the images (keyless, recorded in Rekor):
+
+```bash
+cosign verify ghcr.io/fakiolinho/charts/pq-doctor:0.16.1 \
+  --certificate-identity-regexp '^https://github.com/fakiolinho/pq-doctor/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+## Install with kubectl
 
 ```bash
 kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/pq-doctor.yaml
@@ -143,6 +211,6 @@ See the [Docker guide](docker.md): `pq-doctor docker` audits running containers 
 
 ## Limits
 
-- No node-level audit yet. A DaemonSet that audits each node's sshd, kubelet and OpenSSL is on the roadmap.
+- Node-level audits are a separate DaemonSet (`mode: daemonset` in the chart, or [`pq-doctor-daemonset.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-daemonset.yaml)); see [Scan a fleet](fleet.md#kubernetes-nodes) for what it can and can't see.
 - NetworkPolicies can block the probe pod. Rows then show connection timeouts (unknown), not not PQ ready.
 - Ingress probes from inside the cluster may take a different path than real users do (hairpin NAT, internal load balancers).

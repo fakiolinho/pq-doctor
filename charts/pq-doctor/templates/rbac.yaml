@@ -1,0 +1,85 @@
+{{- if and .Values.rbac.create (ne .Values.mode "daemonset") }}
+{{- $fullname := include "pq-doctor.fullname" . }}
+{{- $sa := include "pq-doctor.serviceAccountName" . }}
+{{- $rules := list
+  (dict "apiGroups" (list "") "resources" (list "services") "verbs" (list "list"))
+  (dict "apiGroups" (list "networking.k8s.io") "resources" (list "ingresses") "verbs" (list "list")) }}
+{{- if .Values.openshift }}
+{{- /* OpenShift Routes: each host with TLS is probed on 443. */}}
+{{- $rules = append $rules (dict "apiGroups" (list "route.openshift.io") "resources" (list "routes") "verbs" (list "list")) }}
+{{- end }}
+{{- if eq .Values.mode "cluster" }}
+{{- /* The report's asset: the kube-system namespace UID, a stable cluster id. */}}
+{{- $rules = append $rules (dict "apiGroups" (list "") "resources" (list "namespaces") "resourceNames" (list "kube-system") "verbs" (list "get")) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "pq-doctor.labels" . | nindent 4 }}
+  {{- with $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+rules:
+  {{- toYaml $rules | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "pq-doctor.labels" . | nindent 4 }}
+  {{- with $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $sa }}
+    namespace: {{ .Release.Namespace }}
+{{- else }}
+{{- /* namespaced: a Role and RoleBinding in each audited namespace, nothing cluster-wide. */}}
+{{- $namespaces := .Values.namespaced.namespaces | default (list .Release.Namespace) }}
+{{- range $ns := $namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "pq-doctor.labels" $ | nindent 4 }}
+  {{- with $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+rules:
+  {{- toYaml $rules | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "pq-doctor.labels" $ | nindent 4 }}
+  {{- with $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $sa }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,12 @@
+push:
+  enabled: true
+  url: https://control.example/api/v1/reports
+  tokenSecret:
+    name: pq-doctor-push
+  ca:
+    configMap: fleet-ca
+assetLabels:
+  env: prod
+mesh:
+  enabled: true
+  namespaces: [istio-system]

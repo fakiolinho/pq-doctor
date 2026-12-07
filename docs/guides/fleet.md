@@ -261,7 +261,7 @@ Sources:
 
 ## Kubernetes nodes
 
-**Tested: no (examples).** File: [`deploy/k8s/pq-doctor-daemonset.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-daemonset.yaml).
+**Tested: no (examples).** File: [`deploy/k8s/pq-doctor-daemonset.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-daemonset.yaml), or the Helm chart with `mode: daemonset` (below).
 
 For the cluster's Services and Ingresses, use [`pq-doctor k8s`](kubernetes.md). This DaemonSet is for the nodes themselves.
 
@@ -298,6 +298,28 @@ pq-doctor merge reports/
 
 # Scan again later:
 kubectl -n pq-doctor-nodes rollout restart daemonset/pq-doctor-node
+```
+
+### With Helm
+
+The [Helm chart](kubernetes.md#install-with-helm) installs the same DaemonSet (same securityContext, `hostNetwork`, read-only `/etc`, no service-account token) with `mode: daemonset`. Helm doesn't label the namespace it creates, so allow the Privileged Pod Security Standard yourself:
+
+```bash
+kubectl create namespace pq-doctor-nodes
+kubectl label namespace pq-doctor-nodes pod-security.kubernetes.io/enforce=privileged
+helm install nodes oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 \
+  -n pq-doctor-nodes --set mode=daemonset
+```
+
+The pods are labelled `app.kubernetes.io/instance=nodes,app.kubernetes.io/component=node`; collect them with that selector instead of `app=pq-doctor-node`, and restart `daemonset/nodes-pq-doctor-node`. `daemonset.tolerations: []` scans workers only; `assetLabels` adds labels to every node's report (`kind=k8s-node` is always there).
+
+Instead of collecting logs, each node can push its own report to a fleet server (the [push guide](push.md)): the init container runs `pq-doctor push <url> --config-root /host --asset <node name>`, which scans the node the same way, with the token from a Secret.
+
+```bash
+kubectl -n pq-doctor-nodes create secret generic pq-doctor-push --from-literal=token=...
+helm install nodes oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.16.1 -n pq-doctor-nodes \
+  --set mode=daemonset --set push.enabled=true \
+  --set push.url=https://control.example/api/v1/reports --set push.tokenSecret.name=pq-doctor-push
 ```
 
 `kubectl logs` mixes stderr into the output. `merge` passes over pq-doctor's `Contacted:` line, so the files merge as they are.

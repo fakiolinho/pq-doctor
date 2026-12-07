@@ -9,10 +9,12 @@
 #   5. the container image is pushed to ghcr.io (linux/amd64, linux/arm64),
 #      and mirrored to Docker Hub when configured, with an SBOM and
 #      provenance, and signed with cosign (keyless) in every registry;
-#   6. the crate is published to crates.io with trusted publishing (OIDC),
+#   6. the Helm chart is pushed to oci://ghcr.io/<owner>/charts/pq-doctor
+#      with the release's version, and signed with cosign (keyless);
+#   7. the crate is published to crates.io with trusted publishing (OIDC),
 #      once CRATES_PUBLISH is "true", and the packages go to the apt and
 #      dnf repositories on Cloudsmith once configured (see RELEASING.md);
-#   7. the documentation site is redeployed.
+#   8. the documentation site is redeployed.
 name: Release
 
 on:
@@ -524,6 +526,77 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push-alpine.outputs.digest }}
           push-to-registry: true
+
+  # The Helm chart, as an OCI artifact next to the image: version and
+  # appVersion are the release's, so the chart's default image is the one
+  # the image job just pushed. Signed like the images (keyless).
+  chart:
+    name: Helm chart (OCI)
+    needs: [version, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.2
+      - uses: sigstore/cosign-installer@v4.1.4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package with the release's version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          chart=charts/pq-doctor/Chart.yaml
+          # CI (scripts/helm_check.sh) keeps these equal to Cargo.toml, so to the tag.
+          grep -qx "version: $VERSION" "$chart" || { echo "::error::$chart version isn't $VERSION"; exit 1; }
+          grep -Eqx "appVersion: \"?$VERSION\"?" "$chart" || { echo "::error::$chart appVersion isn't $VERSION"; exit 1; }
+          if [ "$PRERELEASE" = true ]; then
+            sed -i 's#^\(  artifacthub.io/prerelease:\).*#\1 "true"#' "$chart"
+          fi
+          helm lint --strict charts/pq-doctor
+          helm package charts/pq-doctor --version "$VERSION" --app-version "$VERSION"
+      - name: Push to ghcr.io
+        id: push
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          helm push "pq-doctor-$VERSION.tgz" "oci://ghcr.io/$owner/charts" 2>&1 | tee push.log
+          digest=$(sed -n 's/^Digest: *//p' push.log)
+          case "$digest" in sha256:*) ;; *) echo "::error::no digest in helm push output"; exit 1 ;; esac
+          echo "ref=ghcr.io/$owner/charts/pq-doctor" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Sign the chart (cosign, keyless)
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$REF@$DIGEST"
+      # The way docs/guides/kubernetes.md tells users to verify it.
+      - name: Verify the signature and install from the registry like a user would
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ needs.version.outputs.version }}
+          IDENTITY: ^https://github.com/${{ github.repository }}/\.github/workflows/release\.yml@refs/tags/v
+        run: |
+          cosign verify "$REF:$VERSION" \
+            --certificate-identity-regexp "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          echo "verified $REF:$VERSION ($DIGEST)"
+          helm show chart "oci://$REF" --version "$VERSION" | grep -x "appVersion: $VERSION"
+          helm template pq-doctor "oci://$REF" --version "$VERSION" | grep -q "image: ghcr.io/.*/pq-doctor:$VERSION"
 
   # apt and dnf/yum repositories on Cloudsmith, which signs them. Skipped
   # until the CLOUDSMITH_REPO variable (<owner>/<repo>) and the

@@ -86,7 +86,7 @@ The report's `scope` is `nomad`; its `asset` is `NOMAD_REGION` when set, else th
 
 `pq-doctor k8s` on OpenShift also lists Routes (`route.openshift.io/v1`) when the API serves them, and probes each Route host with TLS (edge, passthrough or re-encrypt) on 443 with its host as SNI, like an Ingress TLS host. Routes without TLS are plaintext and counted under the table. On plain Kubernetes the Route API doesn't exist, and that's silent. `--no-ingresses` skips Ingresses and Routes; `--routes-json` reads `oc get routes -A -o json` output instead of the API.
 
-`deploy/k8s/pq-doctor-openshift.yaml` is the [Kubernetes manifest](kubernetes.md#install) made to run under OpenShift's default `restricted-v2` SCC: no fixed UID or GID (OpenShift assigns one from the namespace's range), `runAsNonRoot`, every capability dropped, seccomp `RuntimeDefault`, a read-only root filesystem and no privilege escalation. Its ClusterRole adds `list` on `routes`; nothing else.
+`deploy/k8s/pq-doctor-openshift.yaml` is the [Kubernetes manifest](kubernetes.md#install-with-kubectl) made to run under OpenShift's default `restricted-v2` SCC: no fixed UID or GID (OpenShift assigns one from the namespace's range), `runAsNonRoot`, every capability dropped, seccomp `RuntimeDefault`, a read-only root filesystem and no privilege escalation. Its ClusterRole adds `list` on `routes`; nothing else. With Helm, the same is `--set openshift=true` (see [Install with Helm](kubernetes.md#install-with-helm)).
 
 ```bash
 oc apply -f deploy/k8s/pq-doctor-openshift.yaml

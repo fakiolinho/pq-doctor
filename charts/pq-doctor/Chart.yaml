@@ -1,0 +1,58 @@
+apiVersion: v2
+name: pq-doctor
+description: >-
+  Post-quantum readiness audit for Kubernetes: a read-only CronJob that probes
+  every Service, Ingress and OpenShift Route for hybrid ML-KEM key exchange,
+  a service-mesh audit, or a DaemonSet that scans each node. Optionally pushes
+  the reports to a fleet server.
+type: application
+# version and appVersion follow the pq-doctor release (Cargo.toml): the
+# release workflow packages the chart with the tag's version, and CI
+# (scripts/helm_check.sh) fails when they differ.
+version: 0.16.1
+appVersion: "0.16.1"
+kubeVersion: ">=1.25.0-0"
+home: https://fakiolinho.github.io/pq-doctor/
+icon: https://fakiolinho.github.io/pq-doctor/assets/mark.svg
+sources:
+  - https://github.com/fakiolinho/pq-doctor
+keywords:
+  - post-quantum
+  - pqc
+  - ml-kem
+  - tls
+  - ssh
+  - security
+  - audit
+  - cryptography
+maintainers:
+  - name: fakiolinho
+    url: https://github.com/fakiolinho
+annotations:
+  artifacthub.io/category: security
+  artifacthub.io/license: MIT
+  artifacthub.io/operator: "false"
+  artifacthub.io/prerelease: "false"
+  artifacthub.io/containsSecurityUpdates: "false"
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://fakiolinho.github.io/pq-doctor/guides/kubernetes/
+    - name: Source
+      url: https://github.com/fakiolinho/pq-doctor
+    - name: support
+      url: https://github.com/fakiolinho/pq-doctor/issues
+  # The image tag must equal appVersion (scripts/helm_check.sh checks it).
+  artifacthub.io/images: |
+    - name: pq-doctor
+      image: ghcr.io/fakiolinho/pq-doctor:0.16.1
+      platforms:
+        - linux/amd64
+        - linux/arm64
+    - name: pause
+      image: registry.k8s.io/pause:3.10
+  artifacthub.io/changes: |
+    - kind: added
+      description: "First chart: the cluster CronJob, namespaced, OpenShift, mesh and node DaemonSet modes of deploy/k8s, with push to a fleet server"
+      links:
+        - name: GitHub Issue
+          url: https://github.com/fakiolinho/pq-doctor/issues/115

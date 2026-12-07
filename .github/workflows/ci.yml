@@ -268,6 +268,17 @@ jobs:
           docker run --rm -v "$PWD/install.sh:/i.sh:ro" alpine:latest sh -c 'apk add -q curl && sh /i.sh && pq-doctor --version'
           docker run --rm -v "$PWD/install.sh:/i.sh:ro" ubuntu:24.04 sh -c 'apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null && sh /i.sh && pq-doctor --version'
 
+  # The Helm chart: Chart.yaml's version equals Cargo.toml's, helm lint,
+  # every mode rendered and validated with kubeconform, values the chart must
+  # refuse, and parity with deploy/k8s (RBAC, arguments, securityContext).
+  # helm, kubeconform and yq run from pinned images.
+  helm:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/helm_check.sh
+
   freebsd:
     name: FreeBSD binary (cross-compiled)
     runs-on: ubuntu-latest
@@ -307,7 +318,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css]
+    needs: [test, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css, helm]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded
