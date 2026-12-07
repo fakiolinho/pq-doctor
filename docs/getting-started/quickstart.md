@@ -20,7 +20,7 @@ You get a verdict, then one row per layer it found, grouped by area with the red
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.16.1
+      █▀▀▄ ▄▀▀█   pq-doctor  0.17.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
@@ -57,6 +57,27 @@ You get a verdict, then one row per layer it found, grouped by area with the red
 
       2 PQ ready · 8 not PQ ready · 1 info
       Add -v to list the 2 items behind Listening services.
+
+      Classical public-key exposure
+        An inventory of the classical public-key algorithms these rows show in use. It makes no claim
+          about which algorithms are weakened. Context:
+          https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/
+        Key exchange, classical only (no ML-KEM):
+          secp256r1 (ECDH): 1 row: postgres:postgresql
+          X25519 (X25519): 1 row: https-local:https-on-this-box
+        Signatures and keys:
+          RSA-2048 (RSA, certificate key): 2 rows: https-local:https-on-this-box, postgres:postgresql
+          RSA_PSS_SHA256 (RSA, handshake signature): 2 rows: https-local:https-on-this-box,
+            postgres:postgresql
+          sha256WithRSAEncryption (RSA, certificate signature): 2 rows: https-local:https-on-this-box,
+            postgres:postgresql
+          ecdsa-sha2-nistp256 (ECDSA, SSH host key): 1 row: ssh-server:ssh-server
+          ssh-ed25519 (EdDSA, SSH host key): 1 row: ssh-server:ssh-server
+          rsa-sha2-256 (RSA, SSH host key): 1 row: ssh-server:ssh-server
+          rsa-sha2-512 (RSA, SSH host key): 1 row: ssh-server:ssh-server
+        Certificates:
+          localhost · RSA-2048 · expires 2036-12-03 (3648 days): https-local:https-on-this-box,
+            postgres:postgresql
       Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
       classical almost everywhere.
       Outbound rows are inferred from library versions; --online tests them (one HTTPS request each to
@@ -80,7 +101,7 @@ pq-doctor heal
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.16.1
+      █▀▀▄ ▄▀▀█   pq-doctor  0.17.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   heal · 11 layers checked
 

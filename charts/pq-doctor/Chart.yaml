@@ -9,8 +9,8 @@ type: application
 # version and appVersion follow the pq-doctor release (Cargo.toml): the
 # release workflow packages the chart with the tag's version, and CI
 # (scripts/helm_check.sh) fails when they differ.
-version: 0.16.1
-appVersion: "0.16.1"
+version: 0.17.0
+appVersion: "0.17.0"
 kubeVersion: ">=1.25.0-0"
 home: https://fakiolinho.github.io/pq-doctor/
 icon: https://fakiolinho.github.io/pq-doctor/assets/mark.svg
@@ -44,7 +44,7 @@ annotations:
   # The image tag must equal appVersion (scripts/helm_check.sh checks it).
   artifacthub.io/images: |
     - name: pq-doctor
-      image: ghcr.io/fakiolinho/pq-doctor:0.16.1
+      image: ghcr.io/fakiolinho/pq-doctor:0.17.0
       platforms:
         - linux/amd64
         - linux/arm64
@@ -52,7 +52,12 @@ annotations:
       image: registry.k8s.io/pause:3.10
   artifacthub.io/changes: |
     - kind: added
-      description: "First chart: the cluster CronJob, namespaced, OpenShift, mesh and node DaemonSet modes of deploy/k8s, with push to a fleet server"
+      description: "First published chart: the cluster CronJob, namespaced, OpenShift, mesh and node DaemonSet modes of deploy/k8s, with push to a fleet server"
       links:
         - name: GitHub Issue
           url: https://github.com/fakiolinho/pq-doctor/issues/115
+    - kind: added
+      description: "pq-doctor 0.17.0: --profile cnsa2 (strict CNSA 2.0 key establishment) and a classical public-key exposure summary; pass it with extraArgs"
+      links:
+        - name: CNSA 2.0 guide
+          url: https://fakiolinho.github.io/pq-doctor/guides/cnsa2/
