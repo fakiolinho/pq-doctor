@@ -1151,8 +1151,13 @@ pub fn probe(
                         Ok(_) if why.starts_with("refused") => format!(
                             "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
                         ),
-                        _ if why.starts_with("refused") => format!(
+                        // Say "refuses" only for a refusal, not a timeout.
+                        Err(h) if why.starts_with("refused") && refused_how(&h).starts_with("refused") => format!(
                             "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
+                        ),
+                        Err(h) if why.starts_with("refused") => format!(
+                            "{why} when offered only pure MLKEM1024 (whether it takes SecP384r1MLKEM1024 is unknown: {})",
+                            short_error(&h)
                         ),
                         _ => why,
                     })
@@ -1226,7 +1231,11 @@ pub fn rdp_negotiation_ok(cc: &[u8]) -> Result<()> {
 
 fn short_error(e: &anyhow::Error) -> String {
     let s = format!("{e:#}");
-    if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
+    // A read timeout surfaces as WouldBlock on macOS ("Resource
+    // temporarily unavailable", os error 35) and on Linux (EAGAIN).
+    if timed_out(e) {
+        "timed out: no answer within the timeout".into()
+    } else if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
         "server refused every PQ group (handshake_failure)".into()
     } else if s.contains("unexpected end of file")
         || s.contains("Connection reset")

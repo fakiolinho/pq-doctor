@@ -181,6 +181,13 @@ fn judge_cnsa2(f: &mut Finding) {
             Err(why) if why.starts_with("refused") || why.contains("stops at TLS 1.2") => {
                 verdict(f, Status::NotPq, format!("{why}: {TLS_RULE}"))
             }
+            // The server chose TLS 1.2 when offered 1.3: no ML-KEM at all,
+            // whatever the extra handshake did.
+            Err(why) if e.version.as_deref() == Some("1.2") => verdict(
+                f,
+                Status::NotPq,
+                format!("the server chose TLS 1.2 when offered TLS 1.3 ({why}): {TLS_RULE}"),
+            ),
             Err(why) => verdict(
                 f,
                 Status::Unknown,
@@ -266,11 +273,17 @@ fn judge_cnsa2(f: &mut Finding) {
     let other_pq = words
         .iter()
         .any(|w| crate::tls::is_pq_group(w) && !is_pure_mlkem1024(w));
-    if pure && !other_pq && !f.inferred() {
+    // Cloud and mesh policy rows are judged by the policy's name and
+    // carry "(inferred)" for that; they aren't inferred from versions.
+    let by_policy = ["aws-", "gcp-", "azure-", "mesh"]
+        .iter()
+        .any(|p| f.check.starts_with(p));
+    let from_versions = f.inferred() && !by_policy;
+    if pure && !other_pq && !from_versions {
         verdict(f, Status::Pq, "offers pure ML-KEM-1024 and no other PQ group (CNSA 2.0); a probe with --profile cnsa2 confirms the server selects it".into());
         return;
     }
-    let why = if f.inferred() {
+    let why = if from_versions {
         format!("inferred from versions; a library can be configured for pure ML-KEM-1024, but nothing shows it is: {TLS_RULE}")
     } else if words.iter().any(|w| is_mlkem1024(w)) {
         format!("ML-KEM-1024 only as a hybrid or alongside other PQ groups: {TLS_RULE}")
@@ -413,6 +426,35 @@ mod tests {
     }
 
     #[test]
+    fn a_tls_1_2_server_is_not_ready_even_if_the_extra_handshake_timed_out() {
+        let e = Evidence {
+            protocol: "tls".into(),
+            version: Some("1.2".into()),
+            key_exchange: Some("secp256r1".into()),
+            mlkem1024_refused: Some("timed out: no answer within the timeout".into()),
+            ..Default::default()
+        };
+        let fs = run(vec![tls(
+            Status::NotPq,
+            "TLS 1.2, classical only: secp256r1",
+            e.clone(),
+        )]);
+        assert_eq!(fs[0].status, Status::NotPq);
+        assert!(fs[0].detail.contains("chose TLS 1.2"), "{}", fs[0].detail);
+        // On TLS 1.3, a timeout is still unknown.
+        let e13 = Evidence {
+            version: Some("1.3".into()),
+            ..e
+        };
+        let fs = run(vec![tls(
+            Status::NotPq,
+            "TLS 1.3, classical only: X25519",
+            e13,
+        )]);
+        assert_eq!(fs[0].status, Status::Unknown);
+    }
+
+    #[test]
     fn ssh_wants_mlkem1024_sha384_first() {
         let ssh = |kex: &[&str]| {
             Finding::new("ssh a:22", Status::Pq, "x").with_evidence(Evidence {
@@ -486,7 +528,7 @@ mod tests {
             Finding::new(
                 "ALB b:443 TLS policy",
                 Status::Pq,
-                "ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07: MLKEM1024 (pure ML-KEM, no hybrid) and secp384r1 on TLS 1.3",
+                "SSL policy ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07: a post-quantum policy, offers MLKEM1024 (pure ML-KEM, no hybrid) and secp384r1 on TLS 1.3 (ECS: web) (inferred)",
             )
             .with_check("aws-elb-policy"),
             // Inferred from a version.

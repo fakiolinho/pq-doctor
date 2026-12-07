@@ -257,7 +257,15 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
             } else {
                 format!(" ({why})")
             };
-            if p.default_group.is_none() && matches!(p.mlkem1024, Some(Ok(_))) {
+            if p.default_group.is_some() && matches!(p.mlkem1024, Some(Ok(_))) {
+                // `--profile cnsa2`: PQ only for clients that offer
+                // ML-KEM-1024 (an AWS CNSA2 policy, for one).
+                Finding::new(
+                    layer,
+                    Status::NotPq,
+                    format!("{proto}, refuses X25519MLKEM768 and SecP256r1MLKEM768 but takes ML-KEM-1024; {default} for clients without it; {auth}"),
+                )
+            } else if p.default_group.is_none() && matches!(p.mlkem1024, Some(Ok(_))) {
                 // Only the `--profile cnsa2` handshake got through.
                 Finding::new(
                     layer,
