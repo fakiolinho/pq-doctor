@@ -86,9 +86,14 @@ pub fn kex_family(name: &str) -> Option<&'static str> {
         "X25519"
     } else if n.contains("448") {
         "X448"
-    } else if n.contains("ffdhe") || n.contains("diffie-hellman") || n.starts_with("dh") {
+    } else if n.contains("ffdhe")
+        || n.contains("diffie-hellman")
+        || n.starts_with("dh")
+        || n.starts_with("modp")
+    {
         "FFDH"
     } else if n.contains("secp")
+        || n.starts_with("ecp")
         || n.contains("nistp")
         || n.contains("ecdh")
         || n.contains("p-256")
@@ -580,6 +585,8 @@ pub(crate) mod tests {
     fn families() {
         assert_eq!(kex_family("ffdhe2048"), Some("FFDH"));
         assert_eq!(kex_family("ecdh-sha2-nistp256"), Some("ECDH"));
+        assert_eq!(kex_family("ecp384"), Some("ECDH"));
+        assert_eq!(kex_family("modp2048"), Some("FFDH"));
         assert_eq!(kex_family("X448"), Some("X448"));
         assert_eq!(kex_family("X25519MLKEM768"), None);
         assert_eq!(kex_family("sntrup761x25519-sha512"), None);

@@ -2,6 +2,7 @@
 
 mod apache;
 mod app;
+mod appliance;
 mod cbom;
 mod cert;
 mod cloud;
@@ -15,6 +16,7 @@ mod heal;
 mod host;
 mod html;
 mod identity;
+mod ike;
 mod image;
 mod k8s;
 mod logs;
@@ -43,6 +45,7 @@ mod traceserver;
 mod ui;
 mod verify;
 mod version;
+mod vpn;
 mod windows;
 mod workstation;
 
@@ -684,10 +687,10 @@ enum Cmd {
     /// Audit this machine from the inside: TLS libraries, servers, SSH, outbound runtimes, databases, developer tools (the default)
     #[command(display_order = 1)]
     Scan(ScanArgs),
-    /// Probe endpoints: host[:port], https://, tls://, ssh://, postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
+    /// Probe endpoints: host[:port], https://, tls://, ssh://, ike://, postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
     #[command(display_order = 3)]
     Probe {
-        /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061
+        /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061, ike://vpn.example.com
         targets: Vec<String>,
         /// Read more targets from a file: one per line, blank lines and # comments ignored.
         #[arg(long = "file", short = 'f')]

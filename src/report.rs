@@ -264,8 +264,10 @@ pub fn section_for(f: &Finding) -> Section {
         | "freeswitch-sip" | "freeswitch-media" | "kamailio-sip" => Section::Machine,
         "postgres" | "mysql" | "mssql" | "oracle" | "cockroachdb" | "yugabytedb" | "nats"
         | "redis" | "smtp" | "services" => Section::Services,
-        "go-cli" | "browser" | "macos-tls" | "vpn" | "ssh-keys" | "docker-hint" | "cloudflared"
-        | "tailscale" => Section::DeveloperTools,
+        "go-cli" | "browser" | "macos-tls" | "vpn" | "strongswan" | "libreswan" | "ipsec"
+        | "wireguard" | "ssh-keys" | "docker-hint" | "cloudflared" | "tailscale" => {
+            Section::DeveloperTools
+        }
         _ => Section::Other,
     }
 }
@@ -359,6 +361,11 @@ pub const GLOSSARY: &[&str] = &[
     "cloudflared",
     "tailscale",
     "vpn",
+    "ike",
+    "strongswan",
+    "libreswan",
+    "ipsec",
+    "wireguard",
     "browser",
     "macos-tls",
     "ssh-keys",
@@ -449,6 +456,10 @@ pub fn check_for_layer(layer: &str) -> &'static str {
         ("Windows Schannel", "schannel"),
         ("tls ", "tls"),
         ("ssh ", "ssh"),
+        ("ike ", "ike"),
+        ("strongSwan", "strongswan"),
+        ("Libreswan", "libreswan"),
+        ("WireGuard", "wireguard"),
         ("postgres ", "postgres"),
         ("smtp ", "smtp"),
         ("redis ", "redis"),
@@ -1128,6 +1139,7 @@ mod glossary_tests {
     fn emitted_check_ids() -> Vec<String> {
         let src = [
             include_str!("host.rs"),
+            include_str!("vpn.rs"),
             include_str!("apache.rs"),
             include_str!("workstation.rs"),
             include_str!("telephony.rs"),

@@ -142,7 +142,10 @@ fn is_ssh(f: &Finding) -> bool {
 }
 
 fn is_ike(f: &Finding) -> bool {
-    f.check == "ike" || f.layer.starts_with("ike ")
+    matches!(
+        f.check.as_str(),
+        "ike" | "strongswan" | "libreswan" | "ipsec"
+    ) || f.layer.starts_with("ike ")
 }
 
 /// One row under CNSA 2.0.
@@ -267,6 +270,17 @@ fn judge_cnsa2(f: &mut Finding) {
                 ),
             ),
         }
+        return;
+    }
+
+    // WireGuard: Curve25519, optionally mixed with a pre-shared key. There
+    // is no ECP-384 or ML-KEM transform to configure.
+    if f.check == "wireguard" {
+        verdict(
+            f,
+            Status::NotPq,
+            "WireGuard's key exchange is Curve25519; CNSA 2.0 asks for ECP-384 plus an ML-KEM-1024 additional key exchange".into(),
+        );
         return;
     }
 

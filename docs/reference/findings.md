@@ -205,6 +205,31 @@ The control connection can be PQ, but the WireGuard data path has no PQ key exch
 
 macOS. VPN apps pq-doctor recognises, with what's known about their key exchange: WARP is PQ by default, Mullvad has a quantum-resistant setting, and WireGuard needs a pre-shared key (for example Rosenpass).
 
+### IKEv2 gateway {#ike}
+
+Rows from `probe` with `ike://`, `ipsec://`, `ikev2://` or a bare `host:500`/`host:4500`. One IKE_SA_INIT is sent and its response read; no authentication, no IKE_AUTH, no SA. The proposal offers AES-GCM and AES-CBC, with and without an ML-KEM ADDKE1 transform (ML-KEM-768/1024, RFC 9370), on ECP-384, ECP-256 and X25519.
+
+- **PQ ready**: the gateway selected ML-KEM-768 or ML-KEM-1024 as an additional key exchange next to its classical group.
+- **not PQ ready**: it answered and selected the classical-only proposal.
+- **unknown**: no answer, `NO_PROPOSAL_CHOSEN` (often an IKEv1-only gateway), or a key exchange group the probe can't generate (a finite-field MODP group). Never a guess.
+- **Fix**: strongSwan 6+ with `ke1_mlkem768`/`ke1_mlkem1024`, or the vendor's firmware with RFC 9370 support. The [VPN guide](../guides/vpn.md) has the config and sources.
+
+### strongSwan {#strongswan}
+
+Read from `/etc/swanctl/swanctl.conf`, `/etc/swanctl/conf.d/*.conf`, `/etc/ipsec.conf` and `/etc/ipsec.d/*.conf`, plus the installed version. Only the connection-level IKE `proposals` (or `ike=`) counts. **PQ ready** when every connection asks for an ML-KEM ADDKE1 transform; **partly ready** when some do; **not PQ ready** when none do (strongSwan before 6.0 has no RFC 9370). **Fix**: add `ke1_mlkem768` or `ke1_mlkem1024` to the proposals.
+
+### Libreswan {#libreswan}
+
+Read from `/etc/ipsec.conf` and `/etc/ipsec.d/*.conf`, plus the version. Libreswan writes RFC 9370 additional key exchanges as separate parameters: `ike=aes128-sha2-dh31;addke1=ml_kem_768` (also `addke2` through `addke7`, and `ke=ml_kem_768` for Transform Type 4). **PQ ready** when every connection asks for ML-KEM; **partly ready** when some do. Libreswan 5.4 added ML-KEM-768 (NSS 3.118.1+). **Fix**: add `addke1=ml_kem_768` to the connection's `ike=` line (or `addke1=ml_kem_1024` for CNSA 2.0) and reload with `ipsec reload`.
+
+### IPsec config (implementation unknown) {#ipsec}
+
+An `ipsec.conf` whose implementation pq-doctor couldn't identify: the version command was missing. The proposals are judged the same way (an ML-KEM keyword in `ike=` is needed); **Fix**: identify the gateway (strongSwan vs Libreswan) and follow its entry.
+
+### WireGuard {#wireguard}
+
+From `/etc/wireguard/*.conf` and `wg --version`. The handshake is Curve25519 only. **not PQ ready** when no `PresharedKey` is configured; **partly ready** when one is, because the PSK is PQ only if it arrived over a PQ channel such as [Rosenpass](https://rosenpass.eu/). **Fix**: add a per-peer PSK delivered by Rosenpass, or use IKEv2 with RFC 9370 ML-KEM for site-to-site links.
+
 ## Workstation
 
 ### Browsers {#browser}

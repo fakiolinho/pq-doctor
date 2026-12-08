@@ -1,15 +1,17 @@
-name: opencode-review
+name: opencode
 
+# On demand only, and only for the repo owner:
+#   "oc run"           on a PR  -> review comment, never changes code
+#   "oc fix <request>" on a PR or a code line -> commits the fix to the PR branch
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   issue_comment:
+    types: [created]
+  pull_request_review_comment:
     types: [created]
 
 jobs:
   review:
-    # Runs on every PR update, or on demand when someone comments "oc run" on a PR.
-    if: github.event_name == 'pull_request' || (github.event.issue.pull_request && contains(github.event.comment.body, 'oc run'))
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.author_association == 'OWNER' && contains(github.event.comment.body, 'oc run')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,3 +32,25 @@ jobs:
             Review this pull request.
             Flag bugs, security issues, and scope creep.
             Be short. No praise. Don't change code.
+
+  fix:
+    if: github.event.comment.author_association == 'OWNER' && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - uses: anomalyco/opencode/github@latest
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          model: openrouter/deepseek/deepseek-v4.1-flash-1017
+          variant: high
+          use_github_token: true
+          mentions: oc fix
