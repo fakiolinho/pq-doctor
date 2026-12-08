@@ -70,7 +70,7 @@ There's no row when Apache serves no TLS at all (no `SSLEngine on`), as on macOS
 
 ### TLS endpoint {#tls}
 
-The generic row for a TLS port that pq-doctor probed: from `pq-doctor probe`, a well-known port on the host, or a Kubernetes or Docker service. It's the same handshake as [HTTPS on this box](#https-local). **Fix**: upgrade the TLS library of whatever terminates TLS there (web server, load balancer, CDN, proxy), and remove any pinned group list.
+The generic row for a TLS port that pq-doctor probed: from `pq-doctor probe`, a well-known port on the host, or a Kubernetes or Docker service. It's the same handshake as [HTTPS on this box](#https-local). On HTTPS 443 it follows the mixed handshake with one `HEAD /` and can add "likely &lt;appliance&gt;" from a default certificate or a `BIGipServer`/`NSC_` cookie; the fix then says the network team or the vendor owns the firmware upgrade. **Fix**: upgrade the TLS library of whatever terminates TLS there (web server, load balancer, CDN, proxy), and remove any pinned group list.
 
 ### Ingress {#ingress}
 
@@ -203,7 +203,7 @@ The control connection can be PQ, but the WireGuard data path has no PQ key exch
 
 ### IKEv2 / IPsec endpoint {#ike}
 
-From `probe ike://host` (or `host:500`): one IKE_SA_INIT over UDP that offers classical groups plus ML-KEM-768/1024/512 as RFC 9370 additional key exchanges. **Post-quantum** when the responder picks an ML-KEM additional key exchange (or asks for ML-KEM as its only key exchange); **not PQ** when it picks a classical group only, or answers in IKEv1; **unknown** when it doesn't answer, rejects every proposal (NO_PROPOSAL_CHOSEN) or asks for a group pq-doctor doesn't offer. Read-only: no IKE_AUTH, no SA. A FortiGate or NetScaler TLS row may say "likely <vendor>" from the appliance's default certificate. **Fix**: strongSwan 6.0+ `proposals = ...-x25519-ke1_mlkem768`; Libreswan 5.4+ `addke1=ml_kem_768` with `intermediate=yes`; appliances: the vendor's firmware. See [VPNs and appliances](../guides/vpn.md).
+From `probe ike://host` (or `host:500`): one IKE_SA_INIT over UDP that offers classical groups plus ML-KEM-768/1024/512 as RFC 9370 additional key exchanges. **Post-quantum** when the responder picks an ML-KEM additional key exchange (or asks for ML-KEM as its only key exchange); **not PQ** when it picks a classical group only, or answers in IKEv1; **unknown** when it doesn't answer, rejects every proposal (NO_PROPOSAL_CHOSEN) or asks for a group pq-doctor doesn't offer. Read-only: no IKE_AUTH, no SA. An HTTPS row may say "likely <vendor>" from the appliance's default certificate or a `BIGipServer`/`NSC_` cookie; the fix then says the network team or the vendor owns the firmware upgrade. **Fix**: strongSwan 6.0+ `proposals = ...-x25519-ke1_mlkem768`; Libreswan 5.4+ `addke1=ml_kem_768` with `intermediate=yes`; appliances: the vendor's firmware. See [VPNs and appliances](../guides/vpn.md).
 
 ### strongSwan {#strongswan}
 
@@ -264,7 +264,7 @@ Rows from `pq-doctor docker` that pq-doctor couldn't turn into a full audit: the
 
 ### Inside vs outside {#inside-outside}
 
-With `--domain`, pq-doctor also probes your domain the way a visitor would and compares the two results. A row is red when the inside is PQ but the outside isn't, or the other way round. This usually means a CDN, load balancer or proxy in front of the box is doing TLS with its own settings. **Fix**: upgrade or reconfigure whatever terminates TLS at the edge.
+With `--domain`, pq-doctor also probes your domain the way a visitor would and compares the two results. A row is red when the inside is PQ but the outside isn't, or the other way round. This usually means a CDN, load balancer or proxy in front of the box is doing TLS with its own settings. When the outside row identifies an appliance from its default certificate or a `BIGipServer`/`NSC_` cookie, the row names it and the fix says who owns it: appliance firmware or configuration (network team / vendor). **Fix**: upgrade or reconfigure whatever terminates TLS at the edge. See [one hop out](../guides/vpn.md#one-hop-out-appliances).
 
 ### AWS load balancer TLS policy {#aws-elb-policy}
 

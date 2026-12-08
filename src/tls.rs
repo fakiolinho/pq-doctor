@@ -72,6 +72,10 @@ pub struct TlsProbe {
     /// The CNSA 2.0 TLS profile says it MUST be ML-KEM-1024. `None` when
     /// not tried or the handshake failed.
     pub mlkem1024_preferred: Option<String>,
+    /// HTTPS on 443: the response headers from a `HEAD /` after the mixed
+    /// handshake, lower-cased names. Never serialized: they identify an
+    /// appliance in front (F5, Citrix), not the service's crypto.
+    pub headers: Vec<(String, String)>,
 }
 
 impl TlsProbe {
@@ -800,6 +804,7 @@ struct Handshake {
     auth_scheme: Option<String>,
     cert: Option<crate::cert::CertInfo>,
     server: Option<String>,
+    headers: Vec<(String, String)>,
 }
 
 /// How a handshake reaches TLS.
@@ -822,20 +827,39 @@ fn handshake(
     tls13_only: bool,
     timeout: Duration,
 ) -> Result<Handshake> {
+    handshake_capture(host, port, sni, path, groups, tls13_only, timeout, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handshake_capture(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    path: Path,
+    groups: Vec<&'static dyn SupportedKxGroup>,
+    tls13_only: bool,
+    timeout: Duration,
+    capture_http: bool,
+) -> Result<Handshake> {
     let alpn = (path == Path::TdsStrict).then_some(TDS8_ALPN);
     let (cfg, verifier) = config(groups, tls13_only, alpn)?;
     let name = ServerName::try_from(sni.unwrap_or(host).to_string())
         .map_err(|e| anyhow!("invalid server name: {e}"))?;
     let mut sock = connect(host, port, timeout)?;
     let mut conn = ClientConnection::new(cfg, name)?;
+    let mut headers = Vec::new();
     let server = match path {
         Path::Direct(mode) => {
             let server = starttls(&mut sock, mode, timeout)?;
             while conn.is_handshaking() {
                 conn.complete_io(&mut NoIntr(&mut sock))?;
             }
-            conn.send_close_notify();
-            let _ = conn.complete_io(&mut NoIntr(&mut sock));
+            if capture_http {
+                headers = read_http_headers(&mut conn, &mut sock, host, sni);
+            } else {
+                conn.send_close_notify();
+                let _ = conn.complete_io(&mut NoIntr(&mut sock));
+            }
             server
         }
         Path::TdsStrict => {
@@ -880,7 +904,78 @@ fn handshake(
         auth_scheme,
         cert,
         server,
+        headers,
     })
+}
+
+/// A `HEAD /` over the established TLS connection, for the appliance
+/// headers a proxy or load balancer adds. Best effort: a non-HTTP service
+/// on 443, a timeout or a malformed response returns no headers.
+fn read_http_headers(
+    conn: &mut ClientConnection,
+    sock: &mut TcpStream,
+    host: &str,
+    sni: Option<&str>,
+) -> Vec<(String, String)> {
+    let name = sni.unwrap_or(host);
+    let host_header = if name.contains(':') && !name.starts_with('[') {
+        format!("[{name}]")
+    } else {
+        name.to_string()
+    };
+    let request = format!(
+        "HEAD / HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: pq-doctor/{}\r\nAccept: */*\r\nConnection: close\r\n\r\n",
+        env!("CARGO_PKG_VERSION")
+    );
+    if conn.writer().write_all(request.as_bytes()).is_err() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut buf = [0u8; 4096];
+    for _ in 0..8 {
+        if out.windows(4).any(|w| w == b"\r\n\r\n") || out.len() >= 16 * 1024 {
+            break;
+        }
+        match conn.complete_io(&mut NoIntr(sock)) {
+            Ok(_) => {}
+            Err(_) => break,
+        }
+        loop {
+            match conn.reader().read(&mut buf) {
+                Ok(0) => return parse_http_headers(&out),
+                Ok(n) => {
+                    out.extend_from_slice(&buf[..n]);
+                    if out.len() >= 16 * 1024 || out.windows(4).any(|w| w == b"\r\n\r\n") {
+                        break;
+                    }
+                }
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    break
+                }
+                Err(_) => return parse_http_headers(&out),
+            }
+        }
+    }
+    parse_http_headers(&out)
+}
+
+fn parse_http_headers(bytes: &[u8]) -> Vec<(String, String)> {
+    let text = String::from_utf8_lossy(bytes);
+    let normalized = text.replace("\r\n", "\n");
+    normalized
+        .lines()
+        .skip(1)
+        .take_while(|line| !line.is_empty())
+        .filter_map(|line| {
+            line.split_once(':')
+                .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_string()))
+        })
+        .collect()
 }
 
 fn is_connect_error(e: &anyhow::Error) -> bool {
@@ -1035,6 +1130,10 @@ pub fn probe(
     let pq_groups = pq_only_groups();
     let mixed = mixed_groups();
     let cnsa2 = crate::profile::current() == crate::profile::Profile::Cnsa2;
+    // A HEAD after the mixed handshake identifies an appliance in front
+    // (BIG-IP's BIGipServer cookie, NetScaler's NSC_ cookies). Only HTTPS
+    // on 443: other TLS ports don't speak HTTP.
+    let capture_http = port == 443 && mode == StartTls::None;
     // The path TLS 1.3 handshakes take (SQL Server: TDS 8.0 strict only).
     let mut tls13_path = Some(Path::Direct(mode));
 
@@ -1088,7 +1187,17 @@ pub fn probe(
         // just as long, so don't make it.
         let mixed = match &pq {
             Err(e) if timed_out(e) => Err(anyhow!("{e:#}")),
-            _ => handshake(host, port, sni, Path::Direct(mode), mixed, false, timeout),
+            _ => handshake_capture(
+                host,
+                port,
+                sni,
+                Path::Direct(mode),
+                mixed,
+                false,
+                timeout,
+                // Only a classical endpoint needs an appliance hint.
+                capture_http && pq.is_err(),
+            ),
         };
         (pq, mixed)
     };
@@ -1211,6 +1320,10 @@ pub fn probe(
         server,
         mlkem1024,
         mlkem1024_preferred,
+        headers: mixed
+            .as_ref()
+            .map(|h| h.headers.clone())
+            .unwrap_or_default(),
     })
 }
 
@@ -1379,6 +1492,69 @@ mod tests {
             }
         });
         port
+    }
+
+    /// A TLS server that answers the HEAD request with an HTTP response.
+    fn http_server(response: &'static [u8]) -> u16 {
+        let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+        let der = CertificateDer::from(cert.cert.der().to_vec());
+        let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der()));
+        let cfg = Arc::new(
+            ServerConfig::builder()
+                .with_no_client_auth()
+                .with_single_cert(vec![der], key)
+                .unwrap(),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            let mut conn = ServerConnection::new(cfg).unwrap();
+            while conn.is_handshaking() {
+                if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
+                    return;
+                }
+            }
+            let mut request = [0u8; 2048];
+            for _ in 0..4 {
+                if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
+                    return;
+                }
+                if conn.reader().read(&mut request).is_ok_and(|n| n > 0) {
+                    break;
+                }
+            }
+            let _ = conn.writer().write_all(response);
+            for _ in 0..4 {
+                if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
+                    return;
+                }
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn http_headers_are_captured_for_appliances() {
+        let port = http_server(
+            b"HTTP/1.1 200 OK\r\nServer: BigIP\r\nSet-Cookie: BIGipServerpool=1; path=/\r\n\r\n",
+        );
+        let h = handshake_capture(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            Path::Direct(StartTls::None),
+            vec![kx_group::X25519],
+            false,
+            Duration::from_secs(5),
+            true,
+        )
+        .unwrap();
+        assert_eq!(h.headers[0], ("server".into(), "BigIP".into()));
+        assert!(h
+            .headers
+            .iter()
+            .any(|(n, v)| n == "set-cookie" && v.contains("BIGipServerpool")));
     }
 
     /// `--profile cnsa2`'s handshake: SecP384r1MLKEM1024 against a server
@@ -1987,5 +2163,26 @@ mod tests {
         f.left = 2;
         assert_eq!(NoIntr(&mut f).write(b"hi").unwrap(), 2);
         assert_eq!(f.out, b"hi");
+    }
+
+    #[test]
+    fn parses_appliance_headers() {
+        let h = parse_http_headers(
+            b"HTTP/1.1 200 OK
+Server: BigIP
+Set-Cookie: BIGipServerpool=1; path=/
+Set-Cookie: NSC_AAAC=2
+
+body",
+        );
+        assert_eq!(
+            h,
+            [
+                ("server".into(), "BigIP".into()),
+                ("set-cookie".into(), "BIGipServerpool=1; path=/".into()),
+                ("set-cookie".into(), "NSC_AAAC=2".into()),
+            ]
+        );
+        assert!(parse_http_headers(b"not http").is_empty());
     }
 }

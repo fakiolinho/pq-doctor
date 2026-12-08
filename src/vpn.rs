@@ -530,9 +530,10 @@ pub fn audit(root: &Path, run: Run) -> Vec<Finding> {
     v
 }
 
-/// An appliance recognised from its default certificate. Only patterns a
-/// vendor documents; others (Cisco ASA, Palo Alto, F5) are left out: their
-/// default names aren't documented, or are shared with other software.
+/// An appliance recognised from its default certificate or, for F5 and
+/// NetScaler, from documented response cookies/headers. Cisco ASA and Palo
+/// Alto are left out: their default names aren't documented, and their
+/// headers are not distinctive enough.
 pub struct Appliance {
     pub vendor: &'static str,
     /// The vendor's post-quantum documentation.
@@ -546,6 +547,10 @@ pub const FORTINET: Appliance = Appliance {
 pub const NETSCALER: Appliance = Appliance {
     vendor: "Citrix NetScaler",
     doc: "https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html",
+};
+pub const F5: Appliance = Appliance {
+    vendor: "F5 BIG-IP",
+    doc: "https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-release-notes/big-ip-new-features.html",
 };
 
 /// Recognise an appliance from a certificate's subject and issuer (the CN,
@@ -580,7 +585,7 @@ const HINT: &str = "; likely ";
 /// Add "likely <vendor>" to a classical row whose certificate looks like an
 /// appliance's default one.
 pub fn appliance_hint(f: &mut Finding) {
-    if !matches!(f.status, Status::NotPq | Status::Partial) {
+    if !matches!(f.status, Status::NotPq | Status::Partial) || f.detail.contains(HINT) {
         return;
     }
     let Some(c) = f.evidence.as_ref().and_then(|e| e.cert.as_ref()) else {
@@ -592,6 +597,56 @@ pub fn appliance_hint(f: &mut Finding) {
             a.vendor
         ));
     }
+}
+
+/// The appliance an HTTPS response names through its headers or cookies:
+/// BIG-IP sets `BIGipServer…`, NetScaler sets `NSC_…` (and `NS-CACHE`).
+/// Only those documented tells; a generic `Server` value is not enough.
+fn header_appliance(headers: &[(String, String)]) -> Option<(&'static Appliance, &'static str)> {
+    for (name, value) in headers {
+        let n = name.as_str();
+        let v = value.to_ascii_lowercase();
+        if n == "set-cookie" && v.contains("bigipserver") {
+            return Some((&F5, "BIGipServer cookie"));
+        }
+        if n == "set-cookie" && v.contains("nsc_") {
+            return Some((&NETSCALER, "NSC_ cookie"));
+        }
+        if n == "server" && (v.contains("bigip") || v.contains("big-ip")) {
+            return Some((&F5, "Server header"));
+        }
+        if n == "server" && (v.contains("ns-cache") || v.contains("netscaler")) {
+            return Some((&NETSCALER, "Server header"));
+        }
+        if n.starts_with("x-citrix") || v.contains("citrix-adc") {
+            return Some((&NETSCALER, "X-Citrix header"));
+        }
+        if n.starts_with("x-f5") {
+            return Some((&F5, "X-F5 header"));
+        }
+    }
+    None
+}
+
+/// Certificate first, then the response headers/cookies of an HTTPS probe.
+pub fn appliance_hint_with_headers(f: &mut Finding, headers: &[(String, String)]) {
+    appliance_hint(f);
+    if !matches!(f.status, Status::NotPq | Status::Partial) || f.detail.contains(HINT) {
+        return;
+    }
+    if let Some((a, why)) = header_appliance(headers) {
+        f.detail.push_str(&format!(
+            "{HINT}{} (its {why}): check the vendor's firmware for ML-KEM support",
+            a.vendor
+        ));
+    }
+}
+
+/// The "F5 BIG-IP (BIGipServer cookie)" fragment of a row, if it has one.
+/// Used by `--domain`'s inside/outside row and the fleet's cause grouping.
+pub fn appliance_note(detail: &str) -> Option<String> {
+    let rest = detail.split("; likely ").nth(1)?;
+    Some(rest.split(": ").next().unwrap_or(rest).trim().to_string())
 }
 
 fn step(text: impl Into<String>) -> Step {
@@ -616,18 +671,19 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
         return None;
     }
     let d = f.detail.as_str();
-    if let Some(a) = [&FORTINET, &NETSCALER]
+    if let Some(a) = [&FORTINET, &NETSCALER, &F5]
         .into_iter()
         .find(|a| d.contains(&format!("{HINT}{}", a.vendor)))
     {
         return Some(Remedy {
             summary: format!(
-                "This looks like a {} appliance: its TLS comes from the vendor's firmware, not from software you can update on a box.",
+                "This looks like a {} appliance: its TLS comes from the vendor's firmware, not from software you can update on a box. Fix owned by: appliance firmware or configuration (network team / vendor).",
                 a.vendor
             ),
             steps: vec![
                 step(format!("Check the vendor's post-quantum documentation for the firmware that adds ML-KEM, and upgrade: {}", a.doc)),
                 step("Then enable the hybrid group (X25519MLKEM768) in the TLS or SSL profile of this service; firmware updates often leave it off."),
+                step("This is the network team's or the vendor's upgrade, not the server team's package update: use their firmware calendar."),
             ],
             verify: Some(crate::heal::probe_cmd(f)),
         });
@@ -934,5 +990,46 @@ secrets { ike-1 { secret = x } }
         pq.detail = "X25519MLKEM768".into();
         appliance_hint(&mut pq);
         assert_eq!(pq.detail, "X25519MLKEM768");
+    }
+
+    #[test]
+    fn appliance_headers() {
+        let mut f5 = Finding::new("tls shop.example.com:443", Status::NotPq, "X25519 only")
+            .with_check("tls");
+        appliance_hint_with_headers(
+            &mut f5,
+            &[(
+                "set-cookie".into(),
+                "BIGipServerpool=1234; path=/; secure".into(),
+            )],
+        );
+        assert!(f5.detail.contains("likely F5 BIG-IP"), "{}", f5.detail);
+        assert!(f5.detail.contains("BIGipServer cookie"), "{}", f5.detail);
+        let r = remedy(&f5).unwrap();
+        assert!(r.summary.contains("Fix owned by"), "{}", r.summary);
+        assert!(r.steps[0].text.contains("techdocs.f5.com"));
+
+        let mut citrix = Finding::new("tls shop.example.com:443", Status::NotPq, "X25519 only")
+            .with_check("tls");
+        appliance_hint_with_headers(
+            &mut citrix,
+            &[("set-cookie".into(), "NSC_AAAC=abc; path=/".into())],
+        );
+        assert!(
+            citrix.detail.contains("likely Citrix NetScaler"),
+            "{}",
+            citrix.detail
+        );
+        assert!(citrix.detail.contains("NSC_ cookie"), "{}", citrix.detail);
+
+        // A generic server header is not an appliance.
+        let mut generic = Finding::new("tls x:443", Status::NotPq, "X25519 only");
+        appliance_hint_with_headers(&mut generic, &[("server".into(), "nginx".into())]);
+        assert!(!generic.detail.contains("likely"), "{}", generic.detail);
+        assert_eq!(
+            appliance_note(&f5.detail).as_deref(),
+            Some("F5 BIG-IP (its BIGipServer cookie)")
+        );
+        assert!(appliance_note("TLS 1.3, classical only").is_none());
     }
 }

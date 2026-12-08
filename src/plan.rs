@@ -154,7 +154,13 @@ fn target_lines(ctx: &Ctx, targets: &[Target], what: &str) -> Vec<String> {
                 t.host,
                 t.port,
                 if t.kind == Kind::Ike { "udp" } else { "tcp" },
-                kind_desc(&t.kind),
+                match (&t.kind, t.port) {
+                    (Kind::Tls(StartTls::None), 443) => format!(
+                        "{}, then one HEAD / for appliance headers",
+                        kind_desc(&t.kind)
+                    ),
+                    _ => kind_desc(&t.kind),
+                },
                 if what.is_empty() {
                     String::new()
                 } else {
@@ -267,7 +273,11 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
     let mut local: Vec<String> = crate::host::local_ports(ctx.https_port, ctx.ssh_port)
         .into_iter()
         .map(|(p, what)| {
-            format!("127.0.0.1:{p}/tcp ({what}): a handshake only if the port is open")
+            if p == 443 {
+                format!("127.0.0.1:{p}/tcp ({what}): a handshake and one HEAD / for appliance headers if the port is open")
+            } else {
+                format!("127.0.0.1:{p}/tcp ({what}): a handshake only if the port is open")
+            }
         })
         .collect();
     local.push(s(
