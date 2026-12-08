@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-09
+
 ### Added
 
 - **Java: judge the runtime each service actually runs on** ([#133](https://github.com/fakiolinho/pq-doctor/issues/133)). `scan` now discovers Java runtimes beyond the one on `PATH`, including `jre`/`jbr` directories bundled under `/opt`, `/usr/share` and `/usr/local`, and reports them as one **Java runtimes installed** row with each runtime's version and implementor. For every listening JVM it reads the runtime from `/proc/<pid>/exe`, its `release` file, and the process's `-Djdk.tls.namedGroups`/`-Djava.security.properties`, `@argfiles` and `JAVA_TOOL_OPTIONS`/`_JAVA_OPTIONS`/`JDK_JAVA_OPTIONS`, merged in the JVM's own precedence order, and names a third-party provider (Bouncy Castle bctls, Conscrypt, wolfJSSE) ahead of SunJSSE. A `jdk.tls.namedGroups` that leaves ML-KEM out is not PQ ready; a provider row, a `-jar` application and a wildcard classpath are unknown until their ML-KEM support is checked. The fleet report groups these under **Java runtimes without ML-KEM**, and `heal` names the runtime and the setting to change.
