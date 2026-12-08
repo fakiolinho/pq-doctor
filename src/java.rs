@@ -84,9 +84,19 @@ pub fn read_text(path: &Path) -> Option<String> {
     Some(s)
 }
 
-/// Split a JVM option list (an `@argfile`, `JAVA_TOOL_OPTIONS`, `ps` output)
-/// on whitespace, honouring quotes and `#` comments at the start of a token.
+/// Split a JVM option list (an `@argfile`, `JAVA_TOOL_OPTIONS`) using Java's
+/// rules: quotes, backslash escapes, and `#` comments at the start of a token.
 pub fn split_args(text: &str) -> Vec<String> {
+    split(text, true)
+}
+
+/// Split an already-tokenised command line (`ps` output) on whitespace,
+/// keeping quoted strings and backslashes as they are.
+pub fn split_plain(text: &str) -> Vec<String> {
+    split(text, false)
+}
+
+fn split(text: &str, java: bool) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut has = false;
@@ -101,7 +111,7 @@ pub fn split_args(text: &str) -> Vec<String> {
                     quote = Some(c);
                     has = true;
                 }
-                '#' if !has => {
+                '#' if java && !has => {
                     for n in chars.by_ref() {
                         if n == '\n' {
                             break;
@@ -114,7 +124,7 @@ pub fn split_args(text: &str) -> Vec<String> {
                         has = false;
                     }
                 }
-                '\\' => {
+                '\\' if java => {
                     if let Some(n) = chars.next() {
                         cur.push(n);
                         has = true;
@@ -157,7 +167,7 @@ impl Runtime {
     pub fn at_home(home: &Path) -> Option<Self> {
         let text = read_text(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
-        let (named_groups, provider) = security_settings(home);
+        let (named_groups, provider, unresolved) = security_settings(home);
         Some(Runtime {
             home: home.to_path_buf(),
             major: major(&version),
@@ -165,7 +175,7 @@ impl Runtime {
             implementor,
             named_groups,
             provider,
-            unresolved: None,
+            unresolved,
         })
     }
 
@@ -173,7 +183,13 @@ impl Runtime {
     /// a process's options. `read` resolves the files it names, so callers can
     /// read them through the process's root and working directory.
     pub fn apply_process_with(&mut self, args: &[String], read: impl Fn(&Path) -> Option<String>) {
-        self.apply_args(args, &read, 0);
+        let mut sys_groups = None;
+        self.apply_args(args, &read, 0, &mut sys_groups);
+        // A -D system property always wins over java.security, whatever its
+        // position on the command line (SecurityProperties.getProperty).
+        if sys_groups.is_some() {
+            self.named_groups = sys_groups;
+        }
     }
 
     fn apply_args(
@@ -181,6 +197,7 @@ impl Runtime {
         args: &[String],
         read: &impl Fn(&Path) -> Option<String>,
         depth: usize,
+        sys_groups: &mut Option<String>,
     ) {
         let mut i = 0;
         while i < args.len() {
@@ -192,23 +209,36 @@ impl Runtime {
                         .get_or_insert_with(|| format!("@argfile {v} nests too deeply"));
                 } else if let Some(text) = read(Path::new(v)) {
                     let nested = split_args(&text);
-                    self.apply_args(&nested, read, depth + 1);
+                    self.apply_args(&nested, read, depth + 1, sys_groups);
                 } else {
                     self.unresolved
                         .get_or_insert_with(|| format!("@argfile {v} could not be read"));
                 }
             } else if let Some(v) = arg.strip_prefix("-Djdk.tls.namedGroups=") {
-                self.named_groups = Some(v.to_string());
+                *sys_groups = Some(v.to_string());
             } else if let Some(v) = arg.strip_prefix("-Djava.class.path=") {
                 self.note_classpath(v);
-            } else if arg == "-cp" || arg == "-classpath" {
+            } else if arg == "-cp" || arg == "-classpath" || arg == "-p" || arg == "--module-path" {
                 if let Some(v) = args.get(i + 1) {
                     self.note_classpath(v);
                 }
                 i += 1;
             } else if let Some(v) = arg.strip_prefix("-Djava.security.properties=") {
                 // `==file` replaces the runtime's properties, `=file` appends.
+                let replace = v.starts_with('=');
                 let path = v.trim_start_matches('=');
+                if replace {
+                    // The runtime's own java.security is not read at all.
+                    self.named_groups = None;
+                    self.provider = None;
+                    if self
+                        .unresolved
+                        .as_deref()
+                        .is_some_and(|u| u.contains("java.security"))
+                    {
+                        self.unresolved = None;
+                    }
+                }
                 if let Some(text) = read(Path::new(path)) {
                     if let Some(groups) = named_groups_line(&text) {
                         self.named_groups = Some(groups);
@@ -227,6 +257,13 @@ impl Runtime {
     }
 
     fn note_classpath(&mut self, classpath: &str) {
+        if self
+            .provider
+            .as_deref()
+            .is_some_and(|p| p.contains("on the classpath"))
+        {
+            self.provider = None;
+        }
         for (needle, name) in [
             ("bctls", "Bouncy Castle bctls"),
             ("bcprov", "Bouncy Castle"),
@@ -349,35 +386,58 @@ impl Runtime {
 
 /// `jdk.tls.namedGroups` from a `java.security`-style file.
 fn named_groups_line(text: &str) -> Option<String> {
-    text.lines().find_map(|line| {
-        let line = line.trim();
-        if line.starts_with('#') || line.starts_with('!') {
-            return None;
-        }
-        let (k, v) = line.split_once('=')?;
-        (k.trim() == "jdk.tls.namedGroups")
-            .then(|| v.trim().to_string())
-            .filter(|v| !v.is_empty())
-    })
+    // Properties files are last-wins.
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            if line.starts_with('#') || line.starts_with('!') {
+                return None;
+            }
+            let (k, v) = line.split_once('=')?;
+            (k.trim() == "jdk.tls.namedGroups")
+                .then(|| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        })
+        .next_back()
 }
 
 /// The runtime's `jdk.tls.namedGroups` and a third-party TLS provider ahead
 /// of SunJSSE, from `conf/security/java.security`.
-fn security_settings(home: &Path) -> (Option<String>, Option<String>) {
+fn security_settings(home: &Path) -> (Option<String>, Option<String>, Option<String>) {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
-    let text = ["conf/security/java.security", "lib/security/java.security"]
-        .iter()
-        .find_map(|p| read_text(&home.join(p)));
-    let Some(text) = text else {
-        return (None, None);
-    };
-    (named_groups_line(&text), provider_ahead(&text))
+    for rel in ["conf/security/java.security", "lib/security/java.security"] {
+        let path = home.join(rel);
+        if let Some(text) = read_text(&path) {
+            return (named_groups_line(&text), provider_ahead(&text), None);
+        }
+        // Missing is fine (the runtime just has no settings to read);
+        // present but unreadable is not.
+        match std::fs::symlink_metadata(&path) {
+            Ok(_) => {
+                return (
+                    None,
+                    None,
+                    Some(format!("{} could not be read", path.display())),
+                )
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => {
+                return (
+                    None,
+                    None,
+                    Some(format!("{} could not be read", path.display())),
+                )
+            }
+        }
+    }
+    (None, None, None)
 }
 
 /// A third-party TLS provider registered before SunJSSE. Sun's non-TLS
 /// providers (SunEC, SunRsaSign, ...) don't count.
 fn provider_ahead(text: &str) -> Option<String> {
-    let mut entries: Vec<(u32, String)> = text
+    // A later security.provider.<n> replaces an earlier one.
+    let entries: std::collections::BTreeMap<u32, String> = text
         .lines()
         .filter_map(|line| {
             let line = line.trim();
@@ -393,12 +453,11 @@ fn provider_ahead(text: &str) -> Option<String> {
             Some((n, value.split_whitespace().next()?.to_string()))
         })
         .collect();
-    entries.sort();
     let sun = entries
-        .iter()
-        .position(|(_, name)| name == "SunJSSE")
+        .values()
+        .position(|name| name == "SunJSSE")
         .unwrap_or(entries.len());
-    entries.iter().take(sun).find_map(|(_, name)| {
+    entries.values().take(sun).find_map(|name| {
         let n = name.to_ascii_lowercase();
         if n.contains("bouncy") || n == "bc" || n == "bctls" {
             Some("Bouncy Castle".into())
@@ -588,12 +647,111 @@ mod tests {
     }
 
     #[test]
+    fn system_property_beats_security_properties() {
+        let d = home(
+            "sysprop",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.namedGroups = X25519MLKEM768,X25519\n"),
+        );
+        let file = d.join("override.security");
+        fs::write(&file, "jdk.tls.namedGroups = X25519MLKEM768,X25519\n").unwrap();
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(
+            &[
+                "-Djdk.tls.namedGroups=X25519".into(),
+                format!("-Djava.security.properties={}", file.display()),
+            ],
+            read_text,
+        );
+        // The file comes later, but a system property always wins.
+        assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn double_equals_replaces_runtime_settings() {
+        let d = home(
+            "replace",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.namedGroups = X25519\n"),
+        );
+        let file = d.join("replacement.security");
+        fs::write(&file, "security.provider.1=SunJSSE\n").unwrap();
+        let mut r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        r.apply_process_with(
+            &[format!("-Djava.security.properties=={}", file.display())],
+            read_text,
+        );
+        // The restrictive runtime file is replaced: JDK 27's default stands.
+        assert_eq!(r.judge().0, Status::Pq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn unreadable_security_file_is_unknown() {
+        let d = home("unreadable", "JAVA_VERSION=\"27\"\n", None);
+        // A directory where the file should be: present, but not a text file.
+        fs::create_dir_all(d.join("conf/security/java.security")).unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("could not be read"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn last_definitions_win() {
+        let d = home(
+            "last-groups",
+            "JAVA_VERSION=\"21.0.5\"\n",
+            Some("jdk.tls.namedGroups = X25519MLKEM768,X25519\njdk.tls.namedGroups = X25519\n"),
+        );
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+
+        let d = home(
+            "last-provider",
+            "JAVA_VERSION=\"21.0.5\"\n",
+            Some("security.provider.1=BC\nsecurity.provider.1=SunRsaSign\nsecurity.provider.2=SunJSSE\n"),
+        );
+        let r = Runtime::at_home(&d).unwrap();
+        // The later security.provider.1 replaces BC.
+        assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn module_path_and_classpath_providers() {
+        let d = home("modules", "JAVA_VERSION=\"27\"\n", None);
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(
+            &["--module-path".into(), "/opt/conscrypt.jar".into()],
+            read_text,
+        );
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("Conscrypt"));
+        fs::remove_dir_all(d).ok();
+
+        let d = home("classpath", "JAVA_VERSION=\"27\"\n", None);
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(&["-Djava.class.path=/a/bctls.jar".into()], read_text);
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("bctls"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
     fn split_args_handles_quotes_and_comments() {
         assert_eq!(
             split_args("  -Da=1  -Db=\"two words\" # trailing\n -Dc=3 "),
             vec!["-Da=1", "-Db=two words", "-Dc=3"]
         );
         assert!(split_args("").is_empty());
+        assert_eq!(
+            split_plain(r#"java -Dp=C:\temp\x -Dq="a b""#),
+            vec![r"java", r"-Dp=C:\temp\x", "-Dq=a b"]
+        );
     }
 
     #[cfg(unix)]

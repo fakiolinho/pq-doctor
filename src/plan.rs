@@ -267,7 +267,7 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
         ),
         s("each installed Node.js, Python, Ruby and PHP version, asked for its OpenSSL version; each Java runtime from its release file (java -version only when it has none)"),
         s("browsers' --version; /usr/bin/sw_vers (macOS)"),
-        s("macOS: lsof -nP -iTCP -sTCP:LISTEN (listening processes) and ps -o pid=,args= (each JVM's command line); Windows: PowerShell Get-NetTCPConnection, Get-TlsEccCurve, reg query of the Schannel curve policy, cmd /c ver"),
+        s("macOS: lsof -nP -iTCP -sTCP:LISTEN (listening processes) and ps -o pid=,args= (each JVM's command line); Windows: PowerShell Get-NetTCPConnection (listening processes), Get-CimInstance Win32_Process (each process's command line), Get-TlsEccCurve, reg query of the Schannel curve policy, cmd /c ver"),
         s("docker ps (only if the docker CLI is installed; talks to the local Docker daemon)"),
     ];
     let mut local: Vec<String> = crate::host::local_ports(ctx.https_port, ctx.ssh_port)

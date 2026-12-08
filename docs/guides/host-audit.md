@@ -36,7 +36,7 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **SSH server (:22)** | Something listens on 22 | The key exchanges the server offers (from its KEXINIT) |
 | **SSH client (outbound)** | `ssh` is installed | `ssh -V`: 9.0+ offers sntrup761, 9.9+ offers ML-KEM |
 | **curl / HTTPie / wget / PHP / Ruby / Node.js / Python outbound**, **Homebrew**, **git over HTTPS**, **nvm downloads** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
-| **Java runtimes installed** | A JDK or bundled `jre`/`jbr` exists | Each runtime's version, `jdk.tls.namedGroups`, and a third-party provider ahead of SunJSSE; JDK 27+ *(inferred)* |
+| **Java runtimes installed** | A JDK or bundled `jre`/`jbr` exists | Each runtime's version, `jdk.tls.namedGroups`, and a third-party provider ahead of SunJSSE; for a running JVM its command line, `@argfiles` and JVM environment variables; JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
 | **Tailscale** | `tailscale` is installed | Always partly ready: the WireGuard data plane isn't PQ yet |
 | **strongSwan**, **Libreswan** | `swanctl` or `ipsec` is installed | Version (strongSwan 6.0+, Libreswan 5.4+ have ML-KEM) and each connection's IKE proposals; root-only configs need sudo ([VPNs](vpn.md)) |

@@ -48,9 +48,13 @@ pub struct Proc {
     /// Its command line, when readable: `-D` TLS overrides and a provider on
     /// the classpath.
     cmdline: Option<Vec<String>>,
-    /// `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and `JDK_JAVA_OPTIONS`, split into
-    /// options (Linux only). They can restrict TLS groups too.
+    /// `JAVA_TOOL_OPTIONS` and `JDK_JAVA_OPTIONS`, split into options and
+    /// applied before the command line (Linux only). `CLASSPATH` is included
+    /// as a `-Djava.class.path` option.
     env_opts: Vec<String>,
+    /// `_JAVA_OPTIONS`, which the JVM applies after the command line, so it
+    /// can override it (Linux only).
+    env_opts_late: Vec<String>,
 }
 
 impl Proc {
@@ -150,15 +154,22 @@ fn environ_value(environ: &[u8], name: &str) -> Option<String> {
         .map(|v| String::from_utf8_lossy(v).into_owned())
 }
 
-/// The JVM's `-D` options from the three environment variables that prepend
-/// them to its command line. The order is fixed; the command line is applied
-/// after these, so it wins.
-pub fn environ_java_options(environ: &[u8]) -> Vec<String> {
-    ["JAVA_TOOL_OPTIONS=", "_JAVA_OPTIONS=", "JDK_JAVA_OPTIONS="]
+/// The JVM's options from the environment: what the launcher puts before the
+/// command line (`JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`) plus `CLASSPATH`,
+/// and `_JAVA_OPTIONS`, which the JVM applies after it.
+pub fn environ_java_options(environ: &[u8]) -> (Vec<String>, Vec<String>) {
+    let mut pre: Vec<String> = ["JAVA_TOOL_OPTIONS=", "JDK_JAVA_OPTIONS="]
         .iter()
         .filter_map(|n| environ_value(environ, n))
         .flat_map(|v| crate::java::split_args(&v))
-        .collect()
+        .collect();
+    if let Some(cp) = environ_value(environ, "CLASSPATH=") {
+        pre.push(format!("-Djava.class.path={cp}"));
+    }
+    let late = environ_value(environ, "_JAVA_OPTIONS=")
+        .map(|v| crate::java::split_args(&v))
+        .unwrap_or_default();
+    (pre, late)
 }
 
 /// Listening processes from /proc. The count is of listening ports whose
@@ -225,7 +236,7 @@ fn linux_listeners() -> (Vec<Proc>, usize, Reach) {
             .unwrap_or_default();
         let environ = std::fs::read(format!("/proc/{pid}/environ")).ok();
         p.godebug = environ.as_deref().and_then(environ_godebug);
-        p.env_opts = environ
+        (p.env_opts, p.env_opts_late) = environ
             .as_deref()
             .map(environ_java_options)
             .unwrap_or_default();
@@ -377,7 +388,7 @@ pub fn parse_ps_args(out: &str) -> Vec<(u32, Vec<String>)> {
         .filter_map(|l| {
             let l = l.trim_start();
             let (pid, rest) = l.split_once(char::is_whitespace)?;
-            Some((pid.parse().ok()?, crate::java::split_args(rest)))
+            Some((pid.parse().ok()?, crate::java::split_plain(rest)))
         })
         .collect()
 }
@@ -417,11 +428,33 @@ pub fn parse_windows_listen(out: &str) -> Vec<Proc> {
     procs.into_values().collect()
 }
 
+const WINDOWS_ARGS: &str = "Get-CimInstance Win32_Process | ForEach-Object { if ($_.CommandLine) { \"{0}`t{1}\" -f $_.ProcessId, $_.CommandLine } }";
+
 fn windows_listeners() -> (Vec<Proc>, usize) {
-    let procs = output("powershell", &["-NoProfile", "-Command", WINDOWS_SCRIPT])
+    let mut procs = output("powershell", &["-NoProfile", "-Command", WINDOWS_SCRIPT])
         .map(|o| parse_windows_listen(&o))
         .unwrap_or_default();
+    if !procs.is_empty() {
+        if let Some(out) = output("powershell", &["-NoProfile", "-Command", WINDOWS_ARGS]) {
+            let args = parse_windows_args(&out);
+            for p in &mut procs {
+                if let Some(a) = args.get(&p.pid) {
+                    p.cmdline = Some(a.clone());
+                }
+            }
+        }
+    }
     (procs, 0)
+}
+
+/// `pid<TAB>command line` lines as (pid, options).
+pub fn parse_windows_args(out: &str) -> HashMap<u32, Vec<String>> {
+    out.lines()
+        .filter_map(|l| {
+            let (pid, cmd) = l.trim_end_matches('\r').split_once('\t')?;
+            Some((pid.trim().parse().ok()?, crate::java::split_plain(cmd)))
+        })
+        .collect()
 }
 
 fn output(cmd: &str, args: &[&str]) -> Option<String> {
@@ -1089,10 +1122,14 @@ impl Scanner {
             let d = dir?;
             let home = p.read_path(&d.to_string_lossy());
             if let Some(mut rt) = crate::java::Runtime::at_home(&home) {
+                // Show the process's own path, not /proc/<pid>/root/...
+                rt.home = d.to_path_buf();
                 let mut args = p.env_opts.clone();
                 if let Some(c) = &p.cmdline {
                     args.extend(c.iter().cloned());
                 }
+                // _JAVA_OPTIONS applies after the command line, so it wins.
+                args.extend(p.env_opts_late.iter().cloned());
                 rt.apply_process_with(&args, |path| p.read_text(path));
                 return Some(rt);
             }
@@ -1733,13 +1770,61 @@ mod tests {
     }
 
     #[test]
+    fn late_java_options_override_the_command_line() {
+        let d = std::env::temp_dir().join(format!("pq-doctor-jvm-late-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::write(d.join("release"), "JAVA_VERSION=\"27\"\n").unwrap();
+        let p = Proc {
+            cmdline: Some(vec![
+                "java".into(),
+                "-Djdk.tls.namedGroups=X25519MLKEM768,X25519".into(),
+            ]),
+            env_opts_late: crate::java::split_args("-Djdk.tls.namedGroups=X25519"),
+            ..Default::default()
+        };
+        let s = Scanner {
+            cache: HashMap::new(),
+            started: Instant::now(),
+        };
+        let rt = s
+            .jdk_runtime(&p, &d.join("bin/java").to_string_lossy())
+            .unwrap();
+        assert_eq!(rt.judge().0, Status::NotPq);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn environ_java_options_parsed() {
-        let env = b"PATH=/bin\0JAVA_TOOL_OPTIONS=-Djdk.tls.namedGroups=X25519\0_JAVA_OPTIONS=-Dx=1\0JDK_JAVA_OPTIONS=\"-Dy=two words\"\0";
+        let env = b"PATH=/bin\0JAVA_TOOL_OPTIONS=-Dtool=1\0JDK_JAVA_OPTIONS=\"-Djdk=two words\"\0_JAVA_OPTIONS=-Dlate=1\0CLASSPATH=/a/bctls.jar:/b\0";
+        let (pre, late) = environ_java_options(env);
         assert_eq!(
-            environ_java_options(env),
-            vec!["-Djdk.tls.namedGroups=X25519", "-Dx=1", "-Dy=two words"]
+            pre,
+            vec![
+                "-Dtool=1",
+                "-Djdk=two words",
+                "-Djava.class.path=/a/bctls.jar:/b"
+            ]
         );
-        assert!(environ_java_options(b"PATH=/bin\0").is_empty());
+        assert_eq!(late, vec!["-Dlate=1"]);
+        let (pre, late) = environ_java_options(b"PATH=/bin\0");
+        assert!(pre.is_empty() && late.is_empty());
+    }
+
+    #[test]
+    fn windows_args_parsed() {
+        let out = "123\t\"C:\\Program Files\\Java\\bin\\java.exe\" -Djdk.tls.namedGroups=X25519\r\n456\tjava -jar a.jar\r\n";
+        let m = parse_windows_args(out);
+        assert_eq!(
+            m.get(&123).unwrap(),
+            &vec![
+                "C:\\Program Files\\Java\\bin\\java.exe".to_string(),
+                "-Djdk.tls.namedGroups=X25519".to_string()
+            ]
+        );
+        assert_eq!(
+            m.get(&456).unwrap(),
+            &vec!["java".to_string(), "-jar".to_string(), "a.jar".to_string()]
+        );
     }
 
     #[test]
