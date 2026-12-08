@@ -692,102 +692,6 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: None,
         },
 
-        "ike" => {
-            let mut steps = Vec::new();
-            if let Some(text) = crate::appliance::locate(d).and_then(|a| a.firmware_step()) {
-                steps.push(step(text));
-            }
-            steps.push(code(
-                "strongSwan 6.0+: add an ML-KEM additional key exchange to the connection's IKE proposals (ke1_ is ADDKE1; RFC 9370):",
-                "connections {\n  site-a {\n    proposals = aes256gcm16-prfsha512-ecp384-ke1_mlkem768\n  }\n}",
-            ));
-            steps.push(step("Other gateways: set the ML-KEM additional key exchange in the IKE proposal if the vendor supports RFC 9370 (IANA transform ID 36 for ML-KEM-768, 37 for ML-KEM-1024), or update the firmware."));
-            steps.push(step("The probe offered ML-KEM-768 and ML-KEM-1024; the responder selected the classical-only proposal, so this is its IKE_SA_INIT policy, not pq-doctor's client choice."));
-            Remedy {
-                summary: "The IKEv2 gateway selected a classical-only proposal: its tunnel key exchange has no ML-KEM.".into(),
-                steps,
-                verify: Some(probe_cmd(f)),
-            }
-        }
-
-        "ipsec" => Remedy {
-            summary: "An ipsec.conf was found, but pq-doctor couldn't tell whether strongSwan or Libreswan owns it; its IKE proposals are classical.".into(),
-            steps: vec![
-                code(
-                    "Identify the implementation:",
-                    "ipsec version   # strongSwan 6.x or Libreswan 5.x",
-                ),
-                step("strongSwan 6+: add ke1_mlkem768 (or ke1_mlkem1024 for CNSA 2.0) to the connection's proposals in swanctl.conf, then `sudo swanctl --load-conns`."),
-                code(
-                    "Libreswan 5.4+ (NSS 3.118.1+): add an ADDKE1 method to the ike= line, separated by a semicolon:",
-                    "ike=aes128-sha2-dh31;addke1=ml_kem_768",
-                ),
-            ],
-            verify: Some(probe_cmd(f)),
-        },
-
-        "strongswan" => {
-            let version = f
-                .detail
-                .split(':')
-                .next()
-                .unwrap_or("strongSwan")
-                .to_string();
-            let mut steps = Vec::new();
-            if d.contains("6.0+") {
-                steps.push(step("Upgrade strongSwan to 6.0 or newer: RFC 9370 additional key exchanges and the IANA ML-KEM transforms (35-37) arrived there."));
-            }
-            steps.push(code(
-                "In swanctl.conf, add an ML-KEM additional key exchange to the connection's IKE proposals (ke1_ is ADDKE1; RFC 9370 also allows ke1_none to make it optional):",
-                "connections {\n  site-a {\n    proposals = aes256gcm16-prfsha512-ecp384-ke1_mlkem768\n  }\n}",
-            ));
-            steps.push(step("Use ke1_mlkem1024 with ecp384 for CNSA 2.0. A gateway that supports several must select one of the offered ADDKE1 transforms; that selection is what `pq-doctor probe ike://` reads."));
-            steps.push(code(
-                "Load the connections and check what is configured:",
-                "sudo swanctl --load-conns\nsudo swanctl --list-conns",
-            ));
-            steps.push(step("Sources: https://www.rfc-editor.org/rfc/rfc9370.html and https://docs.strongswan.org/docs/latest/config/proposals.html#_using_multiple_key_exchanges"));
-            Remedy {
-                summary: format!(
-                    "{version}: the IKE proposals don't ask for an ML-KEM additional key exchange, so the tunnel's shared secret is classical."
-                ),
-                steps,
-                verify: Some("pq-doctor probe ike://<gateway>".into()),
-            }
-        },
-
-        "libreswan" => Remedy {
-            summary: "Libreswan's IKE proposals don't ask for an ML-KEM additional key exchange, so the tunnel's shared secret is classical.".into(),
-            steps: vec![
-                step("Upgrade to Libreswan 5.4 or newer with NSS 3.118.1 or newer: that is where ML-KEM-768 arrived (RFC 9370 additional key exchanges and Transform Type 4)."),
-                code(
-                    "Add ADDKE1 to the connection's ike= line (parameters after the first are separated by semicolons):",
-                    "conn site-a\n    ike=aes128-sha2-dh31;addke1=ml_kem_768",
-                ),
-                step("Use addke1=ml_kem_1024 with ECP-384 for CNSA 2.0. A gateway that supports several must select one of the offered ADDKE1 transforms; `pq-doctor probe ike://` reads that selection."),
-                code("Reload the configuration:", "sudo ipsec reload"),
-                step("Source: https://github.com/libreswan/libreswan/blob/main/CHANGES (v5.4: ML_KEM_768 in IKE_SA_INIT and IKE_INTERMEDIATE)."),
-            ],
-            verify: Some("pq-doctor probe ike://<gateway>".into()),
-        },
-
-        "wireguard" => Remedy {
-            summary: "WireGuard's handshake is Curve25519 only; a pre-shared key mixed in through Rosenpass (or another PQ channel) is the only PQ option today.".into(),
-            steps: vec![
-                code(
-                    "Add a PresharedKey to every peer (it is a 32-byte key, mixed with Curve25519):",
-                    "[Peer]\nPublicKey = <peer public key>\nPresharedKey = <32-byte key>",
-                ),
-                step("Generate and exchange that PSK with Rosenpass, which performs an ML-KEM handshake and feeds the result to WireGuard: https://rosenpass.eu/. A PSK copied over an ordinary channel adds no PQ protection."),
-                code(
-                    "Apply it without dropping the interface (or restart wg-quick@<iface>):",
-                    "wg set <iface> peer <peer public key> preshared-key <file>",
-                ),
-                step("For site-to-site links that must be PQ without a PSK exchange step, use IKEv2 with RFC 9370 ML-KEM (strongSwan 6+) instead."),
-            ],
-            verify: None,
-        },
-
         "docker-hint" => Remedy {
             summary: "Each container has its own TLS library, often older than the host's.".into(),
             steps: vec![code("Audit them from the host:", "pq-doctor docker --fix")],
@@ -907,9 +811,6 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "ssh-server" | "ssh" => {
             let version = version::triple_after(d, "OpenSSH_");
             let mut steps = Vec::new();
-            if let Some(text) = crate::appliance::locate(d).and_then(|a| a.firmware_step()) {
-                steps.push(step(text));
-            }
             match version {
                 Some((maj, min, _)) if (maj, min) < (9, 9) => {
                     if f.check == "ssh-server" {
@@ -1164,11 +1065,6 @@ fn tls_remedy(f: &Finding, os: &Os, check: &str) -> Remedy {
         };
     }
     let mut steps = Vec::new();
-    // A vendor-branded appliance (its certificate or IKE vendor ID): the
-    // firmware carries its TLS stack, so that comes before config advice.
-    if let Some(text) = crate::appliance::locate(d).and_then(|a| a.firmware_step()) {
-        steps.push(step(text));
-    }
     if check == "ingress" {
         steps.push(code(
             "ingress-nginx: set the groups in the controller ConfigMap (and use a controller image built on OpenSSL 3.5+):",
@@ -2099,7 +1995,7 @@ pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
         "system-openssl" | "crypto-policy" | "https-local" | "nginx" | "apache" | "ssh-server"
         | "ssh" | "tls" | "ingress" | "smtp" | "schannel" | "rdp" | "inside-outside"
         | "asterisk-sip" | "asterisk-media" | "freeswitch-sip" | "freeswitch-media"
-        | "kamailio-sip" | "ike" | "strongswan" | "libreswan" | "ipsec" => First,
+        | "kamailio-sip" => First,
         _ if database => {
             if loopback_only(f, all) {
                 Then
@@ -3889,8 +3785,7 @@ pub fn cnsa2_remedy(f: &Finding, os: &Os) -> Option<Remedy> {
     let ssh = f.evidence.as_ref().is_some_and(|e| e.protocol == "ssh")
         || matches!(check, "ssh-server" | "ssh" | "ssh-client")
         || f.layer.starts_with("ssh ");
-    let ike = matches!(check, "ike" | "strongswan" | "libreswan" | "ipsec")
-        || f.layer.starts_with("ike ");
+    let ike = check == "ike" || f.layer.starts_with("ike ");
     let r = if ssh {
         Remedy {
             summary: "CNSA 2.0 asks SSH servers to list mlkem1024-sha384 first in their key exchange methods.".into(),

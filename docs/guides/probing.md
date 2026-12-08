@@ -14,7 +14,6 @@ pq-doctor probe <target>...
 | `example.com:8443` | TLS on 8443 |
 | `https://example.com/path` | TLS on 443 (the path is ignored) |
 | `ssh://git.example.com` or `git.example.com:22` | SSH key exchanges |
-| `ike://vpn.example.com` or `vpn:500` (also `ipsec://`, `ikev2://`) | IKEv2: IKE_SA_INIT with ML-KEM additional key exchanges (RFC 9370). Port 4500 adds the NAT-T marker |
 | `postgres://db.internal` or `db.internal:5432` | PostgreSQL SSLRequest, then TLS |
 | `mysql://db.internal` or `db.internal:3306` | MySQL/MariaDB SSLRequest, then TLS |
 | `mssql://db.internal` or `db.internal:1433` (also `sqlserver://`) | SQL Server: TDS 8.0 strict (TLS first), else TLS inside TDS 7.x `PRELOGIN` |
@@ -61,13 +60,6 @@ pq-doctor probe api.stripe.com api.twilio.com graph.facebook.com api.telegram.or
 
 ```bash
 pq-doctor probe 10.0.3.17:443 --sni shop.example.com
-```
-
-**A VPN gateway:**
-
-```bash
-pq-doctor probe ike://vpn.example.com
-pq-doctor probe ike://vpn.example.com:4500   # behind NAT
 ```
 
 **Your SIP trunk and PBX:**

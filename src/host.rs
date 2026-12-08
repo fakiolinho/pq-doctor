@@ -234,7 +234,7 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         .as_deref()
         .map(|v| v.replace("TLSv1_", "TLS 1."))
         .unwrap_or_else(|| "TLS".into());
-    let mut f = match &p.pq_only {
+    let f = match &p.pq_only {
         Ok(group) => {
             if p.default_group.as_deref().is_some_and(|g| !is_pq_group(g)) {
                 Finding::new(
@@ -281,15 +281,6 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
             }
         }
     };
-    // A vendor-branded certificate names the appliance that terminates TLS;
-    // the fix for those is its firmware, and the remedy says so.
-    if let Some(a) = p
-        .cert
-        .as_ref()
-        .and_then(|c| crate::appliance::identify(&c.issuer))
-    {
-        f.detail = format!("{}; {}", f.detail, a.label());
-    }
     f.with_evidence(evidence)
 }
 
@@ -319,48 +310,6 @@ pub fn maybe_tls_finding(layer: &str, name: &str, r: anyhow::Result<TlsProbe>) -
     Finding::new(layer, Status::NotPq, detail)
 }
 
-/// An IKEv2 gateway: what it selected in IKE_SA_INIT. A probe that gets no
-/// answer is unknown; a gateway that answers but shares no proposal is
-/// unknown too, never a guess at its configuration.
-pub fn ike_finding(layer: &str, r: anyhow::Result<crate::ike::IkeProbe>) -> Finding {
-    let p = match r {
-        Ok(p) => p,
-        Err(e) => return Finding::new(layer, Status::Unknown, format!("{e:#}")),
-    };
-    let vendor = crate::appliance::from_vendor_ids(&p.vendor_ids);
-    let vendor = vendor
-        .map(|a| format!("; {}", a.label()))
-        .unwrap_or_default();
-    let classical = p.group_name();
-    let pq = p.pq();
-    let offered = "ML-KEM-1024/768";
-    let evidence = crate::report::Evidence {
-        protocol: "ike".into(),
-        endpoint: Some(p.endpoint.clone()),
-        version: Some("2".into()),
-        key_exchange: Some(classical.clone()),
-        pq_key_exchange: pq.map(String::from),
-        ..Default::default()
-    };
-    let f = match pq {
-        Some(kem) => Finding::new(
-            layer,
-            Status::Pq,
-            format!(
-                "IKEv2, responds with {classical} + {kem} (RFC 9370; offered {offered}){vendor}; no authentication was attempted"
-            ),
-        ),
-        None => Finding::new(
-            layer,
-            Status::NotPq,
-            format!(
-                "IKEv2, selects {classical} only: no ML-KEM additional key exchange in the IKE_SA_INIT response (offered {offered}){vendor}"
-            ),
-        ),
-    };
-    f.with_check("ike").with_evidence(evidence)
-}
-
 pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
     match r {
         Err(e) => Finding::new(layer, Status::Unknown, format!("{e:#}")),
@@ -383,7 +332,7 @@ pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
                 .unwrap_or("SSH server")
                 .to_string();
             let pq = p.pq_kex();
-            let mut f = if pq.is_empty() {
+            let f = if pq.is_empty() {
                 let offered = p.kex.iter().take(2).cloned().collect::<Vec<_>>().join(", ");
                 Finding::new(
                     layer,
@@ -405,9 +354,6 @@ pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
                     ),
                 )
             };
-            if let Some(a) = crate::appliance::identify(&p.banner) {
-                f.detail = format!("{}; {}", f.detail, a.label());
-            }
             f.with_evidence(evidence)
         }
     }
@@ -1147,11 +1093,6 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
                 .and_then(version::tls_lib)
                 .and_then(|l| l.pq_by_default());
             Part::of(crate::telephony::audit(&opts.config_root, openssl_pq))
-        }),
-        // VPNs: strongSwan/Libreswan proposals and versions, WireGuard.
-        Box::new(move || {
-            crate::progress::step("Reading VPN configs");
-            Part::of(crate::vpn::audit(&opts.config_root, off))
         }),
         // Data stores and mail.
         {

@@ -86,7 +86,7 @@ Audit this machine from the inside: its TLS libraries, the services listening on
 | `--ssh-port <PORT>` | 22 | Local SSH port (also `heal`) |
 | `--https-port <PORT>` | 443 | Local HTTPS port (also `heal`) |
 | `--domain <NAME>` | | Also check this host's public name from the outside (HTTPS, SSH) and compare with the inside view (repeatable) |
-| `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH, Kamailio, strongSwan, Libreswan and WireGuard configs under this directory (also `heal`) |
+| `--config-root <DIR>` | `/` | Read Asterisk, FreeSWITCH and Kamailio configs under this directory (also `heal`) |
 
 ## `heal`
 
@@ -102,7 +102,7 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 
 | Option | Effect |
 |---|---|
-| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `ike://`, `ipsec://`, `ikev2://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
+| `<TARGETS>...` | `host[:port]`, `https://`, `tls://`, `ssh://`, `postgres://`, `mysql://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
 | `-f, --file <FILE>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <NAME>` | SNI to send instead of the target host |
 | `--parallel <N>` | Targets probed at once (default 16, 1 to 1024) |

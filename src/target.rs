@@ -14,9 +14,6 @@ use crate::tls::{self, StartTls};
 pub enum Kind {
     Tls(StartTls),
     Ssh,
-    /// IKEv2 over UDP: an IKE_SA_INIT, no authentication. The target's port
-    /// is 500, or 4500 with the NAT-T non-ESP marker.
-    Ike,
     /// A service that may or may not have TLS on (Redis, MongoDB,
     /// Elasticsearch, ...): a failed handshake is reported as plaintext.
     MaybeTls(&'static str),
@@ -54,7 +51,6 @@ impl Target {
         }
         let name = match self.kind {
             Kind::Ssh => "ssh",
-            Kind::Ike => "ike",
             Kind::MaybeTls(name) | Kind::Service(name, _) => name,
             Kind::Tls(StartTls::None) => "tls",
             Kind::Tls(StartTls::Mssql) => "mssql",
@@ -79,8 +75,6 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
     let has = |s: &str| n.contains(s);
     Some(match port {
         22 => Kind::Ssh,
-        // IKE / IPsec. 4500 is NAT-T: the probe adds the non-ESP marker.
-        500 | 4500 => Kind::Ike,
         3389 => Kind::Tls(StartTls::Rdp),
         // 5433 is YugabyteDB's YSQL port, but also a second PostgreSQL
         // cluster on Debian/Ubuntu and Vertica: all PostgreSQL protocol.
@@ -163,7 +157,6 @@ pub(crate) fn scheme_kind(scheme: &str) -> Option<(Kind, u16)> {
     match scheme {
         "https" | "tls" => Some((Kind::Tls(StartTls::None), 443)),
         "ssh" => Some((Kind::Ssh, 22)),
-        "ike" | "ipsec" | "ikev2" => Some((Kind::Ike, crate::ike::IKE_PORT)),
         "postgres" | "postgresql" | "pg" => Some((Kind::Tls(StartTls::Postgres), 5432)),
         "smtp" => Some((Kind::Tls(StartTls::Smtp), 25)),
         "sips" => Some((Kind::Tls(StartTls::None), 5061)),
@@ -266,7 +259,6 @@ pub fn check_for(t: &Target) -> String {
     }
     match t.kind {
         Kind::Ssh => "ssh".into(),
-        Kind::Ike => "ike".into(),
         Kind::Service(name, _) => name.into(),
         Kind::MaybeTls("redis") => "redis".into(),
         Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
@@ -289,7 +281,6 @@ fn probe_inner(t: &Target, timeout: Duration) -> Finding {
     let sni = t.sni.as_deref();
     match t.kind {
         Kind::Ssh => host::ssh_finding(&label, ssh::probe(&t.host, t.port, timeout)),
-        Kind::Ike => host::ike_finding(&label, crate::ike::probe(&t.host, t.port, timeout)),
         Kind::Tls(mode) | Kind::Service(_, mode) => {
             host::tls_finding(&label, tls::probe(&t.host, t.port, sni, mode, timeout))
         }
@@ -350,13 +341,6 @@ mod tests {
             (Kind::Tls(StartTls::None), "example.com", 443)
         );
         assert_eq!(parse_target("example.com:22").unwrap().kind, Kind::Ssh);
-        assert_eq!(parse_target("vpn.example.com:500").unwrap().kind, Kind::Ike);
-        assert_eq!(
-            parse_target("ike://vpn.example.com").unwrap(),
-            Target::new(Kind::Ike, "vpn.example.com", 500)
-        );
-        assert_eq!(parse_target("ipsec://vpn:4500").unwrap().port, 4500);
-        assert_eq!(check_for(&parse_target("ike://vpn").unwrap()), "ike");
         assert_eq!(parse_target("ssh://h:2222").unwrap().port, 2222);
         assert_eq!(parse_target("https://h/path").unwrap().port, 443);
         assert_eq!(

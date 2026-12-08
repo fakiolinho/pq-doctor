@@ -39,8 +39,6 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **Java (JSSE)** | `java` is installed | Version: JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
 | **Tailscale** | `tailscale` is installed | Always partly ready: the WireGuard data plane isn't PQ yet |
-| **strongSwan / Libreswan** | `/etc/swanctl`, `ipsec.conf` or the binaries | IKE proposals: an ML-KEM ADDKE1 transform (`ke1_mlkem768`/`1024`, RFC 9370) or classical |
-| **WireGuard** | `wg` or `/etc/wireguard/*.conf` | Curve25519; a PresharedKey from Rosenpass is the only PQ input |
 | **PostgreSQL (:5432)** | Port 5432 is open | SSLRequest, then handshakes |
 | **MySQL/MariaDB (:3306)** | Port 3306 is open | SSLRequest, then handshakes |
 | **SQL Server (:1433)** | Port 1433 is open | TDS 8.0 strict, else TLS inside TDS 7.x PRELOGIN |
@@ -52,7 +50,7 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **Asterisk / FreeSWITCH / Kamailio** | Their configs exist | See [Telephony](telephony.md) |
 | **Listening services** | Any process listens on a TCP port | The TLS stack in each listening process's binary: the Go release it was built with, its JDK, the OpenSSL it loads or embeds, rustls and its provider. One `-v` line per process; a service that's clearly not PQ ready and listens beyond loopback also gets its own row, like `traefik :443 (Go)`. See [Listening services](../reference/findings.md#services). |
 
-Platform-specific rows are on their own pages: the **System crypto policy** on the RHEL family ([Linux servers](../platforms/linux.md)), **Windows Schannel**, **PowerShell outbound**, **IIS** and **RDP** ([Windows](../platforms/windows.md)), and the workstation rows: installed runtime versions, Go CLIs, browsers, macOS system TLS, VPN apps, SSH keys and Docker containers ([macOS and developer laptops](../platforms/macos.md)). IKE/IPsec and WireGuard gateways have their own page ([VPNs and appliances](vpn.md)).
+Platform-specific rows are on their own pages: the **System crypto policy** on the RHEL family ([Linux servers](../platforms/linux.md)), **Windows Schannel**, **PowerShell outbound**, **IIS** and **RDP** ([Windows](../platforms/windows.md)), and the workstation rows: installed runtime versions, Go CLIs, browsers, macOS system TLS, VPN apps, SSH keys and Docker containers ([macOS and developer laptops](../platforms/macos.md)).
 
 ## Summary rows and `-v`
 
