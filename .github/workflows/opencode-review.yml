@@ -57,11 +57,29 @@ jobs:
           use_github_token: true
           mentions: oc run
           prompt: |
-            Review this pull request.
-            Review only the diff, not the whole repository.
-            Write the review in the format of .github/REVIEW_TEMPLATE.md, using its inline labels.
-            Flag bugs, security issues, and scope creep.
-            Be short. No praise. Don't change code.
+            Review pull request #${{ github.event.issue.number }} in ${{ github.repository }}.
+            Review only the diff. Do not inspect the whole repository.
+            Do not change code.
+
+            Do not run `curl`, `wget`, `nc`, or fetch vendor URLs. Do not re-run live
+            probes; the tests and CI cover those. Use only `gh pr view`, `gh pr diff`,
+            and the inline-comment `gh api` call below.
+
+            Post each finding as an inline review comment on the changed line as soon as
+            you find it, at most 8 comments. Use:
+              gh api --method POST repos/${{ github.repository }}/pulls/${{ github.event.issue.number }}/comments \
+                -f commit_id="$(gh pr view ${{ github.event.issue.number }} --json headRefOid -q .headRefOid)" \
+                -f path="<path>" -F line=<new-file-line> -f side=RIGHT \
+                -f body="blocking: ..."
+            Use `gh pr diff ${{ github.event.issue.number }}` to find the new-file line
+            numbers. Use side=RIGHT for added or context lines and LEFT for removed lines.
+            Use the inline labels from .github/REVIEW_TEMPLATE.md: blocking, security,
+            question, suggestion, nit, praise. Only comment on lines present in the diff.
+            Do not post the same finding twice.
+
+            Finish with a short summary in the template format: verdict, blocking,
+            non-blocking and what you checked. Aim to finish within 5 minutes.
+            Do not change code.
       - name: Complete review check
         if: always() && steps.check.outputs.id != ''
         env:
