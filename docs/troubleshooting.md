@@ -14,6 +14,17 @@ pq-doctor couldn't reach the port. Check the address, firewalls, security groups
 - If the request failed (no internet, a proxy, a firewall), the row falls back to the version. Allow HTTPS to `pq.cloudflareresearch.com`, or accept the inferred result.
 - unknown for LibreSSL or BoringSSL means the version alone doesn't tell. The live test does.
 
+## The Java row says unknown
+
+That is deliberate: pq-doctor won't call a JVM post-quantum when it can't see a setting that could turn ML-KEM off. The detail says which:
+
+- **`-jar` or a wildcard classpath (`lib/*`)** — a provider may be bundled where pq-doctor doesn't look yet ([#145](https://github.com/fakiolinho/pq-doctor/issues/145)).
+- **A third-party provider (Bouncy Castle, Conscrypt, wolfJSSE)** — check its version and ML-KEM support; pq-doctor can't infer what it offers.
+- **`could not be read`** — run with `sudo`, or fix the file's permissions (another user's `java.security`, a relative `-Djava.security.properties`, an `@argfile`).
+- **`environment not read`** — on macOS and Windows pq-doctor doesn't read another process's JVM environment, so `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` or `JDK_JAVA_OPTIONS` could restrict it ([#146](https://github.com/fakiolinho/pq-doctor/issues/146)).
+
+A JDK 27+ service with none of these caveats is post-quantum. An older JDK needs JDK 27+ or a provider.
+
 ## A runtime has OpenSSL 3.5 but negotiated X25519
 
 Something removed ML-KEM: a RHEL crypto policy, an `openssl.cnf` `Groups` line, or the app's own TLS options. `pq-doctor heal` lists where to look.

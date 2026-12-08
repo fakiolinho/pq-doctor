@@ -18,7 +18,7 @@ These rows appear when the software is there:
 
 | Row | What it checks |
 |---|---|
-| **Node.js / Python / Ruby / PHP / Java versions installed** | *Every* installed version, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs. Shows how many are PQ and lists the classical ones. Add `-v` for one line per version. |
+| **Node.js / Python / Ruby / PHP versions, Java runtimes installed** | *Every* installed version or runtime, not just the one on PATH: nvm, fnm, volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd, the usual JDK locations and bundled `jre`/`jbr` directories. Shows how many are PQ and lists the classical ones. Add `-v` for one line each. A listening JVM's environment isn't readable on macOS, so a Java row is unknown unless the command line pins the groups. |
 | **`<tool>` (Go CLI)** | `gh`, `kubectl`, `docker`, `helm`, `terraform`, `hugo`, `minikube` and ~30 more. Reads the Go version embedded in the binary: Go 1.24+ means PQ by default. `gh` is also tested against the hosts it's logged in to, since the server has to accept PQ too. `GODEBUG=tlsmlkem=0` turns them all red. |
 | **Homebrew (brew)**, **git over HTTPS**, **nvm downloads** | The tools that download for you, each tested with a real request: Homebrew's own curl and portable Ruby, the curl git uses for HTTPS, and the first curl on PATH for nvm |
 | **Browsers** | Chrome, Firefox, Brave, Edge, ...: their version against the first release with PQ by default. Safari: the macOS version, since it uses the system TLS |

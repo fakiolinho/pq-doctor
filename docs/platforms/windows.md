@@ -18,7 +18,7 @@ On Windows, most TLS goes through **Schannel**, Windows' own TLS library: IIS, R
 | **IIS** | When IIS is installed: it inherits the Schannel verdict; the live HTTPS row checks what it actually negotiates |
 | **RDP (:3389)** | When Remote Desktop listens: RDP's own negotiation, then a TLS handshake |
 
-The scan also checks what it finds on `PATH`, as on any machine: Windows' `curl.exe` (which uses Schannel, so its row shows what Windows TLS negotiates), Git's OpenSSL, Node.js, Python, PHP, Java, browsers and Go CLIs, and every process listening on a TCP port (from `Get-NetTCPConnection`).
+The scan also checks what it finds on `PATH`, as on any machine: Windows' `curl.exe` (which uses Schannel, so its row shows what Windows TLS negotiates), Git's OpenSSL, Node.js, Python, PHP, Java, browsers and Go CLIs (a listening JVM's environment isn't readable on Windows, so its Java row is unknown unless the command line pins the groups), and every process listening on a TCP port (from `Get-NetTCPConnection`).
 
 ## Turning ML-KEM on
 
