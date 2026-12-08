@@ -59,7 +59,7 @@ By default, nothing leaves the host. The row is inferred from the TLS library ve
 
 **Go-built CLIs** are judged from the Go toolchain version embedded in each binary's build info, so nothing is executed. **Browsers** are judged from their version (app bundle on macOS, `--version` on Linux), and **installed runtimes** by asking each one which TLS library it uses.
 
-**Java** is version-only: JDK 27+ enables `X25519MLKEM768` by default (JEP 527), unless `jdk.tls.namedGroups` overrides it.
+**Java** is read from every runtime's `release` and `java.security` (including JDK 8's `lib/security`), and for a listening service from the JDK it actually ran, its command line, `@argfiles` and JVM environment. JDK 27+ enables `X25519MLKEM768` by default (JEP 527), unless `jdk.tls.namedGroups` (or a `-D`/environment override) removes it, or a third-party provider is ahead of SunJSSE. A `-jar` application or wildcard classpath that could bundle a provider is reported unknown.
 
 ## nginx
 
