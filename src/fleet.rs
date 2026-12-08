@@ -418,12 +418,23 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
         );
     }
     if f.check == "versions-java" || (f.check == "services" && d.starts_with("JVM:")) {
-        return (
-            "java-runtime".into(),
-            "Java runtimes without ML-KEM".into(),
+        let unclear = d.contains("provider")
+            || d.contains("can't tell")
+            || d.contains("could not be read")
+            || d.contains("unresolved");
+        let title = if unclear {
+            "Java runtimes whose ML-KEM support is unclear"
+        } else {
+            "Java runtimes without ML-KEM"
+        };
+        let action = if unclear {
+            "Check the third-party TLS provider's ML-KEM support, or remove the override pq-doctor could not read"
+        } else if d.contains("jdk.tls.namedGroups") {
+            "Include X25519MLKEM768 in jdk.tls.namedGroups, or upgrade the runtime to JDK 27"
+        } else {
             "Upgrade the runtime to JDK 27, or set jdk.tls.namedGroups to include X25519MLKEM768"
-                .into(),
-        );
+        };
+        return ("java-runtime".into(), title.into(), action.into());
     }
     if f.check.starts_with("versions-") {
         return (
@@ -994,6 +1005,26 @@ mod tests {
         let (key, title, _) = cause_of(&f);
         assert_eq!(key, "java-runtime");
         assert!(title.contains("Java runtimes"), "{title}");
+
+        let provider = Finding::new(
+            "app :8500 (JVM)",
+            Status::NotPq,
+            "JVM: JDK 21: Bouncy Castle ahead of SunJSSE; pq-doctor can't tell what it offers",
+        )
+        .with_check("services");
+        let (key, title, action) = cause_of(&provider);
+        assert_eq!(key, "java-runtime");
+        assert!(title.contains("unclear"), "{title}");
+        assert!(action.contains("provider"), "{action}");
+
+        let groups = Finding::new(
+            "Java runtimes installed",
+            Status::NotPq,
+            "JDK 27: jdk.tls.namedGroups = X25519 leaves out ML-KEM",
+        )
+        .with_check("versions-java");
+        let (_, _, action) = cause_of(&groups);
+        assert!(action.contains("jdk.tls.namedGroups"), "{action}");
     }
 
     #[test]

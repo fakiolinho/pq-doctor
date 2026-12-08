@@ -45,9 +45,12 @@ pub struct Proc {
     root: Option<PathBuf>,
     /// `GODEBUG` from its environment, when readable (Linux only).
     godebug: Option<String>,
-    /// Its command line, when readable (Linux only): `-D` TLS overrides and
-    /// a provider on the classpath.
+    /// Its command line, when readable: `-D` TLS overrides and a provider on
+    /// the classpath.
     cmdline: Option<Vec<String>>,
+    /// `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and `JDK_JAVA_OPTIONS`, split into
+    /// options (Linux only). They can restrict TLS groups too.
+    env_opts: Vec<String>,
 }
 
 impl Proc {
@@ -56,6 +59,18 @@ impl Proc {
             Some(r) => r.join(p.trim_start_matches('/')),
             None => PathBuf::from(p),
         }
+    }
+
+    /// Read a file the way this process would: through its mount namespace,
+    /// and relative to its working directory.
+    fn read_text(&self, path: &Path) -> Option<String> {
+        let resolved = if path.is_absolute() {
+            self.read_path(&path.to_string_lossy())
+        } else {
+            let cwd = std::fs::read_link(format!("/proc/{}/cwd", self.pid)).ok()?;
+            self.read_path(&cwd.join(path).to_string_lossy())
+        };
+        crate::java::read_text(&resolved)
     }
 }
 
@@ -125,10 +140,25 @@ pub fn maps_libs(maps: &str) -> Vec<String> {
 
 /// `GODEBUG` from a `/proc/<pid>/environ` (NUL-separated).
 pub fn environ_godebug(environ: &[u8]) -> Option<String> {
+    environ_value(environ, "GODEBUG=")
+}
+
+fn environ_value(environ: &[u8], name: &str) -> Option<String> {
     environ
         .split(|b| *b == 0)
-        .find_map(|kv| kv.strip_prefix(b"GODEBUG="))
+        .find_map(|kv| kv.strip_prefix(name.as_bytes()))
         .map(|v| String::from_utf8_lossy(v).into_owned())
+}
+
+/// The JVM's `-D` options from the three environment variables that prepend
+/// them to its command line. The order is fixed; the command line is applied
+/// after these, so it wins.
+pub fn environ_java_options(environ: &[u8]) -> Vec<String> {
+    ["JAVA_TOOL_OPTIONS=", "_JAVA_OPTIONS=", "JDK_JAVA_OPTIONS="]
+        .iter()
+        .filter_map(|n| environ_value(environ, n))
+        .flat_map(|v| crate::java::split_args(&v))
+        .collect()
 }
 
 /// Listening processes from /proc. The count is of listening ports whose
@@ -193,9 +223,12 @@ fn linux_listeners() -> (Vec<Proc>, usize, Reach) {
         p.libs = std::fs::read_to_string(format!("/proc/{pid}/maps"))
             .map(|m| maps_libs(&m))
             .unwrap_or_default();
-        p.godebug = std::fs::read(format!("/proc/{pid}/environ"))
-            .ok()
-            .and_then(|e| environ_godebug(&e));
+        let environ = std::fs::read(format!("/proc/{pid}/environ")).ok();
+        p.godebug = environ.as_deref().and_then(environ_godebug);
+        p.env_opts = environ
+            .as_deref()
+            .map(environ_java_options)
+            .unwrap_or_default();
         p.cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).ok().map(|b| {
             b.split(|x| *x == 0)
                 .filter(|a| !a.is_empty())
@@ -327,8 +360,26 @@ fn mac_listeners() -> (Vec<Proc>, usize) {
                 }
             }
         }
+        if let Some(out) = output("ps", &["-ww", "-o", "pid=,args=", "-p", &pids.join(",")]) {
+            for (pid, args) in parse_ps_args(&out) {
+                if let Some(p) = procs.iter_mut().find(|p| p.pid == pid) {
+                    p.cmdline = Some(args);
+                }
+            }
+        }
     }
     (procs, 0)
+}
+
+/// `ps -o pid=,args=` lines as (pid, options).
+pub fn parse_ps_args(out: &str) -> Vec<(u32, Vec<String>)> {
+    out.lines()
+        .filter_map(|l| {
+            let l = l.trim_start();
+            let (pid, rest) = l.split_once(char::is_whitespace)?;
+            Some((pid.parse().ok()?, crate::java::split_args(rest)))
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------- Windows
@@ -1038,9 +1089,11 @@ impl Scanner {
             let d = dir?;
             let home = p.read_path(&d.to_string_lossy());
             if let Some(mut rt) = crate::java::Runtime::at_home(&home) {
-                if let Some(args) = &p.cmdline {
-                    rt.apply_process(args);
+                let mut args = p.env_opts.clone();
+                if let Some(c) = &p.cmdline {
+                    args.extend(c.iter().cloned());
                 }
+                rt.apply_process_with(&args, |path| p.read_text(path));
                 return Some(rt);
             }
             dir = d.parent();
@@ -1660,6 +1713,55 @@ mod tests {
     }
 
     #[test]
+    fn jvm_env_overrides() {
+        let d = std::env::temp_dir().join(format!("pq-doctor-jvm-env-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::write(d.join("release"), "JAVA_VERSION=\"27\"\n").unwrap();
+        let p = Proc {
+            env_opts: crate::java::split_args("-Djdk.tls.namedGroups=X25519"),
+            ..Default::default()
+        };
+        let s = Scanner {
+            cache: HashMap::new(),
+            started: Instant::now(),
+        };
+        let rt = s
+            .jdk_runtime(&p, &d.join("bin/java").to_string_lossy())
+            .unwrap();
+        assert_eq!(rt.judge().0, Status::NotPq);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn environ_java_options_parsed() {
+        let env = b"PATH=/bin\0JAVA_TOOL_OPTIONS=-Djdk.tls.namedGroups=X25519\0_JAVA_OPTIONS=-Dx=1\0JDK_JAVA_OPTIONS=\"-Dy=two words\"\0";
+        assert_eq!(
+            environ_java_options(env),
+            vec!["-Djdk.tls.namedGroups=X25519", "-Dx=1", "-Dy=two words"]
+        );
+        assert!(environ_java_options(b"PATH=/bin\0").is_empty());
+    }
+
+    #[test]
+    fn ps_args_parsed() {
+        let out = "  123 java -Dfoo=bar\n 456 /usr/bin/java -jar x.jar\n";
+        assert_eq!(
+            parse_ps_args(out),
+            vec![
+                (123, vec!["java".to_string(), "-Dfoo=bar".to_string()]),
+                (
+                    456,
+                    vec![
+                        "/usr/bin/java".to_string(),
+                        "-jar".to_string(),
+                        "x.jar".to_string()
+                    ]
+                ),
+            ]
+        );
+    }
+
+    #[test]
     fn jvm_and_names() {
         let j = |version: &str| crate::java::Runtime {
             home: std::path::PathBuf::from("/opt/jdk"),
@@ -1668,6 +1770,7 @@ mod tests {
             implementor: None,
             named_groups: None,
             provider: None,
+            unresolved: None,
         };
         let s = Stack::Jvm {
             runtime: Some(j("21.0.5")),
@@ -1776,6 +1879,7 @@ mod tests {
                 implementor: None,
                 named_groups: None,
                 provider: None,
+                unresolved: None,
             }),
         };
         let scanned = vec![

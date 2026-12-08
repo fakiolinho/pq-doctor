@@ -233,8 +233,8 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
             at("etc/kamailio/kamailio.cfg"),
             at("etc/kamailio/tls.cfg")
         ),
-        s("Linux: /proc/net/tcp and /proc/net/tcp6 (listening sockets), and for each listening process /proc/<pid>/fd, comm, exe, maps, environ (GODEBUG only), cmdline (the JVM's -D TLS overrides and classpath) and its binary and TLS libraries (at most 128 MiB each)"),
-        s("binaries of Go CLIs on PATH (build info only), installed runtime directories (Homebrew, version managers, Java runtimes bundled under /opt, /usr/share, /usr/local and package-manager paths; each JDK's release and conf/security/java.security), the first bytes of the HTTPie script"),
+        s("Linux: /proc/net/tcp and /proc/net/tcp6 (listening sockets), and for each listening process /proc/<pid>/fd, comm, exe, maps, environ (GODEBUG, and the JVM's JAVA_TOOL_OPTIONS/_JAVA_OPTIONS/JDK_JAVA_OPTIONS), cmdline (the JVM's -D TLS overrides, @argfiles and classpath) and cwd (for relative files it names) and its binary and TLS libraries (at most 128 MiB each)"),
+        s("binaries of Go CLIs on PATH (build info only), installed runtime directories (Homebrew, version managers, Java runtimes bundled under /opt, /usr/share, /usr/local and package-manager paths; each JDK's release and conf/security/java.security or lib/security/java.security), the first bytes of the HTTPie script"),
         s("~/.ssh/*.pub (public keys only; private keys are never opened); $NVM_DIR or ~/.nvm/nvm.sh (exists or not)"),
         s("macOS: browser and VPN app bundles under /Applications"),
         format!(
@@ -267,7 +267,7 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
         ),
         s("each installed Node.js, Python, Ruby and PHP version, asked for its OpenSSL version; each Java runtime from its release file (java -version only when it has none)"),
         s("browsers' --version; /usr/bin/sw_vers (macOS)"),
-        s("macOS: lsof -nP -iTCP -sTCP:LISTEN (listening processes); Windows: PowerShell Get-NetTCPConnection, Get-TlsEccCurve, reg query of the Schannel curve policy, cmd /c ver"),
+        s("macOS: lsof -nP -iTCP -sTCP:LISTEN (listening processes) and ps -o pid=,args= (each JVM's command line); Windows: PowerShell Get-NetTCPConnection, Get-TlsEccCurve, reg query of the Schannel curve policy, cmd /c ver"),
         s("docker ps (only if the docker CLI is installed; talks to the local Docker daemon)"),
     ];
     let mut local: Vec<String> = crate::host::local_ports(ctx.https_port, ctx.ssh_port)

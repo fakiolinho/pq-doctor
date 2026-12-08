@@ -13,9 +13,15 @@
 //! third-party provider ahead of SunJSSE can change the answer in a way
 //! pq-doctor can't infer; those rows say unknown.
 
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use crate::report::Status;
+
+/// At most this much of a `release` or `java.security` file. A process can
+/// point pq-doctor at a file of its choosing, so cap it and refuse anything
+/// that isn't a regular file.
+const MAX_TEXT: u64 = 1 << 20;
 
 /// A Java runtime whose TLS settings pq-doctor can read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +36,9 @@ pub struct Runtime {
     /// A third-party TLS provider ahead of SunJSSE, or one on the classpath
     /// whose position is unknown.
     pub provider: Option<String>,
+    /// A setting pq-doctor was pointed at but could not read, so it can't
+    /// judge the runtime.
+    pub unresolved: Option<String>,
 }
 
 fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
@@ -56,8 +65,72 @@ pub fn major(version: &str) -> Option<u32> {
         .ok()
 }
 
-fn read(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path).ok()
+/// Read a small regular file. Refuses devices, FIFOs, directories and
+/// files over `MAX_TEXT`, so a process can't point pq-doctor at `/dev/zero`
+/// or a huge file.
+pub fn read_text(path: &Path) -> Option<String> {
+    // Check before opening: opening a FIFO blocks until a writer appears.
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_TEXT {
+        return None;
+    }
+    let f = std::fs::File::open(path).ok()?;
+    let meta = f.metadata().ok()?;
+    if !meta.is_file() || meta.len() > MAX_TEXT {
+        return None;
+    }
+    let mut s = String::new();
+    f.take(MAX_TEXT).read_to_string(&mut s).ok()?;
+    Some(s)
+}
+
+/// Split a JVM option list (an `@argfile`, `JAVA_TOOL_OPTIONS`, `ps` output)
+/// on whitespace, honouring quotes and `#` comments at the start of a token.
+pub fn split_args(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut has = false;
+    let mut quote: Option<char> = None;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => cur.push(c),
+            None => match c {
+                '"' | '\'' => {
+                    quote = Some(c);
+                    has = true;
+                }
+                '#' if !has => {
+                    for n in chars.by_ref() {
+                        if n == '\n' {
+                            break;
+                        }
+                    }
+                }
+                c if c.is_whitespace() => {
+                    if has {
+                        out.push(std::mem::take(&mut cur));
+                        has = false;
+                    }
+                }
+                '\\' => {
+                    if let Some(n) = chars.next() {
+                        cur.push(n);
+                        has = true;
+                    }
+                }
+                _ => {
+                    cur.push(c);
+                    has = true;
+                }
+            },
+        }
+    }
+    if has && !cur.is_empty() {
+        out.push(cur);
+    }
+    out
 }
 
 fn is_home(dir: &Path) -> bool {
@@ -82,7 +155,7 @@ impl Runtime {
 
     /// A runtime home with a `release` file. `None` when this isn't one.
     pub fn at_home(home: &Path) -> Option<Self> {
-        let text = read(&home.join("release"))?;
+        let text = read_text(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
         let (named_groups, provider) = security_settings(home);
         Some(Runtime {
@@ -92,16 +165,39 @@ impl Runtime {
             implementor,
             named_groups,
             provider,
+            unresolved: None,
         })
     }
 
-    /// Apply `-D` overrides and a provider on the classpath from a process's
-    /// command line (Linux `/proc/<pid>/cmdline`).
-    pub fn apply_process(&mut self, args: &[String]) {
+    /// Apply `-D` overrides, `@argfiles` and a provider on the classpath from
+    /// a process's options. `read` resolves the files it names, so callers can
+    /// read them through the process's root and working directory.
+    pub fn apply_process_with(&mut self, args: &[String], read: impl Fn(&Path) -> Option<String>) {
+        self.apply_args(args, &read, 0);
+    }
+
+    fn apply_args(
+        &mut self,
+        args: &[String],
+        read: &impl Fn(&Path) -> Option<String>,
+        depth: usize,
+    ) {
         let mut i = 0;
         while i < args.len() {
             let arg = &args[i];
-            if let Some(v) = arg.strip_prefix("-Djdk.tls.namedGroups=") {
+            if let Some(v) = arg.strip_prefix('@').filter(|v| !v.is_empty()) {
+                // JVM `@argfile`: more options, possibly nested.
+                if depth >= 3 {
+                    self.unresolved
+                        .get_or_insert_with(|| format!("@argfile {v} nests too deeply"));
+                } else if let Some(text) = read(Path::new(v)) {
+                    let nested = split_args(&text);
+                    self.apply_args(&nested, read, depth + 1);
+                } else {
+                    self.unresolved
+                        .get_or_insert_with(|| format!("@argfile {v} could not be read"));
+                }
+            } else if let Some(v) = arg.strip_prefix("-Djdk.tls.namedGroups=") {
                 self.named_groups = Some(v.to_string());
             } else if let Some(v) = arg.strip_prefix("-Djava.class.path=") {
                 self.note_classpath(v);
@@ -120,6 +216,10 @@ impl Runtime {
                     if self.provider.is_none() {
                         self.provider = provider_ahead(&text);
                     }
+                } else {
+                    self.unresolved.get_or_insert_with(|| {
+                        format!("-Djava.security.properties={path} could not be read")
+                    });
                 }
             }
             i += 1;
@@ -187,6 +287,12 @@ impl Runtime {
                     format!("{label}: jdk.tls.namedGroups = {groups}, which leaves out ML-KEM{at}"),
                 );
             }
+            if let Some(u) = &self.unresolved {
+                return (
+                    Status::Unknown,
+                    format!("{label}: {u}; pq-doctor can't tell its TLS settings{at}"),
+                );
+            }
             if self.provider.is_some() {
                 return (
                     Status::Unknown,
@@ -211,6 +317,12 @@ impl Runtime {
                     format!("{label}: jdk.tls.namedGroups = {groups}; JDK version unknown{at}"),
                 ),
             };
+        }
+        if let Some(u) = &self.unresolved {
+            return (
+                Status::Unknown,
+                format!("{label}: {u}; pq-doctor can't tell its TLS settings{at}"),
+            );
         }
         if let Some(p) = &self.provider {
             return (
@@ -252,7 +364,11 @@ fn named_groups_line(text: &str) -> Option<String> {
 /// The runtime's `jdk.tls.namedGroups` and a third-party TLS provider ahead
 /// of SunJSSE, from `conf/security/java.security`.
 fn security_settings(home: &Path) -> (Option<String>, Option<String>) {
-    let Some(text) = read(&home.join("conf/security/java.security")) else {
+    // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
+    let text = ["conf/security/java.security", "lib/security/java.security"]
+        .iter()
+        .find_map(|p| read_text(&home.join(p)));
+    let Some(text) = text else {
         return (None, None);
     };
     (named_groups_line(&text), provider_ahead(&text))
@@ -398,7 +514,10 @@ mod tests {
         );
         let mut r = Runtime::at_home(&d).unwrap();
         assert_eq!(r.judge().0, Status::Unknown);
-        r.apply_process(&["-Djdk.tls.namedGroups=X25519,secp256r1".into()]);
+        r.apply_process_with(
+            &["-Djdk.tls.namedGroups=X25519,secp256r1".into()],
+            read_text,
+        );
         assert_eq!(r.judge().0, Status::NotPq);
         assert!(r.judge().1.contains("leaves out ML-KEM"));
 
@@ -427,6 +546,72 @@ mod tests {
         let d = home("27", "JAVA_VERSION=\"27\"\n", None);
         let r = Runtime::at_home(&d).unwrap();
         assert_eq!(r.judge().0, Status::Pq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn jdk8_layout_is_read() {
+        let d = home("jdk8", "JAVA_VERSION=\"1.8.0_402\"\n", None);
+        let p = d.join("lib/security");
+        fs::create_dir_all(&p).unwrap();
+        fs::write(
+            p.join("java.security"),
+            "security.provider.1=BC\nsecurity.provider.2=SunJSSE\n",
+        )
+        .unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.major, Some(8));
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("Bouncy Castle"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn argfiles_and_unreadable_settings() {
+        let d = home("argfile", "JAVA_VERSION=\"27\"\n", None);
+        let args = d.join("jvm.args");
+        fs::write(&args, "# options\n-Djdk.tls.namedGroups=X25519,secp256r1\n").unwrap();
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(&[format!("@{}", args.display())], read_text);
+        assert_eq!(r.judge().0, Status::NotPq);
+        assert!(r.judge().1.contains("leaves out ML-KEM"));
+
+        // A file it can't read is unknown, never a PQ default.
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(
+            &["-Djava.security.properties=/nonexistent".into()],
+            read_text,
+        );
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("could not be read"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn split_args_handles_quotes_and_comments() {
+        assert_eq!(
+            split_args("  -Da=1  -Db=\"two words\" # trailing\n -Dc=3 "),
+            vec!["-Da=1", "-Db=two words", "-Dc=3"]
+        );
+        assert!(split_args("").is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn devices_and_fifos_are_never_read() {
+        // A listening process can name /dev/zero or a FIFO; neither may
+        // stall the scan or be read without a bound.
+        assert!(read_text(Path::new("/dev/zero")).is_none());
+        let d = tmp("fifo");
+        let fifo = d.join("fifo");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if made {
+            assert!(read_text(&fifo).is_none());
+        }
         fs::remove_dir_all(d).ok();
     }
 }
