@@ -312,6 +312,30 @@ pub fn maybe_tls_finding(layer: &str, name: &str, r: anyhow::Result<TlsProbe>) -
     Finding::new(layer, Status::NotPq, detail)
 }
 
+/// A JDK version from a version string (used by `image`, where only the
+/// embedded version is available, not the runtime's config).
+pub fn java_finding(out: &str) -> Finding {
+    let layer = "Java (JSSE)";
+    let major = out
+        .split("version \"")
+        .nth(1)
+        .and_then(|r| r.split(['.', '"', '-']).next())
+        .and_then(|m| m.parse::<u32>().ok());
+    match major {
+        Some(m) if m >= 27 => Finding::new(
+            layer,
+            Status::Pq,
+            format!("JDK {m}: X25519MLKEM768 on by default (JEP 527) unless jdk.tls.namedGroups overrides it"),
+        ),
+        Some(m) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!("JDK {m}: no ML-KEM in TLS before JDK 27"),
+        ),
+        None => Finding::new(layer, Status::Unknown, first_line(out).to_string()),
+    }
+}
+
 pub fn ssh_finding(layer: &str, r: anyhow::Result<ssh::SshProbe>) -> Finding {
     match r {
         Err(e) => Finding::new(layer, Status::Unknown, format!("{e:#}")),
@@ -623,28 +647,6 @@ pub fn cloudflared_finding(out: &str) -> Finding {
             format!("{line}: old release, PQ only with --post-quantum; update"),
         ),
         None => Finding::new(layer, Status::Unknown, line.to_string()),
-    }
-}
-
-pub fn java_finding(out: &str) -> Finding {
-    let layer = "Java (JSSE)";
-    let major = out
-        .split("version \"")
-        .nth(1)
-        .and_then(|r| r.split(['.', '"', '-']).next())
-        .and_then(|m| m.parse::<u32>().ok());
-    match major {
-        Some(m) if m >= 27 => Finding::new(
-            layer,
-            Status::Pq,
-            format!("JDK {m}: X25519MLKEM768 on by default (JEP 527) unless jdk.tls.namedGroups overrides it"),
-        ),
-        Some(m) => Finding::new(
-            layer,
-            Status::NotPq,
-            format!("JDK {m}: no ML-KEM in TLS before JDK 27"),
-        ),
-        None => Finding::new(layer, Status::Unknown, first_line(out).to_string()),
     }
 }
 
@@ -1050,15 +1052,6 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
             }
             p
         }),
-        Box::new(move || {
-            let mut p = Part::default();
-            if let Some(out) = run("java", &["-version"], off) {
-                if out.contains("version \"") {
-                    p.push(java_finding(&out));
-                }
-            }
-            p
-        }),
         // Tunnels and VPNs.
         Box::new(move || {
             crate::progress::step("Checking Java, tunnels and VPNs");
@@ -1363,22 +1356,6 @@ mod tests {
             Status::Pq
         );
         assert_eq!(ssh_client_finding("OpenSSH_8.9p1").status, Status::NotPq);
-    }
-
-    #[test]
-    fn java_versions() {
-        assert_eq!(
-            java_finding("openjdk version \"27\" 2026-09-15").status,
-            Status::Pq
-        );
-        assert_eq!(
-            java_finding("openjdk version \"21.0.5\" 2024-10-15").status,
-            Status::NotPq
-        );
-        assert_eq!(
-            java_finding("java version \"1.8.0_402\"").status,
-            Status::NotPq
-        );
     }
 
     #[test]

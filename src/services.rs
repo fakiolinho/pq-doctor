@@ -45,6 +45,19 @@ pub struct Proc {
     root: Option<PathBuf>,
     /// `GODEBUG` from its environment, when readable (Linux only).
     godebug: Option<String>,
+    /// Its command line, when readable: `-D` TLS overrides and a provider on
+    /// the classpath.
+    cmdline: Option<Vec<String>>,
+    /// `JAVA_TOOL_OPTIONS` and `JDK_JAVA_OPTIONS`, split into options and
+    /// applied before the command line (Linux only). `CLASSPATH` is included
+    /// as a `-Djava.class.path` option.
+    env_opts: Vec<String>,
+    /// `_JAVA_OPTIONS`, which the JVM applies after the command line, so it
+    /// can override it (Linux only).
+    env_opts_late: Vec<String>,
+    /// Whether its environment was actually read. When it wasn't, a JVM's
+    /// environment overrides are unknown.
+    env_read: bool,
 }
 
 impl Proc {
@@ -53,6 +66,18 @@ impl Proc {
             Some(r) => r.join(p.trim_start_matches('/')),
             None => PathBuf::from(p),
         }
+    }
+
+    /// Read a file the way this process would: through its mount namespace,
+    /// and relative to its working directory.
+    fn read_text(&self, path: &Path) -> Option<String> {
+        let resolved = if path.is_absolute() {
+            self.read_path(&path.to_string_lossy())
+        } else {
+            let cwd = std::fs::read_link(format!("/proc/{}/cwd", self.pid)).ok()?;
+            self.read_path(&cwd.join(path).to_string_lossy())
+        };
+        crate::java::read_text(&resolved)
     }
 }
 
@@ -122,10 +147,32 @@ pub fn maps_libs(maps: &str) -> Vec<String> {
 
 /// `GODEBUG` from a `/proc/<pid>/environ` (NUL-separated).
 pub fn environ_godebug(environ: &[u8]) -> Option<String> {
+    environ_value(environ, "GODEBUG=")
+}
+
+fn environ_value(environ: &[u8], name: &str) -> Option<String> {
     environ
         .split(|b| *b == 0)
-        .find_map(|kv| kv.strip_prefix(b"GODEBUG="))
+        .find_map(|kv| kv.strip_prefix(name.as_bytes()))
         .map(|v| String::from_utf8_lossy(v).into_owned())
+}
+
+/// The JVM's options from the environment: what the launcher puts before the
+/// command line (`JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`) plus `CLASSPATH`,
+/// and `_JAVA_OPTIONS`, which the JVM applies after it.
+pub fn environ_java_options(environ: &[u8]) -> (Vec<String>, Vec<String>) {
+    let mut pre: Vec<String> = ["JAVA_TOOL_OPTIONS=", "JDK_JAVA_OPTIONS="]
+        .iter()
+        .filter_map(|n| environ_value(environ, n))
+        .flat_map(|v| crate::java::split_args(&v))
+        .collect();
+    if let Some(cp) = environ_value(environ, "CLASSPATH=") {
+        pre.push(format!("-Djava.class.path={cp}"));
+    }
+    let late = environ_value(environ, "_JAVA_OPTIONS=")
+        .map(|v| crate::java::split_args(&v))
+        .unwrap_or_default();
+    (pre, late)
 }
 
 /// Listening processes from /proc. The count is of listening ports whose
@@ -190,9 +237,19 @@ fn linux_listeners() -> (Vec<Proc>, usize, Reach) {
         p.libs = std::fs::read_to_string(format!("/proc/{pid}/maps"))
             .map(|m| maps_libs(&m))
             .unwrap_or_default();
-        p.godebug = std::fs::read(format!("/proc/{pid}/environ"))
-            .ok()
-            .and_then(|e| environ_godebug(&e));
+        let environ = std::fs::read(format!("/proc/{pid}/environ")).ok();
+        p.godebug = environ.as_deref().and_then(environ_godebug);
+        p.env_read = environ.is_some();
+        (p.env_opts, p.env_opts_late) = environ
+            .as_deref()
+            .map(environ_java_options)
+            .unwrap_or_default();
+        p.cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).ok().map(|b| {
+            b.split(|x| *x == 0)
+                .filter(|a| !a.is_empty())
+                .map(|a| String::from_utf8_lossy(a).into_owned())
+                .collect()
+        });
     }
     let hidden: BTreeSet<u16> = socks
         .iter()
@@ -318,8 +375,26 @@ fn mac_listeners() -> (Vec<Proc>, usize) {
                 }
             }
         }
+        if let Some(out) = output("ps", &["-ww", "-o", "pid=,args=", "-p", &pids.join(",")]) {
+            for (pid, args) in parse_ps_args(&out) {
+                if let Some(p) = procs.iter_mut().find(|p| p.pid == pid) {
+                    p.cmdline = Some(args);
+                }
+            }
+        }
     }
     (procs, 0)
+}
+
+/// `ps -o pid=,args=` lines as (pid, options).
+pub fn parse_ps_args(out: &str) -> Vec<(u32, Vec<String>)> {
+    out.lines()
+        .filter_map(|l| {
+            let l = l.trim_start();
+            let (pid, rest) = l.split_once(char::is_whitespace)?;
+            Some((pid.parse().ok()?, crate::java::split_plain(rest)))
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------- Windows
@@ -358,10 +433,39 @@ pub fn parse_windows_listen(out: &str) -> Vec<Proc> {
 }
 
 fn windows_listeners() -> (Vec<Proc>, usize) {
-    let procs = output("powershell", &["-NoProfile", "-Command", WINDOWS_SCRIPT])
+    let mut procs = output("powershell", &["-NoProfile", "-Command", WINDOWS_SCRIPT])
         .map(|o| parse_windows_listen(&o))
         .unwrap_or_default();
+    if !procs.is_empty() {
+        // Query only the listening PIDs: command lines can carry secrets.
+        let filter = procs
+            .iter()
+            .map(|p| format!("ProcessId={}", p.pid))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        let script = format!(
+            "Get-CimInstance -Query \"SELECT ProcessId, CommandLine FROM Win32_Process WHERE {filter}\" | ForEach-Object {{ if ($_.CommandLine) {{ \"{{0}}`t{{1}}\" -f $_.ProcessId, $_.CommandLine }} }}"
+        );
+        if let Some(out) = output("powershell", &["-NoProfile", "-Command", &script]) {
+            let args = parse_windows_args(&out);
+            for p in &mut procs {
+                if let Some(a) = args.get(&p.pid) {
+                    p.cmdline = Some(a.clone());
+                }
+            }
+        }
+    }
     (procs, 0)
+}
+
+/// `pid<TAB>command line` lines as (pid, options).
+pub fn parse_windows_args(out: &str) -> HashMap<u32, Vec<String>> {
+    out.lines()
+        .filter_map(|l| {
+            let (pid, cmd) = l.trim_end_matches('\r').split_once('\t')?;
+            Some((pid.trim().parse().ok()?, crate::java::split_plain(cmd)))
+        })
+        .collect()
 }
 
 fn output(cmd: &str, args: &[&str]) -> Option<String> {
@@ -688,8 +792,7 @@ pub enum Stack {
         off: Option<&'static str>,
     },
     Jvm {
-        major: Option<u32>,
-        home: Option<String>,
+        runtime: Option<crate::java::Runtime>,
     },
     /// OpenSSL or LibreSSL: version text, and the library file when loaded
     /// dynamically.
@@ -759,26 +862,13 @@ impl Stack {
                     format!("Go: built with go{a}.{b}, X25519MLKEM768 by default (inferred)"),
                 ),
             },
-            Stack::Jvm { major, home } => {
-                let at = home
-                    .as_deref()
-                    .map(|h| format!(" at {}", tilde(h)))
-                    .unwrap_or_default();
-                match major {
-                    Some(m) if *m >= 27 => (
-                        Some(Status::Pq),
-                        format!("JVM: JDK {m}{at}, X25519MLKEM768 by default (JEP 527) unless jdk.tls.namedGroups overrides it"),
-                    ),
-                    Some(m) => (
-                        Some(Status::NotPq),
-                        format!("JVM: JDK {m}{at}, no ML-KEM in JSSE before JDK 27, unless a PQ provider (Bouncy Castle) is configured"),
-                    ),
-                    None => (
-                        Some(Status::Unknown),
-                        format!("JVM: JDK version not found{at}"),
-                    ),
+            Stack::Jvm { runtime } => match runtime {
+                Some(r) => {
+                    let (status, why) = r.judge();
+                    (Some(status), format!("JVM: {why}"))
                 }
-            }
+                None => (Some(Status::Unknown), "JVM: JDK version not found".into()),
+            },
             Stack::OpenSsl { text, lib } => {
                 let how = match lib {
                     Some(l) => format!("loads {l}"),
@@ -978,22 +1068,6 @@ pub fn soname_version(lib: &str) -> Option<String> {
     (maj < 3).then(|| format!("OpenSSL {maj}.{min}.0"))
 }
 
-/// The JDK major version from a JDK's `release` file (`JAVA_VERSION="21.0.5"`).
-pub fn jdk_major(release: &str) -> Option<u32> {
-    let v = release
-        .lines()
-        .find_map(|l| l.strip_prefix("JAVA_VERSION="))?
-        .trim()
-        .trim_matches('"');
-    let mut p = v.split(['.', '_', '-', '+']);
-    let a: u32 = p.next()?.parse().ok()?;
-    if a == 1 {
-        p.next()?.parse().ok()
-    } else {
-        Some(a)
-    }
-}
-
 /// What a scan of the executable says, in order of how certain it is.
 pub fn from_markers(m: &Markers, godebug_env: Option<&str>) -> Option<Stack> {
     if let Some(version) = m.go {
@@ -1053,14 +1127,21 @@ impl Scanner {
         m.openssl
     }
 
-    fn jdk_home(&self, p: &Proc, start: &str) -> Option<(String, Option<u32>)> {
+    fn jdk_runtime(&self, p: &Proc, start: &str) -> Option<crate::java::Runtime> {
         let mut dir = Path::new(start).parent();
         for _ in 0..6 {
             let d = dir?;
-            if let Ok(text) =
-                std::fs::read_to_string(p.read_path(&d.join("release").to_string_lossy()))
-            {
-                return Some((d.to_string_lossy().into_owned(), jdk_major(&text)));
+            let home = p.read_path(&d.to_string_lossy());
+            if let Some(mut rt) = crate::java::Runtime::at_home(&home) {
+                // Show the process's own path, not /proc/<pid>/root/...
+                rt.home = d.to_path_buf();
+                rt.env_unknown = !p.env_read;
+                // cmdline[0] is the executable, not an option.
+                let args = p.cmdline.as_deref().and_then(|c| c.get(1..)).unwrap_or(&[]);
+                rt.apply_segments(&p.env_opts, args, &p.env_opts_late, |path| {
+                    p.read_text(path)
+                });
+                return Some(rt);
             }
             dir = d.parent();
         }
@@ -1097,11 +1178,14 @@ impl Scanner {
                     .flatten()
             });
         if let Some(start) = jvm {
-            let found = self.jdk_home(p, &start);
-            return Stack::Jvm {
-                major: found.as_ref().and_then(|f| f.1),
-                home: found.map(|f| f.0),
-            };
+            let runtime = self.jdk_runtime(p, &start);
+            if runtime.is_none() || (cfg!(target_os = "linux") && !p.env_read) {
+                crate::privs::limited(
+                    crate::privs::Need::Processes,
+                    "the JDK of another user's listening JVM",
+                );
+            }
+            return Stack::Jvm { runtime };
         }
         if self.started.elapsed() > BUDGET {
             return Stack::NotScanned("not scanned: time budget reached".into());
@@ -1325,7 +1409,11 @@ pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Ve
 
     let mut out = Vec::new();
     for (st, item, s) in &rows {
-        if *st == Some(Status::NotPq) && s.proc_.exposed {
+        // A JVM with a third-party provider is unknown, but its runtime has
+        // enough detail (provider, named groups) to deserve its own row.
+        let unknown_jvm =
+            *st == Some(Status::Unknown) && matches!(s.stack, Stack::Jvm { runtime: Some(_) });
+        if (*st == Some(Status::NotPq) || unknown_jvm) && s.proc_.exposed {
             let p = &s.proc_;
             let port = p
                 .ports
@@ -1336,7 +1424,7 @@ pub fn findings(scanned: &[Scanned], hidden: Option<&str>, skipped: usize) -> Ve
             out.push(
                 Finding::new(
                     format!("{}{port} ({})", p.name, s.stack.label()),
-                    Status::NotPq,
+                    st.unwrap_or(Status::NotPq),
                     item.detail.clone(),
                 )
                 .with_check("services"),
@@ -1642,23 +1730,156 @@ mod tests {
     }
 
     #[test]
-    fn jvm_and_names() {
+    fn jvm_process_overrides() {
+        let d = std::env::temp_dir().join(format!("pq-doctor-jvm-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::create_dir_all(d.join("conf/security")).unwrap();
+        std::fs::write(d.join("release"), "JAVA_VERSION=\"27\"\n").unwrap();
+        std::fs::write(
+            d.join("conf/security/java.security"),
+            "jdk.tls.namedGroups = X25519\n",
+        )
+        .unwrap();
+        let p = Proc {
+            cmdline: Some(vec![
+                "java".into(),
+                "-Djdk.tls.namedGroups=X25519MLKEM768,X25519".into(),
+            ]),
+            env_read: true,
+            ..Default::default()
+        };
+        let s = Scanner {
+            cache: HashMap::new(),
+            started: Instant::now(),
+        };
+        let rt = s
+            .jdk_runtime(&p, &d.join("bin/java").to_string_lossy())
+            .unwrap();
+        assert_eq!(rt.judge().0, Status::Pq);
+        assert!(rt.judge().1.contains("X25519MLKEM768"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn jvm_env_overrides() {
+        let d = std::env::temp_dir().join(format!("pq-doctor-jvm-env-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::write(d.join("release"), "JAVA_VERSION=\"27\"\n").unwrap();
+        let p = Proc {
+            env_opts: crate::java::split_args("-Djdk.tls.namedGroups=X25519"),
+            env_read: true,
+            ..Default::default()
+        };
+        let s = Scanner {
+            cache: HashMap::new(),
+            started: Instant::now(),
+        };
+        let rt = s
+            .jdk_runtime(&p, &d.join("bin/java").to_string_lossy())
+            .unwrap();
+        assert_eq!(rt.judge().0, Status::NotPq);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn late_java_options_override_the_command_line() {
+        let d = std::env::temp_dir().join(format!("pq-doctor-jvm-late-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::write(d.join("release"), "JAVA_VERSION=\"27\"\n").unwrap();
+        let p = Proc {
+            cmdline: Some(vec![
+                "java".into(),
+                "-Djdk.tls.namedGroups=X25519MLKEM768,X25519".into(),
+            ]),
+            env_opts_late: crate::java::split_args("-Djdk.tls.namedGroups=X25519"),
+            env_read: true,
+            ..Default::default()
+        };
+        let s = Scanner {
+            cache: HashMap::new(),
+            started: Instant::now(),
+        };
+        let rt = s
+            .jdk_runtime(&p, &d.join("bin/java").to_string_lossy())
+            .unwrap();
+        assert_eq!(rt.judge().0, Status::NotPq);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn environ_java_options_parsed() {
+        let env = b"PATH=/bin\0JAVA_TOOL_OPTIONS=-Dtool=1\0JDK_JAVA_OPTIONS=\"-Djdk=two words\"\0_JAVA_OPTIONS=-Dlate=1\0CLASSPATH=/a/bctls.jar:/b\0";
+        let (pre, late) = environ_java_options(env);
         assert_eq!(
-            jdk_major("IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.5\"\n"),
-            Some(21)
+            pre,
+            vec![
+                "-Dtool=1",
+                "-Djdk=two words",
+                "-Djava.class.path=/a/bctls.jar:/b"
+            ]
         );
-        assert_eq!(jdk_major("JAVA_VERSION=\"1.8.0_402\"\n"), Some(8));
-        assert_eq!(jdk_major("JAVA_VERSION=\"27\"\n"), Some(27));
+        assert_eq!(late, vec!["-Dlate=1"]);
+        let (pre, late) = environ_java_options(b"PATH=/bin\0");
+        assert!(pre.is_empty() && late.is_empty());
+    }
+
+    #[test]
+    fn windows_args_parsed() {
+        let out = "123\t\"C:\\Program Files\\Java\\bin\\java.exe\" -Djdk.tls.namedGroups=X25519\r\n456\tjava -jar a.jar\r\n";
+        let m = parse_windows_args(out);
+        assert_eq!(
+            m.get(&123).unwrap(),
+            &vec![
+                "C:\\Program Files\\Java\\bin\\java.exe".to_string(),
+                "-Djdk.tls.namedGroups=X25519".to_string()
+            ]
+        );
+        assert_eq!(
+            m.get(&456).unwrap(),
+            &vec!["java".to_string(), "-jar".to_string(), "a.jar".to_string()]
+        );
+    }
+
+    #[test]
+    fn ps_args_parsed() {
+        let out = "  123 java -Dfoo=bar\n 456 /usr/bin/java -jar x.jar\n";
+        assert_eq!(
+            parse_ps_args(out),
+            vec![
+                (123, vec!["java".to_string(), "-Dfoo=bar".to_string()]),
+                (
+                    456,
+                    vec![
+                        "/usr/bin/java".to_string(),
+                        "-jar".to_string(),
+                        "x.jar".to_string()
+                    ]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn jvm_and_names() {
+        let j = |version: &str| crate::java::Runtime {
+            home: std::path::PathBuf::from("/opt/jdk"),
+            version: version.into(),
+            major: crate::java::major(version),
+            implementor: None,
+            named_groups: None,
+            provider: None,
+            unresolved: None,
+            sys_groups: None,
+            env_unknown: false,
+        };
         let s = Stack::Jvm {
-            major: Some(21),
-            home: None,
+            runtime: Some(j("21.0.5")),
         };
         assert_eq!(s.verdict().0, Some(Status::NotPq));
-        assert!(s.verdict().1.contains("unless a PQ provider"));
+        assert!(s.verdict().1.contains("no ML-KEM"));
         assert_eq!(
             Stack::Jvm {
-                major: Some(27),
-                home: None
+                runtime: Some(j("27"))
             }
             .verdict()
             .0,
@@ -1751,8 +1972,17 @@ mod tests {
             ..Default::default()
         };
         let jvm = || Stack::Jvm {
-            major: Some(21),
-            home: None,
+            runtime: Some(crate::java::Runtime {
+                home: std::path::PathBuf::from("/opt/jdk"),
+                version: "21.0.5".into(),
+                major: Some(21),
+                implementor: None,
+                named_groups: None,
+                provider: None,
+                unresolved: None,
+                sys_groups: None,
+                env_unknown: false,
+            }),
         };
         let scanned = vec![
             Scanned {

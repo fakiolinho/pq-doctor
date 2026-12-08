@@ -2,7 +2,8 @@ name: opencode
 
 # On demand only, and only for fakiolinho:
 #   "oc run" on a PR -> review comment, never changes code
-#   "oc fix" on a PR -> addresses every open review comment and commits the fixes to the PR branch
+#   "oc fix" on a PR -> addresses every open review comment, runs the full gate
+#   (fmt, clippy, tests, mkdocs) in a pre-commit hook, and pushes the fixes
 on:
   issue_comment:
     types: [created]
@@ -17,7 +18,7 @@ jobs:
   review:
     if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc run')
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     permissions:
       checks: write
       contents: read
@@ -65,6 +66,10 @@ jobs:
             probes; the tests and CI cover those. Use only `gh pr view`, `gh pr diff`,
             and the inline-comment `gh api` call below.
 
+            Never create or write files, and never use /tmp or any directory outside the
+            repo. Post comments with the `-f`/`-F` fields shown; do not use `--input` or
+            temp files.
+
             Post each finding as an inline review comment on the changed line as soon as
             you find it, at most 8 comments. Use:
               gh api --method POST repos/${{ github.repository }}/pulls/${{ github.event.issue.number }}/comments \
@@ -105,16 +110,48 @@ jobs:
   fix:
     if: github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
+      checks: write
       contents: write
       pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@v7
-      - run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Start fix check
+        id: check
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR=${{ github.event.issue.number || github.event.pull_request.number }}
+          SHA=$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .head.sha)
+          ID=$(jq -n --arg sha "$SHA" '{
+            name: "oc fix",
+            head_sha: $sha,
+            status: "in_progress",
+            output: {
+              title: "OpenCode fix",
+              summary: "Addressing the review comments..."
+            }
+          }' | gh api --method POST "repos/${{ github.repository }}/check-runs" --input - --jq .id)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install the pre-commit gate
+        run: |
+          cat > .git/hooks/pre-commit <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cargo fmt --all -- --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+          uvx --with-requirements docs/requirements.txt mkdocs build --strict
+          SH
+          chmod +x .git/hooks/pre-commit
       - uses: anomalyco/opencode/github@latest
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -124,7 +161,94 @@ jobs:
           use_github_token: true
           mentions: oc fix
           prompt: |
-            Read every comment on this pull request: the conversation comments, the review comments, and the comments on code lines.
+            Read every comment on pull request #${{ github.event.issue.number || github.event.pull_request.number }}: the conversation comments, the review comments, and the comments on code lines.
             Fix every open point they raise, with the smallest change that addresses each one.
-            Commit the fixes to this pull request's branch.
-            Then reply with one short list: each comment and what you changed, or why you skipped it.
+            Work only inside this repository.
+
+            Do not run `curl`, `wget`, `nc`, or fetch vendor URLs. Do not re-run live
+            probes; the tests and CI cover those. Use `gh` flags instead of temp
+            files and do not create or write files outside the repo or in /tmp.
+
+            List the inline review threads first:
+              gh api graphql -f query='
+                query {
+                  repository(owner: "${{ github.repository_owner }}", name: "${{ github.event.repository.name }}") {
+                    pullRequest(number: ${{ github.event.issue.number || github.event.pull_request.number }}) {
+                      reviewThreads(first: 100) {
+                        nodes { id isResolved comments(first: 100) { nodes { databaseId path line body } } }
+                      }
+                    }
+                  }
+                }'
+
+            Work through the unresolved inline threads one at a time. For each one:
+              1. Make the smallest change that addresses its comments, then run
+                 `cargo fmt --all`.
+              2. Stage and commit just that fix, then push it:
+                   git add -A
+                   git commit -m "fix: address review comment on <path>:<line>"
+                   git push
+                 The git pre-commit hook runs fmt, clippy, tests and mkdocs and
+                 blocks the commit if any fail. Do not use `--no-verify`; fix the
+                 cause and commit again.
+              3. Reply on that review comment with the solution and the commit
+                 that contains it. For a thread, reply to its first comment:
+                   gh api --method POST repos/${{ github.repository }}/pulls/${{ github.event.issue.number || github.event.pull_request.number }}/comments/<databaseId>/replies \
+                     -f body="Fixed in <commit-sha>: <one-line solution>"
+                 Use the full sha from `git rev-parse HEAD`.
+              4. Resolve that thread:
+                   gh api graphql -f query='
+                     mutation {
+                       resolveReviewThread(input: {threadId: "<thread-id>"}) { thread { isResolved } }
+                     }'
+            If one commit fixes several threads, cite the same commit in each reply and
+            resolve each thread. If a thread needs no code change, reply with the
+            explanation and resolve it. If you cannot fix a thread, leave the code and
+            the thread open and say why in the reply. Conversation comments cannot be
+            resolved; cover them in the final summary.
+
+            Before you finish, run the full gate and make it pass:
+              cargo fmt --all -- --check
+              cargo clippy --all-targets --locked -- -D warnings
+              cargo test --locked
+              uvx --with-requirements docs/requirements.txt mkdocs build --strict
+            If a check fails, fix the cause, commit and push the fix, and run the gate
+            again. Confirm `git status --porcelain` is empty and `git status -sb` does
+            not say `[ahead ...]`; every fix must be committed and pushed. Do not leave
+            uncommitted or unpushed changes.
+
+            Then reply with one short list: each comment, its commit sha, and what
+            changed, or why you skipped it.
+      - name: Complete fix check
+        if: always() && steps.check.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR=${{ github.event.issue.number || github.event.pull_request.number }}
+          DETAILS_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "${{ job.status }}" = "success" ]; then
+            CONCLUSION=success
+            SUMMARY="Fixes committed to the pull request branch, or no changes were needed."
+          elif [ "${{ job.status }}" = "cancelled" ]; then
+            CONCLUSION=cancelled
+            SUMMARY="Fix cancelled."
+          else
+            CONCLUSION=failure
+            SUMMARY="Fix failed; see the pull request comment and the run logs."
+          fi
+          COMPLETE=$(jq -n \
+            --arg conclusion "$CONCLUSION" \
+            --arg summary "$SUMMARY" \
+            --arg url "$DETAILS_URL" \
+            '{status: "completed", conclusion: $conclusion, details_url: $url, output: {title: "OpenCode fix", summary: $summary}}')
+          echo "$COMPLETE" | gh api --method PATCH "repos/${{ github.repository }}/check-runs/${{ steps.check.outputs.id }}" --input -
+          NEW_SHA=$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .head.sha)
+          if [ "$NEW_SHA" != "${{ steps.check.outputs.sha }}" ]; then
+            jq -n \
+              --arg sha "$NEW_SHA" \
+              --arg conclusion "$CONCLUSION" \
+              --arg summary "$SUMMARY" \
+              --arg url "$DETAILS_URL" \
+              '{name: "oc fix", head_sha: $sha, status: "completed", conclusion: $conclusion, details_url: $url, output: {title: "OpenCode fix", summary: $summary}}' \
+              | gh api --method POST "repos/${{ github.repository }}/check-runs" --input -
+          fi
