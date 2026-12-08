@@ -613,8 +613,20 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                     step("Rubies built against OpenSSL 1.1.1 (e.g. 2.7) are end-of-life twice over: remove them (`rbenv uninstall <version>`)."),
                 ]),
                 "versions-java" => {
+                    // The row's own detail only counts runtimes; the settings
+                    // (named groups, providers) are on its items.
+                    let items = f
+                        .items
+                        .iter()
+                        .map(|i| i.detail.as_str())
+                        .collect::<Vec<_>>()
+                        .join("; ");
+                    let text = format!("{d}; {items}");
                     let mut steps = Vec::new();
-                    if d.contains("jdk.tls.namedGroups") {
+                    if text.contains("could not be read") || text.contains("environment not read") {
+                        steps.push(step("A runtime's settings could not be read. Run the scan with sudo, or fix the file's permissions, then look again: pq-doctor reports it as unknown rather than guessing."));
+                    }
+                    if text.contains("jdk.tls.namedGroups") {
                         steps.push(code(
                             "A jdk.tls.namedGroups setting leaves ML-KEM out. In a runtime's conf/security/java.security, put the hybrid first:",
                             "jdk.tls.namedGroups = X25519MLKEM768, X25519, secp256r1, secp384r1",
@@ -623,7 +635,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                     }
                     steps.push(code("Install JDK 27 or newer (ML-KEM on by default in TLS, JEP 527) and make it the default:", "sdk install java 27-tem   # or: brew install openjdk"));
                     steps.push(step("Before JDK 27, JSSE has no ML-KEM. Bouncy Castle's JSSE provider adds it if you can't move up yet."));
-                    if d.contains("provider") {
+                    if provider_unknown(&text) {
                         steps.push(step("A third-party provider is ahead of SunJSSE (or on the classpath). pq-doctor can't tell what it offers: check its version and ML-KEM support, or move SunJSSE back to the front."));
                     }
                     steps.push(step("Remove JDKs you no longer need; build tools (Gradle toolchains, Maven toolchains.xml) may still point at them."));
@@ -1432,14 +1444,23 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
             .map(|i| (i.name.clone(), i.detail.as_str()))
             .collect()
     };
+    let mut steps = Vec::new();
+    // A JVM's fix depends on its own detail (a setting, a provider, an
+    // unreadable runtime), not just its version.
+    for (name, d) in &todo {
+        if d.starts_with("JVM:") {
+            steps.push(jvm_step(name, d));
+        }
+    }
     let mut groups: Vec<(&'static str, Vec<String>)> = Vec::new();
     for (name, d) in &todo {
+        if d.starts_with("JVM:") {
+            continue;
+        }
         let kind = if d.starts_with("Go:") && d.contains("GODEBUG") {
             "go-godebug"
         } else if d.starts_with("Go:") {
             "go"
-        } else if d.starts_with("JVM:") {
-            "jvm"
         } else if d.starts_with("rustls") && d.contains("with ring") {
             "rustls-ring"
         } else if d.starts_with("rustls") {
@@ -1458,7 +1479,6 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
             None => groups.push((kind, vec![name.clone()])),
         }
     }
-    let mut steps = Vec::new();
     for (kind, names) in &groups {
         let who = names.join(", ");
         match *kind {
@@ -1470,9 +1490,6 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
                 format!("{who}: built with a Go release before 1.24, which has no ML-KEM. Upgrade to a release built with Go 1.24+ (or rebuild your own service with Go 1.24+), then restart it. Check a binary with:"),
                 "go version <binary>",
             )),
-            "jvm" => steps.push(step(format!(
-                "{who}: runs on a JDK before 27. Move it to JDK 27+ (X25519MLKEM768 on by default, JEP 527), or add Bouncy Castle's JSSE provider if it must stay on an LTS. Apps that bundle their own runtime (Elasticsearch, IDEs) get it from a release that ships JDK 27."
-            ))),
             "rustls-ring" => steps.push(code(
                 format!("{who}: rustls with the ring provider, which has no ML-KEM. Switch to aws-lc-rs (rustls's default provider since 0.23) and rebuild; for software you don't build, ask the vendor:"),
                 "# Cargo.toml\nrustls = { version = \"0.23\", default-features = false, features = [\"aws_lc_rs\", \"std\", \"tls12\", \"logging\"] }",
@@ -1509,6 +1526,45 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
         },
         steps,
         verify: Some("pq-doctor scan -v   # the Listening services row".into()),
+    }
+}
+
+fn provider_unknown(text: &str) -> bool {
+    [
+        "Bouncy Castle",
+        "Conscrypt",
+        "wolfJSSE",
+        "OpenJSSE",
+        "can't tell",
+        "on the classpath",
+        "unknown TLS provider",
+    ]
+    .iter()
+    .any(|n| text.contains(n))
+}
+
+/// A listening JVM's step, from what its detail says actually went wrong.
+fn jvm_step(who: &str, d: &str) -> Step {
+    if d.contains("could not be read") || d.contains("can't tell its TLS settings") {
+        step(format!(
+            "{who}: pq-doctor could not read its runtime settings (release, java.security or an @argfile), or the runtime may bundle an uninspected provider. Run it where those files are readable (sudo), or check the runtime's jdk.tls.namedGroups and its provider by hand."
+        ))
+    } else if d.contains("jdk.tls.namedGroups") {
+        step(format!(
+            "{who}: a jdk.tls.namedGroups setting leaves ML-KEM out. Put X25519MLKEM768 first in that runtime's java.security, or remove the -Djdk.tls.namedGroups on the service's command line. Check JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS too."
+        ))
+    } else if provider_unknown(d) {
+        step(format!(
+            "{who}: a third-party TLS provider (Bouncy Castle, Conscrypt, wolfJSSE) is ahead of SunJSSE or on the classpath. Check its version's ML-KEM support, or move SunJSSE back in front."
+        ))
+    } else if d.contains("environment") {
+        step(format!(
+            "{who}: pq-doctor could not read its environment, so an environment override may restrict ML-KEM. Run with sudo where possible and check JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS."
+        ))
+    } else {
+        step(format!(
+            "{who}: runs on a JDK before 27. Move it to JDK 27+ (X25519MLKEM768 on by default, JEP 527), or add Bouncy Castle's JSSE provider if it must stay on an LTS. Apps that bundle their own runtime (Elasticsearch, IDEs) get it from a release that ships JDK 27."
+        ))
     }
 }
 
@@ -3207,6 +3263,77 @@ mod tests {
             .any(|t| t.starts_with("haproxy :443: links the system OpenSSL")));
         assert!(text.iter().any(|t| t.contains("aws-lc-rs")));
         assert!(!text.iter().any(|t| t.contains("caddy")));
+    }
+
+    #[test]
+    fn java_remedies_follow_the_setting() {
+        let os = Os::Ubuntu(24, 4);
+        // The summary row carries settings on its items, not in its detail.
+        let row = f(
+            "Java runtimes installed",
+            Status::NotPq,
+            "0 of 1 runtimes PQ; classical: 27 (JSSE)",
+        )
+        .with_check("versions-java")
+        .with_items(vec![crate::report::Item {
+            name: "27".into(),
+            status: Some(Status::NotPq),
+            detail: "JSSE · SDKMAN! · ~/.sdkman/candidates/java/27 · jdk.tls.namedGroups = X25519"
+                .into(),
+        }]);
+        let text: Vec<String> = remedy(&row, &os)
+            .unwrap()
+            .steps
+            .iter()
+            .map(|s| s.text.clone())
+            .collect();
+        assert!(
+            text.iter().any(|t| t.contains("jdk.tls.namedGroups")),
+            "{text:?}"
+        );
+
+        // A per-service JVM row uses its own detail, not the version only.
+        let row = f(
+            "kafka :9092 (JVM)",
+            Status::NotPq,
+            "JVM: JDK 27: jdk.tls.namedGroups = X25519, which leaves out ML-KEM at /opt/jdk",
+        )
+        .with_check("services");
+        let text: Vec<String> = remedy(&row, &os)
+            .unwrap()
+            .steps
+            .iter()
+            .map(|s| s.text.clone())
+            .collect();
+        assert!(
+            text.iter().any(|t| t.contains("jdk.tls.namedGroups")),
+            "{text:?}"
+        );
+        assert!(
+            !text.iter().any(|t| t.contains("runs on a JDK before 27")),
+            "{text:?}"
+        );
+
+        // A provider, or a runtime we couldn't read, is not an upgrade.
+        let row = f(
+            "app :8500 (JVM)",
+            Status::NotPq,
+            "JVM: JDK 27: Bouncy Castle ahead of SunJSSE; pq-doctor can't tell what it offers",
+        )
+        .with_check("services");
+        assert!(remedy(&row, &os).unwrap().steps[0]
+            .text
+            .contains("Bouncy Castle"));
+
+        let row = f(
+            "app :8500 (JVM)",
+            Status::Unknown,
+            "JVM: JDK 27: a -jar application may bundle its own TLS provider and pq-doctor does not open the jar; pq-doctor can't tell its TLS settings",
+        )
+        .with_check("services");
+        assert!(remedy(&row, &os).unwrap().steps[0]
+            .text
+            .contains("could not read its runtime settings"));
     }
 
     fn ubuntu_server() -> Vec<Finding> {

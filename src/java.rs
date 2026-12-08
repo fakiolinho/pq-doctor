@@ -274,7 +274,15 @@ impl Runtime {
                 i += 1;
             } else if takes_value(arg) {
                 i += 1;
-            } else if stop_at_main && (arg == "-jar" || arg == "-m" || arg == "--module") {
+            } else if stop_at_main && arg == "-jar" {
+                // A provider bundled in the jar (or its manifest Class-Path)
+                // can't be seen without opening it; don't guess.
+                self.unresolved.get_or_insert_with(|| {
+                    "a -jar application may bundle its own TLS provider and pq-doctor does not open the jar"
+                        .into()
+                });
+                return true;
+            } else if stop_at_main && (arg == "-m" || arg == "--module") {
                 // Everything after the target is the application's.
                 return true;
             } else if stop_at_main && !arg.starts_with('-') {
@@ -322,6 +330,21 @@ impl Runtime {
         {
             self.provider = None;
         }
+        if self
+            .unresolved
+            .as_deref()
+            .is_some_and(|u| u.contains("classpath wildcard"))
+        {
+            self.unresolved = None;
+        }
+        if classpath
+            .split([':', ';'])
+            .any(|e| e.trim_end().ends_with('*'))
+        {
+            self.unresolved.get_or_insert_with(|| {
+                "a classpath wildcard may load an uninspected TLS provider".into()
+            });
+        }
         for (needle, name) in [
             ("bctls", "Bouncy Castle bctls"),
             ("bcprov", "Bouncy Castle"),
@@ -368,6 +391,12 @@ impl Runtime {
         }
         if let Some(p) = &self.provider {
             parts.push(p.clone());
+        }
+        if let Some(u) = &self.unresolved {
+            parts.push(u.clone());
+        }
+        if self.env_unknown {
+            parts.push("environment not read; overrides unknown".into());
         }
         parts.join("; ")
     }
@@ -915,7 +944,22 @@ mod tests {
             ],
             read_text,
         );
-        // No VM option before -jar: JDK 27's default stands.
+        // A jar may bundle its own provider, so pq-doctor won't guess.
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("jar"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn wildcard_classpaths_are_unknown() {
+        let d = home("wildcard", "JAVA_VERSION=\"27\"\n", None);
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(&["-cp".into(), "lib/*".into()], read_text);
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("wildcard"));
+
+        // A later, explicit classpath replaces the wildcard caveat.
+        r.apply_process_with(&["-cp".into(), "lib/app.jar".into()], read_text);
         assert_eq!(r.judge().0, Status::Pq);
         fs::remove_dir_all(d).ok();
     }

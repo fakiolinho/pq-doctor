@@ -432,17 +432,20 @@ pub fn parse_windows_listen(out: &str) -> Vec<Proc> {
     procs.into_values().collect()
 }
 
-/// Shell: `$pids` is filled with the listening PIDs, so command lines are read
-/// only for those processes (they can carry secrets).
-const WINDOWS_ARGS: &str = "Get-CimInstance Win32_Process | Where-Object { $pids -contains $_.ProcessId } | ForEach-Object { if ($_.CommandLine) { \"{0}`t{1}\" -f $_.ProcessId, $_.CommandLine } }";
-
 fn windows_listeners() -> (Vec<Proc>, usize) {
     let mut procs = output("powershell", &["-NoProfile", "-Command", WINDOWS_SCRIPT])
         .map(|o| parse_windows_listen(&o))
         .unwrap_or_default();
     if !procs.is_empty() {
-        let pids: Vec<String> = procs.iter().map(|p| p.pid.to_string()).collect();
-        let script = format!("$pids=@({}); {WINDOWS_ARGS}", pids.join(","));
+        // Query only the listening PIDs: command lines can carry secrets.
+        let filter = procs
+            .iter()
+            .map(|p| format!("ProcessId={}", p.pid))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        let script = format!(
+            "Get-CimInstance -Query \"SELECT ProcessId, CommandLine FROM Win32_Process WHERE {filter}\" | ForEach-Object {{ if ($_.CommandLine) {{ \"{{0}}`t{{1}}\" -f $_.ProcessId, $_.CommandLine }} }}"
+        );
         if let Some(out) = output("powershell", &["-NoProfile", "-Command", &script]) {
             let args = parse_windows_args(&out);
             for p in &mut procs {

@@ -597,7 +597,12 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
                 e.0.insert(a.asset.clone());
                 e.1 += 1;
             }
-            if matches!(f.status, Status::NotPq | Status::Partial) {
+            // Unknown Java rows (a provider, an override we couldn't read)
+            // still deserve a cause; other unknowns are not a fix.
+            let java_unknown = f.status == Status::Unknown
+                && (f.check == "versions-java"
+                    || (f.check == "services" && f.detail.starts_with("JVM:")));
+            if matches!(f.status, Status::NotPq | Status::Partial) || java_unknown {
                 let (key, title, action) = cause_of(&f);
                 let c = causes.entry(key.clone()).or_insert_with(|| Cause {
                     key,
