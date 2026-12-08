@@ -7,7 +7,7 @@
 #
 #   az vm run-command invoke -g RG -n VM --command-id RunShellScript \
 #       --scripts @deploy/azure/pq-doctor-run-command.sh \
-#       --parameters 0.17.0 STORAGE_ACCOUNT CONTAINER
+#       --parameters 0.18.0 STORAGE_ACCOUNT CONTAINER
 #
 # Run Command passes the parameters as $1 $2 $3. Tested: no (example).
 set -eu

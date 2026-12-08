@@ -9,8 +9,8 @@ type: application
 # version and appVersion follow the pq-doctor release (Cargo.toml): the
 # release workflow packages the chart with the tag's version, and CI
 # (scripts/helm_check.sh) fails when they differ.
-version: 0.17.0
-appVersion: "0.17.0"
+version: 0.18.0
+appVersion: "0.18.0"
 kubeVersion: ">=1.25.0-0"
 home: https://fakiolinho.github.io/pq-doctor/
 icon: https://fakiolinho.github.io/pq-doctor/assets/mark.svg
@@ -44,13 +44,18 @@ annotations:
   # The image tag must equal appVersion (scripts/helm_check.sh checks it).
   artifacthub.io/images: |
     - name: pq-doctor
-      image: ghcr.io/fakiolinho/pq-doctor:0.17.0
+      image: ghcr.io/fakiolinho/pq-doctor:0.18.0
       platforms:
         - linux/amd64
         - linux/arm64
     - name: pause
       image: registry.k8s.io/pause:3.10
   artifacthub.io/changes: |
+    - kind: added
+      description: "pq-doctor 0.18.0: Java runtimes, including bundled JREs, judged by the runtime each service actually runs; jdk.tls.namedGroups, @argfiles and JVM environment overrides; third-party TLS providers"
+      links:
+        - name: GitHub Issue
+          url: https://github.com/fakiolinho/pq-doctor/issues/133
     - kind: added
       description: "First published chart: the cluster CronJob, namespaced, OpenShift, mesh and node DaemonSet modes of deploy/k8s, with push to a fleet server"
       links:
