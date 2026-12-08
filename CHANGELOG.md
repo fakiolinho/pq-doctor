@@ -4,16 +4,18 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
-### Changed
-
-- **The fleet report leads with what to fix first, grouped by cause** ([#130](https://github.com/fakiolinho/pq-doctor/issues/130)). Rows that aren't ready are grouped by why, so one fix shows once with every row and asset it covers: a TLS library too old for ML-KEM, named with its version and what to upgrade to ("LibreSSL 3.3.6 has no ML-KEM: needs LibreSSL 4.3+ or OpenSSL 3.5+"), services with no TLS, classical-only servers, old runtime versions. The HTML opens with how many assets need action and how much the first fixes cover; each cause opens to its rows and steps. The assets table lists the worst first, and clicking an asset filters the rows to it. The rows start filtered to those that need action (**Show all rows** brings back the rest). The command line shows file names, with the full one on hover. The table and Markdown list the same causes, and the JSON adds `summary.causes` (`fix_first` is unchanged).
-
 ### Added
+
+- **VPNs and appliances: IKEv2 probe, strongSwan/Libreswan/WireGuard** ([#114](https://github.com/fakiolinho/pq-doctor/issues/114)). `pq-doctor probe ike://host[:500]` (also `ipsec://`, `ikev2://`, a bare `host:500` or `:4500`) sends one IKE_SA_INIT over UDP and reports what the gateway selects: POST-QUANTUM when it picks an ML-KEM additional key exchange (RFC 9370; ML-KEM-768/1024), not PQ when it picks a classical group only or answers in IKEv1. It follows one COOKIE and one INVALID_KE_PAYLOAD and never sends IKE_AUTH: no SA is set up. `scan` reads strongSwan (swanctl/ipsec.conf proposals and version), Libreswan (ipsec.conf, `addke1=ml_kem_768`) and WireGuard (Curve25519; peers with a PresharedKey/Rosenpass) configs. A FortiGate or NetScaler default certificate on a classical TLS row says "likely <vendor>" with the vendor's PQC documentation. New guide: [VPNs and appliances](https://fakiolinho.github.io/pq-doctor/guides/vpn/); new checks `ike`, `strongswan`, `libreswan`, `wireguard`.
 
 - **`kubectl pq-doctor` (`pq-doctor cluster`): audit a cluster from your laptop** ([#127](https://github.com/fakiolinho/pq-doctor/issues/127)). It runs `k8s` in the current kubectl context's cluster as a short-lived Job (image of the same version, read-only ClusterRole, non-root), shows the Job's report here in any format, with `--profile`, `--strict` and exit codes as usual, and removes everything it created. `--plan` shows what it would create; `--cleanup` removes what an interrupted run left; `--image` takes an internal registry; `--context` and `--kubeconfig` pick the cluster. Named `kubectl-pq_doctor`, as krew installs it, the binary runs `cluster`. Each release attaches a krew manifest, `pq-doctor.krew.yaml`.
 
 - **The Helm chart is on [Artifact Hub](https://artifacthub.io/packages/helm/pq-doctor/pq-doctor)** ([#125](https://github.com/fakiolinho/pq-doctor/issues/125)). A workflow pushes the repository metadata (`charts/artifacthub-repo.yml`) next to the chart, for the verified-publisher badge.
 - An Artifact Hub badge in the README ([#128](https://github.com/fakiolinho/pq-doctor/issues/128)).
+
+### Changed
+
+- **The fleet report leads with what to fix first, grouped by cause** ([#130](https://github.com/fakiolinho/pq-doctor/issues/130)). Rows that aren't ready are grouped by why, so one fix shows once with every row and asset it covers: a TLS library too old for ML-KEM, named with its version and what to upgrade to ("LibreSSL 3.3.6 has no ML-KEM: needs LibreSSL 4.3+ or OpenSSL 3.5+"), services with no TLS, classical-only servers, old runtime versions. The HTML opens with how many assets need action and how much the first fixes cover; each cause opens to its rows and steps. The assets table lists the worst first, and clicking an asset filters the rows to it. The rows start filtered to those that need action (**Show all rows** brings back the rest). The command line shows file names, with the full one on hover. The table and Markdown list the same causes, and the JSON adds `summary.causes` (`fix_first` is unchanged).
 
 ### Fixed
 

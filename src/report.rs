@@ -261,7 +261,8 @@ pub fn section_for(f: &Finding) -> Section {
         "schannel" if f.layer.contains("outbound") => Section::Outbound,
         "system-openssl" | "homebrew-openssl" | "crypto-policy" | "https-local" | "nginx"
         | "apache" | "ssh-server" | "rdp" | "schannel" | "asterisk-sip" | "asterisk-media"
-        | "freeswitch-sip" | "freeswitch-media" | "kamailio-sip" => Section::Machine,
+        | "freeswitch-sip" | "freeswitch-media" | "kamailio-sip" | "strongswan" | "libreswan"
+        | "wireguard" => Section::Machine,
         "postgres" | "mysql" | "mssql" | "oracle" | "cockroachdb" | "yugabytedb" | "nats"
         | "redis" | "smtp" | "services" => Section::Services,
         "go-cli" | "browser" | "macos-tls" | "vpn" | "ssh-keys" | "docker-hint" | "cloudflared"
@@ -359,6 +360,10 @@ pub const GLOSSARY: &[&str] = &[
     "cloudflared",
     "tailscale",
     "vpn",
+    "ike",
+    "strongswan",
+    "libreswan",
+    "wireguard",
     "browser",
     "macos-tls",
     "ssh-keys",
@@ -448,6 +453,7 @@ pub fn check_for_layer(layer: &str) -> &'static str {
         ("rdp ", "rdp"),
         ("Windows Schannel", "schannel"),
         ("tls ", "tls"),
+        ("ike ", "ike"),
         ("ssh ", "ssh"),
         ("postgres ", "postgres"),
         ("smtp ", "smtp"),
@@ -1131,6 +1137,7 @@ mod glossary_tests {
             include_str!("apache.rs"),
             include_str!("workstation.rs"),
             include_str!("telephony.rs"),
+            include_str!("vpn.rs"),
             include_str!("windows.rs"),
             include_str!("docker.rs"),
             include_str!("outside.rs"),
@@ -1187,6 +1194,7 @@ mod glossary_tests {
             "Windows Schannel",
             "tls x",
             "ssh x",
+            "ike x",
             "ingress x",
         ] {
             ids.push(check_for_layer(layer).to_string());

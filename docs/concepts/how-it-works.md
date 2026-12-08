@@ -104,6 +104,6 @@ Use coverage to track progress and to gate CI before you reach zero red rows (`-
 ## Known limits
 
 - **Key exchange only.** Signatures, certificate chains and code signing are reported, not graded.
-- **TCP only.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed. `pq-doctor pcap` does read QUIC handshakes from a capture.
+- **TCP, plus IKEv2.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed; IKEv2 is, over UDP (`probe ike://`, [VPNs](../guides/vpn.md)). `pq-doctor pcap` does read QUIC handshakes from a capture.
 - **One vantage point.** A probe shows what *pq-doctor's* client gets. A path through a proxy, load balancer or mesh sidecar can differ. Run it from where the real clients are.
 - **NATS** uses a mid-protocol TLS upgrade that isn't implemented yet.

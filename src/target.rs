@@ -21,6 +21,8 @@ pub enum Kind {
     /// and YugabyteDB speak PostgreSQL's): probed like `Tls(mode)`, labelled
     /// and healed as itself.
     Service(&'static str, StartTls),
+    /// An IKEv2 responder (IPsec VPN), over UDP: `ike://`.
+    Ike,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +53,7 @@ impl Target {
         }
         let name = match self.kind {
             Kind::Ssh => "ssh",
+            Kind::Ike => "ike",
             Kind::MaybeTls(name) | Kind::Service(name, _) => name,
             Kind::Tls(StartTls::None) => "tls",
             Kind::Tls(StartTls::Mssql) => "mssql",
@@ -157,6 +160,7 @@ pub(crate) fn scheme_kind(scheme: &str) -> Option<(Kind, u16)> {
     match scheme {
         "https" | "tls" => Some((Kind::Tls(StartTls::None), 443)),
         "ssh" => Some((Kind::Ssh, 22)),
+        "ike" | "ikev2" | "ipsec" => Some((Kind::Ike, crate::ike::PORT)),
         "postgres" | "postgresql" | "pg" => Some((Kind::Tls(StartTls::Postgres), 5432)),
         "smtp" => Some((Kind::Tls(StartTls::Smtp), 25)),
         "sips" => Some((Kind::Tls(StartTls::None), 5061)),
@@ -241,6 +245,11 @@ pub fn parse_target(t: &str) -> Result<Target> {
     }
     let (kind, default_port) = match scheme.as_deref() {
         Some(sc) => scheme_kind(sc).ok_or_else(|| anyhow::anyhow!("unknown scheme {sc}://"))?,
+        // UDP 500 and 4500 are IKE; not in `kind_for_port`, which maps
+        // TCP ports. A bare 4500 gets the NAT-T marker like `ike://`.
+        None if matches!(port, Some(crate::ike::PORT | crate::ike::NAT_T_PORT)) => {
+            (Kind::Ike, port.unwrap_or(crate::ike::PORT))
+        }
         None => match port.and_then(|p| kind_for_port(p, "")) {
             Some(k) => (k, port.unwrap_or(443)),
             None => (Kind::Tls(StartTls::None), 443),
@@ -259,6 +268,7 @@ pub fn check_for(t: &Target) -> String {
     }
     match t.kind {
         Kind::Ssh => "ssh".into(),
+        Kind::Ike => "ike".into(),
         Kind::Service(name, _) => name.into(),
         Kind::MaybeTls("redis") => "redis".into(),
         Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
@@ -273,7 +283,9 @@ pub fn check_for(t: &Target) -> String {
 }
 
 pub fn probe(t: &Target, timeout: Duration) -> Finding {
-    probe_inner(t, timeout).with_check(check_for(t))
+    let mut f = probe_inner(t, timeout).with_check(check_for(t));
+    crate::vpn::appliance_hint(&mut f);
+    f
 }
 
 fn probe_inner(t: &Target, timeout: Duration) -> Finding {
@@ -281,6 +293,11 @@ fn probe_inner(t: &Target, timeout: Duration) -> Finding {
     let sni = t.sni.as_deref();
     match t.kind {
         Kind::Ssh => host::ssh_finding(&label, ssh::probe(&t.host, t.port, timeout)),
+        Kind::Ike => crate::ike::finding(
+            &label,
+            &crate::net::endpoint(&t.host, t.port),
+            crate::ike::probe(&t.host, t.port, timeout),
+        ),
         Kind::Tls(mode) | Kind::Service(_, mode) => {
             host::tls_finding(&label, tls::probe(&t.host, t.port, sni, mode, timeout))
         }
@@ -394,6 +411,17 @@ mod tests {
         );
         let v6 = parse_target("[::1]:8443").unwrap();
         assert_eq!((v6.host.as_str(), v6.port), ("::1", 8443));
+        assert_eq!(
+            parse_target("ike://vpn.example.com").unwrap(),
+            Target::new(Kind::Ike, "vpn.example.com", 500)
+        );
+        assert_eq!(parse_target("ipsec://gw:4500").unwrap().port, 4500);
+        assert_eq!(parse_target("gw:500").unwrap().kind, Kind::Ike);
+        assert_eq!(parse_target("gw:500").unwrap().label(), "ike gw:500");
+        assert_eq!(parse_target("gw:4500").unwrap().kind, Kind::Ike);
+        assert_eq!(parse_target("gw:4500").unwrap().port, 4500);
+        assert_eq!(check_for(&parse_target("ike://gw").unwrap()), "ike");
+        assert_eq!(kind_for_port(500, ""), None);
         assert!(parse_target("ftp://x").is_err());
         assert!(parse_target("h:notaport").is_err());
     }

@@ -37,6 +37,8 @@ fn classify(name: &str) -> (&'static str, &'static [&'static str], u8) {
         || n.contains("ECDH")
         || n.contains("DIFFIE-HELLMAN")
         || n == "X448"
+        || n.starts_with("ECP")
+        || n.starts_with("MODP")
     {
         ("key-agree", &["keygen", "keyderive"], 0)
     } else if n.contains("RSA")

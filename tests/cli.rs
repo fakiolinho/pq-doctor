@@ -727,3 +727,179 @@ fn trace_url_is_validated() {
         "{out}"
     );
 }
+
+/// A fake IKEv2 responder on loopback: answers each IKE_SA_INIT with
+/// `answer(request)`, and records the requests.
+fn ike_responder(answer: fn(&[u8]) -> Vec<u8>) -> (u16, std::thread::JoinHandle<Vec<Vec<u8>>>) {
+    let sock = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    sock.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .unwrap();
+    let port = sock.local_addr().unwrap().port();
+    let h = std::thread::spawn(move || {
+        let mut seen = Vec::new();
+        let mut buf = [0u8; 4096];
+        while let Ok((n, from)) = sock.recv_from(&mut buf) {
+            let req = buf[..n].to_vec();
+            let reply = answer(&req);
+            seen.push(req);
+            if reply.is_empty() {
+                break;
+            }
+            sock.send_to(&reply, from).unwrap();
+            if seen.len() >= 4 {
+                break;
+            }
+        }
+        seen
+    });
+    (port, h)
+}
+
+/// An IKE_SA_INIT response to `req` with these payloads (type, body).
+fn ike_reply(req: &[u8], payloads: &[(u8, Vec<u8>)]) -> Vec<u8> {
+    let mut m = req[..8].to_vec();
+    m.extend([7u8; 8]);
+    m.push(payloads.first().map_or(0, |p| p.0));
+    m.extend([0x20, 34, 0x20, 0, 0, 0, 0, 0, 0, 0, 0]);
+    for (i, (_, b)) in payloads.iter().enumerate() {
+        m.push(payloads.get(i + 1).map_or(0, |p| p.0));
+        m.push(0);
+        m.extend(((b.len() + 4) as u16).to_be_bytes());
+        m.extend(b);
+    }
+    let l = m.len() as u32;
+    m[24..28].copy_from_slice(&l.to_be_bytes());
+    m
+}
+
+fn ike_sa(ke: u16, addke1: Option<u16>) -> Vec<u8> {
+    let mut ts: Vec<(u8, u16)> = vec![(1, 20), (2, 5), (4, ke)];
+    if let Some(a) = addke1 {
+        ts.push((6, a));
+    }
+    let n = ts.len();
+    let mut p = vec![0, 0, 0, 0, 1, 1, 0, n as u8];
+    for (i, (t, id)) in ts.into_iter().enumerate() {
+        let mut tr = vec![if i + 1 == n { 0 } else { 3 }, 0, 0, 8, t, 0];
+        tr.extend(id.to_be_bytes());
+        if t == 1 {
+            tr[3] = 12;
+            tr.extend([0x80, 0x0e, 0x01, 0x00]);
+        }
+        p.extend(tr);
+    }
+    let l = p.len() as u16;
+    p[2..4].copy_from_slice(&l.to_be_bytes());
+    p
+}
+
+fn ike_probe_json(port: u16) -> serde_json::Value {
+    let o = bin()
+        .env("PQ_DOCTOR_NETWORK", "off")
+        .args(["probe", &format!("ike://127.0.0.1:{port}"), "--json"])
+        .output()
+        .unwrap();
+    serde_json::from_slice(&o.stdout).unwrap_or_else(|e| {
+        panic!(
+            "{e}: {}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        )
+    })
+}
+
+#[test]
+fn ike_probe_reads_the_chosen_key_exchanges() {
+    // Air-gapped is fine: the responder is on this machine.
+    let (port, h) = ike_responder(|req| {
+        ike_reply(
+            req,
+            &[
+                (33, ike_sa(31, Some(36))),
+                (34, [vec![0, 31, 0, 0], vec![5; 32]].concat()),
+                (40, vec![6; 32]),
+                (41, vec![0, 0, 0x40, 0x36]),
+            ],
+        )
+    });
+    let j = ike_probe_json(port);
+    let f = &j["findings"][0];
+    assert_eq!(f["status"], "pq", "{f}");
+    assert_eq!(f["check"], "ike");
+    assert_eq!(f["evidence"]["protocol"], "ike");
+    assert_eq!(f["evidence"]["key_exchange"], "x25519");
+    assert_eq!(f["evidence"]["pq_key_exchange"], "mlkem768");
+    let seen = h.join().unwrap();
+    assert_eq!(seen.len(), 1, "one request, nothing after IKE_SA_INIT");
+    // IKEv2 IKE_SA_INIT from the initiator, offering ADDKE1 (type 6) = 36.
+    let r = &seen[0];
+    assert_eq!((r[17], r[18], r[19]), (0x20, 34, 0x08));
+    assert!(r.windows(4).any(|w| w == [6, 0, 0, 36]));
+}
+
+#[test]
+fn ike_probe_follows_invalid_ke_and_cookie_once() {
+    let (port, h) = ike_responder(|req| {
+        // First: a cookie. Then: ask for ecp256. Then: classical answer.
+        let has_cookie = req[16] == 41;
+        let group = {
+            // Find the KE payload: walk the chain.
+            let mut next = req[16];
+            let mut at = 28;
+            let mut g = 0;
+            while next != 0 {
+                let len = u16::from_be_bytes([req[at + 2], req[at + 3]]) as usize;
+                if next == 34 {
+                    g = u16::from_be_bytes([req[at + 4], req[at + 5]]);
+                }
+                next = req[at];
+                at += len;
+            }
+            g
+        };
+        if !has_cookie {
+            ike_reply(req, &[(41, [vec![0, 0, 0x40, 0x06], vec![9; 16]].concat())])
+        } else if group != 19 {
+            ike_reply(req, &[(41, vec![0, 0, 0, 17, 0, 19])])
+        } else {
+            ike_reply(
+                req,
+                &[
+                    (33, ike_sa(19, Some(0))),
+                    (34, [vec![0, 19, 0, 0], vec![5; 64]].concat()),
+                    (40, vec![6; 32]),
+                ],
+            )
+        }
+    });
+    let j = ike_probe_json(port);
+    let f = &j["findings"][0];
+    assert_eq!(f["status"], "not_pq", "{f}");
+    assert!(
+        f["detail"]
+            .as_str()
+            .unwrap()
+            .contains("ecp256 only: it supports additional key exchanges"),
+        "{f}"
+    );
+    let seen = h.join().unwrap();
+    assert_eq!(seen.len(), 3);
+    // The ecp256 retry carries an x||y key share (64 bytes) and the cookie.
+    assert_eq!(seen[2][16], 41);
+}
+
+#[test]
+fn air_gapped_ike_probe_is_refused() {
+    let (code, _, err, _) = airgapped(&["probe", "ike://192.0.2.1"]);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(
+        err.contains("refusing to contact 192.0.2.1:500 (probe)"),
+        "{err}"
+    );
+    let (code, out, _, _) = airgapped(&["probe", "vpn.example.com:500", "--plan"]);
+    assert_eq!(code, Some(0));
+    assert!(
+        out.contains("REFUSED (air-gapped): vpn.example.com:500/udp: IKEv2 IKE_SA_INIT only"),
+        "{out}"
+    );
+}

@@ -130,6 +130,7 @@ pub fn kind_desc(k: &Kind) -> String {
     }
     match k {
         Kind::Ssh => s("SSH key-exchange negotiation"),
+        Kind::Ike => s("IKEv2 IKE_SA_INIT only (no IKE_AUTH, no SA; up to 4 requests, each sent at most twice)"),
         Kind::Tls(m) => s(mode(m)),
         Kind::MaybeTls(name) => format!("{name}: TLS handshake if the port offers it"),
         Kind::Service(name, m) => format!("{name}: {}", mode(m)),
@@ -148,10 +149,11 @@ fn target_lines(ctx: &Ctx, targets: &[Target], what: &str) -> Vec<String> {
         .iter()
         .map(|t| {
             format!(
-                "{}{}:{}/tcp: {}{}",
+                "{}{}:{}/{}: {}{}",
                 if refused(ctx, &t.host) { REFUSED } else { "" },
                 t.host,
                 t.port,
+                if t.kind == Kind::Ike { "udp" } else { "tcp" },
                 kind_desc(&t.kind),
                 if what.is_empty() {
                     String::new()
@@ -229,6 +231,14 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
         s("binaries of Go CLIs on PATH (build info only), installed runtime directories (Homebrew, version managers), the first bytes of the HTTPie script"),
         s("~/.ssh/*.pub (public keys only; private keys are never opened); $NVM_DIR or ~/.nvm/nvm.sh (exists or not)"),
         s("macOS: browser and VPN app bundles under /Applications"),
+        format!(
+            "VPN configs: {} and {} (strongSwan; also under etc/strongswan/ and usr/local/etc/), {} and {} (strongSwan or Libreswan), {} (wg-quick, also Homebrew's etc/wireguard: [Peer] and PresharedKey present or not; key values are never kept)",
+            at("etc/swanctl/swanctl.conf"),
+            at("etc/swanctl/conf.d/*.conf"),
+            at("etc/ipsec.conf"),
+            at("etc/ipsec.d/*.conf"),
+            at("etc/wireguard/*.conf")
+        ),
     ];
     if ctx.online {
         reads.push(s(
@@ -239,6 +249,7 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
         s("openssl version; openssl s_client -groups X25519MLKEM768 -connect 127.0.0.1:9 (a closed local port: tests the group name, no handshake); the same for Homebrew's openssl if installed"),
         s("nginx -V and nginx -T; apachectl, apache2ctl, apache2 or httpd -v"),
         s("ssh -V; java -version; cloudflared --version; tailscale version"),
+        s("swanctl --version; ipsec --version; wg --version and wg show all preshared-keys (root only; only whether each peer has a key is kept); rosenpass --version"),
         s("curl -V; http --version; wget --version; brew config; git --version and --exec-path; otool -L or ldd on git-remote-https"),
         format!(
             "php, node, python3/python and ruby with a snippet that prints their OpenSSL version{}",
@@ -318,7 +329,7 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
             &[
                 (
                     Need::Config,
-                    "configs only root can read (nginx -T, Apache, Asterisk, FreeSWITCH, Kamailio)",
+                    "configs only root can read (nginx -T, Apache, Asterisk, FreeSWITCH, Kamailio, strongSwan, Libreswan, WireGuard)",
                 ),
                 (
                     Need::Processes,

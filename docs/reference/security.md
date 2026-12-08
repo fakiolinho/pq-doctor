@@ -30,7 +30,7 @@ pq-doctor sends no telemetry and never checks for updates. Every connection it m
 
 ## The network gate and air-gapped mode
 
-All outside contact goes through one gate in the code (`src/net.rs`): every TCP connection (`tls::connect`, before any name is looked up) and every program pq-doctor starts to reach the network (the outbound checks' trace requests, `docker pull`). The gate applies one of two policies:
+All outside contact goes through one gate in the code (`src/net.rs`): every TCP connection (`tls::connect`, before any name is looked up), every UDP exchange (`net::udp_connect`, the IKE probe, likewise before any lookup) and every program pq-doctor starts to reach the network (the outbound checks' trace requests, `docker pull`). The gate applies one of two policies:
 
 | Policy | Allows |
 |---|---|
@@ -69,6 +69,8 @@ Some services keep the settings that decide their key exchange in files only roo
 | **nginx** | The HTTPS handshake on its port, and the row judged by nginx's TLS library | The full config (`nginx -T`, with includes): an `ssl_ecdh_curve` line that pins classical groups, on any server block, not only the one on the probed port. `CAP_DAC_READ_SEARCH` |
 | **Apache** | The same as nginx | `SSLOpenSSLConfCmd Curves/Groups` and `SSLProtocol` in the main config and every included file (sites, conf.d). `CAP_DAC_READ_SEARCH` |
 | **Asterisk, FreeSWITCH, Kamailio** | One info row saying the config isn't readable | The SIP signalling row (TLS method pinned below 1.3?) and the media row (SRTP or plain RTP), read from `pjsip.conf`, `vars.xml` and SIP profiles, or `kamailio.cfg` and `tls.cfg`. `CAP_DAC_READ_SEARCH` |
+| **strongSwan, Libreswan** | The version (`swanctl --version`, `ipsec --version`); an unknown row if the config isn't readable | Each connection's IKE `proposals` / `ike=` from `swanctl.conf`, `ipsec.conf` and their include directories. `CAP_DAC_READ_SEARCH` |
+| **WireGuard** | The tools' version; an unknown row if `/etc/wireguard` isn't readable | Which peers set a PresharedKey, from `wg show all preshared-keys` (root: it needs `CAP_NET_ADMIN`) or the wg-quick configs (`CAP_DAC_READ_SEARCH`). Key values are never kept |
 | **Listening services** | Your own processes, plus a count of ports it couldn't attribute | Which process owns every listening port, and the TLS library in its binary, for every user's processes. Linux: `CAP_SYS_PTRACE`. macOS: root, because `lsof` lists only your own processes |
 
 Rows that come from a handshake (HTTPS on this box, SSH, PostgreSQL, MySQL, Redis, SMTP and the rest) are the same with or without root: they report what the server actually negotiated.
@@ -88,6 +90,7 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `heal` | As `scan` (it runs the same audit) | As `scan`, with the same flags | As `scan` |
 | `heal --from <file>` | The saved report | None | None |
 | `probe <targets>` | `--file` lists | Each target's host, TCP, its port (TLS handshake, SSH key exchange, or the protocol's STARTTLS step first); DNS for names | None |
+| `probe ike://<host>` (or `<host>:500`) | `--file` lists | The host, **UDP 500** (or the port given; 4500 adds the NAT-T marker): IKE_SA_INIT requests only, at most 4 (a COOKIE retry and one retry with the group the responder asks for), each sent at most twice. Never IKE_AUTH: no SA is set up and the responder's half-open state times out. DNS for names | None |
 | `k8s` | The pod's service-account token and CA under `/var/run/secrets/kubernetes.io/serviceaccount` | The Kubernetes API (`$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, TCP, HTTPS, certificate verified); each Service port that looks like TLS, SSH or a database (`<svc>.<ns>.svc`, TCP, the Service port; every TCP port with `--all-ports`); each Ingress TLS host TCP 443; cluster DNS | RBAC `list` on `services` and `networking.k8s.io/ingresses`, `get` on namespace `kube-system` (the report's asset; optional); no root, no capabilities |
 | `k8s` with the namespace-scoped manifest | As `k8s`, plus the service account's `namespace` file | As `k8s`, after the cluster-wide list is refused (403): the API lists of one namespace (the pod's, or each `--namespace`), and only its Services and Ingress hosts | RBAC (a Role): `list` on `services` and `networking.k8s.io/ingresses` in that namespace only; nothing cluster-scoped |
 | `cluster` (`kubectl pq-doctor`) | The kubeconfig, through `kubectl` | The context's Kubernetes API, through `kubectl` with your credentials (refused air-gapped unless the API server is on this machine): it creates a ServiceAccount, a ClusterRole and ClusterRoleBinding (read-only rules) and a Job, reads the Job's pod and logs, and deletes what it created. The probes run in the cluster, as `k8s`; the report lists them as "from the cluster" | Your kubectl user's right to create those objects; nothing on this machine |
@@ -146,6 +149,7 @@ This is every place in the source that makes network contact or benefits from pr
 | `outside.rs` | TLS handshake and SSH key exchange | `--domain` names, TCP 443 and 22 | Only with `--domain` |
 | `main.rs` pcap arm, `pcap::probe_targets` | TLS handshakes (as `probe`) | Servers named in the capture (DNS answers, SNI), TCP on their port, usually 443 | Only `pcap --probe --online` |
 | `target.rs` `probe_all` | Handshakes | The targets named on the command line or in `--file` | `probe` |
+| `ike.rs` `probe`, through `net.rs` `udp_connect` | IKEv2 IKE_SA_INIT over UDP, nothing after it | `ike://` targets, UDP 500 (or their port) | `probe ike://` |
 | `k8s.rs` `InCluster` | HTTPS GET with the service-account token, certificate verified | The Kubernetes API server | `k8s` without JSON files |
 | `k8s.rs` discovery, then `target.rs` | Handshakes | Services and Ingress TLS hosts the API lists | `k8s` |
 | `docker.rs` | `docker pull`, through the daemon, after the gate | The image's registry | Only with `docker --online` (otherwise `docker create --pull never`) |
@@ -160,7 +164,7 @@ This is every place in the source that makes network contact or benefits from pr
 | `cloud` discovery, then `target.rs` | Handshakes | Load balancer, CDN, API and app host names and addresses the CLI listed | Only `cloud --probe` |
 | `mesh.rs` `discover`, via `k8s.rs` `InCluster` | HTTPS GET with the service-account token | The Kubernetes API server | `mesh` without `--from-json` |
 | `image.rs` `load` | `docker image inspect`, `docker image save` (streamed); `docker pull` after the gate | The local Docker daemon (air-gapped, a remote one is refused); the image's registry only with `--online` and only if the daemon lacks the image | `image <ref>` |
-| `net.rs` `pace` | Waits for a slot before each TCP connection | | Only with `--rate` (`probe`, `k8s`) |
+| `net.rs` `pace` | Waits for a slot before each TCP connection and each IKE datagram | | Only with `--rate` (`probe`, `k8s`) |
 | `tls.rs` `connect` | The gate, then `to_socket_addrs` | The system resolver, for names only: IP literals and `localhost` are never sent to it (the local checks use the literal `127.0.0.1`) | Every command that contacts a named host; never air-gapped |
 | `push.rs` `send` | HTTPS POST of the JSON report with the bearer token, certificate verified, after the gate (`push`) | The `push` URL's host and port | Only `push` (a named target; air-gapped, only on this machine) |
 | `traceserver.rs` | Listens and answers (the only listening code) | Clients that connect to its `--listen` address | Only `trace-server` |
@@ -173,6 +177,7 @@ This is every place in the source that makes network contact or benefits from pr
 | `host.rs` | `nginx -T` (the full config with includes) | Usually root: the config and TLS keys are root-only. Linux: `CAP_DAC_READ_SEARCH` as an ambient capability, so the `nginx` child inherits it | The nginx row is judged by nginx's TLS library alone and says "config not readable as this user" |
 | `apache.rs` | The Apache main config and its includes | Read access to them: root or `CAP_DAC_READ_SEARCH` | The row says which file was not readable |
 | `telephony.rs` | `pjsip.conf`, `vars.xml`, `sip_profiles/*.xml`, `kamailio.cfg`, `tls.cfg` | Read access: root or `CAP_DAC_READ_SEARCH` | That PBX's rows are skipped |
+| `vpn.rs` | `swanctl.conf` and `conf.d/*.conf`, `ipsec.conf` and `ipsec.d/*.conf`, `/etc/wireguard/*.conf`; `wg show all preshared-keys` | Read access: root or `CAP_DAC_READ_SEARCH`; `wg show` needs `CAP_NET_ADMIN` | The row is unknown (or judged by version alone) and says sudo shows more |
 | `services.rs` (Linux) | `/proc/<pid>/fd` (which process owns each listening socket), `exe`, `maps`, `environ`, `root` of other users' processes | Root or `CAP_SYS_PTRACE` (ptrace read access). `/proc/net/tcp` itself is world-readable | Those ports are counted as "owned by other users' processes" |
 | `services.rs` (macOS) | `lsof` of other users' processes | Root (macOS has no capability for it) | Only your own processes are listed |
 | `docker.rs` | The Docker daemon | Membership of the `docker` group, or root | `docker` fails with "can't reach the Docker daemon" |

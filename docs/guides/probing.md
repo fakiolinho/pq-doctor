@@ -14,6 +14,7 @@ pq-doctor probe <target>...
 | `example.com:8443` | TLS on 8443 |
 | `https://example.com/path` | TLS on 443 (the path is ignored) |
 | `ssh://git.example.com` or `git.example.com:22` | SSH key exchanges |
+| `ike://vpn.example.com` or `vpn.example.com:500` | IKEv2 IKE_SA_INIT over UDP: the key exchange an IPsec gateway picks, and whether it adds ML-KEM ([VPNs](vpn.md)) |
 | `postgres://db.internal` or `db.internal:5432` | PostgreSQL SSLRequest, then TLS |
 | `mysql://db.internal` or `db.internal:3306` | MySQL/MariaDB SSLRequest, then TLS |
 | `mssql://db.internal` or `db.internal:1433` (also `sqlserver://`) | SQL Server: TDS 8.0 strict (TLS first), else TLS inside TDS 7.x `PRELOGIN` |

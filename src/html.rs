@@ -327,7 +327,10 @@ fn section_for(check: &str) -> &'static str {
         "Databases and services"
     } else if c == "services" {
         "Listening services"
-    } else if matches!(c, "cloudflared" | "tailscale" | "vpn") {
+    } else if matches!(
+        c,
+        "cloudflared" | "tailscale" | "vpn" | "ike" | "strongswan" | "libreswan" | "wireguard"
+    ) {
         "Tunnels and VPNs"
     } else if c == "browser" {
         "Browsers"

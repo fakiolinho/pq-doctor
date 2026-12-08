@@ -159,10 +159,10 @@ There are two unrelated questions:
 | Tunnel | What decides PQ | pq-doctor |
 |---|---|---|
 | **Tailscale** | WireGuard data plane: not PQ (no PSK yet, per [Tailscale](https://tailscale.com/docs/concepts/post-quantum-cryptography)). Control plane: TLS. | host (partly ready) |
-| **WireGuard** | Not PQ, unless you distribute a pre-shared key over a PQ channel (e.g. Rosenpass) | — |
+| **WireGuard** | Not PQ, unless you distribute a pre-shared key over a PQ channel (e.g. Rosenpass) | host (`wg`, `/etc/wireguard`) |
 | **Cloudflare Tunnel** | PQ key agreement to Cloudflare by default; authentication is classical | host |
 | **OpenVPN** | OpenVPN 2.6+ on OpenSSL 3.5 can use hybrid groups (`tls-groups`); Access Server documents it | probe (TLS port) |
-| **IPsec / IKEv2** | RFC 9370 additional key exchanges plus ML-KEM: depends on the vendor (strongSwan 6+) | — |
+| **IPsec / IKEv2** | RFC 9370 additional key exchanges plus ML-KEM: depends on the vendor (strongSwan 6.0+, Libreswan 5.4+) | `probe ike://`; host (strongSwan, Libreswan configs) |
 
 ---
 
