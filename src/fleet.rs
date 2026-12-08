@@ -417,6 +417,14 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
             format!("Appliance firmware or configuration: the network team or the vendor owns the upgrade ({note})"),
         );
     }
+    if f.check == "versions-java" || (f.check == "services" && d.starts_with("JVM:")) {
+        return (
+            "java-runtime".into(),
+            "Java runtimes without ML-KEM".into(),
+            "Upgrade the runtime to JDK 27, or set jdk.tls.namedGroups to include X25519MLKEM768"
+                .into(),
+        );
+    }
     if f.check.starts_with("versions-") {
         return (
             "versions".into(),
@@ -973,6 +981,19 @@ mod tests {
             "os": "Ubuntu 24.04", "labels": {"env": if asset.starts_with('p') { "prod" } else { "dev" }},
             "counts": {}, "coverage": {}, "findings": findings
         })
+    }
+
+    #[test]
+    fn java_runtime_rows_have_their_own_cause() {
+        let f = Finding::new(
+            "Java runtimes installed",
+            Status::NotPq,
+            "JDK 21: no ML-KEM",
+        )
+        .with_check("versions-java");
+        let (key, title, _) = cause_of(&f);
+        assert_eq!(key, "java-runtime");
+        assert!(title.contains("Java runtimes"), "{title}");
     }
 
     #[test]

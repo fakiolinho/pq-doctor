@@ -207,6 +207,17 @@ fn candidates(f: &Family) -> Vec<PathBuf> {
         for d in subdirs(Path::new("/usr/lib/jvm")) {
             v.push(d.join("bin/java"));
         }
+        for h in crate::java::bundled_homes() {
+            v.push(h.join("bin/java"));
+        }
+        // The launcher on PATH, when it isn't a symlink into one of the
+        // above. On macOS it's a stub that offers to install a JDK, so never
+        // run it.
+        if !cfg!(target_os = "macos") {
+            if let Some(p) = which("java") {
+                v.push(p);
+            }
+        }
     }
     v.retain(|p| p.is_file());
     // The same binary can be reachable through several paths.
@@ -224,6 +235,8 @@ pub struct Installed {
     /// Where it is, and whether it's the one first on PATH.
     pub path: Option<PathBuf>,
     pub on_path: bool,
+    /// Java: settings that change its verdict (named groups, provider).
+    pub detail: Option<String>,
 }
 
 /// Parse "OpenSSL 3.5.4 v22.22.0" / "LibreSSL 2.8.3 3.9.6" style output:
@@ -242,6 +255,7 @@ pub fn parse_installed(out: &str) -> Option<Installed> {
         pq: lib.pq_by_default(),
         path: None,
         on_path: false,
+        detail: None,
     })
 }
 
@@ -266,6 +280,7 @@ pub fn parse_java(out: &str) -> Option<Installed> {
         pq: Some(major >= 27),
         path: None,
         on_path: false,
+        detail: None,
     })
 }
 
@@ -291,6 +306,9 @@ pub fn manager(path: &Path) -> &'static str {
         ("JavaVirtualMachines", "JDK installer"),
         ("/usr/lib/jvm/", "system"),
         ("/usr/bin/", "system"),
+        ("/opt/", "bundled"),
+        ("/usr/share/", "bundled"),
+        ("/usr/local/", "bundled"),
     ];
     BY_PATH
         .iter()
@@ -325,6 +343,12 @@ fn version_items(found: &[Installed]) -> Vec<Item> {
             if let Some(p) = &i.path {
                 detail.push_str(&format!(" · {} · {}", manager(p), tilde(p)));
             }
+            if let Some(d) = &i.detail {
+                if !d.is_empty() {
+                    detail.push_str(" · ");
+                    detail.push_str(d);
+                }
+            }
             if i.on_path {
                 detail.push_str(" · first on PATH");
             }
@@ -344,7 +368,9 @@ fn version_items(found: &[Installed]) -> Vec<Item> {
 /// One row summarising every installed version of a runtime, when there is
 /// more than one (a single version is covered by the outbound row).
 pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
-    if found.len() < 2 {
+    // One Java runtime still matters (it may be the one a server runs);
+    // a single Node/Python/Ruby/PHP version is already the outbound row.
+    if found.is_empty() || (found.len() < 2 && f.name != "Java") {
         return None;
     }
     let pq: Vec<&Installed> = found.iter().filter(|i| i.pq == Some(true)).collect();
@@ -366,7 +392,12 @@ pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
     } else {
         Status::Partial
     };
-    let mut detail = format!("{} of {} installed versions PQ", pq.len(), found.len());
+    let unit = if f.name == "Java" {
+        "runtimes"
+    } else {
+        "installed versions"
+    };
+    let mut detail = format!("{} of {} {unit} PQ", pq.len(), found.len());
     if !classical.is_empty() {
         detail.push_str(&format!("; classical: {}", list(&classical)));
     }
@@ -378,8 +409,13 @@ pub fn summarize(f: &Family, found: &[Installed]) -> Option<Finding> {
         };
         detail.push_str(&format!("; {unknown} unknown{why}"));
     }
+    let layer = if f.name == "Java" {
+        "Java runtimes installed".to_string()
+    } else {
+        format!("{} versions installed", f.name)
+    };
     Some(
-        Finding::new(format!("{} versions installed", f.name), status, detail)
+        Finding::new(layer, status, detail)
             .with_check(f.check)
             .with_items(version_items(found)),
     )
@@ -399,10 +435,31 @@ fn runtimes() -> Vec<Finding> {
         };
         let first = which(exe).and_then(|p| std::fs::canonicalize(p).ok());
         let found: Vec<Installed> = crate::par::map(&candidates(f), |p| {
-            let out = output(p, f.args)?;
             let mut i = if f.name == "Java" {
-                parse_java(&out)?
+                match crate::java::Runtime::at_bin(p) {
+                    Some(r) => {
+                        let (status, _) = r.judge();
+                        let pq = match status {
+                            Status::Pq => Some(true),
+                            Status::NotPq => Some(false),
+                            _ => None,
+                        };
+                        Installed {
+                            runtime_version: r.version.clone(),
+                            lib: "JSSE".into(),
+                            pq,
+                            path: None,
+                            on_path: false,
+                            detail: Some(r.note()),
+                        }
+                    }
+                    None => {
+                        let out = output(p, f.args)?;
+                        parse_java(&out)?
+                    }
+                }
             } else {
+                let out = output(p, f.args)?;
                 parse_installed(&out)?
             };
             i.on_path = first.is_some() && std::fs::canonicalize(p).ok() == first;
@@ -1386,6 +1443,7 @@ mod tests {
             pq,
             path: None,
             on_path: false,
+            detail: None,
         };
         let f = summarize(
             &NODE,
@@ -1397,6 +1455,21 @@ mod tests {
             .detail
             .starts_with("1 of 2 installed versions PQ; classical: 18.19.1"));
         assert!(summarize(&NODE, &[i("22.22.0", Some(true))]).is_none());
+        let java = summarize(
+            &JAVA,
+            &[Installed {
+                runtime_version: "21.0.5".into(),
+                lib: "JSSE".into(),
+                pq: Some(false),
+                path: None,
+                on_path: false,
+                detail: Some("jdk.tls.namedGroups = X25519".into()),
+            }],
+        )
+        .unwrap();
+        assert_eq!(java.layer, "Java runtimes installed");
+        assert_eq!(java.detail, "0 of 1 runtimes PQ; classical: 21.0.5 (JSSE)");
+        assert!(java.items[0].detail.contains("jdk.tls.namedGroups"));
         let all = summarize(&PHP, &[i("8.5.0", Some(true)), i("8.4.0", Some(true))]).unwrap();
         assert_eq!(all.status, Status::Pq);
         assert_eq!(all.items.len(), 2);

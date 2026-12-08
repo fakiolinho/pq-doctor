@@ -180,11 +180,11 @@ Rows like `curl outbound`, `HTTPie outbound`, `wget outbound`, `PHP outbound`, `
 
 ### Installed runtime versions {#versions}
 
-Rows like `Node.js versions installed` or `Java versions installed`. These cover every version pq-doctor finds under nvm, fnm, Volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd and installed JDKs, not only the one on your `PATH`. **partly ready** means some are PQ and some aren't; **not PQ ready** means none are. Add `-v` to list each version with its verdict, TLS library, version manager and path. **Fix**: remove the old versions, or point projects at a PQ one (`.nvmrc`, `.python-version`, `.ruby-version`).
+Rows like `Node.js versions installed` or `Java runtimes installed`. These cover every version pq-doctor finds under nvm, fnm, Volta, pyenv, uv, rbenv, rvm, asdf, SDKMAN!, Homebrew, Herd, the usual JDK locations, and `jre`/`jbr` directories bundled under `/opt`, `/usr/share` and `/usr/local`, not only the one on your `PATH`. **partly ready** means some are PQ and some aren't; **not PQ ready** means none are. Add `-v` to list each version with its verdict, TLS library, settings, version manager and path. **Fix**: remove the old versions, or point projects at a PQ one (`.nvmrc`, `.python-version`, `.ruby-version`, a toolchain).
 
 ### Java (JSSE) {#java}
 
-Inferred from `java -version`. JDK 27 turns on `X25519MLKEM768` by default (JEP 527). Earlier JDKs have no ML-KEM in TLS, unless you add a provider such as Bouncy Castle. A `jdk.tls.namedGroups` setting can turn it off again. **Fix**: JDK 27+, or Bouncy Castle JSSE.
+From each runtime's `release` file and `conf/security/java.security`, and for a running service from the JDK its `/proc/<pid>/exe` shows plus its command line. JDK 27 turns on `X25519MLKEM768` by default (JEP 527). Earlier JDKs have no ML-KEM in TLS, unless a third-party provider such as Bouncy Castle bctls, Conscrypt or wolfJSSE is ahead of SunJSSE; pq-doctor names it and says **unknown**, because it can't tell what that build offers. A `jdk.tls.namedGroups` line (in `java.security`, a `-Djava.security.properties` file, or `-Djdk.tls.namedGroups=` on the command line) that leaves ML-KEM out makes the row **not PQ ready**. **Fix**: JDK 27+, put X25519MLKEM768 first in `jdk.tls.namedGroups`, or check the provider's ML-KEM support.
 
 ### Go programs {#go-cli}
 
@@ -241,7 +241,7 @@ An **info** row: containers bring their own OpenSSL, so the host's verdict doesn
 
 ### Listening services {#services}
 
-Every process listening on a TCP port, and the TLS stack its binary carries. pq-doctor judges a service by its TLS library, not its language, so this row covers what the specific rows don't: Go services (Traefik, Caddy, Prometheus, Grafana, Vault, Consul, etcd, MinIO, ...), C and C++ daemons (HAProxy, Envoy, Postfix, your own), Rust services and anything on the JVM (Kafka, Elasticsearch, Tomcat, Spring, Scala and Kotlin apps). Nothing is contacted: it reads the socket table (Linux `/proc/net/tcp{,6}`, macOS `lsof`, Windows `Get-NetTCPConnection`), each binary, and the libraries the process has loaded.
+Every process listening on a TCP port, and the TLS stack its binary carries. pq-doctor judges a service by its TLS library, not its language, so this row covers what the specific rows don't: Go services (Traefik, Caddy, Prometheus, Grafana, Vault, Consul, etcd, MinIO, ...), C and C++ daemons (HAProxy, Envoy, Postfix, your own), Rust services and anything on the JVM (Kafka, Elasticsearch, Tomcat, Spring, Scala and Kotlin apps). A listening JVM is judged by the runtime it actually ran (`/proc/<pid>/exe`), its `release` file and `-D` overrides, not by the `java` on `PATH`. Nothing is contacted: it reads the socket table (Linux `/proc/net/tcp{,6}`, macOS `lsof`, Windows `Get-NetTCPConnection`), each binary, and the libraries the process has loaded.
 
 - **Go**: the Go release in the binary's build info. Go 1.24+ offers `X25519MLKEM768` by default, unless `GODEBUG=tlsmlkem=0` is in the process's environment (read on Linux) or in the build's default GODEBUG. A Go 1.24+ toolchain builds a module whose `go.mod` says `go 1.23` or older with `tlsmlkem=0`, so such a service is **not PQ ready** even with a new toolchain.
 - **JVM** (the `java` launcher, or anything that loads `libjvm`): the JDK's `release` file. JDK 27+ is PQ by default; earlier JDKs are **not PQ ready** unless a PQ provider such as Bouncy Castle is configured.

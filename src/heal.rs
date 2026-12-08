@@ -612,11 +612,23 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                     ruby_build_step(),
                     step("Rubies built against OpenSSL 1.1.1 (e.g. 2.7) are end-of-life twice over: remove them (`rbenv uninstall <version>`)."),
                 ]),
-                "versions-java" => ("Java", vec![
-                    code("Install JDK 27 or newer (ML-KEM on by default in TLS, JEP 527) and make it the default:", "sdk install java 27-tem   # or: brew install openjdk"),
-                    step("Before JDK 27, JSSE has no ML-KEM. Bouncy Castle's JSSE provider adds it if you can't move up yet."),
-                    step("Remove JDKs you no longer need; build tools (Gradle toolchains, Maven toolchains.xml) may still point at them."),
-                ]),
+                "versions-java" => {
+                    let mut steps = Vec::new();
+                    if d.contains("jdk.tls.namedGroups") {
+                        steps.push(code(
+                            "A jdk.tls.namedGroups setting leaves ML-KEM out. In a runtime's conf/security/java.security, put the hybrid first:",
+                            "jdk.tls.namedGroups = X25519MLKEM768, X25519, secp256r1, secp384r1",
+                        ));
+                        steps.push(step("For a running service, the setting may instead be on its command line: remove `-Djdk.tls.namedGroups=...`, or include X25519MLKEM768 first. A `-Djava.security.properties` file can override it too."));
+                    }
+                    steps.push(code("Install JDK 27 or newer (ML-KEM on by default in TLS, JEP 527) and make it the default:", "sdk install java 27-tem   # or: brew install openjdk"));
+                    steps.push(step("Before JDK 27, JSSE has no ML-KEM. Bouncy Castle's JSSE provider adds it if you can't move up yet."));
+                    if d.contains("provider") {
+                        steps.push(step("A third-party provider is ahead of SunJSSE (or on the classpath). pq-doctor can't tell what it offers: check its version and ML-KEM support, or move SunJSSE back to the front."));
+                    }
+                    steps.push(step("Remove JDKs you no longer need; build tools (Gradle toolchains, Maven toolchains.xml) may still point at them."));
+                    ("Java", steps)
+                }
                 _ => ("PHP", vec![
                     code("Upgrade, and remove PHP versions you no longer use:", "brew upgrade php\nbrew uninstall php@<old>"),
                 ]),

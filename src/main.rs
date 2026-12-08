@@ -17,6 +17,7 @@ mod html;
 mod identity;
 mod ike;
 mod image;
+mod java;
 mod k8s;
 mod logs;
 mod mesh;
