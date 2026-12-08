@@ -245,8 +245,11 @@ pub fn parse_target(t: &str) -> Result<Target> {
     }
     let (kind, default_port) = match scheme.as_deref() {
         Some(sc) => scheme_kind(sc).ok_or_else(|| anyhow::anyhow!("unknown scheme {sc}://"))?,
-        // UDP 500 is IKE; not in `kind_for_port`, which maps TCP ports.
-        None if port == Some(crate::ike::PORT) => (Kind::Ike, crate::ike::PORT),
+        // UDP 500 and 4500 are IKE; not in `kind_for_port`, which maps
+        // TCP ports. A bare 4500 gets the NAT-T marker like `ike://`.
+        None if matches!(port, Some(crate::ike::PORT | crate::ike::NAT_T_PORT)) => {
+            (Kind::Ike, port.unwrap_or(crate::ike::PORT))
+        }
         None => match port.and_then(|p| kind_for_port(p, "")) {
             Some(k) => (k, port.unwrap_or(443)),
             None => (Kind::Tls(StartTls::None), 443),
@@ -415,8 +418,9 @@ mod tests {
         assert_eq!(parse_target("ipsec://gw:4500").unwrap().port, 4500);
         assert_eq!(parse_target("gw:500").unwrap().kind, Kind::Ike);
         assert_eq!(parse_target("gw:500").unwrap().label(), "ike gw:500");
+        assert_eq!(parse_target("gw:4500").unwrap().kind, Kind::Ike);
+        assert_eq!(parse_target("gw:4500").unwrap().port, 4500);
         assert_eq!(check_for(&parse_target("ike://gw").unwrap()), "ike");
-        // 4500 needs the scheme; kind_for_port never says IKE (TCP only).
         assert_eq!(kind_for_port(500, ""), None);
         assert!(parse_target("ftp://x").is_err());
         assert!(parse_target("h:notaport").is_err());

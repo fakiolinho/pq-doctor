@@ -291,7 +291,7 @@ fn ipsec_row(
         );
     }
     let old = format!("{ver}: no ML-KEM before {product} {}", vstr(first_pq));
-    let f = if items.is_empty() {
+    if items.is_empty() {
         if too_old {
             Finding::new(product, Status::NotPq, old)
         } else if !read.denied.is_empty() {
@@ -344,8 +344,7 @@ fn ipsec_row(
             detail.push_str("; some config files are root-only: sudo shows more");
         }
         Finding::new(product, status, detail).with_items(items)
-    };
-    f
+    }
 }
 
 /// The strongSwan and Libreswan rows.
