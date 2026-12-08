@@ -792,7 +792,7 @@ pub enum Stack {
         off: Option<&'static str>,
     },
     Jvm {
-        runtime: Option<crate::java::Runtime>,
+        runtime: Option<Box<crate::java::Runtime>>,
     },
     /// OpenSSL or LibreSSL: version text, and the library file when loaded
     /// dynamically.
@@ -1185,7 +1185,9 @@ impl Scanner {
                     "the JDK of another user's listening JVM",
                 );
             }
-            return Stack::Jvm { runtime };
+            return Stack::Jvm {
+                runtime: runtime.map(Box::new),
+            };
         }
         if self.started.elapsed() > BUDGET {
             return Stack::NotScanned("not scanned: time budget reached".into());
@@ -1870,16 +1872,18 @@ mod tests {
             provider: None,
             unresolved: None,
             sys_groups: None,
+            limits: Default::default(),
+            sys_limits: Default::default(),
             env_unknown: false,
         };
         let s = Stack::Jvm {
-            runtime: Some(j("21.0.5")),
+            runtime: Some(Box::new(j("21.0.5"))),
         };
         assert_eq!(s.verdict().0, Some(Status::NotPq));
         assert!(s.verdict().1.contains("no ML-KEM"));
         assert_eq!(
             Stack::Jvm {
-                runtime: Some(j("27"))
+                runtime: Some(Box::new(j("27")))
             }
             .verdict()
             .0,
@@ -1972,7 +1976,7 @@ mod tests {
             ..Default::default()
         };
         let jvm = || Stack::Jvm {
-            runtime: Some(crate::java::Runtime {
+            runtime: Some(Box::new(crate::java::Runtime {
                 home: std::path::PathBuf::from("/opt/jdk"),
                 version: "21.0.5".into(),
                 major: Some(21),
@@ -1981,8 +1985,10 @@ mod tests {
                 provider: None,
                 unresolved: None,
                 sys_groups: None,
+                limits: Default::default(),
+                sys_limits: Default::default(),
                 env_unknown: false,
-            }),
+            })),
         };
         let scanned = vec![
             Scanned {

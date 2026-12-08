@@ -22,6 +22,19 @@ use crate::report::Status;
 /// point pq-doctor at a file of its choosing, so cap it and refuse anything
 /// that isn't a regular file.
 const MAX_TEXT: u64 = 1 << 20;
+/// How deep `include` directives may nest.
+const MAX_INCLUDES: usize = 8;
+
+/// Settings that can disable ML-KEM even on a JDK that supports it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Limits {
+    /// `jdk.tls.disabledAlgorithms`.
+    pub disabled_algorithms: Option<String>,
+    /// `jdk.tls.server.protocols`.
+    pub server_protocols: Option<String>,
+    /// `jdk.tls.client.protocols`.
+    pub client_protocols: Option<String>,
+}
 
 /// A Java runtime whose TLS settings pq-doctor can read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +55,10 @@ pub struct Runtime {
     /// `jdk.tls.namedGroups` from a `-D` system property. It beats
     /// `java.security` whatever the order.
     pub sys_groups: Option<String>,
+    /// Limits from the runtime's `java.security` (and its includes).
+    pub limits: Limits,
+    /// Limits from `-D` system properties, which win per key.
+    pub sys_limits: Limits,
     /// The process's environment could not be read, so whether it restricts
     /// ML-KEM through `JAVA_TOOL_OPTIONS` or friends is unknown.
     pub env_unknown: bool,
@@ -192,16 +209,18 @@ impl Runtime {
     pub fn at_home(home: &Path) -> Option<Self> {
         let text = read_text(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
-        let (named_groups, provider, unresolved) = security_settings(home);
+        let settings = security_settings(home);
         Some(Runtime {
             home: home.to_path_buf(),
             major: major(&version),
             version,
             implementor,
-            named_groups,
-            provider,
-            unresolved,
+            named_groups: settings.named_groups,
+            provider: settings.provider,
+            unresolved: settings.unresolved,
             sys_groups: None,
+            limits: settings.limits,
+            sys_limits: Limits::default(),
             env_unknown: false,
         })
     }
@@ -255,6 +274,12 @@ impl Runtime {
                 }
             } else if let Some(v) = arg.strip_prefix("-Djdk.tls.namedGroups=") {
                 self.sys_groups = Some(v.to_string());
+            } else if let Some(v) = arg.strip_prefix("-Djdk.tls.disabledAlgorithms=") {
+                self.sys_limits.disabled_algorithms = Some(v.to_string());
+            } else if let Some(v) = arg.strip_prefix("-Djdk.tls.server.protocols=") {
+                self.sys_limits.server_protocols = Some(v.to_string());
+            } else if let Some(v) = arg.strip_prefix("-Djdk.tls.client.protocols=") {
+                self.sys_limits.client_protocols = Some(v.to_string());
             } else if let Some(v) = arg.strip_prefix("-Djava.class.path=") {
                 self.note_classpath(v);
             } else if let Some(v) = arg
@@ -295,6 +320,7 @@ impl Runtime {
                 if replace {
                     // The runtime's own java.security is not read at all.
                     self.named_groups = None;
+                    self.limits = Limits::default();
                     self.provider = None;
                     if self
                         .unresolved
@@ -304,22 +330,93 @@ impl Runtime {
                         self.unresolved = None;
                     }
                 }
-                if let Some(text) = read(Path::new(path)) {
-                    if let Some(groups) = named_groups_line(&text) {
-                        self.named_groups = Some(groups);
+                match load_properties(Path::new(path), read, 0, &mut Vec::new()) {
+                    Ok(entries) => {
+                        self.apply_entries(&entries);
                     }
-                    if self.provider.is_none() {
-                        self.provider = provider_ahead(&text);
+                    Err(e) => {
+                        self.unresolved.get_or_insert(e);
                     }
-                } else {
-                    self.unresolved.get_or_insert_with(|| {
-                        format!("-Djava.security.properties={path} could not be read")
-                    });
                 }
             }
             i += 1;
         }
         false
+    }
+
+    /// Apply one parsed properties file (and its includes). `java.security`
+    /// appends: a key absent here keeps the earlier value.
+    fn apply_entries(&mut self, entries: &[(String, String)]) {
+        if let Some(g) = last_value(entries, "jdk.tls.namedGroups") {
+            self.named_groups = Some(g);
+        }
+        let limits = limits_from_entries(entries);
+        if limits.disabled_algorithms.is_some() {
+            self.limits.disabled_algorithms = limits.disabled_algorithms;
+        }
+        if limits.server_protocols.is_some() {
+            self.limits.server_protocols = limits.server_protocols;
+        }
+        if limits.client_protocols.is_some() {
+            self.limits.client_protocols = limits.client_protocols;
+        }
+        if self.provider.is_none() {
+            self.provider = provider_from_entries(entries);
+        }
+    }
+
+    fn effective_limits(&self) -> Limits {
+        Limits {
+            disabled_algorithms: self
+                .sys_limits
+                .disabled_algorithms
+                .clone()
+                .or_else(|| self.limits.disabled_algorithms.clone()),
+            server_protocols: self
+                .sys_limits
+                .server_protocols
+                .clone()
+                .or_else(|| self.limits.server_protocols.clone()),
+            client_protocols: self
+                .sys_limits
+                .client_protocols
+                .clone()
+                .or_else(|| self.limits.client_protocols.clone()),
+        }
+    }
+
+    /// Why the TLS limits remove ML-KEM, when they do.
+    fn limits_reason(&self) -> Option<String> {
+        let l = self.effective_limits();
+        if let Some(v) = &l.disabled_algorithms {
+            let tokens: Vec<&str> = v.split(',').map(str::trim).collect();
+            if tokens.iter().any(|t| {
+                let n = t.to_ascii_uppercase();
+                n.contains("MLKEM") || n.contains("ML-KEM") || n.contains("KYBER")
+            }) {
+                return Some(format!("jdk.tls.disabledAlgorithms = {v} disables ML-KEM"));
+            }
+            if tokens
+                .iter()
+                .any(|t| t.trim_matches('"').eq_ignore_ascii_case("TLSv1.3"))
+            {
+                return Some(format!("jdk.tls.disabledAlgorithms = {v} disables TLS 1.3"));
+            }
+        }
+        for (name, value) in [
+            ("jdk.tls.server.protocols", &l.server_protocols),
+            ("jdk.tls.client.protocols", &l.client_protocols),
+        ] {
+            if let Some(v) = value {
+                if !v
+                    .split(',')
+                    .any(|t| t.trim().trim_matches('"').eq_ignore_ascii_case("TLSv1.3"))
+                {
+                    return Some(format!("{name} = {v} excludes TLS 1.3"));
+                }
+            }
+        }
+        None
     }
 
     fn note_classpath(&mut self, classpath: &str) {
@@ -389,6 +486,9 @@ impl Runtime {
                 parts.push(format!("jdk.tls.namedGroups = {g}"));
             }
         }
+        if let Some(reason) = self.limits_reason() {
+            parts.push(reason);
+        }
         if let Some(p) = &self.provider {
             parts.push(p.clone());
         }
@@ -442,6 +542,9 @@ impl Runtime {
                     ),
                 );
             }
+            if let Some(reason) = self.limits_reason() {
+                return (Status::NotPq, format!("{label}: {reason}{at}"));
+            }
             return match self.major {
                 Some(m) if m >= 27 => (
                     Status::Pq,
@@ -479,6 +582,9 @@ impl Runtime {
                 ),
             );
         }
+        if let Some(reason) = self.limits_reason() {
+            return (Status::NotPq, format!("{label}: {reason}{at}"));
+        }
         match self.major {
             Some(m) if m >= 27 => (
                 Status::Pq,
@@ -498,7 +604,7 @@ impl Runtime {
 
 /// `key=value` pairs from a `java.security`-style Properties file: `=`, `:`
 /// or whitespace separators, `#`/`!` comments, and backslash continuations.
-fn properties(text: &str) -> Vec<(String, String)> {
+fn property_entries(text: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut logical = String::new();
     for raw in text.lines() {
@@ -562,55 +668,110 @@ fn property_line(line: &str) -> Option<(String, String)> {
     (!key.is_empty()).then_some((key, value))
 }
 
-/// `jdk.tls.namedGroups` from a `java.security`-style file, last one wins.
-fn named_groups_line(text: &str) -> Option<String> {
-    properties(text)
-        .into_iter()
+/// The last value for `key` (Properties files are last-wins).
+fn last_value(entries: &[(String, String)], key: &str) -> Option<String> {
+    entries
+        .iter()
         .rev()
-        .find(|(k, _)| k == "jdk.tls.namedGroups")
-        .map(|(_, v)| v)
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.clone())
 }
 
-/// The runtime's `jdk.tls.namedGroups` and a third-party TLS provider ahead
-/// of SunJSSE, from `conf/security/java.security` (or JDK 8's
-/// `lib/security/java.security`). The third value says why a file that exists
-/// could not be read.
-fn security_settings(home: &Path) -> (Option<String>, Option<String>, Option<String>) {
+fn limits_from_entries(entries: &[(String, String)]) -> Limits {
+    Limits {
+        disabled_algorithms: last_value(entries, "jdk.tls.disabledAlgorithms"),
+        server_protocols: last_value(entries, "jdk.tls.server.protocols"),
+        client_protocols: last_value(entries, "jdk.tls.client.protocols"),
+    }
+}
+
+/// Load a Properties file and every file it `include`s, in order. A relative
+/// include resolves against the file that names it.
+fn load_properties(
+    path: &Path,
+    read: &impl Fn(&Path) -> Option<String>,
+    depth: usize,
+    seen: &mut Vec<PathBuf>,
+) -> Result<Vec<(String, String)>, String> {
+    let key = path.to_string_lossy().to_string();
+    if seen.iter().any(|p| p.to_string_lossy() == key) {
+        return Err(format!("include cycle at {key}"));
+    }
+    if depth > MAX_INCLUDES {
+        return Err(format!("includes nest too deeply at {key}"));
+    }
+    let Some(text) = read(path) else {
+        return Err(format!("{key} could not be read"));
+    };
+    seen.push(path.to_path_buf());
+    let mut out = Vec::new();
+    for (key, value) in property_entries(&text) {
+        if key == "include" {
+            let inc = Path::new(value.trim());
+            let resolved = if inc.is_absolute() {
+                inc.to_path_buf()
+            } else {
+                path.parent().unwrap_or_else(|| Path::new(".")).join(inc)
+            };
+            out.extend(load_properties(&resolved, read, depth + 1, seen)?);
+        } else {
+            out.push((key, value));
+        }
+    }
+    seen.pop();
+    Ok(out)
+}
+
+#[derive(Default)]
+struct SecuritySettings {
+    named_groups: Option<String>,
+    limits: Limits,
+    provider: Option<String>,
+    unresolved: Option<String>,
+}
+
+/// The runtime's TLS settings, from `conf/security/java.security` (or JDK 8's
+/// `lib/security/java.security`) and every file it includes. `unresolved` says
+/// why a file that exists could not be read.
+fn security_settings(home: &Path) -> SecuritySettings {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
     for rel in ["conf/security/java.security", "lib/security/java.security"] {
         let path = home.join(rel);
-        if let Some(text) = read_text(&path) {
-            return (named_groups_line(&text), provider_ahead(&text), None);
-        }
-        // Missing is fine (the runtime just has no settings to read);
-        // present but unreadable is not.
-        match std::fs::symlink_metadata(&path) {
-            Ok(_) => {
-                return (
-                    None,
-                    None,
-                    Some(format!("{} could not be read", path.display())),
-                )
+        match load_properties(&path, &read_text, 0, &mut Vec::new()) {
+            Ok(entries) => {
+                return SecuritySettings {
+                    named_groups: last_value(&entries, "jdk.tls.namedGroups"),
+                    limits: limits_from_entries(&entries),
+                    provider: provider_from_entries(&entries),
+                    unresolved: None,
+                };
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => {
-                return (
-                    None,
-                    None,
-                    Some(format!("{} could not be read", path.display())),
-                )
+            Err(e) => {
+                // Missing is fine (the runtime just has no settings to read);
+                // present but unreadable is not.
+                let missing = matches!(
+                    std::fs::symlink_metadata(&path),
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound
+                );
+                if missing {
+                    continue;
+                }
+                return SecuritySettings {
+                    unresolved: Some(e),
+                    ..Default::default()
+                };
             }
         }
     }
-    (None, None, None)
+    SecuritySettings::default()
 }
 
 /// A third-party TLS provider registered before SunJSSE. Sun's non-TLS
 /// providers (SunEC, SunRsaSign, ...) don't count.
-fn provider_ahead(text: &str) -> Option<String> {
+fn provider_from_entries(entries: &[(String, String)]) -> Option<String> {
     // A later security.provider.<n> replaces an earlier one.
-    let entries: std::collections::BTreeMap<u32, String> = properties(text)
-        .into_iter()
+    let entries: std::collections::BTreeMap<u32, String> = entries
+        .iter()
         .filter_map(|(key, value)| {
             let n = key.strip_prefix("security.provider.")?.parse().ok()?;
             Some((n, value.split_whitespace().next()?.to_string()))
@@ -990,6 +1151,162 @@ mod tests {
         assert_eq!(r.judge().0, Status::NotPq);
         fs::remove_dir_all(link).ok();
         fs::remove_dir_all(target).ok();
+    }
+
+    #[test]
+    fn tls_limits_turn_off_ml_kem() {
+        let d = home(
+            "limits-disabled",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.disabledAlgorithms = X25519MLKEM768, X25519\n"),
+        );
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        assert!(r.judge().1.contains("disables ML-KEM"), "{}", r.judge().1);
+        fs::remove_dir_all(d).ok();
+
+        let d = home(
+            "limits-tls13",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.disabledAlgorithms = TLSv1.3, TLSv1.2\n"),
+        );
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        assert!(r.judge().1.contains("disables TLS 1.3"), "{}", r.judge().1);
+        fs::remove_dir_all(d).ok();
+
+        for (name, key) in [
+            ("limits-server", "jdk.tls.server.protocols"),
+            ("limits-client", "jdk.tls.client.protocols"),
+        ] {
+            let d = home(
+                name,
+                "JAVA_VERSION=\"27\"\n",
+                Some(&format!("{key} = TLSv1.2\n")),
+            );
+            let r = Runtime::at_home(&d).unwrap();
+            assert_eq!(r.judge().0, Status::NotPq, "{key}");
+            assert!(r.judge().1.contains("excludes TLS 1.3"), "{}", r.judge().1);
+            fs::remove_dir_all(d).ok();
+        }
+
+        // TLS 1.3 still allowed.
+        let d = home(
+            "limits-ok",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.server.protocols = TLSv1.3,TLSv1.2\n"),
+        );
+        assert_eq!(Runtime::at_home(&d).unwrap().judge().0, Status::Pq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn system_property_limits_beat_the_file() {
+        let d = home(
+            "limits-sys",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.disabledAlgorithms = X25519MLKEM768\n"),
+        );
+        let mut r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        r.apply_process_with(&["-Djdk.tls.disabledAlgorithms=X25519".into()], read_text);
+        // The system property replaces the file's ML-KEM entry.
+        assert_eq!(r.judge().0, Status::Pq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn provider_ahead_with_restrictive_limits_is_unknown() {
+        let d = home(
+            "limits-bc",
+            "JAVA_VERSION=\"27\"\n",
+            Some("security.provider.1=BC\nsecurity.provider.2=SunJSSE\njdk.tls.disabledAlgorithms = TLSv1.3\n"),
+        );
+        // A provider ahead may or may not honour the SunJSSE property.
+        assert_eq!(Runtime::at_home(&d).unwrap().judge().0, Status::Unknown);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn include_files_are_followed() {
+        // A restrictive setting in an include counts.
+        let d = home("include", "JAVA_VERSION=\"27\"\n", None);
+        let sec = d.join("conf/security");
+        fs::create_dir_all(&sec).unwrap();
+        fs::write(sec.join("java.security"), "include extra.security\n").unwrap();
+        fs::write(sec.join("extra.security"), "jdk.tls.namedGroups = X25519\n").unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        assert!(r.judge().1.contains("X25519"), "{}", r.judge().1);
+        fs::remove_dir_all(d).ok();
+
+        // A provider in an include is still a provider.
+        let d = home("include-provider", "JAVA_VERSION=\"27\"\n", None);
+        let sec = d.join("conf/security");
+        fs::create_dir_all(&sec).unwrap();
+        fs::write(sec.join("java.security"), "include extra.security\n").unwrap();
+        fs::write(
+            sec.join("extra.security"),
+            "security.provider.1=BC\nsecurity.provider.2=SunJSSE\n",
+        )
+        .unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("Bouncy Castle"), "{}", r.judge().1);
+        fs::remove_dir_all(d).ok();
+
+        // Later definitions, including from an include, win.
+        let d = home(
+            "include-last",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.namedGroups = X25519MLKEM768,X25519\ninclude extra.security\n"),
+        );
+        fs::write(
+            d.join("conf/security/extra.security"),
+            "jdk.tls.namedGroups = X25519\n",
+        )
+        .unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn include_cycles_and_unreadable_includes_are_unknown() {
+        let d = home("include-cycle", "JAVA_VERSION=\"27\"\n", None);
+        let sec = d.join("conf/security");
+        fs::create_dir_all(&sec).unwrap();
+        fs::write(sec.join("java.security"), "include a.security\n").unwrap();
+        fs::write(sec.join("a.security"), "include java.security\n").unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("include cycle"), "{}", r.judge().1);
+        fs::remove_dir_all(d).ok();
+
+        let d = home(
+            "include-missing",
+            "JAVA_VERSION=\"27\"\n",
+            Some("include missing.security\n"),
+        );
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("could not be read"), "{}", r.judge().1);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn security_properties_file_can_include() {
+        let d = home("dprops-include", "JAVA_VERSION=\"27\"\n", None);
+        let file = d.join("override.security");
+        fs::write(&file, "include extra.security\n").unwrap();
+        fs::write(d.join("extra.security"), "jdk.tls.namedGroups = X25519\n").unwrap();
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(
+            &[format!("-Djava.security.properties={}", file.display())],
+            read_text,
+        );
+        assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
     }
 
     #[test]
