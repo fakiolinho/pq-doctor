@@ -3,10 +3,17 @@
 # each fix, starting with the upgrade to 26.04.
 #   docker build -f e2e/Dockerfile.ubuntu2404 -t pq-doctor-e2e-2404 . && docker run --rm pq-doctor-e2e-2404
 FROM rust:1-bookworm AS build
+# CI passes dist/pq-doctor, built once by the prebuild job, to skip compiling
+# here. Without it (a local build), this builds from source as usual.
+ARG PQ_DOCTOR_BINARY
 WORKDIR /src
 ENV CARGO_NET_RETRY=10 CARGO_HTTP_TIMEOUT=120
 COPY . .
-RUN cargo build --release --locked
+RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else \
+      cargo build --release --locked \
+      && cp target/release/pq-doctor /pq-doctor; \
+    fi \
+    && /pq-doctor --version
 
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -17,7 +24,7 @@ RUN printf '%s\n' \
   > /etc/nginx/conf.d/pq.conf && mkdir -p /run/sshd /etc/asterisk \
   && printf '%s\n' '[transport-udp]' 'type=transport' 'protocol=udp' '[transport-tls]' 'type=transport' 'protocol=tls' 'method=tlsv1_2' '[1001]' 'type=endpoint' 'media_encryption=sdes' '[trunk]' 'type=endpoint' \
   > /etc/asterisk/pjsip.conf
-COPY --from=build /src/target/release/pq-doctor /usr/local/bin/pq-doctor
+COPY --from=build /pq-doctor /usr/local/bin/pq-doctor
 # start-services: used by the inside run below, and by CI's outside probe,
 # which runs this image as a target and probes it from another container.
 RUN printf '#!/bin/sh\nservice postgresql start >/dev/null; nginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
