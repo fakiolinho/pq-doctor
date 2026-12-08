@@ -5,6 +5,7 @@ mod app;
 mod cbom;
 mod cert;
 mod cloud;
+mod cluster;
 mod docker;
 mod ecs;
 mod export;
@@ -519,6 +520,9 @@ impl Cli {
                     | Cmd::K8s {
                         rows, judge, wait, ..
                     }
+                    | Cmd::Cluster {
+                        rows, judge, wait, ..
+                    }
                     | Cmd::Swarm {
                         rows, judge, wait, ..
                     }
@@ -734,6 +738,56 @@ enum Cmd {
         /// Read OpenShift Routes from `oc get routes -A -o json` output instead of the API.
         #[arg(long)]
         routes_json: Option<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
+    /// Audit the current kubectl context's cluster from here: runs `k8s` there as a short-lived Job,
+    /// prints its report, removes what it created. Also `kubectl pq-doctor` (krew).
+    #[command(display_order = 6)]
+    Cluster {
+        /// Only these namespaces (repeatable).
+        #[arg(long = "namespace", short = 'n')]
+        namespaces: Vec<String>,
+        /// Skip these namespaces (repeatable).
+        #[arg(long = "exclude-namespace")]
+        exclude_namespaces: Vec<String>,
+        /// Try TLS on every TCP port, not only ones that look like TLS, SSH or databases.
+        #[arg(long)]
+        all_ports: bool,
+        /// Don't probe Ingress TLS hosts or OpenShift Route hosts.
+        #[arg(long)]
+        no_ingresses: bool,
+        /// Probes to run at once (in the cluster).
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
+        /// The kubeconfig context to use. Default: the current context.
+        #[arg(long, value_name = "NAME")]
+        context: Option<String>,
+        /// The kubeconfig file. Default: kubectl's ($KUBECONFIG, ~/.kube/config).
+        #[arg(long, value_name = "FILE")]
+        kubeconfig: Option<PathBuf>,
+        /// The pq-doctor image the Job runs. Default: ghcr.io/fakiolinho/pq-doctor at this
+        /// binary's version. Use an internal registry's copy where the cluster can't pull from ghcr.io.
+        #[arg(long, value_name = "IMAGE")]
+        image: Option<String>,
+        /// The namespace for the run's ServiceAccount and Job (created and removed if it doesn't exist).
+        #[arg(long, value_name = "NAMESPACE", default_value = cluster::DEFAULT_NAMESPACE)]
+        job_namespace: String,
+        /// Seconds to wait for the Job to finish.
+        #[arg(long = "wait", value_name = "SECONDS", default_value_t = 300)]
+        wait_secs: u64,
+        /// Leave the run's objects in the cluster, for debugging.
+        #[arg(long)]
+        keep: bool,
+        /// Remove what earlier runs left behind (an interrupted run), found by label, then exit.
+        #[arg(long)]
+        cleanup: bool,
         #[command(flatten)]
         rows: Rows,
         #[command(flatten)]
@@ -1064,6 +1118,29 @@ fn print_bytes(bytes: &[u8]) -> Result<ExitCode> {
     }
 }
 
+/// `cluster`'s options from the command line.
+fn cluster_options(cli: &Cli) -> cluster::Options {
+    match &cli.command {
+        Some(Cmd::Cluster {
+            context,
+            kubeconfig,
+            image,
+            job_namespace,
+            wait_secs,
+            keep,
+            ..
+        }) => cluster::Options {
+            context: context.clone(),
+            kubeconfig: kubeconfig.clone(),
+            image: image.clone().unwrap_or_else(cluster::default_image),
+            namespace: job_namespace.clone(),
+            keep: *keep,
+            wait: Duration::from_secs((*wait_secs).max(30)),
+        },
+        _ => unreachable!("cluster_options outside `cluster`"),
+    }
+}
+
 /// A saved `--json` report, as `heal --from` reads it.
 #[derive(serde::Deserialize)]
 struct ReportIn {
@@ -1333,6 +1410,29 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             let mut p = plan::probe(&ctx, &files, &ok, &bad);
             p.outbound.push(plan::etiquette(pace.rate, *parallel));
             p
+        }
+        Some(Cmd::Cluster {
+            namespaces,
+            exclude_namespaces,
+            all_ports,
+            no_ingresses,
+            parallel,
+            pace,
+            ..
+        }) => {
+            let o = cluster_options(cli);
+            let args = cluster::job_args(
+                namespaces,
+                exclude_namespaces,
+                *all_ports,
+                *no_ingresses,
+                *parallel,
+                pace.rate,
+                cli.timeout.max(1),
+                cli.profile,
+            );
+            // No kubectl here: a plan runs nothing.
+            plan::cluster(&ctx, &o, None, &args)
         }
         Some(Cmd::K8s {
             namespaces,
@@ -1806,7 +1906,7 @@ fn real_main() -> Result<ExitCode> {
     if st.color {
         cmd = cmd.before_help(st.banner("https://fakiolinho.github.io/pq-doctor/"));
     }
-    let matches = match cmd.try_get_matches() {
+    let matches = match cmd.try_get_matches_from(cluster::plugin_args(args)) {
         Ok(m) => m,
         Err(e) => return Ok(usage_error(e)),
     };
@@ -2156,6 +2256,53 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             findings.extend(target::probe_all(&parsed, timeout, usize::from(*parallel)));
             drop(spin);
             emit(&cli, "probe", findings, FOOTER, &heal::Os::Remote)
+        }
+        Some(Cmd::Cluster {
+            namespaces,
+            exclude_namespaces,
+            all_ports,
+            no_ingresses,
+            parallel,
+            pace,
+            cleanup,
+            ..
+        }) => {
+            let o = cluster_options(&cli);
+            if *cleanup {
+                let out = cluster::cleanup_all(&o)?;
+                print!("{out}");
+                return Ok(ExitCode::SUCCESS);
+            }
+            // The API server, from the local kubeconfig, before anything is sent.
+            let (host, port) = cluster::api_server(&o)?;
+            let why = net::Why::Target("Kubernetes API, through kubectl");
+            net::gate().allow(&host, port, why)?;
+            let args = cluster::job_args(
+                namespaces,
+                exclude_namespaces,
+                *all_ports,
+                *no_ingresses,
+                *parallel,
+                pace.rate,
+                cli.timeout.max(1),
+                cli.profile,
+            );
+            let spin = progress::start("Running pq-doctor in the cluster", spin_color(cli.color));
+            let run = cluster::run(&o, &args);
+            drop(spin);
+            let run = run?;
+            let report = cluster::parse_report(&run.logs)
+                .with_context(|| format!("the in-cluster run exited with {}", run.exit))?;
+            for c in report.contacted {
+                net::gate().record(net::Contact {
+                    why: format!("from the cluster: {}", c.why),
+                    ..c
+                });
+            }
+            if cli.wants_default_asset() {
+                cli.default_asset(report.asset);
+            }
+            emit(&cli, "k8s", report.findings, FOOTER, &heal::Os::Remote)
         }
         Some(Cmd::K8s {
             namespaces,

@@ -635,6 +635,73 @@ fn every_run_ends_with_what_it_contacted() {
     assert!(!String::from_utf8_lossy(&o.stderr).contains("Contacted"));
 }
 
+/// `SizeOfStackReserve` from a PE image, or `None` when `path` is not one.
+/// PE32+ (x86_64 and aarch64) stores it as a u64 at offset 72 of the optional
+/// header; PE32 stores a u32 at the same offset.
+fn pe_stack_reserve(path: &str) -> Option<u64> {
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.get(..2) != Some(b"MZ") {
+        return None;
+    }
+    let e_lfanew = u32::from_le_bytes(bytes.get(0x3C..0x40)?.try_into().ok()?) as usize;
+    if bytes.get(e_lfanew..e_lfanew + 4) != Some(b"PE\0\0") {
+        return None;
+    }
+    // PE signature, then the 20-byte COFF header, then the optional header.
+    let opt = e_lfanew + 24;
+    let magic = u16::from_le_bytes(bytes.get(opt..opt + 2)?.try_into().ok()?);
+    let at = opt + 72;
+    match magic {
+        0x20b => Some(u64::from_le_bytes(bytes.get(at..at + 8)?.try_into().ok()?)),
+        0x10b => Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as u64),
+        _ => None,
+    }
+}
+
+#[test]
+fn pe_stack_reserve_reads_the_optional_header() {
+    let mut bytes = vec![0u8; 0x200];
+    bytes[0] = b'M';
+    bytes[1] = b'Z';
+    bytes[0x3C..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+    bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
+    let opt = 0x80 + 24;
+    bytes[opt..opt + 2].copy_from_slice(&0x20bu16.to_le_bytes());
+    let at = opt + 72;
+    bytes[at..at + 8].copy_from_slice(&(8 * 1024 * 1024u64).to_le_bytes());
+    let path = tmp("tiny.exe");
+    std::fs::write(&path, &bytes).unwrap();
+    assert_eq!(
+        pe_stack_reserve(path.to_str().unwrap()),
+        Some(8 * 1024 * 1024)
+    );
+
+    bytes[opt..opt + 2].copy_from_slice(&0x10bu16.to_le_bytes());
+    bytes[at..at + 4].copy_from_slice(&0x10_0000u32.to_le_bytes());
+    std::fs::write(&path, &bytes).unwrap();
+    assert_eq!(pe_stack_reserve(path.to_str().unwrap()), Some(0x10_0000));
+    assert_eq!(pe_stack_reserve("/nonexistent/pq-doctor"), None);
+}
+
+/// Windows gives the main thread 1 MiB. Building the clap command (every
+/// subcommand, including `cluster`) is recursive and needs more than that, so
+/// the process died with STATUS_STACK_OVERFLOW before `--help`. Linux and
+/// macOS already give 8 MiB; `.cargo/config.toml` reserves the same.
+#[test]
+fn windows_binary_reserves_an_8mb_stack() {
+    let reserve = pe_stack_reserve(env!("CARGO_BIN_EXE_pq-doctor"));
+    #[cfg(windows)]
+    {
+        let reserve = reserve.expect("pq-doctor.exe is not a PE image");
+        assert!(
+            reserve >= 8 * 1024 * 1024,
+            "main-thread stack reserve is {reserve} bytes; clap needs 8 MiB on Windows or every command overflows"
+        );
+    }
+    #[cfg(not(windows))]
+    let _ = reserve;
+}
+
 #[test]
 fn trace_url_is_validated() {
     let (code, _, err) = code(&[

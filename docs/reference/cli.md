@@ -17,6 +17,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
 | `docker [CONTAINERS]...` | Audit running containers from the host: Docker, Podman, nerdctl (containerd) or Incus (`--engine`); `--no-exec`: without exec'ing into them | [Docker](../guides/docker.md), [Other runtimes](../guides/orchestrators.md#podman-containerd-and-incus) |
 | `image <REF\|FILE\|->` | Audit a container image without running it: a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has | [Container images](../guides/images.md) |
+| `cluster` | Audit the current kubectl context's cluster from here: runs `k8s` there as a short-lived Job and prints its report. Also `kubectl pq-doctor` (krew) | [Kubernetes](../guides/kubernetes.md#kubectl-pq-doctor) |
 | `k8s` | Discover and probe a Kubernetes or OpenShift cluster: Services, Ingresses, Routes (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
 | `swarm [SERVICES]...` | Probe Docker Swarm services' published ports | [Docker Swarm](../guides/orchestrators.md#docker-swarm) |
 | `nomad` | Probe the services in Nomad's service catalog | [Nomad](../guides/orchestrators.md#nomad) |
