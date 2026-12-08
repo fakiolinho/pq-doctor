@@ -1,8 +1,8 @@
 name: opencode
 
-# On demand only, and only for the repo owner:
-#   "oc run"           on a PR  -> review comment, never changes code
-#   "oc fix <request>" on a PR or a code line -> commits the fix to the PR branch
+# On demand only, and only for fakiolinho:
+#   "oc run" on a PR -> review comment, never changes code
+#   "oc fix" on a PR -> addresses every open review comment and commits the fixes to the PR branch
 on:
   issue_comment:
     types: [created]
@@ -11,7 +11,7 @@ on:
 
 jobs:
   review:
-    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.author_association == 'OWNER' && contains(github.event.comment.body, 'oc run')
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc run')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,7 +34,7 @@ jobs:
             Be short. No praise. Don't change code.
 
   fix:
-    if: github.event.comment.author_association == 'OWNER' && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
+    if: github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,3 +54,8 @@ jobs:
           variant: high
           use_github_token: true
           mentions: oc fix
+          prompt: |
+            Read every comment on this pull request: the conversation comments, the review comments, and the comments on code lines.
+            Fix every open point they raise, with the smallest change that addresses each one.
+            Commit the fixes to this pull request's branch.
+            Then reply with one short list: each comment and what you changed, or why you skipped it.
