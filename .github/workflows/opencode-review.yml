@@ -19,11 +19,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
+      checks: write
       contents: read
       pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@v7
+      - name: Acknowledge comment
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --method POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes >/dev/null
+      - name: Start review check
+        id: check
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.issue.number }}" --jq .head.sha)
+          ID=$(jq -n --arg sha "$SHA" '{
+            name: "oc review",
+            head_sha: $sha,
+            status: "in_progress",
+            output: {
+              title: "OpenCode review",
+              summary: "Reviewing this pull request..."
+            }
+          }' | gh api --method POST "repos/${{ github.repository }}/check-runs" --input - --jq .id)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
       - uses: anomalyco/opencode/github@latest
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -38,6 +62,27 @@ jobs:
             Write the review in the format of .github/REVIEW_TEMPLATE.md, using its inline labels.
             Flag bugs, security issues, and scope creep.
             Be short. No praise. Don't change code.
+      - name: Complete review check
+        if: always() && steps.check.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            CONCLUSION=success
+            SUMMARY="Review finished; see the review comments on the pull request."
+          elif [ "${{ job.status }}" = "cancelled" ]; then
+            CONCLUSION=cancelled
+            SUMMARY="Review cancelled."
+          else
+            CONCLUSION=failure
+            SUMMARY="Review failed; see the run logs."
+          fi
+          jq -n \
+            --arg conclusion "$CONCLUSION" \
+            --arg summary "$SUMMARY" \
+            --arg url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            '{status: "completed", conclusion: $conclusion, details_url: $url, output: {title: "OpenCode review", summary: $summary}}' \
+            | gh api --method PATCH "repos/${{ github.repository }}/check-runs/${{ steps.check.outputs.id }}" --input -
 
   fix:
     if: github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
