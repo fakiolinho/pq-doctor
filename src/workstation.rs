@@ -454,8 +454,15 @@ fn runtimes() -> Vec<Finding> {
                         }
                     }
                     None => {
+                        // Without the release file, java -version alone
+                        // can't tell us the runtime's TLS settings.
                         let out = output(p, f.args)?;
-                        parse_java(&out)?
+                        let mut i = parse_java(&out)?;
+                        i.pq = None;
+                        i.detail = Some(
+                            "no release file; jdk.tls.namedGroups and providers not read".into(),
+                        );
+                        i
                     }
                 }
             } else {

@@ -39,6 +39,12 @@ pub struct Runtime {
     /// A setting pq-doctor was pointed at but could not read, so it can't
     /// judge the runtime.
     pub unresolved: Option<String>,
+    /// `jdk.tls.namedGroups` from a `-D` system property. It beats
+    /// `java.security` whatever the order.
+    pub sys_groups: Option<String>,
+    /// The process's environment could not be read, so whether it restricts
+    /// ML-KEM through `JAVA_TOOL_OPTIONS` or friends is unknown.
+    pub env_unknown: bool,
 }
 
 fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
@@ -143,13 +149,32 @@ fn split(text: &str, java: bool) -> Vec<String> {
     out
 }
 
+/// Options whose value is the next argument (JEP 293 long form or short).
+fn takes_value(arg: &str) -> bool {
+    matches!(
+        arg,
+        "--upgrade-module-path"
+            | "--add-modules"
+            | "--limit-modules"
+            | "--add-reads"
+            | "--add-exports"
+            | "--add-opens"
+            | "--patch-module"
+            | "--source"
+            | "--describe-module"
+    )
+}
+
 fn is_home(dir: &Path) -> bool {
     dir.join("release").is_file() && dir.join("bin").join("java").is_file()
 }
 
 impl Runtime {
-    /// A runtime from a `bin/java` path (or a home directory).
+    /// A runtime from a `bin/java` path (or a home directory). Symlinks are
+    /// followed, so `/usr/bin/java` finds the JDK it points at.
     pub fn at_bin(bin: &Path) -> Option<Self> {
+        let real = std::fs::canonicalize(bin).unwrap_or_else(|_| bin.to_path_buf());
+        let bin = real.as_path();
         let home = if bin.file_name().is_some_and(|n| n == "java")
             && bin
                 .parent()
@@ -176,29 +201,41 @@ impl Runtime {
             named_groups,
             provider,
             unresolved,
+            sys_groups: None,
+            env_unknown: false,
         })
     }
 
-    /// Apply `-D` overrides, `@argfiles` and a provider on the classpath from
-    /// a process's options. `read` resolves the files it names, so callers can
-    /// read them through the process's root and working directory.
+    /// Apply one option list (a test convenience; services passes the three
+    /// sources separately).
+    #[cfg(test)]
     pub fn apply_process_with(&mut self, args: &[String], read: impl Fn(&Path) -> Option<String>) {
-        let mut sys_groups = None;
-        self.apply_args(args, &read, 0, &mut sys_groups);
-        // A -D system property always wins over java.security, whatever its
-        // position on the command line (SecurityProperties.getProperty).
-        if sys_groups.is_some() {
-            self.named_groups = sys_groups;
-        }
+        self.apply_segments(&[], args, &[], read);
     }
 
-    fn apply_args(
+    /// Apply the three sources in the JVM's order: `before` (the launcher's
+    /// environment options), the command line `args`, and `after` (the
+    /// JVM's `_JAVA_OPTIONS`). Only `args` stops at the main class.
+    pub fn apply_segments(
+        &mut self,
+        before: &[String],
+        args: &[String],
+        after: &[String],
+        read: impl Fn(&Path) -> Option<String>,
+    ) {
+        self.apply_options(before, &read, false, 0);
+        self.apply_options(args, &read, true, 0);
+        self.apply_options(after, &read, false, 0);
+    }
+
+    /// Returns true when a main class or `-jar`/`-m` target was reached.
+    fn apply_options(
         &mut self,
         args: &[String],
         read: &impl Fn(&Path) -> Option<String>,
+        stop_at_main: bool,
         depth: usize,
-        sys_groups: &mut Option<String>,
-    ) {
+    ) -> bool {
         let mut i = 0;
         while i < args.len() {
             let arg = &args[i];
@@ -209,20 +246,40 @@ impl Runtime {
                         .get_or_insert_with(|| format!("@argfile {v} nests too deeply"));
                 } else if let Some(text) = read(Path::new(v)) {
                     let nested = split_args(&text);
-                    self.apply_args(&nested, read, depth + 1, sys_groups);
+                    if self.apply_options(&nested, read, stop_at_main, depth + 1) {
+                        return true;
+                    }
                 } else {
                     self.unresolved
                         .get_or_insert_with(|| format!("@argfile {v} could not be read"));
                 }
             } else if let Some(v) = arg.strip_prefix("-Djdk.tls.namedGroups=") {
-                *sys_groups = Some(v.to_string());
+                self.sys_groups = Some(v.to_string());
             } else if let Some(v) = arg.strip_prefix("-Djava.class.path=") {
                 self.note_classpath(v);
-            } else if arg == "-cp" || arg == "-classpath" || arg == "-p" || arg == "--module-path" {
+            } else if let Some(v) = arg
+                .strip_prefix("--module-path=")
+                .or_else(|| arg.strip_prefix("--class-path="))
+            {
+                self.note_classpath(v);
+            } else if arg == "-cp"
+                || arg == "-classpath"
+                || arg == "--class-path"
+                || arg == "-p"
+                || arg == "--module-path"
+            {
                 if let Some(v) = args.get(i + 1) {
                     self.note_classpath(v);
                 }
                 i += 1;
+            } else if takes_value(arg) {
+                i += 1;
+            } else if stop_at_main && (arg == "-jar" || arg == "-m" || arg == "--module") {
+                // Everything after the target is the application's.
+                return true;
+            } else if stop_at_main && !arg.starts_with('-') {
+                // The main class: VM options end here.
+                return true;
             } else if let Some(v) = arg.strip_prefix("-Djava.security.properties=") {
                 // `==file` replaces the runtime's properties, `=file` appends.
                 let replace = v.starts_with('=');
@@ -254,6 +311,7 @@ impl Runtime {
             }
             i += 1;
         }
+        false
     }
 
     fn note_classpath(&mut self, classpath: &str) {
@@ -301,8 +359,12 @@ impl Runtime {
                 parts.push(i.clone());
             }
         }
-        if let Some(g) = &self.named_groups {
-            parts.push(format!("jdk.tls.namedGroups = {g}"));
+        if let Some(g) = self.sys_groups.as_ref().or(self.named_groups.as_ref()) {
+            if g.trim().is_empty() {
+                parts.push("jdk.tls.namedGroups is empty".into());
+            } else {
+                parts.push(format!("jdk.tls.namedGroups = {g}"));
+            }
         }
         if let Some(p) = &self.provider {
             parts.push(p.clone());
@@ -314,14 +376,19 @@ impl Runtime {
     pub fn judge(&self) -> (Status, String) {
         let label = self.label();
         let at = format!(" at {}", self.home.display());
-        if let Some(groups) = &self.named_groups {
+        if let Some(groups) = self.sys_groups.as_ref().or(self.named_groups.as_ref()) {
+            let shown = if groups.trim().is_empty() {
+                "jdk.tls.namedGroups is empty".to_string()
+            } else {
+                format!("jdk.tls.namedGroups = {groups}")
+            };
             let has_pq = groups
                 .split(|c: char| c == ',' || c == ':' || c.is_whitespace())
                 .any(crate::tls::is_pq_group);
             if !has_pq {
                 return (
                     Status::NotPq,
-                    format!("{label}: jdk.tls.namedGroups = {groups}, which leaves out ML-KEM{at}"),
+                    format!("{label}: {shown}, which leaves out ML-KEM{at}"),
                 );
             }
             if let Some(u) = &self.unresolved {
@@ -334,24 +401,32 @@ impl Runtime {
                 return (
                     Status::Unknown,
                     format!(
-                        "{label}: jdk.tls.namedGroups = {groups}, but a third-party provider is ahead of SunJSSE; pq-doctor can't tell what it offers{at}"
+                        "{label}: {shown}, but a third-party provider is ahead of SunJSSE; pq-doctor can't tell what it offers{at}"
+                    ),
+                );
+            }
+            if self.env_unknown {
+                return (
+                    Status::Unknown,
+                    format!(
+                        "{label}: {shown}, but its environment (JAVA_TOOL_OPTIONS, _JAVA_OPTIONS, JDK_JAVA_OPTIONS) could not be read{at}"
                     ),
                 );
             }
             return match self.major {
                 Some(m) if m >= 27 => (
                     Status::Pq,
-                    format!("{label}: jdk.tls.namedGroups = {groups} includes X25519MLKEM768{at}"),
+                    format!("{label}: {shown} includes X25519MLKEM768{at}"),
                 ),
                 Some(_) => (
                     Status::Unknown,
                     format!(
-                        "{label}: jdk.tls.namedGroups = {groups}, but this JDK is older than 27; whether it supports the group is unknown{at}"
+                        "{label}: {shown}, but this JDK is older than 27; whether it supports the group is unknown{at}"
                     ),
                 ),
                 None => (
                     Status::Unknown,
-                    format!("{label}: jdk.tls.namedGroups = {groups}; JDK version unknown{at}"),
+                    format!("{label}: {shown}; JDK version unknown{at}"),
                 ),
             };
         }
@@ -365,6 +440,14 @@ impl Runtime {
             return (
                 Status::Unknown,
                 format!("{label}: {p}; pq-doctor can't tell what it offers{at}"),
+            );
+        }
+        if self.env_unknown {
+            return (
+                Status::Unknown,
+                format!(
+                    "{label}: its environment (JAVA_TOOL_OPTIONS, _JAVA_OPTIONS, JDK_JAVA_OPTIONS) could not be read; whether it restricts ML-KEM is unknown{at}"
+                ),
             );
         }
         match self.major {
@@ -384,25 +467,85 @@ impl Runtime {
     }
 }
 
-/// `jdk.tls.namedGroups` from a `java.security`-style file.
-fn named_groups_line(text: &str) -> Option<String> {
-    // Properties files are last-wins.
-    text.lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            if line.starts_with('#') || line.starts_with('!') {
-                return None;
+/// `key=value` pairs from a `java.security`-style Properties file: `=`, `:`
+/// or whitespace separators, `#`/`!` comments, and backslash continuations.
+fn properties(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut logical = String::new();
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        if logical.is_empty() {
+            logical.push_str(line);
+        } else {
+            // A continuation: the next line's leading whitespace is ignored.
+            logical.push_str(line.trim_start());
+        }
+        if logical.ends_with('\\') && !logical.ends_with("\\\\") {
+            logical.pop();
+            continue;
+        }
+        let l = std::mem::take(&mut logical);
+        if let Some(pair) = property_line(&l) {
+            out.push(pair);
+        }
+    }
+    if !logical.is_empty() {
+        if let Some(pair) = property_line(&logical) {
+            out.push(pair);
+        }
+    }
+    out
+}
+
+fn property_line(line: &str) -> Option<(String, String)> {
+    let line = line.trim_start();
+    if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
+        return None;
+    }
+    let mut key = String::new();
+    let mut idx = 0;
+    while idx < line.len() {
+        let c = line[idx..].chars().next()?;
+        if c == '\\' {
+            // Keep an escaped character in the key as-is.
+            key.push(c);
+            idx += 1;
+            if let Some(n) = line[idx..].chars().next() {
+                key.push(n);
+                idx += n.len_utf8();
             }
-            let (k, v) = line.split_once('=')?;
-            (k.trim() == "jdk.tls.namedGroups")
-                .then(|| v.trim().to_string())
-                .filter(|v| !v.is_empty())
-        })
-        .next_back()
+            continue;
+        }
+        if c == '=' || c == ':' || c.is_whitespace() {
+            break;
+        }
+        key.push(c);
+        idx += c.len_utf8();
+    }
+    // Skip whitespace, an optional `=` or `:`, and whitespace.
+    let rest = line[idx..].trim_start();
+    let value = rest
+        .strip_prefix('=')
+        .or_else(|| rest.strip_prefix(':'))
+        .unwrap_or(rest)
+        .trim_start()
+        .to_string();
+    (!key.is_empty()).then_some((key, value))
+}
+
+/// `jdk.tls.namedGroups` from a `java.security`-style file, last one wins.
+fn named_groups_line(text: &str) -> Option<String> {
+    properties(text)
+        .into_iter()
+        .rev()
+        .find(|(k, _)| k == "jdk.tls.namedGroups")
+        .map(|(_, v)| v)
 }
 
 /// The runtime's `jdk.tls.namedGroups` and a third-party TLS provider ahead
-/// of SunJSSE, from `conf/security/java.security`.
+/// of SunJSSE, from `conf/security/java.security` (or JDK 8's
+/// `lib/security/java.security`). The third value says why a file that exists
+/// could not be read.
 fn security_settings(home: &Path) -> (Option<String>, Option<String>, Option<String>) {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
     for rel in ["conf/security/java.security", "lib/security/java.security"] {
@@ -437,19 +580,10 @@ fn security_settings(home: &Path) -> (Option<String>, Option<String>, Option<Str
 /// providers (SunEC, SunRsaSign, ...) don't count.
 fn provider_ahead(text: &str) -> Option<String> {
     // A later security.provider.<n> replaces an earlier one.
-    let entries: std::collections::BTreeMap<u32, String> = text
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            if line.starts_with('#') {
-                return None;
-            }
-            let (key, value) = line.split_once('=')?;
-            let n = key
-                .trim()
-                .strip_prefix("security.provider.")?
-                .parse()
-                .ok()?;
+    let entries: std::collections::BTreeMap<u32, String> = properties(text)
+        .into_iter()
+        .filter_map(|(key, value)| {
+            let n = key.strip_prefix("security.provider.")?.parse().ok()?;
             Some((n, value.split_whitespace().next()?.to_string()))
         })
         .collect();
@@ -719,6 +853,99 @@ mod tests {
         // The later security.provider.1 replaces BC.
         assert_eq!(r.judge().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn empty_last_definition_is_not_a_default() {
+        let d = home(
+            "empty-last",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.namedGroups = X25519MLKEM768,X25519\njdk.tls.namedGroups =\n"),
+        );
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        assert!(r.judge().1.contains("empty"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn properties_separators_and_continuations() {
+        let d = home(
+            "props-colon",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.namedGroups: X25519MLKEM768,X25519\n"),
+        );
+        assert_eq!(Runtime::at_home(&d).unwrap().judge().0, Status::Pq);
+        fs::remove_dir_all(d).ok();
+
+        let d = home(
+            "props-cont",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.namedGroups X25519MLKEM768,\\\n    X25519\n"),
+        );
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Pq);
+        assert!(r.note().contains("X25519MLKEM768"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn options_after_the_main_class_do_not_count() {
+        let d = home("main-class", "JAVA_VERSION=\"27\"\n", None);
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(
+            &[
+                "-Djdk.tls.namedGroups=X25519".into(),
+                "com.example.Main".into(),
+                "-Djdk.tls.namedGroups=X25519MLKEM768,X25519".into(),
+            ],
+            read_text,
+        );
+        // The trailing -D belongs to the application.
+        assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+
+        let d = home("jar", "JAVA_VERSION=\"27\"\n", None);
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with(
+            &[
+                "-jar".into(),
+                "app.jar".into(),
+                "-Djdk.tls.namedGroups=X25519".into(),
+            ],
+            read_text,
+        );
+        // No VM option before -jar: JDK 27's default stands.
+        assert_eq!(r.judge().0, Status::Pq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn unreadable_environment_is_unknown() {
+        let d = home("env-unknown", "JAVA_VERSION=\"27\"\n", None);
+        let mut r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Pq);
+        r.env_unknown = true;
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("environment"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn at_bin_follows_a_symlink() {
+        let target = home(
+            "symlink-target",
+            "JAVA_VERSION=\"27\"\n",
+            Some("jdk.tls.namedGroups = X25519\n"),
+        );
+        let link = tmp("symlink-bin");
+        fs::remove_file(link.join("bin/java")).unwrap();
+        std::os::unix::fs::symlink(target.join("bin/java"), link.join("bin/java")).unwrap();
+        let r = Runtime::at_bin(&link.join("bin/java")).unwrap();
+        assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(link).ok();
+        fs::remove_dir_all(target).ok();
     }
 
     #[test]

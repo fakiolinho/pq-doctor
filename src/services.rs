@@ -55,6 +55,9 @@ pub struct Proc {
     /// `_JAVA_OPTIONS`, which the JVM applies after the command line, so it
     /// can override it (Linux only).
     env_opts_late: Vec<String>,
+    /// Whether its environment was actually read. When it wasn't, a JVM's
+    /// environment overrides are unknown.
+    env_read: bool,
 }
 
 impl Proc {
@@ -236,6 +239,7 @@ fn linux_listeners() -> (Vec<Proc>, usize, Reach) {
             .unwrap_or_default();
         let environ = std::fs::read(format!("/proc/{pid}/environ")).ok();
         p.godebug = environ.as_deref().and_then(environ_godebug);
+        p.env_read = environ.is_some();
         (p.env_opts, p.env_opts_late) = environ
             .as_deref()
             .map(environ_java_options)
@@ -428,14 +432,18 @@ pub fn parse_windows_listen(out: &str) -> Vec<Proc> {
     procs.into_values().collect()
 }
 
-const WINDOWS_ARGS: &str = "Get-CimInstance Win32_Process | ForEach-Object { if ($_.CommandLine) { \"{0}`t{1}\" -f $_.ProcessId, $_.CommandLine } }";
+/// Shell: `$pids` is filled with the listening PIDs, so command lines are read
+/// only for those processes (they can carry secrets).
+const WINDOWS_ARGS: &str = "Get-CimInstance Win32_Process | Where-Object { $pids -contains $_.ProcessId } | ForEach-Object { if ($_.CommandLine) { \"{0}`t{1}\" -f $_.ProcessId, $_.CommandLine } }";
 
 fn windows_listeners() -> (Vec<Proc>, usize) {
     let mut procs = output("powershell", &["-NoProfile", "-Command", WINDOWS_SCRIPT])
         .map(|o| parse_windows_listen(&o))
         .unwrap_or_default();
     if !procs.is_empty() {
-        if let Some(out) = output("powershell", &["-NoProfile", "-Command", WINDOWS_ARGS]) {
+        let pids: Vec<String> = procs.iter().map(|p| p.pid.to_string()).collect();
+        let script = format!("$pids=@({}); {WINDOWS_ARGS}", pids.join(","));
+        if let Some(out) = output("powershell", &["-NoProfile", "-Command", &script]) {
             let args = parse_windows_args(&out);
             for p in &mut procs {
                 if let Some(a) = args.get(&p.pid) {
@@ -1124,13 +1132,12 @@ impl Scanner {
             if let Some(mut rt) = crate::java::Runtime::at_home(&home) {
                 // Show the process's own path, not /proc/<pid>/root/...
                 rt.home = d.to_path_buf();
-                let mut args = p.env_opts.clone();
-                if let Some(c) = &p.cmdline {
-                    args.extend(c.iter().cloned());
-                }
-                // _JAVA_OPTIONS applies after the command line, so it wins.
-                args.extend(p.env_opts_late.iter().cloned());
-                rt.apply_process_with(&args, |path| p.read_text(path));
+                rt.env_unknown = !p.env_read;
+                // cmdline[0] is the executable, not an option.
+                let args = p.cmdline.as_deref().and_then(|c| c.get(1..)).unwrap_or(&[]);
+                rt.apply_segments(&p.env_opts, args, &p.env_opts_late, |path| {
+                    p.read_text(path)
+                });
                 return Some(rt);
             }
             dir = d.parent();
@@ -1169,7 +1176,7 @@ impl Scanner {
             });
         if let Some(start) = jvm {
             let runtime = self.jdk_runtime(p, &start);
-            if runtime.is_none() {
+            if runtime.is_none() || (cfg!(target_os = "linux") && !p.env_read) {
                 crate::privs::limited(
                     crate::privs::Need::Processes,
                     "the JDK of another user's listening JVM",
@@ -1735,6 +1742,7 @@ mod tests {
                 "java".into(),
                 "-Djdk.tls.namedGroups=X25519MLKEM768,X25519".into(),
             ]),
+            env_read: true,
             ..Default::default()
         };
         let s = Scanner {
@@ -1756,6 +1764,7 @@ mod tests {
         std::fs::write(d.join("release"), "JAVA_VERSION=\"27\"\n").unwrap();
         let p = Proc {
             env_opts: crate::java::split_args("-Djdk.tls.namedGroups=X25519"),
+            env_read: true,
             ..Default::default()
         };
         let s = Scanner {
@@ -1780,6 +1789,7 @@ mod tests {
                 "-Djdk.tls.namedGroups=X25519MLKEM768,X25519".into(),
             ]),
             env_opts_late: crate::java::split_args("-Djdk.tls.namedGroups=X25519"),
+            env_read: true,
             ..Default::default()
         };
         let s = Scanner {
@@ -1856,6 +1866,8 @@ mod tests {
             named_groups: None,
             provider: None,
             unresolved: None,
+            sys_groups: None,
+            env_unknown: false,
         };
         let s = Stack::Jvm {
             runtime: Some(j("21.0.5")),
@@ -1965,6 +1977,8 @@ mod tests {
                 named_groups: None,
                 provider: None,
                 unresolved: None,
+                sys_groups: None,
+                env_unknown: false,
             }),
         };
         let scanned = vec![
