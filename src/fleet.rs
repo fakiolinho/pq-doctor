@@ -410,6 +410,13 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
             "Turn TLS on, then make it post-quantum".into(),
         );
     }
+    if let Some(note) = crate::vpn::appliance_note(d) {
+        return (
+            "appliance-tls".into(),
+            "TLS ends on an appliance in front (network team / vendor)".into(),
+            format!("Appliance firmware or configuration: the network team or the vendor owns the upgrade ({note})"),
+        );
+    }
     if f.check.starts_with("versions-") {
         return (
             "versions".into(),
@@ -966,6 +973,18 @@ mod tests {
             "os": "Ubuntu 24.04", "labels": {"env": if asset.starts_with('p') { "prod" } else { "dev" }},
             "counts": {}, "coverage": {}, "findings": findings
         })
+    }
+
+    #[test]
+    fn appliance_rows_have_their_own_cause() {
+        let mut f = Finding::new("tls shop.example.com:443", Status::NotPq, "X25519 only")
+            .with_check("tls");
+        f.detail
+            .push_str("; likely F5 BIG-IP (BIGipServer cookie): check the vendor's firmware");
+        let (key, title, action) = cause_of(&f);
+        assert_eq!(key, "appliance-tls");
+        assert!(title.contains("appliance in front"), "{title}");
+        assert!(action.contains("network team or the vendor"), "{action}");
     }
 
     fn load(docs: &[Value]) -> Loaded {

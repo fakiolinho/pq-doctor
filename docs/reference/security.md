@@ -23,7 +23,7 @@ pq-doctor sends no telemetry and never checks for updates. Every connection it m
 | **Network** | Offline. `scan` connects only to this machine's own ports on `127.0.0.1`. The outbound rows (curl, PHP, Node.js, Python, Ruby, HTTPie, wget, Homebrew, git, nvm, PowerShell, gh) are inferred from library versions and say so. | `--online` |
 | **Privileges** | An ordinary user. pq-doctor reads what that user can read and ends the scan with one line naming what it couldn't, if anything. | Run as root, or with the Linux capabilities below. Nothing else to set |
 | **Ingress** | None. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. | `pq-doctor trace-server` (listens only on its `--listen` address) |
-| **Changes** | None. It runs version commands and config dumps and performs handshakes. `heal` only prints a plan. | `docker` copies a binary into each container and removes it (`docker --no-exec` and `image` don't) |
+| **Changes** | None. It runs version commands and config dumps, performs handshakes, and sends one `HEAD /` on HTTPS 443 to read appliance headers. `heal` only prints a plan. | `docker` copies a binary into each container and removes it (`docker --no-exec` and `image` don't) |
 | **Files written** | None. Results go to stdout. | `-o/--output <file>`: created with mode 0600 on unix |
 
 `--offline` is still accepted so old scripts keep working. It does nothing, because offline is the default.
@@ -81,15 +81,15 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 
 | Command or flag | Reads | Egress | Privileges |
 |---|---|---|---|
-| `scan` (default) | Config files under `--config-root` (crypto policy, Apache, Asterisk, FreeSWITCH, Kamailio), `nginx -T`, version output of installed tools and runtimes, `/proc/net/tcp{,6}` and `/proc/<pid>/…` of listening processes (Linux) or `lsof` (macOS), `~/.ssh/*.pub` (never private keys) | **None.** Local only: `127.0.0.1` on the HTTPS and SSH ports, 3389, 5432, 3306, 6380, 6379, 25, 587, 1433, 2484, 26257, 9093, 5671, 4222, 2379 and 8200, each only if open | None. Root or the capabilities below add root-only configs and other users' processes |
+| `scan` (default) | Config files under `--config-root` (crypto policy, Apache, Asterisk, FreeSWITCH, Kamailio), `nginx -T`, version output of installed tools and runtimes, `/proc/net/tcp{,6}` and `/proc/<pid>/…` of listening processes (Linux) or `lsof` (macOS), `~/.ssh/*.pub` (never private keys) | **None.** Local only: `127.0.0.1` on the HTTPS and SSH ports (HTTPS 443 also gets one `HEAD /` for appliance headers), 3389, 5432, 3306, 6380, 6379, 25, 587, 1433, 2484, 26257, 9093, 5671, 4222, 2379 and 8200, each only if open | None. Root or the capabilities below add root-only configs and other users' processes |
 | `scan --online` | Also `~/.config/gh/hosts.yml` | `pq.cloudflareresearch.com` TCP 443 (HTTPS GET `/cdn-cgi/trace`, one per installed client); `api.github.com` TCP 443, or your GitHub Enterprise hosts, a TLS handshake only, if `gh` is installed; DNS for those names | As `scan` |
 | `scan --trace-url <url>` (or `trace_url` in the config file) | As `scan` | The trace requests go to that URL's host and port instead of Cloudflare's. On this machine (`127.0.0.1`, `localhost`, its own address) it needs no `--online` and works air-gapped; elsewhere it needs `--online` | As `scan` |
 | `--airgapped` (any command; also `PQ_DOCTOR_NETWORK=off` or the config file) | As the command | Nothing beyond this machine and no DNS. Commands whose targets are elsewhere stop with exit 1 before any connection | As the command |
-| `scan --domain <name>` | As `scan` | `<name>` TCP 443 (TLS handshake) and TCP 22 (SSH key exchange); DNS | As `scan` |
+| `scan --domain <name>` | As `scan` | `<name>` TCP 443 (TLS handshake, then one `HEAD /` for appliance headers) and TCP 22 (SSH key exchange); DNS | As `scan` |
 | `scan` as root (or with the capabilities) | As `scan`, plus root-only configs and other users' processes | As `scan` | Root, or on Linux `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` |
 | `heal` | As `scan` (it runs the same audit) | As `scan`, with the same flags | As `scan` |
 | `heal --from <file>` | The saved report | None | None |
-| `probe <targets>` | `--file` lists | Each target's host, TCP, its port (TLS handshake, SSH key exchange, or the protocol's STARTTLS step first); DNS for names | None |
+| `probe <targets>` | `--file` lists | Each target's host, TCP, its port (TLS handshake, SSH key exchange, or the protocol's STARTTLS step first; HTTPS 443 also gets one `HEAD /` for appliance headers); DNS for names | None |
 | `probe ike://<host>` (or `<host>:500`) | `--file` lists | The host, **UDP 500** (or the port given; 4500 adds the NAT-T marker): IKE_SA_INIT requests only, at most 4 (a COOKIE retry and one retry with the group the responder asks for), each sent at most twice. Never IKE_AUTH: no SA is set up and the responder's half-open state times out. DNS for names | None |
 | `k8s` | The pod's service-account token and CA under `/var/run/secrets/kubernetes.io/serviceaccount` | The Kubernetes API (`$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT`, TCP, HTTPS, certificate verified); each Service port that looks like TLS, SSH or a database (`<svc>.<ns>.svc`, TCP, the Service port; every TCP port with `--all-ports`); each Ingress TLS host TCP 443; cluster DNS | RBAC `list` on `services` and `networking.k8s.io/ingresses`, `get` on namespace `kube-system` (the report's asset; optional); no root, no capabilities |
 | `k8s` with the namespace-scoped manifest | As `k8s`, plus the service account's `namespace` file | As `k8s`, after the cluster-wide list is refused (403): the API lists of one namespace (the pod's, or each `--namespace`), and only its Services and Ingress hosts | RBAC (a Role): `list` on `services` and `networking.k8s.io/ingresses` in that namespace only; nothing cluster-scoped |
@@ -139,14 +139,14 @@ This is every place in the source that makes network contact or benefits from pr
 | Where (`src/`) | Contact | Destination | When |
 |---|---|---|---|
 | `host.rs` `openssl_knows_mlkem` | `openssl s_client -groups X25519MLKEM768 -connect 127.0.0.1:9` | This machine, a closed port: tests whether the group name is accepted, no handshake | `scan`, `heal` |
-| `host.rs` `audit`, `ssh.rs` | `tls::port_open` and a TLS, STARTTLS or SSH handshake | `127.0.0.1` on the ports in `host::local_ports` (HTTPS and SSH ports, RDP, PostgreSQL, MySQL, Redis, SMTP, and `LOCAL_SERVICES`) | `scan`, `heal`; a closed port costs one refused connect |
+| `host.rs` `audit`, `ssh.rs` | `tls::port_open`, a TLS, STARTTLS or SSH handshake, and one `HEAD /` on HTTPS 443 | `127.0.0.1` on the ports in `host::local_ports` (HTTPS and SSH ports, RDP, PostgreSQL, MySQL, Redis, SMTP, and `LOCAL_SERVICES`) | `scan`, `heal`; a closed port costs one refused connect |
 | `net.rs` | The gate: `allow` before every connection and every network child process; records the contacts | | Always. Air-gapped, it refuses everything but this machine |
 | `host.rs` curl, HTTPie, PHP, Node.js, Python, Ruby | One HTTPS GET of the trace URL per client, with that client's own TLS stack, after `net::trace_request` | `pq.cloudflareresearch.com:443`, or the `--trace-url` host | Only when the gate allows: `--online`, or a trace URL on this machine (`PQD_OFFLINE=1` is set for the snippets otherwise) |
 | `workstation.rs` Homebrew (curl, Ruby), git over HTTPS, wget, nvm | One HTTPS GET of the trace URL per client, after `net::trace_request` | As above | As above |
 | `workstation.rs` `gh_finding` | TLS handshake, no HTTP request, no credentials | `api.github.com:443`, or the hosts in `~/.config/gh/hosts.yml` | Only with `--online`, if `gh` is installed (the gate refuses it otherwise) |
 | `workstation.rs` `docker_hint` | `docker ps` | The local Docker daemon | `scan`, if the `docker` CLI is installed |
 | `windows.rs` | PowerShell `Invoke-WebRequest` of the trace URL | `pq.cloudflareresearch.com:443`, or the `--trace-url` host | Windows, when the gate allows (as above) |
-| `outside.rs` | TLS handshake and SSH key exchange | `--domain` names, TCP 443 and 22 | Only with `--domain` |
+| `outside.rs` | TLS handshake, one `HEAD /` on 443, and SSH key exchange | `--domain` names, TCP 443 and 22 | Only with `--domain` |
 | `main.rs` pcap arm, `pcap::probe_targets` | TLS handshakes (as `probe`) | Servers named in the capture (DNS answers, SNI), TCP on their port, usually 443 | Only `pcap --probe --online` |
 | `target.rs` `probe_all` | Handshakes | The targets named on the command line or in `--file` | `probe` |
 | `ike.rs` `probe`, through `net.rs` `udp_connect` | IKEv2 IKE_SA_INIT over UDP, nothing after it | `ike://` targets, UDP 500 (or their port) | `probe ike://` |

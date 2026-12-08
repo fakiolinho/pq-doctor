@@ -281,7 +281,9 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
             }
         }
     };
-    f.with_evidence(evidence)
+    let mut f = f.with_evidence(evidence);
+    crate::vpn::appliance_hint_with_headers(&mut f, &p.headers);
+    f
 }
 
 /// A service where TLS is optional: a handshake gives the usual verdict; a

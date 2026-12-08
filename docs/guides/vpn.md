@@ -93,20 +93,26 @@ WireGuard's handshake is Noise with Curve25519 ([protocol](https://www.wireguard
 
 WireGuard configs are root-only: without sudo the row is unknown and the scan ends with a line saying sudo shows more.
 
-## Appliances
+## One hop out: appliances
 
-A firewall or VPN appliance's cryptography comes from the vendor's firmware. When a probed TLS port presents an appliance's **default** certificate, a classical row adds "likely &lt;vendor&gt;" and the fix plan links the vendor's post-quantum documentation:
+With `scan --domain`, pq-doctor probes your name the way a visitor does and compares it with the inside view. When they differ, something in front terminates TLS: a CDN, a load balancer, or an appliance. `probe https://host` from outside shows the same thing. The appliance's TLS stack comes from its firmware, so the fix belongs to the network team or the vendor, not to the server's package manager.
+
+When the outside row presents an appliance's **default certificate** or a **documented response header/cookie**, a classical row adds "likely &lt;vendor&gt;" and the fix says **fix owned by: appliance firmware or configuration (network team / vendor)** with the vendor's documentation.
 
 | Appliance | Recognised by | Vendor PQC documentation |
 |---|---|---|
 | Fortinet (FortiGate and other Fortinet products) | Issuer `fortinet-subca…` (the factory certificate) or subject CN `FortiGate` ([Fortinet community](https://community.fortinet.com/t5/FortiGate/Troubleshooting-Tip-The-Fortinet-Factory-certificate-shows-CN/ta-p/424996)) | [FortiOS 7.6: PQC for IPsec key exchange](https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631) |
-| Citrix NetScaler | Self-signed `CN=default XXXXXX` (`ns-server-certificate`, [NetScaler docs](https://docs.netscaler.com/us/en/citrix-adc/current-release/ssl/ssl-certificates/install-link-and-update-certificates.html)) | [Hybrid PQC on the front end](https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html) |
+| Citrix NetScaler | Self-signed `CN=default XXXXXX` (`ns-server-certificate`, [NetScaler docs](https://docs.netscaler.com/us/en/citrix-adc/current-release/ssl/ssl-certificates/install-link-and-update-certificates.html)); or an `NSC_…` cookie, `NS-CACHE`/`NetScaler` `Server` header, or `X-Citrix` header | [Hybrid PQC on the front end](https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html) |
+| F5 BIG-IP | A `BIGipServer…` persistence cookie; a `BigIP`/`BIG-IP` `Server` header; or an `X-F5` header (its default `CN=localhost.localdomain` is shared with other systems, so the certificate alone is not enough) | [BIG-IP 17.5.1: X25519MLKEM768 in TLS 1.3](https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-release-notes/big-ip-new-features.html) |
 
-Left out because the default certificate isn't documented or isn't distinctive: **Cisco ASA/FTD** (its temporary self-signed certificate has no documented name), **Palo Alto** PAN-OS, and **F5 BIG-IP** (its default `CN=localhost.localdomain` is also the default on other Linux systems). An IKE_SA_INIT answer doesn't identify the vendor reliably either, so `ike://` rows carry no hint. For these, the vendors' own documentation:
+pq-doctor sends one `HEAD /` after the mixed handshake on HTTPS port 443, and keeps only the header names and values it needs to recognise these vendors. A generic `Server: nginx` is never called an appliance.
+
+Left out because the evidence isn't distinctive enough: **Cisco ASA/FTD** (its temporary self-signed certificate has no documented name), **Palo Alto** PAN-OS, and any appliance whose headers don't name it. For these, the vendors' own documentation:
 
 - Palo Alto PAN-OS 11.2 and 12.1+: [post-quantum IKEv2 VPNs (RFC 9242 and RFC 9370)](https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features)
 - Cisco IOS XE 26.1: [ML-KEM for IPsec](https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9) (a Cisco blog post; no ASA/FTD guide found)
-- F5 BIG-IP 17.5.1: [X25519MLKEM768 in TLS 1.3](https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-release-notes/big-ip-new-features.html)
+
+The fleet report gives these rows their own cause, **TLS ends on an appliance in front**, so they don't land in the server team's queue. There is no version recommendation without the vendor's source: the row links what the vendor documents and says who owns the upgrade.
 
 ## Fixing
 

@@ -68,11 +68,16 @@ pub fn compare(inside: &[Finding], outside: &[Finding]) -> Vec<Finding> {
         if i.status == o.status {
             continue;
         }
+        // The outside row may already name an appliance from its default
+        // certificate or a BIGipServer/NSC_ cookie; carry that here.
+        let note = crate::vpn::appliance_note(&o.detail)
+            .map(|n| format!("; the edge shows {n}"))
+            .unwrap_or_default();
         let (status, detail) = match (i.status, o.status) {
             (Status::Pq, _) => (
                 Status::NotPq,
                 format!(
-                    "inside negotiates {}, outside gets {}: something in front (CDN, load balancer, TLS proxy) terminates {name} classically",
+                    "inside negotiates {}, outside gets {}: something in front (CDN, load balancer, TLS proxy) terminates {name} classically{note}",
                     kex(&i),
                     kex(&o)
                 ),
@@ -80,14 +85,18 @@ pub fn compare(inside: &[Finding], outside: &[Finding]) -> Vec<Finding> {
             (_, Status::Pq) => (
                 Status::Partial,
                 format!(
-                    "outside gets {} (the edge is PQ), but this box negotiates {}: the edge-to-origin leg is classical",
+                    "outside gets {} (the edge is PQ), but this box negotiates {}: the edge-to-origin leg is classical{note}",
                     kex(&o),
                     kex(&i)
                 ),
             ),
             _ => (
                 Status::Partial,
-                format!("inside: {}, outside: {}", i.status.word(), o.status.word()),
+                format!(
+                    "inside: {}, outside: {}{note}",
+                    i.status.word(),
+                    o.status.word()
+                ),
             ),
         };
         out.push(
@@ -128,6 +137,27 @@ mod tests {
         assert_eq!(c[0].status, Status::NotPq);
         assert!(
             c[0].detail.contains("terminates HTTPS classically"),
+            "{}",
+            c[0].detail
+        );
+    }
+
+    #[test]
+    fn an_appliance_is_named_in_the_compare_row() {
+        let inside = [row(
+            "HTTPS on this box (:443)",
+            Status::Pq,
+            "X25519MLKEM768",
+        )];
+        let mut outside = row("outside https://shop.example.com", Status::NotPq, "X25519");
+        outside.detail =
+            "TLS 1.3, classical only: X25519; likely F5 BIG-IP (BIGipServer cookie): check the vendor's firmware"
+                .into();
+        let c = compare(&inside, &[outside]);
+        assert_eq!(c.len(), 1);
+        assert!(
+            c[0].detail
+                .contains("the edge shows F5 BIG-IP (BIGipServer cookie)"),
             "{}",
             c[0].detail
         );

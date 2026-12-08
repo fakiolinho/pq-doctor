@@ -601,6 +601,10 @@ fn air_gapped_plan_shows_refusals() {
     );
     assert!(out.contains("  - 127.0.0.1:8443/tcp"), "{out}");
     assert!(
+        out.contains("example.com:443/tcp: TLS handshake, then one HEAD / for appliance headers"),
+        "{out}"
+    );
+    assert!(
         out.contains("Network policy\n  - air-gapped by PQ_DOCTOR_NETWORK=off"),
         "{out}"
     );
