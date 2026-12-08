@@ -322,9 +322,10 @@ jobs:
           targets: x86_64-unknown-freebsd
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y clang lld llvm
-      # The release builds it the same way and runs it on FreeBSD 14 and 15.
-      - run: scripts/build_freebsd.sh
-      - run: file target/x86_64-unknown-freebsd/release/pq-doctor | grep -q "FreeBSD"
+      # A compile check: the release workflow builds the optimized binary the
+      # same way and smoke-tests it on FreeBSD 14 and 15.
+      - run: PROFILE=debug scripts/build_freebsd.sh
+      - run: file target/x86_64-unknown-freebsd/debug/pq-doctor | grep -q "FreeBSD"
 
   package:
     name: Package
