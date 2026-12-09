@@ -33,7 +33,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: v
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
@@ -59,11 +59,11 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: cargo build --locked
       - run: scripts/shell_files.sh target/debug/pq-doctor shell-files
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: shell-files
           path: shell-files/
@@ -86,12 +86,12 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: shell-files
           path: shell-files
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: ${{ matrix.target }}
       - name: musl toolchain
@@ -131,7 +131,7 @@ jobs:
               tar -czf "out/pq-doctor-$TARGET.tar.gz" pq-doctor README.md LICENSE completions man
               ;;
           esac
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bin-${{ matrix.target }}
           path: out/*
@@ -146,12 +146,12 @@ jobs:
     needs: [version, shell-files]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: shell-files
           path: shell-files
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: x86_64-unknown-freebsd
       - run: sudo apt-get update && sudo apt-get install -y clang lld llvm
@@ -163,7 +163,7 @@ jobs:
           cp -R shell-files/completions shell-files/man .
           cp target/x86_64-unknown-freebsd/release/pq-doctor .
           tar -czf out/pq-doctor-x86_64-unknown-freebsd.tar.gz pq-doctor README.md LICENSE completions man
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bin-x86_64-unknown-freebsd
           path: out/*
@@ -177,12 +177,12 @@ jobs:
         release: ["14.4", "15.1"]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: bin-x86_64-unknown-freebsd
           path: out
       - run: tar -xzf out/pq-doctor-x86_64-unknown-freebsd.tar.gz
-      - uses: vmactions/freebsd-vm@v1.6.0
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
           release: ${{ matrix.release }}
           usesh: true
@@ -200,8 +200,8 @@ jobs:
     needs: [version, binaries]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: bin-*-linux-musl
           path: bins
@@ -236,7 +236,7 @@ jobs:
           files='test -s /usr/share/bash-completion/completions/pq-doctor && test -s /usr/share/fish/vendor_completions.d/pq-doctor.fish'
           docker run --rm -v "$PWD/out:/out:ro" ubuntu:24.04 sh -c "dpkg -i /out/pq-doctor_amd64.deb && pq-doctor --version && pq-doctor --offline --brief && $files && test -s /usr/share/zsh/vendor-completions/_pq-doctor && dpkg -L pq-doctor | grep -qx /usr/share/man/man1/pq-doctor.1.gz"
           docker run --rm -v "$PWD/out:/out:ro" fedora:latest sh -c "dnf install -y -q /out/pq-doctor.x86_64.rpm && pq-doctor --version && pq-doctor --offline --brief && $files && test -s /usr/share/zsh/site-functions/_pq-doctor && rpm -ql pq-doctor | grep -qx /usr/share/man/man1/pq-doctor.1.gz"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: packages
           path: out/*
@@ -250,19 +250,19 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: bin-*
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: packages
           path: dist
       - name: install.sh and install.ps1
         run: cp install.sh install.ps1 dist/
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: SBOM (CycloneDX) of the crate and its dependencies
         run: |
           cargo install cargo-cyclonedx --locked --quiet
@@ -276,7 +276,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: python3 scripts/krew_manifest.py "$VERSION" dist/SHA256SUMS > pq-doctor.krew.yaml && cat pq-doctor.krew.yaml
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
             dist/*.tar.gz
@@ -305,7 +305,7 @@ jobs:
     needs: [version, github-release]
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install with install.ps1 and run
         shell: pwsh
         env:
@@ -326,11 +326,11 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # cosign 3: signatures in the Sigstore bundle format, which current
       # `cosign verify` looks for by default.
-      - uses: sigstore/cosign-installer@v4.1.4
-      - uses: actions/download-artifact@v8
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: bin-*-linux-musl
           path: bins
@@ -343,8 +343,8 @@ jobs:
             tar -xzf "bins/pq-doctor-$arch-unknown-linux-musl.tar.gz" -C "dist/linux-$docker_arch" pq-doctor
           done
           file dist/linux-*/pq-doctor
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -372,14 +372,14 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
           echo "Pushing to: $GHCR ${hub:-(Docker Hub mirror off)}"
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         if: steps.images.outputs.hub != ''
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       # QEMU only for the alpine flavour's `apk add`; the default image just
       # copies the binaries.
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       - name: Tags for both flavours
         id: tags
         env:
@@ -429,20 +429,20 @@ jobs:
           docker buildx build --platform linux/amd64 --load -f Dockerfile.release -t pqd-scan:default .
           docker buildx build --platform linux/amd64 --load -f Dockerfile.release-alpine -t pqd-scan:alpine .
       - name: Scan the default image (Trivy)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: pqd-scan:default
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
       - name: Scan the alpine image (Trivy)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: pqd-scan:alpine
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         id: push
         with:
           context: .
@@ -454,7 +454,7 @@ jobs:
           # BuildKit attaches an SPDX SBOM and SLSA provenance to the image.
           sbom: true
           provenance: mode=max
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         id: push-alpine
         with:
           context: .
@@ -513,7 +513,7 @@ jobs:
         id: hub-description
         if: steps.images.outputs.hub != ''
         continue-on-error: true
-        uses: peter-evans/dockerhub-description@v5
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -523,12 +523,12 @@ jobs:
       - name: Say so if the Docker Hub description wasn't updated
         if: steps.hub-description.outcome == 'failure'
         run: echo "::warning title=Docker Hub description not updated::Docker Hub refused the update (Forbidden). DOCKERHUB_TOKEN needs Read, Write, Delete access."
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push-alpine.outputs.digest }}
@@ -546,12 +546,12 @@ jobs:
       packages: write
       id-token: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
         with:
           version: v4.3.2
-      - uses: sigstore/cosign-installer@v4.1.4
-      - uses: docker/login-action@v4
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -617,7 +617,7 @@ jobs:
     # release itself still succeeds.
     continue-on-error: true
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: packages
           path: pkgs
@@ -649,7 +649,7 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: vedantmgoyal9/winget-releaser@v2
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
           identifier: fakiolinho.pq-doctor
           version: ${{ needs.version.outputs.version }}
@@ -666,9 +666,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: rust-lang/crates-io-auth-action@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
         id: auth
       - name: Publish
         env:
