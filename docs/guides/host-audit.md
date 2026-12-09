@@ -28,8 +28,8 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | Row | Appears when | What it tests |
 |---|---|---|
 | **System crypto policy** | RHEL family (Rocky, Alma, CentOS, RHEL, Oracle, Fedora) | Whether the policy's OpenSSL group list includes ML-KEM. **EL9 ships OpenSSL 3.5 with a DEFAULT policy that drops it.** |
-| **System OpenSSL** | `openssl` is installed | Tested: asks it to use `X25519MLKEM768` (offline), so LibreSSL, BoringSSL and patched builds get a definite answer |
-| **Homebrew OpenSSL** | Homebrew's `openssl` is installed | Same test |
+| **System OpenSSL** | `openssl` is installed | Tested (asks it to use `X25519MLKEM768`), plus its `openssl.cnf`/`OPENSSL_CONF` `Groups`/`MaxProtocol` and includes |
+| **Homebrew OpenSSL** | Homebrew's `openssl` is installed | Same test and config check |
 | **HTTPS on this box (:443)** | Something listens on 443 | Two real handshakes to `127.0.0.1:443` |
 | **nginx config** | `nginx` is installed | The OpenSSL nginx runs with, and any `ssl_ecdh_curve` that pins classical groups (needs root) |
 | **Apache config** | Apache is installed (`apachectl`, `apache2` or `httpd`) or its config exists | The OpenSSL mod_ssl links, and any `SSLOpenSSLConfCmd Curves`/`Groups` that pins classical groups or `SSLProtocol` that leaves out TLS 1.3 |

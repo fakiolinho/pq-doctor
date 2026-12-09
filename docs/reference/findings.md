@@ -27,12 +27,13 @@ The first five are the statuses. The table, the HTML report and the Markdown exp
 
 ### System OpenSSL {#system-openssl}
 
-The TLS library most things on the host link against (nginx, curl, PHP, Postfix, Ruby, Python). pq-doctor runs `openssl version` and then **tests** it: it asks the library to use `X25519MLKEM768` and checks whether it refuses.
+The TLS library most things on the host link against (nginx, curl, PHP, Postfix, Ruby, Python). pq-doctor runs `openssl version` and then **tests** it: it asks the library to use `X25519MLKEM768` and checks whether it refuses. It also reads the config the binary would load (`OPENSSL_CONF`, or its `OPENSSLDIR`/`openssl.cnf`, or one next to the library) and its includes, with `OPENSSL_CONF_INCLUDE` as their path prefix. A relative `.include` is resolved against the process's working directory, as OpenSSL does. A config that names its defaults indirectly (`openssl_conf` → `ssl_conf` → `system_default`) is followed. A service that links a library but has no config pq-doctor can find is **unknown**, not PQ by default, and so is a service whose environment pq-doctor cannot read (always on macOS and Windows, or another user's process on Linux), because it could set `OPENSSL_CONF`.
 
-- **PQ ready**: OpenSSL 3.5+ supports ML-KEM and offers it by default.
+- **PQ ready**: OpenSSL 3.5+ supports ML-KEM and offers it by default, and `[system_default_sect]` doesn't remove it.
 - **partly ready**: it supports ML-KEM, but the defaults don't offer it.
-- **not PQ ready**: the library refuses the group. Typical causes are OpenSSL 3.0–3.4, OpenSSL 1.1.1, or macOS's LibreSSL.
-- **Fix**: move to a distro release with OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL/Rocky 10, Fedora 42+, Alpine 3.22+). On macOS, use Homebrew's `openssl@3` and Homebrew builds of the tools that matter.
+- **not PQ ready**: the library refuses the group, or a `Groups` line leaves out `X25519MLKEM768`, or `MaxProtocol` is below TLS 1.3. Typical causes are OpenSSL 3.0–3.4, OpenSSL 1.1.1, macOS's LibreSSL, or an `openssl.cnf` override.
+- **unknown**: the version or the config could not be read; pq-doctor won't guess.
+- **Fix**: move to a distro release with OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL/Rocky 10, Fedora 42+, Alpine 3.22+), and remove `Groups`/`MaxProtocol` overrides from `openssl.cnf` or `OPENSSL_CONF`. On macOS, use Homebrew's `openssl@3` and Homebrew builds of the tools that matter.
 
 ### Homebrew OpenSSL {#homebrew-openssl}
 

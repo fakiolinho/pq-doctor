@@ -730,10 +730,30 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: None,
         },
 
-        "homebrew-openssl" => Remedy {
-            summary: "Homebrew's OpenSSL is older than 3.5, so Homebrew builds of curl, PHP, Ruby and Python stay classical.".into(),
-            steps: vec![homebrew_upgrade()],
-            verify: Some("$(brew --prefix openssl)/bin/openssl version   # 3.5.0 or newer".into()),
+        "homebrew-openssl" => {
+            let config_problem = openssl_config_problem(f.detail.as_str());
+            let unreadable = f.detail.contains("could not be read");
+            let mut steps = Vec::new();
+            if unreadable {
+                steps.push(step("pq-doctor could not read Homebrew's OpenSSL config. Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again."));
+            }
+            if config_problem {
+                steps.push(openssl_config_step());
+            }
+            if !unreadable || config_problem {
+                steps.push(homebrew_upgrade());
+            }
+            Remedy {
+                summary: if config_problem {
+                    "Homebrew's OpenSSL config removes ML-KEM, so Homebrew builds of curl, PHP, Ruby and Python stay classical even on 3.5.".into()
+                } else if unreadable {
+                    "pq-doctor could not read Homebrew's OpenSSL config, so it can't confirm ML-KEM support.".into()
+                } else {
+                    "Homebrew's OpenSSL is older than 3.5, so Homebrew builds of curl, PHP, Ruby and Python stay classical.".into()
+                },
+                steps,
+                verify: Some("$(brew --prefix openssl)/bin/openssl version   # 3.5.0 or newer".into()),
+            }
         },
 
         "system-openssl" if f.status == Status::Partial => Remedy {
@@ -757,17 +777,45 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             verify: Some("openssl version   # should now say OpenSSL 3.5+\npq-doctor".into()),
         },
 
-        "system-openssl" => Remedy {
-            summary: if f.status == Status::Unknown {
-                "pq-doctor can't confirm ML-KEM support from this library's version, and everything that links it (nginx, curl, PHP, Postfix, ...) depends on it.".into()
-            } else {
-                "The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP, Postfix, ...) is classical.".into()
-            },
-            steps: vec![
-                os.openssl_upgrade(),
-                step("Restart services after the upgrade so they load the new library."),
-            ],
-            verify: Some("openssl version   # 3.5.0 or newer\nopenssl list -kem-algorithms | grep -i mlkem".into()),
+        "system-openssl" => {
+            let config_problem = openssl_config_problem(f.detail.as_str());
+            let unreadable = f.detail.contains("could not be read");
+            let missing = f.detail.contains("no OpenSSL config found")
+                || f.detail.contains("statically linked, so its config");
+            let mut steps = Vec::new();
+            if unreadable {
+                steps.push(step("pq-doctor could not read the OpenSSL config. Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again."));
+            }
+            if missing {
+                steps.push(step("pq-doctor could not find the config for this library. Set OPENSSL_CONF for the service, or point the scan at the library's OPENSSLDIR, then look again."));
+            }
+            if config_problem {
+                steps.push(openssl_config_step());
+                steps.push(step("For one service, change its OPENSSL_CONF/OPENSSL_CONF_INCLUDE instead, then restart it."));
+            }
+            if !missing && (!unreadable || config_problem) {
+                steps.push(os.openssl_upgrade());
+                steps.push(step(
+                    "Restart services after the upgrade so they load the new library.",
+                ));
+            }
+            Remedy {
+                summary: if config_problem {
+                    "An OpenSSL config line removes ML-KEM, so everything that links the system library (nginx, curl, PHP, Postfix, ...) is classical even on 3.5.".into()
+                } else if f.status == Status::Unknown {
+                    if unreadable {
+                        "pq-doctor could not read the OpenSSL config, so it can't confirm ML-KEM support for everything that links this library (nginx, curl, PHP, Postfix, ...).".into()
+                    } else if missing {
+                        "pq-doctor could not find this OpenSSL library's config, so it can't confirm ML-KEM support for the services that load it.".into()
+                    } else {
+                        "pq-doctor can't confirm ML-KEM support from this library's version, and everything that links it (nginx, curl, PHP, Postfix, ...) depends on it.".into()
+                    }
+                } else {
+                    "The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP, Postfix, ...) is classical.".into()
+                },
+                steps,
+                verify: Some("openssl version   # 3.5.0 or newer\nopenssl list -kem-algorithms | grep -i mlkem".into()),
+            }
         },
 
         "nginx" if d.contains("pins classical") => Remedy {
@@ -1457,6 +1505,14 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
     for (name, d) in &todo {
         if d.starts_with("JVM:") {
             steps.push(jvm_step(name, d));
+        } else if openssl_config_problem(d) {
+            steps.push(step(format!(
+                "{name}: an OpenSSL config line removes ML-KEM. Remove the Groups/MaxProtocol override from its OPENSSL_CONF (or the system openssl.cnf), or include X25519MLKEM768 and TLS 1.3, then restart it."
+            )));
+        } else if d.contains("pq-doctor can't tell its OpenSSL groups") {
+            steps.push(step(format!(
+                "{name}: pq-doctor could not read its OpenSSL config. Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again."
+            )));
         }
     }
     let mut groups: Vec<(&'static str, Vec<String>)> = Vec::new();
@@ -1534,6 +1590,17 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
         steps,
         verify: Some("pq-doctor scan -v   # the Listening services row".into()),
     }
+}
+
+fn openssl_config_problem(detail: &str) -> bool {
+    detail.contains("Groups =") || detail.contains("MaxProtocol =")
+}
+
+fn openssl_config_step() -> Step {
+    code(
+        "A line in openssl.cnf removes ML-KEM. In [system_default_sect], put the hybrid first and keep TLS 1.3:",
+        "[system_default_sect]\nGroups = X25519MLKEM768:X25519:P-256:P-384\nMaxProtocol = TLSv1.3",
+    )
 }
 
 fn provider_unknown(text: &str) -> bool {
@@ -3374,6 +3441,36 @@ mod tests {
         assert!(remedy(&row, &os).unwrap().steps[0]
             .text
             .contains("could not read its runtime settings"));
+    }
+
+    #[test]
+    fn openssl_config_remedy() {
+        let row = f(
+            "System OpenSSL",
+            Status::NotPq,
+            "OpenSSL 3.5.4: openssl.cnf Groups = X25519 leaves out ML-KEM",
+        )
+        .with_check("system-openssl");
+        let r = remedy(&row, &Os::Ubuntu(24, 4)).unwrap();
+        assert!(r.summary.contains("config line removes ML-KEM"));
+        assert!(r.steps.iter().any(|s| s
+            .code
+            .as_deref()
+            .is_some_and(|c| c.contains("Groups = X25519MLKEM768"))));
+
+        let unreadable = f(
+            "System OpenSSL",
+            Status::Unknown,
+            "OpenSSL 3.5.4: /etc/ssl/openssl.cnf could not be read; pq-doctor can't tell its OpenSSL groups",
+        )
+        .with_check("system-openssl");
+        let r = remedy(&unreadable, &Os::Ubuntu(24, 4)).unwrap();
+        assert!(r.summary.contains("could not read"));
+        assert!(r.steps.iter().any(|s| s.text.contains("permissions")));
+        assert!(!r.steps.iter().any(|s| s
+            .code
+            .as_deref()
+            .is_some_and(|c| c.contains("Groups = X25519MLKEM768"))));
     }
 
     fn ubuntu_server() -> Vec<Finding> {
