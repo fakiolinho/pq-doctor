@@ -83,6 +83,9 @@ impl Config {
             if let Some(lib) = lib {
                 if let Some(dir) = Path::new(lib).parent() {
                     paths.push(dir.join("../ssl/openssl.cnf"));
+                    paths.push(dir.join("../etc/openssl/openssl.cnf"));
+                    paths.push(dir.join("../etc/ssl/openssl.cnf"));
+                    paths.push(dir.join("../../../etc/openssl@3/openssl.cnf"));
                     paths.push(dir.join("openssl.cnf"));
                     paths.push(dir.join("../openssl.cnf"));
                 }
@@ -90,6 +93,7 @@ impl Config {
             for p in [
                 "/etc/ssl/openssl.cnf",
                 "/usr/lib/ssl/openssl.cnf",
+                "/etc/pki/tls/openssl.cnf",
                 "/usr/local/etc/openssl@3/openssl.cnf",
             ] {
                 paths.push(PathBuf::from(p));
@@ -106,6 +110,14 @@ impl Config {
                     ..Default::default()
                 };
             }
+        }
+        // A linked library with no config we could find may load one from a
+        // custom OPENSSLDIR we don't know; don't fall back to the PQ default.
+        if let Some(lib) = lib {
+            return Self {
+                problem: Some(format!("no OpenSSL config found for {lib}")),
+                ..Default::default()
+            };
         }
         Self::default()
     }
@@ -154,14 +166,7 @@ impl Config {
             };
             let key = key.trim().trim_start_matches('.');
             if key.eq_ignore_ascii_case("include") {
-                self.include(
-                    Path::new(value.trim()),
-                    path,
-                    depth,
-                    seen,
-                    include_prefix,
-                    read,
-                )?;
+                self.include(Path::new(value.trim()), depth, seen, include_prefix, read)?;
                 continue;
             }
             let default_section = section.eq_ignore_ascii_case("system_default_sect")
@@ -184,7 +189,6 @@ impl Config {
     fn include(
         &mut self,
         inc: &Path,
-        from: &Path,
         depth: usize,
         seen: &mut Vec<String>,
         include_prefix: Option<&str>,
@@ -198,7 +202,9 @@ impl Config {
         } else if let Some(prefix) = include_prefix.filter(|p| !p.is_empty()) {
             Path::new(prefix).join(inc)
         } else {
-            from.parent().unwrap_or_else(|| Path::new(".")).join(inc)
+            // OpenSSL resolves a relative .include against the process cwd
+            // (the include prefix defaults to cwd), not the including file.
+            inc.to_path_buf()
         };
         let key = resolved.to_string_lossy().to_string();
         if seen.contains(&key) {
@@ -342,18 +348,37 @@ mod tests {
     #[test]
     fn includes_are_followed_and_last_wins() {
         let d = tmp("include");
-        let main = d.join("openssl.cnf");
+        let config_dir = d.join("config");
+        let cwd = d.join("cwd");
+        fs::create_dir_all(&config_dir).unwrap();
+        fs::create_dir_all(&cwd).unwrap();
+        let main = config_dir.join("openssl.cnf");
         fs::write(
             &main,
             "[system_default_sect]\nGroups = X25519MLKEM768:X25519\n.include = extra.cnf\n",
         )
         .unwrap();
+        // A relative include is resolved against the process cwd, not the
+        // including file's directory.
         fs::write(
-            d.join("extra.cnf"),
+            config_dir.join("extra.cnf"),
+            "[system_default_sect]\nGroups = X25519MLKEM768\n",
+        )
+        .unwrap();
+        fs::write(
+            cwd.join("extra.cnf"),
             "[system_default_sect]\nGroups = X25519\n",
         )
         .unwrap();
-        let cfg = Config::load(&main, None, &crate::java::read_text).unwrap();
+        let read = |p: &Path| {
+            let p = if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                cwd.join(p)
+            };
+            crate::java::read_text(&p)
+        };
+        let cfg = Config::load(&main, None, &read).unwrap();
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
     }
@@ -393,6 +418,51 @@ mod tests {
         );
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn a_service_finds_a_homebrew_config_above_its_library() {
+        let d = tmp("homebrew-config");
+        let lib = d.join("opt/homebrew/opt/openssl@3/lib/libssl.3.dylib");
+        fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        let config = d.join("opt/homebrew/etc/openssl@3/openssl.cnf");
+        fs::create_dir_all(config.parent().unwrap()).unwrap();
+        fs::write(&config, "[system_default_sect]\nGroups = X25519\n").unwrap();
+        let cfg = Config::service(
+            None,
+            None,
+            Some(&lib.to_string_lossy()),
+            crate::java::read_text,
+            |p| p.exists(),
+        );
+        assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn a_service_with_no_config_for_its_library_is_unknown() {
+        let d = tmp("lib-no-config");
+        let lib = d.join("opt/openssl/lib/libssl.so.3");
+        fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        let cfg = Config::service(
+            None,
+            None,
+            Some(&lib.to_string_lossy()),
+            |_| None,
+            |_| false,
+        );
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::Unknown);
+        assert!(detail.contains("no OpenSSL config found"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn a_service_config_that_cannot_be_read_is_unknown() {
+        let cfg = Config::service(None, None, Some("/usr/lib/libssl.so.3"), |_| None, |_| true);
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::Unknown);
+        assert!(detail.contains("could not be read"));
     }
 
     #[test]

@@ -1189,7 +1189,12 @@ impl Scanner {
             p.openssl_conf_include.as_deref(),
             lib,
             |path| p.read_text(path),
-            |path| std::fs::symlink_metadata(p.read_path(&path.to_string_lossy())).is_ok(),
+            |path| match std::fs::symlink_metadata(p.read_path(&path.to_string_lossy())) {
+                Ok(_) => true,
+                // A path we may not stat is not absent: it could hold a
+                // restrictive config, so let the caller report it unknown.
+                Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+            },
         )
     }
 
@@ -1775,6 +1780,23 @@ mod tests {
             soname_version("/opt/x/libssl.1.0.0.dylib").as_deref(),
             Some("OpenSSL 1.0.0")
         );
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn an_unreadable_environment_makes_an_openssl_service_unknown() {
+        let p = Proc {
+            env_read: false,
+            ..Default::default()
+        };
+        let cfg = Scanner::openssl_config(&p, Some("/usr/lib/libssl.so.3"));
+        let s = Stack::OpenSsl {
+            text: "OpenSSL 3.5.1".into(),
+            lib: Some("/usr/lib/libssl.so.3".into()),
+            config: Some(cfg),
+        };
+        assert_eq!(s.verdict().0, Some(Status::Unknown));
+        assert!(s.verdict().1.contains("OPENSSL_CONF is unknown"));
     }
 
     #[test]

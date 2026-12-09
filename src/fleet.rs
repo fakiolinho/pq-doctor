@@ -441,7 +441,18 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
         };
         return ("java-runtime".into(), title.into(), action.into());
     }
-    if d.contains("openssl.cnf") || d.contains("OPENSSL_CONF") || d.contains("MaxProtocol") {
+    if d.contains("can't tell its OpenSSL groups")
+        || d.contains("OPENSSL_CONF is unknown")
+        || (d.contains("could not be read")
+            && (d.contains("openssl.cnf") || d.contains("OPENSSL_CONF")))
+    {
+        return (
+            "openssl-config-unreadable".into(),
+            "OpenSSL config pq-doctor could not read".into(),
+            "Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again".into(),
+        );
+    }
+    if d.contains("Groups =") || d.contains("MaxProtocol =") {
         return (
             "openssl-config".into(),
             "OpenSSL config that removes ML-KEM".into(),
@@ -1062,6 +1073,25 @@ mod tests {
         let (key, title, _) = cause_of(&openssl);
         assert_eq!(key, "openssl-config");
         assert!(title.contains("OpenSSL config"), "{title}");
+
+        let unreadable = Finding::new(
+            "app :443 (OpenSSL)",
+            Status::Unknown,
+            "OpenSSL 3.5.4; /etc/ssl/openssl.cnf could not be read; pq-doctor can't tell its OpenSSL groups",
+        )
+        .with_check("services");
+        let (key, title, action) = cause_of(&unreadable);
+        assert_eq!(key, "openssl-config-unreadable");
+        assert!(title.contains("could not read"), "{title}");
+        assert!(action.contains("permissions"), "{action}");
+
+        let env_unknown = Finding::new(
+            "app :443 (OpenSSL)",
+            Status::Unknown,
+            "OpenSSL 3.5.4; the process environment could not be read, so OPENSSL_CONF is unknown; pq-doctor can't tell its OpenSSL groups",
+        )
+        .with_check("services");
+        assert_eq!(cause_of(&env_unknown).0, "openssl-config-unreadable");
     }
 
     #[test]

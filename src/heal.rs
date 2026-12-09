@@ -731,13 +731,24 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         },
 
         "homebrew-openssl" => {
+            let config_problem = openssl_config_problem(f.detail.as_str());
+            let unreadable = f.detail.contains("could not be read");
             let mut steps = Vec::new();
-            if openssl_config_problem(f.detail.as_str()) {
+            if unreadable {
+                steps.push(step("pq-doctor could not read Homebrew's OpenSSL config. Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again."));
+            }
+            if config_problem {
                 steps.push(openssl_config_step());
             }
             steps.push(homebrew_upgrade());
             Remedy {
-                summary: "Homebrew's OpenSSL is older than 3.5, so Homebrew builds of curl, PHP, Ruby and Python stay classical.".into(),
+                summary: if config_problem {
+                    "Homebrew's OpenSSL config removes ML-KEM, so Homebrew builds of curl, PHP, Ruby and Python stay classical even on 3.5.".into()
+                } else if unreadable {
+                    "pq-doctor could not read Homebrew's OpenSSL config, so it can't confirm ML-KEM support.".into()
+                } else {
+                    "Homebrew's OpenSSL is older than 3.5, so Homebrew builds of curl, PHP, Ruby and Python stay classical.".into()
+                },
                 steps,
                 verify: Some("$(brew --prefix openssl)/bin/openssl version   # 3.5.0 or newer".into()),
             }
@@ -765,19 +776,27 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         },
 
         "system-openssl" => {
+            let config_problem = openssl_config_problem(f.detail.as_str());
+            let unreadable = f.detail.contains("could not be read");
             let mut steps = Vec::new();
-            if f.detail.contains("could not be read") {
+            if unreadable {
                 steps.push(step("pq-doctor could not read the OpenSSL config. Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again."));
             }
-            if openssl_config_problem(f.detail.as_str()) {
+            if config_problem {
                 steps.push(openssl_config_step());
                 steps.push(step("For one service, change its OPENSSL_CONF/OPENSSL_CONF_INCLUDE instead, then restart it."));
             }
             steps.push(os.openssl_upgrade());
             steps.push(step("Restart services after the upgrade so they load the new library."));
             Remedy {
-                summary: if f.status == Status::Unknown {
-                    "pq-doctor can't confirm ML-KEM support from this library's version, and everything that links it (nginx, curl, PHP, Postfix, ...) depends on it.".into()
+                summary: if config_problem {
+                    "An OpenSSL config line removes ML-KEM, so everything that links the system library (nginx, curl, PHP, Postfix, ...) is classical even on 3.5.".into()
+                } else if f.status == Status::Unknown {
+                    if unreadable {
+                        "pq-doctor could not read the OpenSSL config, so it can't confirm ML-KEM support for everything that links this library (nginx, curl, PHP, Postfix, ...).".into()
+                    } else {
+                        "pq-doctor can't confirm ML-KEM support from this library's version, and everything that links it (nginx, curl, PHP, Postfix, ...) depends on it.".into()
+                    }
                 } else {
                     "The system TLS library has no ML-KEM, so everything that links it (nginx, curl, PHP, Postfix, ...) is classical.".into()
                 },
@@ -3420,7 +3439,22 @@ mod tests {
         )
         .with_check("system-openssl");
         let r = remedy(&row, &Os::Ubuntu(24, 4)).unwrap();
+        assert!(r.summary.contains("config line removes ML-KEM"));
         assert!(r.steps.iter().any(|s| s
+            .code
+            .as_deref()
+            .is_some_and(|c| c.contains("Groups = X25519MLKEM768"))));
+
+        let unreadable = f(
+            "System OpenSSL",
+            Status::Unknown,
+            "OpenSSL 3.5.4: /etc/ssl/openssl.cnf could not be read; pq-doctor can't tell its OpenSSL groups",
+        )
+        .with_check("system-openssl");
+        let r = remedy(&unreadable, &Os::Ubuntu(24, 4)).unwrap();
+        assert!(r.summary.contains("could not read"));
+        assert!(r.steps.iter().any(|s| s.text.contains("permissions")));
+        assert!(!r.steps.iter().any(|s| s
             .code
             .as_deref()
             .is_some_and(|c| c.contains("Groups = X25519MLKEM768"))));
