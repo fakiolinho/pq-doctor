@@ -41,7 +41,7 @@ the job red.
 |---|---|---|
 | `command` | `scan` | The pq-doctor command: `scan`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
 | `args` | `--strict --fix` for `scan`, empty otherwise | Arguments for that command, as one shell string |
-| `version` | `latest` | Version to install, for example `0.18.0`. Pin it so a release can't change a build by itself |
+| `version` | action tag | Version to install, for example `0.18.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
 | `install-dir` | runner temp | Where to install the binary on Linux and macOS |
 | `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
 
@@ -86,5 +86,7 @@ The action runs one command with arguments; it can't pipe `docker save` into
 ## Pinning
 
 `uses: fakiolinho/pq-doctor@v0.18.0` pins the action to the release tag. For a
-fully immutable pin, use the tag's commit SHA. `version` pins the binary
-separately; set both when a workflow must not change on its own.
+fully immutable pin, use the tag's commit SHA. `version` pins the binary; it
+defaults to the version in the action ref (`v0.18.0` installs `0.18.0`), so the
+action ref and the binary stay in lockstep. Set `version` explicitly when the
+action ref isn't a version tag (a branch or a commit SHA).

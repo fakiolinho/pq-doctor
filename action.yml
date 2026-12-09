@@ -16,9 +16,9 @@ inputs:
     required: false
     default: ""
   version:
-    description: pq-doctor version to install (for example 0.18.0). Defaults to the latest release.
+    description: pq-doctor version to install (for example 0.18.0). Defaults to the version in the action ref, or the latest release when the ref isn't a version tag.
     required: false
-    default: latest
+    default: ""
   install-dir:
     description: Where to install the binary on Linux and macOS. Defaults to a directory under the runner temp.
     required: false
@@ -37,12 +37,21 @@ runs:
       env:
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_INSTALL_DIR: ${{ inputs.install-dir }}
+        ACTION_REF: ${{ github.action_ref }}
       run: |
         set -euo pipefail
+        version="${INPUT_VERSION:-}"
+        if [ -z "$version" ]; then
+          case "$ACTION_REF" in
+            v[0-9]*) version="${ACTION_REF#v}" ;;
+            [0-9]*) version="$ACTION_REF" ;;
+            *) version=latest ;;
+          esac
+        fi
         install_dir="${INPUT_INSTALL_DIR:-$RUNNER_TEMP/pq-doctor}"
         mkdir -p "$install_dir"
-        if [ "$INPUT_VERSION" != "latest" ]; then
-          export PQ_DOCTOR_VERSION="$INPUT_VERSION"
+        if [ "$version" != "latest" ]; then
+          export PQ_DOCTOR_VERSION="$version"
         fi
         export PQ_DOCTOR_DIR="$install_dir"
         export PQ_DOCTOR_NO_EXTRAS=1
@@ -54,9 +63,14 @@ runs:
       shell: pwsh
       env:
         INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
       run: |
-        if ($env:INPUT_VERSION -ne "latest") {
-          $env:PQ_DOCTOR_VERSION = $env:INPUT_VERSION
+        $version = $env:INPUT_VERSION
+        if (-not $version) {
+          $version = if ($env:ACTION_REF -match '^v?([0-9].*)$') { $Matches[1] } else { 'latest' }
+        }
+        if ($version -ne "latest") {
+          $env:PQ_DOCTOR_VERSION = $version
         }
         $dir = Join-Path $env:RUNNER_TEMP "pq-doctor"
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
