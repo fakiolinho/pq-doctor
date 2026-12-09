@@ -11,11 +11,13 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     strategy:
       fail-fast: false
       matrix:
