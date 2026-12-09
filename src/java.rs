@@ -207,9 +207,20 @@ impl Runtime {
 
     /// A runtime home with a `release` file. `None` when this isn't one.
     pub fn at_home(home: &Path) -> Option<Self> {
-        let text = read_text(&home.join("release"))?;
+        Self::at_home_with(home, read_text, |path| path.exists())
+    }
+
+    /// As [`Runtime::at_home`], but reads the runtime's files through `read`
+    /// and asks `exists` whether one is present. Image scans use this to
+    /// judge a runtime from its filesystem without extracting it.
+    pub fn at_home_with(
+        home: &Path,
+        read: impl Fn(&Path) -> Option<String>,
+        exists: impl Fn(&Path) -> bool,
+    ) -> Option<Self> {
+        let text = read(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
-        let settings = security_settings(home);
+        let settings = security_settings_with(home, &read, &exists);
         Some(Runtime {
             home: home.to_path_buf(),
             major: major(&version),
@@ -733,11 +744,15 @@ struct SecuritySettings {
 /// The runtime's TLS settings, from `conf/security/java.security` (or JDK 8's
 /// `lib/security/java.security`) and every file it includes. `unresolved` says
 /// why a file that exists could not be read.
-fn security_settings(home: &Path) -> SecuritySettings {
+fn security_settings_with(
+    home: &Path,
+    read: &impl Fn(&Path) -> Option<String>,
+    exists: &impl Fn(&Path) -> bool,
+) -> SecuritySettings {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
     for rel in ["conf/security/java.security", "lib/security/java.security"] {
         let path = home.join(rel);
-        match load_properties(&path, &read_text, 0, &mut Vec::new()) {
+        match load_properties(&path, read, 0, &mut Vec::new()) {
             Ok(entries) => {
                 return SecuritySettings {
                     named_groups: last_value(&entries, "jdk.tls.namedGroups"),
@@ -749,11 +764,7 @@ fn security_settings(home: &Path) -> SecuritySettings {
             Err(e) => {
                 // Missing is fine (the runtime just has no settings to read);
                 // present but unreadable is not.
-                let missing = matches!(
-                    std::fs::symlink_metadata(&path),
-                    Err(err) if err.kind() == std::io::ErrorKind::NotFound
-                );
-                if missing {
+                if !exists(&path) {
                     continue;
                 }
                 return SecuritySettings {

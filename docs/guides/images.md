@@ -39,7 +39,7 @@ Inside the layers, pq-doctor keeps a few small files and scans a few kinds of fi
 | System OpenSSL | `libcrypto.so*` / `libssl.so*` in the library directories: the `OPENSSL_VERSION_TEXT` string inside the library itself (`OpenSSL 3.0.17 1 Jul 2025`). Without one, the package database: dpkg (`/var/lib/dpkg/status`, and `status.d/` in distroless images) or apk (`/lib/apk/db/installed`). RPM databases are not read; RPM-based images still have their `libcrypto` to read. |
 | Node.js | The `node` binary: its version (from its release URL) and the OpenSSL it carries. A distro build without its own OpenSSL is judged by the system one. |
 | Python, Ruby, PHP, curl | The executable (`python3.12`, `ruby`, `php`, `curl`), its version from the file name, `libruby`, or `php_version.h`; they use the system OpenSSL, so that decides. |
-| Java | The JDK's `release` file (`JAVA_VERSION`): JDK 27 and later offer ML-KEM by default (JEP 527). Image scans don't read `java.security` yet, so a restrictive `jdk.tls.namedGroups` or a third-party provider inside the image isn't seen; treat a JDK 27+ row as inferred until [#141](https://github.com/fakiolinho/pq-doctor/issues/141) lands. |
+| Java | The JDK's `release` file and `conf/security/java.security` (or JDK 8's `lib/security`): JDK 27 and later offer ML-KEM by default (JEP 527), unless `jdk.tls.namedGroups`, disabled algorithms/protocol pins or a third-party provider change it. Includes are followed; an unreadable one makes the runtime unknown. |
 | Go binaries | Any executable with Go build info: Go 1.24 and later offer `X25519MLKEM768` by default. |
 | Other binaries with OpenSSL linked in | Any executable that carries an `OPENSSL_VERSION_TEXT`. |
 

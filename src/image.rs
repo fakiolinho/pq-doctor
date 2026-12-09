@@ -9,7 +9,7 @@
 //! Layers (tar, gzip or zstd) are read as streams, in memory, and never
 //! extracted: each entry's path is normalised (no `..`, nothing absolute),
 //! whiteouts are applied, and only a few files are kept (os-release, package
-//! databases, Java `release` files) or scanned for version strings (TLS
+//! databases, Java `release` and `java.security` files) or scanned for version strings (TLS
 //! libraries and ELF executables). Limits stop archive bombs: decompressed
 //! bytes, entries, path lengths, kept bytes. Nothing in the image is run.
 //!
@@ -684,6 +684,8 @@ fn keep(path: &str) -> bool {
             | "usr/lib/apk/db/installed"
     ) || path.starts_with("var/lib/dpkg/status.d/")
         || (path.ends_with("/release") && is_java_home(path.trim_end_matches("/release")))
+        || path.ends_with("/conf/security/java.security")
+        || path.ends_with("/lib/security/java.security")
         || path.ends_with("/php/main/php_version.h")
 }
 
@@ -1708,22 +1710,25 @@ pub fn findings(img: &Image) -> (Vec<Finding>, String) {
     if let Some((p, _)) = executables(fs, |b| b == "curl").first() {
         rows.push(runtime_row("curl outbound", format!("curl at /{p}"), None));
     }
-    for (p, rec) in fs {
+    for p in fs.keys() {
         if !(p.ends_with("/release") && is_java_home(p.trim_end_matches("/release"))) {
             continue;
         }
-        let Some(c) = &rec.content else { continue };
-        let text = String::from_utf8_lossy(c);
-        let Some(v) = text
-            .lines()
-            .find_map(|l| l.strip_prefix("JAVA_VERSION="))
-            .map(|v| v.trim().trim_matches('"').to_string())
-        else {
+        let home = p.trim_end_matches("/release");
+        let read = |q: &Path| {
+            resolve(fs, &q.to_string_lossy())
+                .and_then(|(_, r)| r.content.as_deref())
+                .map(|c| String::from_utf8_lossy(c).into_owned())
+        };
+        let exists = |q: &Path| resolve(fs, &q.to_string_lossy()).is_some();
+        let Some(mut rt) = crate::java::Runtime::at_home_with(Path::new(home), read, exists) else {
             continue;
         };
-        let mut f = crate::host::java_finding(&format!("version \"{v}\""));
-        f.detail = format!("{}; /{p}", f.detail);
-        rows.push(inferred(f));
+        rt.home = PathBuf::from(format!("/{home}"));
+        let (status, detail) = rt.judge();
+        rows.push(inferred(
+            Finding::new("Java (JSSE)", status, detail).with_check("java"),
+        ));
     }
 
     // Go binaries and other executables with a TLS stack linked in.
@@ -1939,6 +1944,46 @@ pub mod tests {
             .file("usr/local/bin/.wh.old-tool", b"")
             .finish();
         vec![base, gzip(&top)]
+    }
+
+    #[test]
+    fn java_images_are_judged_by_java_security() {
+        let layer = TarBuilder::default()
+            .file("opt/app/jre/release", b"JAVA_VERSION=\"27\"\n")
+            .file(
+                "opt/app/jre/conf/security/java.security",
+                b"jdk.tls.namedGroups = X25519\n",
+            )
+            .file("opt/other/jre/release", b"JAVA_VERSION=\"27\"\n")
+            .file("opt/legacy/jre/release", b"JAVA_VERSION=\"1.8.0_402\"\n")
+            .file(
+                "opt/legacy/jre/lib/security/java.security",
+                b"security.provider.1=BC\nsecurity.provider.2=SunJSSE\n",
+            )
+            .finish();
+        let archive = docker_save(&[layer], "java:test");
+        let img = read_archive(&archive[..], LIMITS).unwrap();
+        let (rows, _) = findings(&img);
+        let java: Vec<_> = rows.iter().filter(|f| f.layer == "Java (JSSE)").collect();
+        assert_eq!(java.len(), 3, "{java:#?}");
+        assert!(java.iter().all(|f| f.check == "java"), "{java:#?}");
+        assert!(
+            java.iter().any(|f| f.status == Status::NotPq
+                && f.detail.contains("/opt/app/jre")
+                && f.detail.contains("X25519")),
+            "{java:#?}"
+        );
+        assert!(
+            java.iter()
+                .any(|f| f.status == Status::Pq && f.detail.contains("/opt/other/jre")),
+            "{java:#?}"
+        );
+        assert!(
+            java.iter().any(|f| f.status == Status::Unknown
+                && f.detail.contains("/opt/legacy/jre")
+                && f.detail.contains("Bouncy Castle")),
+            "{java:#?}"
+        );
     }
 
     #[test]
