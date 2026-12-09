@@ -684,8 +684,11 @@ fn keep(path: &str) -> bool {
             | "usr/lib/apk/db/installed"
     ) || path.starts_with("var/lib/dpkg/status.d/")
         || (path.ends_with("/release") && is_java_home(path.trim_end_matches("/release")))
-        || path.ends_with("/conf/security/java.security")
-        || path.ends_with("/lib/security/java.security")
+        || path.ends_with("/security/java.security")
+        // Includes and distro symlink targets: anything under a Java
+        // `security/` directory (in a runtime or /etc/java-*).
+        || (path.contains("/security/")
+            && (is_java_home(path) || path.starts_with("etc/java-")))
         || path.ends_with("/php/main/php_version.h")
 }
 
@@ -870,40 +873,72 @@ pub fn merge(layers: Vec<Layer>) -> Fs {
 
 /// Follow symlinks inside the image (never on this machine), at most 16.
 pub fn resolve<'a>(fs: &'a Fs, path: &str) -> Option<(String, &'a FileRec)> {
-    let mut p = clean_path(path)?;
-    for _ in 0..16 {
-        let rec = fs.get(&p)?;
-        match (&rec.kind, &rec.link) {
-            (Kind::Symlink, Some(target)) => {
-                let joined = if target.starts_with('/') {
-                    target.clone()
-                } else {
-                    match p.rsplit_once('/') {
-                        Some((dir, _)) => format!("{dir}/{target}"),
-                        None => target.clone(),
-                    }
-                };
-                p = normalise_dots(&joined)?;
-            }
-            _ => return Some((p, rec)),
+    let clean = clean_path(path)?;
+    // Component worklist: symlinks are expanded even in a parent directory,
+    // which is how distro JDKs link conf/security to /etc/java-*.
+    let mut todo: Vec<String> = clean
+        .split('/')
+        .filter(|c| !c.is_empty())
+        .map(str::to_string)
+        .collect();
+    let mut done: Vec<String> = Vec::new();
+    let mut steps = 0usize;
+    let mut i = 0;
+    while i < todo.len() {
+        steps += 1;
+        if steps > 64 {
+            return None;
         }
-    }
-    None
-}
-
-/// Resolve `..` inside the root (it can't climb above it, like a chroot).
-fn normalise_dots(p: &str) -> Option<String> {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in p.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            x => parts.push(x),
+        let part = todo[i].as_str();
+        if part == "." {
+            i += 1;
+            continue;
         }
+        if part == ".." {
+            done.pop();
+            i += 1;
+            continue;
+        }
+        done.push(part.to_string());
+        let cur = done.join("/");
+        // Directories are often not stored as entries; only a symlink or a
+        // file in a parent position matters here.
+        let Some(rec) = fs.get(&cur) else {
+            i += 1;
+            continue;
+        };
+        if matches!(rec.kind, Kind::Symlink) {
+            let target = rec.link.as_deref()?;
+            done.pop();
+            let mut next: Vec<String> = if target.starts_with('/') {
+                Vec::new()
+            } else {
+                done.clone()
+            };
+            next.extend(
+                target
+                    .split('/')
+                    .filter(|c| !c.is_empty())
+                    .map(str::to_string),
+            );
+            next.extend(todo[i + 1..].iter().cloned());
+            todo = next;
+            done.clear();
+            i = 0;
+            continue;
+        }
+        if i + 1 < todo.len() && rec.kind == Kind::File {
+            // A file with components after it is not a directory.
+            return None;
+        }
+        i += 1;
     }
-    Some(parts.join("/"))
+    let p = done.join("/");
+    let rec = fs.get(&p)?;
+    if matches!(rec.kind, Kind::Symlink) {
+        return None;
+    }
+    Some((p, rec))
 }
 
 fn content<'a>(fs: &'a Fs, path: &str) -> Option<&'a [u8]> {
@@ -1722,8 +1757,14 @@ pub fn findings(img: &Image) -> (Vec<Finding>, String) {
                 .and_then(|(_, r)| r.content.as_deref())
                 .map(|c| String::from_utf8_lossy(c).into_owned())
         };
-        let exists = |q: &Path| resolve(fs, &key(q)).is_some();
-        let Some(mut rt) = crate::java::Runtime::at_home_with(Path::new(home), read, exists) else {
+        // A present symlink (even one whose target we did not retain) is
+        // "present but unreadable", not absent.
+        let present = |q: &Path| {
+            let k = key(q);
+            fs.contains_key(&k) || resolve(fs, &k).is_some()
+        };
+        let Some(mut rt) = crate::java::Runtime::at_home_with(Path::new(home), read, present)
+        else {
             continue;
         };
         rt.home = PathBuf::from(format!("/{home}"));
@@ -1962,12 +2003,31 @@ pub mod tests {
                 "opt/legacy/jre/lib/security/java.security",
                 b"security.provider.1=BC\nsecurity.provider.2=SunJSSE\n",
             )
+            .file(
+                "etc/java-17-openjdk/security/java.security",
+                b"jdk.tls.namedGroups = X25519,secp256r1\n",
+            )
+            .symlink(
+                "opt/symlink/jre/conf/security/java.security",
+                "/etc/java-17-openjdk/security/java.security",
+            )
+            .file("opt/symlink/jre/release", b"JAVA_VERSION=\"27\"\n")
+            .symlink(
+                "opt/symlinkdir/jre/conf/security",
+                "/etc/java-17-openjdk/security",
+            )
+            .file("opt/symlinkdir/jre/release", b"JAVA_VERSION=\"27\"\n")
+            .file("opt/missing/jre/release", b"JAVA_VERSION=\"27\"\n")
+            .file(
+                "opt/missing/jre/conf/security/java.security",
+                b"include gone.security\n",
+            )
             .finish();
         let archive = docker_save(&[layer], "java:test");
         let img = read_archive(&archive[..], LIMITS).unwrap();
         let (rows, _) = findings(&img);
         let java: Vec<_> = rows.iter().filter(|f| f.layer == "Java (JSSE)").collect();
-        assert_eq!(java.len(), 3, "{java:#?}");
+        assert_eq!(java.len(), 6, "{java:#?}");
         assert!(java.iter().all(|f| f.check == "java"), "{java:#?}");
         let at = |f: &&Finding, p: &str| f.detail.replace('\\', "/").contains(p);
         assert!(
@@ -1985,6 +2045,27 @@ pub mod tests {
             java.iter().any(|f| f.status == Status::Unknown
                 && at(f, "/opt/legacy/jre")
                 && f.detail.contains("Bouncy Castle")),
+            "{java:#?}"
+        );
+        // A symlink into /etc/java-* is followed and its target read.
+        assert!(
+            java.iter().any(|f| f.status == Status::NotPq
+                && at(f, "/opt/symlink/jre")
+                && f.detail.contains("X25519")),
+            "{java:#?}"
+        );
+        // A symlinked conf/security directory resolves to the same target.
+        assert!(
+            java.iter().any(|f| f.status == Status::NotPq
+                && at(f, "/opt/symlinkdir/jre")
+                && f.detail.contains("X25519")),
+            "{java:#?}"
+        );
+        // A missing include is unknown, never the JDK 27 default.
+        assert!(
+            java.iter().any(|f| f.status == Status::Unknown
+                && at(f, "/opt/missing/jre")
+                && f.detail.contains("could not be read")),
             "{java:#?}"
         );
     }

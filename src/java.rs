@@ -207,7 +207,15 @@ impl Runtime {
 
     /// A runtime home with a `release` file. `None` when this isn't one.
     pub fn at_home(home: &Path) -> Option<Self> {
-        Self::at_home_with(home, read_text, |path| path.exists())
+        // Only a genuine NotFound means "no settings file". A dangling
+        // symlink, a permission error or an I/O error means present but
+        // unreadable, which must stay unknown.
+        Self::at_home_with(home, read_text, |path| {
+            !matches!(
+                std::fs::symlink_metadata(path),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound
+            )
+        })
     }
 
     /// As [`Runtime::at_home`], but reads the runtime's files through `read`
@@ -216,11 +224,11 @@ impl Runtime {
     pub fn at_home_with(
         home: &Path,
         read: impl Fn(&Path) -> Option<String>,
-        exists: impl Fn(&Path) -> bool,
+        present: impl Fn(&Path) -> bool,
     ) -> Option<Self> {
         let text = read(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
-        let settings = security_settings_with(home, &read, &exists);
+        let settings = security_settings_with(home, &read, &present);
         Some(Runtime {
             home: home.to_path_buf(),
             major: major(&version),
@@ -747,7 +755,7 @@ struct SecuritySettings {
 fn security_settings_with(
     home: &Path,
     read: &impl Fn(&Path) -> Option<String>,
-    exists: &impl Fn(&Path) -> bool,
+    present: &impl Fn(&Path) -> bool,
 ) -> SecuritySettings {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
     for rel in ["conf/security/java.security", "lib/security/java.security"] {
@@ -764,7 +772,7 @@ fn security_settings_with(
             Err(e) => {
                 // Missing is fine (the runtime just has no settings to read);
                 // present but unreadable is not.
-                if !exists(&path) {
+                if !present(&path) {
                     continue;
                 }
                 return SecuritySettings {
