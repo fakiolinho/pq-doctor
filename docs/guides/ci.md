@@ -25,7 +25,7 @@ The [composite action](github-action.md) installs a pinned version and runs one
 command, so the workflow doesn't need its own install step:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.18.0
+      - uses: fakiolinho/pq-doctor@v0.19.0
         with:
           command: probe
           args: --strict https://shop.example.com https://api.example.com

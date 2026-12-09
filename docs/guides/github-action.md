@@ -8,7 +8,7 @@ Windows runners.
 name: Post-quantum
 on:
   schedule: [{ cron: "0 6 * * 1" }]
-  workflow_dispatch
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
   pq:
     runs-on: ubuntu-latest
     steps:
-      - uses: fakiolinho/pq-doctor@v0.18.0
+      - uses: fakiolinho/pq-doctor@v0.19.0
         with:
           command: probe
           args: --format sarif -o pq.sarif --strict https://shop.example.com https://api.example.com
@@ -41,18 +41,18 @@ the job red.
 |---|---|---|
 | `command` | `scan` | The pq-doctor command: `scan`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
 | `args` | `--strict --fix` for `scan`, empty otherwise | Arguments for that command, as one shell string |
-| `version` | action tag | Version to install, for example `0.18.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
+| `version` | action tag | Version to install, for example `0.19.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
 | `install-dir` | runner temp | Where to install the binary |
 | `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
 
 ## Scan this machine on a schedule
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.18.0
+      - uses: fakiolinho/pq-doctor@v0.19.0
         with:
           command: scan
           args: --min-coverage 80 --fix
-          version: 0.18.0
+          version: 0.19.0
 ```
 
 Start with `--min-coverage` and raise it as rows turn green; switch to
@@ -62,7 +62,7 @@ was nothing to judge.
 ## Probe a list of endpoints
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.18.0
+      - uses: fakiolinho/pq-doctor@v0.19.0
         with:
           command: probe
           args: --file endpoints.txt --cbom -o cbom.json
@@ -77,17 +77,35 @@ The action runs one command with arguments; it can't pipe `docker save` into
 `pq-doctor image`. Install first, then use a shell step:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.18.0
+      - uses: fakiolinho/pq-doctor@v0.19.0
         with:
           install-only: "true"
       - run: docker save my-app:${{ github.sha }} | pq-doctor image - --strict
 ```
 
+## Add the post-quantum badge
+
+The action runs the gate; the [reusable badge workflow](ci.md#a-post-quantum-badge) publishes a `passing · 94%` shields.io badge to a `badges` branch. Call it beside the action (or on its own):
+
+```yaml
+jobs:
+  pq:
+    permissions:
+      contents: write
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.19.0
+    with:
+      targets: https://shop.example.com https://api.example.com
+```
+
+```md
+[![post-quantum](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/badges/pq.json)](https://github.com/OWNER/REPO/actions/workflows/post-quantum.yml)
+```
+
 ## Pinning
 
-`uses: fakiolinho/pq-doctor@v0.18.0` pins the action to the release tag. For a
+`uses: fakiolinho/pq-doctor@v0.19.0` pins the action to the release tag. For a
 fully immutable pin, use the tag's commit SHA. `version` pins the binary; it
-defaults to the version in the action ref (`v0.18.0` installs `0.18.0`), so the
+defaults to the version in the action ref (`v0.19.0` installs `0.19.0`), so the
 action ref and the binary stay in lockstep. Set `version` explicitly when the
 action ref isn't a version tag (a branch or a commit SHA).
 

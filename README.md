@@ -253,12 +253,25 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 
 ## In CI
 
+The [composite action](https://fakiolinho.github.io/pq-doctor/guides/github-action/) installs a pinned pq-doctor and runs one command:
+
+```yaml
+- uses: fakiolinho/pq-doctor@v0.19.0
+  with:
+    command: probe
+    args: --strict --fix https://staging.example.com postgres://staging-db.internal
+```
+
+Or install it yourself:
+
 ```yaml
 - name: Post-quantum gate
   run: |
     curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
     pq-doctor probe --strict --fix https://staging.example.com postgres://staging-db.internal
 ```
+
+Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a-post-quantum-badge) for `passing · 94%` in your README.
 
 ## Safety
 
