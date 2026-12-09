@@ -55,7 +55,7 @@ If the image can't be pulled, it stops within seconds with the reason, instead o
 The chart installs the same objects as the manifests below, with the same RBAC and securityContext. It is published as an OCI artifact on ghcr.io with every release, signed with cosign:
 
 ```bash
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.18.0 \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.19.0 \
   -n pq-doctor --create-namespace
 ```
 
@@ -81,11 +81,11 @@ kubectl -n pq-doctor logs job/pq-doctor-now
 
 ```bash
 # One team's namespace, no cluster-wide access
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.18.0 \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.19.0 \
   -n shop --set mode=namespaced
 
 # OpenShift, plus the service-mesh audit for Istio only
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.18.0 \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.19.0 \
   -n pq-doctor --create-namespace --set openshift=true \
   --set mesh.enabled=true --set 'mesh.namespaces={istio-system}'
 ```
@@ -98,7 +98,7 @@ With `push.enabled`, every report goes to a fleet server that accepts pq-doctor 
 
 ```bash
 kubectl -n pq-doctor create secret generic pq-doctor-push --from-literal=token=...
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.18.0 -n pq-doctor \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.19.0 -n pq-doctor \
   --set push.enabled=true \
   --set push.url=https://control.example/api/v1/reports \
   --set push.tokenSecret.name=pq-doctor-push \
@@ -113,7 +113,7 @@ A private CA for the server goes in a ConfigMap: `--set push.ca.configMap=fleet-
 The chart is signed in the release workflow the same way as the images (keyless, recorded in Rekor):
 
 ```bash
-cosign verify ghcr.io/fakiolinho/charts/pq-doctor:0.18.0 \
+cosign verify ghcr.io/fakiolinho/charts/pq-doctor:0.19.0 \
   --certificate-identity-regexp '^https://github.com/fakiolinho/pq-doctor/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
