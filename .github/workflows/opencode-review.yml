@@ -54,8 +54,14 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          COMMENT_ID: ${{ github.event.comment.id }}
         run: |
-          gh api --method POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes >/dev/null
+          if [ "$EVENT" = "pull_request_review_comment" ]; then
+            gh api --method POST "repos/${{ github.repository }}/pulls/comments/${COMMENT_ID}/reactions" -f content=eyes >/dev/null
+          else
+            gh api --method POST "repos/${{ github.repository }}/issues/comments/${COMMENT_ID}/reactions" -f content=eyes >/dev/null
+          fi
 
       - name: Start review check
         id: check
@@ -179,6 +185,13 @@ jobs:
         run: |
           # refs/pull/<n>/head is a detached head, which the agent cannot push
           # back; a local branch with the same name is what "git push" needs.
+          # Only a branch in this repository can be pushed to; a fork's branch
+          # cannot, so fail before touching anything.
+          head_repo=$(gh pr view "$PR" --json headRepository --jq '.headRepository.nameWithOwner // ""')
+          if [ "$head_repo" != "${{ github.repository }}" ]; then
+            echo "::error::oc fix can only push to a branch in ${{ github.repository }}; this PR's head is ${head_repo:-a deleted fork or an unknown repository}. Open the PR from a branch in this repository." >&2
+            exit 1
+          fi
           branch=$(gh pr view "$PR" --json headRefName --jq .headRefName)
           git fetch origin "$branch"
           git checkout -B "$branch" "origin/$branch"
