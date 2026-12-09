@@ -34,7 +34,7 @@ clap_mangen = "0.3"
 roff = "1"
 # `pq-doctor verify`: read evidence packs (zip, stored or deflate only; MIT). Entries are
 # read in memory, never extracted. flate2 is only here to pick its pure-Rust backend.
-zip = { version = "=7.3.0", default-features = false, features = ["deflate-flate2"] }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # `pq-doctor image`: zstd-compressed layers, decoded as a stream. Pure Rust, no
 # dependencies with these features (MIT).
