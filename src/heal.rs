@@ -780,15 +780,20 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "system-openssl" => {
             let config_problem = openssl_config_problem(f.detail.as_str());
             let unreadable = f.detail.contains("could not be read");
+            let missing = f.detail.contains("no OpenSSL config found")
+                || f.detail.contains("statically linked, so its config");
             let mut steps = Vec::new();
             if unreadable {
                 steps.push(step("pq-doctor could not read the OpenSSL config. Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again."));
+            }
+            if missing {
+                steps.push(step("pq-doctor could not find the config for this library. Set OPENSSL_CONF for the service, or point the scan at the library's OPENSSLDIR, then look again."));
             }
             if config_problem {
                 steps.push(openssl_config_step());
                 steps.push(step("For one service, change its OPENSSL_CONF/OPENSSL_CONF_INCLUDE instead, then restart it."));
             }
-            if !unreadable || config_problem {
+            if !missing && (!unreadable || config_problem) {
                 steps.push(os.openssl_upgrade());
                 steps.push(step(
                     "Restart services after the upgrade so they load the new library.",
@@ -800,6 +805,8 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 } else if f.status == Status::Unknown {
                     if unreadable {
                         "pq-doctor could not read the OpenSSL config, so it can't confirm ML-KEM support for everything that links this library (nginx, curl, PHP, Postfix, ...).".into()
+                    } else if missing {
+                        "pq-doctor could not find this OpenSSL library's config, so it can't confirm ML-KEM support for the services that load it.".into()
                     } else {
                         "pq-doctor can't confirm ML-KEM support from this library's version, and everything that links it (nginx, curl, PHP, Postfix, ...) depends on it.".into()
                     }

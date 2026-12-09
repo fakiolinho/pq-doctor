@@ -120,7 +120,7 @@ impl Config {
             // Only a distro library reads the distro config. A bundled
             // OpenSSL may use an OPENSSLDIR we cannot guess; never judge it
             // by a permissive system file.
-            if lib.map(is_system_lib).unwrap_or(true) {
+            if lib.map(is_system_lib).unwrap_or(false) {
                 for p in [
                     "/etc/ssl/openssl.cnf",
                     "/usr/lib/ssl/openssl.cnf",
@@ -144,14 +144,16 @@ impl Config {
             }
         }
         // A linked library with no config we could find may load one from a
-        // custom OPENSSLDIR we don't know; don't fall back to the PQ default.
-        if let Some(lib) = lib {
-            return Self {
-                problem: Some(format!("no OpenSSL config found for {lib}")),
-                ..Default::default()
-            };
+        // custom OPENSSLDIR we don't know, and a static build has no library
+        // path to look next to. Neither is the post-quantum default.
+        let problem = match lib {
+            Some(lib) => format!("no OpenSSL config found for {lib}"),
+            None => "the OpenSSL library is statically linked, so its config was not found".into(),
+        };
+        Self {
+            problem: Some(problem),
+            ..Default::default()
         }
-        Self::default()
     }
 
     fn load(
@@ -479,6 +481,14 @@ mod tests {
         assert_eq!(status, Status::Unknown);
         assert!(detail.contains("no OpenSSL config found"));
         fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn a_static_library_with_no_config_is_unknown() {
+        let cfg = Config::service(None, None, None, |_| None, |_| false);
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::Unknown);
+        assert!(detail.contains("statically linked"));
     }
 
     #[test]
