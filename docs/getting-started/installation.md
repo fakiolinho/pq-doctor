@@ -86,7 +86,7 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
 cargo install pq-doctor
 ```
 
-Needs Rust 1.88+ and a C compiler, because the TLS library (aws-lc-rs) builds from C.
+Needs Rust 1.89+ and a C compiler, because the TLS library (aws-lc-rs) builds from C.
 
 ## Packages
 
