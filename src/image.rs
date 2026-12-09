@@ -688,7 +688,8 @@ fn keep(path: &str) -> bool {
         // Includes and distro symlink targets: anything under a Java
         // `security/` directory (in a runtime or /etc/java-*).
         || (path.contains("/security/")
-            && (is_java_home(path) || path.starts_with("etc/java-")))
+            && (is_java_home(path.split("/security/").next().unwrap_or(path))
+                || path.starts_with("etc/java-")))
         || path.ends_with("/php/main/php_version.h")
 }
 
@@ -1763,7 +1764,13 @@ pub fn findings(img: &Image) -> (Vec<Finding>, String) {
             let k = key(q);
             fs.contains_key(&k) || resolve(fs, &k).is_some()
         };
-        let Some(mut rt) = crate::java::Runtime::at_home_with(Path::new(home), read, present)
+        let real = |q: &Path| {
+            let k = key(q);
+            resolve(fs, &k)
+                .map(|(p, _)| PathBuf::from(p))
+                .unwrap_or_else(|| q.to_path_buf())
+        };
+        let Some(mut rt) = crate::java::Runtime::at_home_with(Path::new(home), read, present, real)
         else {
             continue;
         };
@@ -2005,6 +2012,10 @@ pub mod tests {
             )
             .file(
                 "etc/java-17-openjdk/security/java.security",
+                b"include extra.security\n",
+            )
+            .file(
+                "etc/java-17-openjdk/security/extra.security",
                 b"jdk.tls.namedGroups = X25519,secp256r1\n",
             )
             .symlink(

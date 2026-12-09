@@ -210,12 +210,17 @@ impl Runtime {
         // Only a genuine NotFound means "no settings file". A dangling
         // symlink, a permission error or an I/O error means present but
         // unreadable, which must stay unknown.
-        Self::at_home_with(home, read_text, |path| {
-            !matches!(
-                std::fs::symlink_metadata(path),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound
-            )
-        })
+        Self::at_home_with(
+            home,
+            read_text,
+            |path| {
+                !matches!(
+                    std::fs::symlink_metadata(path),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound
+                )
+            },
+            |path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()),
+        )
     }
 
     /// As [`Runtime::at_home`], but reads the runtime's files through `read`
@@ -225,10 +230,11 @@ impl Runtime {
         home: &Path,
         read: impl Fn(&Path) -> Option<String>,
         present: impl Fn(&Path) -> bool,
+        real: impl Fn(&Path) -> PathBuf,
     ) -> Option<Self> {
         let text = read(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
-        let settings = security_settings_with(home, &read, &present);
+        let settings = security_settings_with(home, &read, &present, &real);
         Some(Runtime {
             home: home.to_path_buf(),
             major: major(&version),
@@ -349,7 +355,8 @@ impl Runtime {
                         self.unresolved = None;
                     }
                 }
-                match load_properties(Path::new(path), read, 0, &mut Vec::new()) {
+                let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+                match load_properties(Path::new(path), read, &real, 0, &mut Vec::new()) {
                     Ok(entries) => {
                         self.apply_entries(&entries);
                     }
@@ -709,6 +716,7 @@ fn limits_from_entries(entries: &[(String, String)]) -> Limits {
 fn load_properties(
     path: &Path,
     read: &impl Fn(&Path) -> Option<String>,
+    real: &impl Fn(&Path) -> PathBuf,
     depth: usize,
     seen: &mut Vec<PathBuf>,
 ) -> Result<Vec<(String, String)>, String> {
@@ -727,12 +735,15 @@ fn load_properties(
     for (key, value) in property_entries(&text) {
         if key == "include" {
             let inc = Path::new(value.trim());
+            // Includes are relative to the real file, not the symlink that
+            // points at it (distro JDKs link conf/security to /etc/java-*).
+            let base = real(path);
             let resolved = if inc.is_absolute() {
                 inc.to_path_buf()
             } else {
-                path.parent().unwrap_or_else(|| Path::new(".")).join(inc)
+                base.parent().unwrap_or_else(|| Path::new(".")).join(inc)
             };
-            out.extend(load_properties(&resolved, read, depth + 1, seen)?);
+            out.extend(load_properties(&resolved, read, real, depth + 1, seen)?);
         } else {
             out.push((key, value));
         }
@@ -756,11 +767,12 @@ fn security_settings_with(
     home: &Path,
     read: &impl Fn(&Path) -> Option<String>,
     present: &impl Fn(&Path) -> bool,
+    real: &impl Fn(&Path) -> PathBuf,
 ) -> SecuritySettings {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
     for rel in ["conf/security/java.security", "lib/security/java.security"] {
         let path = home.join(rel);
-        match load_properties(&path, read, 0, &mut Vec::new()) {
+        match load_properties(&path, read, real, 0, &mut Vec::new()) {
             Ok(entries) => {
                 return SecuritySettings {
                     named_groups: last_value(&entries, "jdk.tls.namedGroups"),
