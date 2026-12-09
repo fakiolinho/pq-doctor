@@ -28,7 +28,7 @@ command, so the workflow doesn't need its own install step:
       - uses: fakiolinho/pq-doctor@v0.18.0
         with:
           command: probe
-          args: --strict --fix https://shop.example.com https://api.example.com
+          args: --strict https://shop.example.com https://api.example.com
 ```
 
 Or install it yourself:
