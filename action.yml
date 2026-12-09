@@ -42,9 +42,11 @@ runs:
         set -euo pipefail
         version="${INPUT_VERSION:-}"
         if [ -z "$version" ]; then
+          # Only a version tag names the binary release. A branch or a
+          # commit SHA (which starts with a digit or a letter) does not.
           case "$ACTION_REF" in
-            v[0-9]*) version="${ACTION_REF#v}" ;;
-            [0-9]*) version="$ACTION_REF" ;;
+            v[0-9]*.[0-9]*) version="${ACTION_REF#v}" ;;
+            [0-9]*.[0-9]*) version="$ACTION_REF" ;;
             *) version=latest ;;
           esac
         fi
@@ -68,7 +70,8 @@ runs:
       run: |
         $version = $env:INPUT_VERSION
         if (-not $version) {
-          $version = if ($env:ACTION_REF -match '^v?([0-9].*)$') { $Matches[1] } else { 'latest' }
+          # Only a version tag names the binary release, not a commit SHA.
+          $version = if ($env:ACTION_REF -match '^v?([0-9]+\.[0-9].*)$') { $Matches[1] } else { 'latest' }
         }
         if ($version -ne "latest") {
           $env:PQ_DOCTOR_VERSION = $version
