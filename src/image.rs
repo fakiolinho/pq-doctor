@@ -1715,12 +1715,14 @@ pub fn findings(img: &Image) -> (Vec<Finding>, String) {
             continue;
         }
         let home = p.trim_end_matches("/release");
+        // Image paths always use `/`; Path::join uses `\` on Windows.
+        let key = |q: &Path| q.to_string_lossy().replace('\\', "/");
         let read = |q: &Path| {
-            resolve(fs, &q.to_string_lossy())
+            resolve(fs, &key(q))
                 .and_then(|(_, r)| r.content.as_deref())
                 .map(|c| String::from_utf8_lossy(c).into_owned())
         };
-        let exists = |q: &Path| resolve(fs, &q.to_string_lossy()).is_some();
+        let exists = |q: &Path| resolve(fs, &key(q)).is_some();
         let Some(mut rt) = crate::java::Runtime::at_home_with(Path::new(home), read, exists) else {
             continue;
         };
@@ -1967,20 +1969,21 @@ pub mod tests {
         let java: Vec<_> = rows.iter().filter(|f| f.layer == "Java (JSSE)").collect();
         assert_eq!(java.len(), 3, "{java:#?}");
         assert!(java.iter().all(|f| f.check == "java"), "{java:#?}");
+        let at = |f: &&Finding, p: &str| f.detail.replace('\\', "/").contains(p);
         assert!(
             java.iter().any(|f| f.status == Status::NotPq
-                && f.detail.contains("/opt/app/jre")
+                && at(f, "/opt/app/jre")
                 && f.detail.contains("X25519")),
             "{java:#?}"
         );
         assert!(
             java.iter()
-                .any(|f| f.status == Status::Pq && f.detail.contains("/opt/other/jre")),
+                .any(|f| f.status == Status::Pq && at(f, "/opt/other/jre")),
             "{java:#?}"
         );
         assert!(
             java.iter().any(|f| f.status == Status::Unknown
-                && f.detail.contains("/opt/legacy/jre")
+                && at(f, "/opt/legacy/jre")
                 && f.detail.contains("Bouncy Castle")),
             "{java:#?}"
         );
