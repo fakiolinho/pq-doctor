@@ -90,3 +90,7 @@ fully immutable pin, use the tag's commit SHA. `version` pins the binary; it
 defaults to the version in the action ref (`v0.18.0` installs `0.18.0`), so the
 action ref and the binary stay in lockstep. Set `version` explicitly when the
 action ref isn't a version tag (a branch or a commit SHA).
+
+The action runs `install.sh` or `install.ps1` from its own checkout, not from
+the docs site, so the installer is pinned by the action ref too. It checks the
+downloaded binary against the release's `SHA256SUMS` before installing it.

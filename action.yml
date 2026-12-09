@@ -55,7 +55,7 @@ runs:
         fi
         export PQ_DOCTOR_DIR="$install_dir"
         export PQ_DOCTOR_NO_EXTRAS=1
-        curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
+        sh "$GITHUB_ACTION_PATH/install.sh"
         printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
 
     - name: Install pq-doctor (Windows)
@@ -76,7 +76,7 @@ runs:
         $dir = if ($env:INPUT_INSTALL_DIR) { $env:INPUT_INSTALL_DIR } else { Join-Path $env:RUNNER_TEMP "pq-doctor" }
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $env:PQ_DOCTOR_DIR = $dir
-        irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex
+        & "$env:GITHUB_ACTION_PATH/install.ps1"
         $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
     - name: Run pq-doctor
