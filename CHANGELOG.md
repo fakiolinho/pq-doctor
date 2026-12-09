@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-10
+
 ### Security
 
 - **Signed release files.** Every release asset now has a keyless cosign Sigstore bundle (`.sigstore.json`), alongside the existing GitHub build provenance, so downloads can be verified against this repository's release workflow and tag. [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/#release-files-cosign-signatures).

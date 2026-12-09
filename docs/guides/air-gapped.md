@@ -130,7 +130,7 @@ Bring pq-doctor in through your usual transfer process, and verify it on the ins
 On a connected machine, download the release files for your platforms, `SHA256SUMS`, the attestation bundle for each file and Sigstore's trusted root:
 
 ```bash
-V=0.18.0
+V=0.19.0
 mkdir pq-doctor-$V && cd pq-doctor-$V
 gh release download v$V --repo fakiolinho/pq-doctor \
   --pattern 'pq-doctor-x86_64-unknown-linux-musl.tar.gz' \
@@ -159,7 +159,7 @@ Then install as usual: unpack the `.tar.gz` (the binary, completions and man pag
 Mirror the image into an internal registry from a connected machine, and verify it there:
 
 ```bash
-V=0.18.0
+V=0.19.0
 cosign verify ghcr.io/fakiolinho/pq-doctor:$V \
   --certificate-identity-regexp '^https://github.com/fakiolinho/pq-doctor/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -181,7 +181,7 @@ For hosts with no registry at all, `docker save ghcr.io/fakiolinho/pq-doctor:$V 
 
 `docker` copies a static Linux pq-doctor into each container. Air-gapped it never pulls, so give it the binary one of these ways:
 
-- `--image registry.internal/pq-doctor:0.18.0`, with the image already pulled from your internal registry (or loaded with `docker load`);
+- `--image registry.internal/pq-doctor:0.19.0`, with the image already pulled from your internal registry (or loaded with `docker load`);
 - `--binary ./pq-doctor`, the static binary from the release `pq-doctor-<arch>-unknown-linux-musl.tar.gz`, verified as above.
 
 ```bash
