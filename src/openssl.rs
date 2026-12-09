@@ -40,6 +40,36 @@ fn is_system_lib(lib: &str) -> bool {
         .any(|d| p.starts_with(d))
 }
 
+/// Join OpenSSL's backslash continuations: a value can span lines, e.g. the
+/// Wolfi `Groups` list. Leading whitespace on the next line is not part of it.
+fn logical_lines(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut continuing = false;
+    for raw in text.lines() {
+        let line = raw.trim_end();
+        let (body, more) = match line.strip_suffix('\\') {
+            Some(b) => (b, true),
+            None => (line, false),
+        };
+        if continuing {
+            cur.push_str(body.trim_start());
+        } else {
+            cur.push_str(body);
+        }
+        if more {
+            continuing = true;
+        } else {
+            out.push(std::mem::take(&mut cur));
+            continuing = false;
+        }
+    }
+    if continuing || !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 /// The parts of an OpenSSL config that decide whether ML-KEM survives.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Config {
@@ -168,12 +198,13 @@ impl Config {
         };
         let mut seen = vec![path.to_string_lossy().to_string()];
         let mut entries = Vec::new();
+        let mut include_prefix = include_prefix.map(str::to_string);
         if let Err(e) = cfg.read_into(
             path,
             &text,
             0,
             &mut seen,
-            include_prefix,
+            &mut include_prefix,
             read,
             &mut entries,
         ) {
@@ -191,7 +222,7 @@ impl Config {
         text: &str,
         depth: usize,
         seen: &mut Vec<String>,
-        include_prefix: Option<&str>,
+        include_prefix: &mut Option<String>,
         read: &impl Fn(&Path) -> Option<String>,
         entries: &mut Vec<Entry>,
     ) -> Result<(), String> {
@@ -199,7 +230,7 @@ impl Config {
             return Err(format!("includes nest too deeply at {}", path.display()));
         }
         let mut section = String::new();
-        for line in text.lines() {
+        for line in logical_lines(text) {
             let line = line.split('#').next().unwrap_or("").trim();
             if line.is_empty() || line.starts_with(';') {
                 continue;
@@ -208,24 +239,36 @@ impl Config {
                 section = name.trim().to_string();
                 continue;
             }
+            // OpenSSL directives start with a dot and have no `=`.
+            if let Some(rest) = line
+                .strip_prefix(".pragma")
+                .filter(|r| r.starts_with(|c: char| c.is_whitespace()))
+            {
+                if let Some(dir) = rest.trim_start().strip_prefix("includedir:") {
+                    *include_prefix = Some(dir.trim().trim_matches('"').to_string());
+                }
+                continue;
+            }
+            if let Some(rest) = line
+                .strip_prefix(".include")
+                .filter(|r| r.starts_with(|c: char| c.is_whitespace()))
+            {
+                // `.include file` (standard) and `.include = file`.
+                let file = rest.trim_start().trim_start_matches('=').trim();
+                self.include(Path::new(file), depth, seen, include_prefix, read, entries)?;
+                continue;
+            }
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
             let key = key.trim().trim_start_matches('.');
-            if key.eq_ignore_ascii_case("include") {
-                self.include(
-                    Path::new(value.trim()),
-                    depth,
-                    seen,
-                    include_prefix,
-                    read,
-                    entries,
-                )?;
-                continue;
-            }
+            let key = key.to_ascii_lowercase();
+            // `TLS.MaxProtocol` is the protocol-specific spelling; `DTLS.*`
+            // must not be mistaken for it.
+            let key = key.strip_prefix("tls.").unwrap_or(&key).to_string();
             entries.push(Entry {
                 section: section.clone(),
-                key: key.to_ascii_lowercase(),
+                key,
                 value: value.trim().trim_matches('"').to_string(),
             });
         }
@@ -276,7 +319,7 @@ impl Config {
         inc: &Path,
         depth: usize,
         seen: &mut Vec<String>,
-        include_prefix: Option<&str>,
+        include_prefix: &mut Option<String>,
         read: &impl Fn(&Path) -> Option<String>,
         entries: &mut Vec<Entry>,
     ) -> Result<(), String> {
@@ -285,7 +328,7 @@ impl Config {
         }
         let resolved = if inc.is_absolute() {
             inc.to_path_buf()
-        } else if let Some(prefix) = include_prefix.filter(|p| !p.is_empty()) {
+        } else if let Some(prefix) = include_prefix.as_deref().filter(|p| !p.is_empty()) {
             Path::new(prefix).join(inc)
         } else {
             // OpenSSL resolves a relative .include against the process cwd
@@ -492,6 +535,26 @@ mod tests {
     }
 
     #[test]
+    fn continued_values_are_joined() {
+        let cfg = load(
+            "continued",
+            "[system_default_sect]\nGroups = \\\n    X25519MLKEM768:SecP256r1MLKEM768 / \\\n    x448:secp384r1\n",
+        );
+        assert!(judge(&cfg).is_none());
+    }
+
+    #[test]
+    fn a_tls_prefixed_max_protocol_is_read() {
+        let cfg = load(
+            "tls-prefixed",
+            "[system_default_sect]\nTLS.MaxProtocol = TLSv1.2\n",
+        );
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::NotPq);
+        assert!(detail.contains("MaxProtocol"));
+    }
+
+    #[test]
     fn includes_are_followed_and_last_wins() {
         let d = tmp("include");
         let config_dir = d.join("config");
@@ -521,6 +584,54 @@ mod tests {
                 p.to_path_buf()
             } else {
                 cwd.join(p)
+            };
+            crate::java::read_text(&p)
+        };
+        let cfg = Config::load(&main, None, &read).unwrap();
+        assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn a_standard_include_without_equals_is_followed() {
+        let d = tmp("standard-include");
+        let main = d.join("main.cnf");
+        fs::write(&main, "[system_default_sect]\n.include extra.cnf\n").unwrap();
+        let inc = d.join("include-dir");
+        fs::create_dir_all(&inc).unwrap();
+        fs::write(
+            inc.join("extra.cnf"),
+            "[system_default_sect]\nGroups = X25519\n",
+        )
+        .unwrap();
+        let cfg =
+            Config::load(&main, Some(&inc.to_string_lossy()), &crate::java::read_text).unwrap();
+        assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn the_includedir_pragma_sets_the_include_path() {
+        let d = tmp("pragma-include");
+        let config_dir = d.join("etc/ssl");
+        fs::create_dir_all(&config_dir).unwrap();
+        let main = config_dir.join("openssl.cnf");
+        fs::write(
+            &main,
+            ".pragma includedir:etc/ssl\n[system_default_sect]\n.include extra.cnf\n",
+        )
+        .unwrap();
+        fs::write(
+            config_dir.join("extra.cnf"),
+            "[system_default_sect]\nGroups = X25519\n",
+        )
+        .unwrap();
+        // The pragma is relative to the process cwd here.
+        let read = |p: &Path| {
+            let p = if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                d.join(p)
             };
             crate::java::read_text(&p)
         };
