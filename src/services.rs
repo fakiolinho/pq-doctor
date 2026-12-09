@@ -1173,10 +1173,11 @@ impl Scanner {
     }
 
     fn openssl_config(p: &Proc, lib: Option<&str>) -> crate::openssl::Config {
-        // On Linux, an unreadable /proc/<pid>/environ could hide an
-        // OPENSSL_CONF override. On macOS and Windows we don't read the
-        // environment at all; the default config is the best effort there.
-        if cfg!(target_os = "linux") && !p.env_read {
+        // Without the process environment we cannot see OPENSSL_CONF. On
+        // Linux that is a permissions problem; on macOS and Windows we don't
+        // read it at all. Either way a restrictive config could be hidden, so
+        // the row is unknown, never PQ.
+        if !p.env_read {
             return crate::openssl::Config {
                 problem: Some(
                     "the process environment could not be read, so OPENSSL_CONF is unknown".into(),

@@ -3,8 +3,9 @@
 //! OpenSSL 3.5 offers `X25519MLKEM768` by default, but a `Groups` line in
 //! `openssl.cnf` (or a service's `OPENSSL_CONF`) can leave it out, and a
 //! `MaxProtocol` below TLS 1.3 can turn the protocol off. This reads
-//! `[system_default_sect]` and its includes; a file it cannot read makes the
-//! row unknown, never post-quantum.
+//! the system-default section (following `openssl_conf`/`ssl_conf` and
+//! `system_default` when present) and its includes; a file it cannot read
+//! makes the row unknown, never post-quantum.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,6 +13,32 @@ use std::process::Command;
 use crate::report::{Finding, Status};
 
 const MAX_INCLUDE_DEPTH: usize = 8;
+
+/// One `key = value` from a config file, in the section it appeared in.
+struct Entry {
+    section: String,
+    key: String,
+    value: String,
+}
+
+/// Whether a path is there, even when it cannot be read. A permission error
+/// is not absence: the file may hold a restrictive config.
+fn present(p: &Path) -> bool {
+    match std::fs::symlink_metadata(p) {
+        Ok(_) => true,
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
+/// Whether a library is the distro's own, whose config lives in `/etc/ssl`
+/// (or the platform equivalent), rather than a bundled OpenSSL with its own
+/// `OPENSSLDIR`.
+fn is_system_lib(lib: &str) -> bool {
+    let p = Path::new(lib);
+    ["/lib", "/lib64", "/usr/lib", "/usr/lib64"]
+        .iter()
+        .any(|d| p.starts_with(d))
+}
 
 /// The parts of an OpenSSL config that decide whether ML-KEM survives.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -52,7 +79,7 @@ impl Config {
             }
             // An explicit file, or a default file that exists but cannot be
             // read, must not fall back to the post-quantum default.
-            if (i == 0 && conf.is_some()) || p.exists() {
+            if (i == 0 && conf.is_some()) || present(p) {
                 return Self {
                     path: Some(p.display().to_string()),
                     problem: Some(format!("{} could not be read", p.display())),
@@ -90,13 +117,18 @@ impl Config {
                     paths.push(dir.join("../openssl.cnf"));
                 }
             }
-            for p in [
-                "/etc/ssl/openssl.cnf",
-                "/usr/lib/ssl/openssl.cnf",
-                "/etc/pki/tls/openssl.cnf",
-                "/usr/local/etc/openssl@3/openssl.cnf",
-            ] {
-                paths.push(PathBuf::from(p));
+            // Only a distro library reads the distro config. A bundled
+            // OpenSSL may use an OPENSSLDIR we cannot guess; never judge it
+            // by a permissive system file.
+            if lib.map(is_system_lib).unwrap_or(true) {
+                for p in [
+                    "/etc/ssl/openssl.cnf",
+                    "/usr/lib/ssl/openssl.cnf",
+                    "/etc/pki/tls/openssl.cnf",
+                    "/usr/local/etc/openssl@3/openssl.cnf",
+                ] {
+                    paths.push(PathBuf::from(p));
+                }
             }
         }
         for (i, p) in paths.iter().enumerate() {
@@ -133,12 +165,24 @@ impl Config {
             ..Default::default()
         };
         let mut seen = vec![path.to_string_lossy().to_string()];
-        if let Err(e) = cfg.read_into(path, &text, 0, &mut seen, include_prefix, read) {
+        let mut entries = Vec::new();
+        if let Err(e) = cfg.read_into(
+            path,
+            &text,
+            0,
+            &mut seen,
+            include_prefix,
+            read,
+            &mut entries,
+        ) {
             cfg.problem = Some(e);
+        } else {
+            cfg.resolve(&entries);
         }
         Ok(cfg)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn read_into(
         &mut self,
         path: &Path,
@@ -147,6 +191,7 @@ impl Config {
         seen: &mut Vec<String>,
         include_prefix: Option<&str>,
         read: &impl Fn(&Path) -> Option<String>,
+        entries: &mut Vec<Entry>,
     ) -> Result<(), String> {
         if depth > MAX_INCLUDE_DEPTH {
             return Err(format!("includes nest too deeply at {}", path.display()));
@@ -166,26 +211,64 @@ impl Config {
             };
             let key = key.trim().trim_start_matches('.');
             if key.eq_ignore_ascii_case("include") {
-                self.include(Path::new(value.trim()), depth, seen, include_prefix, read)?;
+                self.include(
+                    Path::new(value.trim()),
+                    depth,
+                    seen,
+                    include_prefix,
+                    read,
+                    entries,
+                )?;
                 continue;
             }
-            let default_section = section.eq_ignore_ascii_case("system_default_sect")
-                || section.eq_ignore_ascii_case("system_default");
-            if !default_section {
-                continue;
-            }
-            let value = value.trim().trim_matches('"').to_string();
-            if key.eq_ignore_ascii_case("groups") {
-                self.groups = Some(value);
-            } else if key.eq_ignore_ascii_case("maxprotocol") {
-                self.max_protocol = Some(value);
-            } else if key.eq_ignore_ascii_case("minprotocol") {
-                self.min_protocol = Some(value);
-            }
+            entries.push(Entry {
+                section: section.clone(),
+                key: key.to_ascii_lowercase(),
+                value: value.trim().trim_matches('"').to_string(),
+            });
         }
         Ok(())
     }
 
+    /// OpenSSL names its system-default section indirectly:
+    /// `openssl_conf` -> `[openssl_init]` -> `ssl_conf` -> `[ssl_sect]` ->
+    /// `system_default` -> the section with `Groups`/`MaxProtocol`. A config
+    /// that skips the indirection still works by its conventional name.
+    fn resolve(&mut self, entries: &[Entry]) {
+        let last = |section: &str, key: &str| {
+            entries
+                .iter()
+                .rev()
+                .find(|e| e.section.eq_ignore_ascii_case(section) && e.key == key)
+                .map(|e| e.value.as_str())
+        };
+        let explicit_init = entries
+            .iter()
+            .any(|e| e.section.is_empty() && e.key == "openssl_conf");
+        let init = last("", "openssl_conf").unwrap_or("openssl_init");
+        let ssl = last(init, "ssl_conf");
+        let explicit = explicit_init || ssl.is_some();
+        let default = ssl.and_then(|s| last(s, "system_default"));
+        let candidates: Vec<&str> = match default {
+            Some(name) => vec![name],
+            // The config selects SSL settings but names no default section.
+            None if explicit => Vec::new(),
+            None => vec!["system_default_sect", "system_default"],
+        };
+        for e in entries {
+            if !candidates.iter().any(|c| e.section.eq_ignore_ascii_case(c)) {
+                continue;
+            }
+            match e.key.as_str() {
+                "groups" => self.groups = Some(e.value.clone()),
+                "maxprotocol" => self.max_protocol = Some(e.value.clone()),
+                "minprotocol" => self.min_protocol = Some(e.value.clone()),
+                _ => {}
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn include(
         &mut self,
         inc: &Path,
@@ -193,6 +276,7 @@ impl Config {
         seen: &mut Vec<String>,
         include_prefix: Option<&str>,
         read: &impl Fn(&Path) -> Option<String>,
+        entries: &mut Vec<Entry>,
     ) -> Result<(), String> {
         if depth >= MAX_INCLUDE_DEPTH {
             return Err(format!("include {} nests too deeply", inc.display()));
@@ -212,7 +296,15 @@ impl Config {
         }
         let text = read(&resolved).ok_or_else(|| format!("{key} could not be read"))?;
         seen.push(key);
-        self.read_into(&resolved, &text, depth + 1, seen, include_prefix, read)?;
+        self.read_into(
+            &resolved,
+            &text,
+            depth + 1,
+            seen,
+            include_prefix,
+            read,
+            entries,
+        )?;
         seen.pop();
         Ok(())
     }
@@ -343,6 +435,50 @@ mod tests {
     fn min_protocol_does_not_remove_tls13() {
         let cfg = load("min", "[system_default_sect]\nMinProtocol = TLSv1.2\n");
         assert!(judge(&cfg).is_none());
+    }
+
+    #[test]
+    fn the_default_section_follows_the_ssl_conf_indirection() {
+        let cfg = load(
+            "indirect",
+            "openssl_conf = my_init\n\
+             [my_init]\nssl_conf = my_ssl\n\
+             [my_ssl]\nsystem_default = my_defaults\n\
+             [my_defaults]\nGroups = X25519:P-256\n",
+        );
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::NotPq);
+        assert!(detail.contains("Groups"));
+    }
+
+    #[test]
+    fn an_explicit_ssl_conf_without_a_default_section_has_no_defaults() {
+        let cfg = load(
+            "no-default",
+            "openssl_conf = openssl_init\n\
+             [openssl_init]\nssl_conf = ssl_sect\n\
+             [ssl_sect]\n\
+             [system_default_sect]\nGroups = X25519\n",
+        );
+        // OpenSSL never reads that unreferenced section, so it cannot remove
+        // ML-KEM.
+        assert!(judge(&cfg).is_none());
+    }
+
+    #[test]
+    fn a_bundled_library_is_not_judged_by_the_distro_config() {
+        let d = tmp("bundled-distro");
+        let lib = d.join("opt/openssl/lib/libssl.so.3");
+        fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        let read = |p: &Path| {
+            (p == Path::new("/etc/ssl/openssl.cnf"))
+                .then(|| "[system_default_sect]\nGroups = X25519MLKEM768:X25519\n".to_string())
+        };
+        let cfg = Config::service(None, None, Some(&lib.to_string_lossy()), read, |_| false);
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::Unknown);
+        assert!(detail.contains("no OpenSSL config found"));
+        fs::remove_dir_all(d).ok();
     }
 
     #[test]

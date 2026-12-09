@@ -740,7 +740,9 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
             if config_problem {
                 steps.push(openssl_config_step());
             }
-            steps.push(homebrew_upgrade());
+            if !unreadable || config_problem {
+                steps.push(homebrew_upgrade());
+            }
             Remedy {
                 summary: if config_problem {
                     "Homebrew's OpenSSL config removes ML-KEM, so Homebrew builds of curl, PHP, Ruby and Python stay classical even on 3.5.".into()
@@ -786,8 +788,12 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 steps.push(openssl_config_step());
                 steps.push(step("For one service, change its OPENSSL_CONF/OPENSSL_CONF_INCLUDE instead, then restart it."));
             }
-            steps.push(os.openssl_upgrade());
-            steps.push(step("Restart services after the upgrade so they load the new library."));
+            if !unreadable || config_problem {
+                steps.push(os.openssl_upgrade());
+                steps.push(step(
+                    "Restart services after the upgrade so they load the new library.",
+                ));
+            }
             Remedy {
                 summary: if config_problem {
                     "An OpenSSL config line removes ML-KEM, so everything that links the system library (nginx, curl, PHP, Postfix, ...) is classical even on 3.5.".into()
