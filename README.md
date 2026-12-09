@@ -271,7 +271,7 @@ Or install it yourself:
     pq-doctor probe --strict --fix https://staging.example.com postgres://staging-db.internal
 ```
 
-Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a-post-quantum-badge) for `passing · 94%` in your README.
+Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a-post-quantum-badge) for a binary `passing`/`failing` result in your README.
 
 ## Safety
 

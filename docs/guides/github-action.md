@@ -85,7 +85,7 @@ The action runs one command with arguments; it can't pipe `docker save` into
 
 ## Add the post-quantum badge
 
-The action runs the gate; the [reusable badge workflow](ci.md#a-post-quantum-badge) publishes a `passing · 94%` shields.io badge to a `badges` branch. Call it beside the action (or on its own):
+The action runs the gate; the [reusable badge workflow](ci.md#a-post-quantum-badge) publishes a binary `passing`/`failing` shields.io badge to a `badges` branch. Call it beside the action (or on its own):
 
 ```yaml
 jobs:

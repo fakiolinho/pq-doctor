@@ -6,7 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
-- **Post-quantum README badge.** A reusable `pq-badge.yml` workflow probes your endpoints, gates them with `--strict`/`--min-coverage`, and publishes a shields.io JSON badge (`passing · 94%`, `failing · 62%`, `no data`) to a `badges` branch; `post-quantum.yml` runs it for the project's own docs site. The [CI guide](https://fakiolinho.github.io/pq-doctor/guides/ci/#a-post-quantum-badge) has the workflow and badge snippet.
+- **Post-quantum README badge.** A reusable `pq-badge.yml` workflow probes your endpoints, gates them with `--strict`/`--min-coverage`, and publishes a binary shields.io JSON badge (`passing`, `failing`, `no data`) to a `badges` branch; `post-quantum.yml` runs it for the project's own docs site. The [CI guide](https://fakiolinho.github.io/pq-doctor/guides/ci/#a-post-quantum-badge) has the workflow and badge snippet.
 
 - **A GitHub Action.** `fakiolinho/pq-doctor@v0.19.0` is a composite action that installs a pinned pq-doctor and runs one command, on Linux, macOS and Windows: `probe` with `--format sarif` for code scanning, `scan` with `--min-coverage`, or `--cbom` for a crypto inventory. `install-only` leaves the binary on `PATH` for a later shell step, such as `docker save | pq-doctor image -`. The [guide](https://fakiolinho.github.io/pq-doctor/guides/github-action/) has the workflows.
 

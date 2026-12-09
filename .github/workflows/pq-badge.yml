@@ -19,7 +19,8 @@ name: post-quantum badge
 #
 # The gate is the same as the CLI: --strict fails on any row that is not PQ
 # ready, --min-coverage fails below the threshold, and exit 3 (nothing judged)
-# is a yellow "no data" badge, not a pass.
+# is a yellow "no data" badge, not a pass. The message is binary
+# (passing/failing); coverage is a remediation metric, not a grade.
 
 on:
   workflow_call:
@@ -72,13 +73,14 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           base="https://github.com/fakiolinho/pq-doctor/releases/download/v${VERSION}"
-          curl -sSfLO "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
-          curl -sSfLO "$base/SHA256SUMS"
-          grep 'pq-doctor-x86_64-unknown-linux-musl.tar.gz' SHA256SUMS | sha256sum -c -
-          gh attestation verify pq-doctor-x86_64-unknown-linux-musl.tar.gz \
-            --repo fakiolinho/pq-doctor
-          tar -xzf pq-doctor-x86_64-unknown-linux-musl.tar.gz
-          sudo install pq-doctor /usr/local/bin/
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          curl -sSfL "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz" -o "$tmp/pq-doctor.tar.gz"
+          curl -sSfL "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
+          (cd "$tmp" && grep 'pq-doctor-x86_64-unknown-linux-musl.tar.gz' SHA256SUMS | sha256sum -c -)
+          gh attestation verify "$tmp/pq-doctor.tar.gz" --repo fakiolinho/pq-doctor
+          tar -xzf "$tmp/pq-doctor.tar.gz" -C "$tmp"
+          sudo install "$tmp/pq-doctor" /usr/local/bin/
 
       - name: Gate and build the badge
         id: gate
@@ -102,11 +104,10 @@ jobs:
           if jq -e . pq-report.json >/dev/null 2>&1; then
             jq -c --arg code "$code" --arg label "$LABEL" '
               {schemaVersion: 1, label: $label,
-               message: ((if $code == "0" then "passing"
-                          elif $code == "2" then "failing"
-                          elif $code == "3" then "no data"
-                          else "error" end)
-                         + (if .coverage.percent != null then " · \(.coverage.percent)%" else "" end)),
+               message: (if $code == "0" then "passing"
+                         elif $code == "2" then "failing"
+                         elif $code == "3" then "no data"
+                         else "error" end),
                color: (if $code == "0" then "brightgreen"
                        elif $code == "2" then "red"
                        elif $code == "3" then "yellow"
