@@ -1,8 +1,9 @@
 name: opencode help
 
-# Post the command list when someone comments `oc help`. This is a separate
-# workflow so a help request never cancels a running review or fix.
+# Post the command list when someone comments `oc help`. Separate workflow so
+# a help request never cancels a running review or fix.
 on:
+  # The action checks the commenter's write access before doing anything.
   issue_comment: # zizmor: ignore[dangerous-triggers]
     types: [created]
   pull_request_review_comment:
