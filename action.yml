@@ -12,9 +12,9 @@ inputs:
     required: false
     default: scan
   args:
-    description: Arguments for the command, as one shell string (for example "--strict --fix").
+    description: Arguments for the command, as one shell string (for example "--strict --fix"). Defaults to "--strict --fix" for scan and is empty for other commands.
     required: false
-    default: --strict --fix
+    default: ""
   version:
     description: pq-doctor version to install (for example 0.18.0). Defaults to the latest release.
     required: false
@@ -72,6 +72,9 @@ runs:
         INPUT_ARGS: ${{ inputs.args }}
       run: |
         set -euo pipefail
+        if [ "$INPUT_COMMAND" = "scan" ] && [ -z "$INPUT_ARGS" ]; then
+          INPUT_ARGS="--strict --fix"
+        fi
         # INPUT_ARGS is intentionally unquoted: one input, split into arguments.
         # shellcheck disable=SC2086
         pq-doctor "$INPUT_COMMAND" $INPUT_ARGS
