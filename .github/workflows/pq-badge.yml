@@ -1,0 +1,167 @@
+name: post-quantum badge
+
+# Reusable workflow: probe your endpoints, gate them, and publish a
+# shields.io badge JSON to a `badges` branch. Call it from a scheduled or
+# manually dispatched workflow on your default branch:
+#
+#   jobs:
+#     pq:
+#       permissions:
+#         contents: write
+#       uses: ./.github/workflows/pq-badge.yml
+#       # From another repository, use the same path at a release tag:
+#       #   fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.19.0
+#       with:
+#         targets: https://shop.example.com https://api.example.com
+#
+# Then add the badge to README.md:
+#   [![post-quantum](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/badges/pq.json)](https://github.com/OWNER/REPO/actions/workflows/post-quantum.yml)
+#
+# The gate is the same as the CLI: --strict fails on any row that is not PQ
+# ready, --min-coverage fails below the threshold, and exit 3 (nothing judged)
+# is a yellow "no data" badge, not a pass.
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: "Space-separated pq-doctor probe targets (URLs, host:port, ssh://...)."
+        type: string
+        required: true
+      min-coverage:
+        description: "Fail (and redden the badge) below this share of judged rows, 0-100."
+        type: number
+        default: 100
+      strict:
+        description: "Fail (and redden the badge) on any row that is not PQ ready."
+        type: boolean
+        default: true
+      label:
+        description: "Badge label."
+        type: string
+        default: post-quantum
+      badge-branch:
+        description: "Branch the badge JSON is committed to. Must not be the default branch."
+        type: string
+        default: badges
+      badge-file:
+        description: "Repo-relative path of the badge JSON on that branch."
+        type: string
+        default: pq.json
+      version:
+        description: "pq-doctor release to install."
+        type: string
+        default: 0.19.0
+
+permissions:
+  contents: write
+
+jobs:
+  badge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pq-badge-${{ github.repository }}-${{ github.event_name }}-${{ inputs.badge-branch }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install pq-doctor (checked)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          base="https://github.com/fakiolinho/pq-doctor/releases/download/v${VERSION}"
+          curl -sSfLO "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -sSfLO "$base/SHA256SUMS"
+          grep 'pq-doctor-x86_64-unknown-linux-musl.tar.gz' SHA256SUMS | sha256sum -c -
+          gh attestation verify pq-doctor-x86_64-unknown-linux-musl.tar.gz \
+            --repo fakiolinho/pq-doctor
+          tar -xzf pq-doctor-x86_64-unknown-linux-musl.tar.gz
+          sudo install pq-doctor /usr/local/bin/
+
+      - name: Gate and build the badge
+        id: gate
+        shell: bash
+        env:
+          TARGETS: ${{ inputs.targets }}
+          MIN_COVERAGE: ${{ inputs.min-coverage }}
+          STRICT: ${{ inputs.strict }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          read -r -a TARGET_ARRAY <<< "$TARGETS"
+          args=(probe --json --min-coverage "$MIN_COVERAGE")
+          if [ "$STRICT" = "true" ]; then
+            args+=(--strict)
+          fi
+          set +e
+          pq-doctor "${args[@]}" "${TARGET_ARRAY[@]}" > pq-report.json
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if jq -e . pq-report.json >/dev/null 2>&1; then
+            jq -c --arg code "$code" --arg label "$LABEL" '
+              {schemaVersion: 1, label: $label,
+               message: ((if $code == "0" then "passing"
+                          elif $code == "2" then "failing"
+                          elif $code == "3" then "no data"
+                          else "error" end)
+                         + (if .coverage.percent != null then " · \(.coverage.percent)%" else "" end)),
+               color: (if $code == "0" then "brightgreen"
+                       elif $code == "2" then "red"
+                       elif $code == "3" then "yellow"
+                       else "red" end)}' \
+              pq-report.json > pq-badge.json
+          else
+            jq -n --arg label "$LABEL" \
+              '{schemaVersion: 1, label: $label, message: "error", color: "red"}' \
+              > pq-badge.json
+          fi
+          cat pq-badge.json
+
+      - name: Publish the badge
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref_name == github.event.repository.default_branch
+        shell: bash
+        env:
+          BADGE_BRANCH: ${{ inputs.badge-branch }}
+          BADGE_FILE: ${{ inputs.badge-file }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          branch="$BADGE_BRANCH"
+          file="$BADGE_FILE"
+          if ! printf '%s' "$branch" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]*$' \
+            || printf '%s' "$branch" | grep -q '\.\.' \
+            || [ "$branch" = "$DEFAULT_BRANCH" ]; then
+            echo "badge-branch must be a simple branch name other than the default branch" >&2
+            exit 1
+          fi
+          if [ -z "$file" ] || printf '%s' "$file" | grep -Eq '^/|(^|/)\.\.(/|$)|\\' \
+            || [ "${file%/}" != "$file" ]; then
+            echo "badge-file must be a repo-relative path without .. or backslashes" >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$branch" || true
+          if git rev-parse --verify --quiet "origin/$branch" >/dev/null; then
+            git checkout -B "$branch" "origin/$branch"
+          else
+            git checkout --orphan "$branch"
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p "$(dirname "$file")"
+          cp pq-badge.json "$file"
+          git add "$file"
+          if git diff --cached --quiet; then
+            echo "badge unchanged"
+          else
+            git commit -m "post-quantum badge: $(date -u +%FT%TZ)"
+            git push origin "HEAD:$branch"
+          fi
+
+      - name: Keep the gate's exit status
+        if: always()
+        shell: bash
+        env:
+          CODE: ${{ steps.gate.outputs.code }}
+        run: exit "${CODE:-1}"
