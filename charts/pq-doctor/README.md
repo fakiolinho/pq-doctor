@@ -3,7 +3,7 @@
 [pq-doctor](https://fakiolinho.github.io/pq-doctor/) checks whether each layer negotiates hybrid ML-KEM key exchange (X25519MLKEM768). In Kubernetes, `pq-doctor k8s` lists every Service, Ingress and OpenShift Route through the API, with read-only RBAC. Then it handshakes with each port that looks like TLS, SSH or a database, from inside the cluster.
 
 ```bash
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.18.0 \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.19.0 \
   -n pq-doctor --create-namespace
 kubectl -n pq-doctor create job --from=cronjob/pq-doctor pq-doctor-now
 kubectl -n pq-doctor logs job/pq-doctor-now
