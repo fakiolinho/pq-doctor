@@ -688,9 +688,20 @@ fn keep(path: &str) -> bool {
         // Includes and distro symlink targets: anything under a Java
         // `security/` directory (in a runtime or /etc/java-*).
         || (path.contains("/security/")
-            && (is_java_home(path.split("/security/").next().unwrap_or(path))
-                || path.starts_with("etc/java-")))
+            && (is_java_home(security_home(path)) || path.starts_with("etc/java-")))
         || path.ends_with("/php/main/php_version.h")
+}
+
+/// The runtime home of a `<home>/conf/security/...` or
+/// `<home>/lib/security/...` path.
+fn security_home(path: &str) -> &str {
+    if let Some((home, _)) = path.split_once("/conf/security/") {
+        home
+    } else if let Some((home, _)) = path.split_once("/lib/security/") {
+        home
+    } else {
+        path
+    }
 }
 
 fn is_java_home(dir: &str) -> bool {
@@ -1764,13 +1775,18 @@ pub fn findings(img: &Image) -> (Vec<Finding>, String) {
             let k = key(q);
             fs.contains_key(&k) || resolve(fs, &k).is_some()
         };
+        let is_symlink = |q: &Path| {
+            let k = key(q);
+            fs.get(&k).map(|r| r.kind == Kind::Symlink).unwrap_or(false)
+        };
         let real = |q: &Path| {
             let k = key(q);
             resolve(fs, &k)
                 .map(|(p, _)| PathBuf::from(p))
                 .unwrap_or_else(|| q.to_path_buf())
         };
-        let Some(mut rt) = crate::java::Runtime::at_home_with(Path::new(home), read, present, real)
+        let Some(mut rt) =
+            crate::java::Runtime::at_home_with(Path::new(home), read, present, is_symlink, real)
         else {
             continue;
         };
@@ -2033,12 +2049,17 @@ pub mod tests {
                 "opt/missing/jre/conf/security/java.security",
                 b"include gone.security\n",
             )
+            .symlink(
+                "opt/dangling/jre/conf/security",
+                "/etc/java-missing/security",
+            )
+            .file("opt/dangling/jre/release", b"JAVA_VERSION=\"27\"\n")
             .finish();
         let archive = docker_save(&[layer], "java:test");
         let img = read_archive(&archive[..], LIMITS).unwrap();
         let (rows, _) = findings(&img);
         let java: Vec<_> = rows.iter().filter(|f| f.layer == "Java (JSSE)").collect();
-        assert_eq!(java.len(), 6, "{java:#?}");
+        assert_eq!(java.len(), 7, "{java:#?}");
         assert!(java.iter().all(|f| f.check == "java"), "{java:#?}");
         let at = |f: &&Finding, p: &str| f.detail.replace('\\', "/").contains(p);
         assert!(
@@ -2070,6 +2091,14 @@ pub mod tests {
             java.iter().any(|f| f.status == Status::NotPq
                 && at(f, "/opt/symlinkdir/jre")
                 && f.detail.contains("X25519")),
+            "{java:#?}"
+        );
+        // A symlinked security directory whose target is gone is unknown,
+        // never the JDK 27 default.
+        assert!(
+            java.iter().any(|f| f.status == Status::Unknown
+                && at(f, "/opt/dangling/jre")
+                && f.detail.contains("could not be read")),
             "{java:#?}"
         );
         // A missing include is unknown, never the JDK 27 default.

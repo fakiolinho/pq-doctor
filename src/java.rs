@@ -219,6 +219,11 @@ impl Runtime {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound
                 )
             },
+            |path| {
+                std::fs::symlink_metadata(path)
+                    .map(|m| m.file_type().is_symlink())
+                    .unwrap_or(false)
+            },
             |path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()),
         )
     }
@@ -230,11 +235,12 @@ impl Runtime {
         home: &Path,
         read: impl Fn(&Path) -> Option<String>,
         present: impl Fn(&Path) -> bool,
+        is_symlink: impl Fn(&Path) -> bool,
         real: impl Fn(&Path) -> PathBuf,
     ) -> Option<Self> {
         let text = read(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
-        let settings = security_settings_with(home, &read, &present, &real);
+        let settings = security_settings_with(home, &read, &present, &is_symlink, &real);
         Some(Runtime {
             home: home.to_path_buf(),
             major: major(&version),
@@ -767,6 +773,7 @@ fn security_settings_with(
     home: &Path,
     read: &impl Fn(&Path) -> Option<String>,
     present: &impl Fn(&Path) -> bool,
+    is_symlink: &impl Fn(&Path) -> bool,
     real: &impl Fn(&Path) -> PathBuf,
 ) -> SecuritySettings {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
@@ -783,8 +790,18 @@ fn security_settings_with(
             }
             Err(e) => {
                 // Missing is fine (the runtime just has no settings to read);
-                // present but unreadable is not.
-                if !present(&path) {
+                // present but unreadable is not. A symlinked directory whose
+                // target is gone is present-but-unreadable, not absent.
+                let mut redirected = false;
+                let mut prefix = home.to_path_buf();
+                for part in rel.split('/') {
+                    prefix.push(part);
+                    if is_symlink(&prefix) {
+                        redirected = true;
+                        break;
+                    }
+                }
+                if !redirected && !present(&path) {
                     continue;
                 }
                 return SecuritySettings {
@@ -1299,6 +1316,19 @@ mod tests {
         .unwrap();
         let r = Runtime::at_home(&d).unwrap();
         assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_security_directory_is_unknown() {
+        let d = home("dangling-security", "JAVA_VERSION=\"27\"\n", None);
+        let conf = d.join("conf");
+        fs::create_dir_all(&conf).unwrap();
+        std::os::unix::fs::symlink(d.join("missing-security"), conf.join("security")).unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("could not be read"), "{}", r.judge().1);
         fs::remove_dir_all(d).ok();
     }
 
