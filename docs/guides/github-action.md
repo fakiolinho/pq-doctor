@@ -1,0 +1,90 @@
+# GitHub Action
+
+The composite action installs a pinned pq-doctor and runs one command, so a
+workflow doesn't need its own install step. It works on Linux, macOS and
+Windows runners.
+
+```yaml
+name: Post-quantum
+on:
+  schedule: [{ cron: "0 6 * * 1" }]
+  workflow_dispatch
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  pq:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: fakiolinho/pq-doctor@v0.18.0
+        with:
+          command: probe
+          args: --format sarif -o pq.sarif --strict https://shop.example.com https://api.example.com
+
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: pq.sarif
+          category: pq-doctor-probe
+```
+
+The action step exits **2** when a gate fails (`--strict`, or coverage below
+`--min-coverage`), so upload the SARIF with `if: always()` and let the gate mark
+the job red.
+
+## Inputs
+
+| Input | Default | What it does |
+|---|---|---|
+| `command` | `scan` | The pq-doctor command: `scan`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
+| `args` | `--strict --fix` | Arguments for that command, as one shell string |
+| `version` | `latest` | Version to install, for example `0.18.0`. Pin it so a release can't change a build by itself |
+| `install-dir` | runner temp | Where to install the binary on Linux and macOS |
+| `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
+
+## Scan this machine on a schedule
+
+```yaml
+      - uses: fakiolinho/pq-doctor@v0.18.0
+        with:
+          command: scan
+          args: --min-coverage 80 --fix
+          version: 0.18.0
+```
+
+Start with `--min-coverage` and raise it as rows turn green; switch to
+`--strict` when nothing is left. Both exit **2** on failure and **3** when there
+was nothing to judge.
+
+## Probe a list of endpoints
+
+```yaml
+      - uses: fakiolinho/pq-doctor@v0.18.0
+        with:
+          command: probe
+          args: --file endpoints.txt --cbom -o cbom.json
+```
+
+`--cbom` prints a CycloneDX 1.6 CBOM instead of a table. Use `-o` to keep it
+out of the log, then upload it as an artifact or feed your crypto register.
+
+## Images and standard input
+
+The action runs one command with arguments; it can't pipe `docker save` into
+`pq-doctor image`. Install first, then use a shell step:
+
+```yaml
+      - uses: fakiolinho/pq-doctor@v0.18.0
+        with:
+          install-only: "true"
+      - run: docker save my-app:${{ github.sha }} | pq-doctor image - --strict
+```
+
+## Pinning
+
+`uses: fakiolinho/pq-doctor@v0.18.0` pins the action to the release tag. For a
+fully immutable pin, use the tag's commit SHA. `version` pins the binary
+separately; set both when a workflow must not change on its own.

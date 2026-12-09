@@ -21,6 +21,18 @@ Partial, unknown and info rows don't fail `--strict`: they need a human decision
 
 ## GitHub Actions
 
+The [composite action](github-action.md) installs a pinned version and runs one
+command, so the workflow doesn't need its own install step:
+
+```yaml
+      - uses: fakiolinho/pq-doctor@v0.18.0
+        with:
+          command: probe
+          args: --strict --fix https://shop.example.com https://api.example.com
+```
+
+Or install it yourself:
+
 ```yaml
 name: Post-quantum
 on:

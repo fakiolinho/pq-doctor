@@ -1,0 +1,77 @@
+name: pq-doctor
+description: Post-quantum readiness for endpoints, hosts, images and clusters, layer by layer
+author: Marios Fakiolas
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  command:
+    description: The pq-doctor command to run (scan, probe, k8s, pcap, ...).
+    required: false
+    default: scan
+  args:
+    description: Arguments for the command, as one shell string (for example "--strict --fix").
+    required: false
+    default: --strict --fix
+  version:
+    description: pq-doctor version to install (for example 0.18.0). Defaults to the latest release.
+    required: false
+    default: latest
+  install-dir:
+    description: Where to install the binary on Linux and macOS. Defaults to a directory under the runner temp.
+    required: false
+    default: ""
+  install-only:
+    description: Install pq-doctor and skip running a command (for a later shell step).
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install pq-doctor (Linux and macOS)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_INSTALL_DIR: ${{ inputs.install-dir }}
+      run: |
+        set -euo pipefail
+        install_dir="${INPUT_INSTALL_DIR:-$RUNNER_TEMP/pq-doctor}"
+        mkdir -p "$install_dir"
+        if [ "$INPUT_VERSION" != "latest" ]; then
+          export PQ_DOCTOR_VERSION="$INPUT_VERSION"
+        fi
+        export PQ_DOCTOR_DIR="$install_dir"
+        export PQ_DOCTOR_NO_EXTRAS=1
+        curl -sSfL https://fakiolinho.github.io/pq-doctor/install.sh | sh
+        printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
+
+    - name: Install pq-doctor (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        if ($env:INPUT_VERSION -ne "latest") {
+          $env:PQ_DOCTOR_VERSION = $env:INPUT_VERSION
+        }
+        $dir = Join-Path $env:RUNNER_TEMP "pq-doctor"
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $env:PQ_DOCTOR_DIR = $dir
+        irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex
+        $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+    - name: Run pq-doctor
+      if: ${{ inputs['install-only'] != 'true' }}
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+        # INPUT_ARGS is intentionally unquoted: one input, split into arguments.
+        # shellcheck disable=SC2086
+        pq-doctor "$INPUT_COMMAND" $INPUT_ARGS
