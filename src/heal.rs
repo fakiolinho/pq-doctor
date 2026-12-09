@@ -633,6 +633,13 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         ));
                         steps.push(step("For a running service, the setting may instead be on its command line: remove `-Djdk.tls.namedGroups=...`, or include X25519MLKEM768 first. A `-Djava.security.properties` file can override it too."));
                     }
+                    if text.contains("disabledAlgorithms") || text.contains("excludes TLS 1.3") {
+                        steps.push(code(
+                            "A JDK setting disables ML-KEM or TLS 1.3. Remove X25519MLKEM768/TLSv1.3 from the disabled list, or allow TLS 1.3 in the protocol lists:",
+                            "jdk.tls.disabledAlgorithms = ...   # without X25519MLKEM768 or TLSv1.3\njdk.tls.server.protocols = TLSv1.3,TLSv1.2",
+                        ));
+                        steps.push(step("The same keys can be -D system properties, @argfiles or JVM environment variables; a -D wins over java.security."));
+                    }
                     steps.push(code("Install JDK 27 or newer (ML-KEM on by default in TLS, JEP 527) and make it the default:", "sdk install java 27-tem   # or: brew install openjdk"));
                     steps.push(step("Before JDK 27, JSSE has no ML-KEM. Bouncy Castle's JSSE provider adds it if you can't move up yet."));
                     if provider_unknown(&text) {
@@ -1552,6 +1559,10 @@ fn jvm_step(who: &str, d: &str) -> Step {
     } else if d.contains("jdk.tls.namedGroups") {
         step(format!(
             "{who}: a jdk.tls.namedGroups setting leaves ML-KEM out. Put X25519MLKEM768 first in that runtime's java.security, or remove the -Djdk.tls.namedGroups on the service's command line. Check JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS too."
+        ))
+    } else if d.contains("jdk.tls.disabledAlgorithms") || d.contains("excludes TLS 1.3") {
+        step(format!(
+            "{who}: a JDK setting disables ML-KEM or TLS 1.3. Remove the ML-KEM/TLSv1.3 entries from jdk.tls.disabledAlgorithms, or allow TLSv1.3 in jdk.tls.server.protocols/client.protocols; check the -D system properties, @argfiles and JVM environment too."
         ))
     } else if provider_unknown(d) {
         step(format!(
@@ -3324,6 +3335,35 @@ mod tests {
         assert!(remedy(&row, &os).unwrap().steps[0]
             .text
             .contains("Bouncy Castle"));
+
+        let row = f(
+            "kafka :9092 (JVM)",
+            Status::NotPq,
+            "JVM: JDK 27: jdk.tls.disabledAlgorithms = X25519MLKEM768 disables ML-KEM at /opt/jdk",
+        )
+        .with_check("services");
+        assert!(remedy(&row, &os).unwrap().steps[0]
+            .text
+            .contains("disabledAlgorithms"));
+
+        let row = f(
+            "Java runtimes installed",
+            Status::NotPq,
+            "0 of 1 runtimes PQ; classical: 27 (JSSE)",
+        )
+        .with_check("versions-java")
+        .with_items(vec![crate::report::Item {
+            name: "27".into(),
+            status: Some(Status::NotPq),
+            detail: "JSSE · SDKMAN! · ~/.sdkman/candidates/java/27 · jdk.tls.server.protocols = TLSv1.2 excludes TLS 1.3"
+                .into(),
+        }]);
+        assert!(remedy(&row, &os).unwrap().steps.iter().any(|s| {
+            s.text.contains("protocol lists")
+                || s.code
+                    .as_deref()
+                    .is_some_and(|c| c.contains("server.protocols"))
+        }));
 
         let row = f(
             "app :8500 (JVM)",

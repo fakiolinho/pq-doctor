@@ -431,6 +431,11 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
             "Check the third-party TLS provider's ML-KEM support, or remove the override pq-doctor could not read"
         } else if d.contains("jdk.tls.namedGroups") {
             "Include X25519MLKEM768 in jdk.tls.namedGroups, or upgrade the runtime to JDK 27"
+        } else if d.contains("jdk.tls.disabledAlgorithms")
+            || d.contains("jdk.tls.server.protocols")
+            || d.contains("jdk.tls.client.protocols")
+        {
+            "Remove the setting that disables ML-KEM or TLS 1.3, or upgrade the runtime"
         } else {
             "Upgrade the runtime to JDK 27, or set jdk.tls.namedGroups to include X25519MLKEM768"
         };
@@ -1030,6 +1035,16 @@ mod tests {
         .with_check("versions-java");
         let (_, _, action) = cause_of(&groups);
         assert!(action.contains("jdk.tls.namedGroups"), "{action}");
+
+        let limits = Finding::new(
+            "kafka :9092 (JVM)",
+            Status::NotPq,
+            "JVM: JDK 27: jdk.tls.disabledAlgorithms = X25519MLKEM768 disables ML-KEM",
+        )
+        .with_check("services");
+        let (key, _, action) = cause_of(&limits);
+        assert_eq!(key, "java-runtime");
+        assert!(action.contains("disables ML-KEM"), "{action}");
     }
 
     #[test]
