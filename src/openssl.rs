@@ -29,7 +29,7 @@ impl Config {
     /// `OPENSSLDIR`, plus `OPENSSL_CONF_INCLUDE`.
     pub fn system(bin: &str) -> Self {
         let conf = std::env::var("OPENSSL_CONF").ok().filter(|s| !s.is_empty());
-        let include = std::env::var("OPENSSL_CONF_INCLUDE")
+        let include_prefix = std::env::var("OPENSSL_CONF_INCLUDE")
             .ok()
             .filter(|s| !s.is_empty());
         let mut paths = Vec::new();
@@ -47,7 +47,7 @@ impl Config {
             }
         }
         for (i, p) in paths.iter().enumerate() {
-            if let Ok(cfg) = Self::load(p, include.as_deref(), &crate::java::read_text) {
+            if let Ok(cfg) = Self::load(p, include_prefix.as_deref(), &crate::java::read_text) {
                 return cfg;
             }
             // An explicit file, or a default file that exists but cannot be
@@ -65,9 +65,12 @@ impl Config {
 
     /// The config a listening process would load, read through its mount
     /// namespace. `present` says whether a path exists even if unreadable.
+    /// `lib` is its loaded OpenSSL library, so a custom `OPENSSLDIR` next to
+    /// it can be found.
     pub fn service(
         conf: Option<&str>,
-        include: Option<&str>,
+        include_prefix: Option<&str>,
+        lib: Option<&str>,
         read: impl Fn(&Path) -> Option<String>,
         present: impl Fn(&Path) -> bool,
     ) -> Self {
@@ -75,6 +78,15 @@ impl Config {
         if let Some(c) = conf.filter(|c| !c.is_empty()) {
             paths.push(PathBuf::from(c));
         } else {
+            // A bundled OpenSSL keeps its config next to its library; try
+            // that before the distro paths.
+            if let Some(lib) = lib {
+                if let Some(dir) = Path::new(lib).parent() {
+                    paths.push(dir.join("../ssl/openssl.cnf"));
+                    paths.push(dir.join("openssl.cnf"));
+                    paths.push(dir.join("../openssl.cnf"));
+                }
+            }
             for p in [
                 "/etc/ssl/openssl.cnf",
                 "/usr/lib/ssl/openssl.cnf",
@@ -84,7 +96,7 @@ impl Config {
             }
         }
         for (i, p) in paths.iter().enumerate() {
-            if let Ok(cfg) = Self::load(p, include, &read) {
+            if let Ok(cfg) = Self::load(p, include_prefix, &read) {
                 return cfg;
             }
             if (i == 0 && conf.is_some()) || present(p) {
@@ -95,23 +107,12 @@ impl Config {
                 };
             }
         }
-        if let Some(inc) = include.filter(|i| !i.is_empty()) {
-            let p = Path::new(inc);
-            if let Ok(cfg) = Self::load(p, None, &read) {
-                return cfg;
-            }
-            return Self {
-                path: Some(inc.to_string()),
-                problem: Some(format!("{inc} could not be read")),
-                ..Default::default()
-            };
-        }
         Self::default()
     }
 
     fn load(
         path: &Path,
-        include: Option<&str>,
+        include_prefix: Option<&str>,
         read: &impl Fn(&Path) -> Option<String>,
     ) -> Result<Self, String> {
         let text = read(path).ok_or_else(|| format!("{} could not be read", path.display()))?;
@@ -120,13 +121,8 @@ impl Config {
             ..Default::default()
         };
         let mut seen = vec![path.to_string_lossy().to_string()];
-        if let Err(e) = cfg.read_into(path, &text, 0, &mut seen, read) {
+        if let Err(e) = cfg.read_into(path, &text, 0, &mut seen, include_prefix, read) {
             cfg.problem = Some(e);
-        }
-        if let Some(inc) = include.filter(|i| !i.is_empty()) {
-            if let Err(e) = cfg.include(Path::new(inc), path, 0, &mut seen, read) {
-                cfg.problem = Some(e);
-            }
         }
         Ok(cfg)
     }
@@ -137,6 +133,7 @@ impl Config {
         text: &str,
         depth: usize,
         seen: &mut Vec<String>,
+        include_prefix: Option<&str>,
         read: &impl Fn(&Path) -> Option<String>,
     ) -> Result<(), String> {
         if depth > MAX_INCLUDE_DEPTH {
@@ -157,7 +154,14 @@ impl Config {
             };
             let key = key.trim().trim_start_matches('.');
             if key.eq_ignore_ascii_case("include") {
-                self.include(Path::new(value.trim()), path, depth, seen, read)?;
+                self.include(
+                    Path::new(value.trim()),
+                    path,
+                    depth,
+                    seen,
+                    include_prefix,
+                    read,
+                )?;
                 continue;
             }
             let default_section = section.eq_ignore_ascii_case("system_default_sect")
@@ -183,6 +187,7 @@ impl Config {
         from: &Path,
         depth: usize,
         seen: &mut Vec<String>,
+        include_prefix: Option<&str>,
         read: &impl Fn(&Path) -> Option<String>,
     ) -> Result<(), String> {
         if depth >= MAX_INCLUDE_DEPTH {
@@ -190,6 +195,8 @@ impl Config {
         }
         let resolved = if inc.is_absolute() {
             inc.to_path_buf()
+        } else if let Some(prefix) = include_prefix.filter(|p| !p.is_empty()) {
+            Path::new(prefix).join(inc)
         } else {
             from.parent().unwrap_or_else(|| Path::new(".")).join(inc)
         };
@@ -199,7 +206,7 @@ impl Config {
         }
         let text = read(&resolved).ok_or_else(|| format!("{key} could not be read"))?;
         seen.push(key);
-        self.read_into(&resolved, &text, depth + 1, seen, read)?;
+        self.read_into(&resolved, &text, depth + 1, seen, include_prefix, read)?;
         seen.pop();
         Ok(())
     }
@@ -347,6 +354,43 @@ mod tests {
         )
         .unwrap();
         let cfg = Config::load(&main, None, &crate::java::read_text).unwrap();
+        assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn include_prefix_is_prepended_to_relative_includes() {
+        let d = tmp("prefix");
+        let main = d.join("main.cnf");
+        fs::write(&main, "[system_default_sect]\n.include = extra.cnf\n").unwrap();
+        let inc = d.join("include-dir");
+        fs::create_dir_all(&inc).unwrap();
+        fs::write(
+            inc.join("extra.cnf"),
+            "[system_default_sect]\nGroups = X25519\n",
+        )
+        .unwrap();
+        let cfg =
+            Config::load(&main, Some(&inc.to_string_lossy()), &crate::java::read_text).unwrap();
+        assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn a_service_finds_a_config_next_to_its_library() {
+        let d = tmp("lib-config");
+        let lib = d.join("opt/openssl/lib/libssl.so.3");
+        fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        let config = d.join("opt/openssl/ssl/openssl.cnf");
+        fs::create_dir_all(config.parent().unwrap()).unwrap();
+        fs::write(&config, "[system_default_sect]\nGroups = X25519\n").unwrap();
+        let cfg = Config::service(
+            None,
+            None,
+            Some(&lib.to_string_lossy()),
+            crate::java::read_text,
+            |p| p.exists(),
+        );
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
     }

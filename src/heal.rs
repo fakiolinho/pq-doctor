@@ -1477,6 +1477,10 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
             steps.push(step(format!(
                 "{name}: an OpenSSL config line removes ML-KEM. Remove the Groups/MaxProtocol override from its OPENSSL_CONF (or the system openssl.cnf), or include X25519MLKEM768 and TLS 1.3, then restart it."
             )));
+        } else if d.contains("pq-doctor can't tell its OpenSSL groups") {
+            steps.push(step(format!(
+                "{name}: pq-doctor could not read its OpenSSL config. Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again."
+            )));
         }
     }
     let mut groups: Vec<(&'static str, Vec<String>)> = Vec::new();
@@ -1557,9 +1561,7 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
 }
 
 fn openssl_config_problem(detail: &str) -> bool {
-    detail.contains("openssl.cnf")
-        || detail.contains("OPENSSL_CONF")
-        || detail.contains("MaxProtocol")
+    detail.contains("Groups =") || detail.contains("MaxProtocol =")
 }
 
 fn openssl_config_step() -> Step {

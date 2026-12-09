@@ -1172,10 +1172,22 @@ impl Scanner {
         None
     }
 
-    fn openssl_config(p: &Proc) -> crate::openssl::Config {
+    fn openssl_config(p: &Proc, lib: Option<&str>) -> crate::openssl::Config {
+        // On Linux, an unreadable /proc/<pid>/environ could hide an
+        // OPENSSL_CONF override. On macOS and Windows we don't read the
+        // environment at all; the default config is the best effort there.
+        if cfg!(target_os = "linux") && !p.env_read {
+            return crate::openssl::Config {
+                problem: Some(
+                    "the process environment could not be read, so OPENSSL_CONF is unknown".into(),
+                ),
+                ..Default::default()
+            };
+        }
         crate::openssl::Config::service(
             p.openssl_conf.as_deref(),
             p.openssl_conf_include.as_deref(),
+            lib,
             |path| p.read_text(path),
             |path| std::fs::symlink_metadata(p.read_path(&path.to_string_lossy())).is_ok(),
         )
@@ -1252,6 +1264,7 @@ impl Scanner {
         if let Some(lib) = loaded_tls(&p.libs) {
             return match lib {
                 LoadedLib::OpenSsl { ssl, crypto } => {
+                    let config = Self::openssl_config(p, Some(&ssl));
                     let text = crypto
                         .as_deref()
                         .and_then(|c| self.lib_version(p, c))
@@ -1261,7 +1274,7 @@ impl Scanner {
                     Stack::OpenSsl {
                         text,
                         lib: Some(ssl),
-                        config: Some(Self::openssl_config(p)),
+                        config: Some(config),
                     }
                 }
                 LoadedLib::GnuTls(l) => Stack::GnuTls(l),
@@ -1271,7 +1284,7 @@ impl Scanner {
         }
         if let Some(mut s) = from_markers(&markers, p.godebug.as_deref()) {
             if let Stack::OpenSsl { config, .. } = &mut s {
-                *config = Some(Self::openssl_config(p));
+                *config = Some(Self::openssl_config(p, None));
             }
             return s;
         }

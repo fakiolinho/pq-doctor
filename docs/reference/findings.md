@@ -27,7 +27,7 @@ The first five are the statuses. The table, the HTML report and the Markdown exp
 
 ### System OpenSSL {#system-openssl}
 
-The TLS library most things on the host link against (nginx, curl, PHP, Postfix, Ruby, Python). pq-doctor runs `openssl version` and then **tests** it: it asks the library to use `X25519MLKEM768` and checks whether it refuses. It also reads the config the binary would load (`OPENSSL_CONF`, or its `OPENSSLDIR`/`openssl.cnf`) and its includes.
+The TLS library most things on the host link against (nginx, curl, PHP, Postfix, Ruby, Python). pq-doctor runs `openssl version` and then **tests** it: it asks the library to use `X25519MLKEM768` and checks whether it refuses. It also reads the config the binary would load (`OPENSSL_CONF`, or its `OPENSSLDIR`/`openssl.cnf`, or one next to the library) and its includes, with `OPENSSL_CONF_INCLUDE` as their path prefix.
 
 - **PQ ready**: OpenSSL 3.5+ supports ML-KEM and offers it by default, and `[system_default_sect]` doesn't remove it.
 - **partly ready**: it supports ML-KEM, but the defaults don't offer it.
