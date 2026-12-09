@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Post-quantum README badge.** A reusable `pq-badge.yml` workflow probes your endpoints, gates them with `--strict`/`--min-coverage`, and publishes a shields.io JSON badge (`passing · 94%`, `failing · 62%`, `no data`) to a `badges` branch; `post-quantum.yml` runs it for the project's own docs site. The [CI guide](https://fakiolinho.github.io/pq-doctor/guides/ci/#a-post-quantum-badge) has the workflow and badge snippet.
+
 ### Fixed
 
 - **Java images: judge bundled runtimes by their settings, not the release file alone** ([#141](https://github.com/fakiolinho/pq-doctor/issues/141)). `pq-doctor image` and `docker --no-exec` now keep and read each Java runtime's `conf/security/java.security` (or JDK 8's `lib/security`), follow its includes, and apply `jdk.tls.namedGroups`, `jdk.tls.disabledAlgorithms`, protocol pins and third-party providers. An unreadable settings file makes the runtime unknown, never a PQ default.

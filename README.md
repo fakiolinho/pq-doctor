@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/fakiolinho/pq-doctor/actions/workflows/post-quantum.yml"><img alt="post-quantum: docs site" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/fakiolinho/pq-doctor/badges/pq.json"></a>
   <a href="https://crates.io/crates/pq-doctor"><img alt="crates.io" src="https://img.shields.io/crates/v/pq-doctor.svg"></a>
   <a href="https://fakiolinho.github.io/pq-doctor/"><img alt="Docs" src="https://img.shields.io/badge/docs-fakiolinho.github.io%2Fpq--doctor-7e57c2.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>

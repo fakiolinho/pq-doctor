@@ -1,0 +1,20 @@
+name: post-quantum
+
+# The project's own badge: probe the published documentation, gate it, and
+# publish the shields.io JSON at
+# https://raw.githubusercontent.com/fakiolinho/pq-doctor/badges/pq.json
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  docs:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/pq-badge.yml
+    with:
+      targets: https://fakiolinho.github.io/pq-doctor/
+      label: post-quantum
+      # 0.18.0 exists before v0.19.0 is tagged; the gate is the same.
+      version: 0.18.0
