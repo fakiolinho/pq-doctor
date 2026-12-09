@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Security
+
+- **Signed release files.** Every release asset now has a keyless cosign Sigstore bundle (`.sigstore.json`), alongside the existing GitHub build provenance, so downloads can be verified against this repository's release workflow and tag. [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/#release-files-cosign-signatures).
+
 ### Added
 
 - **Post-quantum README badge.** A reusable `pq-badge.yml` workflow probes your endpoints, gates them with `--strict`/`--min-coverage`, and publishes a shields.io JSON badge (`passing · 94%`, `failing · 62%`, `no data`) to a `badges` branch; `post-quantum.yml` runs it for the project's own docs site. The [CI guide](https://fakiolinho.github.io/pq-doctor/guides/ci/#a-post-quantum-badge) has the workflow and badge snippet.

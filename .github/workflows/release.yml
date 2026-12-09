@@ -284,6 +284,16 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/pq-doctor.cdx.json
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign release artifacts (cosign, keyless)
+        run: |
+          cp pq-doctor.krew.yaml dist/
+          for f in dist/*; do
+            [ -f "$f" ] || continue
+            case "$f" in *.sigstore.json) continue ;; esac
+            cosign sign-blob --yes --bundle "$f.sigstore.json" "$f" >/dev/null
+          done
+          ls -1 dist/*.sigstore.json
       - name: Release notes from CHANGELOG.md
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -297,7 +307,7 @@ jobs:
         run: |
           flags=()
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" dist/* pq-doctor.krew.yaml --title "pq-doctor $GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
+          gh release create "$GITHUB_REF_NAME" dist/* --title "pq-doctor $GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
 
   # Install the just-published release on real Windows with install.ps1.
   windows-install:

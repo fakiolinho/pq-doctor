@@ -30,6 +30,20 @@ Every `.tar.gz`, `.deb`, `.rpm` and the SBOM file have build provenance:
 gh attestation verify pq-doctor-x86_64-unknown-linux-musl.tar.gz --repo fakiolinho/pq-doctor
 ```
 
+## Release files: cosign signatures
+
+Every release file also has a keyless cosign **Sigstore bundle** (`.sigstore.json`), which contains the signature, its short-lived certificate and the transparency-log proof. For example:
+
+```bash
+cosign verify-blob \
+  --bundle pq-doctor-x86_64-unknown-linux-musl.tar.gz.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/fakiolinho/pq-doctor/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  pq-doctor-x86_64-unknown-linux-musl.tar.gz
+```
+
+The identity and issuer are the release workflow and its tag, the same as the container image. Use the `.sigstore.json` next to the file you downloaded. Cosign 3 is the simplest (`brew install cosign`).
+
 ## Checksums
 
 `SHA256SUMS` lists every release file. `install.sh` and the Homebrew formula check against it automatically. By hand:

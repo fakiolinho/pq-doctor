@@ -53,11 +53,12 @@ on:
         type: string
         default: 0.19.0
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   badge:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
