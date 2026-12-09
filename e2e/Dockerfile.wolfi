@@ -17,7 +17,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
       && cp "target/$target/release/pq-doctor" /pq-doctor; \
     fi
 
-FROM cgr.dev/chainguard/wolfi-base:latest
+FROM docker.io/chainguard/wolfi-base:latest
 RUN apk add --no-cache openssl nginx-mainline openssh-server openssh-keygen \
     && ssh-keygen -A \
     && adduser -D -H -s /sbin/nologin nginx \
