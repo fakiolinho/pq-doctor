@@ -33,6 +33,25 @@ fn present(p: &Path) -> bool {
 /// Whether a library is the distro's own, whose config lives in `/etc/ssl`
 /// (or the platform equivalent), rather than a bundled OpenSSL with its own
 /// `OPENSSLDIR`.
+/// The files in an include directory, as paths in the caller's namespace.
+fn read_dir_files(path: &Path) -> Option<Vec<PathBuf>> {
+    if !std::fs::metadata(path).ok()?.is_dir() {
+        return None;
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(path)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .collect();
+    files.sort();
+    Some(files)
+}
+
+#[cfg(test)]
+fn no_dirs(_: &Path) -> Option<Vec<PathBuf>> {
+    None
+}
+
 fn is_system_lib(lib: &str) -> bool {
     let p = Path::new(lib);
     ["/lib", "/lib64", "/usr/lib", "/usr/lib64"]
@@ -104,7 +123,12 @@ impl Config {
             }
         }
         for (i, p) in paths.iter().enumerate() {
-            if let Ok(cfg) = Self::load(p, include_prefix.as_deref(), &crate::java::read_text) {
+            if let Ok(cfg) = Self::load(
+                p,
+                include_prefix.as_deref(),
+                &crate::java::read_text,
+                &read_dir_files,
+            ) {
                 return cfg;
             }
             // An explicit file, or a default file that exists but cannot be
@@ -130,6 +154,7 @@ impl Config {
         lib: Option<&str>,
         read: impl Fn(&Path) -> Option<String>,
         present: impl Fn(&Path) -> bool,
+        list_dir: impl Fn(&Path) -> Option<Vec<PathBuf>>,
     ) -> Self {
         let mut paths = Vec::new();
         if let Some(c) = conf.filter(|c| !c.is_empty()) {
@@ -162,7 +187,7 @@ impl Config {
             }
         }
         for (i, p) in paths.iter().enumerate() {
-            if let Ok(cfg) = Self::load(p, include_prefix, &read) {
+            if let Ok(cfg) = Self::load(p, include_prefix, &read, &list_dir) {
                 return cfg;
             }
             if (i == 0 && conf.is_some()) || present(p) {
@@ -190,6 +215,7 @@ impl Config {
         path: &Path,
         include_prefix: Option<&str>,
         read: &impl Fn(&Path) -> Option<String>,
+        list_dir: &impl Fn(&Path) -> Option<Vec<PathBuf>>,
     ) -> Result<Self, String> {
         let text = read(path).ok_or_else(|| format!("{} could not be read", path.display()))?;
         let mut cfg = Self {
@@ -206,6 +232,7 @@ impl Config {
             &mut seen,
             &mut include_prefix,
             read,
+            list_dir,
             &mut entries,
         ) {
             cfg.problem = Some(e);
@@ -224,6 +251,7 @@ impl Config {
         seen: &mut Vec<String>,
         include_prefix: &mut Option<String>,
         read: &impl Fn(&Path) -> Option<String>,
+        list_dir: &impl Fn(&Path) -> Option<Vec<PathBuf>>,
         entries: &mut Vec<Entry>,
     ) -> Result<(), String> {
         if depth > MAX_INCLUDE_DEPTH {
@@ -255,7 +283,15 @@ impl Config {
             {
                 // `.include file` (standard) and `.include = file`.
                 let file = rest.trim_start().trim_start_matches('=').trim();
-                self.include(Path::new(file), depth, seen, include_prefix, read, entries)?;
+                self.include(
+                    Path::new(file),
+                    depth,
+                    seen,
+                    include_prefix,
+                    read,
+                    list_dir,
+                    entries,
+                )?;
                 continue;
             }
             let Some((key, value)) = line.split_once('=') else {
@@ -321,6 +357,7 @@ impl Config {
         seen: &mut Vec<String>,
         include_prefix: &mut Option<String>,
         read: &impl Fn(&Path) -> Option<String>,
+        list_dir: &impl Fn(&Path) -> Option<Vec<PathBuf>>,
         entries: &mut Vec<Entry>,
     ) -> Result<(), String> {
         if depth >= MAX_INCLUDE_DEPTH {
@@ -339,6 +376,14 @@ impl Config {
         if seen.contains(&key) {
             return Err(format!("include cycle at {key}"));
         }
+        if let Some(files) = list_dir(&resolved) {
+            seen.push(key);
+            for file in files {
+                self.include(&file, depth, seen, include_prefix, read, list_dir, entries)?;
+            }
+            seen.pop();
+            return Ok(());
+        }
         let text = read(&resolved).ok_or_else(|| format!("{key} could not be read"))?;
         seen.push(key);
         self.read_into(
@@ -348,6 +393,7 @@ impl Config {
             seen,
             include_prefix,
             read,
+            list_dir,
             entries,
         )?;
         seen.pop();
@@ -446,7 +492,7 @@ mod tests {
         let d = tmp(name);
         let p = d.join("openssl.cnf");
         fs::write(&p, text).unwrap();
-        let cfg = Config::load(&p, None, &crate::java::read_text).unwrap();
+        let cfg = Config::load(&p, None, &crate::java::read_text, &no_dirs).unwrap();
         fs::remove_dir_all(d).ok();
         cfg
     }
@@ -519,7 +565,14 @@ mod tests {
             (p == Path::new("/etc/ssl/openssl.cnf"))
                 .then(|| "[system_default_sect]\nGroups = X25519MLKEM768:X25519\n".to_string())
         };
-        let cfg = Config::service(None, None, Some(&lib.to_string_lossy()), read, |_| false);
+        let cfg = Config::service(
+            None,
+            None,
+            Some(&lib.to_string_lossy()),
+            read,
+            |_| false,
+            |_| None,
+        );
         let (status, detail) = judge(&cfg).unwrap();
         assert_eq!(status, Status::Unknown);
         assert!(detail.contains("no OpenSSL config found"));
@@ -528,7 +581,7 @@ mod tests {
 
     #[test]
     fn a_static_library_with_no_config_is_unknown() {
-        let cfg = Config::service(None, None, None, |_| None, |_| false);
+        let cfg = Config::service(None, None, None, |_| None, |_| false, |_| None);
         let (status, detail) = judge(&cfg).unwrap();
         assert_eq!(status, Status::Unknown);
         assert!(detail.contains("statically linked"));
@@ -552,6 +605,48 @@ mod tests {
         let (status, detail) = judge(&cfg).unwrap();
         assert_eq!(status, Status::NotPq);
         assert!(detail.contains("MaxProtocol"));
+    }
+
+    #[test]
+    fn a_directory_include_reads_each_file_in_order() {
+        let d = tmp("dir-include");
+        let main = d.join("main.cnf");
+        let inc = d.join("openssl.d");
+        fs::create_dir_all(&inc).unwrap();
+        fs::write(
+            &main,
+            format!("[system_default_sect]\n.include {}\n", inc.display()),
+        )
+        .unwrap();
+        fs::write(
+            inc.join("10-a.cnf"),
+            "[system_default_sect]\nGroups = X25519MLKEM768\n",
+        )
+        .unwrap();
+        fs::write(
+            inc.join("20-b.cnf"),
+            "[system_default_sect]\nGroups = X25519\n",
+        )
+        .unwrap();
+        let cfg = Config::load(&main, None, &crate::java::read_text, &read_dir_files).unwrap();
+        assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn an_empty_directory_include_is_not_an_error() {
+        let d = tmp("dir-empty");
+        let main = d.join("main.cnf");
+        let inc = d.join("openssl.d");
+        fs::create_dir_all(&inc).unwrap();
+        fs::write(
+            &main,
+            format!("[system_default_sect]\n.include {}\n", inc.display()),
+        )
+        .unwrap();
+        let cfg = Config::load(&main, None, &crate::java::read_text, &read_dir_files).unwrap();
+        assert!(judge(&cfg).is_none());
+        fs::remove_dir_all(d).ok();
     }
 
     #[test]
@@ -587,7 +682,7 @@ mod tests {
             };
             crate::java::read_text(&p)
         };
-        let cfg = Config::load(&main, None, &read).unwrap();
+        let cfg = Config::load(&main, None, &read, &read_dir_files).unwrap();
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
     }
@@ -604,8 +699,13 @@ mod tests {
             "[system_default_sect]\nGroups = X25519\n",
         )
         .unwrap();
-        let cfg =
-            Config::load(&main, Some(&inc.to_string_lossy()), &crate::java::read_text).unwrap();
+        let cfg = Config::load(
+            &main,
+            Some(&inc.to_string_lossy()),
+            &crate::java::read_text,
+            &no_dirs,
+        )
+        .unwrap();
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
     }
@@ -635,7 +735,7 @@ mod tests {
             };
             crate::java::read_text(&p)
         };
-        let cfg = Config::load(&main, None, &read).unwrap();
+        let cfg = Config::load(&main, None, &read, &read_dir_files).unwrap();
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
     }
@@ -652,8 +752,13 @@ mod tests {
             "[system_default_sect]\nGroups = X25519\n",
         )
         .unwrap();
-        let cfg =
-            Config::load(&main, Some(&inc.to_string_lossy()), &crate::java::read_text).unwrap();
+        let cfg = Config::load(
+            &main,
+            Some(&inc.to_string_lossy()),
+            &crate::java::read_text,
+            &no_dirs,
+        )
+        .unwrap();
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
     }
@@ -672,6 +777,7 @@ mod tests {
             Some(&lib.to_string_lossy()),
             crate::java::read_text,
             |p| p.exists(),
+            |_| None,
         );
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
@@ -691,6 +797,7 @@ mod tests {
             Some(&lib.to_string_lossy()),
             crate::java::read_text,
             |p| p.exists(),
+            |_| None,
         );
         assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
         fs::remove_dir_all(d).ok();
@@ -707,6 +814,7 @@ mod tests {
             Some(&lib.to_string_lossy()),
             |_| None,
             |_| false,
+            |_| None,
         );
         let (status, detail) = judge(&cfg).unwrap();
         assert_eq!(status, Status::Unknown);
@@ -716,7 +824,14 @@ mod tests {
 
     #[test]
     fn a_service_config_that_cannot_be_read_is_unknown() {
-        let cfg = Config::service(None, None, Some("/usr/lib/libssl.so.3"), |_| None, |_| true);
+        let cfg = Config::service(
+            None,
+            None,
+            Some("/usr/lib/libssl.so.3"),
+            |_| None,
+            |_| true,
+            |_| None,
+        );
         let (status, detail) = judge(&cfg).unwrap();
         assert_eq!(status, Status::Unknown);
         assert!(detail.contains("could not be read"));
@@ -738,7 +853,7 @@ mod tests {
         let d = tmp("unreadable");
         let p = d.join("openssl.cnf");
         fs::create_dir_all(&p).unwrap();
-        let cfg = Config::load(&p, None, &crate::java::read_text).unwrap_err();
+        let cfg = Config::load(&p, None, &crate::java::read_text, &no_dirs).unwrap_err();
         assert!(cfg.contains("could not be read"));
         fs::remove_dir_all(d).ok();
     }

@@ -83,6 +83,27 @@ impl Proc {
         };
         crate::java::read_text(&resolved)
     }
+
+    /// List a directory the way the process sees it, returning paths in its
+    /// namespace (so read_text can open them).
+    fn list_dir(&self, path: &Path) -> Option<Vec<PathBuf>> {
+        let resolved = if path.is_absolute() {
+            self.read_path(&path.to_string_lossy())
+        } else {
+            let cwd = std::fs::read_link(format!("/proc/{}/cwd", self.pid)).ok()?;
+            self.read_path(&cwd.join(path).to_string_lossy())
+        };
+        if !std::fs::metadata(&resolved).ok()?.is_dir() {
+            return None;
+        }
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&resolved)
+            .ok()?
+            .filter_map(|e| e.ok())
+            .map(|e| path.join(e.file_name()))
+            .collect();
+        files.sort();
+        Some(files)
+    }
 }
 
 // ---------------------------------------------------------------- Linux
@@ -1196,6 +1217,7 @@ impl Scanner {
                 // restrictive config, so let the caller report it unknown.
                 Err(e) => e.kind() != std::io::ErrorKind::NotFound,
             },
+            |path| p.list_dir(path),
         )
     }
 
