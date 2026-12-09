@@ -13,9 +13,10 @@ The README shows the public summary:
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/fakiolinho/pq-doctor/badge)](https://scorecard.dev/viewer/?uri=github.com/fakiolinho/pq-doctor)
 
-The post-quantum badge is a different check: it probes the published docs site
-and reports whether that endpoint negotiates a post-quantum key exchange. It is
-not a statement about the repository.
+The reusable post-quantum badge is a different check: it probes a deployed
+endpoint and reports whether that endpoint negotiates a post-quantum key
+exchange. It is not a statement about a repository, so this repository does not
+show the badge.
 
 ## Where the results are
 
