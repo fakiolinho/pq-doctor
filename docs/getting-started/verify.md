@@ -30,6 +30,8 @@ Every `.tar.gz`, `.deb`, `.rpm` and the SBOM file have build provenance:
 gh attestation verify pq-doctor-x86_64-unknown-linux-musl.tar.gz --repo fakiolinho/pq-doctor
 ```
 
+The release also attaches the same statement as `pq-doctor.intoto.jsonl`, for tools that read an in-toto envelope directly.
+
 ## Release files: cosign signatures
 
 Every release file also has a keyless cosign **Sigstore bundle** (`.sigstore.json`), which contains the signature, its short-lived certificate and the transparency-log proof. For example:
@@ -46,7 +48,7 @@ The identity and issuer are the release workflow and its tag, the same as the co
 
 ## Checksums
 
-`SHA256SUMS` lists every release file. `install.sh` and the Homebrew formula check against it automatically. By hand:
+`SHA256SUMS` lists the archives, packages, installers and SBOM that you download. `install.sh` and the Homebrew formula check against it automatically. By hand:
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
