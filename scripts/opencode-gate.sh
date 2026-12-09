@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# pq-doctor gate. Runs in pre-commit and final mode.
+set -euo pipefail
+
+cargo fmt --all -- --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+uvx --with-requirements docs/requirements.txt mkdocs build --strict
