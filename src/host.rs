@@ -484,6 +484,7 @@ fn openssl_finding(layer: &str, bin: &str, policy: Option<&(String, bool)>) -> O
         String::new()
     };
     let by_default = lib.as_ref().and_then(TlsLib::pq_by_default);
+    let config = crate::openssl::Config::system(bin);
     if let (Some((name, false)), Some(true)) = (policy, openssl_knows_mlkem(bin)) {
         return Some(
             Finding::new(
@@ -494,7 +495,7 @@ fn openssl_finding(layer: &str, bin: &str, policy: Option<&(String, bool)>) -> O
             .with_check("crypto-policy"),
         );
     }
-    Some(match (openssl_knows_mlkem(bin), by_default) {
+    let f = match (openssl_knows_mlkem(bin), by_default) {
         (Some(false), _) => Finding::new(
             layer,
             Status::NotPq,
@@ -511,7 +512,8 @@ fn openssl_finding(layer: &str, bin: &str, policy: Option<&(String, bool)>) -> O
             format!("{desc}{where_}: supports X25519MLKEM768, but doesn't offer it by default"),
         ),
         (None, _) => outbound_finding(layer, Some(&line), None),
-    })
+    };
+    Some(crate::openssl::apply(f, &config))
 }
 
 /// `ssl_ecdh_curve` values from `nginx -T`, ignoring comments.

@@ -23,6 +23,7 @@ mod logs;
 mod mesh;
 mod net;
 mod nomad;
+mod openssl;
 mod outside;
 mod par;
 mod pcap;

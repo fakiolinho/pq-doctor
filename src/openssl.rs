@@ -1,0 +1,381 @@
+//! OpenSSL configuration that can remove ML-KEM.
+//!
+//! OpenSSL 3.5 offers `X25519MLKEM768` by default, but a `Groups` line in
+//! `openssl.cnf` (or a service's `OPENSSL_CONF`) can leave it out, and a
+//! `MaxProtocol` below TLS 1.3 can turn the protocol off. This reads
+//! `[system_default_sect]` and its includes; a file it cannot read makes the
+//! row unknown, never post-quantum.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::report::{Finding, Status};
+
+const MAX_INCLUDE_DEPTH: usize = 8;
+
+/// The parts of an OpenSSL config that decide whether ML-KEM survives.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Config {
+    pub path: Option<String>,
+    pub groups: Option<String>,
+    pub max_protocol: Option<String>,
+    pub min_protocol: Option<String>,
+    /// A file that exists but could not be read (or a broken include).
+    pub problem: Option<String>,
+}
+
+impl Config {
+    /// The config an `openssl` binary would load, from `OPENSSL_CONF` or its
+    /// `OPENSSLDIR`, plus `OPENSSL_CONF_INCLUDE`.
+    pub fn system(bin: &str) -> Self {
+        let conf = std::env::var("OPENSSL_CONF").ok().filter(|s| !s.is_empty());
+        let include = std::env::var("OPENSSL_CONF_INCLUDE")
+            .ok()
+            .filter(|s| !s.is_empty());
+        let mut paths = Vec::new();
+        if let Some(c) = &conf {
+            paths.push(PathBuf::from(c));
+        } else if let Some(dir) = openssldir(bin) {
+            paths.push(dir.join("openssl.cnf"));
+        } else {
+            for p in [
+                "/etc/ssl/openssl.cnf",
+                "/usr/lib/ssl/openssl.cnf",
+                "/usr/local/etc/openssl@3/openssl.cnf",
+            ] {
+                paths.push(PathBuf::from(p));
+            }
+        }
+        for (i, p) in paths.iter().enumerate() {
+            if let Ok(cfg) = Self::load(p, include.as_deref(), &crate::java::read_text) {
+                return cfg;
+            }
+            // An explicit file, or a default file that exists but cannot be
+            // read, must not fall back to the post-quantum default.
+            if (i == 0 && conf.is_some()) || p.exists() {
+                return Self {
+                    path: Some(p.display().to_string()),
+                    problem: Some(format!("{} could not be read", p.display())),
+                    ..Default::default()
+                };
+            }
+        }
+        Self::default()
+    }
+
+    /// The config a listening process would load, read through its mount
+    /// namespace. `present` says whether a path exists even if unreadable.
+    pub fn service(
+        conf: Option<&str>,
+        include: Option<&str>,
+        read: impl Fn(&Path) -> Option<String>,
+        present: impl Fn(&Path) -> bool,
+    ) -> Self {
+        let mut paths = Vec::new();
+        if let Some(c) = conf.filter(|c| !c.is_empty()) {
+            paths.push(PathBuf::from(c));
+        } else {
+            for p in [
+                "/etc/ssl/openssl.cnf",
+                "/usr/lib/ssl/openssl.cnf",
+                "/usr/local/etc/openssl@3/openssl.cnf",
+            ] {
+                paths.push(PathBuf::from(p));
+            }
+        }
+        for (i, p) in paths.iter().enumerate() {
+            if let Ok(cfg) = Self::load(p, include, &read) {
+                return cfg;
+            }
+            if (i == 0 && conf.is_some()) || present(p) {
+                return Self {
+                    path: Some(p.display().to_string()),
+                    problem: Some(format!("{} could not be read", p.display())),
+                    ..Default::default()
+                };
+            }
+        }
+        if let Some(inc) = include.filter(|i| !i.is_empty()) {
+            let p = Path::new(inc);
+            if let Ok(cfg) = Self::load(p, None, &read) {
+                return cfg;
+            }
+            return Self {
+                path: Some(inc.to_string()),
+                problem: Some(format!("{inc} could not be read")),
+                ..Default::default()
+            };
+        }
+        Self::default()
+    }
+
+    fn load(
+        path: &Path,
+        include: Option<&str>,
+        read: &impl Fn(&Path) -> Option<String>,
+    ) -> Result<Self, String> {
+        let text = read(path).ok_or_else(|| format!("{} could not be read", path.display()))?;
+        let mut cfg = Self {
+            path: Some(path.display().to_string()),
+            ..Default::default()
+        };
+        let mut seen = vec![path.to_string_lossy().to_string()];
+        if let Err(e) = cfg.read_into(path, &text, 0, &mut seen, read) {
+            cfg.problem = Some(e);
+        }
+        if let Some(inc) = include.filter(|i| !i.is_empty()) {
+            if let Err(e) = cfg.include(Path::new(inc), path, 0, &mut seen, read) {
+                cfg.problem = Some(e);
+            }
+        }
+        Ok(cfg)
+    }
+
+    fn read_into(
+        &mut self,
+        path: &Path,
+        text: &str,
+        depth: usize,
+        seen: &mut Vec<String>,
+        read: &impl Fn(&Path) -> Option<String>,
+    ) -> Result<(), String> {
+        if depth > MAX_INCLUDE_DEPTH {
+            return Err(format!("includes nest too deeply at {}", path.display()));
+        }
+        let mut section = String::new();
+        for line in text.lines() {
+            let line = line.split('#').next().unwrap_or("").trim();
+            if line.is_empty() || line.starts_with(';') {
+                continue;
+            }
+            if let Some(name) = line.strip_prefix('[').and_then(|l| l.split(']').next()) {
+                section = name.trim().to_string();
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let key = key.trim().trim_start_matches('.');
+            if key.eq_ignore_ascii_case("include") {
+                self.include(Path::new(value.trim()), path, depth, seen, read)?;
+                continue;
+            }
+            let default_section = section.eq_ignore_ascii_case("system_default_sect")
+                || section.eq_ignore_ascii_case("system_default");
+            if !default_section {
+                continue;
+            }
+            let value = value.trim().trim_matches('"').to_string();
+            if key.eq_ignore_ascii_case("groups") {
+                self.groups = Some(value);
+            } else if key.eq_ignore_ascii_case("maxprotocol") {
+                self.max_protocol = Some(value);
+            } else if key.eq_ignore_ascii_case("minprotocol") {
+                self.min_protocol = Some(value);
+            }
+        }
+        Ok(())
+    }
+
+    fn include(
+        &mut self,
+        inc: &Path,
+        from: &Path,
+        depth: usize,
+        seen: &mut Vec<String>,
+        read: &impl Fn(&Path) -> Option<String>,
+    ) -> Result<(), String> {
+        if depth >= MAX_INCLUDE_DEPTH {
+            return Err(format!("include {} nests too deeply", inc.display()));
+        }
+        let resolved = if inc.is_absolute() {
+            inc.to_path_buf()
+        } else {
+            from.parent().unwrap_or_else(|| Path::new(".")).join(inc)
+        };
+        let key = resolved.to_string_lossy().to_string();
+        if seen.contains(&key) {
+            return Err(format!("include cycle at {key}"));
+        }
+        let text = read(&resolved).ok_or_else(|| format!("{key} could not be read"))?;
+        seen.push(key);
+        self.read_into(&resolved, &text, depth + 1, seen, read)?;
+        seen.pop();
+        Ok(())
+    }
+}
+
+/// Whether the config removes ML-KEM, and why. `None`: nothing here restricts it.
+pub fn judge(cfg: &Config) -> Option<(Status, String)> {
+    let at = cfg
+        .path
+        .as_deref()
+        .map(|p| format!(" ({p})"))
+        .unwrap_or_default();
+    if let Some(p) = &cfg.problem {
+        return Some((
+            Status::Unknown,
+            format!("{p}; pq-doctor can't tell its OpenSSL groups"),
+        ));
+    }
+    if let Some(groups) = &cfg.groups {
+        let has_pq = groups.split([':', ',', ' ', '\t']).any(|t| {
+            let n = t.to_ascii_uppercase();
+            n.contains("MLKEM") || n.contains("ML-KEM") || n.contains("KYBER")
+        });
+        if !has_pq {
+            return Some((
+                Status::NotPq,
+                format!("openssl.cnf Groups = {groups} leaves out ML-KEM{at}"),
+            ));
+        }
+    }
+    if let Some(protocol) = &cfg.max_protocol {
+        let has_tls13 = protocol
+            .split([':', ',', ' ', '\t'])
+            .any(|t| t.trim().eq_ignore_ascii_case("TLSv1.3"));
+        if !has_tls13 {
+            return Some((
+                Status::NotPq,
+                format!("openssl.cnf MaxProtocol = {protocol} disables TLS 1.3{at}"),
+            ));
+        }
+    }
+    None
+}
+
+/// Apply the config verdict to an OpenSSL row, without ever upgrading a
+/// `not_pq` row or a known restriction to post-quantum.
+pub fn apply(mut f: Finding, cfg: &Config) -> Finding {
+    if f.status == Status::NotPq {
+        return f;
+    }
+    if let Some((status, detail)) = judge(cfg) {
+        match status {
+            Status::NotPq => {
+                f.status = status;
+                f.detail = format!("{}; {detail}", f.detail);
+            }
+            Status::Unknown if matches!(f.status, Status::Pq | Status::Partial) => {
+                f.status = status;
+                f.detail = format!("{}; {detail}", f.detail);
+            }
+            _ => {}
+        }
+    }
+    f
+}
+
+fn openssldir(bin: &str) -> Option<PathBuf> {
+    let out = Command::new(bin).args(["version", "-d"]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text
+        .lines()
+        .find(|l| l.trim_start().starts_with("OPENSSLDIR:"))?;
+    let dir = line.split_once('"')?.1.split('"').next()?;
+    Some(PathBuf::from(dir))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn tmp(name: &str) -> PathBuf {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let d = std::env::temp_dir().join(format!(
+            "pq-doctor-openssl-{}-{n}-{name}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn load(name: &str, text: &str) -> Config {
+        let d = tmp(name);
+        let p = d.join("openssl.cnf");
+        fs::write(&p, text).unwrap();
+        let cfg = Config::load(&p, None, &crate::java::read_text).unwrap();
+        fs::remove_dir_all(d).ok();
+        cfg
+    }
+
+    #[test]
+    fn groups_that_leave_out_mlkem_are_not_pq() {
+        let cfg = load("groups", "[system_default_sect]\nGroups = X25519:P-256\n");
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::NotPq);
+        assert!(detail.contains("Groups = X25519"));
+    }
+
+    #[test]
+    fn groups_with_a_hybrid_are_fine() {
+        let cfg = load(
+            "groups-ok",
+            "[system_default_sect]\nGroups = X25519MLKEM768:X25519:P-256\n",
+        );
+        assert!(judge(&cfg).is_none());
+    }
+
+    #[test]
+    fn max_protocol_below_tls13_is_not_pq() {
+        let cfg = load("max", "[system_default_sect]\nMaxProtocol = TLSv1.2\n");
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::NotPq);
+        assert!(detail.contains("MaxProtocol"));
+    }
+
+    #[test]
+    fn min_protocol_does_not_remove_tls13() {
+        let cfg = load("min", "[system_default_sect]\nMinProtocol = TLSv1.2\n");
+        assert!(judge(&cfg).is_none());
+    }
+
+    #[test]
+    fn includes_are_followed_and_last_wins() {
+        let d = tmp("include");
+        let main = d.join("openssl.cnf");
+        fs::write(
+            &main,
+            "[system_default_sect]\nGroups = X25519MLKEM768:X25519\n.include = extra.cnf\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("extra.cnf"),
+            "[system_default_sect]\nGroups = X25519\n",
+        )
+        .unwrap();
+        let cfg = Config::load(&main, None, &crate::java::read_text).unwrap();
+        assert_eq!(judge(&cfg).unwrap().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn a_missing_include_is_unknown() {
+        let cfg = load(
+            "include-missing",
+            "[system_default_sect]\n.include = gone.cnf\n",
+        );
+        let (status, detail) = judge(&cfg).unwrap();
+        assert_eq!(status, Status::Unknown);
+        assert!(detail.contains("could not be read"));
+    }
+
+    #[test]
+    fn a_config_that_cannot_be_read_is_unknown() {
+        let d = tmp("unreadable");
+        let p = d.join("openssl.cnf");
+        fs::create_dir_all(&p).unwrap();
+        let cfg = Config::load(&p, None, &crate::java::read_text).unwrap_err();
+        assert!(cfg.contains("could not be read"));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn config_never_upgrades_a_not_pq_row() {
+        let cfg = load("apply", "[system_default_sect]\nGroups = X25519MLKEM768\n");
+        let f = Finding::new("System OpenSSL", Status::NotPq, "OpenSSL 3.0.13");
+        assert_eq!(apply(f, &cfg).status, Status::NotPq);
+    }
+}

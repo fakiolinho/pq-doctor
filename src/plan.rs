@@ -233,8 +233,8 @@ pub fn scan(ctx: &Ctx, command: &str) -> Plan {
             at("etc/kamailio/kamailio.cfg"),
             at("etc/kamailio/tls.cfg")
         ),
-        s("Linux: /proc/net/tcp and /proc/net/tcp6 (listening sockets), and for each listening process /proc/<pid>/fd, comm, exe, maps, environ (GODEBUG, and the JVM's JAVA_TOOL_OPTIONS/_JAVA_OPTIONS/JDK_JAVA_OPTIONS), cmdline (the JVM's -D TLS overrides, @argfiles and classpath) and cwd (for relative files it names) and its binary and TLS libraries (at most 128 MiB each)"),
-        s("binaries of Go CLIs on PATH (build info only), installed runtime directories (Homebrew, version managers, Java runtimes bundled under /opt, /usr/share, /usr/local and package-manager paths; each JDK's release and conf/security/java.security or lib/security/java.security), the first bytes of the HTTPie script"),
+        s("Linux: /proc/net/tcp and /proc/net/tcp6 (listening sockets), and for each listening process /proc/<pid>/fd, comm, exe, maps, environ (GODEBUG, the JVM's JAVA_TOOL_OPTIONS/_JAVA_OPTIONS/JDK_JAVA_OPTIONS, and OPENSSL_CONF/OPENSSL_CONF_INCLUDE), cmdline (the JVM's -D TLS overrides, @argfiles and classpath) and cwd (for relative files it names) and its binary and TLS libraries (at most 128 MiB each)"),
+        s("binaries of Go CLIs on PATH (build info only), installed runtime directories (Homebrew, version managers, Java runtimes bundled under /opt, /usr/share, /usr/local and package-manager paths; each JDK's release and conf/security/java.security or lib/security/java.security, each openssl binary's config and includes), the first bytes of the HTTPie script"),
         s("~/.ssh/*.pub (public keys only; private keys are never opened); $NVM_DIR or ~/.nvm/nvm.sh (exists or not)"),
         s("macOS: browser and VPN app bundles under /Applications"),
         format!(

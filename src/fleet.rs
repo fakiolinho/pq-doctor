@@ -441,6 +441,13 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
         };
         return ("java-runtime".into(), title.into(), action.into());
     }
+    if d.contains("openssl.cnf") || d.contains("OPENSSL_CONF") || d.contains("MaxProtocol") {
+        return (
+            "openssl-config".into(),
+            "OpenSSL config that removes ML-KEM".into(),
+            "Remove the Groups/MaxProtocol override, or include X25519MLKEM768 and TLS 1.3".into(),
+        );
+    }
     if f.check.starts_with("versions-") {
         return (
             "versions".into(),
@@ -1045,6 +1052,16 @@ mod tests {
         let (key, _, action) = cause_of(&limits);
         assert_eq!(key, "java-runtime");
         assert!(action.contains("disables ML-KEM"), "{action}");
+
+        let openssl = Finding::new(
+            "app :443 (OpenSSL)",
+            Status::NotPq,
+            "OpenSSL 3.5.4; openssl.cnf Groups = X25519 leaves out ML-KEM",
+        )
+        .with_check("services");
+        let (key, title, _) = cause_of(&openssl);
+        assert_eq!(key, "openssl-config");
+        assert!(title.contains("OpenSSL config"), "{title}");
     }
 
     #[test]

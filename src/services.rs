@@ -58,6 +58,10 @@ pub struct Proc {
     /// Whether its environment was actually read. When it wasn't, a JVM's
     /// environment overrides are unknown.
     env_read: bool,
+    /// `OPENSSL_CONF`, when readable (Linux only).
+    openssl_conf: Option<String>,
+    /// `OPENSSL_CONF_INCLUDE`, when readable (Linux only).
+    openssl_conf_include: Option<String>,
 }
 
 impl Proc {
@@ -244,6 +248,12 @@ fn linux_listeners() -> (Vec<Proc>, usize, Reach) {
             .as_deref()
             .map(environ_java_options)
             .unwrap_or_default();
+        p.openssl_conf = environ
+            .as_deref()
+            .and_then(|e| environ_value(e, "OPENSSL_CONF="));
+        p.openssl_conf_include = environ
+            .as_deref()
+            .and_then(|e| environ_value(e, "OPENSSL_CONF_INCLUDE="));
         p.cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).ok().map(|b| {
             b.split(|x| *x == 0)
                 .filter(|a| !a.is_empty())
@@ -794,11 +804,12 @@ pub enum Stack {
     Jvm {
         runtime: Option<Box<crate::java::Runtime>>,
     },
-    /// OpenSSL or LibreSSL: version text, and the library file when loaded
-    /// dynamically.
+    /// OpenSSL or LibreSSL: version text, the library file when loaded
+    /// dynamically, and the OpenSSL config it would read.
     OpenSsl {
         text: String,
         lib: Option<String>,
+        config: Option<crate::openssl::Config>,
     },
     GnuTls(String),
     WolfSsl(Option<String>),
@@ -869,14 +880,14 @@ impl Stack {
                 }
                 None => (Some(Status::Unknown), "JVM: JDK version not found".into()),
             },
-            Stack::OpenSsl { text, lib } => {
+            Stack::OpenSsl { text, lib, config } => {
                 let how = match lib {
                     Some(l) => format!("loads {l}"),
                     None => "statically linked".into(),
                 };
                 let tls = version::tls_lib(text);
                 let desc = tls.as_ref().map(TlsLib::describe).unwrap_or_else(|| text.clone());
-                match tls.as_ref().and_then(TlsLib::pq_by_default) {
+                let base = match tls.as_ref().and_then(TlsLib::pq_by_default) {
                     Some(true) => (
                         Some(Status::Pq),
                         format!("{desc} ({how}): X25519MLKEM768 by default unless the service pins its groups (inferred)"),
@@ -889,7 +900,19 @@ impl Stack {
                         Some(Status::Unknown),
                         format!("{desc} ({how}): cannot tell from the version alone"),
                     ),
+                };
+                let Some(cfg) = config else { return base };
+                if let Some((status, detail)) = crate::openssl::judge(cfg) {
+                    if status == Status::NotPq && base.0 != Some(Status::NotPq) {
+                        return (Some(status), format!("{}; {detail}", base.1));
+                    }
+                    if status == Status::Unknown
+                        && matches!(base.0, Some(Status::Pq) | Some(Status::Partial))
+                    {
+                        return (Some(status), format!("{}; {detail}", base.1));
+                    }
                 }
+                base
             }
             Stack::GnuTls(lib) => (
                 Some(Status::Unknown),
@@ -1092,6 +1115,7 @@ pub fn from_markers(m: &Markers, godebug_env: Option<&str>) -> Option<Stack> {
         return Some(Stack::OpenSsl {
             text: t.clone(),
             lib: None,
+            config: None,
         });
     }
     if m.boringssl {
@@ -1146,6 +1170,15 @@ impl Scanner {
             dir = d.parent();
         }
         None
+    }
+
+    fn openssl_config(p: &Proc) -> crate::openssl::Config {
+        crate::openssl::Config::service(
+            p.openssl_conf.as_deref(),
+            p.openssl_conf_include.as_deref(),
+            |path| p.read_text(path),
+            |path| std::fs::symlink_metadata(p.read_path(&path.to_string_lossy())).is_ok(),
+        )
     }
 
     fn classify(&mut self, p: &Proc, ssh_port: u16) -> Stack {
@@ -1228,6 +1261,7 @@ impl Scanner {
                     Stack::OpenSsl {
                         text,
                         lib: Some(ssl),
+                        config: Some(Self::openssl_config(p)),
                     }
                 }
                 LoadedLib::GnuTls(l) => Stack::GnuTls(l),
@@ -1235,7 +1269,10 @@ impl Scanner {
                 LoadedLib::MbedTls(l) => Stack::MbedTls(l),
             };
         }
-        if let Some(s) = from_markers(&markers, p.godebug.as_deref()) {
+        if let Some(mut s) = from_markers(&markers, p.godebug.as_deref()) {
+            if let Stack::OpenSsl { config, .. } = &mut s {
+                *config = Some(Self::openssl_config(p));
+            }
             return s;
         }
         if over {
@@ -1676,13 +1713,46 @@ mod tests {
         let s = Stack::OpenSsl {
             text: "OpenSSL 3.0.13".into(),
             lib: Some("/usr/lib/libssl.so.3".into()),
+            config: None,
         };
         assert_eq!(s.verdict().0, Some(Status::NotPq));
         let s = Stack::OpenSsl {
             text: "OpenSSL 3.5.1".into(),
             lib: None,
+            config: None,
         };
         assert_eq!(s.verdict().0, Some(Status::Pq));
+
+        let groups = crate::openssl::Config {
+            groups: Some("X25519".into()),
+            ..Default::default()
+        };
+        let s = Stack::OpenSsl {
+            text: "OpenSSL 3.5.1".into(),
+            lib: None,
+            config: Some(groups),
+        };
+        assert_eq!(s.verdict().0, Some(Status::NotPq));
+        assert!(s.verdict().1.contains("Groups"));
+        let problem = crate::openssl::Config {
+            problem: Some("/etc/ssl/openssl.cnf could not be read".into()),
+            ..Default::default()
+        };
+        let s = Stack::OpenSsl {
+            text: "OpenSSL 3.5.1".into(),
+            lib: None,
+            config: Some(problem),
+        };
+        assert_eq!(s.verdict().0, Some(Status::Unknown));
+        let old = Stack::OpenSsl {
+            text: "OpenSSL 3.0.13".into(),
+            lib: None,
+            config: Some(crate::openssl::Config {
+                groups: Some("X25519".into()),
+                ..Default::default()
+            }),
+        };
+        assert_eq!(old.verdict().0, Some(Status::NotPq));
         assert_eq!(
             soname_version("/usr/lib/libssl.so.1.1").as_deref(),
             Some("OpenSSL 1.1.0")
