@@ -65,6 +65,38 @@ To download the binary yourself, check it the same way. Never install a tarball 
 
 [Verify a download](../getting-started/verify.md) also covers build provenance (`gh attestation verify`).
 
+## A post-quantum badge
+
+A gate can publish a shields.io badge that says `passing · 94%`, `failing · 62%` or `no data`. Use the reusable workflow; it probes your targets, gates them, and writes `pq.json` to a `badges` branch:
+
+```yaml
+name: post-quantum
+on:
+  schedule: [{ cron: "0 6 * * 1" }]
+  workflow_dispatch:
+jobs:
+  pq:
+    permissions:
+      contents: write
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.19.0
+    with:
+      targets: https://shop.example.com https://api.example.com
+      # min-coverage: 90   # default 100
+      # strict: true       # default true
+      # label: post-quantum
+      # version: 0.19.0    # default: the same release as the workflow
+```
+
+This section ships with `v0.19.0`: the reusable workflow is pinned to that tag, and `version` defaults to the same release. Pin `version` separately if you want a different scanner release.
+
+```md
+[![post-quantum](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/badges/pq.json)](https://github.com/OWNER/REPO/actions/workflows/post-quantum.yml)
+```
+
+The message is `passing` or `failing` plus `coverage.percent` (PQ rows out of judged rows, rounded down). `--strict` fails on a row that is not PQ ready; `--min-coverage` fails below the threshold; exit status 3 (nothing judged) is a yellow **no data**, not a pass. The publish step is skipped on pull requests, so a PR never updates the badge; call it from `schedule` or `workflow_dispatch`, not `pull_request_target`.
+
+It contacts only the `targets` you pass, and treats them as trusted input: do not build `targets` from event data. The badge is only as honest as those targets: `probe` measures each service's TLS, so put the target in the badge's alt text and link the run. For an image, use `docker save ... | pq-doctor image - --strict` in your own job and publish the same JSON; for a host, run `scan` on that host. Pin `version` (default `0.19.0`) so a new release can't change the gate by itself. A private repository's `badges` branch is not readable by shields.io. Use a [workflow status badge](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/adding-a-workflow-status-badge), or publish the JSON somewhere public yourself.
+
 ## Check your images before they ship
 
 Read the image you just built without running it: `docker save` streams it into [`pq-doctor image`](images.md), which judges its OpenSSL, runtimes and Go binaries from its layers. No registry, no container:
