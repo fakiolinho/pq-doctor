@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fakiolinho/pq-doctor/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/fakiolinho/pq-doctor/actions/workflows/post-quantum.yml"><img alt="post-quantum: docs site" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/fakiolinho/pq-doctor/badges/pq.json"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/fakiolinho/pq-doctor"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/fakiolinho/pq-doctor/badge"></a>
   <a href="https://crates.io/crates/pq-doctor"><img alt="crates.io" src="https://img.shields.io/crates/v/pq-doctor.svg"></a>
   <a href="https://fakiolinho.github.io/pq-doctor/"><img alt="Docs" src="https://img.shields.io/badge/docs-fakiolinho.github.io%2Fpq--doctor-7e57c2.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
@@ -276,6 +276,11 @@ Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a
 ## Safety
 
 - **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `swarm`, `nomad`, `mesh`, `docker` and `--domain` contact only what you name or what the cluster, daemon or API lists; `ecs` and `cloud` run the aws, gcloud or az CLI only with `--online`; `push` sends a report only to the URL you give. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. No telemetry, no update checks.
+- **Repo CI only.** The repository's Scorecard workflow publishes aggregate
+  posture results to the public OpenSSF Scorecard API (`publish_results: true`)
+  so the badge works. Set it to `false` to keep the results private; the SARIF
+  upload to code scanning is unaffected. This is the CI workflow, not the
+  `pq-doctor` CLI.
 - **Air-gapped, enforced.** `network = "off"` in `/etc/pq-doctor/config.toml` (or `PQ_DOCTOR_NETWORK=off`, or `--airgapped`): every connection goes through one gate in the code, which then refuses anything but this machine, whatever the flags, and looks up no names. Every run ends with what it contacted (`Contacted: nothing outside this machine`), also as `contacted` in `--json`. `pq-doctor trace-server` and `--trace-url` keep the outbound checks working inside a closed network. See [Air-gapped and regulated networks](https://fakiolinho.github.io/pq-doctor/guides/air-gapped/).
 - **No root needed.** Run it as an ordinary user. If something was unreadable, the scan ends with one line saying what root (or which Linux capability) would add; run it as root (or with the capabilities) to include that. There's no flag to set.
 - **Read-only.** It runs version commands and config dumps, and performs TLS/SSH handshakes and one IKE_SA_INIT over UDP (`ike://`). It never authenticates, sends application data or changes configuration, and writes no file unless you give `-o`. `heal` only prints a plan.

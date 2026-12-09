@@ -10,6 +10,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 - **A GitHub Action.** `fakiolinho/pq-doctor@v0.19.0` is a composite action that installs a pinned pq-doctor and runs one command, on Linux, macOS and Windows: `probe` with `--format sarif` for code scanning, `scan` with `--min-coverage`, or `--cbom` for a crypto inventory. `install-only` leaves the binary on `PATH` for a later shell step, such as `docker save | pq-doctor image -`. The [guide](https://fakiolinho.github.io/pq-doctor/guides/github-action/) has the workflows.
 
+- **Repo posture checks.** OpenSSF Scorecard, zizmor and CodeQL (Rust) run in CI, every action is pinned by commit SHA, Dependabot has a 7-day cooldown, and the README shows the Scorecard badge. See the [repo posture guide](https://fakiolinho.github.io/pq-doctor/guides/repo-posture/).
+
 ### Fixed
 
 - **Java images: judge bundled runtimes by their settings, not the release file alone** ([#141](https://github.com/fakiolinho/pq-doctor/issues/141)). `pq-doctor image` and `docker --no-exec` now keep and read each Java runtime's `conf/security/java.security` (or JDK 8's `lib/security`), follow its includes, and apply `jdk.tls.namedGroups`, `jdk.tls.disabledAlgorithms`, protocol pins and third-party providers. An unreadable settings file makes the runtime unknown, never a PQ default.
