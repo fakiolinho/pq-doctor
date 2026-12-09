@@ -1,7 +1,8 @@
 # Repo posture
 
-The repository is checked by three tools, on pushes to `main`, on pull
-requests and on a schedule:
+The repository is checked by three tools. Scorecard runs on pushes to `main`,
+on a schedule and when branch protection changes; zizmor and CodeQL also run on
+pull requests:
 
 | Tool | What it checks |
 | --- | --- |
