@@ -76,6 +76,7 @@ runs:
         $dir = if ($env:INPUT_INSTALL_DIR) { $env:INPUT_INSTALL_DIR } else { Join-Path $env:RUNNER_TEMP "pq-doctor" }
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $env:PQ_DOCTOR_DIR = $dir
+        $env:PQ_DOCTOR_NO_EXTRAS = "1"
         & "$env:GITHUB_ACTION_PATH/install.ps1"
         $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
