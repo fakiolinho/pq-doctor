@@ -207,9 +207,40 @@ impl Runtime {
 
     /// A runtime home with a `release` file. `None` when this isn't one.
     pub fn at_home(home: &Path) -> Option<Self> {
-        let text = read_text(&home.join("release"))?;
+        // Only a genuine NotFound means "no settings file". A dangling
+        // symlink, a permission error or an I/O error means present but
+        // unreadable, which must stay unknown.
+        Self::at_home_with(
+            home,
+            read_text,
+            |path| {
+                !matches!(
+                    std::fs::symlink_metadata(path),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound
+                )
+            },
+            |path| {
+                std::fs::symlink_metadata(path)
+                    .map(|m| m.file_type().is_symlink())
+                    .unwrap_or(false)
+            },
+            |path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()),
+        )
+    }
+
+    /// As [`Runtime::at_home`], but reads the runtime's files through `read`
+    /// and asks `exists` whether one is present. Image scans use this to
+    /// judge a runtime from its filesystem without extracting it.
+    pub fn at_home_with(
+        home: &Path,
+        read: impl Fn(&Path) -> Option<String>,
+        present: impl Fn(&Path) -> bool,
+        is_symlink: impl Fn(&Path) -> bool,
+        real: impl Fn(&Path) -> PathBuf,
+    ) -> Option<Self> {
+        let text = read(&home.join("release"))?;
         let (version, implementor) = parse_release(&text)?;
-        let settings = security_settings(home);
+        let settings = security_settings_with(home, &read, &present, &is_symlink, &real);
         Some(Runtime {
             home: home.to_path_buf(),
             major: major(&version),
@@ -330,7 +361,8 @@ impl Runtime {
                         self.unresolved = None;
                     }
                 }
-                match load_properties(Path::new(path), read, 0, &mut Vec::new()) {
+                let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+                match load_properties(Path::new(path), read, &real, 0, &mut Vec::new()) {
                     Ok(entries) => {
                         self.apply_entries(&entries);
                     }
@@ -690,6 +722,7 @@ fn limits_from_entries(entries: &[(String, String)]) -> Limits {
 fn load_properties(
     path: &Path,
     read: &impl Fn(&Path) -> Option<String>,
+    real: &impl Fn(&Path) -> PathBuf,
     depth: usize,
     seen: &mut Vec<PathBuf>,
 ) -> Result<Vec<(String, String)>, String> {
@@ -708,12 +741,15 @@ fn load_properties(
     for (key, value) in property_entries(&text) {
         if key == "include" {
             let inc = Path::new(value.trim());
+            // Includes are relative to the real file, not the symlink that
+            // points at it (distro JDKs link conf/security to /etc/java-*).
+            let base = real(path);
             let resolved = if inc.is_absolute() {
                 inc.to_path_buf()
             } else {
-                path.parent().unwrap_or_else(|| Path::new(".")).join(inc)
+                base.parent().unwrap_or_else(|| Path::new(".")).join(inc)
             };
-            out.extend(load_properties(&resolved, read, depth + 1, seen)?);
+            out.extend(load_properties(&resolved, read, real, depth + 1, seen)?);
         } else {
             out.push((key, value));
         }
@@ -733,11 +769,17 @@ struct SecuritySettings {
 /// The runtime's TLS settings, from `conf/security/java.security` (or JDK 8's
 /// `lib/security/java.security`) and every file it includes. `unresolved` says
 /// why a file that exists could not be read.
-fn security_settings(home: &Path) -> SecuritySettings {
+fn security_settings_with(
+    home: &Path,
+    read: &impl Fn(&Path) -> Option<String>,
+    present: &impl Fn(&Path) -> bool,
+    is_symlink: &impl Fn(&Path) -> bool,
+    real: &impl Fn(&Path) -> PathBuf,
+) -> SecuritySettings {
     // JDK 9+ keeps it in conf/security; JDK 8 and bundled JREs in lib/security.
     for rel in ["conf/security/java.security", "lib/security/java.security"] {
         let path = home.join(rel);
-        match load_properties(&path, &read_text, 0, &mut Vec::new()) {
+        match load_properties(&path, read, real, 0, &mut Vec::new()) {
             Ok(entries) => {
                 return SecuritySettings {
                     named_groups: last_value(&entries, "jdk.tls.namedGroups"),
@@ -748,12 +790,18 @@ fn security_settings(home: &Path) -> SecuritySettings {
             }
             Err(e) => {
                 // Missing is fine (the runtime just has no settings to read);
-                // present but unreadable is not.
-                let missing = matches!(
-                    std::fs::symlink_metadata(&path),
-                    Err(err) if err.kind() == std::io::ErrorKind::NotFound
-                );
-                if missing {
+                // present but unreadable is not. A symlinked directory whose
+                // target is gone is present-but-unreadable, not absent.
+                let mut redirected = false;
+                let mut prefix = home.to_path_buf();
+                for part in rel.split('/') {
+                    prefix.push(part);
+                    if is_symlink(&prefix) {
+                        redirected = true;
+                        break;
+                    }
+                }
+                if !redirected && !present(&path) {
                     continue;
                 }
                 return SecuritySettings {
@@ -1268,6 +1316,19 @@ mod tests {
         .unwrap();
         let r = Runtime::at_home(&d).unwrap();
         assert_eq!(r.judge().0, Status::NotPq);
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_security_directory_is_unknown() {
+        let d = home("dangling-security", "JAVA_VERSION=\"27\"\n", None);
+        let conf = d.join("conf");
+        fs::create_dir_all(&conf).unwrap();
+        std::os::unix::fs::symlink(d.join("missing-security"), conf.join("security")).unwrap();
+        let r = Runtime::at_home(&d).unwrap();
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("could not be read"), "{}", r.judge().1);
         fs::remove_dir_all(d).ok();
     }
 

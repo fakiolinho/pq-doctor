@@ -6,6 +6,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **Java images: judge bundled runtimes by their settings, not the release file alone** ([#141](https://github.com/fakiolinho/pq-doctor/issues/141)). `pq-doctor image` and `docker --no-exec` now keep and read each Java runtime's `conf/security/java.security` (or JDK 8's `lib/security`), follow its includes, and apply `jdk.tls.namedGroups`, `jdk.tls.disabledAlgorithms`, protocol pins and third-party providers. An unreadable settings file makes the runtime unknown, never a PQ default.
+
 - **Java: TLS limits and `include` files** ([#142](https://github.com/fakiolinho/pq-doctor/issues/142), [#143](https://github.com/fakiolinho/pq-doctor/issues/143)). `jdk.tls.disabledAlgorithms` (X25519MLKEM768/MLKEM or TLS 1.3) and `jdk.tls.server.protocols`/`jdk.tls.client.protocols` without TLS 1.3 now make a runtime not PQ ready, whether they come from `java.security`, a `-D` system property, an `@argfile` or the JVM environment. `java.security` `include` directives are followed, with relative paths, a depth cap and cycle detection; an unreadable or cyclic include makes the runtime unknown.
 
 ## 0.18.0 - 2026-12-09
