@@ -277,6 +277,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: python3 scripts/krew_manifest.py "$VERSION" dist/SHA256SUMS > pq-doctor.krew.yaml && cat pq-doctor.krew.yaml
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        id: attest
         with:
           subject-path: |
             dist/*.tar.gz
@@ -284,6 +285,14 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/pq-doctor.cdx.json
+      # Also attach the in-toto statement, the form tools and Scorecard look
+      # for next to the files. The bundle also carries the certificate and log.
+      - name: Provenance statement asset
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          jq -c '.dsseEnvelope' "$BUNDLE" > dist/pq-doctor.intoto.jsonl
+          head -c 200 dist/pq-doctor.intoto.jsonl; echo
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign release artifacts (cosign, keyless)
         run: |
