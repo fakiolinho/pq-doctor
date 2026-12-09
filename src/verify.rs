@@ -402,7 +402,12 @@ pub fn verify<R: Read + Seek>(mut r: R, key: Option<&str>, lim: &Limits) -> Resu
         let Some(name) = zip.name_for_index(i) else {
             continue;
         };
-        if let Some(why) = unsafe_name(name) {
+        let Ok(name) = name else {
+            v.problems
+                .push(format!("entry {i}: invalid name: not read"));
+            continue;
+        };
+        if let Some(why) = unsafe_name(&name) {
             v.problems
                 .push(format!("{name:?}: unsafe entry name ({why}): not read"));
             continue;
