@@ -1,5 +1,5 @@
-# Every pull request and push to main. "All checks passed" is the single
-# status that branch protection requires.
+# Every pull request, every push to main, and a nightly full matrix.
+# "All checks passed" is the single status that branch protection requires.
 name: CI
 
 on:
@@ -7,14 +7,24 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
 
 permissions:
   contents: read
+
+# A new push to a PR cancels the superseded run. Main, workflow_call and the
+# nightly run are the full matrix and are left to finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: Test (${{ matrix.os }})
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -72,31 +82,47 @@ jobs:
           path: dist/pq-doctor
           if-no-files-found: error
 
+  # PRs run the three distros that have caught OpenSSL config bugs. Main,
+  # workflow_call, workflow_dispatch and the nightly run use all eight.
+  e2e-scope:
+    name: E2E scope
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.scope.outputs.matrix }}
+    steps:
+      - name: Pick the PR subset or the full matrix
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            matrix='[
+              {"distro":"ubuntu2404"},
+              {"distro":"amazonlinux2023","expect":"System crypto policy=not_pq System OpenSSL=not_pq HTTPS on this box (:443)=not_pq SSH server (:22)=not_pq"},
+              {"distro":"wolfi","expect":"System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"}
+            ]'
+          else
+            matrix='[
+              {"distro":"debian"},
+              {"distro":"ubuntu2404"},
+              {"distro":"rocky9"},
+              {"distro":"centos10"},
+              {"distro":"amazonlinux2023","expect":"System crypto policy=not_pq System OpenSSL=not_pq HTTPS on this box (:443)=not_pq SSH server (:22)=not_pq"},
+              {"distro":"opensuse-leap","expect":"System crypto policy=pq System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"},
+              {"distro":"arch","expect":"System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"},
+              {"distro":"wolfi","expect":"System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"}
+            ]'
+          fi
+          echo "matrix=$(printf '%s' "$matrix" | jq -c .)" >> "$GITHUB_OUTPUT"
+
   e2e:
     name: E2E (${{ matrix.distro }})
-    needs: prebuild
+    needs: [prebuild, e2e-scope]
     strategy:
+      fail-fast: false
       matrix:
-        # debian: Debian 13 (OpenSSL 3.5, mostly post-quantum)
-        # ubuntu2404: Ubuntu 24.04 (OpenSSL 3.0, classical) - exercises `heal`
-        # rocky9: Rocky 9 (OpenSSL 3.5, but the DEFAULT crypto policy drops ML-KEM)
-        # centos10: CentOS Stream 10 (DEFAULT crypto policy includes ML-KEM)
-        # amazonlinux2023: OpenSSL 3.5, OpenSSH 9.9, DEFAULT policy without ML-KEM
-        # opensuse-leap: Leap 16.0 (OpenSSL 3.5, OpenSSH 10, DEFAULT with ML-KEM)
-        # arch: rolling (OpenSSL 4.x, OpenSSH 10.x)
-        # wolfi: Wolfi/Chainguard base (OpenSSL 4.x, OpenSSH 10.x)
-        distro: [debian, ubuntu2404, rocky9, centos10, amazonlinux2023, opensuse-leap, arch, wolfi]
-        include:
-          # What each newer image must show inside, as "layer=status" pairs
-          # (observed on these images in December 2026).
-          - distro: amazonlinux2023
-            expect: "System crypto policy=not_pq System OpenSSL=not_pq HTTPS on this box (:443)=not_pq SSH server (:22)=not_pq"
-          - distro: opensuse-leap
-            expect: "System crypto policy=pq System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"
-          - distro: arch
-            expect: "System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"
-          - distro: wolfi
-            expect: "System OpenSSL=pq HTTPS on this box (:443)=pq SSH server (:22)=pq"
+        include: ${{ fromJSON(needs.e2e-scope.outputs.matrix) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -352,7 +378,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, prebuild, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css, helm]
+    needs: [test, prebuild, e2e-scope, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css, helm]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

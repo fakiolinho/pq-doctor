@@ -441,6 +441,31 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
         };
         return ("java-runtime".into(), title.into(), action.into());
     }
+    if d.contains("no OpenSSL config found") || d.contains("statically linked, so its config") {
+        return (
+            "openssl-config-unknown".into(),
+            "OpenSSL library whose config pq-doctor could not find".into(),
+            "Set OPENSSL_CONF for the service, or point pq-doctor at the library's OPENSSLDIR, then scan again".into(),
+        );
+    }
+    if d.contains("can't tell its OpenSSL groups")
+        || d.contains("OPENSSL_CONF is unknown")
+        || (d.contains("could not be read")
+            && (d.contains("openssl.cnf") || d.contains("OPENSSL_CONF")))
+    {
+        return (
+            "openssl-config-unreadable".into(),
+            "OpenSSL config pq-doctor could not read".into(),
+            "Run the scan with the permissions it needs (sudo), or fix the file's permissions, then look again".into(),
+        );
+    }
+    if d.contains("Groups =") || d.contains("MaxProtocol =") {
+        return (
+            "openssl-config".into(),
+            "OpenSSL config that removes ML-KEM".into(),
+            "Remove the Groups/MaxProtocol override, or include X25519MLKEM768 and TLS 1.3".into(),
+        );
+    }
     if f.check.starts_with("versions-") {
         return (
             "versions".into(),
@@ -1045,6 +1070,46 @@ mod tests {
         let (key, _, action) = cause_of(&limits);
         assert_eq!(key, "java-runtime");
         assert!(action.contains("disables ML-KEM"), "{action}");
+
+        let openssl = Finding::new(
+            "app :443 (OpenSSL)",
+            Status::NotPq,
+            "OpenSSL 3.5.4; openssl.cnf Groups = X25519 leaves out ML-KEM",
+        )
+        .with_check("services");
+        let (key, title, _) = cause_of(&openssl);
+        assert_eq!(key, "openssl-config");
+        assert!(title.contains("OpenSSL config"), "{title}");
+
+        let unreadable = Finding::new(
+            "app :443 (OpenSSL)",
+            Status::Unknown,
+            "OpenSSL 3.5.4; /etc/ssl/openssl.cnf could not be read; pq-doctor can't tell its OpenSSL groups",
+        )
+        .with_check("services");
+        let (key, title, action) = cause_of(&unreadable);
+        assert_eq!(key, "openssl-config-unreadable");
+        assert!(title.contains("could not read"), "{title}");
+        assert!(action.contains("permissions"), "{action}");
+
+        let env_unknown = Finding::new(
+            "app :443 (OpenSSL)",
+            Status::Unknown,
+            "OpenSSL 3.5.4; the process environment could not be read, so OPENSSL_CONF is unknown; pq-doctor can't tell its OpenSSL groups",
+        )
+        .with_check("services");
+        assert_eq!(cause_of(&env_unknown).0, "openssl-config-unreadable");
+
+        let missing = Finding::new(
+            "app :443 (OpenSSL)",
+            Status::Unknown,
+            "OpenSSL 3.5.4; no OpenSSL config found for /opt/openssl/lib/libssl.so.3; pq-doctor can't tell its OpenSSL groups",
+        )
+        .with_check("services");
+        let (key, title, action) = cause_of(&missing);
+        assert_eq!(key, "openssl-config-unknown");
+        assert!(title.contains("could not find"), "{title}");
+        assert!(action.contains("OPENSSL_CONF"), "{action}");
     }
 
     #[test]

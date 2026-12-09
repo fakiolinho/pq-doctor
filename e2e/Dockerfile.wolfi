@@ -17,8 +17,15 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
       && cp "target/$target/release/pq-doctor" /pq-doctor; \
     fi
 
-FROM cgr.dev/chainguard/wolfi-base:latest
-RUN apk add --no-cache openssl nginx-mainline openssh-server openssh-keygen \
+# The official Chainguard Docker Hub mirror, pinned to the multi-arch index
+# tested with this change (amd64 and arm64). The image defaults to a non-root
+# user; these E2E services need root to install and start nginx and sshd.
+FROM docker.io/chainguard/wolfi-base@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
+USER root
+# The Docker Hub mirror points apk at Chainguard's subscription repo; use the
+# public Wolfi package repository instead.
+RUN printf '%s\n' https://packages.wolfi.dev/os > /etc/apk/repositories \
+    && apk add --no-cache openssl nginx-mainline openssh-server openssh-keygen \
     && ssh-keygen -A \
     && adduser -D -H -s /sbin/nologin nginx \
     && mkdir -p /etc/nginx/ssl /etc/nginx/conf.d /var/lib/nginx/tmp /run/sshd \
