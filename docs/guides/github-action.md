@@ -42,7 +42,7 @@ the job red.
 | `command` | `scan` | The pq-doctor command: `scan`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
 | `args` | `--strict --fix` for `scan`, empty otherwise | Arguments for that command, as one shell string |
 | `version` | action tag | Version to install, for example `0.18.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
-| `install-dir` | runner temp | Where to install the binary on Linux and macOS |
+| `install-dir` | runner temp | Where to install the binary |
 | `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
 
 ## Scan this machine on a schedule
