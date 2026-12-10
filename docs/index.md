@@ -16,7 +16,7 @@ hide:
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.19.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.20.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
@@ -72,7 +72,7 @@ hide:
           rsa-sha2-256 (RSA, SSH host key): 1 row: ssh-server:ssh-server
           rsa-sha2-512 (RSA, SSH host key): 1 row: ssh-server:ssh-server
         Certificates:
-          localhost · RSA-2048 · expires 2036-12-03 (3646 days): https-local:https-on-this-box,
+          localhost · RSA-2048 · expires 2036-12-03 (3645 days): https-local:https-on-this-box,
             postgres:postgresql
       Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
       classical almost everywhere.
