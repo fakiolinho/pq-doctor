@@ -18,7 +18,7 @@ pq-doctor couldn't reach the port. Check the address, firewalls, security groups
 
 That is deliberate: pq-doctor won't call a JVM post-quantum when it can't see a setting that could turn ML-KEM off. The detail says which:
 
-- **`-jar` or a wildcard classpath (`lib/*`)** — a provider may be bundled where pq-doctor doesn't look yet ([#145](https://github.com/fakiolinho/pq-doctor/issues/145)).
+- **An unreadable `-jar` or classpath jar** — pq-doctor opens jars read-only to look for Bouncy Castle, Conscrypt, wolfJSSE or OpenJSSE; if the jar cannot be read, the row is unknown rather than guessing.
 - **A third-party provider (Bouncy Castle, Conscrypt, wolfJSSE)** — check its version and ML-KEM support; pq-doctor can't infer what it offers.
 - **`could not be read`** — run with `sudo`, or fix the file's permissions (another user's `java.security`, a relative `-Djava.security.properties`, an `@argfile`).
 - **`environment not read`** — on macOS and Windows pq-doctor doesn't read another process's JVM environment, so `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` or `JDK_JAVA_OPTIONS` could restrict it ([#146](https://github.com/fakiolinho/pq-doctor/issues/146)).
