@@ -2,7 +2,7 @@
 # and a DEFAULT crypto policy that leaves ML-KEM out, like EL9. With nginx
 # and sshd. Build from the repo root:
 #   docker build -f e2e/Dockerfile.amazonlinux2023 -t pq-doctor-e2e-al2023 . && docker run --rm pq-doctor-e2e-al2023
-FROM rust:1-trixie AS build
+FROM rust:1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS build
 # CI passes dist/pq-doctor, built once by the prebuild job, to skip compiling
 # here. Without it (a local build), this builds from source as usual.
 ARG PQ_DOCTOR_BINARY
@@ -17,7 +17,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
       && cp "target/$target/release/pq-doctor" /pq-doctor; \
     fi
 
-FROM amazonlinux:2023
+FROM amazonlinux:2023@sha256:386e13524bda53c8d004bb94298afa46ed683b5af2ffbda75f73912de14d6fb9
 RUN dnf -y install --setopt=install_weak_deps=False openssl nginx openssh-server \
     && dnf clean all \
     && ssh-keygen -A \

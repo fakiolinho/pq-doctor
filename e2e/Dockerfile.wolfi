@@ -2,7 +2,7 @@
 # continuously, so current OpenSSL (4.x) and OpenSSH (10.x), with nginx and
 # sshd. Build from the repo root:
 #   docker build -f e2e/Dockerfile.wolfi -t pq-doctor-e2e-wolfi . && docker run --rm pq-doctor-e2e-wolfi
-FROM rust:1-trixie AS build
+FROM rust:1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS build
 # CI passes dist/pq-doctor, built once by the prebuild job, to skip compiling
 # here. Without it (a local build), this builds from source as usual.
 ARG PQ_DOCTOR_BINARY
@@ -20,7 +20,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
 # The official Chainguard Docker Hub mirror, pinned to the multi-arch index
 # tested with this change (amd64 and arm64). The image defaults to a non-root
 # user; these E2E services need root to install and start nginx and sshd.
-FROM docker.io/chainguard/wolfi-base@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
+FROM docker.io/chainguard/wolfi-base@sha256:1fd3cdb8fe2043bea347fdd4be67e8191a5c4004a1325266c61ecf1ca2dc91fa
 USER root
 # The Docker Hub mirror points apk at Chainguard's subscription repo; use the
 # public Wolfi package repository instead.
