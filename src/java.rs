@@ -13,7 +13,7 @@
 //! third-party provider ahead of SunJSSE can change the answer in a way
 //! pq-doctor can't infer; those rows say unknown.
 
-use std::io::Read as _;
+use std::io::{Cursor, Read as _};
 use std::path::{Path, PathBuf};
 
 use crate::report::Status;
@@ -263,9 +263,20 @@ impl Runtime {
         self.apply_segments(&[], args, &[], read);
     }
 
+    #[cfg(test)]
+    pub fn apply_process_with_jars(
+        &mut self,
+        args: &[String],
+        read_bytes: impl Fn(&Path) -> Option<Vec<u8>>,
+        list_dir: impl Fn(&Path) -> Option<Vec<PathBuf>>,
+    ) {
+        self.apply_segments_with(&[], args, &[], crate::java::read_text, read_bytes, list_dir);
+    }
+
     /// Apply the three sources in the JVM's order: `before` (the launcher's
     /// environment options), the command line `args`, and `after` (the
     /// JVM's `_JAVA_OPTIONS`). Only `args` stops at the main class.
+    #[cfg(test)]
     pub fn apply_segments(
         &mut self,
         before: &[String],
@@ -273,16 +284,33 @@ impl Runtime {
         after: &[String],
         read: impl Fn(&Path) -> Option<String>,
     ) {
-        self.apply_options(before, &read, false, 0);
-        self.apply_options(args, &read, true, 0);
-        self.apply_options(after, &read, false, 0);
+        self.apply_segments_with(before, args, after, read, |_| None, |_| None);
+    }
+
+    /// Like `apply_segments`, with a reader for jars and a directory lister
+    /// for wildcard classpaths. Both are bounded by the caller.
+    pub fn apply_segments_with(
+        &mut self,
+        before: &[String],
+        args: &[String],
+        after: &[String],
+        read: impl Fn(&Path) -> Option<String>,
+        read_bytes: impl Fn(&Path) -> Option<Vec<u8>>,
+        list_dir: impl Fn(&Path) -> Option<Vec<PathBuf>>,
+    ) {
+        self.apply_options(before, &read, &read_bytes, &list_dir, false, 0);
+        self.apply_options(args, &read, &read_bytes, &list_dir, true, 0);
+        self.apply_options(after, &read, &read_bytes, &list_dir, false, 0);
     }
 
     /// Returns true when a main class or `-jar`/`-m` target was reached.
+    #[allow(clippy::too_many_arguments)]
     fn apply_options(
         &mut self,
         args: &[String],
         read: &impl Fn(&Path) -> Option<String>,
+        read_bytes: &impl Fn(&Path) -> Option<Vec<u8>>,
+        list_dir: &impl Fn(&Path) -> Option<Vec<PathBuf>>,
         stop_at_main: bool,
         depth: usize,
     ) -> bool {
@@ -296,7 +324,14 @@ impl Runtime {
                         .get_or_insert_with(|| format!("@argfile {v} nests too deeply"));
                 } else if let Some(text) = read(Path::new(v)) {
                     let nested = split_args(&text);
-                    if self.apply_options(&nested, read, stop_at_main, depth + 1) {
+                    if self.apply_options(
+                        &nested,
+                        read,
+                        read_bytes,
+                        list_dir,
+                        stop_at_main,
+                        depth + 1,
+                    ) {
                         return true;
                     }
                 } else {
@@ -312,12 +347,12 @@ impl Runtime {
             } else if let Some(v) = arg.strip_prefix("-Djdk.tls.client.protocols=") {
                 self.sys_limits.client_protocols = Some(v.to_string());
             } else if let Some(v) = arg.strip_prefix("-Djava.class.path=") {
-                self.note_classpath(v);
+                self.note_classpath(v, read_bytes, list_dir);
             } else if let Some(v) = arg
                 .strip_prefix("--module-path=")
                 .or_else(|| arg.strip_prefix("--class-path="))
             {
-                self.note_classpath(v);
+                self.note_classpath(v, read_bytes, list_dir);
             } else if arg == "-cp"
                 || arg == "-classpath"
                 || arg == "--class-path"
@@ -325,18 +360,35 @@ impl Runtime {
                 || arg == "--module-path"
             {
                 if let Some(v) = args.get(i + 1) {
-                    self.note_classpath(v);
+                    self.note_classpath(v, read_bytes, list_dir);
                 }
                 i += 1;
             } else if takes_value(arg) {
                 i += 1;
             } else if stop_at_main && arg == "-jar" {
-                // A provider bundled in the jar (or its manifest Class-Path)
-                // can't be seen without opening it; don't guess.
-                self.unresolved.get_or_insert_with(|| {
-                    "a -jar application may bundle its own TLS provider and pq-doctor does not open the jar"
-                        .into()
-                });
+                if let Some(jar) = args.get(i + 1) {
+                    match inspect_jar(Path::new(jar), read_bytes, list_dir, 0, &mut Vec::new()) {
+                        Ok(Some(provider)) => {
+                            self.provider = Some(format!(
+                                "{provider} in {jar}; whether it is ahead of SunJSSE is unknown"
+                            ));
+                        }
+                        Ok(None) => {}
+                        Err(e) => {
+                            if let Some(name) = provider_name(jar) {
+                                self.provider = Some(format!(
+                                    "{name} in {jar}; whether it is ahead of SunJSSE is unknown"
+                                ));
+                            } else {
+                                self.unresolved.get_or_insert(e);
+                            }
+                        }
+                    }
+                } else {
+                    self.unresolved.get_or_insert_with(|| {
+                        "a -jar application has no jar path next to -jar".into()
+                    });
+                }
                 return true;
             } else if stop_at_main && (arg == "-m" || arg == "--module") {
                 // Everything after the target is the application's.
@@ -451,7 +503,12 @@ impl Runtime {
         None
     }
 
-    fn note_classpath(&mut self, classpath: &str) {
+    fn note_classpath(
+        &mut self,
+        classpath: &str,
+        read_bytes: &impl Fn(&Path) -> Option<Vec<u8>>,
+        list_dir: &impl Fn(&Path) -> Option<Vec<PathBuf>>,
+    ) {
         if self
             .provider
             .as_deref()
@@ -466,14 +523,81 @@ impl Runtime {
         {
             self.unresolved = None;
         }
-        if classpath
-            .split([':', ';'])
-            .any(|e| e.trim_end().ends_with('*'))
+        let separator = if cfg!(windows) { ';' } else { ':' };
+        for entry in classpath
+            .split(separator)
+            .map(str::trim)
+            .filter(|e| !e.is_empty())
         {
-            self.unresolved.get_or_insert_with(|| {
-                "a classpath wildcard may load an uninspected TLS provider".into()
-            });
+            if let Some(dir) = entry.strip_suffix('*') {
+                // `lib/*`: inspect every jar in the directory instead of
+                // assuming a provider is hidden there. Drop a trailing
+                // separator so the path compares cleanly on Windows too.
+                let dir = dir.trim_end_matches(['/', '\\']);
+                match list_dir(Path::new(dir)) {
+                    Some(files) => {
+                        let mut found = None;
+                        for file in files.iter().filter(|f| {
+                            f.extension()
+                                .and_then(|e| e.to_str())
+                                .is_some_and(|e| e.eq_ignore_ascii_case("jar"))
+                        }) {
+                            match inspect_jar(file, read_bytes, list_dir, 0, &mut Vec::new()) {
+                                Ok(Some(provider)) => {
+                                    found = Some(provider);
+                                    break;
+                                }
+                                Ok(None) => {}
+                                Err(e) => {
+                                    if let Some(name) = provider_name(&file.display().to_string()) {
+                                        self.provider = Some(format!(
+                                            "{name} on the classpath; whether it is ahead of SunJSSE is unknown"
+                                        ));
+                                    } else {
+                                        self.unresolved.get_or_insert(e);
+                                    }
+                                    return;
+                                }
+                            }
+                        }
+                        if let Some(provider) = found {
+                            self.provider = Some(format!(
+                                "{provider} on the classpath; whether it is ahead of SunJSSE is unknown"
+                            ));
+                            return;
+                        }
+                    }
+                    None => {
+                        self.unresolved.get_or_insert_with(|| {
+                            "a classpath wildcard directory could not be read".into()
+                        });
+                        return;
+                    }
+                }
+            } else if entry.to_ascii_lowercase().ends_with(".jar") {
+                match inspect_jar(Path::new(entry), read_bytes, list_dir, 0, &mut Vec::new()) {
+                    Ok(Some(provider)) => {
+                        self.provider = Some(format!(
+                            "{provider} on the classpath; whether it is ahead of SunJSSE is unknown"
+                        ));
+                        return;
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        if let Some(name) = provider_name(entry) {
+                            self.provider = Some(format!(
+                                "{name} on the classpath; whether it is ahead of SunJSSE is unknown"
+                            ));
+                        } else {
+                            self.unresolved.get_or_insert(e);
+                        }
+                        return;
+                    }
+                }
+            }
         }
+        // A classpath directory (not a jar) or a module path we could not
+        // open: keep the conservative name check.
         for (needle, name) in [
             ("bctls", "Bouncy Castle bctls"),
             ("bcprov", "Bouncy Castle"),
@@ -847,6 +971,149 @@ fn provider_from_entries(entries: &[(String, String)]) -> Option<String> {
     })
 }
 
+const MAX_JAR: usize = 64 << 20;
+const MAX_MANIFEST: u64 = 1 << 20;
+const MAX_NESTED_JAR: u64 = 32 << 20;
+
+fn provider_name(text: &str) -> Option<&'static str> {
+    let text = text.to_ascii_lowercase();
+    if text.contains("bctls") {
+        Some("Bouncy Castle bctls")
+    } else if text.contains("bcprov") || text.contains("org/bouncycastle") {
+        Some("Bouncy Castle")
+    } else if text.contains("conscrypt") {
+        Some("Conscrypt")
+    } else if text.contains("wolfssl") {
+        Some("wolfJSSE")
+    } else if text.contains("openjsse") {
+        Some("OpenJSSE")
+    } else {
+        None
+    }
+}
+
+fn jar_provider(name: &str) -> Option<&'static str> {
+    provider_name(name)
+}
+
+fn manifest_classpath(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut in_classpath = false;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("Class-Path:") {
+            in_classpath = true;
+            out.extend(rest.split_whitespace().map(str::to_string));
+        } else if in_classpath && line.starts_with(' ') {
+            out.extend(line.split_whitespace().map(str::to_string));
+        } else {
+            in_classpath = false;
+        }
+    }
+    out
+}
+
+fn inspect_jar(
+    path: &Path,
+    read_bytes: &impl Fn(&Path) -> Option<Vec<u8>>,
+    list_dir: &impl Fn(&Path) -> Option<Vec<PathBuf>>,
+    depth: usize,
+    seen: &mut Vec<String>,
+) -> Result<Option<&'static str>, String> {
+    if depth > 3 {
+        return Err(format!("{} nests jars too deeply", path.display()));
+    }
+    let key = std::fs::canonicalize(path)
+        .unwrap_or_else(|_| path.to_path_buf())
+        .display()
+        .to_string();
+    if seen.contains(&key) {
+        return Ok(None);
+    }
+    seen.push(key);
+    let result = (|| {
+        let bytes = read_bytes(path).ok_or_else(|| {
+            format!(
+                "{} could not be read; a jar or classpath may hide a provider",
+                path.display()
+            )
+        })?;
+        if bytes.len() > MAX_JAR {
+            return Err(format!("{} is over the jar size limit", path.display()));
+        }
+        inspect_jar_bytes(&bytes, path, read_bytes, list_dir, depth, seen)
+    })();
+    seen.pop();
+    result
+}
+
+fn inspect_jar_bytes(
+    bytes: &[u8],
+    path: &Path,
+    read_bytes: &impl Fn(&Path) -> Option<Vec<u8>>,
+    list_dir: &impl Fn(&Path) -> Option<Vec<PathBuf>>,
+    depth: usize,
+    seen: &mut Vec<String>,
+) -> Result<Option<&'static str>, String> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes))
+        .map_err(|e| format!("{} is not a readable jar: {e}", path.display()))?;
+    let mut manifest = None;
+    for i in 0..zip.len() {
+        let mut file = zip
+            .by_index(i)
+            .map_err(|e| format!("{} has an unreadable entry: {e}", path.display()))?;
+        let name = file
+            .name()
+            .map_err(|e| format!("{} has an unreadable entry name: {e}", path.display()))?
+            .to_string();
+        if let Some(provider) = jar_provider(&name) {
+            return Ok(Some(provider));
+        }
+        if name.eq_ignore_ascii_case("META-INF/MANIFEST.MF") {
+            if file.size() > MAX_MANIFEST {
+                return Err(format!("{} has an oversized manifest", path.display()));
+            }
+            let mut text = String::new();
+            file.read_to_string(&mut text)
+                .map_err(|e| format!("{} has an unreadable manifest: {e}", path.display()))?;
+            manifest = Some(text);
+        } else if (name.starts_with("BOOT-INF/lib/") || name.starts_with("WEB-INF/lib/"))
+            && name.ends_with(".jar")
+        {
+            if file.size() > MAX_NESTED_JAR {
+                return Err(format!("{} has an oversized nested jar", path.display()));
+            }
+            let mut nested = Vec::new();
+            file.read_to_end(&mut nested)
+                .map_err(|e| format!("{} has an unreadable nested jar: {e}", path.display()))?;
+            let nested_path = path.join(&name);
+            let key = nested_path.display().to_string();
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            let found =
+                inspect_jar_bytes(&nested, &nested_path, read_bytes, list_dir, depth + 1, seen);
+            seen.pop();
+            if let Some(provider) = found? {
+                return Ok(Some(provider));
+            }
+        }
+    }
+    if let (Some(text), Some(parent)) = (manifest, path.parent()) {
+        for entry in manifest_classpath(&text) {
+            let target = if Path::new(&entry).is_absolute() {
+                PathBuf::from(entry)
+            } else {
+                parent.join(entry)
+            };
+            if let Some(provider) = inspect_jar(&target, read_bytes, list_dir, depth + 1, seen)? {
+                return Ok(Some(provider));
+            }
+        }
+    }
+    Ok(None)
+}
+
 const MAX_SCAN: usize = 4096;
 
 fn subdirs_capped(dir: &Path, cap: usize) -> Vec<PathBuf> {
@@ -1034,6 +1301,39 @@ pub fn bundled_homes() -> Vec<PathBuf> {
 mod tests {
     use super::*;
     use std::fs;
+
+    use std::io::Write as _;
+
+    fn plain_jar(path: &Path) {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("META-INF/MANIFEST.MF", options).unwrap();
+        zip.write_all(b"Manifest-Version: 1.0\n").unwrap();
+        let bytes = zip.finish().unwrap().into_inner();
+        fs::write(path, bytes).unwrap();
+    }
+
+    fn provider_jar_bytes() -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file(
+            "org/bouncycastle/jce/provider/BouncyCastleProvider.class",
+            options,
+        )
+        .unwrap();
+        zip.write_all(b"class").unwrap();
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn nested_provider_jar(path: &Path) {
+        let inner = provider_jar_bytes();
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("BOOT-INF/lib/bctls.jar", options).unwrap();
+        zip.write_all(&inner).unwrap();
+        let bytes = zip.finish().unwrap().into_inner();
+        fs::write(path, bytes).unwrap();
+    }
 
     fn mk_home(path: &Path) {
         fs::create_dir_all(path.join("bin")).unwrap();
@@ -1323,16 +1623,51 @@ mod tests {
     }
 
     #[test]
-    fn wildcard_classpaths_are_unknown() {
+    fn wildcard_classpaths_are_inspected() {
         let d = home("wildcard", "JAVA_VERSION=\"27\"\n", None);
+        let lib = d.join("lib");
+        fs::create_dir_all(&lib).unwrap();
+        plain_jar(&lib.join("app.jar"));
+        let mut r = Runtime::at_home(&d).unwrap();
+        let args = ["-cp".to_string(), format!("{}/*", lib.display())];
+        r.apply_process_with_jars(
+            &args,
+            |p| fs::read(p).ok(),
+            |p| (p == lib).then(|| vec![lib.join("app.jar")]),
+        );
+        assert_eq!(r.judge().0, Status::Pq);
+
+        // An unreadable wildcard still leaves the row unknown.
         let mut r = Runtime::at_home(&d).unwrap();
         r.apply_process_with(&["-cp".into(), "lib/*".into()], read_text);
         assert_eq!(r.judge().0, Status::Unknown);
         assert!(r.judge().1.contains("wildcard"));
+        fs::remove_dir_all(d).ok();
+    }
 
-        // A later, explicit classpath replaces the wildcard caveat.
-        r.apply_process_with(&["-cp".into(), "lib/app.jar".into()], read_text);
+    #[test]
+    fn jar_providers_are_inspected() {
+        let d = home("jar-provider", "JAVA_VERSION=\"27\"\n", None);
+        let plain = d.join("plain.jar");
+        plain_jar(&plain);
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with_jars(
+            &["-jar".into(), plain.to_string_lossy().into()],
+            |p| fs::read(p).ok(),
+            |_| None,
+        );
         assert_eq!(r.judge().0, Status::Pq);
+
+        let nested = d.join("nested.jar");
+        nested_provider_jar(&nested);
+        let mut r = Runtime::at_home(&d).unwrap();
+        r.apply_process_with_jars(
+            &["-jar".into(), nested.to_string_lossy().into()],
+            |p| fs::read(p).ok(),
+            |_| None,
+        );
+        assert_eq!(r.judge().0, Status::Unknown);
+        assert!(r.judge().1.contains("Bouncy Castle"), "{}", r.judge().1);
         fs::remove_dir_all(d).ok();
     }
 
