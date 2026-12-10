@@ -84,6 +84,20 @@ impl Proc {
         crate::java::read_text(&resolved)
     }
 
+    /// Read a file as bytes, capped. Used to open a JVM's jars.
+    fn read_bytes(&self, path: &Path) -> Option<Vec<u8>> {
+        let resolved = if path.is_absolute() {
+            self.read_path(&path.to_string_lossy())
+        } else {
+            let cwd = std::fs::read_link(format!("/proc/{}/cwd", self.pid)).ok()?;
+            self.read_path(&cwd.join(path).to_string_lossy())
+        };
+        let file = std::fs::File::open(resolved).ok()?;
+        let mut out = Vec::new();
+        file.take(64 << 20).read_to_end(&mut out).ok()?;
+        Some(out)
+    }
+
     /// List a directory the way the process sees it, returning paths in its
     /// namespace (so read_text can open them).
     fn list_dir(&self, path: &Path) -> Option<Vec<PathBuf>> {
@@ -1183,9 +1197,14 @@ impl Scanner {
                 rt.env_unknown = !p.env_read;
                 // cmdline[0] is the executable, not an option.
                 let args = p.cmdline.as_deref().and_then(|c| c.get(1..)).unwrap_or(&[]);
-                rt.apply_segments(&p.env_opts, args, &p.env_opts_late, |path| {
-                    p.read_text(path)
-                });
+                rt.apply_segments_with(
+                    &p.env_opts,
+                    args,
+                    &p.env_opts_late,
+                    |path| p.read_text(path),
+                    |path| p.read_bytes(path),
+                    |path| p.list_dir(path),
+                );
                 return Some(rt);
             }
             dir = d.parent();

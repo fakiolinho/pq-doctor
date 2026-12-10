@@ -59,7 +59,7 @@ By default, nothing leaves the host. The row is inferred from the TLS library ve
 
 **Go-built CLIs** are judged from the Go toolchain version embedded in each binary's build info, so nothing is executed. **Browsers** are judged from their version (app bundle on macOS, `--version` on Linux), and **installed runtimes** by asking each one which TLS library it uses.
 
-**Java** is read from every runtime's `release` and `java.security` (including JDK 8's `lib/security`), and for a listening service from the JDK it actually ran, its command line, `@argfiles` and JVM environment. JDK 27+ enables `X25519MLKEM768` by default (JEP 527), unless `jdk.tls.namedGroups`, `jdk.tls.disabledAlgorithms` or a protocol pin (or a `-D`/environment override) removes it, or a third-party provider is ahead of SunJSSE. A `-jar` application or wildcard classpath that could bundle a provider is reported unknown.
+**Java** is read from every runtime's `release` and `java.security` (including JDK 8's `lib/security`), and for a listening service from the JDK it actually ran, its command line, `@argfiles` and JVM environment. JDK 27+ enables `X25519MLKEM768` by default (JEP 527), unless `jdk.tls.namedGroups`, `jdk.tls.disabledAlgorithms` or a protocol pin (or a `-D`/environment override) removes it, or a third-party provider is ahead of SunJSSE. A `-jar` application and wildcard classpaths are inspected for bundled providers (manifest `Class-Path`, nested `BOOT-INF/lib`/`WEB-INF/lib`, and the jars in the wildcard directory); a provider, or a jar that cannot be read, makes the row unknown.
 
 ## nginx
 
