@@ -523,14 +523,17 @@ impl Runtime {
         {
             self.unresolved = None;
         }
+        let separator = if cfg!(windows) { ';' } else { ':' };
         for entry in classpath
-            .split([':', ';'])
+            .split(separator)
             .map(str::trim)
             .filter(|e| !e.is_empty())
         {
             if let Some(dir) = entry.strip_suffix('*') {
                 // `lib/*`: inspect every jar in the directory instead of
-                // assuming a provider is hidden there.
+                // assuming a provider is hidden there. Drop a trailing
+                // separator so the path compares cleanly on Windows too.
+                let dir = dir.trim_end_matches(['/', '\\']);
                 match list_dir(Path::new(dir)) {
                     Some(files) => {
                         let mut found = None;
