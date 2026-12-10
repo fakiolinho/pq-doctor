@@ -4,6 +4,20 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-10
+
+### Security
+
+- **Dependency advisories cleared.** `ruzstd` 0.9.1, `zip` 9.9.0, `serde_json` 1.0.157 and the grouped actions update remove all 12 RUSTSEC advisories. The minimum Rust is now 1.89 for `zip` 9.9.
+
+### Added
+
+- **Java: find bundled runtimes in more layouts** ([#147](https://github.com/fakiolinho/pq-doctor/issues/147)). The host audit now finds JDKs under `/usr/lib/<triplet>/jvm`, `/usr/lib` application directories, Snap, Flatpak, `/var/lib/<app>`, the Nix store, Homebrew Cellar kegs and macOS `JavaVirtualMachines`, with bounded scans and deduplication. `PQ_DOCTOR_JAVA_HOMES` adds vendor layouts.
+
+- **Java: inspect jars for TLS providers** ([#145](https://github.com/fakiolinho/pq-doctor/issues/145)). `-jar` applications and classpath jars are opened read-only: the manifest `Class-Path`, nested `BOOT-INF/lib`/`WEB-INF/lib` jars and wildcard directories are checked for Bouncy Castle, Conscrypt, wolfJSSE and OpenJSSE. A provider, or an unreadable jar, keeps the row unknown; a jar with no provider is judged by its runtime.
+
+- **Java: read JVM environment on macOS** ([#146](https://github.com/fakiolinho/pq-doctor/issues/146)). macOS listening JVMs now get `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `JDK_JAVA_OPTIONS` and `CLASSPATH` from `ps -E`, in the same precedence as Linux. Windows remains unknown and documented.
+
 ## 0.19.0 - 2026-12-10
 
 ### Security

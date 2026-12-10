@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the krew plugin manifest for a release.
 
-    python3 scripts/krew_manifest.py 0.19.0 dist/SHA256SUMS > pq-doctor.krew.yaml
+    python3 scripts/krew_manifest.py 0.20.0 dist/SHA256SUMS > pq-doctor.krew.yaml
 
 The release workflow attaches the output to each GitHub release. It is the
 file submitted to kubernetes-sigs/krew-index (plugins/pq-doctor.yaml). krew
