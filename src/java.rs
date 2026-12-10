@@ -847,12 +847,43 @@ fn provider_from_entries(entries: &[(String, String)]) -> Option<String> {
     })
 }
 
-fn subdirs(dir: &Path) -> Vec<PathBuf> {
+const MAX_SCAN: usize = 4096;
+
+fn subdirs_capped(dir: &Path, cap: usize) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
         .map(|r| {
             r.flatten()
                 .map(|e| e.path())
                 .filter(|p| p.is_dir())
+                .take(cap)
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}
+
+fn subdirs(dir: &Path) -> Vec<PathBuf> {
+    subdirs_capped(dir, MAX_SCAN)
+}
+
+/// Directory entries whose name contains one of the needles. Used for the
+/// Nix store, where scanning every path would be unbounded.
+fn subdirs_matching(dir: &Path, needles: &[&str], cap: usize) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map(|r| {
+            r.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .filter(|p| {
+                    let name = p
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    needles.iter().any(|needle| name.contains(needle))
+                })
+                .take(cap)
                 .collect()
         })
         .unwrap_or_default();
@@ -866,34 +897,134 @@ fn push_home(out: &mut Vec<PathBuf>, dir: &Path) {
     }
 }
 
-/// JDK homes in the places applications bundle one, outside the developer
-/// version managers (which the workstation rows already cover).
-pub fn bundled_homes() -> Vec<PathBuf> {
+fn push_bundled(out: &mut Vec<PathBuf>, dir: &Path) {
+    for name in ["jre", "jbr", "jdk"] {
+        push_home(out, &dir.join(name));
+    }
+}
+
+/// The layouts a server or desktop bundles a JDK into, relative to `root`.
+/// `root` is `/` in production and a temporary directory in tests.
+fn bundled_homes_at(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for root in ["/opt", "/usr/share", "/usr/local"] {
-        for app in subdirs(Path::new(root)) {
+
+    // Application directories under /opt, /usr/share and /usr/local, plus
+    // one level of nested app directories (e.g. /usr/local/foo/bar/jre).
+    for base in ["opt", "usr/share", "usr/local"] {
+        for app in subdirs(&root.join(base)) {
             push_home(&mut out, &app);
-            for child in subdirs(&app) {
+            push_bundled(&mut out, &app);
+            for child in subdirs_capped(&app, 256) {
+                push_home(&mut out, &child);
+                push_bundled(&mut out, &child);
+            }
+        }
+    }
+
+    // Distro multi-arch JVM directories: /usr/lib/<triplet>/jvm.
+    for child in subdirs(&root.join("usr/lib")) {
+        push_home(&mut out, &child);
+        push_bundled(&mut out, &child);
+        push_home(&mut out, &child.join("jvm"));
+        for jvm in subdirs_capped(&child.join("jvm"), 256) {
+            push_home(&mut out, &jvm);
+        }
+    }
+
+    // Distro-wide JVM directories.
+    for base in ["usr/lib/jvm", "usr/java"] {
+        for child in subdirs(&root.join(base)) {
+            push_home(&mut out, &child);
+        }
+    }
+
+    // Snap: /snap/<app>/current/{jre,jdk,jbr,usr/lib/jvm/*}.
+    for app in subdirs(&root.join("snap")) {
+        for path in ["current/jre", "current/jbr", "current/jdk"] {
+            push_home(&mut out, &app.join(path));
+        }
+        for jvm in subdirs_capped(&app.join("current/usr/lib/jvm"), 64) {
+            push_home(&mut out, &jvm);
+        }
+    }
+
+    // Vendor state directories: /var/lib/<app>/{jre,jbr,jdk}.
+    for app in subdirs(&root.join("var/lib")) {
+        push_bundled(&mut out, &app);
+    }
+
+    // Flatpak app payloads.
+    for app in subdirs(&root.join("var/lib/flatpak/app")) {
+        for path in [
+            "current/active/files/jre",
+            "current/active/files/jbr",
+            "current/active/files/jdk",
+        ] {
+            push_home(&mut out, &app.join(path));
+        }
+    }
+
+    // Nix store: only entries whose name mentions a JDK. A JDK may be the
+    // store path itself or its lib/openjdk subdirectory.
+    for entry in subdirs_matching(
+        &root.join("nix/store"),
+        &["jdk", "openjdk", "jre"],
+        MAX_SCAN,
+    ) {
+        push_home(&mut out, &entry);
+        push_home(&mut out, &entry.join("lib/openjdk"));
+    }
+
+    // Homebrew kegs, including unlinked formula versions.
+    for base in [
+        "opt/homebrew/Cellar",
+        "usr/local/Cellar",
+        "home/linuxbrew/.linuxbrew/Cellar",
+    ] {
+        for formula in subdirs_capped(&root.join(base), 256) {
+            for version in subdirs_capped(&formula, 64) {
+                push_home(&mut out, &version.join("libexec/openjdk.jdk/Contents/Home"));
+            }
+        }
+    }
+
+    // macOS vendor layouts.
+    for child in subdirs(&root.join("Library/Java/JavaVirtualMachines")) {
+        push_home(&mut out, &child.join("Contents/Home"));
+    }
+
+    out
+}
+
+/// Extra homes from `PQ_DOCTOR_JAVA_HOMES` (colon- or semicolon-separated).
+/// Each entry is a JDK home; a parent directory is scanned one level.
+fn env_homes() -> Vec<PathBuf> {
+    let Ok(value) = std::env::var("PQ_DOCTOR_JAVA_HOMES") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in value
+        .split([':', ';'])
+        .map(str::trim)
+        .filter(|e| !e.is_empty())
+    {
+        let path = PathBuf::from(entry);
+        if is_home(&path) {
+            out.push(path);
+        } else {
+            for child in subdirs_capped(&path, 256) {
                 push_home(&mut out, &child);
             }
         }
     }
-    for root in ["/usr/lib/jvm", "/usr/java"] {
-        for child in subdirs(Path::new(root)) {
-            push_home(&mut out, &child);
-        }
-    }
-    for child in subdirs(Path::new("/Library/Java/JavaVirtualMachines")) {
-        push_home(&mut out, &child.join("Contents/Home"));
-    }
-    // A second JDK under an application's own `jre`/`jbr` directory.
-    for root in ["/opt", "/usr/share"] {
-        for app in subdirs(Path::new(root)) {
-            for bundled in ["jre", "jbr", "jdk"] {
-                push_home(&mut out, &app.join(bundled));
-            }
-        }
-    }
+    out
+}
+
+/// JDK homes in the places applications bundle one, outside the developer
+/// version managers (which the workstation rows already cover).
+pub fn bundled_homes() -> Vec<PathBuf> {
+    let mut out = bundled_homes_at(Path::new("/"));
+    out.extend(env_homes());
     let mut seen = std::collections::BTreeSet::new();
     out.retain(|p| seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone())));
     out
@@ -903,6 +1034,38 @@ pub fn bundled_homes() -> Vec<PathBuf> {
 mod tests {
     use super::*;
     use std::fs;
+
+    fn mk_home(path: &Path) {
+        fs::create_dir_all(path.join("bin")).unwrap();
+        fs::write(path.join("release"), "JAVA_VERSION=\"21\"\n").unwrap();
+        fs::write(path.join("bin/java"), "#!/bin/sh\n").unwrap();
+    }
+
+    #[test]
+    fn bundled_layouts_are_found() {
+        let root = tmp("bundled-root");
+        let layouts = [
+            "opt/app/jre",
+            "usr/lib/x86_64-linux-gnu/jvm/openjdk",
+            "snap/app/current/jre",
+            "var/lib/app/jre",
+            "nix/store/abc-openjdk-21/lib/openjdk",
+            "opt/homebrew/Cellar/openjdk/21.0.1/libexec/openjdk.jdk/Contents/Home",
+            "Library/Java/JavaVirtualMachines/temurin/Contents/Home",
+        ];
+        for layout in layouts {
+            mk_home(&root.join(layout));
+        }
+        let found: Vec<PathBuf> = bundled_homes_at(&root)
+            .iter()
+            .map(|p| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))
+            .collect();
+        for layout in layouts {
+            let expected = std::fs::canonicalize(root.join(layout)).unwrap();
+            assert!(found.contains(&expected), "{layout} missing from {found:?}");
+        }
+        fs::remove_dir_all(root).ok();
+    }
 
     fn tmp(name: &str) -> PathBuf {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
