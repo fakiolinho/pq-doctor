@@ -1,7 +1,7 @@
 # RHEL family end-to-end: Rocky Linux 9 (OpenSSL 3.5 but its DEFAULT crypto policy has no ML-KEM),
 # with nginx, PHP and sshd. Build from the repo root:
 #   docker build -f e2e/Dockerfile.rocky9 -t pq-doctor-e2e-rocky9 . && docker run --rm pq-doctor-e2e-rocky9
-FROM rust:1-bookworm AS build
+FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS build
 # CI passes dist/pq-doctor, built once by the prebuild job, to skip compiling
 # here. Without it (a local build), this builds from source as usual.
 ARG PQ_DOCTOR_BINARY
@@ -16,7 +16,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
       && cp "target/$target/release/pq-doctor" /pq-doctor; \
     fi
 
-FROM rockylinux/rockylinux:9
+FROM rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4
 RUN dnf -y install --setopt=install_weak_deps=False openssl nginx php-cli openssh-server \
     && dnf clean all \
     && ssh-keygen -A \

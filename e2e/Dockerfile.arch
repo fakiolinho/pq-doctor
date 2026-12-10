@@ -2,7 +2,7 @@
 # with nginx and sshd. The archlinux image is x86_64 only. Build from the
 # repo root:
 #   docker build -f e2e/Dockerfile.arch -t pq-doctor-e2e-arch . && docker run --rm pq-doctor-e2e-arch
-FROM rust:1-trixie AS build
+FROM rust:1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS build
 # CI passes dist/pq-doctor, built once by the prebuild job, to skip compiling
 # here. Without it (a local build), this builds from source as usual.
 ARG PQ_DOCTOR_BINARY
@@ -17,7 +17,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
       && cp "target/$target/release/pq-doctor" /pq-doctor; \
     fi
 
-FROM archlinux:latest
+FROM archlinux:latest@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
 # --disable-sandbox: pacman's download sandbox needs seccomp, which some
 # container runtimes (and QEMU emulation, for local builds on arm64) refuse.
 RUN pacman -Syu --noconfirm --needed --disable-sandbox openssl nginx openssh \

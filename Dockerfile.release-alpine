@@ -2,7 +2,7 @@
 # release binary, plus a shell and openssl, curl and jq for interactive
 # debugging and scripts. Use the default (distroless) image unless you need
 # those.
-FROM alpine:3.25
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # Upgrade everything the base ships, so an image built today carries today's
 # security fixes even before a new Alpine point release.
 RUN apk upgrade --no-cache \

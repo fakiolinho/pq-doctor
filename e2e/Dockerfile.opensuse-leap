@@ -2,7 +2,7 @@
 # DEFAULT crypto policy that includes ML-KEM; built from SLES 16), with nginx
 # and sshd. Build from the repo root:
 #   docker build -f e2e/Dockerfile.opensuse-leap -t pq-doctor-e2e-leap . && docker run --rm pq-doctor-e2e-leap
-FROM rust:1-trixie AS build
+FROM rust:1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS build
 # CI passes dist/pq-doctor, built once by the prebuild job, to skip compiling
 # here. Without it (a local build), this builds from source as usual.
 ARG PQ_DOCTOR_BINARY
@@ -17,7 +17,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
       && cp "target/$target/release/pq-doctor" /pq-doctor; \
     fi
 
-FROM opensuse/leap:16.0
+FROM opensuse/leap:16.0@sha256:d6beaafc1474b65014958cc519a5cecaa4807e7c392cd147a7884375e6d29fff
 RUN zypper --non-interactive install --no-recommends openssl nginx openssh-server \
     && zypper clean --all \
     && ssh-keygen -A \

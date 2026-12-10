@@ -24,6 +24,7 @@ Releases are cut by pushing a version tag. Everything after that is automated by
 - The version lives in `Cargo.toml` (`[package] version`). The release workflow refuses a tag that doesn't match it, or one without a matching `## <version>` section in `CHANGELOG.md`.
 - The Helm chart has the same version: `version`, `appVersion` and the `artifacthub.io/images` tag in `charts/pq-doctor/Chart.yaml` must equal `Cargo.toml`'s (CI's "Helm chart" job fails otherwise), and the release packages it with the tag's version. The chart's default image is `ghcr.io/fakiolinho/pq-doctor:<appVersion>`.
 - Semantic versioning. Before 1.0, a minor bump (0.3 → 0.4) may change JSON fields or flags, and the changelog says so.
+- Docker base images are pinned by digest (Scorecard). After a dependency refresh, run `python3 scripts/pin_docker_images.py` (needs Docker/buildx), review the pins, and let CI rebuild the images.
 - Pre-releases use a hyphen (`0.4.0-rc.1`). They're published as GitHub pre-releases and never tagged `latest` in the container registry.
 
 ## Steps
