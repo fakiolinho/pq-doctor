@@ -427,6 +427,33 @@ fn mac_listeners() -> (Vec<Proc>, usize) {
                 }
             }
         }
+        if let Some(out) = output(
+            "ps",
+            &["-E", "-ww", "-o", "pid=,command=", "-p", &pids.join(",")],
+        ) {
+            for (pid, argv, env) in parse_ps_env(&out) {
+                if env.is_empty() {
+                    continue;
+                }
+                if let Some(p) = procs.iter_mut().find(|p| p.pid == pid) {
+                    let mut environ = Vec::new();
+                    for (key, value) in &env {
+                        environ.extend(key.as_bytes());
+                        environ.push(b'=');
+                        environ.extend(value.as_bytes());
+                        environ.push(0);
+                    }
+                    p.env_read = true;
+                    p.godebug = environ_godebug(&environ);
+                    (p.env_opts, p.env_opts_late) = environ_java_options(&environ);
+                    p.openssl_conf = environ_value(&environ, "OPENSSL_CONF=");
+                    p.openssl_conf_include = environ_value(&environ, "OPENSSL_CONF_INCLUDE=");
+                    if p.cmdline.is_none() {
+                        p.cmdline = Some(argv);
+                    }
+                }
+            }
+        }
     }
     (procs, 0)
 }
@@ -438,6 +465,47 @@ pub fn parse_ps_args(out: &str) -> Vec<(u32, Vec<String>)> {
             let l = l.trim_start();
             let (pid, rest) = l.split_once(char::is_whitespace)?;
             Some((pid.parse().ok()?, crate::java::split_plain(rest)))
+        })
+        .collect()
+}
+
+/// `ps -E -o pid=,command=` lines as (pid, argv, environment pairs).
+/// macOS appends `NAME=value` pairs to the command; values with spaces are
+/// ambiguous, so only the well-known JVM/OpenSSL variables are kept.
+type PsEnv = (u32, Vec<String>, Vec<(String, String)>);
+
+pub fn parse_ps_env(out: &str) -> Vec<PsEnv> {
+    const KEYS: &[&str] = &[
+        "JAVA_TOOL_OPTIONS",
+        "_JAVA_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "CLASSPATH",
+        "GODEBUG",
+        "OPENSSL_CONF",
+        "OPENSSL_CONF_INCLUDE",
+    ];
+    out.lines()
+        .filter_map(|l| {
+            let l = l.trim_start();
+            let (pid, rest) = l.split_once(char::is_whitespace)?;
+            let mut argv = Vec::new();
+            let mut env = Vec::new();
+            for token in crate::java::split_plain(rest) {
+                if let Some((key, value)) = token.split_once('=') {
+                    let env_name = key
+                        .chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+                        && !key.starts_with(|c: char| c.is_ascii_digit());
+                    if env_name {
+                        if KEYS.contains(&key) {
+                            env.push((key.to_string(), value.to_string()));
+                        }
+                        continue;
+                    }
+                }
+                argv.push(token);
+            }
+            Some((pid.parse().ok()?, argv, env))
         })
         .collect()
 }
@@ -2004,6 +2072,32 @@ mod tests {
                         "x.jar".to_string()
                     ]
                 ),
+            ]
+        );
+    }
+
+    #[test]
+    fn ps_env_parsed() {
+        let out = "123 java -jar app.jar JAVA_TOOL_OPTIONS=-Djdk.tls.namedGroups=X25519 _JAVA_OPTIONS=-Dfoo=bar PATH=/bin\n";
+        let parsed = parse_ps_env(out);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].0, 123);
+        assert_eq!(
+            parsed[0].1,
+            vec![
+                "java".to_string(),
+                "-jar".to_string(),
+                "app.jar".to_string()
+            ]
+        );
+        assert_eq!(
+            parsed[0].2,
+            vec![
+                (
+                    "JAVA_TOOL_OPTIONS".to_string(),
+                    "-Djdk.tls.namedGroups=X25519".to_string()
+                ),
+                ("_JAVA_OPTIONS".to_string(), "-Dfoo=bar".to_string()),
             ]
         );
     }
