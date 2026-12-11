@@ -26,7 +26,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The scheduled run skips macOS: GitHub's arm64 macOS runners can stay
+        # unacquired past the queue limit, and a job that never started counts
+        # as a failure for "All checks passed", turning the README badge red.
+        # Pushes and pull requests still run the full matrix.
+        os: ${{ github.event_name == 'schedule' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
