@@ -147,6 +147,26 @@ fn closed_port() -> u16 {
 }
 
 #[test]
+fn quic_probe_unknown_matches_schema() {
+    // A UDP port nothing listens on: the QUIC probe is unknown, not not-PQ.
+    let port = {
+        let s = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let p = s.local_addr().unwrap().port();
+        drop(s);
+        p
+    };
+    let target = format!("quic://127.0.0.1:{port}");
+    let v = validate(&["probe", &target, "--json", "--timeout", "1"]);
+    assert_eq!(v["scope"], "probe");
+    assert_eq!(v["findings"][0]["check"], "quic");
+    assert_eq!(v["findings"][0]["status"], "unknown");
+    assert!(v["findings"][0]["layer"]
+        .as_str()
+        .unwrap()
+        .starts_with("quic 127.0.0.1:"));
+}
+
+#[test]
 fn probe_asset_is_the_endpoint_for_one_target() {
     let one = format!("127.0.0.1:{}", closed_port());
     let v = validate(&["probe", &one, "--json", "--timeout", "1"]);

@@ -78,6 +78,8 @@ pub struct TlsProbe {
     /// handshake, lower-cased names. Never serialized: they identify an
     /// appliance in front (F5, Citrix), not the service's crypto.
     pub headers: Vec<(String, String)>,
+    /// This came from a QUIC probe rather than a TCP TLS handshake.
+    pub quic: bool,
 }
 
 impl TlsProbe {
@@ -274,6 +276,18 @@ fn config(
         cfg.alpn_protocols = vec![p.to_vec()];
     }
     Ok((Arc::new(cfg), verifier))
+}
+
+/// The TLS configuration for a QUIC ClientHello (`probe quic://`). QUIC needs
+/// TLS 1.3 and advertises `h3`; the certificate verifier is never reached
+/// because only the ServerHello is read before the probe closes the attempt.
+pub(crate) fn quic_config(pq_only: bool) -> Result<Arc<ClientConfig>> {
+    let groups = match (crate::profile::current(), pq_only) {
+        (crate::profile::Profile::Cnsa2, true) => vec![kx_group::MLKEM1024],
+        (_, true) => pq_only_groups(),
+        _ => mixed_groups(),
+    };
+    Ok(config(groups, true, Some(b"h3"))?.0)
 }
 
 /// Every TCP connection pq-doctor makes starts here, and asks the network
@@ -1446,6 +1460,7 @@ pub fn probe(
             .as_ref()
             .map(|h| h.headers.clone())
             .unwrap_or_default(),
+        quic: false,
     })
 }
 

@@ -17,11 +17,16 @@
 //! direction of a connection, and in total).
 
 use std::collections::{BTreeMap, HashMap};
+use std::net::UdpSocket;
+use std::time::{Duration, Instant};
 
+use anyhow::{anyhow, bail, Result};
 use aws_lc_rs::aead::{self, quic as hp, Aad, LessSafeKey, Nonce, UnboundKey};
 use aws_lc_rs::hkdf;
+use rustls::pki_types::ServerName;
 
 use crate::pcap::{self, Conn, Ep};
+use crate::tls::TlsProbe;
 
 /// QUIC version 1 (RFC 9000 §15).
 const V1: u32 = 0x0000_0001;
@@ -92,7 +97,6 @@ impl Version {
         }
     }
 
-    #[cfg(test)]
     fn wire(self) -> u32 {
         match self {
             Version::V1 => V1,
@@ -763,6 +767,408 @@ impl Tracker {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Active probe (`probe quic://host[:port]`)
+
+fn put_varint(out: &mut Vec<u8>, v: u64) {
+    if v < 64 {
+        out.push(v as u8);
+    } else if v < 16_384 {
+        out.push(0x40 | (v >> 8) as u8);
+        out.push(v as u8);
+    } else if v < (1 << 30) {
+        out.extend((0x8000_0000u32 | v as u32).to_be_bytes());
+    } else {
+        out.extend((0xc000_0000_0000_0000u64 | v).to_be_bytes());
+    }
+}
+
+fn varint_size(v: u64) -> usize {
+    if v < 64 {
+        1
+    } else if v < 16_384 {
+        2
+    } else if v < (1 << 30) {
+        4
+    } else {
+        8
+    }
+}
+
+fn tp_num(out: &mut Vec<u8>, id: u64, v: u64) {
+    let mut b = Vec::new();
+    put_varint(&mut b, v);
+    put_varint(out, id);
+    put_varint(out, b.len() as u64);
+    out.extend(b);
+}
+
+/// Minimal client QUIC transport parameters (RFC 9000 §18.2), including the
+/// mandatory initial_source_connection_id.
+fn transport_params(scid: &[u8]) -> Vec<u8> {
+    let mut p = Vec::new();
+    tp_num(&mut p, 0x01, 5_000); // max_idle_timeout
+    tp_num(&mut p, 0x03, 1_200); // max_udp_payload_size
+    tp_num(&mut p, 0x04, 1_000_000); // initial_max_data
+    tp_num(&mut p, 0x05, 1_000_000); // initial_max_stream_data_bidi_local
+    tp_num(&mut p, 0x06, 1_000_000); // initial_max_stream_data_bidi_remote
+    tp_num(&mut p, 0x07, 1_000_000); // initial_max_stream_data_uni
+    tp_num(&mut p, 0x08, 100); // initial_max_streams_bidi
+    tp_num(&mut p, 0x09, 100); // initial_max_streams_uni
+    put_varint(&mut p, 0x0f); // initial_source_connection_id
+    put_varint(&mut p, scid.len() as u64);
+    p.extend_from_slice(scid);
+    p
+}
+
+fn make_client_hello(
+    host: &str,
+    sni: Option<&str>,
+    pq_only: bool,
+    version: Version,
+    scid: &[u8],
+) -> Result<Vec<u8>> {
+    let cfg = crate::tls::quic_config(pq_only)?;
+    let qv = match version {
+        Version::V1 => rustls::quic::Version::V1,
+        Version::V2 => rustls::quic::Version::V2,
+    };
+    let name = ServerName::try_from(sni.unwrap_or(host).to_string())
+        .map_err(|e| anyhow!("invalid server name: {e}"))?;
+    let mut conn = rustls::quic::ClientConnection::new(cfg, qv, name, transport_params(scid))
+        .map_err(|e| anyhow!("building a QUIC ClientHello: {e}"))?;
+    let mut out = Vec::new();
+    let _ = conn.write_hs(&mut out);
+    if out.is_empty() {
+        bail!("could not build a QUIC ClientHello");
+    }
+    Ok(out)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn seal_initial(
+    v: Version,
+    key_dcid: &[u8],
+    dcid: &[u8],
+    scid: &[u8],
+    token: &[u8],
+    pn: u32,
+    frames: &[u8],
+    pad_to: usize,
+) -> Option<Vec<u8>> {
+    let keys = Keys::pair(v, key_dcid)?;
+    let k = &keys[0];
+    let token_len = varint_size(token.len() as u64);
+    let fixed = 1 + 4 + 1 + dcid.len() + 1 + scid.len() + token_len + token.len() + 2 + 4 + 16;
+    let mut payload = frames.to_vec();
+    if payload.len() < 20 {
+        payload.resize(20, 0);
+    }
+    if pad_to > fixed && payload.len() < pad_to - fixed {
+        payload.resize(pad_to - fixed, 0);
+    }
+    let ty = match v {
+        Version::V1 => 0,
+        Version::V2 => 1,
+    };
+    let mut h = vec![0xc0 | ty << 4 | 0x03];
+    h.extend(v.wire().to_be_bytes());
+    h.push(dcid.len() as u8);
+    h.extend(dcid);
+    h.push(scid.len() as u8);
+    h.extend(scid);
+    put_varint(&mut h, token.len() as u64);
+    h.extend_from_slice(token);
+    let len = 4 + payload.len() + 16;
+    if len >= 0x4000 {
+        return None;
+    }
+    h.extend((0x4000u16 | len as u16).to_be_bytes());
+    let pn_offset = h.len();
+    h.extend(pn.to_be_bytes());
+    k.key
+        .seal_in_place_append_tag(
+            Nonce::assume_unique_for_key(k.nonce(u64::from(pn))),
+            Aad::from(&h),
+            &mut payload,
+        )
+        .ok()?;
+    let mask = k.hp.new_mask(payload.get(..16)?).ok()?;
+    h[0] ^= mask[0] & 0x0f;
+    for i in 0..4 {
+        h[pn_offset + i] ^= mask[1 + i];
+    }
+    h.extend(payload);
+    Some(h)
+}
+
+fn send_initial(
+    sock: &UdpSocket,
+    v: Version,
+    dcid: &[u8],
+    scid: &[u8],
+    token: &[u8],
+    ch: &[u8],
+) -> Result<()> {
+    let mut off = 0usize;
+    let mut pn = 0u32;
+    while off < ch.len() {
+        let n = (ch.len() - off).min(900);
+        let mut frames = Vec::new();
+        frames.push(0x06); // CRYPTO frame
+        put_varint(&mut frames, off as u64);
+        put_varint(&mut frames, n as u64);
+        frames.extend_from_slice(&ch[off..off + n]);
+        let pkt = seal_initial(v, dcid, dcid, scid, token, pn, &frames, 1_200)
+            .ok_or_else(|| anyhow!("could not seal the QUIC Initial packet"))?;
+        sock.send(&pkt)
+            .map_err(|e| anyhow!("sending the QUIC Initial: {e}"))?;
+        off += n;
+        pn += 1;
+    }
+    Ok(())
+}
+
+fn server_hello_group(stream: &[u8]) -> Result<Option<String>> {
+    let mut pos = 0;
+    while pos + 4 <= stream.len() {
+        let typ = stream[pos];
+        let len = (usize::from(stream[pos + 1]) << 16)
+            | (usize::from(stream[pos + 2]) << 8)
+            | usize::from(stream[pos + 3]);
+        let Some(body) = stream.get(pos + 4..pos + 4 + len) else {
+            break;
+        };
+        if typ == 2 {
+            if let Some(sh) = pcap::parse_server_hello(body) {
+                if let Some(g) = sh.group {
+                    return Ok(Some(crate::tls::group_name(g)));
+                }
+                if sh.hrr {
+                    bail!("QUIC server sent a HelloRetryRequest without selecting a group");
+                }
+            }
+        }
+        pos += 4 + len;
+    }
+    Ok(None)
+}
+
+enum Attempt {
+    Hello(String),
+    Negotiate(Vec<u32>),
+}
+
+fn attempt(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    pq_only: bool,
+    version: Version,
+    timeout: Duration,
+) -> Result<Attempt> {
+    let mut rand = [0u8; 16];
+    aws_lc_rs::rand::fill(&mut rand).map_err(|_| anyhow!("no system randomness"))?;
+    let mut dcid = rand[..8].to_vec();
+    let scid = rand[8..].to_vec();
+    let original_dcid = dcid.clone();
+    let ch = make_client_hello(host, sni, pq_only, version, &scid)?;
+    let sock = crate::net::udp_connect(host, port)?;
+    sock.set_read_timeout(Some(timeout))?;
+    sock.set_write_timeout(Some(timeout))?;
+    let deadline = Instant::now() + timeout;
+    let mut token = Vec::new();
+    send_initial(&sock, version, &dcid, &scid, &token, &ch)?;
+    let mut stream = Stream::default();
+    let mut largest: Option<u64> = None;
+    let mut retried = false;
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let rem = deadline.saturating_duration_since(Instant::now());
+        if rem.is_zero() {
+            bail!("timed out waiting for a QUIC ServerHello");
+        }
+        sock.set_read_timeout(Some(rem))?;
+        let n = match sock.recv(&mut buf) {
+            Ok(n) => n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                bail!("timed out waiting for a QUIC ServerHello")
+            }
+            Err(e) => return Err(anyhow!("reading the QUIC reply: {e}")),
+        };
+        let datagram = &buf[..n];
+        let mut rest = datagram;
+        while rest.len() >= 7 && rest[0] & 0x80 != 0 {
+            let vw = u32::from_be_bytes([rest[1], rest[2], rest[3], rest[4]]);
+            if vw == 0 {
+                let mut r = &rest[5..];
+                let dl = usize::from(*r.first().unwrap_or(&255));
+                if dl > MAX_CID || r.len() < 1 + dl + 1 {
+                    return Ok(Attempt::Negotiate(Vec::new()));
+                }
+                r = &r[1 + dl..];
+                let sl = usize::from(*r.first().unwrap_or(&255));
+                if sl > MAX_CID || r.len() < 1 + sl {
+                    return Ok(Attempt::Negotiate(Vec::new()));
+                }
+                r = &r[1 + sl..];
+                let vs: Vec<u32> = r
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|c| u32::from_be_bytes(*c))
+                    .collect();
+                return Ok(Attempt::Negotiate(vs));
+            }
+            if Version::from_wire(vw) != Some(version) {
+                return Ok(Attempt::Negotiate(vec![vw]));
+            }
+            let p = match parse_long(vw, rest) {
+                Next::Packet(p) => p,
+                Next::VersionNegotiation => return Ok(Attempt::Negotiate(Vec::new())),
+                Next::Unsupported(v) => return Ok(Attempt::Negotiate(vec![v])),
+                Next::Stop => break,
+            };
+            match p.kind {
+                Kind::Retry => {
+                    if retried {
+                        bail!("QUIC server sent another Retry");
+                    }
+                    if !retry_valid(version, &original_dcid, p.packet) {
+                        bail!("QUIC Retry failed integrity check");
+                    }
+                    let start = 1 + 4 + 1 + p.dcid.len() + 1 + p.scid.len();
+                    if p.packet.len() < start + 16 {
+                        bail!("malformed QUIC Retry");
+                    }
+                    token = p.packet[start..p.packet.len() - 16].to_vec();
+                    dcid = p.scid.to_vec();
+                    retried = true;
+                    stream = Stream::default();
+                    largest = None;
+                    send_initial(&sock, version, &dcid, &scid, &token, &ch)?;
+                    break;
+                }
+                Kind::Initial => {
+                    let Some(keys) = Keys::pair(version, &dcid) else {
+                        bail!("could not derive QUIC Initial keys");
+                    };
+                    if let Some((pn, plain)) = open(&keys[1], p.packet, p.pn_offset, largest) {
+                        largest = Some(largest.map_or(pn, |l| l.max(pn)));
+                        for (off, data) in crypto_frames(&plain) {
+                            stream.add(off, data);
+                        }
+                        if let Some(g) = server_hello_group(&stream.data)? {
+                            return Ok(Attempt::Hello(g));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            if p.packet.is_empty() {
+                break;
+            }
+            rest = &rest[p.packet.len().min(rest.len())..];
+        }
+    }
+}
+
+fn version_negotiation_text(vs: &[u32]) -> String {
+    if vs.is_empty() {
+        return "no usable version".into();
+    }
+    vs.iter()
+        .map(|v| format!("{v:#010x}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn probe_handshake(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    pq_only: bool,
+    timeout: Duration,
+) -> Result<String> {
+    let first = attempt(host, port, sni, pq_only, Version::V1, timeout)?;
+    let group = match first {
+        Attempt::Hello(g) => g,
+        Attempt::Negotiate(vs) if vs.contains(&V2) && !vs.contains(&V1) => {
+            match attempt(host, port, sni, pq_only, Version::V2, timeout)? {
+                Attempt::Hello(g) => g,
+                Attempt::Negotiate(vs) => {
+                    bail!(
+                        "QUIC version negotiation: server offered {}",
+                        version_negotiation_text(&vs)
+                    )
+                }
+            }
+        }
+        Attempt::Negotiate(vs) => {
+            bail!(
+                "QUIC version negotiation: server offered {}",
+                version_negotiation_text(&vs)
+            )
+        }
+    };
+    if pq_only && !crate::tls::is_pq_group(&group) {
+        bail!("server refused every PQ group (selected {group})");
+    }
+    Ok(group)
+}
+
+fn no_answer(e: &anyhow::Error) -> bool {
+    let s = format!("{e:#}");
+    s.contains("connecting to")
+        || s.contains("resolving")
+        || s.contains("Connection refused")
+        || s.contains("Permission denied")
+        || s.contains("Network is unreachable")
+}
+
+/// Probe a QUIC/HTTP/3 endpoint: one handshake offering only PQ groups, then
+/// one offering the usual mix, and read the selected TLS key-exchange group
+/// from the server's Initial packet.
+pub(crate) fn probe(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    timeout: Duration,
+) -> Result<TlsProbe> {
+    let pq = probe_handshake(host, port, sni, true, timeout);
+    if let Err(e) = &pq {
+        if no_answer(e) {
+            return Err(anyhow!("{e:#}"));
+        }
+    }
+    let mixed = probe_handshake(host, port, sni, false, timeout);
+    if pq.is_err() && mixed.is_err() {
+        let e = mixed.err().unwrap();
+        return Err(anyhow!("QUIC handshake failed: {e:#}"));
+    }
+    Ok(TlsProbe {
+        endpoint: format!("{host}:{port}"),
+        cert: None,
+        pq_only: match pq {
+            Ok(g) => Ok(g),
+            Err(e) => Err(format!("{e:#}")),
+        },
+        default_group: mixed.as_ref().ok().cloned(),
+        protocol: Some("TLSv1_3".into()),
+        auth_scheme: None,
+        server: None,
+        mlkem1024: None,
+        mlkem1024_preferred: None,
+        headers: Vec::new(),
+        quic: true,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1013,6 +1419,149 @@ mod tests {
         assert_eq!(decode_pn(None, 0, 8), 0);
         assert_eq!(decode_pn(Some(0xff), 0x01, 8), 0x101);
         assert_eq!(decode_pn(Some(0x101), 0xff, 8), 0xff);
+    }
+
+    /// A minimal UDP QUIC responder: decrypt the client Initial just enough
+    /// to learn its Connection IDs, then answer with a ServerHello naming
+    /// `group`. No full TLS state machine; enough to exercise the active probe.
+    fn mock_quic_server(group: u16) -> u16 {
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = sock.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let mut buf = vec![0u8; 65_535];
+            for _ in 0..32 {
+                let Ok((n, peer)) = sock.recv_from(&mut buf) else {
+                    break;
+                };
+                let d = &buf[..n];
+                if d.len() < 7 || d[0] & 0x80 == 0 {
+                    continue;
+                }
+                let vw = u32::from_be_bytes([d[1], d[2], d[3], d[4]]);
+                let Some(v) = Version::from_wire(vw) else {
+                    continue;
+                };
+                let Next::Packet(p) = parse_long(vw, d) else {
+                    continue;
+                };
+                if p.kind != Kind::Initial {
+                    continue;
+                }
+                let mut sf = vec![0x02, 0, 0, 0, 0];
+                sf.extend(crypto(0, &server_hello(group)));
+                let pkt = seal(v, 1, p.dcid, p.scid, &SSCID, 0, &sf);
+                let _ = sock.send_to(&pkt, peer);
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn active_quic_probe_reports_the_selected_group() {
+        use crate::report::Status;
+        let pq = probe(
+            "127.0.0.1",
+            mock_quic_server(0x11ec),
+            Some("localhost"),
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert!(pq.quic);
+        assert_eq!(pq.pq_only.as_deref(), Ok("X25519MLKEM768"));
+        assert_eq!(pq.default_group.as_deref(), Some("X25519MLKEM768"));
+        assert_eq!(pq.protocol.as_deref(), Some("TLSv1_3"));
+        let f = crate::host::tls_finding("quic 127.0.0.1:443", Ok(pq));
+        assert_eq!(f.status, Status::Pq);
+        assert!(
+            f.detail
+                .contains("QUIC (TLS 1.3), negotiates X25519MLKEM768"),
+            "{}",
+            f.detail
+        );
+
+        let classical = probe(
+            "127.0.0.1",
+            mock_quic_server(0x001d),
+            Some("localhost"),
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert!(classical.pq_only.is_err());
+        assert_eq!(classical.default_group.as_deref(), Some("X25519"));
+        let f = crate::host::tls_finding("quic 127.0.0.1:443", Ok(classical));
+        assert_eq!(f.status, Status::NotPq);
+        assert!(
+            f.detail.contains("QUIC (TLS 1.3), classical only: X25519"),
+            "{}",
+            f.detail
+        );
+    }
+
+    fn mock_quic_v2_server(group: u16) -> u16 {
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = sock.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let mut buf = vec![0u8; 65_535];
+            for _ in 0..64 {
+                let Ok((n, peer)) = sock.recv_from(&mut buf) else {
+                    break;
+                };
+                let d = &buf[..n];
+                if d.len() < 7 || d[0] & 0x80 == 0 {
+                    continue;
+                }
+                let vw = u32::from_be_bytes([d[1], d[2], d[3], d[4]]);
+                let Some(v) = Version::from_wire(vw) else {
+                    continue;
+                };
+                let Next::Packet(p) = parse_long(vw, d) else {
+                    continue;
+                };
+                if p.kind != Kind::Initial {
+                    continue;
+                }
+                if v == Version::V1 {
+                    let mut vn = vec![0x80, 0, 0, 0, 0, p.scid.len() as u8];
+                    vn.extend_from_slice(p.scid);
+                    vn.push(SSCID.len() as u8);
+                    vn.extend_from_slice(&SSCID);
+                    vn.extend_from_slice(&V2.to_be_bytes());
+                    let _ = sock.send_to(&vn, peer);
+                } else {
+                    let mut sf = vec![0x02, 0, 0, 0, 0];
+                    sf.extend(crypto(0, &server_hello(group)));
+                    let pkt = seal(v, 1, p.dcid, p.scid, &SSCID, 0, &sf);
+                    let _ = sock.send_to(&pkt, peer);
+                }
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn active_quic_probe_falls_back_to_v2_after_version_negotiation() {
+        let port = mock_quic_v2_server(0x001d);
+        let group = probe_handshake(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            false,
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(group, "X25519");
+    }
+
+    #[test]
+    fn active_quic_probe_unknown_when_nothing_answers() {
+        use crate::report::Status;
+        let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = s.local_addr().unwrap().port();
+        drop(s);
+        let r = probe("127.0.0.1", port, None, Duration::from_millis(250));
+        assert!(r.is_err());
+        let f = crate::host::tls_finding("quic 127.0.0.1:443", r);
+        assert_eq!(f.status, Status::Unknown);
     }
 
     #[test]

@@ -106,7 +106,7 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 
 | Option | Effect |
 |---|---|
-| `<TARGETS>...` | `host[:port]` (`host:500` is IKE), `https://`, `tls://`, `ssh://`, `ike://` (IKEv2 over UDP 500; [VPNs](../guides/vpn.md)), `postgres://`, `mysql://`, `ldap://`, `ldaps://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
+| `<TARGETS>...` | `host[:port]` (`host:500` is IKE), `https://`, `tls://`, `ssh://`, `ike://` (IKEv2 over UDP 500; [VPNs](../guides/vpn.md)), `quic://` (QUIC/HTTP/3 over UDP 443), `postgres://`, `mysql://`, `ldap://`, `ldaps://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide) |
 | `-f, --file <FILE>` | Read more targets from a file: one per line, `#` comments (repeatable) |
 | `--sni <NAME>` | SNI to send instead of the target host |
 | `--parallel <N>` | Targets probed at once (default 16, 1 to 1024) |
@@ -216,7 +216,7 @@ Judge a service mesh's own mTLS between services (Istio, Linkerd, Consul), which
 | `<FILES>...` | Capture files: `.pcap` or `.pcapng` from tcpdump, Wireshark, dumpcap or tshark. Several files are read as one capture. |
 | `--probe` | For connections that started before the capture and have no handshake to judge, contact their servers (named from DNS answers or other connections' SNI) and do the same TLS handshakes as `probe`, to report what the server accepts. Off by default: without it, `pcap` sends nothing. Needs `--online`; without it `--probe` stops with an error. |
 
-Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IPv6; Ethernet, Linux cooked, raw IP and loopback link types) and gives a verdict per connection, plus the ClientHello/ServerHello in QUIC v1 and v2 Initial packets on UDP/443 (decrypted with the keys anyone can derive from the client's connection ID), grouped into one row per server, with a summary of who to fix on top (`summary` in `--json`). DNS answers in the capture (UDP and TCP port 53) name servers; macOS pktap captures (pcapng) add the process behind each connection. QUIC connections are counted but not analysed yet. Without `--probe` it reads the file only and sends nothing.
+Reads TLS ClientHello/ServerHello and SSH KEXINIT messages over TCP (IPv4 and IPv6; Ethernet, Linux cooked, raw IP and loopback link types) and gives a verdict per connection, plus the ClientHello/ServerHello in QUIC v1 and v2 Initial packets on UDP/443 (decrypted with the keys anyone can derive from the client's connection ID), grouped into one row per server, with a summary of who to fix on top (`summary` in `--json`). DNS answers in the capture (UDP and TCP port 53) name servers; macOS pktap captures (pcapng) add the process behind each connection. Without `--probe` it reads the file only and sends nothing.
 
 ## `app`
 

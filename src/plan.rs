@@ -132,6 +132,7 @@ pub fn kind_desc(k: &Kind) -> String {
     match k {
         Kind::Ssh => s("SSH key-exchange negotiation"),
         Kind::Ike => s("IKEv2 IKE_SA_INIT only (no IKE_AUTH, no SA; up to 4 requests, each sent at most twice)"),
+        Kind::Quic => s("QUIC Initial with a TLS 1.3 ClientHello, then decrypt the ServerHello (PQ-only and mixed attempts)"),
         Kind::Tls(m) => s(mode(m)),
         Kind::MaybeTls(name) => format!("{name}: TLS handshake if the port offers it"),
         Kind::Service(name, m) => format!("{name}: {}", mode(m)),
@@ -154,7 +155,11 @@ fn target_lines(ctx: &Ctx, targets: &[Target], what: &str) -> Vec<String> {
                 if refused(ctx, &t.host) { REFUSED } else { "" },
                 t.host,
                 t.port,
-                if t.kind == Kind::Ike { "udp" } else { "tcp" },
+                if matches!(t.kind, Kind::Ike | Kind::Quic) {
+                    "udp"
+                } else {
+                    "tcp"
+                },
                 match (&t.kind, t.port) {
                     (Kind::Tls(StartTls::None), 443) => format!(
                         "{}, then one HEAD / for appliance headers",

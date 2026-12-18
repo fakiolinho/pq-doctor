@@ -1237,14 +1237,14 @@ fn client_stack(ch: &ClientHello) -> Option<&'static str> {
 }
 
 #[derive(Debug, Clone)]
-struct ServerHello {
-    hrr: bool,
-    tls13: bool,
-    cipher: u16,
-    group: Option<u16>,
+pub(crate) struct ServerHello {
+    pub(crate) hrr: bool,
+    pub(crate) tls13: bool,
+    pub(crate) cipher: u16,
+    pub(crate) group: Option<u16>,
 }
 
-fn parse_server_hello(b: &[u8]) -> Option<ServerHello> {
+pub(crate) fn parse_server_hello(b: &[u8]) -> Option<ServerHello> {
     let mut r = Rd(b);
     r.u16()?;
     let random = r.take(32)?;

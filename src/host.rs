@@ -187,27 +187,33 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    let auth = match (&p.cert, &p.auth_scheme) {
-        (Some(c), _) => {
-            let days = c.days_left(now);
-            let expiry = if days < 0 {
-                format!(", EXPIRED {}", crate::cert::date(c.not_after_unix))
-            } else if days < 30 {
-                format!(", expires in {days} days")
-            } else {
-                String::new()
-            };
-            format!(
-                "cert {} ({}){expiry}",
-                c.key_label(),
-                if c.pq { "PQ" } else { "classical" }
-            )
+    let auth = if p.quic {
+        "certificate hidden in the encrypted handshake".to_string()
+    } else {
+        match (&p.cert, &p.auth_scheme) {
+            (Some(c), _) => {
+                let days = c.days_left(now);
+                let expiry = if days < 0 {
+                    format!(", EXPIRED {}", crate::cert::date(c.not_after_unix))
+                } else if days < 30 {
+                    format!(", expires in {days} days")
+                } else {
+                    String::new()
+                };
+                format!(
+                    "cert {} ({}){expiry}",
+                    c.key_label(),
+                    if c.pq { "PQ" } else { "classical" }
+                )
+            }
+            (None, Some(s)) if p.auth_is_pq() => format!("auth {s} (PQ)"),
+            (None, Some(s)) => format!("auth {s} (classical)"),
+            (None, None) => "auth unknown".into(),
         }
-        (None, Some(s)) if p.auth_is_pq() => format!("auth {s} (PQ)"),
-        (None, Some(s)) => format!("auth {s} (classical)"),
-        (None, None) => "auth unknown".into(),
     };
     let evidence = crate::report::Evidence {
+        // QUIC runs TLS 1.3 inside QUIC packets; CycloneDX has no QUIC
+        // protocol type, so its evidence is kept under tls (as pcap does).
         protocol: "tls".into(),
         endpoint: Some(p.endpoint.clone()),
         version: p
@@ -229,11 +235,14 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         None => auth,
     };
     let default = p.default_group.clone().unwrap_or_else(|| "?".into());
-    let proto = p
-        .protocol
-        .as_deref()
-        .map(|v| v.replace("TLSv1_", "TLS 1."))
-        .unwrap_or_else(|| "TLS".into());
+    let proto = if p.quic {
+        "QUIC (TLS 1.3)".to_string()
+    } else {
+        p.protocol
+            .as_deref()
+            .map(|v| v.replace("TLSv1_", "TLS 1.").replace("TLSv", ""))
+            .unwrap_or_else(|| "TLS".into())
+    };
     let f = match &p.pq_only {
         Ok(group) => {
             if p.default_group.as_deref().is_some_and(|g| !is_pq_group(g)) {
@@ -796,6 +805,49 @@ pub fn apply_reach(f: &mut [Finding], probed: &[(usize, u16)], reach: &crate::se
 
 /// Rows from one part of the audit, and the local ports they probed (index
 /// into `rows`), for the local-only rule.
+/// Is a process listening on this local UDP port? Used for the QUIC probe
+/// on UDP/443; TCP checks can't see it. Local reads only.
+fn udp_port_listening(port: u16) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let want = format!(":{port:04X}");
+        for f in ["/proc/net/udp", "/proc/net/udp6"] {
+            if let Ok(text) = std::fs::read_to_string(f) {
+                for line in text.lines().skip(1) {
+                    if let Some(local) = line.split_whitespace().nth(1) {
+                        if local.to_ascii_uppercase().ends_with(&want) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        false
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("lsof")
+            .args(["-nP", &format!("-iUDP:{port}"), "-F"])
+            .output()
+            .is_ok_and(|o| !o.stdout.is_empty())
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let script = format!(
+            "$p = Get-NetUDPEndpoint -LocalPort {port} -ErrorAction SilentlyContinue; if ($p) {{ 'yes' }}"
+        );
+        Command::new("powershell")
+            .args(["-NoProfile", "-Command", &script])
+            .output()
+            .is_ok_and(|o| !o.stdout.is_empty())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    {
+        let _ = port;
+        false
+    }
+}
+
 #[derive(Default)]
 struct Part {
     rows: Vec<Finding>,
@@ -1058,6 +1110,17 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
         }),
         // Remote Desktop (RDP negotiates, then TLS).
         tls_port(RDP_PORT, format!("RDP (:{RDP_PORT})"), StartTls::Rdp),
+        // QUIC/HTTP/3 over UDP/443, when something listens there.
+        Box::new(move || {
+            let mut p = Part::default();
+            if udp_port_listening(443) {
+                p.push(tls_finding(
+                    "QUIC (:443)",
+                    crate::quic::probe("127.0.0.1", 443, Some("localhost"), t),
+                ));
+            }
+            p
+        }),
         // Windows: Schannel groups, IIS, PowerShell outbound.
         Box::new(move || {
             crate::progress::step("Checking Windows Schannel and RDP");

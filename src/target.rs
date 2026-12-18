@@ -23,6 +23,8 @@ pub enum Kind {
     Service(&'static str, StartTls),
     /// An IKEv2 responder (IPsec VPN), over UDP: `ike://`.
     Ike,
+    /// A QUIC/HTTP/3 endpoint over UDP: `quic://` (default port 443).
+    Quic,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +56,7 @@ impl Target {
         let name = match self.kind {
             Kind::Ssh => "ssh",
             Kind::Ike => "ike",
+            Kind::Quic => "quic",
             Kind::MaybeTls(name) | Kind::Service(name, _) => name,
             Kind::Tls(StartTls::None) => "tls",
             Kind::Tls(StartTls::Mssql) => "mssql",
@@ -166,6 +169,7 @@ pub(crate) fn scheme_kind(scheme: &str) -> Option<(Kind, u16)> {
         "https" | "tls" => Some((Kind::Tls(StartTls::None), 443)),
         "ssh" => Some((Kind::Ssh, 22)),
         "ike" | "ikev2" | "ipsec" => Some((Kind::Ike, crate::ike::PORT)),
+        "quic" => Some((Kind::Quic, 443)),
         "postgres" | "postgresql" | "pg" => Some((Kind::Tls(StartTls::Postgres), 5432)),
         "smtp" => Some((Kind::Tls(StartTls::Smtp), 25)),
         "ldap" => Some((Kind::Tls(StartTls::Ldap), 389)),
@@ -276,6 +280,7 @@ pub fn check_for(t: &Target) -> String {
     match t.kind {
         Kind::Ssh => "ssh".into(),
         Kind::Ike => "ike".into(),
+        Kind::Quic => "quic".into(),
         Kind::Service(name, _) => name.into(),
         Kind::MaybeTls("redis") => "redis".into(),
         Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
@@ -306,6 +311,7 @@ fn probe_inner(t: &Target, timeout: Duration) -> Finding {
             &crate::net::endpoint(&t.host, t.port),
             crate::ike::probe(&t.host, t.port, timeout),
         ),
+        Kind::Quic => host::tls_finding(&label, crate::quic::probe(&t.host, t.port, sni, timeout)),
         Kind::Tls(mode) | Kind::Service(_, mode) => {
             host::tls_finding(&label, tls::probe(&t.host, t.port, sni, mode, timeout))
         }
@@ -482,6 +488,19 @@ mod tests {
             parse_target("ike://vpn.example.com").unwrap(),
             Target::new(Kind::Ike, "vpn.example.com", 500)
         );
+        assert_eq!(
+            parse_target("quic://cdn.example.com").unwrap(),
+            Target::new(Kind::Quic, "cdn.example.com", 443)
+        );
+        assert_eq!(
+            parse_target("quic://cdn.example.com").unwrap().label(),
+            "quic cdn.example.com:443"
+        );
+        assert_eq!(
+            check_for(&parse_target("quic://cdn.example.com").unwrap()),
+            "quic"
+        );
+        assert_eq!(parse_target("quic://h:8443").unwrap().port, 8443);
         assert_eq!(parse_target("ipsec://gw:4500").unwrap().port, 4500);
         assert_eq!(parse_target("gw:500").unwrap().kind, Kind::Ike);
         assert_eq!(parse_target("gw:500").unwrap().label(), "ike gw:500");

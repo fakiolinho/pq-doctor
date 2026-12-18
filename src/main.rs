@@ -757,7 +757,7 @@ enum Cmd {
     /// Audit this machine from the inside: TLS libraries, servers, SSH, outbound runtimes, databases, developer tools (the default)
     #[command(display_order = 1)]
     Scan(ScanArgs),
-    /// Probe endpoints: host[:port], https://, tls://, ssh://, ike:// (IKEv2 over UDP), postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
+    /// Probe endpoints: host[:port], https://, tls://, ssh://, ike:// (IKEv2 over UDP), quic:// (HTTP/3 over UDP), postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
     #[command(display_order = 3)]
     Probe {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com, sips://pbx:5061, ike://vpn.example.com

@@ -15,6 +15,7 @@ pq-doctor probe <target>...
 | `https://example.com/path` | TLS on 443 (the path is ignored) |
 | `ssh://git.example.com` or `git.example.com:22` | SSH key exchanges |
 | `ike://vpn.example.com` or `vpn.example.com:500` | IKEv2 IKE_SA_INIT over UDP: the key exchange an IPsec gateway picks, and whether it adds ML-KEM ([VPNs](vpn.md)) |
+| `quic://cdn.example.com` or `quic://cdn.example.com:8443` | QUIC/HTTP/3 over UDP (443 by default): sends QUIC Initial packets with a TLS 1.3 ClientHello, decrypts the ServerHello and reports the selected key-exchange group |
 | `postgres://db.internal` or `db.internal:5432` | PostgreSQL SSLRequest, then TLS |
 | `mysql://db.internal` or `db.internal:3306` | MySQL/MariaDB SSLRequest, then TLS |
 | `ldap://dir.internal` or `dir.internal:389` | LDAP StartTLS ExtendedRequest, then TLS (no bind, no credentials) |
@@ -36,6 +37,8 @@ pq-doctor probe <target>...
 | `[2001:db8::1]:443` | IPv6 |
 
 A bare `host:port` picks the protocol from the port: 22 is SSH, 5432/5433 PostgreSQL, 3306 MySQL, 1433 SQL Server, 389 LDAP StartTLS, 636 LDAPS, 26257 CockroachDB, 4222 NATS, 25/587 SMTP, 5061 SIP-TLS, 6379/6380 Redis, 27017 MongoDB, 9200 Elasticsearch, and the service ports in the table above. Anything else is treated as TLS. Ports that several products use (8000, 8080, 8200, 8443, 50051) are plain TLS unless you give a scheme, so the row isn't labelled and healed as the wrong product.
+
+`quic://` is the one UDP target besides `ike://`: a bare `host:443` is still TCP TLS, so use the scheme for HTTP/3. For a QUIC endpoint the certificate is hidden in the encrypted handshake, so the row reports the TLS 1.3 group and protocol rather than the certificate.
 
 Long lists go in a file, one target per line with `#` comments: `pq-doctor probe --file endpoints.txt`. See [`examples/endpoints/voice-ai.txt`](https://github.com/fakiolinho/pq-doctor/blob/main/examples/endpoints/voice-ai.txt).
 
