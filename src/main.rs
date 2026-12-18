@@ -6,6 +6,7 @@ mod cbom;
 mod cert;
 mod cloud;
 mod cluster;
+mod diff;
 mod docker;
 mod ecs;
 mod export;
@@ -612,6 +613,17 @@ impl Cli {
                 "`pq-doctor verify` prints a table or JSON; --format html is not available for it",
             ));
         }
+        if matches!(self.command, Some(Cmd::Diff { .. }))
+            && !matches!(
+                self.format(),
+                Format::Table | Format::Json | Format::Markdown
+            )
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor diff` prints a table, JSON or Markdown; --format html/sarif is not available for it",
+            ));
+        }
         if matches!(self.command, Some(Cmd::Push { .. }))
             && !matches!(self.format(), Format::Table | Format::Json)
         {
@@ -1076,6 +1088,19 @@ enum Cmd {
         cbom: bool,
         #[command(flatten)]
         judge: MergeJudge,
+    },
+    /// Compare two saved --json reports: new, regressed, improved, changed and removed rows. Reads only local files.
+    #[command(display_order = 21)]
+    Diff {
+        /// The baseline report, saved with --json
+        #[arg(value_name = "BEFORE")]
+        before: PathBuf,
+        /// The newer report to compare against the baseline
+        #[arg(value_name = "AFTER")]
+        after: PathBuf,
+        /// Exit with status 2 if any new row isn't PQ ready or any row regressed (got worse than BEFORE).
+        #[arg(long)]
+        fail_on_new: bool,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
@@ -1649,6 +1674,9 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             std::env::var_os(push::TOKEN_ENV).is_some_and(|t| !t.is_empty()),
         ),
         Some(Cmd::Merge { sources, .. }) => plan::merge(&ctx, sources),
+        Some(Cmd::Diff { before, after, .. }) => {
+            plan::files_only(&ctx, "diff", &[before.as_path(), after.as_path()])
+        }
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
         Some(Cmd::TraceServer {
@@ -1666,7 +1694,9 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         ),
     };
     let mut p = p;
-    if !cli.cbom && cli.format() != Format::Table && !matches!(cli.command, Some(Cmd::Push { .. }))
+    if !cli.cbom
+        && cli.format() != Format::Table
+        && !matches!(cli.command, Some(Cmd::Push { .. } | Cmd::Diff { .. }))
     {
         plan::add_identity(&mut p);
     }
@@ -2141,6 +2171,37 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             };
             cli.deliver(&out)?;
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
+        }
+        Some(Cmd::Diff {
+            before,
+            after,
+            fail_on_new,
+        }) => {
+            let mut b = diff::load(before)?;
+            let mut a = diff::load(after)?;
+            if let Some(r) = redact::active() {
+                diff::redact(&mut b, r);
+                diff::redact(&mut a, r);
+            }
+            let d = diff::build(b, a);
+            let out = match cli.format() {
+                Format::Json => format!("{}\n", serde_json::to_string_pretty(&d)?),
+                Format::Markdown => diff::markdown(&d),
+                Format::Table => {
+                    let mut st = ui::Style::detect(cli.color(), cli.style);
+                    st.verbose = cli.verbose;
+                    diff::table(&d, &st)
+                }
+                _ => unreachable!("format checked in resolve"),
+            };
+            cli.deliver(&out)?;
+            Ok(ExitCode::from(
+                if *fail_on_new && d.summary.needs_attention > 0 {
+                    2
+                } else {
+                    0
+                },
+            ))
         }
         Some(Cmd::Merge {
             sources,

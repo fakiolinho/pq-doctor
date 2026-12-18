@@ -1,6 +1,6 @@
 # JSON output
 
-Every command prints the same shape with `--json` (or `--format json`, the same thing; add `-o report.json` to write it to a file), `logs` and `heal` included. The shape is published as a JSON Schema: [`report.schema.json`](report.schema.json) (draft 2020-12), and `schema_version` says which version of it a report follows.
+Every audit command prints the same shape with `--json` (or `--format json`, the same thing; add `-o report.json` to write it to a file), `logs` and `heal` included. The shape is published as a JSON Schema: [`report.schema.json`](report.schema.json) (draft 2020-12), and `schema_version` says which version of it a report follows. `diff --json` prints its own comparison document ([below](#diff-reports-diff)).
 
 ```json
 {
@@ -177,6 +177,21 @@ Each report's `hostname` and `os` describe the machine that made it, which is th
 
 !!! note "Unpacking a fleet report"
     Every finding's `asset` equals the `asset` of an entry in `assets[]` (and its `scope`, when the finding has one), also with `--redact`, where both get the same pseudonym. A tool can split a fleet report back into one report per asset by matching the two. A test (`every_finding_names_an_entry_of_assets`) keeps this true. Without `--all`, each (`asset`, `scope`) appears once in `assets[]`. With `--all`, one asset can appear once per merged report, and its findings can't be told apart by report, so don't unpack `--all` output per asset.
+
+## Diff reports (`diff`)
+
+`pq-doctor diff BEFORE AFTER --json` prints a comparison document rather than a report envelope:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tool`, `version` | string | `pq-doctor` and its version |
+| `scope` | string | `diff` |
+| `generated_at_unix` | integer | When the diff was made |
+| `before`, `after` | object | Each side's `asset`, `scope`, `hostname`, `os`, `version`, `profile` and `generated_at_unix` |
+| `summary` | object | Counts: `new`, `regressed`, `improved`, `changed`, `removed`, `unchanged`, and `needs_attention` (new rows that are not PQ ready plus regressions; `--fail-on-new` exits 2 when this is non-zero) |
+| `changes[]` | array | One entry per changed row: `kind` (`new`, `regressed`, `improved`, `changed` or `removed`), `asset`, `id`, `layer`, `check`, `before` (or `null`), `after` (or `null`), each side with `status` and `detail`, and `fix` (the remedy summary when the row has one) |
+
+Rows are matched by asset and finding id (for fleet reports, the asset comes from each finding). `unchanged` rows are not listed in `changes[]`.
 
 ## `heal --json`
 
