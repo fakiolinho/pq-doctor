@@ -23,11 +23,12 @@ pq-doctor · k8s · 6 layers checked
 ## From your laptop: `kubectl pq-doctor` { #kubectl-pq-doctor }
 
 ```bash
-kubectl krew install pq-doctor      # or: any pq-doctor binary works as `pq-doctor cluster`
-kubectl pq-doctor --plan            # what it would create and contact, without doing it
-kubectl pq-doctor                   # audit the current context's cluster
-kubectl pq-doctor -n shop --profile cnsa2 --strict --format html -o shop.html
+pq-doctor cluster --plan            # what it would create and contact, without doing it
+pq-doctor cluster                   # audit the current context's cluster
+pq-doctor cluster -n shop --profile cnsa2 --strict --format html -o shop.html
 ```
+
+The krew plugin is in review ([#179](https://github.com/fakiolinho/pq-doctor/issues/179)). Once it lands, `kubectl krew install pq-doctor` adds the same command as `kubectl pq-doctor`; the flags and behaviour are identical.
 
 A laptop can't reach ClusterIP services, so `kubectl pq-doctor` (the same as `pq-doctor cluster`) runs the audit in the cluster:
 

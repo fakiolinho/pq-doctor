@@ -1,9 +1,11 @@
 # Windows
 
 ```powershell
-irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex   # or: winget install fakiolinho.pq-doctor
+irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex   # or: winget install fakiolinho.pq-doctor (pending review)
 pq-doctor scan
 ```
+
+winget's first package is still in Microsoft's review ([#498206](https://github.com/microsoft/winget-pkgs/pull/498206)); `install.ps1` and Scoop work today.
 
 On Windows, most TLS goes through **Schannel**, Windows' own TLS library: IIS, RDP, .NET, PowerShell and `curl.exe` all use it. Schannel can do hybrid ML-KEM on current builds, but **leaves it disabled by default**. So on Windows the main question is usually not "upgrade what?" but "is it switched on, and is a Group Policy switching it off again?"
 

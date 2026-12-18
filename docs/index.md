@@ -132,7 +132,7 @@ Not sure where to begin? [Who it's for](getting-started/who-is-it-for.md) has a 
     irm https://fakiolinho.github.io/pq-doctor/install.ps1 | iex
     ```
 
-    Or `winget install fakiolinho.pq-doctor`, or with Scoop: `scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket`, then `scoop install fakiolinho/pq-doctor`.
+    Or `winget install fakiolinho.pq-doctor` (pending Microsoft review), or with Scoop: `scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket`, then `scoop install fakiolinho/pq-doctor`.
 
 === "Homebrew"
 

@@ -23,6 +23,7 @@
   <a href="https://fakiolinho.github.io/pq-doctor/"><img alt="Docs" src="https://img.shields.io/badge/docs-fakiolinho.github.io%2Fpq--doctor-7e57c2.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="https://artifacthub.io/packages/helm/pq-doctor/pq-doctor"><img alt="Artifact Hub" src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/pq-doctor"></a>
+  <a href="https://github.com/marketplace/actions/pq-doctor"><img alt="GitHub Marketplace" src="https://img.shields.io/badge/GitHub%20Marketplace-pq--doctor-blue?logo=github"></a>
 </p>
 
 <!-- screenshot:scan -->
@@ -144,6 +145,8 @@ scoop bucket add fakiolinho https://github.com/fakiolinho/scoop-bucket  # or Sco
 scoop install fakiolinho/pq-doctor
 ```
 
+winget's first package is still in Microsoft's review ([#498206](https://github.com/microsoft/winget-pkgs/pull/498206)); Scoop and `install.ps1` work today.
+
 There are also `.deb` and `.rpm` packages, static binaries (Linux, macOS, Windows, FreeBSD) and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
 ## Quick start
@@ -181,7 +184,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.20.
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself; `--no-exec` reads each container's filesystem from the host instead (`docker export`), running nothing inside. |
 | `pq-doctor image <ref\|file.tar\|->` | Audits a container image without running it: reads its layers (a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has) in memory and judges its OS, system OpenSSL, runtimes and Go binaries by version. Never pulls without `--online`. |
 | `pq-doctor k8s` | Discovers Services, Ingresses and OpenShift Routes through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
-| `kubectl pq-doctor` (`pq-doctor cluster`) | The same audit, from your laptop: runs `k8s` in the current context's cluster as a short-lived Job, prints the report, removes what it created. Install with `kubectl krew install pq-doctor`. |
+| `kubectl pq-doctor` (`pq-doctor cluster`) | The same audit, from your laptop: runs `k8s` in the current context's cluster as a short-lived Job, prints the report, removes what it created. Krew packaging is in review ([#179](https://github.com/fakiolinho/pq-doctor/issues/179)); until then, any pq-doctor binary works as `pq-doctor cluster`. |
 | `pq-doctor swarm` | Probes the published ports of Docker Swarm services. |
 | `pq-doctor nomad` | Probes the services in Nomad's service catalog, through its API. |
 | `pq-doctor ecs` | Amazon ECS/Fargate: each load balancer listener's TLS policy (PQ or not), then the listener. Runs the aws CLI with `--online`, or reads its saved JSON. |

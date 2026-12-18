@@ -2,7 +2,7 @@
 
 The composite action installs a pinned pq-doctor and runs one command, so a
 workflow doesn't need its own install step. It works on Linux, macOS and
-Windows runners.
+Windows runners. It is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/pq-doctor); the `uses:` line is the same either way.
 
 ```yaml
 name: Post-quantum
