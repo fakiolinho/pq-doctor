@@ -92,6 +92,7 @@ fn diff_classifies_and_json_has_the_summary() {
     assert_eq!(v["after"]["asset"], "web-01");
     assert_eq!(v["summary"]["new"], 1);
     assert_eq!(v["summary"]["regressed"], 1);
+    assert_eq!(v["summary"]["fixed"], 0);
     assert_eq!(v["summary"]["removed"], 1);
     assert_eq!(v["summary"]["unchanged"], 1);
     assert_eq!(v["summary"]["needs_attention"], 2);
@@ -101,7 +102,7 @@ fn diff_classifies_and_json_has_the_summary() {
         .iter()
         .map(|c| c["kind"].as_str().unwrap())
         .collect();
-    assert_eq!(kinds, ["new", "regressed", "removed"]);
+    assert_eq!(kinds, ["regressed", "new", "removed"]);
 }
 
 #[test]
@@ -165,11 +166,8 @@ fn table_and_markdown_render_changes() {
     assert_eq!(o.status.code(), Some(0));
     let t = String::from_utf8_lossy(&o.stdout);
     assert!(t.contains("pq-doctor"), "{t}");
-    assert!(t.contains("improved"), "{t}");
-    assert!(
-        t.contains("Summary: 0 new · 0 regressed · 1 improved"),
-        "{t}"
-    );
+    assert!(t.contains("fixed"), "{t}");
+    assert!(t.contains("Summary: 0 new · 0 regressed · 1 fixed"), "{t}");
 
     let o = run(&[
         "diff",
@@ -180,7 +178,7 @@ fn table_and_markdown_render_changes() {
     ]);
     let md = String::from_utf8_lossy(&o.stdout);
     assert!(md.starts_with("# pq-doctor diff"), "{md}");
-    assert!(md.contains("| improved |"), "{md}");
+    assert!(md.contains("| fixed |"), "{md}");
 }
 
 #[test]
@@ -263,4 +261,44 @@ fn plan_lists_only_the_files_it_reads() {
     assert_eq!(reads.len(), 2);
     assert!(reads.iter().all(|x| x.as_str().unwrap().ends_with(".json")));
     assert_eq!(v["outbound"][0], "none");
+}
+
+#[test]
+fn fallback_matching_and_fix_hints_from_saved_reports() {
+    let before = tmp("before-fix.json");
+    std::fs::write(
+        &before,
+        r#"{"schema_version":"1.1","tool":"pq-doctor","version":"0.20.1","generated_at_unix":1,"scope":"host","asset":"web-01","hostname":"web-01","os":"Ubuntu 24.04","findings":[
+            {"id":"old-id","layer":"tls example:443","status":"pq","detail":"pq","check":"tls"}
+        ]}"#,
+    )
+    .unwrap();
+    let after = tmp("after-fix.json");
+    std::fs::write(
+        &after,
+        r#"{"schema_version":"1.1","tool":"pq-doctor","version":"0.20.1","generated_at_unix":2,"scope":"host","asset":"web-01","hostname":"web-01","os":"Ubuntu 24.04","findings":[
+            {"id":"new-id","layer":"tls example:443","status":"not_pq","detail":"classical","check":"tls","fix":{"summary":"Enable ML-KEM in nginx.","steps":[]}}
+        ]}"#,
+    )
+    .unwrap();
+    let v = out_json(&[
+        "diff",
+        before.to_str().unwrap(),
+        after.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(v["summary"]["regressed"], 1);
+    assert_eq!(v["summary"]["new"], 0);
+    assert_eq!(v["summary"]["removed"], 0);
+    assert_eq!(v["changes"][0]["fix"], "Enable ML-KEM in nginx.");
+    let o = run(&[
+        "diff",
+        before.to_str().unwrap(),
+        after.to_str().unwrap(),
+        "--format",
+        "markdown",
+    ]);
+    let md = String::from_utf8_lossy(&o.stdout);
+    assert!(md.contains("| regressed |"), "{md}");
+    assert!(md.contains("| Enable ML-KEM in nginx. |"), "{md}");
 }

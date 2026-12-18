@@ -188,10 +188,10 @@ Each report's `hostname` and `os` describe the machine that made it, which is th
 | `scope` | string | `diff` |
 | `generated_at_unix` | integer | When the diff was made |
 | `before`, `after` | object | Each side's `asset`, `scope`, `hostname`, `os`, `version`, `profile` and `generated_at_unix` |
-| `summary` | object | Counts: `new`, `regressed`, `improved`, `changed`, `removed`, `unchanged`, and `needs_attention` (new rows that are not PQ ready plus regressions; `--fail-on-new` exits 2 when this is non-zero) |
-| `changes[]` | array | One entry per changed row: `kind` (`new`, `regressed`, `improved`, `changed` or `removed`), `asset`, `id`, `layer`, `check`, `before` (or `null`), `after` (or `null`), each side with `status` and `detail`, and `fix` (the remedy summary when the row has one) |
+| `summary` | object | Counts: `new`, `regressed`, `fixed`, `improved`, `changed`, `removed`, `unchanged`, and `needs_attention` (new rows that are not PQ ready plus regressions; `--fail-on-new` exits 2 when this is non-zero) |
+| `changes[]` | array | One entry per changed row: `kind` (`new`, `regressed`, `fixed`, `improved`, `changed` or `removed`), `asset`, `id`, `layer`, `check`, `before` (or `null`), `after` (or `null`), each side with `status` and `detail`, and `fix` (the remedy summary when the row has one) |
 
-Rows are matched by asset and finding id (for fleet reports, the asset comes from each finding). `unchanged` rows are not listed in `changes[]`.
+Rows are matched by asset and finding id, falling back to check + layer when an id is missing or changed (for fleet reports, the asset comes from each finding). `unchanged` rows are not listed in `changes[]`.
 
 ## `heal --json`
 

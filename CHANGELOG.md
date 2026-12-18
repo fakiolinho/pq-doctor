@@ -6,7 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
-- **`pq-doctor diff <BEFORE> <AFTER>`.** Compares two saved `--json` reports (single-host or fleet) and reports new, regressed, improved, changed and removed rows, as a table, JSON or Markdown. `--fail-on-new` exits 2 when a new row is not PQ ready or any row regressed. Reads only local files; `--plan` lists the files it reads. See the [CLI reference](https://fakiolinho.github.io/pq-doctor/reference/cli/#diff) and [JSON output](https://fakiolinho.github.io/pq-doctor/reference/json/#diff-reports-diff).
+- **`pq-doctor diff <BEFORE> <AFTER>`.** Compares two saved `--json` reports (single-host or fleet) and reports new, regressed, fixed, improved, changed and removed rows (with fix hints), as a table, JSON or Markdown. `--fail-on-new` exits 2 when a new row is not PQ ready or any row regressed. Reads only local files; `--plan` lists the files it reads. See the [CLI reference](https://fakiolinho.github.io/pq-doctor/reference/cli/#diff) and [JSON output](https://fakiolinho.github.io/pq-doctor/reference/json/#diff-reports-diff).
 
 ## 0.20.1 - 2026-12-18
 

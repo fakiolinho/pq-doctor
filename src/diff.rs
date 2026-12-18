@@ -1,11 +1,11 @@
 //! `pq-doctor diff`: compare two saved `--json` reports.
 //!
-//! Rows are matched by their asset and stable finding id (falling back to
-//! the id assigned from check + layer), and classified as new, regressed,
-//! improved, changed or removed. Unchanged rows are counted but left out.
-//! Reads local files only and never contacts anything.
+//! Rows are matched by their asset and stable finding id, falling back to
+//! check + layer when an id is missing or changed. Changes are classified as
+//! new, regressed, improved, fixed, changed or removed. Unchanged rows are
+//! counted but left out. Reads local files only and never contacts anything.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, HashSet};
 use std::io::Read as _;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -14,7 +14,7 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::report::{assign_ids, check_for_layer, Finding, Status};
+use crate::report::{check_for_layer, layer_slug, Finding, Status};
 use crate::ui;
 
 /// A report as `diff` reads it (single reports and fleet reports alike).
@@ -100,6 +100,7 @@ pub struct Change {
 pub struct Summary {
     pub new: u64,
     pub regressed: u64,
+    pub fixed: u64,
     pub improved: u64,
     pub changed: u64,
     pub removed: u64,
@@ -174,9 +175,37 @@ pub fn load(path: &Path) -> Result<Input> {
         };
     }
     if r.findings.iter().any(|f| f.id.is_empty()) {
-        assign_ids(&mut r.findings);
+        fill_ids(&mut r.findings);
     }
     Ok(r)
+}
+
+fn check_of(f: &Finding) -> String {
+    if f.check.is_empty() {
+        check_for_layer(&f.layer).to_string()
+    } else {
+        f.check.clone()
+    }
+}
+
+/// Fill only the missing finding ids, leaving existing ids untouched.
+fn fill_ids(findings: &mut [Finding]) {
+    let mut seen: HashSet<String> = findings
+        .iter()
+        .filter(|f| !f.id.is_empty())
+        .map(|f| f.id.clone())
+        .collect();
+    for f in findings.iter_mut().filter(|f| f.id.is_empty()) {
+        let check = check_of(f);
+        let base = format!("{check}:{}", layer_slug(&f.layer, &check));
+        let mut id = base.clone();
+        let mut n = 2;
+        while !seen.insert(id.clone()) {
+            id = format!("{base}-{n}");
+            n += 1;
+        }
+        f.id = id;
+    }
 }
 
 /// Apply `--redact` to a report before comparing it.
@@ -222,44 +251,104 @@ fn needs_attention(kind: &str, after: Option<&Status>) -> bool {
     }
 }
 
+fn take_unused(indices: Option<&Vec<usize>>, used: &mut [bool]) -> Option<usize> {
+    let i = indices?
+        .iter()
+        .copied()
+        .find(|&i| !used.get(i).copied().unwrap_or(true))?;
+    used[i] = true;
+    Some(i)
+}
+
+fn classify(b: &Finding, a: &Finding) -> &'static str {
+    if b.status != a.status {
+        if a.status == Status::Pq && b.status != Status::Pq {
+            return "fixed";
+        }
+        match (severity(b.status), severity(a.status)) {
+            (Some(bs), Some(as_)) if as_ > bs => "regressed",
+            (Some(bs), Some(as_)) if as_ < bs => "improved",
+            _ => "changed",
+        }
+    } else if b.detail != a.detail {
+        "changed"
+    } else {
+        "same"
+    }
+}
+
 /// Compare two reports.
 pub fn build(before: Input, after: Input) -> Diff {
     let before_meta = Meta::from(&before);
     let after_meta = Meta::from(&after);
-    let (before_asset, before_hostname) = (before.asset.clone(), before.hostname.clone());
-    let (after_asset, after_hostname) = (after.asset.clone(), after.hostname.clone());
-    let mut bmap: BTreeMap<(String, String), Finding> = BTreeMap::new();
-    for f in before.findings {
-        let key = (asset_of(&before_asset, &before_hostname, &f), f.id.clone());
-        bmap.insert(key, f);
+    let before_asset = if before.asset.is_empty() {
+        before.hostname.as_str()
+    } else {
+        before.asset.as_str()
+    };
+    let before_hostname = before.hostname.as_str();
+    let after_asset = if after.asset.is_empty() {
+        after.hostname.as_str()
+    } else {
+        after.asset.as_str()
+    };
+    let after_hostname = after.hostname.as_str();
+    let before_rows: Vec<(String, Finding)> = before
+        .findings
+        .into_iter()
+        .map(|f| (asset_of(before_asset, before_hostname, &f), f))
+        .collect();
+    let after_rows: Vec<(String, Finding)> = after
+        .findings
+        .into_iter()
+        .map(|f| (asset_of(after_asset, after_hostname, &f), f))
+        .collect();
+
+    let mut by_id: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
+    let mut by_layer: BTreeMap<(String, String, String), Vec<usize>> = BTreeMap::new();
+    for (i, (asset, f)) in before_rows.iter().enumerate() {
+        if !f.id.is_empty() {
+            by_id
+                .entry((asset.clone(), f.id.clone()))
+                .or_default()
+                .push(i);
+        }
+        by_layer
+            .entry((asset.clone(), check_of(f), f.layer.clone()))
+            .or_default()
+            .push(i);
     }
-    let mut amap: BTreeMap<(String, String), Finding> = BTreeMap::new();
-    for f in after.findings {
-        let key = (asset_of(&after_asset, &after_hostname, &f), f.id.clone());
-        amap.insert(key, f);
+
+    let mut used = vec![false; before_rows.len()];
+    let mut pairs: Vec<(String, Option<Finding>, Option<Finding>)> = Vec::new();
+    for (asset, f) in after_rows {
+        let mut idx = None;
+        if !f.id.is_empty() {
+            idx = take_unused(by_id.get(&(asset.clone(), f.id.clone())), &mut used);
+        }
+        if idx.is_none() {
+            let key = (asset.clone(), check_of(&f), f.layer.clone());
+            idx = take_unused(by_layer.get(&key), &mut used);
+        }
+        match idx {
+            Some(i) => pairs.push((asset, Some(before_rows[i].1.clone()), Some(f))),
+            None => pairs.push((asset, None, Some(f))),
+        }
     }
-    let mut keys: BTreeSet<(String, String)> = BTreeSet::new();
-    keys.extend(bmap.keys().cloned());
-    keys.extend(amap.keys().cloned());
+    for (i, (asset, f)) in before_rows.iter().enumerate() {
+        if !used[i] {
+            pairs.push((asset.clone(), Some(f.clone()), None));
+        }
+    }
 
     let mut summary = Summary::default();
     let mut changes = Vec::new();
-    for key in keys {
-        let b = bmap.remove(&key);
-        let a = amap.remove(&key);
-        let (asset, id) = key;
+    for (asset, b, a) in pairs {
         let kind = match (&b, &a) {
             (None, Some(_)) => "new",
             (Some(_), None) => "removed",
-            (Some(b), Some(a)) if b.status != a.status => {
-                match (severity(b.status), severity(a.status)) {
-                    (Some(bs), Some(as_)) if as_ > bs => "regressed",
-                    (Some(bs), Some(as_)) if as_ < bs => "improved",
-                    _ => "changed",
-                }
-            }
-            (Some(b), Some(a)) if b.detail != a.detail => "changed",
-            _ => "same",
+            (Some(b), Some(a)) => classify(b, a),
+            (None, None) => continue,
         };
         if kind == "same" {
             summary.unchanged += 1;
@@ -268,6 +357,7 @@ pub fn build(before: Input, after: Input) -> Diff {
         match kind {
             "new" => summary.new += 1,
             "regressed" => summary.regressed += 1,
+            "fixed" => summary.fixed += 1,
             "improved" => summary.improved += 1,
             "changed" => summary.changed += 1,
             "removed" => summary.removed += 1,
@@ -280,15 +370,17 @@ pub fn build(before: Input, after: Input) -> Diff {
         let (layer, check, fix) = match a.as_ref().or(b.as_ref()) {
             Some(f) => (
                 f.layer.clone(),
-                if f.check.is_empty() {
-                    check_for_layer(&f.layer).to_string()
-                } else {
-                    f.check.clone()
-                },
+                check_of(f),
                 f.fix.as_ref().map(|x| x.summary.clone()),
             ),
             None => (String::new(), String::new(), None),
         };
+        let id = a
+            .as_ref()
+            .map(|f| f.id.clone())
+            .filter(|id| !id.is_empty())
+            .or_else(|| b.as_ref().map(|f| f.id.clone()).filter(|id| !id.is_empty()))
+            .unwrap_or_else(|| format!("{check}:{}", layer_slug(&layer, &check)));
         changes.push(Change {
             kind,
             asset,
@@ -302,12 +394,13 @@ pub fn build(before: Input, after: Input) -> Diff {
     }
     changes.sort_by(|x, y| {
         let rank = |k: &str| match k {
-            "new" => 0,
-            "regressed" => 1,
-            "changed" => 2,
+            "regressed" => 0,
+            "new" => 1,
+            "fixed" => 2,
             "improved" => 3,
-            "removed" => 4,
-            _ => 5,
+            "changed" => 4,
+            "removed" => 5,
+            _ => 6,
         };
         let att = |c: &Change| {
             if needs_attention(c.kind, c.after.as_ref().map(|s| &s.status)) {
@@ -442,13 +535,26 @@ pub fn table(d: &Diff, st: &ui::Style) -> String {
             .max()
             .unwrap_or(0)
             .max(4);
+        let show_fix = d
+            .changes
+            .iter()
+            .any(|c| c.fix.as_deref().is_some_and(|f| !f.is_empty()));
         let base = 2 + 10 + 2 + wl + 2 + wt + 2 + if wa > 0 { wa + 2 } else { 0 };
-        let wd = st.width.max(60).saturating_sub(base).max(20);
+        let avail = st.width.max(60).saturating_sub(base).max(20);
+        let (wd, wf) = if show_fix {
+            let wf = (avail * 2 / 5).max(16);
+            (avail.saturating_sub(wf + 2).max(20), wf)
+        } else {
+            (avail, 0)
+        };
         let mut head = format!("  {}  {}", pad("KIND", 10), pad("LAYER", wl));
         if wa > 0 {
             head.push_str(&format!("  {}", pad("ASSET", wa)));
         }
         head.push_str(&format!("  {}  {}", pad("STATUS", wt), "DETAIL"));
+        if show_fix {
+            head.push_str(&format!("  {}", pad("FIX", wf)));
+        }
         out.push_str(&st.dim(&head));
         out.push('\n');
         for (i, c) in d.changes.iter().enumerate() {
@@ -466,16 +572,25 @@ pub fn table(d: &Diff, st: &ui::Style) -> String {
                 "  {}  {detail}",
                 pad(&colored_transition(c, st), wt)
             ));
+            if show_fix {
+                let fix = c
+                    .fix
+                    .as_deref()
+                    .map(|f| fit(&f.replace(['\r', '\n'], " "), wf))
+                    .unwrap_or_default();
+                line.push_str(&format!("  {}", pad(&fix, wf)));
+            }
             out.push_str(&line);
             out.push('\n');
         }
     }
     let s = &d.summary;
     out.push_str(&format!(
-        "\n  {} {} new · {} regressed · {} improved · {} changed · {} removed · {} unchanged\n",
+        "\n  {} {} new · {} regressed · {} fixed · {} improved · {} changed · {} removed · {} unchanged\n",
         st.bold("Summary:"),
         s.new,
         s.regressed,
+        s.fixed,
         s.improved,
         s.changed,
         s.removed,
@@ -521,16 +636,16 @@ pub fn markdown(d: &Diff) -> String {
     ));
     let s = &d.summary;
     o.push(format!(
-        "Changes: {} new, {} regressed, {} improved, {} changed, {} removed, {} unchanged",
-        s.new, s.regressed, s.improved, s.changed, s.removed, s.unchanged
+        "Changes: {} new, {} regressed, {} fixed, {} improved, {} changed, {} removed, {} unchanged",
+        s.new, s.regressed, s.fixed, s.improved, s.changed, s.removed, s.unchanged
     ));
     o.push(String::new());
     if d.changes.is_empty() {
         o.push("No changes between the reports.".into());
         return o.join("\n") + "\n";
     }
-    o.push("| change | asset | layer | before | after | detail |".into());
-    o.push("| --- | --- | --- | --- | --- | --- |".into());
+    o.push("| change | asset | layer | before | after | detail | fix |".into());
+    o.push("| --- | --- | --- | --- | --- | --- | --- |".into());
     for c in &d.changes {
         let before = c.before.as_ref().map(|s| s.status.word()).unwrap_or("—");
         let after = c.after.as_ref().map(|s| s.status.word()).unwrap_or("—");
@@ -540,14 +655,16 @@ pub fn markdown(d: &Diff) -> String {
             .or(c.before.as_ref())
             .map(|s| s.detail.as_str())
             .unwrap_or("");
+        let fix = c.fix.as_deref().unwrap_or("");
         o.push(format!(
-            "| {} | {} | {} | {} | {} | {} |",
+            "| {} | {} | {} | {} | {} | {} | {} |",
             c.kind,
             md_cell(&c.asset),
             md_cell(&c.layer),
             before,
             after,
-            md_cell(detail)
+            md_cell(detail),
+            md_cell(fix)
         ));
     }
     o.join("\n") + "\n"
@@ -586,6 +703,7 @@ mod tests {
                 ("tls:b", "b", Status::Pq, "pq"),
                 ("tls:c", "c", Status::Partial, "partial"),
                 ("tls:d", "d", Status::Pq, "same"),
+                ("tls:f", "f", Status::NotPq, "bad"),
             ],
         );
         let after = report(
@@ -596,16 +714,52 @@ mod tests {
                 ("tls:c", "c", Status::Pq, "pq"),
                 ("tls:d", "d", Status::Pq, "same"),
                 ("tls:e", "e", Status::NotPq, "new bad"),
+                ("tls:f", "f", Status::Partial, "partly"),
             ],
         );
         let d = build(before, after);
         assert_eq!(d.summary.new, 1);
         assert_eq!(d.summary.regressed, 1);
+        assert_eq!(d.summary.fixed, 1);
         assert_eq!(d.summary.improved, 1);
         assert_eq!(d.summary.unchanged, 2);
         assert_eq!(d.summary.needs_attention, 2);
         let kinds: Vec<&str> = d.changes.iter().map(|c| c.kind).collect();
-        assert_eq!(kinds, ["new", "regressed", "improved"]);
+        assert_eq!(kinds, ["regressed", "new", "fixed", "improved"]);
+    }
+
+    #[test]
+    fn falls_back_to_check_and_layer_when_ids_differ() {
+        let before = report(
+            "web-01",
+            &[("old-id", "tls example:443", Status::NotPq, "old")],
+        );
+        let after = report(
+            "web-01",
+            &[("new-id", "tls example:443", Status::NotPq, "old")],
+        );
+        let d = build(before, after);
+        assert_eq!(d.summary.unchanged, 1);
+        assert_eq!(d.summary.new, 0);
+        assert_eq!(d.summary.removed, 0);
+    }
+
+    #[test]
+    fn fix_hints_are_kept_in_json_table_and_markdown() {
+        let before = report("web-01", &[("tls:a", "a", Status::Pq, "pq")]);
+        let mut after = report("web-01", &[("tls:a", "a", Status::NotPq, "classical")]);
+        after.findings[0].fix = Some(crate::heal::Remedy {
+            summary: "Enable ML-KEM in nginx.".into(),
+            steps: vec![],
+            verify: None,
+        });
+        let d = build(before, after);
+        assert_eq!(d.changes[0].kind, "regressed");
+        assert_eq!(d.changes[0].fix.as_deref(), Some("Enable ML-KEM in nginx."));
+        let j = serde_json::to_value(&d).unwrap();
+        assert_eq!(j["changes"][0]["fix"], "Enable ML-KEM in nginx.");
+        assert!(table(&d, &ui::Style::plain(120)).contains("Enable ML-KEM in nginx."));
+        assert!(markdown(&d).contains("| Enable ML-KEM in nginx. |"));
     }
 
     #[test]

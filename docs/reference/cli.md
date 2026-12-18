@@ -294,17 +294,18 @@ The output is a fleet: a line per asset (scope, coverage, not PQ ready / partly 
 pq-doctor diff <BEFORE> <AFTER> [--fail-on-new] [--format table|json|markdown]
 ```
 
-Compares two saved `--json` reports (single-host or `merge` fleet reports) without contacting anything. Rows are matched by asset and stable finding id; unchanged rows are counted but not listed.
+Compares two saved `--json` reports (single-host or `merge` fleet reports) without contacting anything. Rows are matched by asset and stable finding id, falling back to check + layer when an id is missing or changed; unchanged rows are counted but not listed.
 
 | Kind | Meaning |
 |---|---|
 | `new` | A row in `AFTER` that was not in `BEFORE` |
 | `regressed` | A row got worse (for example `pq` → `partial` or `not_pq`) |
-| `improved` | A row got better |
+| `fixed` | A row became PQ ready (any status → `pq`) |
+| `improved` | A row got better but is not PQ ready yet |
 | `changed` | Same status, different detail |
 | `removed` | A row in `BEFORE` that is absent from `AFTER` |
 
-The table and Markdown output list changes with the before → after status; `--json` prints a diff document with `summary` and `changes` (see [JSON output](json.md#diff-reports-diff)). `--fail-on-new` exits 2 if any new row is not PQ ready (`not_pq`, `partial` or `unknown`) or any row regressed; exit 0 otherwise. `--format html` and `--format sarif` are not available for `diff`. `--redact` pseudonymises both reports consistently before comparing.
+The table and Markdown output list changes with the before → after status and the row's fix hint when it has one; `--json` prints a diff document with `summary` and `changes` (see [JSON output](json.md#diff-reports-diff)). `--fail-on-new` exits 2 if any new row is not PQ ready (`not_pq`, `partial` or `unknown`) or any row regressed; exit 0 otherwise. `--format html` and `--format sarif` are not available for `diff`. `--redact` pseudonymises both reports consistently before comparing.
 
 ## `trace-server`
 
