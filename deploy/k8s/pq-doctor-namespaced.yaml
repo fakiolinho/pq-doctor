@@ -1,6 +1,7 @@
 # pq-doctor for one namespace, without any cluster-wide access: a Role (not a
-# ClusterRole) that can list Services and Ingresses in this namespace only,
-# then a TLS/SSH handshake to each port that looks like TLS, SSH or a database.
+# ClusterRole) that can list Services, Ingresses and Gateway API resources in
+# this namespace only, then a TLS/SSH handshake to each port that looks like
+# TLS, SSH or a database.
 #
 # For teams that own a namespace but not the cluster. `pq-doctor k8s` tries the
 # cluster-wide list first; on 403 it lists its own namespace (from the service
@@ -28,6 +29,9 @@ rules:
     verbs: ["list"]
   - apiGroups: ["networking.k8s.io"]
     resources: ["ingresses"]
+    verbs: ["list"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways", "httproutes", "grpcroutes", "tlsroutes"]
     verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -16,6 +16,13 @@ kubectl create namespace pqtest --dry-run=client -o yaml | kubectl apply -f - >/
 kubectl -n pqtest create secret tls web-tls --cert "$tmp/tls.crt" --key "$tmp/tls.key" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 kubectl apply -f e2e/k8s-fixtures.yaml >/dev/null
+# Gateway API listeners are audited when the CRDs are installed; the fixture
+# needs no gateway controller because its listener hostname is the web Service.
+gateway_api=0
+if kubectl get crd gateways.gateway.networking.k8s.io >/dev/null 2>&1; then
+  kubectl apply -f e2e/k8s-gateway-api.yaml >/dev/null
+  gateway_api=1
+fi
 kubectl -n pqtest wait --for=condition=Available deploy --all --timeout=300s >/dev/null
 kubectl apply -f deploy/k8s/pq-doctor.yaml >/dev/null
 kubectl -n pq-doctor delete job pq-doctor-e2e --ignore-not-found >/dev/null
@@ -37,6 +44,10 @@ expect() {
 }
 expect pqtest/web:443 "PQ ready" "$out" "default profile"
 expect pqtest/web:8443 "not PQ ready" "$out" "default profile"
+if [ "$gateway_api" = 1 ]; then
+  grep -F "| gateway pqtest/web-gw web.pqtest.svc:443 |" <<<"$out" | grep -q "PQ ready" \
+    || { echo "e2e: Gateway API listener was not probed as PQ ready" >&2; exit 1; }
+fi
 
 # --profile cnsa2: the listener set up as pq-doctor's CNSA 2.0 fix
 # (TLS 1.3, MLKEM1024:secp384r1) is the only ready one.

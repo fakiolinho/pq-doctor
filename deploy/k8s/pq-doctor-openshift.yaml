@@ -28,6 +28,10 @@ rules:
   - apiGroups: ["networking.k8s.io"]
     resources: ["ingresses"]
     verbs: ["list"]
+  # Gateway API listeners (harmless when the Gateway API CRDs aren't installed).
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways", "httproutes", "grpcroutes", "tlsroutes"]
+    verbs: ["list"]
   # OpenShift Routes: each host with TLS is probed on 443.
   - apiGroups: ["route.openshift.io"]
     resources: ["routes"]

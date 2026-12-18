@@ -1,6 +1,6 @@
-//! Kubernetes discovery: list Services and Ingresses (and, on OpenShift,
-//! Routes) through the API server (in-cluster service-account credentials)
-//! and turn their ports and TLS hosts into probe targets.
+//! Kubernetes discovery: list Services, Ingresses, Gateway API listeners and
+//! (on OpenShift) Routes through the API server (in-cluster service-account
+//! credentials) and turn their ports and TLS hosts into probe targets.
 //!
 //! Unlike the probes, the API connection is fully verified against the
 //! cluster CA: it carries a bearer token.
@@ -178,6 +178,268 @@ pub fn routes(list: &Value, f: &Filter, d: &mut Discovery) {
         t.sni = Some(host.to_string());
         d.targets.push(t);
     }
+}
+
+fn gateway_addresses(gw: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for path in ["/status/addresses", "/spec/addresses"] {
+        if let Some(arr) = gw.pointer(path).and_then(Value::as_array) {
+            for a in arr {
+                if let Some(v) = a.get("value").and_then(Value::as_str) {
+                    if !v.is_empty() && !out.iter().any(|x| x == v) {
+                        out.push(v.to_string());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn gateway_route_matches(
+    route: &Value,
+    gw_ns: &str,
+    gw_name: &str,
+    listener: &str,
+    port: u16,
+) -> bool {
+    let route_ns = s(route, &["metadata", "namespace"]);
+    let refs = route
+        .pointer("/spec/parentRefs")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    for pr in refs {
+        let kind = pr.get("kind").and_then(Value::as_str).unwrap_or("Gateway");
+        if !kind.eq_ignore_ascii_case("Gateway") {
+            continue;
+        }
+        if pr.get("name").and_then(Value::as_str).unwrap_or("") != gw_name {
+            continue;
+        }
+        let pns = pr
+            .get("namespace")
+            .and_then(Value::as_str)
+            .filter(|x| !x.is_empty())
+            .unwrap_or(route_ns);
+        if pns != gw_ns {
+            continue;
+        }
+        if let Some(group) = pr.get("group").and_then(Value::as_str) {
+            if !group.is_empty() && group != "gateway.networking.k8s.io" {
+                continue;
+            }
+        }
+        if let Some(sec) = pr.get("sectionName").and_then(Value::as_str) {
+            if !sec.is_empty() && sec != listener {
+                continue;
+            }
+        }
+        if let Some(p) = pr.get("port").and_then(Value::as_u64) {
+            if p != u64::from(port) {
+                continue;
+            }
+        }
+        return true;
+    }
+    false
+}
+
+fn gateway_route_hosts(
+    routes: &Value,
+    gw_ns: &str,
+    gw_name: &str,
+    listener: &str,
+    port: u16,
+    f: &Filter,
+) -> Vec<String> {
+    let mut hosts = Vec::new();
+    for r in items(routes) {
+        let kind = s(r, &["kind"]);
+        if !kind.is_empty() && !matches!(kind, "HTTPRoute" | "GRPCRoute" | "TLSRoute") {
+            continue;
+        }
+        let ns = s(r, &["metadata", "namespace"]);
+        if !f.allows(ns) || !gateway_route_matches(r, gw_ns, gw_name, listener, port) {
+            continue;
+        }
+        let hs = r
+            .pointer("/spec/hostnames")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        for h in hs.iter().filter_map(Value::as_str) {
+            if !h.is_empty() && !hosts.iter().any(|x| x == h) {
+                hosts.push(h.to_string());
+            }
+        }
+    }
+    hosts
+}
+
+fn gateway_sni(host: &str) -> Option<String> {
+    let trimmed = host.trim_matches(['[', ']']);
+    trimmed
+        .parse::<std::net::IpAddr>()
+        .is_err()
+        .then(|| host.to_string())
+}
+
+fn add_gateway_target(
+    d: &mut Discovery,
+    seen: &mut std::collections::BTreeSet<(String, u16)>,
+    ns: &str,
+    name: &str,
+    host: &str,
+    port: u16,
+    sni: Option<String>,
+) -> bool {
+    if host.is_empty() || host.starts_with('*') || !seen.insert((host.to_string(), port)) {
+        return false;
+    }
+    let mut t = Target::new(Kind::Tls(StartTls::None), host, port);
+    t.label = Some(format!(
+        "gateway {ns}/{name} {}",
+        crate::identity::endpoint(host, port)
+    ));
+    t.sni = sni;
+    d.targets.push(t);
+    true
+}
+
+/// Targets from Gateway API Gateways and attached HTTPRoute/GRPCRoute/TLSRoute
+/// resources (`gateway.networking.k8s.io/v1`). Each TLS-capable listener
+/// probes its hostname, its attached route hostnames, and falls back to the
+/// Gateway's addresses when neither gives a host. Plaintext HTTP/TCP/UDP
+/// listeners and wildcard-only hosts without an address are skipped.
+pub fn gateways(gateways: &Value, routes: &Value, f: &Filter, d: &mut Discovery) {
+    let mut seen: std::collections::BTreeSet<(String, u16)> =
+        d.targets.iter().map(|t| (t.host.clone(), t.port)).collect();
+    for gw in items(gateways) {
+        let ns = s(gw, &["metadata", "namespace"]);
+        let name = s(gw, &["metadata", "name"]);
+        if name.is_empty() || !f.allows(ns) {
+            continue;
+        }
+        let addresses = gateway_addresses(gw);
+        let listeners = gw
+            .pointer("/spec/listeners")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        for l in listeners {
+            let lname = s(l, &["name"]);
+            let label_name = if lname.is_empty() { "?" } else { lname };
+            let Some(port) = l
+                .get("port")
+                .and_then(Value::as_u64)
+                .and_then(|n| u16::try_from(n).ok())
+                .filter(|p| *p > 0)
+            else {
+                d.skipped
+                    .push(format!("{ns}/{name} listener {label_name} (no port)"));
+                continue;
+            };
+            let proto = s(l, &["protocol"]).to_ascii_uppercase();
+            if !matches!(proto.as_str(), "HTTPS" | "TLS" | "GRPC") {
+                let why = if proto.is_empty() {
+                    "no protocol"
+                } else {
+                    &proto
+                };
+                d.skipped
+                    .push(format!("{ns}/{name} listener {label_name}:{port} ({why})"));
+                continue;
+            }
+            let listener_host = s(l, &["hostname"]);
+            let mut hosts: Vec<String> = Vec::new();
+            if !listener_host.is_empty() && !listener_host.starts_with('*') {
+                hosts.push(listener_host.to_string());
+            }
+            let route_hosts = gateway_route_hosts(routes, ns, name, lname, port, f);
+            let mut wildcards: Vec<String> = Vec::new();
+            for h in route_hosts {
+                if h.starts_with('*') {
+                    wildcards.push(h);
+                } else if !hosts.contains(&h) {
+                    hosts.push(h);
+                }
+            }
+            let had_hosts = !hosts.is_empty();
+            let mut added = false;
+            for h in &hosts {
+                if add_gateway_target(d, &mut seen, ns, name, h, port, Some(h.clone())) {
+                    added = true;
+                }
+            }
+            if !had_hosts {
+                for addr in &addresses {
+                    if add_gateway_target(d, &mut seen, ns, name, addr, port, gateway_sni(addr)) {
+                        added = true;
+                    }
+                }
+            }
+            for w in &wildcards {
+                d.skipped
+                    .push(format!("{ns}/{name} listener {label_name} {w} (wildcard)"));
+            }
+            if !had_hosts && !added {
+                if listener_host.starts_with('*') {
+                    d.skipped.push(format!(
+                        "{ns}/{name} listener {label_name} {listener_host} (wildcard)"
+                    ));
+                } else if wildcards.is_empty() {
+                    d.skipped.push(format!(
+                        "{ns}/{name} listener {label_name}:{port} (no hostname or address)"
+                    ));
+                }
+            }
+        }
+    }
+}
+
+const GATEWAY_API: &str = "/apis/gateway.networking.k8s.io/v1";
+
+fn list_gateways_api(
+    get: &dyn Fn(&str) -> Result<Value>,
+    ns_enc: Option<&str>,
+    f: &Filter,
+    d: &mut Discovery,
+    notes: &mut Vec<String>,
+) {
+    if let Err(e) = get(GATEWAY_API) {
+        if not_found(&e) {
+            return;
+        }
+    }
+    let base = match ns_enc {
+        Some(enc) => format!("{GATEWAY_API}/namespaces/{enc}"),
+        None => GATEWAY_API.to_string(),
+    };
+    let gw = match list_with(get, &format!("{base}/gateways")) {
+        Ok(list) => list,
+        Err(e) if not_found(&e) => return,
+        Err(e) => {
+            notes.push(format!("pq-doctor: skipping Gateway API: {}", short(&e)));
+            return;
+        }
+    };
+    let mut route_items = Vec::new();
+    for (kind, resource) in [
+        ("HTTPRoute", "httproutes"),
+        ("GRPCRoute", "grpcroutes"),
+        ("TLSRoute", "tlsroutes"),
+    ] {
+        match list_with(get, &format!("{base}/{resource}")) {
+            Ok(list) => route_items.extend(items(&list).iter().cloned()),
+            Err(e) if not_found(&e) => {}
+            Err(e) => notes.push(format!(
+                "pq-doctor: skipping {kind} resources: {}",
+                short(&e)
+            )),
+        }
+    }
+    gateways(&gw, &serde_json::json!({ "items": route_items }), f, d);
 }
 
 /// The API has no such resource (HTTP 404): not OpenShift, for Routes.
@@ -400,6 +662,7 @@ pub fn discover(
                     Err(e) => notes.push(format!("pq-doctor: skipping ingresses: {e:#}")),
                 }
                 list_routes(get, &format!("{ROUTES}/routes"), f, d, &mut notes);
+                list_gateways_api(get, None, f, d, &mut notes);
             }
             Reach::Cluster
         }
@@ -444,6 +707,7 @@ pub fn discover(
                         d,
                         &mut notes,
                     );
+                    list_gateways_api(get, Some(&enc), f, d, &mut notes);
                 }
             }
             Reach::Namespaces(namespaces)
@@ -624,6 +888,206 @@ mod tests {
         );
     }
 
+    fn gateway_fixture() -> (Value, Value) {
+        let gws = json!({"items": [
+            {"metadata": {"name": "prod-gw", "namespace": "shop"},
+             "spec": {"listeners": [
+                 {"name": "https", "port": 443, "protocol": "HTTPS", "hostname": "*.shop.example.com"},
+                 {"name": "tls", "port": 8443, "protocol": "TLS", "hostname": "secure.shop.example.com"},
+                 {"name": "http", "port": 80, "protocol": "HTTP", "hostname": "shop.example.com"},
+                 {"name": "tcp", "port": 9000, "protocol": "TCP", "hostname": "db.shop.example.com"},
+                 {"name": "noport", "protocol": "HTTPS", "hostname": "x.shop.example.com"}
+             ]}},
+            {"metadata": {"name": "edge", "namespace": "edge"},
+             "spec": {"listeners": [{"name": "https", "port": 443, "protocol": "HTTPS"}]},
+             "status": {"addresses": [{"type": "IPAddress", "value": "192.0.2.10"}]}}
+        ]});
+        let routes = json!({"kind": "List", "items": [
+            {"kind": "HTTPRoute", "metadata": {"name": "web", "namespace": "shop"},
+             "spec": {"parentRefs": [{"name": "prod-gw", "sectionName": "https"}],
+                      "hostnames": ["shop.example.com", "*.wild.example.com"]}},
+            {"kind": "TLSRoute", "metadata": {"name": "db", "namespace": "shop"},
+             "spec": {"parentRefs": [{"name": "prod-gw", "sectionName": "tls"}],
+                      "hostnames": ["db.shop.example.com"]}},
+            {"kind": "GRPCRoute", "metadata": {"name": "grpc", "namespace": "other"},
+             "spec": {"parentRefs": [{"name": "prod-gw", "namespace": "shop", "sectionName": "tls"}],
+                      "hostnames": ["other.example.com"]}}
+        ]});
+        (gws, routes)
+    }
+
+    #[test]
+    fn gateway_api_listeners_hosts_and_addresses() {
+        let (gws, routes) = gateway_fixture();
+        let mut d = Discovery::default();
+        gateways(&gws, &routes, &all(), &mut d);
+        let got: Vec<(String, u16, Option<String>)> = d
+            .targets
+            .iter()
+            .map(|t| (t.label(), t.port, t.sni.clone()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (
+                    "gateway shop/prod-gw shop.example.com:443".into(),
+                    443,
+                    Some("shop.example.com".into())
+                ),
+                (
+                    "gateway shop/prod-gw secure.shop.example.com:8443".into(),
+                    8443,
+                    Some("secure.shop.example.com".into())
+                ),
+                (
+                    "gateway shop/prod-gw db.shop.example.com:8443".into(),
+                    8443,
+                    Some("db.shop.example.com".into())
+                ),
+                (
+                    "gateway shop/prod-gw other.example.com:8443".into(),
+                    8443,
+                    Some("other.example.com".into())
+                ),
+                ("gateway edge/edge 192.0.2.10:443".into(), 443, None),
+            ]
+        );
+        assert!(d
+            .targets
+            .iter()
+            .all(|t| t.kind == Kind::Tls(StartTls::None)));
+        assert_eq!(crate::target::check_for(&d.targets[0]), "ingress");
+        assert_eq!(
+            d.skipped,
+            [
+                "shop/prod-gw listener https *.wild.example.com (wildcard)",
+                "shop/prod-gw listener http:80 (HTTP)",
+                "shop/prod-gw listener tcp:9000 (TCP)",
+                "shop/prod-gw listener noport (no port)",
+            ]
+        );
+
+        // Namespace filter applies to Gateways and their routes.
+        let f = Filter {
+            namespaces: vec!["shop".into()],
+            exclude_namespaces: vec![],
+            all_ports: false,
+        };
+        let mut d = Discovery::default();
+        gateways(&gws, &routes, &f, &mut d);
+        assert_eq!(d.targets.len(), 3);
+        assert!(d
+            .targets
+            .iter()
+            .all(|t| !t.host.contains("edge") && t.host.as_str() != "other.example.com"));
+    }
+
+    #[test]
+    fn gateway_api_from_the_api_and_without_it() {
+        const DISCOVERY: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"kind\":\"APIResourceList\",\"resources\":[{\"name\":\"gateways\"}]}";
+        const GATEWAY: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"metadata\":{\"name\":\"gw\",\"namespace\":\"shop\"},\"spec\":{\"listeners\":[{\"name\":\"https\",\"port\":443,\"protocol\":\"HTTPS\",\"hostname\":\"gw.example.com\"}]}}]}";
+        const ROUTE: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"kind\":\"HTTPRoute\",\"metadata\":{\"name\":\"web\",\"namespace\":\"shop\"},\"spec\":{\"parentRefs\":[{\"name\":\"gw\"}],\"hostnames\":[\"app.example.com\"]}}]}";
+        let get = api(vec![
+            (
+                "/api/v1/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/ingresses?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            ("/apis/gateway.networking.k8s.io/v1/gateways?", GATEWAY),
+            ("/apis/gateway.networking.k8s.io/v1/httproutes?", ROUTE),
+            (
+                "/apis/gateway.networking.k8s.io/v1/grpcroutes?",
+                b"HTTP/1.1 404 Not Found\r\n\r\n{}",
+            ),
+            (
+                "/apis/gateway.networking.k8s.io/v1/tlsroutes?",
+                b"HTTP/1.1 404 Not Found\r\n\r\n{}",
+            ),
+            ("/apis/gateway.networking.k8s.io/v1", DISCOVERY),
+        ]);
+        let mut d = Discovery::default();
+        let (_, notes) = discover(&get, &all(), None, false, &mut d).unwrap();
+        assert!(notes.is_empty(), "{notes:?}");
+        let hosts: Vec<&str> = d.targets.iter().map(|t| t.host.as_str()).collect();
+        assert_eq!(hosts, ["gw.example.com", "app.example.com"]);
+
+        // Present CRDs but an old role without list: one note, no failure.
+        let get = api(vec![
+            (
+                "/api/v1/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/ingresses?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            ("/apis/gateway.networking.k8s.io/v1/gateways?", FORBIDDEN),
+            ("/apis/gateway.networking.k8s.io/v1", DISCOVERY),
+        ]);
+        let (_, notes) = discover(&get, &all(), None, false, &mut Discovery::default()).unwrap();
+        assert!(notes[0].contains("skipping Gateway API"), "{notes:?}");
+
+        // No Gateway API CRDs: no request beyond discovery and no note.
+        let get = api(vec![
+            (
+                "/api/v1/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/ingresses?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+        ]);
+        let (_, notes) = discover(&get, &all(), None, false, &mut Discovery::default()).unwrap();
+        assert!(notes.is_empty(), "{notes:?}");
+    }
+
+    #[test]
+    fn gateway_api_namespace_scoped() {
+        const DISCOVERY: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"kind\":\"APIResourceList\"}";
+        const GATEWAY: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[{\"metadata\":{\"name\":\"gw\",\"namespace\":\"shop\"},\"spec\":{\"listeners\":[{\"name\":\"https\",\"port\":443,\"protocol\":\"HTTPS\",\"hostname\":\"gw.example.com\"}]}}]}";
+        let get = api(vec![
+            ("/api/v1/services?", FORBIDDEN),
+            (
+                "/api/v1/namespaces/shop/services?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/networking.k8s.io/v1/namespaces/shop/ingresses?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/gateway.networking.k8s.io/v1/namespaces/shop/gateways?",
+                GATEWAY,
+            ),
+            (
+                "/apis/gateway.networking.k8s.io/v1/namespaces/shop/httproutes?",
+                b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}",
+            ),
+            (
+                "/apis/gateway.networking.k8s.io/v1/namespaces/shop/grpcroutes?",
+                b"HTTP/1.1 404 Not Found\r\n\r\n{}",
+            ),
+            (
+                "/apis/gateway.networking.k8s.io/v1/namespaces/shop/tlsroutes?",
+                b"HTTP/1.1 404 Not Found\r\n\r\n{}",
+            ),
+            ("/apis/gateway.networking.k8s.io/v1", DISCOVERY),
+        ]);
+        let mut d = Discovery::default();
+        let (reach, notes) = discover(&get, &all(), Some("shop"), false, &mut d).unwrap();
+        assert_eq!(reach, Reach::Namespaces(vec!["shop".into()]));
+        assert!(
+            notes.iter().any(|n| n.contains("namespace-scoped")),
+            "{notes:?}"
+        );
+        assert_eq!(d.targets.len(), 1);
+        assert_eq!(d.targets[0].host, "gw.example.com");
+    }
+
     #[test]
     fn routes_from_the_api_and_without_it() {
         const GROUP: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n{\"kind\":\"APIResourceList\",\"groupVersion\":\"route.openshift.io/v1\",\"resources\":[{\"name\":\"routes\"}]}";
@@ -697,7 +1161,10 @@ mod tests {
             parse_http(b"HTTP/1.1 200 OK\r\n\r\n{\"items\":[]}")
         };
         discover(&get, &all(), None, true, &mut Discovery::default()).unwrap();
-        assert!(asked.borrow().iter().all(|p| !p.contains("route")));
+        assert!(asked
+            .borrow()
+            .iter()
+            .all(|p| !p.contains("route") && !p.contains("gateway.networking")));
     }
 
     #[test]
@@ -715,6 +1182,7 @@ mod tests {
         assert!(m.contains("readOnlyRootFilesystem: true"));
         assert!(m.contains("allowPrivilegeEscalation: false"));
         assert!(m.contains("route.openshift.io") && m.contains("resources: [\"routes\"]"));
+        assert!(m.contains("gateway.networking.k8s.io") && m.contains("\"gateways\""));
         assert!(!m.contains("\"watch\"") && !m.contains("\"create\"") && !m.contains("\"*\""));
     }
 
@@ -767,14 +1235,20 @@ mod tests {
 
     fn api(routes: Vec<(&'static str, &'static [u8])>) -> impl Fn(&str) -> Result<Value> {
         move |path: &str| {
-            // Plain Kubernetes, unless a test says otherwise: no Route API.
+            // Plain Kubernetes, unless a test says otherwise: no Route API and
+            // no Gateway API CRDs.
             const NO_ROUTES: (&str, &[u8]) = (
                 "/apis/route.openshift.io/",
+                b"HTTP/1.1 404 Not Found\r\n\r\n{}",
+            );
+            const NO_GATEWAYS: (&str, &[u8]) = (
+                "/apis/gateway.networking.k8s.io/",
                 b"HTTP/1.1 404 Not Found\r\n\r\n{}",
             );
             let (_, raw) = routes
                 .iter()
                 .chain(std::iter::once(&NO_ROUTES))
+                .chain(std::iter::once(&NO_GATEWAYS))
                 .find(|(p, _)| path.starts_with(p))
                 .unwrap_or_else(|| panic!("unexpected GET {path}"));
             parse_http(raw).with_context(|| format!("GET {path}"))

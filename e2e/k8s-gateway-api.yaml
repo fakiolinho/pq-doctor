@@ -1,0 +1,32 @@
+# Optional Gateway API fixture for the in-cluster e2e (see e2e/k8s.sh).
+# Apply after the Gateway API CRDs are installed. No gateway controller is
+# needed: pq-doctor probes the listener hostname, which resolves to the web
+# Service in pqtest.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: web-gw, namespace: pqtest }
+spec:
+  gatewayClassName: none
+  listeners:
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: web.pqtest.svc
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: web-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: web, namespace: pqtest }
+spec:
+  parentRefs:
+    - name: web-gw
+      sectionName: https
+  hostnames:
+    - web.pqtest.svc
+  rules:
+    - backendRefs:
+        - name: web
+          port: 443

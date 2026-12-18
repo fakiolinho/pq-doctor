@@ -147,7 +147,7 @@ struct Cli {
 
     /// Name the report (JSON, HTML, Markdown, SARIF): its `asset` field. Default: the hostname; for
     /// `k8s` the cluster (kube-system namespace UID, or the kubectl context with --services-json /
-    /// --ingresses-json); for `probe` with one target, that host:port.
+    /// --ingresses-json / --gateways-json); for `probe` with one target, that host:port.
     #[arg(long, global = true, value_name = "NAME", value_parser = identity::parse_asset)]
     asset: Option<String>,
 
@@ -780,7 +780,7 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
-    /// Discover Services, Ingresses and OpenShift Routes in a Kubernetes cluster and probe them (run as a pod).
+    /// Discover Services, Ingresses, Gateway API listeners and OpenShift Routes in a Kubernetes cluster and probe them (run as a pod).
     #[command(display_order = 6)]
     K8s {
         /// Only these namespaces (repeatable).
@@ -792,7 +792,7 @@ enum Cmd {
         /// Try TLS on every TCP port, not only ones that look like TLS, SSH or databases.
         #[arg(long)]
         all_ports: bool,
-        /// Don't probe Ingress TLS hosts or OpenShift Route hosts.
+        /// Don't probe Ingress TLS hosts, Gateway API listeners or OpenShift Route hosts.
         #[arg(long)]
         no_ingresses: bool,
         /// Probes to run at once.
@@ -809,6 +809,12 @@ enum Cmd {
         /// Read OpenShift Routes from `oc get routes -A -o json` output instead of the API.
         #[arg(long)]
         routes_json: Option<PathBuf>,
+        /// Read Gateway API Gateways from `kubectl get gateways -A -o json` output instead of the API.
+        #[arg(long)]
+        gateways_json: Option<PathBuf>,
+        /// Read Gateway API routes (HTTPRoute, GRPCRoute, TLSRoute; one file, or kubectl get ... -o json) instead of the API.
+        #[arg(long, requires = "gateways_json")]
+        gateway_routes_json: Option<PathBuf>,
         #[command(flatten)]
         rows: Rows,
         #[command(flatten)]
@@ -829,7 +835,7 @@ enum Cmd {
         /// Try TLS on every TCP port, not only ones that look like TLS, SSH or databases.
         #[arg(long)]
         all_ports: bool,
-        /// Don't probe Ingress TLS hosts or OpenShift Route hosts.
+        /// Don't probe Ingress TLS hosts, Gateway API listeners or OpenShift Route hosts.
         #[arg(long)]
         no_ingresses: bool,
         /// Probes to run at once (in the cluster).
@@ -1537,6 +1543,8 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             services_json,
             ingresses_json,
             routes_json,
+            gateways_json,
+            gateway_routes_json,
             parallel,
             pace,
             ..
@@ -1545,6 +1553,8 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 .iter()
                 .chain(ingresses_json.iter())
                 .chain(routes_json.iter())
+                .chain(gateways_json.iter())
+                .chain(gateway_routes_json.iter())
                 .map(PathBuf::as_path)
                 .collect();
             let mut p = if files.is_empty() {
@@ -1569,6 +1579,16 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 }
                 if let (Some(p), false) = (routes_json, no_ingresses) {
                     k8s::routes(&read(p)?, &filter, &mut d);
+                }
+                if !no_ingresses {
+                    if let Some(gw) = gateways_json {
+                        let routes = gateway_routes_json
+                            .as_ref()
+                            .map(read)
+                            .transpose()?
+                            .unwrap_or_else(|| serde_json::json!({"items": []}));
+                        k8s::gateways(&read(gw)?, &routes, &filter, &mut d);
+                    }
                 }
                 plan::k8s(&ctx, &files, Some(&d.targets), *no_ingresses, *all_ports)
             };
@@ -2508,10 +2528,15 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             services_json,
             ingresses_json,
             routes_json,
+            gateways_json,
+            gateway_routes_json,
             ..
         }) => {
-            let from_files =
-                services_json.is_some() || ingresses_json.is_some() || routes_json.is_some();
+            let from_files = services_json.is_some()
+                || ingresses_json.is_some()
+                || routes_json.is_some()
+                || gateways_json.is_some()
+                || gateway_routes_json.is_some();
             if let Some(r) = pace.rate {
                 net::set_rate(r);
             }
@@ -2552,6 +2577,16 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 if let Some(p) = routes_json {
                     if !no_ingresses {
                         k8s::routes(&read(p)?, &filter, &mut d);
+                    }
+                }
+                if !no_ingresses {
+                    if let Some(gw) = gateways_json {
+                        let routes = gateway_routes_json
+                            .as_ref()
+                            .map(read)
+                            .transpose()?
+                            .unwrap_or_else(|| serde_json::json!({"items": []}));
+                        k8s::gateways(&read(gw)?, &routes, &filter, &mut d);
                     }
                 }
                 if cli.wants_default_asset() {

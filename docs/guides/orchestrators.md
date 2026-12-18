@@ -9,7 +9,7 @@ Docker and Kubernetes have their own guides ([Docker](docker.md), [Kubernetes](k
 | LXC / Incus | `pq-doctor docker --engine incus --binary <static pq-doctor>` | Each running system container from the inside |
 | Docker Swarm | `pq-doctor swarm` | Every published port of every service, probed |
 | Nomad | `pq-doctor nomad` | Every service in Nomad's catalog, probed at its address and port |
-| OpenShift | `pq-doctor k8s` with `deploy/k8s/pq-doctor-openshift.yaml` | Services, Ingresses and Routes, probed |
+| OpenShift | `pq-doctor k8s` with `deploy/k8s/pq-doctor-openshift.yaml` | Services, Ingresses, Gateway API listeners and Routes, probed |
 | Amazon ECS / Fargate | `pq-doctor ecs --online` | Each load balancer listener's TLS policy (PQ or not), then the listener, probed |
 | Istio, Linkerd, Consul | `pq-doctor mesh` | The mesh's own mTLS between services, from its version and configuration |
 
@@ -84,7 +84,7 @@ The report's `scope` is `nomad`; its `asset` is `NOMAD_REGION` when set, else th
 
 ## OpenShift
 
-`pq-doctor k8s` on OpenShift also lists Routes (`route.openshift.io/v1`) when the API serves them, and probes each Route host with TLS (edge, passthrough or re-encrypt) on 443 with its host as SNI, like an Ingress TLS host. Routes without TLS are plaintext and counted under the table. On plain Kubernetes the Route API doesn't exist, and that's silent. `--no-ingresses` skips Ingresses and Routes; `--routes-json` reads `oc get routes -A -o json` output instead of the API.
+`pq-doctor k8s` on OpenShift also lists Routes (`route.openshift.io/v1`) when the API serves them, and probes each Route host with TLS (edge, passthrough or re-encrypt) on 443 with its host as SNI, like an Ingress TLS host. Routes without TLS are plaintext and counted under the table. On plain Kubernetes the Route API doesn't exist, and that's silent. `--no-ingresses` skips Ingresses, Gateway API listeners and Routes; `--routes-json` reads `oc get routes -A -o json` output instead of the API. Its ClusterRole also carries the read-only Gateway API rule (harmless if the CRDs aren't installed).
 
 `deploy/k8s/pq-doctor-openshift.yaml` is the [Kubernetes manifest](kubernetes.md#install-with-kubectl) made to run under OpenShift's default `restricted-v2` SCC: no fixed UID or GID (OpenShift assigns one from the namespace's range), `runAsNonRoot`, every capability dropped, seccomp `RuntimeDefault`, a read-only root filesystem and no privilege escalation. Its ClusterRole adds `list` on `routes`; nothing else. With Helm, the same is `--set openshift=true` (see [Install with Helm](kubernetes.md#install-with-helm)).
 

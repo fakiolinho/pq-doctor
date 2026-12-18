@@ -238,6 +238,70 @@ fn k8s_routes_json() {
 }
 
 #[test]
+fn k8s_gateway_api_json() {
+    let port = closed_port();
+    let gw = tmp(
+        "gateways.json",
+        &format!(
+            r#"{{"items": [{{"metadata": {{"name": "gw", "namespace": "shop"}},
+                "spec": {{"listeners": [{{"name": "https", "port": {port}, "protocol": "HTTPS"}}]}}}}]}}"#
+        ),
+    );
+    let routes = tmp(
+        "gateway-routes.json",
+        r#"{"kind": "List", "items": [{"kind": "HTTPRoute",
+            "metadata": {"name": "web", "namespace": "shop"},
+            "spec": {"parentRefs": [{"name": "gw", "sectionName": "https"}],
+                     "hostnames": ["127.0.0.1"]}}]}"#,
+    );
+    let v = report(&[
+        "k8s",
+        "--gateways-json",
+        gw.to_str().unwrap(),
+        "--gateway-routes-json",
+        routes.to_str().unwrap(),
+        "--json",
+        "--timeout",
+        "1",
+    ]);
+    assert_eq!(v["scope"], "k8s");
+    assert_eq!(layers(&v), [format!("gateway shop/gw 127.0.0.1:{port}")]);
+    assert_eq!(v["findings"][0]["check"], "ingress");
+    // --gateway-routes-json needs the Gateways file.
+    let o = run(&["k8s", "--gateway-routes-json", routes.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1));
+    // --plan lists both files and the target without contacting anything.
+    let o = run(&[
+        "k8s",
+        "--gateways-json",
+        gw.to_str().unwrap(),
+        "--gateway-routes-json",
+        routes.to_str().unwrap(),
+        "--plan",
+        "--json",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let plan: Value = serde_json::from_slice(&o.stdout).unwrap();
+    let reads = plan["reads"].as_array().unwrap();
+    assert!(reads
+        .iter()
+        .any(|r| r.as_str().unwrap().contains("gateways.json")));
+    assert!(reads
+        .iter()
+        .any(|r| r.as_str().unwrap().contains("gateway-routes.json")));
+    assert!(plan["outbound"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|x| x.as_str().unwrap().contains(&format!("127.0.0.1:{port}"))));
+}
+
+#[test]
 fn docker_engine_is_validated_and_planned() {
     let o = run(&["docker", "--engine", "rkt"]);
     assert_eq!(o.status.code(), Some(1));

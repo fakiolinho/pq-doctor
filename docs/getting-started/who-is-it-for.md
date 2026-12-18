@@ -60,7 +60,7 @@ kubectl apply -f https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/dep
 
 - A container is only as post-quantum as the TLS library in its image. Alpine and distroless images built on OpenSSL 3.5+ usually pass, and older Debian or Ubuntu bases usually don't. The fix is a base image bump.
 - `docker` needs the Docker CLI and daemon, and doesn't pull images unless you add `--online`.
-- `pq-doctor k8s` runs inside the cluster with RBAC that can only list Services and Ingresses, then handshakes with them. It has no access to Secrets or Pods and no writes. From a laptop, feed it `kubectl get ... -o json` output instead.
+- `pq-doctor k8s` runs inside the cluster with RBAC that can only list Services, Ingresses and Gateway API resources, then handshakes with them. It has no access to Secrets or Pods and no writes. From a laptop, feed it `kubectl get ... -o json` output instead.
 - In CI, exit codes are: 0 ok, 1 error, 2 not PQ ready (or below `--min-coverage`), 3 nothing to judge.
 
 **Next:** [Docker](../guides/docker.md) · [Kubernetes](../guides/kubernetes.md) · [CI and monitoring](../guides/ci.md)

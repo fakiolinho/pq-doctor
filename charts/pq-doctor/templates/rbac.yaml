@@ -3,7 +3,8 @@
 {{- $sa := include "pq-doctor.serviceAccountName" . }}
 {{- $rules := list
   (dict "apiGroups" (list "") "resources" (list "services") "verbs" (list "list"))
-  (dict "apiGroups" (list "networking.k8s.io") "resources" (list "ingresses") "verbs" (list "list")) }}
+  (dict "apiGroups" (list "networking.k8s.io") "resources" (list "ingresses") "verbs" (list "list"))
+  (dict "apiGroups" (list "gateway.networking.k8s.io") "resources" (list "gateways" "httproutes" "grpcroutes" "tlsroutes") "verbs" (list "list")) }}
 {{- if .Values.openshift }}
 {{- /* OpenShift Routes: each host with TLS is probed on 443. */}}
 {{- $rules = append $rules (dict "apiGroups" (list "route.openshift.io") "resources" (list "routes") "verbs" (list "list")) }}

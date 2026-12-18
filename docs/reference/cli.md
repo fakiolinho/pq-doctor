@@ -18,7 +18,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `docker [CONTAINERS]...` | Audit running containers from the host: Docker, Podman, nerdctl (containerd) or Incus (`--engine`); `--no-exec`: without exec'ing into them | [Docker](../guides/docker.md), [Other runtimes](../guides/orchestrators.md#podman-containerd-and-incus) |
 | `image <REF\|FILE\|->` | Audit a container image without running it: a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has | [Container images](../guides/images.md) |
 | `cluster` | Audit the current kubectl context's cluster from here: runs `k8s` there as a short-lived Job and prints its report. Also `kubectl pq-doctor` (krew) | [Kubernetes](../guides/kubernetes.md#kubectl-pq-doctor) |
-| `k8s` | Discover and probe a Kubernetes or OpenShift cluster: Services, Ingresses, Routes (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
+| `k8s` | Discover and probe a Kubernetes or OpenShift cluster: Services, Ingresses, Gateway API listeners, Routes (run as a pod) | [Kubernetes](../guides/kubernetes.md) |
 | `swarm [SERVICES]...` | Probe Docker Swarm services' published ports | [Docker Swarm](../guides/orchestrators.md#docker-swarm) |
 | `nomad` | Probe the services in Nomad's service catalog | [Nomad](../guides/orchestrators.md#nomad) |
 | `ecs` | Amazon ECS/Fargate: each load balancer listener's TLS policy, then the listener | [Amazon ECS and Fargate](../guides/orchestrators.md#amazon-ecs-and-fargate) |
@@ -139,14 +139,16 @@ It also takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`. The
 | `-n, --namespace <NS>` | all | Only these namespaces (repeatable) |
 | `--exclude-namespace <NS>` | none | Skip these (repeatable) |
 | `--all-ports` | off | Try TLS on every TCP port |
-| `--no-ingresses` | off | Services only (no Ingresses, no OpenShift Routes) |
+| `--no-ingresses` | off | Services only (no Ingresses, Gateway API listeners or OpenShift Routes) |
 | `--parallel <N>` | 16 | Concurrent probes (1 to 1024) |
 | `--rate <N>` | | At most N new connections per second across all probes ([Probing etiquette](../guides/probing.md#probing-etiquette)) |
 | `--services-json <FILE>` | | Use `kubectl get svc -A -o json` output instead of the API |
 | `--ingresses-json <FILE>` | | Use `kubectl get ingress -A -o json` output instead of the API |
 | `--routes-json <FILE>` | | Use `oc get routes -A -o json` output instead of the API |
+| `--gateways-json <FILE>` | | Use `kubectl get gateways -A -o json` output instead of the API |
+| `--gateway-routes-json <FILE>` | | Use saved HTTPRoute/GRPCRoute/TLSRoute JSON (a combined List or one kind's list) instead of the API; needs `--gateways-json` |
 
-On OpenShift, `k8s` also lists Routes (`route.openshift.io/v1`) and probes each host with TLS on 443; on plain Kubernetes the Route API is absent and nothing is said. Manifest for the restricted-v2 SCC: `deploy/k8s/pq-doctor-openshift.yaml` ([OpenShift](../guides/orchestrators.md#openshift)).
+On OpenShift, `k8s` also lists Routes (`route.openshift.io/v1`) and probes each host with TLS on 443; on plain Kubernetes the Route API is absent and nothing is said. When the Gateway API CRDs (`gateway.networking.k8s.io/v1`) are installed, `k8s` lists Gateways and HTTPRoute/GRPCRoute/TLSRoute resources, probing each HTTPS/TLS/GRPC listener's hostname, attached route hostnames, or Gateway addresses on its port; absent CRDs are silently skipped. Manifest for the restricted-v2 SCC: `deploy/k8s/pq-doctor-openshift.yaml` ([OpenShift](../guides/orchestrators.md#openshift)).
 
 ## `swarm`
 

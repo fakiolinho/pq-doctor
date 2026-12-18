@@ -269,7 +269,7 @@ pub fn parse_target(t: &str) -> Result<Target> {
 pub fn check_for(t: &Target) -> String {
     if t.label
         .as_deref()
-        .is_some_and(|l| l.starts_with("ingress "))
+        .is_some_and(|l| l.starts_with("ingress ") || l.starts_with("gateway "))
     {
         return "ingress".into();
     }

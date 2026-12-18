@@ -198,11 +198,12 @@ fn labels(id: &str) -> Value {
 }
 
 /// The read-only rules: those of deploy/k8s/pq-doctor.yaml, plus OpenShift
-/// Routes (a rule for an API group the cluster doesn't have is harmless).
+/// Routes (rules for API groups the cluster doesn't have are harmless).
 pub fn rules() -> Value {
     json!([
         {"apiGroups": [""], "resources": ["services"], "verbs": ["list"]},
         {"apiGroups": ["networking.k8s.io"], "resources": ["ingresses"], "verbs": ["list"]},
+        {"apiGroups": ["gateway.networking.k8s.io"], "resources": ["gateways", "httproutes", "grpcroutes", "tlsroutes"], "verbs": ["list"]},
         {"apiGroups": [""], "resources": ["namespaces"], "resourceNames": ["kube-system"], "verbs": ["get"]},
         {"apiGroups": ["route.openshift.io"], "resources": ["routes"], "verbs": ["list"]},
     ])
@@ -690,11 +691,21 @@ mod tests {
     #[test]
     fn rules_follow_the_manifest() {
         let yaml = include_str!("../deploy/k8s/pq-doctor.yaml");
-        for r in ["services", "ingresses", "kube-system"] {
-            assert!(yaml.contains(r));
+        for r in [
+            "services",
+            "ingresses",
+            "gateway.networking.k8s.io",
+            "gateways",
+            "httproutes",
+            "grpcroutes",
+            "tlsroutes",
+            "kube-system",
+        ] {
+            assert!(yaml.contains(r), "{r}");
         }
         let ours = rules().to_string();
         assert!(ours.contains("\"services\"") && ours.contains("\"ingresses\""));
+        assert!(ours.contains("gateway.networking.k8s.io") && ours.contains("httproutes"));
     }
 
     #[test]

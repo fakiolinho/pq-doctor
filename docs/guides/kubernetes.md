@@ -1,6 +1,6 @@
 # Kubernetes
 
-`pq-doctor k8s` runs as a pod. It lists every Service and Ingress through the Kubernetes API, and probes each port that looks like TLS, SSH or a database from *inside* the cluster, the way your workloads see them.
+`pq-doctor k8s` runs as a pod. It lists every Service, Ingress, Gateway API listener (when the Gateway API CRDs are installed) and OpenShift Route through the Kubernetes API, and probes each port that looks like TLS, SSH or a database from *inside* the cluster, the way your workloads see them.
 
 To run it once from your laptop, with the kubectl context you already use, see [From your laptop: `kubectl pq-doctor`](#kubectl-pq-doctor). To run it on a schedule, install it with Helm or kubectl.
 
@@ -32,7 +32,7 @@ The krew plugin is in review ([#179](https://github.com/fakiolinho/pq-doctor/iss
 
 A laptop can't reach ClusterIP services, so `kubectl pq-doctor` (the same as `pq-doctor cluster`) runs the audit in the cluster:
 
-1. With your kubeconfig and credentials, through `kubectl`, it creates a ServiceAccount and a Job `pq-doctor-run-<id>` in the namespace `pq-doctor` (`--job-namespace`, created if it doesn't exist), and a ClusterRole and binding with the read-only rules of the manifest below: list Services, Ingresses and OpenShift Routes, get the `kube-system` namespace.
+1. With your kubeconfig and credentials, through `kubectl`, it creates a ServiceAccount and a Job `pq-doctor-run-<id>` in the namespace `pq-doctor` (`--job-namespace`, created if it doesn't exist), and a ClusterRole and binding with the read-only rules of the manifest below: list Services, Ingresses, Gateway API resources and OpenShift Routes, get the `kube-system` namespace.
 2. The Job runs `pq-doctor k8s` from the image of the same version, `ghcr.io/fakiolinho/pq-doctor:<version>`. It runs as non-root with a read-only root filesystem and no capabilities.
 3. It reads the Job's report and shows it here in the format you asked for (`--format`, `-o`, `--profile`, `--strict`, `--redact`), and exits as `pq-doctor k8s` would.
 4. It removes everything it created, also when something fails. Every object is labelled `app.kubernetes.io/managed-by=pq-doctor-cluster`. If a run is interrupted, `kubectl pq-doctor --cleanup` removes what it left, and the Job removes itself 10 minutes after it ends anyway.
@@ -74,7 +74,7 @@ kubectl -n pq-doctor logs job/pq-doctor-now
 
 | Values | Installs | Same as |
 |---|---|---|
-| (defaults) `mode: cluster` | ServiceAccount, read-only ClusterRole and binding, weekly CronJob running `k8s --json` | [`pq-doctor.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor.yaml) |
+| (defaults) `mode: cluster` | ServiceAccount, read-only ClusterRole and binding (Services, Ingresses, Gateway API resources, `kube-system`), weekly CronJob running `k8s --json` | [`pq-doctor.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor.yaml) |
 | `mode: namespaced` | A Role and RoleBinding in the release namespace (or in each of `namespaced.namespaces`, passed as `--namespace`), nothing cluster-wide; `--rate 10` unless `rate` is set | [`pq-doctor-namespaced.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-namespaced.yaml) |
 | `openshift: true` | No fixed UID or GID (restricted-v2 assigns one), and `list` on Routes | [`pq-doctor-openshift.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-openshift.yaml) |
 | `mesh.enabled: true` | A separate `-mesh` ClusterRole bound by RoleBinding only in `mesh.namespaces`, and a `mesh` CronJob (Mondays 06:30). The default role isn't widened | [`pq-doctor-mesh.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-mesh.yaml) |
@@ -131,7 +131,7 @@ This creates:
 |---|---|
 | Namespace `pq-doctor` | Everything lives here |
 | ServiceAccount `pq-doctor` | The identity the pod uses |
-| ClusterRole `pq-doctor` | **`list` on `services` and `networking.k8s.io/ingresses`; `get` on namespace `kube-system`, for a stable cluster identity. Nothing else**: no Secrets, no Pods, no writes |
+| ClusterRole `pq-doctor` | **`list` on `services`, `networking.k8s.io/ingresses` and `gateway.networking.k8s.io` (`gateways`, `httproutes`, `grpcroutes`, `tlsroutes`); `get` on namespace `kube-system`, for a stable cluster identity. Nothing else**: no Secrets, no Pods, no writes |
 | ClusterRoleBinding | Grants that role to the ServiceAccount |
 | CronJob `pq-doctor` | Weekly (Mondays 06:00), `pq-doctor k8s --json`, non-root, read-only filesystem, all capabilities dropped |
 
@@ -139,7 +139,7 @@ The report's `asset` (the name a fleet tool files it under) is the UID of the `k
 
 ### One namespace, no cluster-wide access
 
-Teams that own a namespace but not the cluster can use [`deploy/k8s/pq-doctor-namespaced.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-namespaced.yaml): a **Role** and RoleBinding instead of a ClusterRole, with `list` on `services` and `networking.k8s.io/ingresses` in that one namespace and nothing else (no cluster scope, no `get` on namespaces). Every object goes in your namespace:
+Teams that own a namespace but not the cluster can use [`deploy/k8s/pq-doctor-namespaced.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-namespaced.yaml): a **Role** and RoleBinding instead of a ClusterRole, with `list` on `services`, `networking.k8s.io/ingresses` and the Gateway API resources (`gateways`, `httproutes`, `grpcroutes`, `tlsroutes`) in that one namespace and nothing else (no cluster scope, no `get` on namespaces). Every object goes in your namespace:
 
 ```bash
 curl -sL https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/pq-doctor-namespaced.yaml \
@@ -147,14 +147,14 @@ curl -sL https://raw.githubusercontent.com/fakiolinho/pq-doctor/main/deploy/k8s/
 kubectl -n shop create job --from=cronjob/pq-doctor pq-doctor-now
 ```
 
-`pq-doctor k8s` needs no flag for it. It asks for the cluster-wide list first; when the API answers 403, it lists Services and Ingresses in its own namespace (from the service account's `namespace` file), or in each `--namespace` you name, and says so on stderr and under the table:
+`pq-doctor k8s` needs no flag for it. It asks for the cluster-wide list first; when the API answers 403, it lists Services, Ingresses and Gateway API resources in its own namespace (from the service account's `namespace` file), or in each `--namespace` you name, and says so on stderr and under the table:
 
 ```
 pq-doctor: can't list Services cluster-wide (HTTP 403: services is forbidden: ...); namespace-scoped: listing shop only
 Namespace-scoped: listing Services cluster-wide was refused (403), so only shop was listed.
 ```
 
-Without cluster-scoped reads the `kube-system` namespace can't be read, so the report's `asset` is the API server address, with a note; pass `--asset <cluster name>` to name it. Probes reach only what the namespace's Services and Ingresses point at.
+Without cluster-scoped reads the `kube-system` namespace can't be read, so the report's `asset` is the API server address, with a note; pass `--asset <cluster name>` to name it. Probes reach only what the namespace's Services, Ingresses and Gateway API resources point at.
 
 To restrict the pod's egress to cluster DNS, the API server and your Services, apply the NetworkPolicy in [Security, network and privileges](../reference/security.md#kubernetes-networkpolicy).
 
@@ -189,6 +189,7 @@ kubectl -n pq-doctor run pq-doctor --rm -it --restart=Never \
 | CockroachDB, YugabyteDB (PostgreSQL SSLRequest) | 26257 | `cockroach`; `yugabyte`, `ysql` (on 5433 too) |
 | SQL Server (TDS) | 1433 | `mssql`, `sqlserver`, `sql-server` |
 | NATS (INFO, then TLS) | 4222 | `nats` |
+| LDAP StartTLS / LDAPS | 389 (StartTLS), 636 (TLS straight away) | `ldap`, `ldaps` |
 | TLS or plaintext | 6379/6380 (Redis), 27017–27019 (MongoDB), 9200 (Elasticsearch), 5601 (Kibana), 7700 (Meilisearch), 4317/4318 (OTLP), 2484 (Oracle TCPS), 9093 (Kafka), 5671 (RabbitMQ), 8883 (MQTT), 2379/2380 (etcd), 8501/8503 (Consul), 9142/19142 (Cassandra/ScyllaDB), 9440 (ClickHouse), 7687 (Neo4j), 6984 (CouchDB), 11211 (Memcached), 6333/6334 (Qdrant), 19530 (Milvus), 8108 (Typesense) | `redis`, `valkey`, `mongo`, `elastic`, `opensearch`, `kibana`, `grafana`, `meili`, `otlp`, `kafka`, `oracle`, `tcps`, `rabbitmq`, `amqp`, `mqtt`, `etcd`, `consul`, `vault`, `cassandra`, `scylla`, `cql`, `clickhouse`, `neo4j`, `bolt`, `couchdb`, `memcache`, `qdrant`, `weaviate`, `milvus`, `chroma`, `typesense` |
 
 Shared ports (8000, 8080, 8200, 50051) are only recognised by name: a Service port named `weaviate-grpc` on 50051 is probed as Weaviate, an unnamed one isn't. A known port number wins over the name (a `clickhouse-https` port on 8443 is plain TLS), except on 5433, where `yugabyte`/`ysql` picks YugabyteDB.
@@ -199,6 +200,8 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 
 **OpenShift Routes:** when the API serves `route.openshift.io/v1`, every Route host with TLS (edge, passthrough, re-encrypt), probed on 443 like an Ingress host. On plain Kubernetes there is no Route API, and nothing is said. See [OpenShift](orchestrators.md#openshift) for the SCC-compatible manifest.
 
+**Gateway API:** when the API serves `gateway.networking.k8s.io/v1`, every Gateway listener whose protocol is `HTTPS`, `TLS` or `GRPC` is probed on its port: first its listener `hostname`, then the hostnames of attached `HTTPRoute`, `GRPCRoute` and `TLSRoute` resources (matching the gateway and, when set, `sectionName` or `port`), with the Gateway's `status.addresses` as the fallback when neither gives a hostname. Wildcard hosts are skipped; plaintext `HTTP`/`TCP`/`UDP` listeners are counted in the skipped footer. When the Gateway API CRDs are absent, nothing is requested and no note is printed; an old ClusterRole without the Gateway API rule gets a note and the rest of the audit continues.
+
 ## Options
 
 | Flag | Effect |
@@ -206,10 +209,10 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 | `-n, --namespace <ns>` | Only these namespaces (repeatable) |
 | `--exclude-namespace <ns>` | Skip these (repeatable), e.g. `kube-system` |
 | `--all-ports` | Try TLS on every TCP port |
-| `--no-ingresses` | Services only (no Ingresses or Routes) |
+| `--no-ingresses` | Services only (no Ingresses, Gateway API listeners or Routes) |
 | `--parallel <n>` | Concurrent probes (default 16) |
 | `--rate <n>` | At most n new connections per second across all probes (e.g. `10`, `0.5`); default no limit. See [Probing etiquette](probing.md#probing-etiquette) |
-| `--services-json <file>`, `--ingresses-json <file>`, `--routes-json <file>` | Read `kubectl get ... -o json` (or `oc get routes -A -o json`) output instead of the API (see [Outside the cluster](#outside-the-cluster)) |
+| `--services-json <file>`, `--ingresses-json <file>`, `--routes-json <file>`, `--gateways-json <file>`, `--gateway-routes-json <file>` | Read `kubectl get ... -o json` (or `oc get routes -A -o json`) output instead of the API (see [Outside the cluster](#outside-the-cluster)) |
 | `--json`, `--fix`, `--strict`, `--brief`, `--timeout` | As everywhere else |
 
 ## Outside the cluster, without creating anything { #outside-the-cluster }
@@ -219,8 +222,14 @@ Anything else (`80`, `8080`, metrics ports, DNS) is skipped and counted in the f
 ```bash
 kubectl get svc -A -o json > svc.json
 kubectl get ingress -A -o json > ing.json
-pq-doctor k8s --services-json svc.json --ingresses-json ing.json
+kubectl get gateways -A -o json > gw.json
+kubectl get httproutes,grpcroutes,tlsroutes -A -o json > gw-routes.json
+pq-doctor k8s \
+  --services-json svc.json --ingresses-json ing.json \
+  --gateways-json gw.json --gateway-routes-json gw-routes.json
 ```
+
+`--gateway-routes-json` accepts `kubectl get httproutes,grpcroutes,tlsroutes -A -o json` (a combined List) or a single route kind's `-o json` list; it needs `--gateways-json`. The `kubectl get gateways` / `kubectl get httproutes,...` commands work when the Gateway API CRDs are installed.
 
 The report's `asset` is then the current kubeconfig context, from `kubectl config current-context` (it reads your kubeconfig; nothing goes over the network). Without kubectl, or without a current context, it's the hostname. `--asset` overrides it.
 
@@ -235,7 +244,7 @@ The report's `asset` is then the current kubeconfig context, from `kubectl confi
 | Pod to Service over TLS | The *server's* TLS library and config | The service's row |
 | Service mesh mTLS (Istio, Linkerd, Consul) | The sidecar or ztunnel's TLS stack and mesh config | **Not visible to the probes**: the mesh wraps traffic between sidecars, and pq-doctor's pod talks to the app port. [`pq-doctor mesh`](orchestrators.md#service-meshes) judges it from the control plane's version and configuration. |
 | CNI encryption (Cilium/Calico WireGuard, IPsec) | WireGuard has no PQ key exchange without a PSK | Not probed: check CNI docs |
-| Ingress (outside to cluster) | Ingress controller's TLS stack and config (e.g. ingress-nginx `ssl-ecdh-curve`), or the cloud load balancer's TLS policy | Ingress rows; also `pq-doctor probe` from outside |
+| Ingress / Gateway API (outside to cluster) | Ingress or Gateway controller's TLS stack and config (e.g. ingress-nginx `ssl-ecdh-curve`, Envoy `ecdh_curves`), or the cloud load balancer's TLS policy | Ingress and Gateway listener rows; also `pq-doctor probe` from outside |
 | Egress (cluster to the internet) | Each workload's runtime: PHP, Node, Java, ... | Check the image with `pq-doctor docker` or a CI gate, see below |
 
 ### Checking your images

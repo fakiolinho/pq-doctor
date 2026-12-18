@@ -31,11 +31,11 @@ Something removed ML-KEM: a RHEL crypto policy, an `openssl.cnf` `Groups` line, 
 
 ## `pq-doctor k8s`: "not running inside a Kubernetes pod"
 
-Discovery uses the pod's service account. Run it as the CronJob or Job from the [Kubernetes guide](guides/kubernetes.md), or feed it `kubectl` output with `--services-json` / `--ingresses-json`.
+Discovery uses the pod's service account. Run it as the CronJob or Job from the [Kubernetes guide](guides/kubernetes.md), or feed it `kubectl` output with `--services-json` / `--ingresses-json` / `--gateways-json`.
 
 ## `pq-doctor k8s`: "HTTP 403: services is forbidden"
 
-The ClusterRole or ClusterRoleBinding is missing. Apply `deploy/k8s/pq-doctor.yaml`, which grants `list` on Services and Ingresses.
+The ClusterRole or ClusterRoleBinding is missing. Apply `deploy/k8s/pq-doctor.yaml`, which grants `list` on Services, Ingresses and Gateway API resources.
 
 ## Pod stuck with "container has runAsNonRoot and image has non-numeric user"
 

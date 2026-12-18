@@ -268,7 +268,7 @@ Sources:
 
 **Tested: no (examples).** File: [`deploy/k8s/pq-doctor-daemonset.yaml`](https://github.com/fakiolinho/pq-doctor/blob/main/deploy/k8s/pq-doctor-daemonset.yaml), or the Helm chart with `mode: daemonset` (below).
 
-For the cluster's Services and Ingresses, use [`pq-doctor k8s`](kubernetes.md). This DaemonSet is for the nodes themselves.
+For the cluster's Services, Ingresses and Gateway API listeners, use [`pq-doctor k8s`](kubernetes.md). This DaemonSet is for the nodes themselves.
 
 The DaemonSet runs `pq-doctor scan --json --config-root /host --asset <node name>` once on every node, control-plane nodes included. The scan is an init container, so it runs once; a pause container keeps the pod and its log. It is designed for least privilege:
 

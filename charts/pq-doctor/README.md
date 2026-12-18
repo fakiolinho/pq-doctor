@@ -1,6 +1,6 @@
 # pq-doctor
 
-[pq-doctor](https://fakiolinho.github.io/pq-doctor/) checks whether each layer negotiates hybrid ML-KEM key exchange (X25519MLKEM768). In Kubernetes, `pq-doctor k8s` lists every Service, Ingress and OpenShift Route through the API, with read-only RBAC. Then it handshakes with each port that looks like TLS, SSH or a database, from inside the cluster.
+[pq-doctor](https://fakiolinho.github.io/pq-doctor/) checks whether each layer negotiates hybrid ML-KEM key exchange (X25519MLKEM768). In Kubernetes, `pq-doctor k8s` lists every Service, Ingress, Gateway API listener and OpenShift Route through the API, with read-only RBAC. Then it handshakes with each port that looks like TLS, SSH or a database, from inside the cluster.
 
 ```bash
 helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.20.1 \
@@ -11,7 +11,7 @@ kubectl -n pq-doctor logs job/pq-doctor-now
 
 | Values | Installs |
 |---|---|
-| defaults | A weekly CronJob and a ClusterRole that can only list Services and Ingresses and get namespace `kube-system` |
+| defaults | A weekly CronJob and a ClusterRole that can only list Services, Ingresses and Gateway API resources, and get namespace `kube-system` |
 | `mode: namespaced` | Roles in the audited namespaces only, nothing cluster-wide |
 | `openshift: true` | No fixed UID or GID (restricted-v2 SCC), and `list` on Routes |
 | `mesh.enabled: true` | The service-mesh audit, with its own ClusterRole bound in the mesh namespaces only |
