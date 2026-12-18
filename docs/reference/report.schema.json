@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "Version of this shape: \"1.1\" (1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
+      "description": "Version of this shape: \"1.2\" (1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
       "type": "string",
       "pattern": "^1\\.[0-9]+$"
     },
@@ -133,6 +133,29 @@
           "host": { "type": "string", "minLength": 1 },
           "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
           "why": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "signature": {
+      "description": "Added by --sign-key: an Ed25519 signature over the canonical report JSON without this field (keys sorted, no whitespace), with an optional ML-DSA-65 co-signature in pq.",
+      "type": "object",
+      "required": ["format", "algorithm", "public_key", "fingerprint", "value"],
+      "properties": {
+        "format": { "const": "pq-doctor-report-signature/1" },
+        "algorithm": { "const": "Ed25519" },
+        "public_key": { "description": "Base64 Ed25519 public key (32 bytes).", "type": "string" },
+        "fingerprint": { "description": "First 32 hex digits of the SHA-256 of the public key, in groups of 4 separated by :.", "type": "string" },
+        "value": { "description": "Base64 Ed25519 signature (64 bytes) over the canonical report JSON.", "type": "string" },
+        "pq": {
+          "description": "Optional ML-DSA-65 co-signature over the same canonical bytes.",
+          "type": "object",
+          "required": ["algorithm", "public_key", "fingerprint", "value"],
+          "properties": {
+            "algorithm": { "const": "ML-DSA-65" },
+            "public_key": { "description": "Base64 ML-DSA-65 public key.", "type": "string" },
+            "fingerprint": { "description": "First 32 hex digits of the SHA-256 of the PQ public key, in groups of 4 separated by :.", "type": "string" },
+            "value": { "description": "Base64 ML-DSA-65 signature over the canonical report JSON.", "type": "string" }
+          }
         }
       }
     },
@@ -283,6 +306,16 @@
         "generated_at_unix": { "type": "integer", "minimum": 0 },
         "version": { "description": "The pq-doctor that made the report.", "type": "string" },
         "profile": { "description": "The --profile its verdicts follow.", "enum": ["pq", "cnsa2"] },
+        "signature": {
+          "description": "Signature status of the report this asset came from.",
+          "type": "object",
+          "required": ["status", "pq"],
+          "properties": {
+            "status": { "enum": ["verified", "unsigned", "invalid"] },
+            "signer": { "description": "The signer's fingerprint when signed.", "type": "string" },
+            "pq": { "description": "Whether a verified ML-DSA-65 co-signature is present.", "type": "boolean" }
+          }
+        },
         "counts": { "type": "object" },
         "coverage": { "type": "object" },
         "worst": { "description": "The asset's worst row; info when nothing was judged.", "$ref": "#/$defs/status" },

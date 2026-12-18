@@ -98,6 +98,9 @@ pub struct Input {
     /// `pq` or `cnsa2`; reports from before 0.17 have none (`pq`).
     #[serde(default)]
     pub profile: String,
+    /// Signature verification status, computed when the report is read.
+    #[serde(skip)]
+    pub signature: Option<crate::sign::Summary>,
     pub findings: Vec<Finding>,
 }
 
@@ -274,6 +277,7 @@ fn check(v: Value) -> Result<Input, String> {
     if !o.get("findings").is_some_and(Value::is_array) {
         return Err("no \"findings\" list".into());
     }
+    let signature = crate::sign::inspect(&v);
     let mut r: Input =
         serde_json::from_value(v).map_err(|e| format!("malformed pq-doctor report: {e}"))?;
     if r.asset.trim().is_empty() {
@@ -283,6 +287,7 @@ fn check(v: Value) -> Result<Input, String> {
             r.hostname.clone()
         };
     }
+    r.signature = Some(signature);
     Ok(r)
 }
 
@@ -300,6 +305,8 @@ pub struct Asset {
     pub version: String,
     /// The `--profile` its verdicts follow: `pq` or `cnsa2`.
     pub profile: String,
+    /// Signature status: verified, verified+pq, unsigned or invalid.
+    pub signature: crate::sign::Summary,
     pub counts: Counts,
     pub coverage: Coverage,
     /// Its worst row: not_pq, partial, unknown, pq, or info (nothing judged).
@@ -586,6 +593,7 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
             } else {
                 r.profile
             },
+            signature: r.signature.unwrap_or_else(crate::sign::Summary::unsigned),
             counts: Counts::of(&r.findings),
             coverage: Coverage::of(&r.findings),
             worst: worst(&r.findings),
@@ -799,10 +807,18 @@ pub fn table(f: &Fleet, by: &GroupBy, skipped: usize, st: &ui::Style) -> String 
         .max()
         .unwrap_or(0)
         .max(5);
+    let wsig = f
+        .assets
+        .iter()
+        .map(|a| a.signature.label().chars().count())
+        .max()
+        .unwrap_or(0)
+        .max(9);
     let head = format!(
-        "{indent}{}  {}  {}  {}  {}  {}  {}",
+        "{indent}{}  {}  {}  {}  {}  {}  {}  {}",
         pad("ASSET", wa),
         pad("SCOPE", ws),
+        pad("SIGNATURE", wsig),
         lpad("COVERAGE", 8),
         lpad("NOT PQ", 6),
         lpad("PARTLY", 6),
@@ -823,9 +839,10 @@ pub fn table(f: &Fleet, by: &GroupBy, skipped: usize, st: &ui::Style) -> String 
             group = Some(&a.group);
         }
         out.push_str(&format!(
-            "{indent}{}  {}  {}  {}  {}  {}  {}\n",
+            "{indent}{}  {}  {}  {}  {}  {}  {}  {}\n",
             pad(name, wa),
             pad(&a.scope, ws),
+            pad(a.signature.label(), wsig),
             lpad(&pct(&a.coverage), 8),
             lpad(&a.counts.not_pq.to_string(), 6),
             lpad(&a.counts.partial.to_string(), 6),
@@ -963,19 +980,23 @@ pub fn markdown(f: &Fleet, by: &GroupBy) -> String {
         head.push_str(&format!(" {} |", cell(&by.name())));
     }
     head.push_str(
-        " asset | scope | os | coverage | not PQ ready | partly ready | unknown | worst |",
+        " asset | scope | signature | os | coverage | not PQ ready | partly ready | unknown | worst |",
     );
     o.push(head);
-    o.push(format!("|{}", " --- |".repeat(if grouped { 9 } else { 8 })));
+    o.push(format!(
+        "|{}",
+        " --- |".repeat(if grouped { 10 } else { 9 })
+    ));
     for a in &f.assets {
         let mut line = String::from("|");
         if grouped {
             line.push_str(&format!(" {} |", cell(&a.group)));
         }
         line.push_str(&format!(
-            " {} | {} | {} | {} | {} | {} | {} | {} |",
+            " {} | {} | {} | {} | {} | {} | {} | {} | {} |",
             cell(&a.asset),
             cell(&a.scope),
+            a.signature.label(),
             cell(a.asset_os()),
             pct(&a.coverage),
             a.counts.not_pq,
@@ -1283,7 +1304,7 @@ mod tests {
             }
         }
         let md = markdown(&f, &GroupBy::Asset);
-        assert!(md.contains("| p-ecs | ecs | – |"), "{md}");
+        assert!(md.contains("| p-ecs | ecs | unsigned | – |"), "{md}");
     }
 
     #[test]

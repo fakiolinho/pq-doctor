@@ -28,9 +28,10 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
+| `verify-report <FILE>` | Check a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature and signer | [Signed reports](../guides/verify.md#signed-reports) |
 | `push <URL>` | Send this host's scan (or a saved `--json` report) to a fleet server that accepts pq-doctor JSON. Contacts only the URL you give; `--online` additionally enables the scan's outbound checks | [Push reports to a fleet server](../guides/push.md) |
 | `merge <REPORTS...\|DIR\|->` | Combine saved `--json` reports (files, directories, stdin or NDJSON) into one fleet view: each asset's coverage, what to fix first across the fleet, every row. Reads only local files | [Scan a fleet](../guides/fleet.md) |
-| `diff <BEFORE> <AFTER>` | Compare two saved `--json` reports: new, regressed, improved, changed and removed rows. Reads only local files | |
+| `diff <BEFORE> <AFTER>` | Compare two saved `--json` reports: new, regressed, fixed, improved, changed and removed rows. Reads only local files | |
 | `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
 | `completions <SHELL>` | Print a shell completion script: `bash`, `zsh`, `fish`, `powershell` or `elvish` | [Shell completions](../getting-started/installation.md#shell-completions-and-man-page) |
 | `man` | Print the man page (roff) | [Man page](../getting-started/installation.md#shell-completions-and-man-page) |
@@ -56,6 +57,8 @@ These go before or after the command name.
 | `--trace-url <URL>` | Cloudflare's | The HTTPS URL the outbound checks fetch to see what each client negotiates, e.g. a [`trace-server`](../guides/air-gapped.md#a-trace-server-inside-the-network). Needs `--online` unless it is on this machine. Also set by `trace_url` in the config file; the flag wins |
 | `--redact` | off | Replace host names, IP addresses, file paths and user names in the output (every format, and the closing contact line) with stable pseudonyms, and leave out `machine_id`, for reports shared outside the team. Statuses, checks, versions and groups stay. See [Redacted reports](security.md#redacted-reports) |
 | `--redact-key <KEY>` | random per run | The key for `--redact`'s pseudonyms (implies `--redact`): the same key gives the same pseudonyms across runs, so redacted reports can be compared. Also `PQ_DOCTOR_REDACT_KEY` |
+| `--sign-key <FILE>` | | Sign JSON report output (and `push`) with this Ed25519 PKCS#8 private key (PEM or DER), adding a top-level `signature` field. Requires `--json` (or `--format json`), or `push`; not with `--cbom`. Verify with `verify-report`. See [Signed reports](../guides/verify.md#signed-reports) |
+| `--sign-pq-key <FILE>` | | Optional ML-DSA-65 PKCS#8 private key (PEM or DER) to add a post-quantum co-signature when `--sign-key` is given |
 | `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON. For a report format (`json`, `html`, `markdown`, `sarif`) it also lists the local reads behind the [identity fields](json.md#machine-identity) |
 | `-h, --help` | | Help: the command's own options, then these |
 | `-V, --version` | | Version |
@@ -66,9 +69,9 @@ Each command takes only the options that mean something for it; any other is an 
 
 | Option | Default | Effect | Commands |
 |---|---|---|---|
-| `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)); for `merge`, over every asset's rows | all but `verify`, `push`, `diff`, `completions`, `man` |
-| `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `push`, `diff`, `completions`, `man` |
-| `--profile <PROFILE>` | `pq` | What PQ ready means: `pq` (any ML-KEM key exchange) or `cnsa2` (CNSA 2.0 key establishment, strictly: pure ML-KEM-1024 that the TLS server selects, `mlkem1024-sha384` first for SSH; everything else is not PQ ready). `cnsa2` adds up to two TLS handshakes per TLS target. With `--strict` it is the CNSA 2.0 gate ([CNSA 2.0](../guides/cnsa2.md)) | all but `merge`, `diff`, `verify`, `push`, `completions`, `man` |
+| `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)); for `merge`, over every asset's rows | all but `verify`, `verify-report`, `push`, `diff`, `completions`, `man` |
+| `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `verify-report`, `push`, `diff`, `completions`, `man` |
+| `--profile <PROFILE>` | `pq` | What PQ ready means: `pq` (any ML-KEM key exchange) or `cnsa2` (CNSA 2.0 key establishment, strictly: pure ML-KEM-1024 that the TLS server selects, `mlkem1024-sha384` first for SSH; everything else is not PQ ready). `cnsa2` adds up to two TLS handshakes per TLS target. With `--strict` it is the CNSA 2.0 gate ([CNSA 2.0](../guides/cnsa2.md)) | all but `merge`, `diff`, `verify`, `verify-report`, `push`, `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app` |
 | `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app` |
 | `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `merge` |
@@ -238,6 +241,15 @@ Reads the manifest or `Info.plist`, native libraries, dex files and framework bi
 
 Checks, in order, and reports every problem: the format is known; the Ed25519 signature over the manifest's exact bytes verifies (and the ML-DSA-65 co-signature, when the pack has one); the signer matches `--key`; every listed file is present with its size and SHA-256; no file is unlisted. Exits 0 when the pack verifies, 2 when it doesn't, 1 when the file isn't a readable zip or on a usage error. Table or `--json` (`--format html` is a usage error); `-v` lists every file. Reads the zip in memory only (at most 512 MiB per file, 1 GiB in all, 100,000 entries), extracts nothing, never opens an entry name as a path, and contacts nothing. See [Verify an evidence pack offline](../guides/verify.md).
 
+## `verify-report`
+
+| Option | Effect |
+|---|---|
+| `<FILE>` | A saved `--json` report, signed with `--sign-key` (`-` reads stdin) |
+| `--key <KEY>` | The signer you expect: its base64 Ed25519 public key, or its fingerprint (32 hex digits, colons optional, any case). Without it, the key inside the report is used and the output says the signer is not pinned |
+
+Checks that the report is a pq-doctor JSON document; that the `signature` metadata is `pq-doctor-report-signature/1` with algorithm `Ed25519`; that its fingerprint matches its public key; that the Ed25519 signature verifies over the canonical report JSON without the `signature` field (object keys sorted, no whitespace); that the optional ML-DSA-65 `signature.pq` co-signature verifies over the same bytes when present; and that the signer matches `--key` when given. Reports every problem. Exits 0 when verified, 2 when not (unsigned, changed, wrong key, bad metadata or co-signature), 1 when the file isn't readable JSON or on a usage error. Table or `--json` (`--format html` is a usage error); contacts nothing. See [Signed reports](../guides/verify.md#signed-reports).
+
 ## `push`
 
 ```
@@ -251,7 +263,7 @@ PQ_DOCTOR_TOKEN=... pq-doctor push <URL> [--file <FILE>] [--ca <FILE>]
 | `--ca <FILE>` | | Also trust the CA certificates in this PEM file, for a server with a private CA. The Mozilla roots are always trusted. There is no option to skip certificate checks |
 | `--ssh-port`, `--https-port`, `--config-root`, `--domain`, `--timeout` | as `scan` | The scan's options, without `--file`. `--timeout` is also the connect timeout to the server |
 
-Without `--file`, `push` runs the same audit as `scan` and sends its JSON report; the global `--asset` and `--asset-label` name it. With `--file` the report already names its asset, so `--asset` and `--asset-label` are an error. `push` contacts only the URL you give, like `probe`'s targets: no `--online` needed. The scan inside it stays offline unless you add `--online`, which additionally turns on the scan's outbound checks, as it would for `scan --online`.
+Without `--file`, `push` runs the same audit as `scan` and sends its JSON report; the global `--asset` and `--asset-label` name it. With `--sign-key`, the JSON sent (from the scan or read with `--file`) is signed first; without it, `--file` is sent byte for byte. With `--file` the report already names its asset, so `--asset` and `--asset-label` are an error. `push` contacts only the URL you give, like `probe`'s targets: no `--online` needed. The scan inside it stays offline unless you add `--online`, which additionally turns on the scan's outbound checks, as it would for `scan --online`.
 
 The token comes from the `PQ_DOCTOR_TOKEN` environment variable only. There is no flag for it, so it never shows in a process list or shell history, and pq-doctor never prints it, not in errors and not in `--plan`. It is sent as `Authorization: Bearer`. A missing token exits 1 before anything is read or sent.
 
@@ -286,7 +298,7 @@ pq-doctor merge <REPORTS...|DIR|-> [--all] [--group-by BY] [--strict] [--min-cov
 
 Each document must be a pq-doctor report (`"tool": "pq-doctor"`, `schema_version` 1.x, a `findings` list). Anything else (not JSON, another tool's JSON, a 2.x report, a fleet report) is skipped with a warning on stderr naming the file, the line for multi-report files, and why; with nothing left to merge it exits 1, as it does for a path that doesn't exist.
 
-The output is a fleet: a line per asset (scope, coverage, not PQ ready / partly ready / unknown counts, worst status), the checks that are not PQ ready on the most assets ("fix first across the fleet"), then the totals. `--json` prints the [fleet report](json.md#fleet-reports-merge): `scope` `fleet`, an `assets` list, and every row with its `asset` and an id prefixed `<asset>/`. `--format html` adds a searchable assets table to the [HTML report](../guides/html-report.md); `markdown` gives the totals and the assets table; `sarif` puts each result under its own asset. `--redact` pseudonymises every asset and host name the way it does for one report. `--plan` lists the files it would read. `merge` contacts nothing. See [Scan a fleet](../guides/fleet.md).
+The output is a fleet: a line per asset (scope, signature status, coverage, not PQ ready / partly ready / unknown counts, worst status), the checks that are not PQ ready on the most assets ("fix first across the fleet"), then the totals. `--json` prints the [fleet report](json.md#fleet-reports-merge): `scope` `fleet`, an `assets` list (each with its report's `signature` status: `verified`, `unsigned` or `invalid`; table and Markdown show `verified+pq` when an ML-DSA-65 co-signature also verified), and every row with its `asset` and an id prefixed `<asset>/`. Signed and unsigned reports are both accepted; an invalid signature is flagged, not hidden. With `--sign-key`, the merged fleet report itself is signed. `--format html` adds a searchable assets table to the [HTML report](../guides/html-report.md); `markdown` gives the totals and the assets table; `sarif` puts each result under its own asset. `--redact` pseudonymises every asset and host name the way it does for one report. `--plan` lists the files it would read. `merge` contacts nothing. See [Scan a fleet](../guides/fleet.md).
 
 ## `diff`
 
@@ -337,7 +349,7 @@ Both are generated from the same definition as `--help`, so they always match th
 |---|---|
 | 0 | Success (and, with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
 | 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, a contact air-gapped mode refuses (`--online`, a target elsewhere), an image archive a limit refuses, or a `push` the server didn't accept |
-| 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify. For `diff --fail-on-new`: a new non-PQ-ready row or a regression |
+| 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage`. For `verify`: the evidence pack did not verify. For `verify-report`: the report did not verify (unsigned, changed, wrong key or bad co-signature). For `diff --fail-on-new`: a new non-PQ-ready row or a regression |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 
 Partly ready, unknown and info rows don't fail `--strict`; partly ready and unknown rows do count against `--min-coverage`. A usage error is never 2, so a typo in a CI flag can't pass for "not PQ ready".

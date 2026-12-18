@@ -4,7 +4,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "tool": "pq-doctor",
   "version": "0.20.1",
   "generated_at_unix": 1796489003,
@@ -41,7 +41,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | string | The version of this shape, `"1.1"`. Fields are only added within a major version, and each addition bumps the minor; a breaking change would bump the major. 1.1 added `profile`, `exposure`, the `mlkem1024_*` evidence fields and the fleet `assets[].profile`. |
+| `schema_version` | string | The version of this shape, `"1.2"`. Fields are only added within a major version, and each addition bumps the minor; a breaking change would bump the major. 1.2 added the optional `signature` field and the fleet `assets[].signature`; 1.1 added `profile`, `exposure`, the `mlkem1024_*` evidence fields and the fleet `assets[].profile`. |
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
@@ -57,6 +57,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 | `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)). |
 | `contacted` | array, optional | Every host outside this machine the run contacted, as the network gate recorded it: `host`, `port`, `why` (`probe`, `--domain`, `k8s`, `Kubernetes API`, `swarm`, `nomad`, `Nomad API`, `ecs`, `ecs: AWS API, called by the aws CLI`, `cloud aws: AWS API, called by the aws CLI`, `cloud gcp: Google Cloud API, called by gcloud`, `cloud azure: Azure API, called by the az CLI`, `cloud --probe`, `pcap --probe`, `outbound checks`, `gh API handshake`, `docker pull`). Left out when nothing was contacted. See [the contact line](security.md#the-contact-line) |
 | `findings` | array | One entry per row, in scan order |
+| `signature` | object, optional | Added by `--sign-key`: the Ed25519 signature over the canonical report JSON, and an optional `pq` ML-DSA-65 co-signature ([Signed reports](../guides/verify.md#signed-reports)) |
 | `exposure` | object, optional | The [classical public-key exposure](../concepts/what-is-pq.md#ai-disclosures-and-your-inventory) summary ([below](#classical-public-key-exposure)). Left out when no row shows a classical algorithm. |
 
 `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from. `asset` names what the report is about, which for `k8s` and a single-target `probe` is not that machine.
@@ -193,6 +194,28 @@ Each report's `hostname` and `os` describe the machine that made it, which is th
 
 Rows are matched by asset and finding id, falling back to check + layer when an id is missing or changed (for fleet reports, the asset comes from each finding). `unchanged` rows are not listed in `changes[]`.
 
+## Signed reports
+
+With the global `--sign-key <FILE>` (and optionally `--sign-pq-key <FILE>`), JSON report output adds a top-level `signature` field:
+
+```json
+"signature": {
+  "format": "pq-doctor-report-signature/1",
+  "algorithm": "Ed25519",
+  "public_key": "<base64 32-byte key>",
+  "fingerprint": "7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5",
+  "value": "<base64 64-byte signature>",
+  "pq": {
+    "algorithm": "ML-DSA-65",
+    "public_key": "<base64 ML-DSA-65 key>",
+    "fingerprint": "...",
+    "value": "<base64 ML-DSA-65 signature>"
+  }
+}
+```
+
+The signature covers the canonical JSON of the report with the top-level `signature` field removed: object keys sorted, no insignificant whitespace, UTF-8. Formatting or key-order changes keep a report verifiable; any change to a value fails. `pq-doctor verify-report report.json --key <KEY>` verifies offline. In a fleet report from `merge`, each `assets[]` entry carries `signature`: `status` (`verified`, `unsigned` or `invalid`), `signer` (fingerprint when signed), and `pq` (whether a verified ML-DSA-65 co-signature is present).
+
 ## `heal --json`
 
 `heal --json` adds one field, `actions`: the plan as `heal` prints it, ranked and grouped.
@@ -229,7 +252,7 @@ Rows are matched by asset and finding id, falling back to check + layer when an 
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "scope": "logs",
   "counts": { "pq": 1, "partial": 1, "not_pq": 2, "unknown": 0, "info": 0, "total": 4 },
   "coverage": { "pq": 166656, "partial": 0, "not_pq": 15674, "unknown": 0, "total": 182330, "percent": 91 },

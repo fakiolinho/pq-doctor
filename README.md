@@ -194,6 +194,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.20.
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 | `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
+| `pq-doctor verify-report <report.json>` | Checks a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature, and the signer with `--key`. Sign reports with `--sign-key`; `merge` reports each asset's signature status. |
 | `pq-doctor push <URL>` | Sends this host's scan (or a saved report with `--file`) to a fleet server that accepts pq-doctor JSON (for example Jackline Control). Contacts only the URL you give; `--online` additionally enables the scan's outbound checks. HTTPS with X25519MLKEM768 first and the certificate checked; the token comes from `PQ_DOCTOR_TOKEN` only and is never printed. |
 | `pq-doctor merge <REPORTS\|DIR>` | Combines saved `--json` reports from many machines into one fleet view: each asset's coverage, what to fix first across the fleet, every row (table, JSON, HTML, Markdown, SARIF, CBOM). Reads only local files. |
 | `pq-doctor diff <BEFORE> <AFTER>` | Compares two saved `--json` reports: new, regressed, fixed, improved, changed and removed rows (with fix hints), as a table, JSON or Markdown. `--fail-on-new` exits 2 on a new non-PQ-ready row or a regression. Reads only local files. |
@@ -206,6 +207,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.20.
 | `--format sarif` | SARIF 2.1.0 for GitHub code scanning (`github/codeql-action/upload-sarif`): an alert per row that isn't PQ ready. |
 | `--asset <name>` | The `asset` the report is filed under (default: the hostname). |
 | `--asset-label k=v` | Add a label to the report's `labels`, e.g. `env=prod`. Repeatable. |
+| `--sign-key <file>` | Sign the JSON report with an Ed25519 PKCS#8 key (PEM or DER), adding a `signature` field; `--sign-pq-key <file>` adds an optional ML-DSA-65 co-signature. Works with `--json` and `push`. |
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |

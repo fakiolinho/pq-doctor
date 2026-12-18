@@ -96,3 +96,49 @@ A pack may come from anywhere, so `verify` treats it as hostile:
 - Only stored and deflate entries are read; encrypted entries or other compression methods are problems.
 
 `pq-doctor --plan verify pack.zip` prints exactly this and touches nothing.
+
+## Signed reports
+
+A saved `--json` report can be signed at the source, sent or stored anywhere, and verified offline later. That covers single-host reports (`scan`, `probe`, `logs`, `pcap`, ...) and `merge` fleet reports; `push` signs the JSON it sends when `--sign-key` is given.
+
+```bash
+# Keys are PKCS#8 private keys, PEM or DER (Ed25519 is required).
+openssl genpkey -algorithm ED25519 -out pq-signing.pem
+# Optional post-quantum co-signature key (OpenSSL 3.5+ supports ML-DSA-65):
+openssl genpkey -algorithm ML-DSA-65 -out pq-signing-mldsa65.pem
+
+pq-doctor scan --json --sign-key pq-signing.pem -o report.json
+# or co-sign it with ML-DSA-65 as well:
+pq-doctor scan --json --sign-key pq-signing.pem --sign-pq-key pq-signing-mldsa65.pem -o report.json
+
+pq-doctor verify-report report.json --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5
+```
+
+```
+pq-doctor · verify-report · report.json
+
+  Verified: signed by Ed25519 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5, ML-DSA-65 co-signature verified
+
+  Signer           Ed25519 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5 (pinned with --key)
+  PQ co-signature  ML-DSA-65 ..., verified
+  Asset            web-01
+  Scope            host
+```
+
+The signature is a top-level `signature` field, which older pq-doctor readers and other JSON tools ignore:
+
+| Field | What it is |
+|---|---|
+| `signature.format` | `pq-doctor-report-signature/1` |
+| `signature.algorithm` | `Ed25519` |
+| `signature.public_key`, `signature.fingerprint` | The base64 public key (32 bytes) and its fingerprint (first 32 hex digits of its SHA-256, grouped in 4s) |
+| `signature.value` | Base64 Ed25519 signature over the canonical report JSON |
+| `signature.pq` | Optional ML-DSA-65 (FIPS 204) co-signature over the same bytes, with its own `algorithm`, `public_key`, `fingerprint` and `value` |
+
+**Canonical JSON:** remove the top-level `signature` field, then serialize the report recursively with object keys sorted and no whitespace (UTF-8, standard JSON escapes). Formatting and key order don't matter; changing any value does. The signature field itself is not part of the signed bytes.
+
+**Verification** checks the format, that each fingerprint matches its public key, that the Ed25519 signature verifies over the canonical bytes, that the ML-DSA-65 co-signature verifies when `signature.pq` is present, and that the signer matches `--key` when given (same key syntax as `verify`: base64 public key or 32-hex-digit fingerprint). Without `--key`, the key inside the report is used and the output says it is not pinned; pin the signer out of band to prove who signed it. Exit status is 0 when verified, 2 when not (unsigned, changed, wrong key or bad co-signature), 1 when the file is not readable JSON, is not a pq-doctor report, or on a usage error. `--json` prints `verified`, `signed`, `asset`, `scope`, `signer`, `pq_cosignature` and `problems`; `--format html` is not available.
+
+**In a fleet:** `pq-doctor merge` accepts signed and unsigned reports, and reports each asset's signature status in the table, Markdown and JSON (`verified`, `verified+pq` when a co-signature verified, `unsigned`, or `invalid`). An invalid signature is flagged but does not stop the merge; run `verify-report` on the source report to see why. Sign the merged fleet report with `merge ... --json --sign-key pq-signing.pem`.
+
+A signed report is integrity and provenance for the report file itself; it is not a substitute for [building provenance](../getting-started/verify.md) of the binary that made it.

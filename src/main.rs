@@ -38,6 +38,7 @@ mod redact;
 mod report;
 mod services;
 mod shell;
+mod sign;
 mod ssh;
 mod swarm;
 mod target;
@@ -168,6 +169,16 @@ struct Cli {
     /// across runs. Default: a random key per run. Also read from PQ_DOCTOR_REDACT_KEY.
     #[arg(long, global = true, value_name = "KEY")]
     redact_key: Option<String>,
+
+    /// Sign JSON report output (and `push`) with this Ed25519 PKCS#8 private key (PEM or DER).
+    /// The signature is stored in the report's `signature` field; verify with `verify-report`.
+    #[arg(long, global = true, value_name = "FILE")]
+    sign_key: Option<PathBuf>,
+
+    /// Optional ML-DSA-65 PKCS#8 private key (PEM or DER) to add a post-quantum co-signature to
+    /// reports signed with --sign-key.
+    #[arg(long, global = true, value_name = "FILE", requires = "sign_key")]
+    sign_pq_key: Option<PathBuf>,
 
     /// The scan options, for `pq-doctor` with no command (which runs `scan`).
     #[command(
@@ -300,6 +311,23 @@ impl Cli {
         Ok(())
     }
 
+    fn sign_value(&self, v: &mut serde_json::Value) -> Result<()> {
+        if let Some(key) = &self.sign_key {
+            sign::sign_report(v, key, self.sign_pq_key.as_deref())?;
+        }
+        Ok(())
+    }
+
+    /// Serialize JSON, signing it first when --sign-key was given.
+    fn json<T: serde::Serialize>(&self, value: &T) -> Result<String> {
+        if self.sign_key.is_none() {
+            return Ok(format!("{}\n", serde_json::to_string_pretty(value)?));
+        }
+        let mut v = serde_json::to_value(value)?;
+        self.sign_value(&mut v)?;
+        Ok(format!("{}\n", serde_json::to_string_pretty(&v)?))
+    }
+
     fn report(
         &self,
         scope: &str,
@@ -353,7 +381,7 @@ impl Cli {
                 "{}\n",
                 serde_json::to_string_pretty(&export::sarif(report))?
             ),
-            _ => format!("{}\n", serde_json::to_string_pretty(report)?),
+            _ => self.json(report)?,
         })
     }
 
@@ -607,10 +635,14 @@ impl Cli {
             self.https_port = l.https_port;
             self.config_root = l.config_root.clone();
         }
-        if matches!(self.command, Some(Cmd::Verify { .. })) && self.format() == Format::Html {
+        if matches!(
+            self.command,
+            Some(Cmd::Verify { .. } | Cmd::VerifyReport { .. })
+        ) && self.format() == Format::Html
+        {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
-                "`pq-doctor verify` prints a table or JSON; --format html is not available for it",
+                "`pq-doctor verify` and `verify-report` print a table or JSON; --format html is not available",
             ));
         }
         if matches!(self.command, Some(Cmd::Diff { .. }))
@@ -637,6 +669,25 @@ impl Cli {
                 ErrorKind::ArgumentConflict,
                 "--cbom is an output format of its own; drop --json/--format",
             ));
+        }
+        if self.sign_key.is_some() {
+            let push = matches!(self.command, Some(Cmd::Push { .. }));
+            let no_report = matches!(
+                self.command,
+                Some(
+                    Cmd::Verify { .. }
+                        | Cmd::VerifyReport { .. }
+                        | Cmd::Completions { .. }
+                        | Cmd::Man
+                        | Cmd::TraceServer { .. }
+                )
+            );
+            if no_report || self.cbom || (!push && self.format() != Format::Json) {
+                return Err(top.clone().error(
+                    ErrorKind::ArgumentConflict,
+                    "--sign-key signs JSON reports: use --json (or --format json), or `pq-doctor push`",
+                ));
+            }
         }
         Ok(())
     }
@@ -1047,6 +1098,17 @@ enum Cmd {
         pack: PathBuf,
         /// The signer you expect: its base64 Ed25519 public key or its fingerprint (32 hex digits, colons optional).
         /// Without it the key inside the pack is used, and the output says so.
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
+        key: Option<String>,
+    },
+    /// Check a signed --json report offline: its Ed25519 signature, optional ML-DSA-65 co-signature and signer.
+    #[command(display_order = 22)]
+    VerifyReport {
+        /// The saved --json report, signed with --sign-key (- reads stdin)
+        #[arg(value_name = "FILE")]
+        file: PathBuf,
+        /// The signer you expect: its base64 Ed25519 public key or its fingerprint (32 hex digits, colons optional).
+        /// Without it the key inside the report is used, and the output says so.
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
     },
@@ -1666,6 +1728,9 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         }
         Some(Cmd::App { packages, .. }) => plan::files_only(&ctx, "app", &paths(packages)),
         Some(Cmd::Verify { pack, .. }) => plan::verify(&ctx, pack),
+        Some(Cmd::VerifyReport { file, .. }) => {
+            plan::files_only(&ctx, "verify-report", &[file.as_path()])
+        }
         Some(Cmd::Push { url, file, ca, .. }) => plan::push(
             &ctx,
             file.as_deref(),
@@ -1694,9 +1759,18 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         ),
     };
     let mut p = p;
+    if let Some(k) = &cli.sign_key {
+        p.reads.push(k.display().to_string());
+    }
+    if let Some(k) = &cli.sign_pq_key {
+        p.reads.push(k.display().to_string());
+    }
     if !cli.cbom
         && cli.format() != Format::Table
-        && !matches!(cli.command, Some(Cmd::Push { .. } | Cmd::Diff { .. }))
+        && !matches!(
+            cli.command,
+            Some(Cmd::Push { .. } | Cmd::Diff { .. } | Cmd::VerifyReport { .. })
+        )
     {
         plan::add_identity(&mut p);
     }
@@ -1977,7 +2051,13 @@ fn real_main() -> Result<ExitCode> {
     }
     if !matches!(
         cli.command,
-        Some(Cmd::Completions { .. } | Cmd::Man | Cmd::TraceServer { .. } | Cmd::Verify { .. })
+        Some(
+            Cmd::Completions { .. }
+                | Cmd::Man
+                | Cmd::TraceServer { .. }
+                | Cmd::Verify { .. }
+                | Cmd::VerifyReport { .. }
+        )
     ) {
         CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
     }
@@ -2105,7 +2185,7 @@ fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Resu
                         };
                         html::render(&serde_json::to_value(&doc)?, &meta)
                     }
-                    _ => format!("{}\n", serde_json::to_string_pretty(&doc)?),
+                    _ => cli.json(&doc)?,
                 }
             }
         }
@@ -2172,6 +2252,35 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             cli.deliver(&out)?;
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
         }
+        Some(Cmd::VerifyReport { file, key }) => {
+            let v = sign::verify_file(file, key.as_deref())?;
+            let out = match cli.format() {
+                Format::Json => {
+                    #[derive(serde::Serialize)]
+                    struct Out<'a> {
+                        tool: &'static str,
+                        version: &'static str,
+                        file: String,
+                        #[serde(flatten)]
+                        verdict: &'a sign::Verdict,
+                    }
+                    let o = Out {
+                        tool: "pq-doctor",
+                        version: env!("CARGO_PKG_VERSION"),
+                        file: file.display().to_string(),
+                        verdict: &v,
+                    };
+                    format!("{}\n", serde_json::to_string_pretty(&o)?)
+                }
+                _ => {
+                    let mut st = ui::Style::detect(cli.color(), cli.style);
+                    st.verbose = cli.verbose;
+                    sign::render(&v, &file.display().to_string(), &st)
+                }
+            };
+            cli.deliver(&out)?;
+            Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
+        }
         Some(Cmd::Diff {
             before,
             after,
@@ -2185,7 +2294,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             }
             let d = diff::build(b, a);
             let out = match cli.format() {
-                Format::Json => format!("{}\n", serde_json::to_string_pretty(&d)?),
+                Format::Json => cli.json(&d)?,
                 Format::Markdown => diff::markdown(&d),
                 Format::Table => {
                     let mut st = ui::Style::detect(cli.color(), cli.style);
@@ -2231,7 +2340,14 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                             "a saved report is sent as it is: give --redact when you save it, not to push --file"
                         );
                     }
-                    push::read_file(f)?
+                    let mut report = push::read_file(f)?;
+                    if cli.sign_key.is_some() {
+                        let mut v: serde_json::Value = serde_json::from_slice(&report.json)
+                            .with_context(|| format!("{} is not JSON", f.display()))?;
+                        cli.sign_value(&mut v)?;
+                        report.json = serde_json::to_vec(&v)?;
+                    }
+                    report
                 }
                 None => {
                     let (mut findings, _) = scan_host(&cli, timeout)?;
@@ -2242,9 +2358,16 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                     }
                     let coverage = Coverage::of(&findings);
                     let r = cli.report("host", findings, coverage, None);
+                    let json = if cli.sign_key.is_some() {
+                        let mut v = serde_json::to_value(&r)?;
+                        cli.sign_value(&mut v)?;
+                        serde_json::to_vec(&v)?
+                    } else {
+                        serde_json::to_vec(&r)?
+                    };
                     push::Report {
                         asset: r.identity.asset.clone(),
-                        json: serde_json::to_vec(&r)?,
+                        json,
                     }
                 }
             };
@@ -2865,7 +2988,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         report: cli.report("heal", findings, coverage, None),
                         actions,
                     };
-                    format!("{}\n", serde_json::to_string_pretty(&r)?)
+                    cli.json(&r)?
                 }
                 Format::Html => {
                     let mut footer = FOOTER.to_string();
