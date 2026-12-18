@@ -32,6 +32,7 @@ mod plan;
 mod privs;
 mod profile;
 mod progress;
+mod prometheus;
 mod push;
 mod quic;
 mod redact;
@@ -91,7 +92,8 @@ struct Cli {
     command: Option<Cmd>,
 
     /// Output format: table, json, html (a self-contained report to open in a browser), markdown
-    /// (summary and table, for issues and PRs) or sarif (SARIF 2.1.0, for GitHub code scanning).
+    /// (summary and table, for issues and PRs), sarif (SARIF 2.1.0, for GitHub code scanning) or
+    /// prometheus (Prometheus text exposition for a textfile collector).
     #[arg(
         long,
         global = true,
@@ -256,6 +258,8 @@ enum Format {
     Markdown,
     /// SARIF 2.1.0, for GitHub code scanning (results for rows that aren't PQ ready).
     Sarif,
+    /// Prometheus text exposition for a textfile collector or scrape (no listener)
+    Prometheus,
 }
 
 impl Format {
@@ -266,6 +270,7 @@ impl Format {
             Format::Html => "html",
             Format::Markdown => "markdown",
             Format::Sarif => "sarif",
+            Format::Prometheus => "prometheus",
         }
     }
 }
@@ -381,6 +386,7 @@ impl Cli {
                 "{}\n",
                 serde_json::to_string_pretty(&export::sarif(report))?
             ),
+            Format::Prometheus => prometheus::report(report),
             _ => self.json(report)?,
         })
     }
@@ -638,22 +644,22 @@ impl Cli {
         if matches!(
             self.command,
             Some(Cmd::Verify { .. } | Cmd::VerifyReport { .. })
-        ) && self.format() == Format::Html
+        ) && matches!(self.format(), Format::Html | Format::Prometheus)
         {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
-                "`pq-doctor verify` and `verify-report` print a table or JSON; --format html is not available",
+                "`pq-doctor verify` and `verify-report` print a table or JSON; --format html/prometheus is not available",
             ));
         }
         if matches!(self.command, Some(Cmd::Diff { .. }))
             && !matches!(
                 self.format(),
-                Format::Table | Format::Json | Format::Markdown
+                Format::Table | Format::Json | Format::Markdown | Format::Prometheus
             )
         {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
-                "`pq-doctor diff` prints a table, JSON or Markdown; --format html/sarif is not available for it",
+                "`pq-doctor diff` prints a table, JSON, Markdown or Prometheus; --format html/sarif is not available for it",
             ));
         }
         if matches!(self.command, Some(Cmd::Push { .. }))
@@ -1308,7 +1314,7 @@ fn emit_with(
         format!("{}\n", serde_json::to_string_pretty(&bom)?)
     } else {
         match cli.format() {
-            Format::Json | Format::Markdown | Format::Sarif => {
+            Format::Json | Format::Markdown | Format::Sarif | Format::Prometheus => {
                 cli.render(&cli.report(scope, findings, coverage, summary.map(|s| s.json)))?
             }
             Format::Html => {
@@ -2163,6 +2169,7 @@ fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Resu
                     assets: &f.assets,
                 };
                 match fmt {
+                    Format::Prometheus => prometheus::report_with_assets(&report, &f.assets),
                     Format::Sarif => format!(
                         "{}\n",
                         serde_json::to_string_pretty(&export::sarif(&report))?
@@ -2296,6 +2303,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let out = match cli.format() {
                 Format::Json => cli.json(&d)?,
                 Format::Markdown => diff::markdown(&d),
+                Format::Prometheus => prometheus::diff(&d),
                 Format::Table => {
                     let mut st = ui::Style::detect(cli.color(), cli.style);
                     st.verbose = cli.verbose;
@@ -2971,7 +2979,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let coverage = Coverage::of(&findings);
             let code = exit_for(&cli, &findings, &coverage);
             let out = match cli.format() {
-                Format::Markdown | Format::Sarif => {
+                Format::Markdown | Format::Sarif | Format::Prometheus => {
                     cli.render(&cli.report("heal", findings, coverage, None))?
                 }
                 Format::Json => {

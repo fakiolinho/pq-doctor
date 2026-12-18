@@ -205,6 +205,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.20.
 | `--json` | Machine-readable output, the same envelope for every command (`schema_version`, `scope`, `asset`, `hostname`, `machine_id`, `os`, `labels`, `counts`, `coverage`, `findings[]` with a stable `id` each, `profile`, and `exposure`: the classical public-key algorithms in use, per algorithm, with the rows using each); same as `--format json`. [JSON Schema](docs/reference/report.schema.json). |
 | `--format markdown` | A short summary and a table of every row, for an issue, a PR or a wiki. |
 | `--format sarif` | SARIF 2.1.0 for GitHub code scanning (`github/codeql-action/upload-sarif`): an alert per row that isn't PQ ready. |
+| `--format prometheus` | Prometheus/OpenMetrics text exposition for a textfile collector: coverage percent, row counts by status, and one sample per row (also `merge` and `diff`). |
 | `--asset <name>` | The `asset` the report is filed under (default: the hostname). |
 | `--asset-label k=v` | Add a label to the report's `labels`, e.g. `env=prod`. Repeatable. |
 | `--sign-key <file>` | Sign the JSON report with an Ed25519 PKCS#8 key (PEM or DER), adding a `signature` field; `--sign-pq-key <file>` adds an optional ML-DSA-65 co-signature. Works with `--json` and `push`. |
