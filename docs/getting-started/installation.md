@@ -65,6 +65,29 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
 
     Signed dnf repository, x86_64 and aarch64. `sudo dnf upgrade pq-doctor` picks up new releases. See [Packages](#packages) for direct downloads without adding the repository.
 
+=== "Fedora (COPR)"
+
+    ```bash
+    sudo dnf copr enable fakiolinho/pq-doctor
+    sudo dnf install pq-doctor
+    ```
+
+    Native Fedora COPR repository, x86_64 and aarch64 (Fedora 43 and 44 builds). `sudo dnf upgrade pq-doctor` picks up new builds.
+
+=== "openSUSE (OBS)"
+
+    ```bash
+    # openSUSE Tumbleweed:
+    sudo zypper addrepo https://download.opensuse.org/repositories/home:/fakiolinho:/pq-doctor/openSUSE_Tumbleweed/home:fakiolinho:pq-doctor.repo
+    # or openSUSE Leap 16.0:
+    sudo zypper addrepo https://download.opensuse.org/repositories/home:/fakiolinho:/pq-doctor/openSUSE_Leap_16.0/home:fakiolinho:pq-doctor.repo
+
+    sudo zypper --gpg-auto-import-keys refresh
+    sudo zypper install pq-doctor
+    ```
+
+    Native openSUSE Build Service repository, x86_64 and aarch64, for Tumbleweed and Leap 16.0. `sudo zypper update pq-doctor` picks up new builds.
+
 === "FreeBSD"
 
     ```bash
@@ -100,7 +123,7 @@ Every release has `.deb` and `.rpm` packages for x86_64 and arm64. They install 
 
 For a stable "latest" link without the version number, each release also carries `pq-doctor_amd64.deb`, `pq-doctor_arm64.deb`, `pq-doctor.x86_64.rpm` and `pq-doctor.aarch64.rpm`.
 
-The apt and dnf repositories are hosted on Cloudsmith and signed; the setup commands above install the repository key and configuration, then `apt-get` or `dnf` handles upgrades.
+The apt and dnf repositories are hosted on Cloudsmith and signed; the setup commands above install the repository key and configuration, then `apt-get` or `dnf` handles upgrades. Fedora also has a native COPR repository (`sudo dnf copr enable fakiolinho/pq-doctor`), and openSUSE has an OBS repository for Tumbleweed and Leap 16.0 (x86_64 and aarch64).
 
 A direct `.deb` or `.rpm` download isn't GPG-signed. Its checksum is in `SHA256SUMS`, and it carries build provenance (`gh attestation verify`); `apt install ./file.deb` and `dnf install ./file.rpm` accept it as a local package.
 
