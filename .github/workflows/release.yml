@@ -654,6 +654,20 @@ jobs:
           for f in pkgs/pq-doctor-"$VERSION"-1.*.rpm; do
             cloudsmith push rpm "$REPO/any-distro/any-version" "$f" --republish
           done
+      - name: Install from the apt repository
+        run: |
+          docker run --rm debian:12 sh -c '
+            apt-get update -qq &&
+            apt-get install -y -qq curl ca-certificates >/dev/null &&
+            curl -1sLf "https://dl.cloudsmith.io/public/fakiolinho/pq-doctor/setup.deb.sh" | bash >/dev/null &&
+            apt-get install -y -qq pq-doctor >/dev/null &&
+            pq-doctor --version'
+      - name: Install from the dnf repository
+        run: |
+          docker run --rm fedora:42 sh -c '
+            curl -1sLf "https://dl.cloudsmith.io/public/fakiolinho/pq-doctor/setup.rpm.sh" | bash >/dev/null &&
+            dnf install -y -q pq-doctor >/dev/null &&
+            pq-doctor --version'
 
   # Skipped until the owner has published once, added a trusted publisher on
   # crates.io and set CRATES_PUBLISH to "true" (see RELEASING.md).
