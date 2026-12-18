@@ -17,6 +17,8 @@ pq-doctor probe <target>...
 | `ike://vpn.example.com` or `vpn.example.com:500` | IKEv2 IKE_SA_INIT over UDP: the key exchange an IPsec gateway picks, and whether it adds ML-KEM ([VPNs](vpn.md)) |
 | `postgres://db.internal` or `db.internal:5432` | PostgreSQL SSLRequest, then TLS |
 | `mysql://db.internal` or `db.internal:3306` | MySQL/MariaDB SSLRequest, then TLS |
+| `ldap://dir.internal` or `dir.internal:389` | LDAP StartTLS ExtendedRequest, then TLS (no bind, no credentials) |
+| `ldaps://dir.internal` or `dir.internal:636` | LDAP over TLS, straight away |
 | `mssql://db.internal` or `db.internal:1433` (also `sqlserver://`) | SQL Server: TDS 8.0 strict (TLS first), else TLS inside TDS 7.x `PRELOGIN` |
 | `oracle://db.internal` or `db.internal:2484` (also `tcps://`) | Oracle TCPS. Native network encryption on 1521 isn't TLS and isn't checked |
 | `cockroach://db` or `db:26257` | CockroachDB: PostgreSQL SSLRequest, then TLS |
@@ -33,7 +35,7 @@ pq-doctor probe <target>...
 | `redis://cache:6380`, `mongodb://mongo` | TLS, or reported as plaintext |
 | `[2001:db8::1]:443` | IPv6 |
 
-A bare `host:port` picks the protocol from the port: 22 is SSH, 5432/5433 PostgreSQL, 3306 MySQL, 1433 SQL Server, 26257 CockroachDB, 4222 NATS, 25/587 SMTP, 5061 SIP-TLS, 6379/6380 Redis, 27017 MongoDB, 9200 Elasticsearch, and the service ports in the table above. Anything else is treated as TLS. Ports that several products use (8000, 8080, 8200, 8443, 50051) are plain TLS unless you give a scheme, so the row isn't labelled and healed as the wrong product.
+A bare `host:port` picks the protocol from the port: 22 is SSH, 5432/5433 PostgreSQL, 3306 MySQL, 1433 SQL Server, 389 LDAP StartTLS, 636 LDAPS, 26257 CockroachDB, 4222 NATS, 25/587 SMTP, 5061 SIP-TLS, 6379/6380 Redis, 27017 MongoDB, 9200 Elasticsearch, and the service ports in the table above. Anything else is treated as TLS. Ports that several products use (8000, 8080, 8200, 8443, 50051) are plain TLS unless you give a scheme, so the row isn't labelled and healed as the wrong product.
 
 Long lists go in a file, one target per line with `#` comments: `pq-doctor probe --file endpoints.txt`. See [`examples/endpoints/voice-ai.txt`](https://github.com/fakiolinho/pq-doctor/blob/main/examples/endpoints/voice-ai.txt).
 

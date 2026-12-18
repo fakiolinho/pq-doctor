@@ -1015,6 +1015,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "mssql" => mssql_remedy(f, os),
 
         "nats" => nats_remedy(f),
+        "ldap" | "ldaps" => tls_remedy(f, os, "ldap"),
 
         "cockroachdb" => cockroach_remedy(f),
 
@@ -2140,9 +2141,9 @@ pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
         // macOS's LibreSSL: no server links it, only local tools do.
         "system-openssl" if f.detail.contains("LibreSSL") => Then,
         "system-openssl" | "crypto-policy" | "https-local" | "nginx" | "apache" | "ssh-server"
-        | "ssh" | "tls" | "ingress" | "smtp" | "schannel" | "rdp" | "inside-outside"
-        | "asterisk-sip" | "asterisk-media" | "freeswitch-sip" | "freeswitch-media"
-        | "kamailio-sip" => First,
+        | "ssh" | "tls" | "ldap" | "ldaps" | "ingress" | "smtp" | "schannel" | "rdp"
+        | "inside-outside" | "asterisk-sip" | "asterisk-media" | "freeswitch-sip"
+        | "freeswitch-media" | "kamailio-sip" => First,
         // VPN gateways carry long-lived traffic for whole networks.
         "ike" | "strongswan" | "libreswan" | "wireguard" => First,
         _ if database => {

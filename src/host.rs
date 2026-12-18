@@ -731,6 +731,8 @@ const LOCAL_SERVICES: &[(u16, &str, crate::target::Kind)] = {
     use crate::target::Kind::{MaybeTls, Service, Tls};
     &[
         (1433, "SQL Server", Tls(StartTls::Mssql)),
+        (389, "LDAP", Tls(StartTls::Ldap)),
+        (636, "LDAPS", Tls(StartTls::None)),
         (2484, "Oracle TCPS", MaybeTls("oracle")),
         (
             26257,

@@ -59,6 +59,7 @@ impl Target {
             Kind::Tls(StartTls::Mssql) => "mssql",
             Kind::Tls(StartTls::Nats) => "nats",
             Kind::Tls(StartTls::Postgres) => "postgres",
+            Kind::Tls(StartTls::Ldap) => "ldap",
             Kind::Tls(StartTls::Smtp) => "smtp",
             Kind::Tls(StartTls::Rdp) => "rdp",
             Kind::Tls(StartTls::Mysql) => "mysql",
@@ -84,6 +85,8 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         5433 if has("yugabyte") || has("ysql") => Kind::Service("yugabytedb", StartTls::Postgres),
         5432 | 5433 => Kind::Tls(StartTls::Postgres),
         25 | 587 => Kind::Tls(StartTls::Smtp),
+        389 => Kind::Tls(StartTls::Ldap),
+        636 => Kind::Service("ldaps", StartTls::None),
         3306 => Kind::Tls(StartTls::Mysql),
         1433 => Kind::Tls(StartTls::Mssql),
         4222 => Kind::Tls(StartTls::Nats),
@@ -111,8 +114,8 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         // Always TLS: HTTPS, SMTPS, LDAPS, IMAPS, POP3S, Docker API,
         // Kubernetes API, SIP over TLS, TURN over TLS, SIP/WebRTC over secure
         // WebSockets (7443, Asterisk 8089), kubelet, Swarm managers.
-        443 | 465 | 636 | 993 | 995 | 2376 | 2377 | 5061 | 5349 | 6443 | 7443 | 8089 | 8443
-        | 9443 | 10250 => Kind::Tls(StartTls::None),
+        443 | 465 | 993 | 995 | 2376 | 2377 | 5061 | 5349 | 6443 | 7443 | 8089 | 8443 | 9443
+        | 10250 => Kind::Tls(StartTls::None),
         _ if has("ssh") => Kind::Ssh,
         _ if has("cockroach") => Kind::Service("cockroachdb", StartTls::Postgres),
         _ if has("yugabyte") || has("ysql") => Kind::Service("yugabytedb", StartTls::Postgres),
@@ -120,6 +123,8 @@ pub fn kind_for_port(port: u16, name: &str) -> Option<Kind> {
         _ if has("mysql") || has("mariadb") => Kind::Tls(StartTls::Mysql),
         _ if has("mssql") || has("sqlserver") || has("sql-server") => Kind::Tls(StartTls::Mssql),
         _ if has("nats") => Kind::Tls(StartTls::Nats),
+        _ if has("ldaps") || has("ldap-tls") => Kind::Service("ldaps", StartTls::None),
+        _ if has("ldap") => Kind::Tls(StartTls::Ldap),
         _ if has("redis") || has("valkey") => Kind::MaybeTls("redis"),
         _ if has("mongo") => Kind::MaybeTls("mongodb"),
         _ if has("elastic") || has("opensearch") => Kind::MaybeTls("elasticsearch"),
@@ -163,6 +168,8 @@ pub(crate) fn scheme_kind(scheme: &str) -> Option<(Kind, u16)> {
         "ike" | "ikev2" | "ipsec" => Some((Kind::Ike, crate::ike::PORT)),
         "postgres" | "postgresql" | "pg" => Some((Kind::Tls(StartTls::Postgres), 5432)),
         "smtp" => Some((Kind::Tls(StartTls::Smtp), 25)),
+        "ldap" => Some((Kind::Tls(StartTls::Ldap), 389)),
+        "ldaps" => Some((Kind::Service("ldaps", StartTls::None), 636)),
         "sips" => Some((Kind::Tls(StartTls::None), 5061)),
         "wss" => Some((Kind::Tls(StartTls::None), 443)),
         "turns" => Some((Kind::Tls(StartTls::None), 5349)),
@@ -274,6 +281,7 @@ pub fn check_for(t: &Target) -> String {
         Kind::MaybeTls(name) => format!("maybe-tls:{name}"),
         Kind::Tls(StartTls::Postgres) => "postgres".into(),
         Kind::Tls(StartTls::Smtp) => "smtp".into(),
+        Kind::Tls(StartTls::Ldap) => "ldap".into(),
         Kind::Tls(StartTls::Rdp) => "rdp".into(),
         Kind::Tls(StartTls::Mysql) => "mysql".into(),
         Kind::Tls(StartTls::Mssql) => "mssql".into(),
@@ -351,6 +359,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ldap_connection_failures_are_unknown() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let t = parse_target(&format!("ldap://127.0.0.1:{port}")).unwrap();
+        let f = probe(&t, Duration::from_millis(300));
+        assert_eq!(f.status, Status::Unknown, "{}", f.detail);
+        assert_eq!(f.check, "ldap");
+    }
+
+    #[test]
     fn targets() {
         let t = parse_target("example.com").unwrap();
         assert_eq!(
@@ -374,6 +395,52 @@ mod tests {
             Kind::Tls(StartTls::Mysql)
         );
         assert_eq!(check_for(&parse_target("mysql://db").unwrap()), "mysql");
+        assert_eq!(
+            parse_target("ldap://dir.example.com").unwrap(),
+            Target::new(Kind::Tls(StartTls::Ldap), "dir.example.com", 389)
+        );
+        assert_eq!(
+            parse_target("ldap://dir.example.com").unwrap().label(),
+            "ldap dir.example.com:389"
+        );
+        assert_eq!(
+            check_for(&parse_target("ldap://dir.example.com").unwrap()),
+            "ldap"
+        );
+        assert_eq!(
+            parse_target("ldaps://dir.example.com").unwrap(),
+            Target::new(
+                Kind::Service("ldaps", StartTls::None),
+                "dir.example.com",
+                636
+            )
+        );
+        assert_eq!(
+            parse_target("ldaps://dir.example.com").unwrap().label(),
+            "ldaps dir.example.com:636"
+        );
+        assert_eq!(
+            check_for(&parse_target("ldaps://dir.example.com").unwrap()),
+            "ldaps"
+        );
+        assert_eq!(
+            parse_target("dir:389").unwrap().kind,
+            Kind::Tls(StartTls::Ldap)
+        );
+        assert_eq!(
+            parse_target("dir:636").unwrap().kind,
+            Kind::Service("ldaps", StartTls::None)
+        );
+        assert_eq!(kind_for_port(389, ""), Some(Kind::Tls(StartTls::Ldap)));
+        assert_eq!(
+            kind_for_port(636, ""),
+            Some(Kind::Service("ldaps", StartTls::None))
+        );
+        assert_eq!(kind_for_port(1389, "ldap"), Some(Kind::Tls(StartTls::Ldap)));
+        assert_eq!(
+            kind_for_port(1636, "ldaps"),
+            Some(Kind::Service("ldaps", StartTls::None))
+        );
         assert_eq!(
             parse_target("mysql://db:3306").unwrap().label(),
             "mysql db:3306"

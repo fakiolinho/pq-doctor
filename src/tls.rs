@@ -44,6 +44,8 @@ pub enum StartTls {
     /// NATS: read the server's `INFO {...}` line, then TLS (or TLS first,
     /// when the server is set to `handshake_first`).
     Nats,
+    /// LDAP: ExtendedRequest StartTLS (OID 1.3.6.1.4.1.1466.20037), then TLS.
+    Ldap,
 }
 
 #[derive(Debug, Clone)]
@@ -748,10 +750,130 @@ fn starttls(sock: &mut TcpStream, mode: StartTls, timeout: Duration) -> Result<O
     }
 }
 
+/// LDAP ExtendedRequest StartTLS (RFC 4511): message ID 1, requestName
+/// 1.3.6.1.4.1.1466.20037. No bind, no credentials, no search.
+const LDAP_STARTTLS_REQUEST: &[u8] = b"\x30\x1d\x02\x01\x01\x77\x18\x80\x16\x31\x2e\x33\x2e\x36\x2e\x31\x2e\x34\x2e\x31\x2e\x31\x34\x36\x36\x2e\x32\x30\x30\x33\x37";
+const LDAP_MAX_REPLY: usize = 64 * 1024;
+
+/// One BER TLV from `buf` at `at`.
+fn ldap_tlv<'a>(buf: &'a [u8], at: &mut usize) -> Result<(u8, &'a [u8])> {
+    let tag = *buf
+        .get(*at)
+        .ok_or_else(|| anyhow!("truncated LDAP reply"))?;
+    *at += 1;
+    let first = *buf
+        .get(*at)
+        .ok_or_else(|| anyhow!("truncated LDAP reply"))?;
+    *at += 1;
+    let len = if first & 0x80 == 0 {
+        first as usize
+    } else {
+        let n = (first & 0x7f) as usize;
+        if n == 0 || n > 4 {
+            bail!("invalid LDAP reply length");
+        }
+        let mut l = 0usize;
+        for _ in 0..n {
+            let b = *buf
+                .get(*at)
+                .ok_or_else(|| anyhow!("truncated LDAP reply"))?;
+            *at += 1;
+            l = (l << 8) | b as usize;
+        }
+        l
+    };
+    let end = (*at)
+        .checked_add(len)
+        .filter(|e| *e <= buf.len())
+        .ok_or_else(|| anyhow!("truncated LDAP reply"))?;
+    let val = &buf[*at..end];
+    *at = end;
+    Ok((tag, val))
+}
+
+/// Read one LDAPMessage envelope from the socket (tag + length + body).
+fn ldap_read_reply(sock: &mut TcpStream) -> Result<(u8, Vec<u8>)> {
+    let mut one = [0u8; 1];
+    sock.read_exact(&mut one)
+        .context("reading the LDAP StartTLS reply")?;
+    let tag = one[0];
+    sock.read_exact(&mut one)
+        .context("reading the LDAP StartTLS reply")?;
+    let first = one[0];
+    let len = if first & 0x80 == 0 {
+        first as usize
+    } else {
+        let n = (first & 0x7f) as usize;
+        if n == 0 || n > 4 {
+            bail!("invalid LDAP reply length");
+        }
+        let mut l = 0usize;
+        for _ in 0..n {
+            sock.read_exact(&mut one)
+                .context("reading the LDAP StartTLS reply")?;
+            l = (l << 8) | one[0] as usize;
+        }
+        l
+    };
+    if len > LDAP_MAX_REPLY {
+        bail!("LDAP reply too large ({len} bytes)");
+    }
+    let mut body = vec![0u8; len];
+    sock.read_exact(&mut body)
+        .context("reading the LDAP StartTLS reply")?;
+    Ok((tag, body))
+}
+
+fn ldap_starttls(sock: &mut TcpStream) -> Result<()> {
+    sock.write_all(LDAP_STARTTLS_REQUEST)?;
+    let (tag, body) = ldap_read_reply(sock)?;
+    if tag != 0x30 {
+        bail!("not an LDAP server (reply tag {tag:#x})");
+    }
+    let mut at = 0;
+    let (id_tag, _) = ldap_tlv(&body, &mut at)?;
+    if id_tag != 0x02 {
+        bail!("not an LDAP server (no message id)");
+    }
+    let (op_tag, op) = ldap_tlv(&body, &mut at).context("malformed LDAP StartTLS reply")?;
+    if op_tag != 0x78 {
+        bail!("LDAP server did not answer StartTLS (reply type {op_tag:#x})");
+    }
+    let mut o = 0;
+    let (rc_tag, rc) = ldap_tlv(op, &mut o).context("malformed LDAP StartTLS reply")?;
+    if rc_tag != 0x0a || rc.len() != 1 {
+        bail!("malformed LDAP StartTLS reply");
+    }
+    let code = rc[0];
+    let mut diag = String::new();
+    if let Ok((t, v)) = ldap_tlv(op, &mut o) {
+        if t == 0x04 {
+            if let Ok((t2, v2)) = ldap_tlv(op, &mut o) {
+                if t2 == 0x04 {
+                    diag = String::from_utf8_lossy(v2)
+                        .chars()
+                        .filter(|c| !c.is_control())
+                        .take(200)
+                        .collect();
+                }
+            }
+        }
+        let _ = v;
+    }
+    if code != 0 {
+        if diag.is_empty() {
+            bail!("LDAP StartTLS rejected (resultCode {code})");
+        }
+        bail!("LDAP StartTLS rejected: {diag} (resultCode {code})");
+    }
+    Ok(())
+}
+
 fn starttls_plain(sock: &mut TcpStream, mode: StartTls) -> Result<()> {
     match mode {
         StartTls::None | StartTls::Mysql | StartTls::Nats => Ok(()),
         StartTls::Mssql => bail!("SQL Server is reached through handshake()"),
+        StartTls::Ldap => ldap_starttls(sock),
         StartTls::Postgres => {
             // Int32 length 8, Int32 SSLRequest code 80877103.
             sock.write_all(&[0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f])?;
@@ -2054,6 +2176,97 @@ mod tests {
         )
         .unwrap_err();
         assert!(format!("{e:#}").contains("SSL turned off"), "{e:#}");
+    }
+
+    #[test]
+    fn ldap_starttls_request_is_a_starttls_extended_request() {
+        let req = LDAP_STARTTLS_REQUEST;
+        assert_eq!(req.len(), 31);
+        assert_eq!(req[0], 0x30);
+        assert_eq!(req[1] as usize, req.len() - 2);
+        let mut at = 2;
+        let (tag, id) = ldap_tlv(req, &mut at).unwrap();
+        assert_eq!((tag, id), (0x02, &[1u8][..]));
+        let (tag, op) = ldap_tlv(req, &mut at).unwrap();
+        assert_eq!(tag, 0x77);
+        let mut o = 0;
+        let (tag, oid) = ldap_tlv(op, &mut o).unwrap();
+        assert_eq!(tag, 0x80);
+        assert_eq!(oid, b"1.3.6.1.4.1.1466.20037");
+        assert_eq!(o, op.len());
+        assert_eq!(at, req.len());
+        // A short body is rejected, not read past.
+        let mut i = 0;
+        assert!(ldap_tlv(&[0x30, 0x05, 0x02], &mut i).is_err());
+    }
+
+    /// A fake LDAP server: reads the StartTLS ExtendedRequest, answers with
+    /// success (resultCode 0) or protocolError (resultCode 2, "error"), then
+    /// speaks TLS with classical groups only.
+    fn ldap_server(ok: bool, connections: usize) -> u16 {
+        let cfg = server_config(vec![kx_group::X25519], false);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(connections) {
+                let mut sock = stream.unwrap();
+                let mut req = [0u8; 31];
+                if sock.read_exact(&mut req).is_err() {
+                    continue;
+                }
+                if req[0] != 0x30 || req.get(9..31) != Some(b"1.3.6.1.4.1.1466.20037".as_slice()) {
+                    let _ = sock.write_all(b"garbage");
+                    continue;
+                }
+                if ok {
+                    let _ =
+                        sock.write_all(b"\x30\x0c\x02\x01\x01\x78\x07\x0a\x01\x00\x04\x00\x04\x00");
+                } else {
+                    let _ = sock.write_all(
+                        b"\x30\x11\x02\x01\x01\x78\x0c\x0a\x01\x02\x04\x00\x04\x05error",
+                    );
+                    continue;
+                }
+                let mut conn = ServerConnection::new(cfg.clone()).unwrap();
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
+                        break;
+                    }
+                }
+                let _ = conn.complete_io(&mut NoIntr(&mut sock));
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn ldap_probe_end_to_end() {
+        let t = Duration::from_secs(5);
+        let p = probe(
+            "127.0.0.1",
+            ldap_server(true, 2),
+            Some("localhost"),
+            StartTls::Ldap,
+            t,
+        )
+        .unwrap();
+        assert!(p.pq_only.is_err());
+        assert_eq!(p.default_group.as_deref(), Some("X25519"));
+        assert_eq!(p.protocol.as_deref(), Some("TLSv1_3"));
+        assert!(p.cert.is_some());
+
+        let e = probe(
+            "127.0.0.1",
+            ldap_server(false, 2),
+            Some("localhost"),
+            StartTls::Ldap,
+            t,
+        )
+        .unwrap_err();
+        assert!(
+            format!("{e:#}").contains("LDAP StartTLS rejected: error (resultCode 2)"),
+            "{e:#}"
+        );
     }
 
     #[test]

@@ -126,6 +126,7 @@ pub fn kind_desc(k: &Kind) -> String {
             StartTls::Mysql => "MySQL SSLRequest, then TLS handshake",
             StartTls::Mssql => "TDS PRELOGIN, then TLS handshake",
             StartTls::Nats => "NATS INFO, then TLS handshake",
+            StartTls::Ldap => "LDAP ExtendedRequest StartTLS, then TLS handshake",
         }
     }
     match k {
