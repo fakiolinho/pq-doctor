@@ -34,9 +34,6 @@ DESCRIPTION = """\
     Each row gets a verdict and a fix; --profile cnsa2 judges against NSA's
     CNSA 2.0 (ML-KEM-1024), and --strict fails a CI job when anything isn't
     ready. Reports: table, JSON, HTML, Markdown, SARIF.
-
-    Run `kubectl pq-doctor --plan` first to see everything it would create
-    and contact, without doing it.
 """
 
 CAVEATS = """\
@@ -44,14 +41,10 @@ CAVEATS = """\
     ClusterRole and ClusterRoleBinding (read-only) and a Job running
     ghcr.io/fakiolinho/pq-doctor, labelled
     app.kubernetes.io/managed-by=pq-doctor-cluster, and removes them after.
-    Your kubectl user needs permission to create them.
+    Your kubectl user needs permission to create them. Where the cluster
+    can't pull from ghcr.io, use an internal registry copy instead.
 
-      kubectl pq-doctor --plan        # what it would do, without doing it
-      kubectl pq-doctor               # audit the current context's cluster
-      kubectl pq-doctor --cleanup     # remove what an interrupted run left
-
-    Where the cluster can't pull from ghcr.io, pass --image with a copy in
-    your registry. Docs: https://fakiolinho.github.io/pq-doctor/guides/kubernetes/
+    Docs: https://fakiolinho.github.io/pq-doctor/guides/kubernetes/
 """
 
 
