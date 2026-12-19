@@ -6,6 +6,7 @@ mod cbom;
 mod cert;
 mod cloud;
 mod cluster;
+mod code;
 mod diff;
 mod docker;
 mod ecs;
@@ -630,6 +631,14 @@ impl Cli {
                 self.min_coverage = judge.min_coverage;
                 (None, None, None, None)
             }
+            (Some(Cmd::Code { rows, judge, .. }), _) => {
+                self.cbom = rows.cbom;
+                self.brief = rows.brief;
+                self.fix = rows.fix;
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                (None, None, None, None)
+            }
             _ => (None, None, None, None),
         };
         if let Some(r) = rows {
@@ -1200,6 +1209,17 @@ enum Cmd {
         /// Exit with status 2 if any new row isn't PQ ready or any row regressed (got worse than BEFORE).
         #[arg(long)]
         fail_on_new: bool,
+    },
+    /// Audit a Laravel/PHP repository's source code for post-quantum gaps: TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline.
+    #[command(display_order = 23)]
+    Code {
+        /// Repository or directory to scan
+        #[arg(default_value = ".", value_name = "PATH")]
+        path: PathBuf,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: MergeJudge,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
@@ -1796,6 +1816,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             }
         }
         Some(Cmd::App { packages, .. }) => plan::files_only(&ctx, "app", &paths(packages)),
+        Some(Cmd::Code { path, .. }) => plan::files_only(&ctx, "code", &[path]),
         Some(Cmd::Verify { pack, .. }) => plan::verify(&ctx, pack),
         Some(Cmd::VerifyReport { file, .. }) => {
             plan::files_only(&ctx, "verify-report", &[file.as_path()])
@@ -3285,6 +3306,13 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             drop(spin);
             let scan = scan?;
             emit(&cli, "app", scan.findings, &scan.footer, &heal::Os::Remote)
+        }
+        Some(Cmd::Code { path, .. }) => {
+            let spin = progress::start("Auditing source code", spin_color(cli.color));
+            let scan = code::scan(path);
+            drop(spin);
+            let scan = scan?;
+            emit(&cli, "code", scan.findings, &scan.footer, &heal::Os::Remote)
         }
     }
 }

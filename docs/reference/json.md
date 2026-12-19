@@ -45,7 +45,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
-| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud-aws`, `cloud-gcp`, `cloud-azure`, `pcap`, `app`, `logs` or `heal`; `fleet` for [`merge`](#fleet-reports-merge). |
+| `scope` | string | The command that made the report: `host` (`scan`), `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud-aws`, `cloud-gcp`, `cloud-azure`, `pcap`, `app`, `code`, `logs` or `heal`; `fleet` for [`merge`](#fleet-reports-merge). |
 | `profile` | string | What PQ ready means in this report: `pq` (any ML-KEM key exchange, the default) or `cnsa2` (CNSA 2.0 key establishment, [CNSA 2.0](../guides/cnsa2.md)); `mixed` for a fleet whose reports differ. Reports from before 1.1 have none: read it as `pq`. |
 | `asset` | string | The name to file the report under: `--asset <NAME>`, or by scope when it isn't given ([below](#asset-by-scope)). |
 | `hostname` | string | The hostname of the machine pq-doctor ran on. |
@@ -63,7 +63,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 `hostname`, `machine_id`, `os` and `labels` describe the machine pq-doctor ran on, for every command: for `probe`, `k8s` and `docker` that's the machine (or pod) that ran the probes, not the targets, and for `heal --from` the machine that made the plan, not the one the saved report came from. `asset` names what the report is about, which for `k8s` and a single-target `probe` is not that machine.
 
 !!! warning "`machine_id` is the scanner, not the asset"
-    Only for `scan` (scope `host`) is `machine_id` the identity of the asset. For `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud-*`, `docker`, `image`, `pcap`, `app` and `logs` it identifies the machine that made the report. Two endpoints probed from one laptop carry the same `machine_id`. A fleet tool that keys assets by `machine_id` should do so only for scope `host`, and use `asset` otherwise.
+    Only for `scan` (scope `host`) is `machine_id` the identity of the asset. For `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud-*`, `docker`, `image`, `pcap`, `app`, `code` and `logs` it identifies the machine that made the report. Two endpoints probed from one laptop carry the same `machine_id`. A fleet tool that keys assets by `machine_id` should do so only for scope `host`, and use `asset` otherwise.
 
 With [`--redact`](security.md#redacted-reports), `asset` and `hostname` are pseudonyms (`host-1a2b3c4d`, `asset-…`), `machine_id` is left out, and host names, addresses, paths and user names in the rows are pseudonyms too; the shape is the same and the report still validates against the schema.
 

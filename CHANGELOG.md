@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Laravel/PHP source scanning (`pq-doctor code [PATH]`).** Starts the `code` command with a read-only, offline audit of Laravel/PHP repositories: detects PHP TLS protocol and group pins (`STREAM_CRYPTO_METHOD_*`, `CURLOPT_SSLVERSION`, `CURLOPT_SSL_EC_CURVES`), OpenSSL configs that leave ML-KEM out, Laravel PostgreSQL `sslmode` defaults, PHP/Laravel outbound HTTP call sites and post-quantum crypto use (ML-DSA-65 via `paragonie/pqcrypto_compat`). Adds `code-*` checks with fixes and glossary entries; the report schema accepts `scope: code`. See the [source-code guide](https://fakiolinho.github.io/pq-doctor/guides/code/).
+
 ## 0.22.0 - 2026-12-19
 
 ### Added

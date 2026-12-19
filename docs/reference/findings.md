@@ -384,6 +384,18 @@ Rows from `pq-doctor app`: a summary row (`app <id> (Android)` or `(iOS)`, `(mac
 - **info**: the summary, the network security config (pins don't limit the key exchange), Bouncy Castle, React Native, and ATS exceptions that only lower the minimum TLS version.
 - **Fix**: update the stack in the row (Flutter, Cronet, Conscrypt, OpenSSL, Go), move Secure Transport code to URLSession or Network.framework, raise the minimum OS when you can, and remove plain-HTTP exceptions. Check real devices with `pq-doctor pcap`. See [Check a mobile app](../guides/apps.md).
 
+## Source code
+
+### PHP and Laravel code {#code}
+
+Rows from `pq-doctor code`: a read-only, offline audit of a Laravel/PHP repository's source. It reads PHP, `composer.json`/`composer.lock` and `openssl*.cnf` files; it skips `vendor/`, `node_modules/`, `storage/`, build output and `tests/`, never reads `.env`, and changes nothing. A code report shows source evidence and does not prove a negotiated handshake.
+
+- **`code-pq-crypto` (info)**: post-quantum crypto calls found in code (`ML-DSA-65` `mldsa65_sign`/`mldsa65_verify`/`mldsa65_seed_keypair`, or ML-KEM calls) and the installed `paragonie/pqcrypto_compat` version. This is not a key-exchange verdict; key exchange is checked by the runtime commands.
+- **`code-php-tls` (not PQ ready)**: PHP hard-codes a TLS protocol below 1.3 (`STREAM_CRYPTO_METHOD_TLSv1_2_*`, `CURLOPT_SSLVERSION`), or `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`. **Fix**: remove the pin and let PHP/curl use the runtime defaults (or include TLS 1.3 and `X25519MLKEM768`), then upgrade the runtime's OpenSSL to 3.5+.
+- **`code-openssl-conf` (not PQ ready)**: an `openssl*.cnf` in the repository sets `Groups`/`Curves` without ML-KEM. **Fix**: remove the override or put `X25519MLKEM768` first, and ensure the runtime uses that config.
+- **`code-laravel-db` (not PQ ready / unknown)**: Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is unknown because it allows a plaintext fallback; `require`/`verify-*` is unknown until the real endpoint is probed. **Fix**: set `DB_SSLMODE=verify-full`, run PostgreSQL 18+ and a client with OpenSSL 3.5+ with an ML-KEM group in `ssl_groups`, and verify with `pq-doctor probe postgres://…`.
+- **`code-php-runtime` (unknown)**: the PHP/Laravel versions and outbound HTTP call sites (`Http::`, Guzzle, `curl_init`) whose TLS comes from PHP's OpenSSL. **Fix**: upgrade the PHP runtime/OpenSSL to 3.5+ (or rebuild the image), then confirm with `pq-doctor scan` and `pq-doctor probe`.
+
 ## Telephony
 
 ### Asterisk SIP signalling {#asterisk-sip}

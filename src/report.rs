@@ -388,11 +388,14 @@ pub const GLOSSARY: &[&str] = &[
     "azure-afd-tls",
     "azure-appservice-tls",
     "cloud-cert",
+    "code",
 ];
 
 /// The glossary anchor for a check (several checks share one entry).
 pub fn glossary_anchor(check: &str) -> &str {
-    if check.starts_with("outbound-") {
+    if check.starts_with("code-") {
+        "code"
+    } else if check.starts_with("outbound-") {
         "outbound"
     } else if check.starts_with("versions-") {
         "versions"
