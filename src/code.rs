@@ -1,9 +1,9 @@
-//! `code`: read a PHP/Laravel, Node/TypeScript or Go repository and report
-//! post-quantum gaps visible in source code.
+//! `code`: read a PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust
+//! repository and report post-quantum gaps visible in source code.
 //!
 //! This is deliberately source-level evidence: it finds hard-coded TLS
 //! protocol/group pins, database TLS policy defaults, outbound HTTP clients
-//! and post-quantum crypto library use. It never runs PHP, Node or Go, changes
+//! and post-quantum crypto library use. It never runs the scanned code, changes
 //! a file or contacts the network; a code row cannot prove what a runtime
 //! negotiates.
 
@@ -25,24 +25,35 @@ const MAX_FILE_BYTES: u64 = 2 << 20;
 const MAX_ITEMS: usize = 100;
 /// Directories that are dependencies, generated output or tests, not app code.
 const SKIP_DIRS: &[&str] = &[
+    ".bundle",
     ".cache",
     ".git",
     ".hg",
+    ".mypy_cache",
     ".next",
+    ".pytest_cache",
+    ".ruby-lsp",
+    ".ruff_cache",
     ".svn",
+    ".tox",
     ".turbo",
+    ".venv",
     ".yarn",
+    "__pycache__",
     "__tests__",
     "build",
     "coverage",
     "dist",
     "node_modules",
+    "site-packages",
+    "spec",
     "storage",
     "target",
     "test",
     "testdata",
     "tests",
     "vendor",
+    "venv",
 ];
 
 pub struct Scan {
@@ -50,7 +61,7 @@ pub struct Scan {
     pub footer: String,
     pub fixes: Vec<SafeFix>,
     pub root: PathBuf,
-    /// Source files read across all supported stacks (PHP, Node/TypeScript, Go).
+    /// Source files read across all supported stacks.
     pub source_files: usize,
 }
 
@@ -119,6 +130,9 @@ struct Source {
     fixes: Vec<SafeFix>,
     node: NodeSource,
     go: GoSource,
+    python: PythonSource,
+    ruby: RubySource,
+    rust: RustSource,
 }
 
 #[derive(Debug, Default)]
@@ -138,6 +152,30 @@ struct GoSource {
 }
 
 #[derive(Debug, Default)]
+struct PythonSource {
+    files: usize,
+    http_calls: Vec<Loc>,
+    pq_calls: Vec<Loc>,
+    tls_pins: Vec<Loc>,
+}
+
+#[derive(Debug, Default)]
+struct RubySource {
+    files: usize,
+    http_calls: Vec<Loc>,
+    pq_calls: Vec<Loc>,
+    tls_pins: Vec<Loc>,
+}
+
+#[derive(Debug, Default)]
+struct RustSource {
+    files: usize,
+    http_calls: Vec<Loc>,
+    pq_calls: Vec<Loc>,
+    tls_pins: Vec<Loc>,
+}
+
+#[derive(Debug, Default)]
 struct NodeInfo {
     /// `engines.node` from package.json, or `.nvmrc` / `.node-version`.
     engine: Option<String>,
@@ -149,6 +187,27 @@ struct NodeInfo {
 #[derive(Debug, Default)]
 struct GoInfo {
     /// The `go` directive from go.mod (or a toolchain line).
+    version: Option<String>,
+    present: bool,
+}
+
+#[derive(Debug, Default)]
+struct PythonInfo {
+    /// `requires-python` from pyproject.toml or `.python-version`.
+    version: Option<String>,
+    present: bool,
+}
+
+#[derive(Debug, Default)]
+struct RubyInfo {
+    /// Ruby version from Gemfile or `.ruby-version`.
+    version: Option<String>,
+    present: bool,
+}
+
+#[derive(Debug, Default)]
+struct RustInfo {
+    /// `rust-version` from Cargo.toml or a toolchain file.
     version: Option<String>,
     present: bool,
 }
@@ -180,6 +239,23 @@ fn is_js_file(lower: &str) -> bool {
 
 fn is_go_file(lower: &str) -> bool {
     lower.ends_with(".go") && !lower.ends_with("_test.go")
+}
+
+fn is_python_file(lower: &str) -> bool {
+    lower.ends_with(".py")
+        && !lower.starts_with("test_")
+        && !lower.ends_with("_test.py")
+        && lower != "conftest.py"
+}
+
+fn is_ruby_file(lower: &str) -> bool {
+    (lower.ends_with(".rb") || lower.ends_with(".rake"))
+        && !lower.ends_with("_spec.rb")
+        && !lower.ends_with("_test.rb")
+}
+
+fn is_rust_file(lower: &str) -> bool {
+    lower.ends_with(".rs")
 }
 
 fn is_openssl_cnf(lower: &str) -> bool {
@@ -220,6 +296,9 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
             if is_php_file(&lower)
                 || is_js_file(&lower)
                 || is_go_file(&lower)
+                || is_python_file(&lower)
+                || is_ruby_file(&lower)
+                || is_rust_file(&lower)
                 || is_openssl_cnf(&lower)
             {
                 files.push(path);
@@ -718,6 +797,490 @@ fn scan_go_file(rel: &str, text: &str, out: &mut GoSource) {
     }
 }
 
+fn python_info(root: &Path) -> PythonInfo {
+    let mut info = PythonInfo::default();
+    for name in ["pyproject.toml", "requirements.txt", "Pipfile", "setup.py"] {
+        if let Some(text) = read_text(&root.join(name)) {
+            info.present = true;
+            if name == "pyproject.toml" {
+                for line in text.lines() {
+                    let t = line.trim();
+                    if t.starts_with('#') || !t.contains("requires-python") {
+                        continue;
+                    }
+                    if let Some(v) = values_after_keys(t, &["requires-python"])
+                        .into_iter()
+                        .next()
+                    {
+                        info.version = Some(v);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if let Some(text) = read_text(&root.join(".python-version")) {
+        let version = text.trim();
+        if !version.is_empty() {
+            info.present = true;
+            info.version = Some(version.to_string());
+        }
+    }
+    info
+}
+
+fn ruby_info(root: &Path) -> RubyInfo {
+    let mut info = RubyInfo::default();
+    if let Some(text) = read_text(&root.join("Gemfile")) {
+        info.present = true;
+        for line in text.lines() {
+            let t = line.trim();
+            if t.starts_with('#') || (!t.starts_with("ruby ") && !t.starts_with("ruby\t")) {
+                continue;
+            }
+            if let Some(v) = quoted_values(t).into_iter().next() {
+                info.version = Some(v);
+                break;
+            }
+        }
+    }
+    if let Some(text) = read_text(&root.join(".ruby-version")) {
+        let version = text.trim();
+        if !version.is_empty() {
+            info.present = true;
+            info.version = Some(version.to_string());
+        }
+    }
+    info
+}
+
+fn rust_info(root: &Path) -> RustInfo {
+    let mut info = RustInfo::default();
+    if let Some(text) = read_text(&root.join("Cargo.toml")) {
+        info.present = true;
+        for line in text.lines() {
+            let t = line.trim();
+            if t.starts_with('#') || !t.contains("rust-version") {
+                continue;
+            }
+            if let Some(v) = values_after_keys(t, &["rust-version"]).into_iter().next() {
+                info.version = Some(v);
+                break;
+            }
+        }
+    }
+    if info.version.is_none() {
+        if let Some(text) = read_text(&root.join(".rust-toolchain")) {
+            let version = text.trim();
+            if !version.is_empty() {
+                info.present = true;
+                info.version = Some(version.to_string());
+            }
+        }
+        if let Some(text) = read_text(&root.join("rust-toolchain.toml")) {
+            info.present = true;
+            for line in text.lines() {
+                let t = line.trim();
+                if t.starts_with("channel") {
+                    if let Some(v) = quoted_values(t).into_iter().next() {
+                        info.version = Some(v);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    info
+}
+
+/// Drop an inline `#` comment outside string literals (Python and Ruby).
+fn strip_hash_comment(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let mut i = 0;
+    let mut quote: Option<u8> = None;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if b == b'\\' && q != b'\'' {
+                i += 2;
+                continue;
+            }
+            if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'\'' | b'"' | b'`' => {
+                quote = Some(b);
+                i += 1;
+            }
+            b'#' => return &line[..i],
+            _ => i += 1,
+        }
+    }
+    line
+}
+
+fn is_legacy_tls_text(text: &str) -> bool {
+    let l = text.to_ascii_lowercase();
+    if l.contains("sslv23") || l.contains("tls_method") {
+        return false;
+    }
+    if l.contains("tlsv1_3")
+        || l.contains("tlsv1.3")
+        || l.contains("tls1_3")
+        || l.contains("tls13")
+        || l.contains("tlsv13")
+    {
+        return false;
+    }
+    [
+        "tlsv1_2", "tlsv1.2", "tlsv1_1", "tlsv1.1", "tlsv1", "tls1_2", "tls1_1", "tls1.2",
+        "tls1.1", "tls1", "tls12", "tls11", "sslv3", "sslv2", "ssl3", "ssl2",
+    ]
+    .iter()
+    .any(|t| l.contains(t))
+}
+
+/// Collect a parenthesized call/argument block starting at line `i`.
+fn paren_block(lines: &[String], i: usize) -> String {
+    let mut out = String::new();
+    let mut depth = 0i32;
+    let mut saw_open = false;
+    for line in lines.iter().skip(i).take(25) {
+        out.push_str(line);
+        out.push(' ');
+        for c in line.chars() {
+            match c {
+                '(' => {
+                    depth += 1;
+                    saw_open = true;
+                }
+                ')' => depth -= 1,
+                _ => {}
+            }
+        }
+        if saw_open && depth <= 0 {
+            break;
+        }
+        if !saw_open && (line.contains(';') || line.ends_with(',')) {
+            break;
+        }
+    }
+    out
+}
+
+fn scan_python_file(rel: &str, text: &str, out: &mut PythonSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let mut triple: Option<&str> = None;
+    for (i, raw_line) in raw.iter().enumerate() {
+        let t = raw_line.trim();
+        if let Some(q) = triple {
+            if raw_line.contains(q) {
+                triple = None;
+            }
+            continue;
+        }
+        if t.starts_with("\"\"\"") || t.starts_with("'''") {
+            let q = if t.starts_with("\"\"\"") {
+                "\"\"\""
+            } else {
+                "'''"
+            };
+            if !t[3..].contains(q) {
+                triple = Some(q);
+            }
+            continue;
+        }
+        let line = strip_hash_comment(raw_line);
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if l.contains("op_no_tlsv1_3") || l.contains("op_no_tls1_3") {
+            Some("OP_NO_TLSv1_3 disables TLS 1.3")
+        } else if let Some(name) = [
+            ("protocol_tlsv1_2", "PROTOCOL_TLSv1_2"),
+            ("protocol_tlsv1_1", "PROTOCOL_TLSv1_1"),
+            ("protocol_tlsv1", "PROTOCOL_TLSv1"),
+            ("protocol_sslv3", "PROTOCOL_SSLv3"),
+            ("protocol_sslv2", "PROTOCOL_SSLv2"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token))
+        .map(|(_, name)| *name)
+        {
+            Some(match name {
+                "PROTOCOL_TLSv1_2" => "PROTOCOL_TLSv1_2 pins TLS below 1.3",
+                "PROTOCOL_TLSv1_1" => "PROTOCOL_TLSv1_1 pins TLS below 1.3",
+                "PROTOCOL_TLSv1" => "PROTOCOL_TLSv1 pins TLS below 1.3",
+                _ => "SSL protocol constant pins TLS below 1.3",
+            })
+        } else if let Some(pos) = l.find("maximum_version") {
+            let after = &l[pos + "maximum_version".len()..];
+            if is_legacy_tls_text(after) {
+                Some("maximum_version caps TLS below 1.3")
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            if out.tls_pins.len() < 50 {
+                out.tls_pins.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: what.to_string(),
+                });
+            }
+        }
+
+        let http = [
+            ("requests.", "requests"),
+            ("httpx.", "httpx"),
+            ("urllib.request.", "urllib"),
+            ("urllib3.", "urllib3"),
+            ("aiohttp.", "aiohttp"),
+            ("http.client.httpsconnection", "http.client"),
+            ("pycurl.", "pycurl"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            if out.http_calls.len() < 50 {
+                out.http_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*what).to_string(),
+                });
+            }
+        }
+
+        let pq = [
+            "ml_kem",
+            "mlkem",
+            "ml_dsa",
+            "kyber_py",
+            "dilithium_py",
+            "oqs.keyencapsulation",
+            "oqs.signature",
+            "oqs.kem",
+            "pyoqs",
+            "liboqs",
+            "pqcrypto",
+        ]
+        .iter()
+        .find(|token| l.contains(*token));
+        if let Some(token) = pq {
+            if out.pq_calls.len() < 50 {
+                out.pq_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*token).to_string(),
+                });
+            }
+        }
+    }
+}
+
+fn scan_ruby_file(rel: &str, text: &str, out: &mut RubySource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let mut in_block_comment = false;
+    for (i, raw_line) in raw.iter().enumerate() {
+        let rt = raw_line.trim();
+        if rt.starts_with("=begin") {
+            in_block_comment = true;
+            continue;
+        }
+        if in_block_comment {
+            if rt.starts_with("=end") {
+                in_block_comment = false;
+            }
+            continue;
+        }
+        let line = strip_hash_comment(raw_line);
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if l.contains("op_no_tlsv1_3") || l.contains("op_no_tls1_3") {
+            Some("OP_NO_TLSv1_3 disables TLS 1.3")
+        } else if let Some(pos) = ["max_version", "ssl_version"]
+            .iter()
+            .filter_map(|k| l.find(k))
+            .min()
+        {
+            let after = &l[pos..];
+            if is_legacy_tls_text(after) {
+                Some(if after.contains("max_version") {
+                    "max_version caps TLS below 1.3"
+                } else {
+                    "ssl_version pins TLS below 1.3"
+                })
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            if out.tls_pins.len() < 50 {
+                out.tls_pins.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: what.to_string(),
+                });
+            }
+        }
+
+        let http = [
+            ("net::http", "Net::HTTP"),
+            ("faraday", "Faraday"),
+            ("httparty", "HTTParty"),
+            ("restclient", "RestClient"),
+            ("excon", "Excon"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            if out.http_calls.len() < 50 {
+                out.http_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*what).to_string(),
+                });
+            }
+        }
+
+        let pq = [
+            "ml_kem",
+            "mlkem",
+            "ml_dsa",
+            "kyber",
+            "dilithium",
+            "oqs.",
+            "oqs::",
+            "require 'oqs'",
+            "require \"oqs\"",
+            "liboqs",
+            "open_quantum_safe",
+            "pqcrypto",
+        ]
+        .iter()
+        .find(|token| l.contains(*token));
+        if let Some(token) = pq {
+            if out.pq_calls.len() < 50 {
+                out.pq_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*token).to_string(),
+                });
+            }
+        }
+    }
+}
+
+fn scan_rust_file(rel: &str, text: &str, out: &mut RustSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    for (i, line) in cleaned.iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if l.contains("no_tlsv1_3") || l.contains("no_tls1_3") {
+            Some("NO_TLSV1_3 disables TLS 1.3")
+        } else if l.contains("with_protocol_versions") {
+            let block = paren_block(&cleaned, i).to_ascii_lowercase();
+            if is_legacy_tls_text(&block) {
+                Some("with_protocol_versions restricts rustls to TLS below 1.3")
+            } else {
+                None
+            }
+        } else if let Some(pos) = ["max_protocol_version", "max_proto_version"]
+            .iter()
+            .filter_map(|k| l.find(k))
+            .min()
+        {
+            let after = &l[pos..];
+            if is_legacy_tls_text(after) {
+                Some("max_protocol_version caps TLS below 1.3")
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            if out.tls_pins.len() < 50 {
+                out.tls_pins.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: what.to_string(),
+                });
+            }
+        }
+
+        let http = [
+            ("reqwest::", "reqwest"),
+            ("hyper::client", "hyper"),
+            ("ureq::", "ureq"),
+            ("surf::", "surf"),
+            ("isahc::", "isahc"),
+            ("attohttpc::", "attohttpc"),
+            ("http_req::", "http_req"),
+            ("curl::easy", "curl"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            if out.http_calls.len() < 50 {
+                out.http_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*what).to_string(),
+                });
+            }
+        }
+
+        let pq = [
+            "ml_kem",
+            "ml-kem",
+            "mlkem",
+            "ml_dsa",
+            "ml-dsa",
+            "mldsa",
+            "pqcrypto",
+            "liboqs",
+            "oqs::",
+            "fips203",
+            "fips204",
+            "kyber",
+            "dilithium",
+        ]
+        .iter()
+        .find(|token| l.contains(*token));
+        if let Some(token) = pq {
+            if out.pq_calls.len() < 50 {
+                out.pq_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*token).to_string(),
+                });
+            }
+        }
+    }
+}
+
 fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> {
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim();
@@ -1020,6 +1583,15 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         } else if is_go_file(&lower) {
             src.go.files += 1;
             scan_go_file(&r, &text, &mut src.go);
+        } else if is_python_file(&lower) {
+            src.python.files += 1;
+            scan_python_file(&r, &text, &mut src.python);
+        } else if is_ruby_file(&lower) {
+            src.ruby.files += 1;
+            scan_ruby_file(&r, &text, &mut src.ruby);
+        } else if is_rust_file(&lower) {
+            src.rust.files += 1;
+            scan_rust_file(&r, &text, &mut src.rust);
         }
 
         if is_openssl_cnf(&lower) {
@@ -1090,9 +1662,19 @@ fn items_many(groups: &[&[Loc]]) -> Vec<Item> {
 
 fn pq_algorithm(what: &str) -> &'static str {
     let w = what.to_ascii_lowercase();
-    if w.contains("mldsa") || w.contains("ml-dsa") {
+    if w.contains("mldsa")
+        || w.contains("ml-dsa")
+        || w.contains("ml_dsa")
+        || w.contains("dilithium")
+        || w.contains("fips204")
+    {
         "ML-DSA-65"
-    } else if w.contains("mlkem") || w.contains("ml-kem") || w.contains("kyber") {
+    } else if w.contains("mlkem")
+        || w.contains("ml-kem")
+        || w.contains("ml_kem")
+        || w.contains("kyber")
+        || w.contains("fips203")
+    {
         "ML-KEM"
     } else {
         "post-quantum crypto"
@@ -1107,12 +1689,27 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
     let php_locs = &src.pq_calls;
     let node_locs = &src.node.pq_calls;
     let go_locs = &src.go.pq_calls;
-    let total = php_locs.len() + node_locs.len() + go_locs.len();
+    let python_locs = &src.python.pq_calls;
+    let ruby_locs = &src.ruby.pq_calls;
+    let rust_locs = &src.rust.pq_calls;
+    let total = php_locs.len()
+        + node_locs.len()
+        + go_locs.len()
+        + python_locs.len()
+        + ruby_locs.len()
+        + rust_locs.len();
     if pkg.is_none() && node.pq_packages.is_empty() && total == 0 {
         return None;
     }
     let mut algos = BTreeSet::new();
-    for loc in php_locs.iter().chain(node_locs).chain(go_locs) {
+    for loc in php_locs
+        .iter()
+        .chain(node_locs)
+        .chain(go_locs)
+        .chain(python_locs)
+        .chain(ruby_locs)
+        .chain(rust_locs)
+    {
         algos.insert(pq_algorithm(&loc.what));
     }
     if algos.is_empty() && !node.pq_packages.is_empty() {
@@ -1128,7 +1725,13 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
     };
     let detail = if total > 0 {
         let algos_text = algos.into_iter().collect::<Vec<_>>().join(" and ");
-        if node_locs.is_empty() && go_locs.is_empty() && node.pq_packages.is_empty() {
+        if node_locs.is_empty()
+            && go_locs.is_empty()
+            && python_locs.is_empty()
+            && ruby_locs.is_empty()
+            && rust_locs.is_empty()
+            && node.pq_packages.is_empty()
+        {
             format!(
                 "Uses {algos_text} in {} PHP location(s){pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
                 php_locs.len()
@@ -1143,6 +1746,15 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
             }
             if !go_locs.is_empty() {
                 parts.push(format!("{} Go", go_locs.len()));
+            }
+            if !python_locs.is_empty() {
+                parts.push(format!("{} Python", python_locs.len()));
+            }
+            if !ruby_locs.is_empty() {
+                parts.push(format!("{} Ruby", ruby_locs.len()));
+            }
+            if !rust_locs.is_empty() {
+                parts.push(format!("{} Rust", rust_locs.len()));
             }
             format!(
                 "Uses {algos_text} in {total} location(s) ({}){pkg_text}{node_pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
@@ -1170,7 +1782,14 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
     Some(
         Finding::new("Post-quantum crypto use", Status::Info, detail)
             .with_check("code-pq-crypto")
-            .with_items(items_many(&[php_locs, node_locs, go_locs])),
+            .with_items(items_many(&[
+                php_locs,
+                node_locs,
+                go_locs,
+                python_locs,
+                ruby_locs,
+                rust_locs,
+            ])),
     )
 }
 
@@ -1467,6 +2086,216 @@ fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
     )
 }
 
+fn python_pins_row(src: &Source) -> Option<Finding> {
+    if src.python.tls_pins.is_empty() {
+        return None;
+    }
+    let first = &src.python.tls_pins[0];
+    let detail = format!(
+        "{} TLS pin(s) in Python code prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let Python's ssl/OpenSSL use the runtime defaults.",
+        src.python.tls_pins.len(),
+        first.what,
+        first.label()
+    );
+    let fix = remedy(
+        "Python code pins TLS below 1.3 or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+        vec![
+            step("Remove the maximum_version / ssl.PROTOCOL_TLSv1_2 / SSLContext protocol / OP_NO_TLSv1_3 pin listed under the row, or include TLS 1.3 explicitly."),
+            step("Upgrade the Python runtime's OpenSSL to 3.5+ (or rebuild the image on a distro/Python build that ships it)."),
+            step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+        ],
+        "pq-doctor code . --fix",
+    );
+    Some(
+        Finding::new("Python TLS configuration", Status::NotPq, detail)
+            .with_check("code-python-tls")
+            .with_items(items(&src.python.tls_pins))
+            .with_fix(fix),
+    )
+}
+
+fn ruby_pins_row(src: &Source) -> Option<Finding> {
+    if src.ruby.tls_pins.is_empty() {
+        return None;
+    }
+    let first = &src.ruby.tls_pins[0];
+    let detail = format!(
+        "{} TLS pin(s) in Ruby code prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let Ruby's OpenSSL use the runtime defaults.",
+        src.ruby.tls_pins.len(),
+        first.what,
+        first.label()
+    );
+    let fix = remedy(
+        "Ruby code pins TLS below 1.3 or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+        vec![
+            step("Remove the max_version / ssl_version / OP_NO_TLSv1_3 pin listed under the row, or include TLS 1.3 explicitly."),
+            step("Upgrade the Ruby runtime and its OpenSSL gem/library to OpenSSL 3.5+."),
+            step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+        ],
+        "pq-doctor code . --fix",
+    );
+    Some(
+        Finding::new("Ruby TLS configuration", Status::NotPq, detail)
+            .with_check("code-ruby-tls")
+            .with_items(items(&src.ruby.tls_pins))
+            .with_fix(fix),
+    )
+}
+
+fn rust_pins_row(src: &Source) -> Option<Finding> {
+    if src.rust.tls_pins.is_empty() {
+        return None;
+    }
+    let first = &src.rust.tls_pins[0];
+    let detail = format!(
+        "{} TLS pin(s) in Rust code prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let rustls/native-tls/OpenSSL use the runtime defaults.",
+        src.rust.tls_pins.len(),
+        first.what,
+        first.label()
+    );
+    let fix = remedy(
+        "Rust code restricts TLS below 1.3 or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+        vec![
+            step("Remove the with_protocol_versions / max_protocol_version / max_proto_version / NO_TLSV1_3 pin listed under the row, or include TLS 1.3 explicitly."),
+            step("Use rustls 0.23+ with aws-lc-rs/ML-KEM enabled, or OpenSSL 3.5+ for native-tls/openssl."),
+            step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+        ],
+        "pq-doctor code . --fix",
+    );
+    Some(
+        Finding::new("Rust TLS configuration", Status::NotPq, detail)
+            .with_check("code-rust-tls")
+            .with_items(items(&src.rust.tls_pins))
+            .with_fix(fix),
+    )
+}
+
+fn python_runtime_row(python: &PythonInfo, src: &Source) -> Option<Finding> {
+    if src.python.files == 0 && !python.present {
+        return None;
+    }
+    let version = python.version.as_deref().unwrap_or("unknown");
+    let stack = format!("Python {version}");
+    let http = if src.python.http_calls.is_empty() {
+        "no outbound HTTP call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP call site(s) use requests/httpx/urllib/aiohttp/pycurl",
+            src.python.http_calls.len()
+        )
+    };
+    let pins = if src.python.tls_pins.is_empty() && src.openssl_pins.is_empty() {
+        "No TLS protocol or group pin was found in code; "
+    } else {
+        "TLS protocol/group pins were also found in code (see Python TLS configuration). "
+    };
+    let detail = format!(
+        "{stack}; {http}. Outbound HTTPS, mail and other Python TLS clients use Python's ssl/OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
+    );
+    let fix = remedy(
+        "Python's ssl module uses the runtime OpenSSL; source code cannot prove ML-KEM until the runtime is upgraded.",
+        vec![
+            code(
+                "Check the Python runtime's OpenSSL and upgrade it to 3.5+ (or rebuild the image on a distro/Python build that ships it):",
+                "python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'",
+            ),
+            step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            step("No code change is needed if the runtime negotiates X25519MLKEM768; use `pq-doctor probe` or `--online` to confirm."),
+        ],
+        "pq-doctor scan   # Python outbound; pq-doctor probe <upstream>",
+    );
+    Some(
+        Finding::new("Python runtime TLS", Status::Unknown, detail)
+            .with_check("code-python-runtime")
+            .with_items(items(&src.python.http_calls))
+            .with_fix(fix),
+    )
+}
+
+fn ruby_runtime_row(ruby: &RubyInfo, src: &Source) -> Option<Finding> {
+    if src.ruby.files == 0 && !ruby.present {
+        return None;
+    }
+    let version = ruby.version.as_deref().unwrap_or("unknown");
+    let stack = format!("Ruby {version}");
+    let http = if src.ruby.http_calls.is_empty() {
+        "no outbound HTTP call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP call site(s) use Net::HTTP/Faraday/HTTParty/RestClient/Excon",
+            src.ruby.http_calls.len()
+        )
+    };
+    let pins = if src.ruby.tls_pins.is_empty() && src.openssl_pins.is_empty() {
+        "No TLS protocol or group pin was found in code; "
+    } else {
+        "TLS protocol/group pins were also found in code (see Ruby TLS configuration). "
+    };
+    let detail = format!(
+        "{stack}; {http}. Outbound HTTPS, mail and other Ruby TLS clients use Ruby's OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
+    );
+    let fix = remedy(
+        "Ruby's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded.",
+        vec![
+            code(
+                "Check the Ruby runtime's OpenSSL and upgrade it to 3.5+ (or rebuild the image on a newer Ruby base image):",
+                "ruby -ropenssl -e 'puts OpenSSL::OPENSSL_VERSION'",
+            ),
+            step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            step("No code change is needed if the runtime negotiates X25519MLKEM768; use `pq-doctor probe` or `--online` to confirm."),
+        ],
+        "pq-doctor scan   # Ruby outbound; pq-doctor probe <upstream>",
+    );
+    Some(
+        Finding::new("Ruby runtime TLS", Status::Unknown, detail)
+            .with_check("code-ruby-runtime")
+            .with_items(items(&src.ruby.http_calls))
+            .with_fix(fix),
+    )
+}
+
+fn rust_runtime_row(rust: &RustInfo, src: &Source) -> Option<Finding> {
+    if src.rust.files == 0 && !rust.present {
+        return None;
+    }
+    let version = rust.version.as_deref().unwrap_or("unknown");
+    let stack = format!("Rust {version}");
+    let http = if src.rust.http_calls.is_empty() {
+        "no outbound HTTP call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP call site(s) use reqwest/hyper/ureq/surf/isahc/curl",
+            src.rust.http_calls.len()
+        )
+    };
+    let pins = if src.rust.tls_pins.is_empty() && src.openssl_pins.is_empty() {
+        "No TLS protocol or group pin was found in code; "
+    } else {
+        "TLS protocol/group pins were also found in code (see Rust TLS configuration). "
+    };
+    let detail = format!(
+        "{stack}; {http}. Rust TLS comes from crates such as rustls, native-tls or openssl; source code alone cannot prove ML-KEM. {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
+    );
+    let fix = remedy(
+        "Rust's TLS stack comes from the linked crate or OpenSSL; source code cannot prove the deployed build's negotiated group.",
+        vec![
+            code(
+                "Check the TLS stack in Cargo.lock and the deployed binary; use rustls 0.23+ with aws-lc-rs/ML-KEM enabled or OpenSSL 3.5+:",
+                "cargo tree -i rustls   # or: cargo tree -i openssl",
+            ),
+            step("Remove any protocol-version or curve pins listed under the row."),
+            step("Run `pq-doctor scan` on the deployed runtime and probe the upstream endpoint."),
+        ],
+        "pq-doctor scan   # Rust outbound; pq-doctor probe <upstream>",
+    );
+    Some(
+        Finding::new("Rust runtime TLS", Status::Unknown, detail)
+            .with_check("code-rust-runtime")
+            .with_items(items(&src.rust.http_calls))
+            .with_fix(fix),
+    )
+}
+
 fn openssl_conf_row(src: &Source) -> Option<Finding> {
     if src.openssl_pins.is_empty() {
         return None;
@@ -1512,6 +2341,12 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
             || dir.join("package.json").is_file()
             || dir.join("go.mod").is_file()
             || dir.join("go.work").is_file()
+            || dir.join("pyproject.toml").is_file()
+            || dir.join("requirements.txt").is_file()
+            || dir.join("setup.py").is_file()
+            || dir.join("Gemfile").is_file()
+            || dir.join(".ruby-version").is_file()
+            || dir.join("Cargo.toml").is_file()
             || dir.join(".git").exists()
         {
             return Ok(dir.to_path_buf());
@@ -1520,8 +2355,8 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
     Ok(start)
 }
 
-/// Scan `root` (PHP/Laravel, Node/TypeScript or Go repository) read-only. No
-/// network, no shell.
+/// Scan `root` (PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust
+/// repository) read-only. No network, no shell.
 pub fn scan(root: &Path) -> Result<Scan> {
     let root = find_root(root)?;
     if !root.is_dir() {
@@ -1532,6 +2367,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
     let composer = composer_info(&root);
     let node = node_info(&root);
     let go = go_info(&root);
+    let python = python_info(&root);
+    let ruby = ruby_info(&root);
+    let rust = rust_info(&root);
     let src = scan_sources(&root, &files)?;
 
     let mut findings = Vec::new();
@@ -1545,6 +2383,15 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = go_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = python_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = ruby_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = rust_pins_row(&src) {
         findings.push(f);
     }
     if let Some(f) = openssl_conf_row(&src) {
@@ -1562,17 +2409,34 @@ pub fn scan(root: &Path) -> Result<Scan> {
     if let Some(f) = go_runtime_row(&go, &src) {
         findings.push(f);
     }
+    if let Some(f) = python_runtime_row(&python, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = ruby_runtime_row(&ruby, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = rust_runtime_row(&rust, &src) {
+        findings.push(f);
+    }
 
     let has_php = src.php_files > 0 || composer.php.is_some() || composer.laravel.is_some();
     let has_node = src.node.files > 0 || node.present;
     let has_go = src.go.files > 0 || go.present;
-    let source_files = src.php_files + src.node.files + src.go.files;
+    let has_python = src.python.files > 0 || python.present;
+    let has_ruby = src.ruby.files > 0 || ruby.present;
+    let has_rust = src.rust.files > 0 || rust.present;
+    let source_files = src.php_files
+        + src.node.files
+        + src.go.files
+        + src.python.files
+        + src.ruby.files
+        + src.rust.files;
     let laravel = composer
         .laravel_lock
         .as_deref()
         .or(composer.laravel.as_deref())
         .unwrap_or("not detected");
-    let footer = if has_node || has_go {
+    let footer = if has_node || has_go || has_python || has_ruby || has_rust {
         let mut scanned = Vec::new();
         if has_php {
             scanned.push(format!("{} PHP file(s)", src.php_files));
@@ -1582,6 +2446,15 @@ pub fn scan(root: &Path) -> Result<Scan> {
         }
         if has_go {
             scanned.push(format!("{} Go file(s)", src.go.files));
+        }
+        if has_python {
+            scanned.push(format!("{} Python file(s)", src.python.files));
+        }
+        if has_ruby {
+            scanned.push(format!("{} Ruby file(s)", src.ruby.files));
+        }
+        if has_rust {
+            scanned.push(format!("{} Rust file(s)", src.rust.files));
         }
         let scanned_text = if scanned.is_empty() {
             "0 source file(s)".to_string()
@@ -1606,6 +2479,24 @@ pub fn scan(root: &Path) -> Result<Scan> {
             stacks.push(format!(
                 "Go: {}",
                 go.version.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_python {
+            stacks.push(format!(
+                "Python: {}",
+                python.version.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_ruby {
+            stacks.push(format!(
+                "Ruby: {}",
+                ruby.version.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_rust {
+            stacks.push(format!(
+                "Rust: {}",
+                rust.version.as_deref().unwrap_or("unknown")
             ));
         }
         let stacks_text = if stacks.is_empty() {
@@ -2170,5 +3061,322 @@ func main() {
         let scan = scan(&root).unwrap();
         assert!(!scan.findings.iter().any(|f| f.check == "code-node-tls"));
         assert!(!scan.findings.iter().any(|f| f.check == "code-go-tls"));
+    }
+    #[test]
+    fn python_repo_flags_tls_pins_and_reports_runtime_and_pq_use() {
+        let root = tmp("python");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "pyproject.toml",
+            "[project]\nrequires-python = \">=3.12\"\n",
+        );
+        write(&root, "requirements.txt", "pqcrypto==0.8\n");
+        write(
+            &root,
+            "app/client.py",
+            r#"import ssl
+import requests
+from pqcrypto.kem import ml_kem_768
+
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)
+ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+ctx.options |= ssl.OP_NO_TLSv1_3
+requests.get("https://example.com")
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-python-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-python-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-pq-crypto", Status::Info)),
+            "{checks:?}"
+        );
+        assert!(!checks.iter().any(|(_, s)| *s == Status::Pq));
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-python-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 3, "{:?}", pins.items);
+        assert!(pins.fix.is_some());
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-python-runtime")
+            .unwrap();
+        assert!(
+            runtime.detail.contains("Python >=3.12"),
+            "{}",
+            runtime.detail
+        );
+        assert!(
+            runtime.detail.contains("1 outbound HTTP call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Python"), "{}", pq.detail);
+        assert!(scan.footer.contains("1 Python file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("Python: >=3.12"), "{}", scan.footer);
+        assert_eq!(scan.source_files, 1);
+    }
+
+    #[test]
+    fn python_allow_tls13_minimum_and_no_tls12_is_not_flagged() {
+        let root = tmp("python-good");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "src/safe.py",
+            r#"'''ssl.PROTOCOL_TLSv1_2
+maximum_version = ssl.TLSVersion.TLSv1_2
+'''
+import ssl
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+ctx.maximum_version = ssl.TLSVersion.TLSv1_3
+ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+ctx.options |= ssl.OP_NO_TLSv1_2
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-python-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn ruby_repo_flags_tls_pins_and_reports_runtime_and_pq_use() {
+        let root = tmp("ruby");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "Gemfile", "ruby \"3.3.0\"\n");
+        write(
+            &root,
+            "app/client.rb",
+            r#"require "net/http"
+require "openssl"
+ctx = OpenSSL::SSL::SSLContext.new
+ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION
+ctx.ssl_version = :TLSv1_2
+ctx.options |= OpenSSL::SSL::OP_NO_TLSv1_3
+Net::HTTP.get(URI("https://example.com"))
+require "pqcrypto/ml_kem"
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-ruby-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-ruby-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-pq-crypto", Status::Info)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-ruby-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 3, "{:?}", pins.items);
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-ruby-runtime")
+            .unwrap();
+        assert!(runtime.detail.contains("Ruby 3.3.0"), "{}", runtime.detail);
+        assert!(
+            runtime.detail.contains("1 outbound HTTP call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Ruby"), "{}", pq.detail);
+        assert!(scan.footer.contains("1 Ruby file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("Ruby: 3.3.0"), "{}", scan.footer);
+        assert_eq!(scan.source_files, 1);
+    }
+
+    #[test]
+    fn ruby_allow_tls13_minimum_and_block_comments_is_not_flagged() {
+        let root = tmp("ruby-good");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "src/safe.rb",
+            r#"=begin
+ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION
+=end
+ctx.max_version = OpenSSL::SSL::TLS1_3_VERSION
+ctx.min_version = OpenSSL::SSL::TLS1_2_VERSION
+ctx.ssl_version = :TLSv1_3
+ctx.options |= OpenSSL::SSL::OP_NO_TLSv1_2
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-ruby-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn rust_repo_flags_tls_pins_and_reports_runtime_and_pq_use() {
+        let root = tmp("rust");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "Cargo.toml",
+            "[package]\nname = \"app\"\nversion = \"0.1.0\"\nrust-version = \"1.89\"\n",
+        );
+        write(
+            &root,
+            "src/main.rs",
+            r#"use rustls::ClientConfig;
+fn main() {
+    let _ = rustls::ClientConfig::builder()
+        .with_protocol_versions(&[
+            &rustls::version::TLS12,
+        ]);
+    let _ = native_tls::TlsConnector::builder()
+        .max_protocol_version(Some(native_tls::Protocol::Tlsv12));
+    let _ = reqwest::get("https://example.com");
+    let _ = ml_kem::MlKem768;
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-rust-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-rust-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-pq-crypto", Status::Info)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-rust-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 2, "{:?}", pins.items);
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-rust-runtime")
+            .unwrap();
+        assert!(runtime.detail.contains("Rust 1.89"), "{}", runtime.detail);
+        assert!(
+            runtime.detail.contains("1 outbound HTTP call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Rust"), "{}", pq.detail);
+        assert!(scan.footer.contains("1 Rust file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("Rust: 1.89"), "{}", scan.footer);
+        assert_eq!(scan.source_files, 1);
+    }
+
+    #[test]
+    fn rust_allow_tls13_and_no_tls12_is_not_flagged() {
+        let root = tmp("rust-good");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "src/main.rs",
+            r#"fn main() {
+    let _ = rustls::ClientConfig::builder()
+        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12]);
+    let _ = native_tls::TlsConnector::builder()
+        .max_protocol_version(Some(native_tls::Protocol::Tlsv13));
+    let _ = openssl::ssl::SslContextBuilder::set_options(SslOptions::NO_TLSV1_2);
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-rust-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn python_ruby_rust_dependency_and_test_files_are_not_scanned() {
+        let root = tmp("skip-python-ruby-rust");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "venv/Bad.py", "ssl.PROTOCOL_TLSv1_2");
+        write(&root, "src/test_bad.py", "ssl.PROTOCOL_TLSv1_2");
+        write(
+            &root,
+            "vendor/Bad.rb",
+            "ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION",
+        );
+        write(
+            &root,
+            "src/foo_spec.rb",
+            "ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION",
+        );
+        write(
+            &root,
+            "target/Bad.rs",
+            "with_protocol_versions(&[&rustls::version::TLS12])",
+        );
+        write(
+            &root,
+            "tests/Bad.rs",
+            "with_protocol_versions(&[&rustls::version::TLS12])",
+        );
+        let scan = scan(&root).unwrap();
+        assert!(!scan.findings.iter().any(|f| f.check == "code-python-tls"));
+        assert!(!scan.findings.iter().any(|f| f.check == "code-ruby-tls"));
+        assert!(!scan.findings.iter().any(|f| f.check == "code-rust-tls"));
     }
 }
