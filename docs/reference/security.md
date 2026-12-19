@@ -119,7 +119,8 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `image <ref>` | The image from the local Docker daemon (`docker image inspect`, `docker image save`, streamed) | **None**: the image must be on this machine's daemon. Air-gapped, a daemon on another machine is refused | Access to the Docker daemon |
 | `image <ref> --online` | As `image <ref>` | The image's registry, TCP 443, through the Docker daemon, only if the daemon doesn't have the image | Access to the Docker daemon |
 | `docker --online` | As `docker` | The image's registry, TCP 443, through the Docker daemon (`ghcr.io` and its blob host `pkg-containers.githubusercontent.com` for the default image); `pq.cloudflareresearch.com` TCP 443 from inside each container | As `docker` |
-| `logs`, `pcap`, `app`, `code` | The files you pass (for `code`: PHP, Composer and `openssl*.cnf` files under the directory; `vendor/`, `node_modules/`, `tests/`, `storage/` and `.env` are skipped) | None | None |
+| `logs`, `pcap`, `app`, `code` | The files you pass (for `code`: PHP, Composer and `openssl*.cnf` files under the directory; `vendor/`, `node_modules/`, `tests/`, `storage/` and `.env` are skipped). `code --write` writes only the matched config lines inside that directory | None | None |
+| `audit [--no-host]` | As `code` (or the repository path) and, unless `--no-host`, as `scan` | As `scan` (unless `--no-host`) plus each `--target` endpoint as `probe` | None |
 | `merge` | The reports you pass: files, every `*.json`/`*.ndjson` under the directories you pass, or stdin; at most 64 MiB each | None | None |
 | `verify <pack>` | The zip, in memory only: nothing is extracted or written | None | None |
 | `pcap --probe --online` | The capture | Each server the capture names for a connection that started before it, TCP on the port the capture saw (usually 443): TLS handshakes, no data; DNS for those names. `--probe` without `--online` stops with an error | None |

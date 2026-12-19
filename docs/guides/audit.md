@@ -1,0 +1,22 @@
+# Audit a project end to end
+
+`pq-doctor audit [PATH]` combines the checks you usually want on a project in one report:
+
+1. **Source code** (`pq-doctor code`): Laravel/PHP TLS pins, OpenSSL config, PostgreSQL `sslmode`, outbound HTTP call sites and PQ crypto use.
+2. **This host** (unless `--no-host`): the same audit as `pq-doctor scan`.
+3. **Endpoints** you name with `--target`: the same probes as `pq-doctor probe`.
+
+```bash
+pq-doctor audit .                              # code + this host
+pq-doctor audit . --no-host                    # code only (fast, CI-friendly)
+pq-doctor audit . --target https://api.example.com --target postgres://db.example:5432
+pq-doctor audit . --fix                        # one prioritized fix plan
+pq-doctor audit . --json -o audit.json         # scope: audit
+pq-doctor audit . --strict                     # exit 2 when something is not PQ ready
+```
+
+`code` auto-detects the repository root from any subdirectory (it walks up to `composer.json` or `.git`), so running `pq-doctor audit .` from `app/Http` still audits the whole repository. When `--no-host` is given and no `--asset` is set, the report's `asset` is the repository directory name.
+
+The report uses the usual table, `--json`, `--format sarif`, `--cbom`, `--fix`, `--redact`, signing and OTLP options. `--plan` shows the host reads, code path and targets before anything runs.
+
+For a code-only CI gate use `pq-doctor code . --strict --format sarif`; for a production-edge watch use `pq-doctor probe`. See [Check source code](code.md) and [Audit this machine](host-audit.md).

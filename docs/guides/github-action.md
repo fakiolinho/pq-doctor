@@ -39,7 +39,7 @@ the job red.
 
 | Input | Default | What it does |
 |---|---|---|
-| `command` | `scan` | The pq-doctor command: `scan`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
+| `command` | `scan` | The pq-doctor command: `scan`, `code`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
 | `args` | `--strict --fix` for `scan`, empty otherwise | Arguments for that command, as one shell string |
 | `version` | action tag | Version to install, for example `0.23.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
 | `install-dir` | runner temp | Where to install the binary |
@@ -58,6 +58,27 @@ the job red.
 Start with `--min-coverage` and raise it as rows turn green; switch to
 `--strict` when nothing is left. Both exit **2** on failure and **3** when there
 was nothing to judge.
+
+## Audit source code (Laravel/PHP)
+
+`pq-doctor code` emits SARIF locations pointing at the real PHP/Composer/config lines, so alerts show inline in GitHub code scanning:
+
+```yaml
+      - uses: actions/checkout@v4
+      - uses: fakiolinho/pq-doctor@v0.23.0
+        with:
+          command: code
+          args: . --strict --format sarif -o pq-code.sarif
+
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: pq-code.sarif
+          category: pq-doctor-code
+```
+
+For a non-blocking first run, omit `--strict`, or use `--min-coverage 0`. `--diff` prints the safe fixes as a unified diff, and `--write` applies them in the workspace (useful before a commit or PR).
 
 ## Probe a list of endpoints
 

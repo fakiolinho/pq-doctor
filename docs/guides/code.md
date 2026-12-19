@@ -7,9 +7,36 @@ It is read-only and offline: it reads PHP, `composer.json`/`composer.lock` and O
 ```bash
 pq-doctor code .                  # table
 pq-doctor code . --fix            # with fix steps
+pq-doctor code . --diff           # unified diff of safe fixes (does not write)
+pq-doctor code . --write          # apply safe fixes, then re-scan
 pq-doctor code . --json          # report (scope: code)
-pq-doctor code . --format sarif  # for code scanning
+pq-doctor code . --format sarif  # for code scanning, with real file/line locations
 pq-doctor code . --strict        # CI gate: exit 2 on a code-level blocker
+```
+
+`code` walks up from the path to the repository root (`composer.json` or `.git`), so it works from a subdirectory such as `app/Http`.
+
+### Safe fixes
+
+`--diff` prints a unified diff and `--write` applies the mechanical ones after checking the line still matches the scan:
+
+- `config/database.php`: change the PostgreSQL `sslmode` default from `disable` / `allow` / `prefer` to `verify-full`.
+- `openssl*.cnf`: put `X25519MLKEM768` first in a `Groups` or `Curves` line that omits ML-KEM.
+
+PHP protocol pins and runtime upgrades are left as printed fix steps; they need human judgment. `--write` changes only files under the scanned repository, never `.env`, and refuses if a line changed since the scan. `--diff` cannot be combined with `--json` or `--cbom`.
+
+In GitHub Actions:
+
+```yaml
+      - uses: fakiolinho/pq-doctor@v0.23.0
+        with:
+          command: code
+          args: . --strict --format sarif -o pq-code.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: pq-code.sarif
+          category: pq-doctor-code
 ```
 
 `PATH` defaults to `.`; pass a repository directory to scan elsewhere. `--asset <name>` names the report, e.g. `pq-doctor code ~/src/control-plane --asset control-plane`.

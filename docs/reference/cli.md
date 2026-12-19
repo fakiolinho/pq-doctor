@@ -26,7 +26,8 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `cloud aws\|gcp\|azure` | An AWS account, Google Cloud project or Azure subscription: every load balancer, CDN, API and app front end's TLS policy, and the managed certificates, through the cloud's own CLI | [Cloud accounts](../guides/cloud.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
-| `code [PATH]` | Audit a Laravel/PHP repository's source code: TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline | [Check source code (Laravel/PHP)](../guides/code.md) |
+| `code [PATH]` | Audit a Laravel/PHP repository's source code: TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline; `--diff`/`--write` for safe fixes | [Check source code (Laravel/PHP)](../guides/code.md) |
+| `audit [PATH]` | Audit a project end to end: source code, this host (unless `--no-host`) and `--target` endpoints in one report | [Audit a project end to end](../guides/audit.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
 | `verify-report <FILE>` | Check a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature and signer | [Signed reports](../guides/verify.md#signed-reports) |
@@ -74,10 +75,10 @@ Each command takes only the options that mean something for it; any other is an 
 | `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)); for `merge`, over every asset's rows | all but `verify`, `verify-report`, `push`, `diff`, `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `verify-report`, `push`, `diff`, `completions`, `man` |
 | `--profile <PROFILE>` | `pq` | What PQ ready means: `pq` (any ML-KEM key exchange) or `cnsa2` (CNSA 2.0 key establishment, strictly: pure ML-KEM-1024 that the TLS server selects, `mlkem1024-sha384` first for SSH; everything else is not PQ ready). `cnsa2` adds up to two TLS handshakes per TLS target. With `--strict` it is the CNSA 2.0 gate ([CNSA 2.0](../guides/cnsa2.md)) | all but `merge`, `diff`, `code`, `verify`, `verify-report`, `push`, `completions`, `man` |
-| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code` |
-| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code` |
-| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `merge` |
-| `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `docker`, `pcap` |
+| `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `audit` |
+| `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `audit` |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `audit`, `merge` |
+| `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `docker`, `pcap`, `audit` |
 | `--ssh-port`, `--https-port`, `--config-root` | | [`scan` options](#scan) | `scan`, `heal` |
 | `--domain <NAME>` | | [`scan` options](#scan) | `scan` |
 
@@ -230,13 +231,27 @@ Reads the manifest or `Info.plist`, native libraries, dex files and framework bi
 
 ## `code`
 
-Audit a Laravel/PHP repository's source code for post-quantum gaps. Read-only and offline; never runs PHP or reads `.env`. Guide: [Check source code (Laravel/PHP)](../guides/code.md).
+Audit a Laravel/PHP repository's source code for post-quantum gaps. Read-only and offline; never runs PHP or reads `.env`; walks up from `PATH` to the repository root (`composer.json` or `.git`). Guide: [Check source code (Laravel/PHP)](../guides/code.md).
 
 | Option | Default | Effect |
 |---|---|---|
-| `[PATH]` | `.` | Repository or source directory to scan |
+| `[PATH]` | `.` | Repository or source directory to scan (root is auto-detected) |
+| `--diff` | off | Print a unified diff of safe fixes without writing (table output only) |
+| `--write` | off | Apply the safe fixes, checking each line still matches the scan, then re-scan |
 
-It reports `code-pq-crypto` (info), `code-php-tls` (not PQ ready), `code-openssl-conf` (not PQ ready), `code-laravel-db` (unknown/not PQ ready) and `code-php-runtime` (unknown). It takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`; `--profile` is not accepted. The report's `scope` is `code`.
+It reports `code-pq-crypto` (info), `code-php-tls` (not PQ ready), `code-openssl-conf` (not PQ ready), `code-laravel-db` (unknown/not PQ ready) and `code-php-runtime` (unknown). SARIF locations point at the real files and lines from the report's items. It takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`; `--profile` is not accepted. The report's `scope` is `code`.
+
+## `audit`
+
+Audit a project end to end. Guide: [Audit a project end to end](../guides/audit.md).
+
+| Option | Default | Effect |
+|---|---|---|
+| `[PATH]` | `.` | Repository or source directory for the `code` scan |
+| `--target <TARGET>` | none | Also probe an endpoint (repeatable): `host[:port]`, `https://`, `ssh://`, `postgres://`, ... |
+| `--no-host` | off | Skip the local host audit; run only source code and `--target` probes |
+
+The report's `scope` is `audit`; it accepts `--strict`, `--min-coverage`, `--profile`, `--fix`, `--brief`, `--cbom` and `--timeout`.
 
 ## `logs`
 

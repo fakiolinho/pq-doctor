@@ -41,6 +41,19 @@ const SKIP_DIRS: &[&str] = &[
 pub struct Scan {
     pub findings: Vec<Finding>,
     pub footer: String,
+    pub fixes: Vec<SafeFix>,
+    pub root: PathBuf,
+    pub php_files: usize,
+}
+
+/// A mechanical, safe edit: one source line changed to another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SafeFix {
+    pub path: String,
+    pub line: usize,
+    pub description: String,
+    pub old: String,
+    pub new: String,
 }
 
 fn step(text: impl Into<String>) -> Step {
@@ -95,6 +108,7 @@ struct Source {
     tls_pins: Vec<Loc>,
     openssl_pins: Vec<Loc>,
     sslmode: Option<(String, Option<String>, String, usize)>,
+    fixes: Vec<SafeFix>,
 }
 
 fn read_text(path: &Path) -> Option<String> {
@@ -257,6 +271,135 @@ fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> 
     None
 }
 
+/// Byte spans (content start, content end) of single/double-quoted PHP strings.
+fn quoted_spans(s: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut it = s.char_indices();
+    while let Some((i, c)) = it.next() {
+        if c != '\'' && c != '"' {
+            continue;
+        }
+        let q = c;
+        let start = i + c.len_utf8();
+        let mut end = None;
+        while let Some((j, ch)) = it.next() {
+            if ch == '\\' {
+                it.next();
+            } else if ch == q {
+                end = Some(j);
+                break;
+            }
+        }
+        if let Some(end) = end {
+            out.push((start, end));
+        }
+    }
+    out
+}
+
+/// Replace the `sslmode` default value in a `config/database.php` line.
+fn replace_sslmode(line: &str, value: &str) -> Option<String> {
+    let (_, rhs) = line.split_once("=>")?;
+    let spans = quoted_spans(rhs);
+    let target = spans
+        .iter()
+        .rev()
+        .find(|(a, b)| rhs[*a..*b].eq_ignore_ascii_case(value))?;
+    let new_rhs = format!("{}{}{}", &rhs[..target.0], "verify-full", &rhs[target.1..]);
+    let at = line.find("=>")? + 2;
+    Some(format!("{}{}", &line[..at], new_rhs))
+}
+
+/// Add X25519MLKEM768 first to an OpenSSL `Groups`/`Curves` line.
+fn add_pq_group(line: &str) -> Option<String> {
+    let eq = line.find('=')?;
+    let after = &line[eq + 1..];
+    let lead = after.len() - after.trim_start().len();
+    let value = after.trim();
+    if value.is_empty() || value.to_ascii_lowercase().contains("mlkem") {
+        return None;
+    }
+    Some(format!(
+        "{}X25519MLKEM768:{}",
+        &line[..eq + 1 + lead],
+        value
+    ))
+}
+
+/// Unified diff of the safe fixes, sorted by path and line.
+pub fn render_diff(fixes: &[SafeFix]) -> String {
+    let mut sorted = fixes.to_vec();
+    sorted.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
+    let mut out = String::new();
+    let mut last = String::new();
+    for f in sorted {
+        if f.path != last {
+            out.push_str(&format!("--- a/{}\n+++ b/{}\n", f.path, f.path));
+            last = f.path.clone();
+        }
+        out.push_str(&format!(
+            "@@ -{},1 +{},1 @@\n-{}\n+{}\n",
+            f.line, f.line, f.old, f.new
+        ));
+    }
+    out
+}
+
+fn split_ending(line: &str) -> (&str, &str) {
+    if let Some(b) = line.strip_suffix("\r\n") {
+        (b, "\r\n")
+    } else if let Some(b) = line.strip_suffix('\n') {
+        (b, "\n")
+    } else {
+        (line, "")
+    }
+}
+
+/// Apply safe fixes under `root`, checking that each line still matches the
+/// scan, and return the files changed.
+pub fn apply_fixes(root: &Path, fixes: &[SafeFix]) -> Result<Vec<String>> {
+    let mut by_path: std::collections::BTreeMap<&str, Vec<&SafeFix>> =
+        std::collections::BTreeMap::new();
+    for f in fixes {
+        if Path::new(&f.path).is_absolute()
+            || Path::new(&f.path)
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            bail!("refusing to write outside the repository: {}", f.path);
+        }
+        by_path.entry(&f.path).or_default().push(f);
+    }
+    let mut changed = Vec::new();
+    for (rel, mut list) in by_path {
+        let path = root.join(rel);
+        let text =
+            fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        let mut lines: Vec<String> = text.split_inclusive('\n').map(str::to_string).collect();
+        list.sort_by_key(|f| f.line);
+        for f in list {
+            let idx = f
+                .line
+                .checked_sub(1)
+                .with_context(|| format!("invalid line {} in {}", f.line, rel))?;
+            let line = lines
+                .get(idx)
+                .with_context(|| format!("{rel}:{} no longer exists", f.line))?;
+            let (body, ending) = split_ending(line);
+            if body != f.old {
+                bail!(
+                    "{rel}:{} changed since the scan; run pq-doctor code again",
+                    f.line
+                );
+            }
+            lines[idx] = format!("{}{}", f.new, ending);
+        }
+        fs::write(&path, lines.concat()).with_context(|| format!("writing {}", path.display()))?;
+        changed.push(rel.to_string());
+    }
+    Ok(changed)
+}
+
 fn scan_sources(root: &Path, files: &[PathBuf], composer: &Composer) -> Result<Source> {
     let mut src = Source::default();
     for path in files {
@@ -269,6 +412,23 @@ fn scan_sources(root: &Path, files: &[PathBuf], composer: &Composer) -> Result<S
             src.php_files += 1;
             if r == "config/database.php" {
                 src.sslmode = parse_sslmode(&text);
+                if let Some((value, _, _, line)) = &src.sslmode {
+                    if matches!(value.as_str(), "disable" | "allow" | "prefer") {
+                        if let Some(old_line) = text.lines().nth(line.saturating_sub(1)) {
+                            if let Some(new_line) = replace_sslmode(old_line, value) {
+                                src.fixes.push(SafeFix {
+                                    path: r.clone(),
+                                    line: *line,
+                                    description: format!(
+                                        "set PostgreSQL sslmode default from {value} to verify-full"
+                                    ),
+                                    old: old_line.to_string(),
+                                    new: new_line,
+                                });
+                            }
+                        }
+                    }
+                }
             }
             for (i, line) in text.lines().enumerate() {
                 let trimmed = line.trim();
@@ -400,6 +560,18 @@ fn scan_sources(root: &Path, files: &[PathBuf], composer: &Composer) -> Result<S
                             line: i + 1,
                             what: format!("{val} leaves out X25519MLKEM768"),
                         });
+                        if let Some(old_line) = text.lines().nth(i) {
+                            if let Some(new_line) = add_pq_group(old_line) {
+                                src.fixes.push(SafeFix {
+                                    path: r.clone(),
+                                    line: i + 1,
+                                    description: "add X25519MLKEM768 first in OpenSSL groups"
+                                        .into(),
+                                    old: old_line.to_string(),
+                                    new: new_line,
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -638,12 +810,32 @@ fn openssl_conf_row(src: &Source) -> Option<Finding> {
     )
 }
 
+/// Walk up from `path` to the nearest repository root (`composer.json` or
+/// `.git`), so `pq-doctor code` works from any subdirectory.
+pub fn find_root(path: &Path) -> Result<PathBuf> {
+    if !path.exists() {
+        bail!("{} does not exist", path.display());
+    }
+    let start = if path.is_dir() {
+        path.to_path_buf()
+    } else {
+        path.parent().unwrap_or(path).to_path_buf()
+    };
+    let start = start.canonicalize().unwrap_or(start);
+    for dir in start.ancestors() {
+        if dir.join("composer.json").is_file() || dir.join(".git").exists() {
+            return Ok(dir.to_path_buf());
+        }
+    }
+    Ok(start)
+}
+
 /// Scan `root` (a Laravel/PHP repository) read-only. No network, no shell.
 pub fn scan(root: &Path) -> Result<Scan> {
+    let root = find_root(root)?;
     if !root.is_dir() {
         bail!("{} is not a directory", root.display());
     }
-    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let mut files = Vec::new();
     walk(&root, &root, &mut files)?;
     let composer = composer_info(&root);
@@ -678,7 +870,13 @@ pub fn scan(root: &Path) -> Result<Scan> {
         laravel,
         composer.php.as_deref().unwrap_or("unknown"),
     );
-    Ok(Scan { findings, footer })
+    Ok(Scan {
+        findings,
+        footer,
+        fixes: src.fixes,
+        root,
+        php_files: src.php_files,
+    })
 }
 
 #[cfg(test)]
@@ -856,6 +1054,39 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
             .unwrap();
         assert_eq!(row.status, Status::NotPq);
         assert!(row.items[0].name.ends_with("docker/openssl.cnf:2"));
+    }
+
+    #[test]
+    fn safe_fixes_render_and_apply() {
+        let root = tmp("fixes");
+        fs::create_dir_all(&root).unwrap();
+        laravel(&root);
+        write(
+            &root,
+            "docker/openssl.cnf",
+            "[system_default_sect]\nGroups = prime256v1:secp384r1\n",
+        );
+        let first = scan(&root).unwrap();
+        assert_eq!(first.fixes.len(), 2, "{:?}", first.fixes);
+        let diff = render_diff(&first.fixes);
+        assert!(diff.contains("--- a/config/database.php"), "{diff}");
+        assert!(diff.contains("verify-full"), "{diff}");
+        assert!(
+            diff.contains("+Groups = X25519MLKEM768:prime256v1:secp384r1"),
+            "{diff}"
+        );
+        let changed = apply_fixes(&first.root, &first.fixes).unwrap();
+        assert!(changed.contains(&"config/database.php".to_string()));
+        assert!(changed.contains(&"docker/openssl.cnf".to_string()));
+        let db = fs::read_to_string(root.join("config/database.php")).unwrap();
+        assert!(db.contains("env('DB_SSLMODE', 'verify-full')"), "{db}");
+        let cnf = fs::read_to_string(root.join("docker/openssl.cnf")).unwrap();
+        assert!(
+            cnf.contains("Groups = X25519MLKEM768:prime256v1:secp384r1"),
+            "{cnf}"
+        );
+        let rescan = scan(&root).unwrap();
+        assert!(rescan.fixes.is_empty());
     }
 
     #[test]

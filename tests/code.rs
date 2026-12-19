@@ -132,10 +132,172 @@ fn code_pin_fails_strict_and_sarif_has_a_result() {
     assert!(out.status.success());
     let sarif: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let results = sarif["runs"][0]["results"].as_array().unwrap();
+    let hit = results
+        .iter()
+        .find(|r| r["ruleId"] == "code-php-tls")
+        .unwrap();
+    let loc = &hit["locations"][0]["physicalLocation"];
+    assert_eq!(loc["artifactLocation"]["uri"], "app/Legacy.php");
+    assert_eq!(loc["region"]["startLine"], 2);
+}
+
+#[test]
+fn code_diff_prints_without_writing_and_write_applies_fix() {
+    let root = laravel_fixture();
+    let db = root.join("config/database.php");
+    let before = fs::read_to_string(&db).unwrap();
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--diff"])
+        .output()
+        .unwrap();
     assert!(
-        results.iter().any(|r| r["ruleId"] == "code-php-tls"),
-        "{sarif}"
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
     );
+    let diff = String::from_utf8_lossy(&out.stdout);
+    assert!(diff.contains("--- a/config/database.php"), "{diff}");
+    assert!(
+        diff.contains("-    'sslmode' => env('DB_SSLMODE', 'prefer'),"),
+        "{diff}"
+    );
+    assert!(
+        diff.contains("+    'sslmode' => env('DB_SSLMODE', 'verify-full'),"),
+        "{diff}"
+    );
+    assert_eq!(
+        fs::read_to_string(&db).unwrap(),
+        before,
+        "--diff must not write"
+    );
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--write", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let db_row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-laravel-db")
+        .unwrap();
+    assert!(
+        db_row["detail"].as_str().unwrap().contains("verify-full"),
+        "{db_row}"
+    );
+    let after = fs::read_to_string(&db).unwrap();
+    assert!(
+        after.contains("env('DB_SSLMODE', 'verify-full')"),
+        "{after}"
+    );
+
+    // --diff cannot be combined with --json.
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--diff", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn code_finds_the_repository_root_from_a_subdirectory() {
+    let root = laravel_fixture();
+    let sub = root.join("app");
+    let out = bin()
+        .args(["code", sub.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let checks: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["check"].as_str().unwrap())
+        .collect();
+    assert!(checks.contains(&"code-laravel-db"), "{checks:?}");
+    assert!(checks.contains(&"code-php-runtime"), "{checks:?}");
+}
+
+#[test]
+fn audit_no_host_combines_code_and_targets() {
+    let root = laravel_fixture();
+    let out = bin()
+        .args([
+            "audit",
+            root.to_str().unwrap(),
+            "--no-host",
+            "--json",
+            "--target",
+            "foo://bad",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let schema: serde_json::Value = serde_json::from_str(SCHEMA).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(&v)
+        .map(|e| format!("{e} at {}", e.instance_path()))
+        .collect();
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+    assert_eq!(v["scope"], "audit");
+    assert_eq!(v["asset"], root.file_name().unwrap().to_str().unwrap());
+    let layers: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["layer"].as_str().unwrap())
+        .collect();
+    assert!(
+        layers.contains(&"Database TLS config (PostgreSQL)"),
+        "{layers:?}"
+    );
+    assert!(layers.contains(&"foo://bad"), "{layers:?}");
+}
+
+#[test]
+fn audit_plan_describes_host_code_and_targets() {
+    let root = laravel_fixture();
+    let out = bin()
+        .args([
+            "audit",
+            root.to_str().unwrap(),
+            "--plan",
+            "--json",
+            "--target",
+            "https://example.com",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let plan: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(plan["command"], "audit");
+    assert!(plan["outbound"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|x| x.as_str().unwrap().contains("https://example.com")));
 }
 
 #[test]

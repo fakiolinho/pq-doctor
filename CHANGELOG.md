@@ -4,6 +4,13 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **End-to-end project audit:** `pq-doctor audit [PATH]` combines the Laravel/PHP source scan, the host audit (unless `--no-host`) and `--target` probes in one report and fix plan.
+- **Repo-root auto-detection:** `pq-doctor code` walks up from the given path to `composer.json` or `.git`, so it works from any subdirectory.
+- **Safe source fixes:** `pq-doctor code --diff` prints a unified diff of mechanical fixes (PostgreSQL `sslmode` default to `verify-full`, OpenSSL group lists); `--write` applies them after checking the line still matches, then re-scans.
+- **Inline SARIF locations:** `pq-doctor code --format sarif` now points at the real PHP/Composer/config file and line from each row, instead of a placeholder URI. Added the GitHub Action snippet for code scanning in the action guide.
+
 ## 0.23.0 - 2026-12-19
 
 ### Added

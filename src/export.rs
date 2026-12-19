@@ -163,12 +163,34 @@ pub fn sarif(r: &Report) -> Value {
                     format!("pq-doctor/{}/{}", r.scope, uri_part(&f.asset)),
                 )
             };
-            Some(json!({
-                "ruleId": f.check,
-                "ruleIndex": index,
-                "level": level,
-                "message": { "text": text },
-                "locations": [{
+            let mut locations = Vec::new();
+            if r.scope == "code" || f.check.starts_with("code-") {
+                for item in &f.items {
+                    if let Some((path, line)) = code_location(&item.name) {
+                        if locations.iter().any(|l: &Value| {
+                            l["physicalLocation"]["artifactLocation"]["uri"].as_str()
+                                == Some(path.as_str())
+                                && l["physicalLocation"]["region"]["startLine"].as_u64()
+                                    == Some(line as u64)
+                        }) {
+                            continue;
+                        }
+                        locations.push(json!({
+                            "physicalLocation": {
+                                "artifactLocation": { "uri": path },
+                                "region": { "startLine": line }
+                            },
+                            "logicalLocations": [{
+                                "name": f.layer,
+                                "fullyQualifiedName": format!("{asset}/{}", f.layer),
+                                "kind": "resource"
+                            }]
+                        }));
+                    }
+                }
+            }
+            if locations.is_empty() {
+                locations.push(json!({
                     "physicalLocation": {
                         "artifactLocation": { "uri": uri },
                         "region": { "startLine": 1 }
@@ -178,7 +200,14 @@ pub fn sarif(r: &Report) -> Value {
                         "fullyQualifiedName": format!("{asset}/{}", f.layer),
                         "kind": "resource"
                     }]
-                }],
+                }));
+            }
+            Some(json!({
+                "ruleId": f.check,
+                "ruleIndex": index,
+                "level": level,
+                "message": { "text": text },
+                "locations": locations,
                 "partialFingerprints": { "pqDoctorFindingId/v1": f.id },
                 "properties": props
             }))
@@ -207,6 +236,16 @@ pub fn sarif(r: &Report) -> Value {
             }
         }]
     })
+}
+
+/// A source location from a `code` row item, `path:line`.
+fn code_location(name: &str) -> Option<(String, u32)> {
+    let (path, line) = name.rsplit_once(':')?;
+    if path.is_empty() || path.contains(['\n', '\r']) {
+        return None;
+    }
+    let line: u32 = line.parse().ok()?;
+    (line > 0).then(|| (path.replace('\\', "/"), line))
 }
 
 /// An asset name as one URI path segment.
