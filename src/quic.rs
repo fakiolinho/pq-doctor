@@ -1421,6 +1421,29 @@ mod tests {
         assert_eq!(decode_pn(Some(0x101), 0xff, 8), 0xff);
     }
 
+    /// Receive one datagram for a mock server. On Windows a UDP socket can
+    /// report `ConnectionReset` (WSAECONNRESET) after an earlier reply hit the
+    /// port of a client socket that had already closed; the socket is still
+    /// valid and must keep listening for the next handshake.
+    fn mock_recv(sock: &UdpSocket, buf: &mut [u8]) -> Option<(usize, std::net::SocketAddr)> {
+        loop {
+            match sock.recv_from(buf) {
+                Ok(v) => return Some(v),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::ConnectionReset
+                            | std::io::ErrorKind::ConnectionAborted
+                            | std::io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(_) => return None,
+            }
+        }
+    }
+
     /// A minimal UDP QUIC responder: decrypt the client Initial just enough
     /// to learn its Connection IDs, then answer with a ServerHello naming
     /// `group`. No full TLS state machine; enough to exercise the active probe.
@@ -1430,7 +1453,7 @@ mod tests {
         std::thread::spawn(move || {
             let mut buf = vec![0u8; 65_535];
             for _ in 0..32 {
-                let Ok((n, peer)) = sock.recv_from(&mut buf) else {
+                let Some((n, peer)) = mock_recv(&sock, &mut buf) else {
                     break;
                 };
                 let d = &buf[..n];
@@ -1503,7 +1526,7 @@ mod tests {
         std::thread::spawn(move || {
             let mut buf = vec![0u8; 65_535];
             for _ in 0..64 {
-                let Ok((n, peer)) = sock.recv_from(&mut buf) else {
+                let Some((n, peer)) = mock_recv(&sock, &mut buf) else {
                     break;
                 };
                 let d = &buf[..n];
