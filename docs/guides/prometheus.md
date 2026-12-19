@@ -8,7 +8,7 @@ pq-doctor merge reports/ --format prometheus -o pq_doctor_fleet.prom
 pq-doctor diff before.json after.json --format prometheus
 ```
 
-It works for every report command (`scan`, `probe`, `k8s`, `logs`, `heal`, ...), `merge`, and `diff`. `--format prometheus` is not available for `verify`, `verify-report`, `push` or with `--cbom`.
+It works for every report command (`scan`, `probe`, `k8s`, `logs`, `heal`, ...), `merge`, and `diff`. `--format prometheus` is not available for `verify`, `verify-report`, `push` or with `--cbom`. For push-based collection, the same metric model can be sent over OTLP/HTTP with [`--otel-endpoint`](otlp.md).
 
 ## Metrics
 

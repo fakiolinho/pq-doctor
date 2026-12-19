@@ -209,6 +209,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.20.
 | `--asset <name>` | The `asset` the report is filed under (default: the hostname). |
 | `--asset-label k=v` | Add a label to the report's `labels`, e.g. `env=prod`. Repeatable. |
 | `--sign-key <file>` | Sign the JSON report with an Ed25519 PKCS#8 key (PEM or DER), adding a `signature` field; `--sign-pq-key <file>` adds an optional ML-DSA-65 co-signature. Works with `--json` and `push`. |
+| `--otel-endpoint <url>` | Push OTLP/HTTP JSON metrics for the report to a collector (same metric model as Prometheus; headers/token from environment variables only). Off by default. |
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |

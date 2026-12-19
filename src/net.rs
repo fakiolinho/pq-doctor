@@ -83,6 +83,8 @@ pub enum Why {
     /// `pq-doctor push`: the report to the fleet server the user named.
     /// A named target, like `probe`'s: no `--online` needed.
     Push,
+    /// Optional OTLP/HTTP metrics export to the collector the user named.
+    Otel,
 }
 
 impl Why {
@@ -94,6 +96,7 @@ impl Why {
             Why::Gh => "gh API handshake",
             Why::Pull => "docker pull",
             Why::Push => "push",
+            Why::Otel => "OTLP metrics",
         }
     }
 }
@@ -349,7 +352,7 @@ impl Gate {
             Why::Local => Some(format!(
                 "refusing {what}: this step connects only to this machine"
             )),
-            Why::Target(_) | Why::Push => None,
+            Why::Target(_) | Why::Push | Why::Otel => None,
             Why::Outbound | Why::Gh | Why::Pull if self.online => None,
             Why::Outbound | Why::Gh | Why::Pull => Some(format!(
                 "refusing {what}: it needs --online (nothing leaves this machine without it)"
@@ -867,6 +870,7 @@ mod tests {
             Why::Gh,
             Why::Pull,
             Why::Push,
+            Why::Otel,
         ] {
             let e = g.allow("example.com", 443, why).unwrap_err();
             assert!(format!("{e}").contains("air-gapped by --airgapped"), "{e}");

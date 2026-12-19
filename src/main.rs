@@ -25,6 +25,7 @@ mod mesh;
 mod net;
 mod nomad;
 mod openssl;
+mod otlp;
 mod outside;
 mod par;
 mod pcap;
@@ -181,6 +182,12 @@ struct Cli {
     /// reports signed with --sign-key.
     #[arg(long, global = true, value_name = "FILE", requires = "sign_key")]
     sign_pq_key: Option<PathBuf>,
+
+    /// Export metrics to this OTLP/HTTP JSON endpoint (e.g. http://localhost:4318; /v1/metrics
+    /// is appended). Also read OTEL_EXPORTER_OTLP_METRICS_ENDPOINT / OTEL_EXPORTER_OTLP_ENDPOINT.
+    /// Tokens and extra headers come from environment variables only.
+    #[arg(long, global = true, value_name = "URL")]
+    otel_endpoint: Option<String>,
 
     /// The scan options, for `pq-doctor` with no command (which runs `scan`).
     #[command(
@@ -694,6 +701,24 @@ impl Cli {
                     "--sign-key signs JSON reports: use --json (or --format json), or `pq-doctor push`",
                 ));
             }
+        }
+        if self.otel_endpoint.is_some()
+            && matches!(
+                self.command,
+                Some(
+                    Cmd::Verify { .. }
+                        | Cmd::VerifyReport { .. }
+                        | Cmd::Push { .. }
+                        | Cmd::Completions { .. }
+                        | Cmd::Man
+                        | Cmd::TraceServer { .. }
+                )
+            )
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "--otel-endpoint exports metrics for report commands, merge and diff",
+            ));
         }
         Ok(())
     }
@@ -1315,6 +1340,16 @@ fn emit_with(
     };
     let coverage = coverage.unwrap_or_else(|| Coverage::of(&findings));
     let code = exit_for(cli, &findings, &coverage);
+    let otel_report = if otlp::configured(cli.otel_endpoint.as_deref()) {
+        Some(cli.report(
+            scope,
+            findings.clone(),
+            coverage,
+            summary.as_ref().map(|s| s.json.clone()),
+        ))
+    } else {
+        None
+    };
     let out = if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
         format!("{}\n", serde_json::to_string_pretty(&bom)?)
@@ -1335,6 +1370,14 @@ fn emit_with(
         }
     };
     cli.deliver(&out)?;
+    if let Some(rep) = otel_report {
+        otlp::export_report(
+            cli.otel_endpoint.as_deref(),
+            Duration::from_secs(cli.timeout.max(1)),
+            &rep,
+            &[],
+        )?;
+    }
     Ok(code)
 }
 
@@ -1785,6 +1828,9 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         ),
     };
     let mut p = p;
+    if let Some(line) = otlp::plan_line(cli.otel_endpoint.as_deref(), ctx.gate.airgap.is_some())? {
+        p.outbound.push(line);
+    }
     if let Some(k) = &cli.sign_key {
         p.reads.push(k.display().to_string());
     }
@@ -2151,6 +2197,26 @@ fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Resu
     let f = fleet::build(loaded.reports, all, by, r);
     let coverage = Coverage::of(&f.findings);
     let code = exit_for(cli, &f.findings, &coverage);
+    let otel_report = if otlp::configured(cli.otel_endpoint.as_deref()) {
+        if cli.wants_default_asset() {
+            cli.default_asset(Some("fleet".into()));
+        }
+        let ids: Vec<String> = f.findings.iter().map(|x| x.id.clone()).collect();
+        let mut rep = cli.report(
+            "fleet",
+            f.findings.clone(),
+            coverage,
+            Some(f.summary(by, skipped)),
+        );
+        for (x, id) in rep.findings.iter_mut().zip(ids) {
+            x.id = id;
+        }
+        rep.exposure = exposure::build(&rep.findings);
+        rep.profile = f.profile();
+        Some(rep)
+    } else {
+        None
+    };
     let out = if cli.cbom {
         format!("{}\n", serde_json::to_string_pretty(&f.cbom(now() as i64))?)
     } else {
@@ -2218,6 +2284,14 @@ fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Resu
         }
     };
     cli.deliver(&out)?;
+    if let Some(rep) = otel_report {
+        otlp::export_report(
+            cli.otel_endpoint.as_deref(),
+            Duration::from_secs(cli.timeout.max(1)),
+            &rep,
+            &f.assets,
+        )?;
+    }
     Ok(code)
 }
 
@@ -2332,13 +2406,19 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 _ => unreachable!("format checked in resolve"),
             };
             cli.deliver(&out)?;
-            Ok(ExitCode::from(
-                if *fail_on_new && d.summary.needs_attention > 0 {
-                    2
-                } else {
-                    0
-                },
-            ))
+            let code = if *fail_on_new && d.summary.needs_attention > 0 {
+                2
+            } else {
+                0
+            };
+            if otlp::configured(cli.otel_endpoint.as_deref()) {
+                otlp::export_diff(
+                    cli.otel_endpoint.as_deref(),
+                    Duration::from_secs(cli.timeout.max(1)),
+                    &d,
+                )?;
+            }
+            Ok(ExitCode::from(code))
         }
         Some(Cmd::Merge {
             sources,
@@ -3013,6 +3093,11 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             }
             let coverage = Coverage::of(&findings);
             let code = exit_for(&cli, &findings, &coverage);
+            let otel_report = if otlp::configured(cli.otel_endpoint.as_deref()) {
+                Some(cli.report("heal", findings.clone(), coverage, None))
+            } else {
+                None
+            };
             let out = match cli.format() {
                 Format::Markdown | Format::Sarif | Format::Prometheus => {
                     cli.render(&cli.report("heal", findings, coverage, None))?
@@ -3050,6 +3135,14 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 }
             };
             cli.deliver(&out)?;
+            if let Some(rep) = otel_report {
+                otlp::export_report(
+                    cli.otel_endpoint.as_deref(),
+                    Duration::from_secs(cli.timeout.max(1)),
+                    &rep,
+                    &[],
+                )?;
+            }
             Ok(code)
         }
         Some(Cmd::Logs { files, .. }) => {
