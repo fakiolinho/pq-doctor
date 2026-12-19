@@ -98,7 +98,7 @@ pq-doctor probe --file endpoints.txt --cbom > cbom.json   # an inventory for you
 
 - Coverage is a count, not a score: rows judged PQ ready out of rows with a verdict. "Fix first" in the report says which rows matter most. A high percentage can still hide one exposed classical endpoint, so read the red rows.
 - pq-doctor is evidence for your plan, not a certification. It says what was negotiated when it ran.
-- The deadlines you'll be asked about are NIST's (classical key exchange deprecated after 2030, disallowed after 2035) and your sector's. Today the work is mostly upgrades, driven by your platform teams' release cycles.
+- The deadlines you'll be asked about are NIST's (classical key exchange deprecated after 2030, disallowed after 2035), your sector's, and industry targets such as Microsoft's end-of-2027 target for critical systems after AI-accelerated cryptographic risk. Today the work is mostly upgrades and removing pinned configs, driven by your platform teams' release cycles; see [hybrid cryptography and crypto-agility](../concepts/crypto-agility.md).
 - For an estate, run it where the servers are (CI, a cron job, the Kubernetes CronJob) and collect the JSON.
 
 **Next:** [Share an HTML report](../guides/html-report.md) · [What post-quantum means](../concepts/what-is-pq.md) · [How pq-doctor decides](../concepts/how-it-works.md)

@@ -15,6 +15,8 @@ In 2024 NIST standardised **ML-KEM** (FIPS 203, formerly Kyber), a key-encapsula
 | TLS 1.3 | `X25519MLKEM768` (also `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) | RFC 10024 (Aug 2026) |
 | SSH | `mlkem768x25519-sha256` (and the older `sntrup761x25519-sha512`) | RFC 10042 (Aug 2026) |
 
+**Hybrid** means keeping the classical exchange alongside ML-KEM, so a new problem in either one doesn't break the session. **Crypto-agility** is the operational side: keeping algorithm choices in configuration and up-to-date libraries instead of hard-coding a group list, so the stack can move again when standards or risks change. See [Hybrid and crypto-agility](crypto-agility.md).
+
 ## Key exchange vs authentication
 
 There are two separate migrations, and pq-doctor grades the first:
@@ -41,6 +43,7 @@ pq-doctor shows the signature scheme on every TLS row (`auth ECDSA_NISTP256_SHA2
 | UK NCSC | Discovery and plan | 2028 | [NCSC: migration timelines](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines) |
 | | Highest-priority migrations | 2031 | [NCSC: migration timelines](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines) |
 | | Complete | 2035 | [NCSC: migration timelines](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines) |
+| Microsoft (industry target) | Critical products and services to hybrid PQC, accelerated from 2029; cites AI-accelerated cryptographic risk and crypto-agility work in the Linux Foundation PQCA | End of 2027 | [Microsoft Security blog](https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/) |
 
 For most organisations the near-term ask is **inventory and evidence**: know what's classical, have a plan, and show progress. A pq-doctor run with `--json` is a dated, per-layer record of exactly that.
 
@@ -56,8 +59,21 @@ The practical question it raises: where do we still depend on classical public-k
 
 The summary gives a count per algorithm and the ids of the rows that use each, so you can go from an algorithm to its endpoints. It only lists what is in use. It makes no claim about which algorithms the statement concerns, and pq-doctor doesn't guess. It is built from the same evidence as the [CBOM](../reference/cbom.md), and a test keeps the two in agreement. In JSON it is the top-level `exposure` object ([JSON output](../reference/json.md#the-envelope)).
 
+## The 2027 industry target and crypto-agility
+
+On 18 December 2026 Microsoft moved its target for critical products and services to hybrid PQC from 2029 to the **end of 2027**, citing AI-accelerated discoveries of weaknesses in classical cryptography as well as future quantum risk ([Microsoft Security blog](https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/)). Microsoft joined the Linux Foundation's [Post-Quantum Cryptography Alliance (PQCA)](https://pqca.org/) to work on an industry standard for **cryptographic agility** — changing algorithms through configuration rather than rewriting applications — and joined Amazon, Anthropic, Apple, Cloudflare, Google, Meta, OpenAI and Oracle in a joint statement supporting accelerated PQC adoption.
+
+For an organisation, that changes the emphasis in three ways:
+
+1. **Inventory now, not later.** Build a living record of where classical key exchange and certificates remain: hosts, containers, Kubernetes, endpoints, cloud policies, applications and packets. pq-doctor's `--json`, `--cbom`, signed reports, `merge` and `diff` are built for that.
+2. **Prefer hybrid and config-driven defaults.** Avoid pinned group lists and protocol pins; let the TLS library and runtime defaults negotiate hybrid ML-KEM, and keep them current.
+3. **Treat migration as continuous.** Use `pq-doctor diff` or baseline reports to see what regressed or got fixed between runs, and keep evidence to show progress.
+
 ## Further reading
 
+- [Microsoft: Accelerating the transition to stronger cryptography](https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/)
+- [Joint industry statement on accelerating post-quantum cryptography](https://www.anthropic.com/news/joint-statement-post-quantum-cryptography)
+- [Post-Quantum Cryptography Alliance (PQCA)](https://pqca.org/)
 - [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)
 - [OpenSSH and post-quantum](https://www.openssh.com/pq.html)
 - [Cloudflare: the state of post-quantum](https://blog.cloudflare.com/tag/post-quantum/)

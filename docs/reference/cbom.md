@@ -9,7 +9,7 @@ Every TLS row records the server's certificate: key algorithm and size, signatur
   x tls legacy.example.com    not PQ ready  TLS 1.2, classical only: secp256r1; cert RSA-2048 (classical), expires in 8 days
 ```
 
-NIST IR 8547 deprecates RSA and elliptic-curve keys after 2030 and disallows them after 2035, so this list is the start of the authentication migration. With `--json`, the full details are under each row's `evidence.cert`.
+NIST IR 8547 deprecates RSA and elliptic-curve keys after 2030 and disallows them after 2035, and industry targets are moving earlier for critical systems (see [Hybrid cryptography and crypto-agility](../concepts/crypto-agility.md)), so this list is the start of the authentication migration. With `--json`, the full details are under each row's `evidence.cert`.
 
 ## CBOM
 

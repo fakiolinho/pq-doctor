@@ -83,7 +83,7 @@ hide:
     ```
 <!-- /screenshot:scan -->
 
-Traffic recorded today can be decrypted once a large quantum computer exists ("harvest now, decrypt later"). The fix is hybrid **ML-KEM** key exchange, which browsers, OpenSSL 3.5, OpenSSH 10, Go and Cloudflare now turn on by default. But not every layer gets it. An old distro, a config line pinned years ago, a database that can't use it yet, or a runtime with its own TLS library quietly stays classical.
+Traffic recorded today can be decrypted once a large quantum computer exists ("harvest now, decrypt later"), and AI-accelerated cryptographic risk is moving industry timelines earlier — Microsoft now targets end of 2027 for critical systems. The fix is hybrid **ML-KEM** key exchange, which browsers, OpenSSL 3.5, OpenSSH 10, Go and Cloudflare now turn on by default. But not every layer gets it. An old distro, a config line pinned years ago, a database that can't use it yet, or a runtime with its own TLS library quietly stays classical.
 
 pq-doctor finds those layers and tells you how to fix each one.
 
