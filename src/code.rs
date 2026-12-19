@@ -1191,8 +1191,60 @@ fn scan_rust_file(rel: &str, text: &str, out: &mut RustSource) {
         .iter()
         .map(|l| strip_line_comment(l).to_string())
         .collect();
+    let mut skip_test = false;
+    let mut skip_depth = 0i32;
+    let mut pending_test = false;
     for (i, line) in cleaned.iter().enumerate() {
         let trimmed = line.trim();
+        if skip_test {
+            for c in line.chars() {
+                if c == '{' {
+                    skip_depth += 1;
+                } else if c == '}' {
+                    skip_depth -= 1;
+                }
+            }
+            if skip_depth <= 0 {
+                skip_test = false;
+            }
+            continue;
+        }
+        if pending_test {
+            let mut depth = 0i32;
+            for c in line.chars() {
+                if c == '{' {
+                    depth += 1;
+                } else if c == '}' {
+                    depth -= 1;
+                }
+            }
+            if depth > 0 {
+                skip_test = true;
+                skip_depth = depth;
+            }
+            pending_test = false;
+            continue;
+        }
+        let is_test_attr = trimmed.starts_with("#[cfg(test)]")
+            || trimmed.starts_with("#[test]")
+            || trimmed.starts_with("#[tokio::test]");
+        if is_test_attr {
+            let mut depth = 0i32;
+            for c in line.chars() {
+                if c == '{' {
+                    depth += 1;
+                } else if c == '}' {
+                    depth -= 1;
+                }
+            }
+            if depth > 0 {
+                skip_test = true;
+                skip_depth = depth;
+            } else if !trimmed.ends_with(';') {
+                pending_test = true;
+            }
+            continue;
+        }
         if trimmed.is_empty() || trimmed.starts_with("/*") || trimmed.starts_with('*') {
             continue;
         }
@@ -3373,6 +3425,11 @@ fn main() {
             &root,
             "tests/Bad.rs",
             "with_protocol_versions(&[&rustls::version::TLS12])",
+        );
+        write(
+            &root,
+            "src/lib.rs",
+            "#[cfg(test)]\nmod tests {\n    fn t() {\n        let _ = with_protocol_versions(&[&rustls::version::TLS12]);\n    }\n}\n",
         );
         let scan = scan(&root).unwrap();
         assert!(!scan.findings.iter().any(|f| f.check == "code-python-tls"));
