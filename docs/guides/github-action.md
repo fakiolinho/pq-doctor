@@ -59,9 +59,9 @@ Start with `--min-coverage` and raise it as rows turn green; switch to
 `--strict` when nothing is left. Both exit **2** on failure and **3** when there
 was nothing to judge.
 
-## Audit source code (Laravel/PHP)
+## Audit source code (PHP, Node/TypeScript, Go, Python, Ruby, Rust)
 
-`pq-doctor code` emits SARIF locations pointing at the real PHP/Composer/config lines, so alerts show inline in GitHub code scanning:
+`pq-doctor code` emits SARIF locations pointing at the real source and config lines, so alerts show inline in GitHub code scanning:
 
 ```yaml
       - uses: actions/checkout@v4

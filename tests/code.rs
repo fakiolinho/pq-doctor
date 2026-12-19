@@ -1,5 +1,5 @@
-//! `pq-doctor code`: the Laravel/PHP source scanner, its JSON envelope, SARIF
-//! output, `--plan` and `--strict`.
+//! `pq-doctor code`: the PHP/Laravel, Node/TypeScript and Go source scanner,
+//! its JSON envelope, SARIF output, `--plan` and `--strict`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -323,4 +323,230 @@ fn code_plan_lists_the_path_and_nothing_else() {
         "{plan}"
     );
     assert_eq!(plan["outbound"], serde_json::json!(["none"]));
+}
+
+fn node_fixture() -> PathBuf {
+    let root = tmp("node-repo");
+    fs::create_dir_all(root.join("src")).unwrap();
+    write(
+        &root,
+        "package.json",
+        r#"{"engines":{"node":">=22"},"dependencies":{"@noble/post-quantum":"^0.4.0"}}"#,
+    );
+    write(
+        &root,
+        "src/client.ts",
+        r#"import tls from 'node:tls';
+const opts = { maxVersion: 'TLSv1.2' };
+await fetch('https://example.com');
+const key = crypto.generateKeyPairSync('ml-kem-768');
+"#,
+    );
+    root
+}
+
+fn go_fixture() -> PathBuf {
+    let root = tmp("go-repo");
+    fs::create_dir_all(root.join("cmd")).unwrap();
+    write(&root, "go.mod", "module example.com/app\n\ngo 1.24.0\n");
+    write(
+        &root,
+        "main.go",
+        r#"package main
+
+import "net/http"
+
+func main() {
+    _ = http.Client{}
+}
+"#,
+    );
+    root
+}
+
+#[test]
+fn code_node_fixture_matches_schema_and_sarif() {
+    let root = node_fixture();
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    assert_eq!(v["scope"], "code");
+    let checks: Vec<(&str, &str)> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["check"].as_str().unwrap(), f["status"].as_str().unwrap()))
+        .collect();
+    assert!(checks.contains(&("code-node-tls", "not_pq")), "{checks:?}");
+    assert!(
+        checks.contains(&("code-node-runtime", "unknown")),
+        "{checks:?}"
+    );
+    assert!(checks.contains(&("code-pq-crypto", "info")), "{checks:?}");
+    assert!(!checks.iter().any(|(c, _)| c.starts_with("code-php-")));
+
+    // Root detection walks up from src/ to package.json.
+    let sub = root.join("src");
+    let v = validate(&["code", sub.to_str().unwrap(), "--json"]);
+    assert_eq!(v["scope"], "code");
+    assert!(
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "code-node-tls"),
+        "{v}"
+    );
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--strict", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--format", "sarif"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let sarif: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let hit = sarif["runs"][0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["ruleId"] == "code-node-tls")
+        .unwrap();
+    let loc = &hit["locations"][0]["physicalLocation"];
+    assert_eq!(loc["artifactLocation"]["uri"], "src/client.ts");
+    assert_eq!(loc["region"]["startLine"], 2);
+}
+
+#[test]
+fn code_go_fixture_schema_and_audit_auto_detection() {
+    let root = go_fixture();
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let checks: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["check"].as_str().unwrap())
+        .collect();
+    assert!(checks.contains(&"code-go-runtime"), "{checks:?}");
+    assert!(!checks.iter().any(|c| c.starts_with("code-php-")));
+
+    // `audit --no-host` includes the Go source scan, not only PHP.
+    let v = validate(&["audit", root.to_str().unwrap(), "--no-host", "--json"]);
+    assert_eq!(v["scope"], "audit");
+    assert_eq!(v["asset"], root.file_name().unwrap().to_str().unwrap());
+    let checks: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["check"].as_str().unwrap())
+        .collect();
+    assert!(checks.contains(&"code-go-runtime"), "{checks:?}");
+
+    // Root detection walks up from cmd/ to go.mod.
+    let sub = root.join("cmd");
+    let v = validate(&["code", sub.to_str().unwrap(), "--json"]);
+    assert!(
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "code-go-runtime"),
+        "{v}"
+    );
+}
+
+fn python_ruby_rust_fixture() -> PathBuf {
+    let root = tmp("polyglot");
+    fs::create_dir_all(root.join("app")).unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    write(
+        &root,
+        "pyproject.toml",
+        "[project]\nrequires-python = \">=3.12\"\n",
+    );
+    write(&root, "Gemfile", "ruby \"3.3.0\"\n");
+    write(
+        &root,
+        "Cargo.toml",
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\nrust-version = \"1.89\"\n",
+    );
+    write(
+        &root,
+        "app/client.py",
+        "import ssl\nctx.maximum_version = ssl.TLSVersion.TLSv1_2\nimport requests\n",
+    );
+    write(
+        &root,
+        "app/client.rb",
+        "ctx = OpenSSL::SSL::SSLContext.new\nctx.max_version = OpenSSL::SSL::TLS1_2_VERSION\nNet::HTTP.get(URI(\"https://example.com\"))\n",
+    );
+    write(
+        &root,
+        "src/main.rs",
+        "fn main() {\n    let _ = rustls::ClientConfig::builder().with_protocol_versions(&[&rustls::version::TLS12]);\n    let _ = reqwest::get(\"https://example.com\");\n}\n",
+    );
+    root
+}
+
+#[test]
+fn code_python_ruby_rust_fixture_matches_schema_and_strict() {
+    let root = python_ruby_rust_fixture();
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    assert_eq!(v["scope"], "code");
+    let checks: Vec<(&str, &str)> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["check"].as_str().unwrap(), f["status"].as_str().unwrap()))
+        .collect();
+    for check in ["code-python-tls", "code-ruby-tls", "code-rust-tls"] {
+        assert!(checks.contains(&(check, "not_pq")), "{checks:?}");
+    }
+    for check in [
+        "code-python-runtime",
+        "code-ruby-runtime",
+        "code-rust-runtime",
+    ] {
+        assert!(checks.contains(&(check, "unknown")), "{checks:?}");
+    }
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--strict", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--format", "sarif"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let sarif: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let results = sarif["runs"][0]["results"].as_array().unwrap();
+    for (check, file) in [
+        ("code-python-tls", "app/client.py"),
+        ("code-ruby-tls", "app/client.rb"),
+        ("code-rust-tls", "src/main.rs"),
+    ] {
+        let hit = results.iter().find(|r| r["ruleId"] == check).unwrap();
+        assert_eq!(
+            hit["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+            file
+        );
+    }
+
+    // `audit --no-host` includes all supported stacks.
+    let v = validate(&["audit", root.to_str().unwrap(), "--no-host", "--json"]);
+    assert_eq!(v["scope"], "audit");
+    let checks: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["check"].as_str().unwrap())
+        .collect();
+    assert!(checks.contains(&"code-python-tls"), "{checks:?}");
+    assert!(checks.contains(&"code-ruby-tls"), "{checks:?}");
+    assert!(checks.contains(&"code-rust-tls"), "{checks:?}");
 }
