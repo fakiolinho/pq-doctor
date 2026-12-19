@@ -13,6 +13,7 @@
   <a href="https://fakiolinho.github.io/pq-doctor/"><strong>Documentation</strong></a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/">Quickstart</a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/concepts/coverage/">Coverage guide</a> ·
+  <a href="https://fakiolinho.github.io/pq-doctor/blog/2026-12-19-pqc-deadline-moved-to-2027/">Blog</a> ·
   <a href="https://github.com/fakiolinho/pq-doctor/releases">Releases</a>
 </p>
 
