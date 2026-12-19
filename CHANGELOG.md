@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Docker Desktop extension.** Added a local Docker Desktop extension under `docker-extension/`: scan this host, audit a Laravel/PHP repository, probe an endpoint and view fix plans from a Docker Desktop tab. Ships signed `pq-doctor` release binaries as host executables for macOS/Linux/Windows on amd64/arm64; offline and read-only by default.
+
 ## 0.24.0 - 2026-12-19
 
 ### Added
