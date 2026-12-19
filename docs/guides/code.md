@@ -1,20 +1,20 @@
-# Check source code (Laravel/PHP)
+# Check source code (PHP, Node/TypeScript, Go)
 
-`pq-doctor code` audits a repository's source code for post-quantum gaps that live in the code rather than on a running host. The first supported stack is **Laravel / PHP**.
+`pq-doctor code` audits a repository's source code for post-quantum gaps that live in the code rather than on a running host. It supports **PHP/Laravel**, **Node/TypeScript** and **Go**.
 
-It is read-only and offline: it reads PHP, `composer.json`/`composer.lock` and OpenSSL config files, never runs PHP, changes nothing, and contacts no network. Files under `vendor/`, `node_modules/`, `storage/`, build output and `tests/` are skipped; `.env` files are never read.
+It is read-only and offline: it reads source files, manifests (`composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod`) and OpenSSL config files, never runs PHP, Node or Go, changes nothing, and contacts no network. Dependencies, build output, test directories and Go `_test.go` files are skipped; `.env` files are never read.
 
 ```bash
 pq-doctor code .                  # table
 pq-doctor code . --fix            # with fix steps
 pq-doctor code . --diff           # unified diff of safe fixes (does not write)
 pq-doctor code . --write          # apply safe fixes, then re-scan
-pq-doctor code . --json          # report (scope: code)
-pq-doctor code . --format sarif  # for code scanning, with real file/line locations
-pq-doctor code . --strict        # CI gate: exit 2 on a code-level blocker
+pq-doctor code . --json           # report (scope: code)
+pq-doctor code . --format sarif   # for code scanning, with real file/line locations
+pq-doctor code . --strict         # CI gate: exit 2 on a code-level blocker
 ```
 
-`code` walks up from the path to the repository root (`composer.json` or `.git`), so it works from a subdirectory such as `app/Http`.
+`code` walks up from the path to the repository root (`composer.json`, `package.json`, `go.mod`, `go.work` or `.git`), so it works from a subdirectory such as `app/Http`, `src/` or `cmd/`.
 
 ### Safe fixes
 
@@ -23,7 +23,7 @@ pq-doctor code . --strict        # CI gate: exit 2 on a code-level blocker
 - `config/database.php`: change the PostgreSQL `sslmode` default from `disable` / `allow` / `prefer` to `verify-full`.
 - `openssl*.cnf`: put `X25519MLKEM768` first in a `Groups` or `Curves` line that omits ML-KEM.
 
-PHP protocol pins and runtime upgrades are left as printed fix steps; they need human judgment. `--write` changes only files under the scanned repository, never `.env`, and refuses if a line changed since the scan. `--diff` cannot be combined with `--json` or `--cbom`.
+TLS pins in PHP, Node/TypeScript and Go and runtime upgrades are left as printed fix steps; they need human judgment. `--write` changes only files under the scanned repository, never `.env`, and refuses if a line changed since the scan. `--diff` cannot be combined with `--json` or `--cbom`.
 
 In GitHub Actions:
 
@@ -45,13 +45,19 @@ In GitHub Actions:
 
 | Check | Status | What it looks at |
 |---|---|---|
-| `code-pq-crypto` | info | Post-quantum crypto use in code: `ML-DSA-65` signing/verification (`mldsa65_sign`, `mldsa65_verify`, `mldsa65_seed_keypair`) and ML-KEM calls, plus `paragonie/pqcrypto_compat` in Composer. This is a note, not a key-exchange verdict. |
+| `code-pq-crypto` | info | Post-quantum crypto use in code: PHP `ML-DSA-65` (`mldsa65_sign`, `mldsa65_verify`, `mldsa65_seed_keypair`), ML-KEM calls and `paragonie/pqcrypto_compat`; Node/TypeScript `ml-kem-768`/`ml-kem-1024`/`ml-dsa-65`, `@noble/post-quantum`, `crystals-kyber`; Go `crypto/mlkem`, `crypto/mldsa`, `crypto/hpke` and Cloudflare CIRCL. This is a note, not a key-exchange verdict. |
 | `code-php-tls` | not PQ ready | Hard-coded PHP TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `STREAM_CRYPTO_METHOD_TLSv1_2_*` / TLS 1.1 / 1.0 / SSLv3, `CURLOPT_SSLVERSION` pinned below TLS 1.3, or `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`. |
+| `code-node-tls` | not PQ ready | Node/TypeScript TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `maxVersion` / `DEFAULT_MAX_VERSION` below TLS 1.3, `secureProtocol` forced to a legacy TLS method, or `ecdhCurve` / `DEFAULT_ECDH_CURVE` set to classical curves without `X25519MLKEM768`. |
+| `code-go-tls` | not PQ ready | Go TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `MaxVersion` below `tls.VersionTLS13`, `CurvePreferences` without `tls.X25519MLKEM768`, or `tlsmlkem=0` / `tlskyber=0` (including `//go:debug`). `CipherSuites` does not disable TLS 1.3 suites and is not flagged. |
 | `code-openssl-conf` | not PQ ready | An `openssl*.cnf` in the source tree whose `Groups`/`Curves` override leaves ML-KEM out. |
 | `code-laravel-db` | unknown / not PQ ready | Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is unknown because it permits plaintext fallback; `require`/`verify-*` is unknown until the real endpoint is probed. |
 | `code-php-runtime` | unknown | PHP/Laravel version constraints and outbound HTTP call sites (`Http::`, Guzzle, `curl_init`). PHP's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-node-runtime` | unknown | Node version constraints (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch()`, `axios`, `http(s).request/get`). Node's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade Node to a build with OpenSSL 3.5+ and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-go-runtime` | unknown | The `go.mod` Go/toolchain version and outbound HTTP/gRPC/TLS call sites (`net/http`, gRPC, `crypto/tls`). Go's `crypto/tls` decides outbound TLS (Go 1.24+ enables X25519MLKEM768 by default), but the deployed build and runtime still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
 
-## Laravel example
+## Examples
+
+PHP/Laravel:
 
 ```text
 pq-doctor · code · 3 layers checked
@@ -65,11 +71,38 @@ pq-doctor · code · 3 layers checked
   2 unknown · 1 info · 0 of 2 layers PQ ready (0%)
 ```
 
+Node/TypeScript:
+
+```text
+pq-doctor · code · 3 layers checked
+
+  i Post-quantum crypto use  info          Uses ML-KEM in 1 location(s) (1 Node/TypeScript); Node
+                                           packages: @noble/post-quantum. ...
+  x Node TLS configuration   not PQ ready  1 TLS pin(s) in Node/TypeScript code prevent TLS 1.3 or
+                                           hybrid ML-KEM (first: maxVersion pins TLS below 1.3 at
+                                           src/client.ts:2); ...
+  ? Node runtime TLS         unknown       Node >=22; 1 outbound HTTP call site(s) use
+                                           fetch()/axios/http(s). ...
+```
+
+Go:
+
+```text
+pq-doctor · code · 2 layers checked
+
+  x Go TLS configuration  not PQ ready  1 TLS pin(s) in Go code prevent TLS 1.3 or hybrid ML-KEM
+                                        (first: MaxVersion caps TLS below 1.3 at main.go:10); ...
+  ? Go runtime TLS        unknown       Go 1.24.0; 1 outbound HTTP/gRPC/TLS call site(s) use
+                                        net/http/gRPC/crypto/tls. ...
+
+  1 not PQ ready · 1 unknown · 0 of 2 layers PQ ready (0%)
+```
+
 A code report is **source evidence**: it finds pins, defaults and dependencies, not what a running server negotiates. Pair it with `pq-doctor scan` in the runtime/container and `pq-doctor probe` against the real endpoints.
 
 ## What it does not do
 
-- It does not execute PHP, load Composer autoloaders, or read `.env` secrets.
-- It does not inspect vendor code or generated caches; upgrade/scan the runtime for those.
+- It does not execute PHP, Node or Go, load dependencies, or read `.env` secrets.
+- It does not inspect vendor or `node_modules` code or generated caches; upgrade/scan the runtime for those.
 - It does not cover Laravel's application-level encryption choices such as `config/app.php` `cipher` (symmetric encryption is a different migration from key exchange).
-- It does not yet support other frameworks or languages; more parsers can be added behind the same `code` command.
+- It does not yet cover Java/JSSE, Python, Ruby or generic proxy/application configs beyond `openssl*.cnf`; more parsers can be added behind the same `code` command.

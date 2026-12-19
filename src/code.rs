@@ -1,10 +1,11 @@
-//! `code`: read a Laravel/PHP repository and report post-quantum gaps visible
-//! in source code.
+//! `code`: read a PHP/Laravel, Node/TypeScript or Go repository and report
+//! post-quantum gaps visible in source code.
 //!
 //! This is deliberately source-level evidence: it finds hard-coded TLS
 //! protocol/group pins, database TLS policy defaults, outbound HTTP clients
-//! and post-quantum crypto library use. It never runs PHP, changes a file or
-//! contacts the network; a code row cannot prove what a runtime negotiates.
+//! and post-quantum crypto library use. It never runs PHP, Node or Go, changes
+//! a file or contacts the network; a code row cannot prove what a runtime
+//! negotiates.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -24,16 +25,22 @@ const MAX_FILE_BYTES: u64 = 2 << 20;
 const MAX_ITEMS: usize = 100;
 /// Directories that are dependencies, generated output or tests, not app code.
 const SKIP_DIRS: &[&str] = &[
+    ".cache",
     ".git",
     ".hg",
     ".next",
     ".svn",
+    ".turbo",
+    ".yarn",
+    "__tests__",
     "build",
+    "coverage",
     "dist",
     "node_modules",
     "storage",
     "target",
     "test",
+    "testdata",
     "tests",
     "vendor",
 ];
@@ -43,7 +50,8 @@ pub struct Scan {
     pub footer: String,
     pub fixes: Vec<SafeFix>,
     pub root: PathBuf,
-    pub php_files: usize,
+    /// Source files read across all supported stacks (PHP, Node/TypeScript, Go).
+    pub source_files: usize,
 }
 
 /// A mechanical, safe edit: one source line changed to another.
@@ -109,6 +117,40 @@ struct Source {
     openssl_pins: Vec<Loc>,
     sslmode: Option<(String, Option<String>, String, usize)>,
     fixes: Vec<SafeFix>,
+    node: NodeSource,
+    go: GoSource,
+}
+
+#[derive(Debug, Default)]
+struct NodeSource {
+    files: usize,
+    http_calls: Vec<Loc>,
+    pq_calls: Vec<Loc>,
+    tls_pins: Vec<Loc>,
+}
+
+#[derive(Debug, Default)]
+struct GoSource {
+    files: usize,
+    http_calls: Vec<Loc>,
+    pq_calls: Vec<Loc>,
+    tls_pins: Vec<Loc>,
+}
+
+#[derive(Debug, Default)]
+struct NodeInfo {
+    /// `engines.node` from package.json, or `.nvmrc` / `.node-version`.
+    engine: Option<String>,
+    /// Direct post-quantum packages listed in package.json.
+    pq_packages: Vec<String>,
+    present: bool,
+}
+
+#[derive(Debug, Default)]
+struct GoInfo {
+    /// The `go` directive from go.mod (or a toolchain line).
+    version: Option<String>,
+    present: bool,
 }
 
 fn read_text(path: &Path) -> Option<String> {
@@ -123,7 +165,30 @@ fn read_text(path: &Path) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn walk(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+fn is_php_file(lower: &str) -> bool {
+    lower.ends_with(".php") || lower.ends_with(".phtml") || lower.ends_with(".inc")
+}
+
+fn is_js_file(lower: &str) -> bool {
+    if lower.ends_with(".d.ts") || lower.ends_with(".min.js") || lower.ends_with(".min.mjs") {
+        return false;
+    }
+    [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"]
+        .iter()
+        .any(|ext| lower.ends_with(ext))
+}
+
+fn is_go_file(lower: &str) -> bool {
+    lower.ends_with(".go") && !lower.ends_with("_test.go")
+}
+
+fn is_openssl_cnf(lower: &str) -> bool {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    (name.starts_with("openssl") && (name.ends_with(".cnf") || name.ends_with(".cnf.in")))
+        || name == "openssl.cnf"
+}
+
+fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
     let mut entries: Vec<_> = fs::read_dir(dir)
         .with_context(|| format!("reading {}", dir.display()))?
         .filter_map(|e| e.ok())
@@ -149,16 +214,14 @@ fn walk(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
             if dir.file_name().is_some_and(|d| d == "bootstrap") && name == "cache" {
                 continue;
             }
-            walk(root, &path, files)?;
+            walk(&path, files)?;
         } else if file_type.is_file() {
             let lower = name.to_ascii_lowercase();
-            let is_php =
-                lower.ends_with(".php") || lower.ends_with(".phtml") || lower.ends_with(".inc");
-            let is_cnf =
-                (lower.starts_with("openssl") && lower.ends_with(".cnf")) || lower == "openssl.cnf";
-            let is_composer =
-                path == root.join("composer.json") || path == root.join("composer.lock");
-            if is_php || is_cnf || is_composer {
+            if is_php_file(&lower)
+                || is_js_file(&lower)
+                || is_go_file(&lower)
+                || is_openssl_cnf(&lower)
+            {
                 files.push(path);
             }
         }
@@ -213,13 +276,74 @@ fn composer_info(root: &Path) -> Composer {
     c
 }
 
+fn node_info(root: &Path) -> NodeInfo {
+    let mut info = NodeInfo::default();
+    if let Some(text) = read_text(&root.join("package.json")) {
+        info.present = true;
+        if let Ok(v) = serde_json::from_str::<Value>(&text) {
+            info.engine = v
+                .get("engines")
+                .and_then(|e| e.get("node"))
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let mut packages = BTreeSet::new();
+            for key in [
+                "dependencies",
+                "devDependencies",
+                "optionalDependencies",
+                "peerDependencies",
+            ] {
+                if let Some(deps) = v.get(key).and_then(Value::as_object) {
+                    for name in deps.keys() {
+                        if is_pq_package(name) {
+                            packages.insert(name.clone());
+                        }
+                    }
+                }
+            }
+            info.pq_packages = packages.into_iter().collect();
+        }
+    }
+    if info.engine.is_none() {
+        for name in [".nvmrc", ".node-version"] {
+            if let Some(text) = read_text(&root.join(name)) {
+                let version = text.trim();
+                if !version.is_empty() {
+                    info.present = true;
+                    info.engine = Some(version.to_string());
+                    break;
+                }
+            }
+        }
+    }
+    info
+}
+
+fn go_info(root: &Path) -> GoInfo {
+    let mut info = GoInfo::default();
+    if let Some(text) = read_text(&root.join("go.mod")) {
+        info.present = true;
+        for line in text.lines() {
+            let t = line.trim();
+            if let Some(v) = t.strip_prefix("go ") {
+                info.version = Some(v.trim().to_string());
+            } else if let Some(v) = t.strip_prefix("toolchain ") {
+                if info.version.is_none() {
+                    info.version = Some(v.trim().to_string());
+                }
+            }
+        }
+    }
+    info
+}
+
 /// Extract the value and optional env variable/default around a PHP
 /// `env('NAME', 'default')` or literal string.
 fn quoted_values(rhs: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut chars = rhs.chars().peekable();
     while let Some(c) = chars.next() {
-        if c != '\'' && c != '"' {
+        if c != '\'' && c != '"' && c != '`' {
             continue;
         }
         let quote = c;
@@ -238,6 +362,360 @@ fn quoted_values(rhs: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Drop an inline `//` comment outside string literals (JS/TS and Go).
+fn strip_line_comment(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let mut i = 0;
+    let mut quote: Option<u8> = None;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if b == b'\\' && q != b'`' {
+                i += 2;
+                continue;
+            }
+            if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'\'' | b'"' | b'`' => {
+                quote = Some(b);
+                i += 1;
+            }
+            b'/' if i + 1 < bytes.len() && bytes[i + 1] == b'/' => return &line[..i],
+            _ => i += 1,
+        }
+    }
+    line
+}
+
+/// String literal values that appear after any of `keys` on a line.
+fn values_after_keys(line: &str, keys: &[&str]) -> Vec<String> {
+    let lower = line.to_ascii_lowercase();
+    let pos = keys.iter().filter_map(|k| lower.find(k)).min();
+    pos.map(|p| quoted_values(&line[p..])).unwrap_or_default()
+}
+
+/// Property values on this line, or the next non-empty line when the value
+/// starts below the property name (multi-line JS/TS options objects).
+fn property_values(lines: &[String], i: usize, keys: &[&str]) -> Vec<String> {
+    let line = &lines[i];
+    let vals = values_after_keys(line, keys);
+    if !vals.is_empty() {
+        return vals;
+    }
+    let lower = line.to_ascii_lowercase();
+    let Some(pos) = keys.iter().filter_map(|k| lower.find(k)).min() else {
+        return Vec::new();
+    };
+    let tail = line[pos..].trim_end();
+    if tail.ends_with(':') || tail.ends_with('=') || tail.ends_with("=>") || tail.ends_with('(') {
+        for next in lines.iter().skip(i + 1).take(3) {
+            let t = next.trim();
+            if t.is_empty() || t.starts_with("//") || t.starts_with('*') || t.starts_with("/*") {
+                continue;
+            }
+            let vals = quoted_values(next);
+            if !vals.is_empty() {
+                return vals;
+            }
+            if t.ends_with(',') || t.ends_with(';') || t.contains('}') {
+                break;
+            }
+        }
+    }
+    Vec::new()
+}
+
+fn is_tls_below_13(value: &str) -> bool {
+    let v = value.trim().to_ascii_lowercase();
+    if v.is_empty() || v == "tlsv1.3" || v == "tlsv1_3" {
+        return false;
+    }
+    v == "tlsv1" || v.starts_with("tlsv1.") || v.starts_with("tlsv1_") || v.starts_with("sslv")
+}
+
+fn is_legacy_secure_protocol(value: &str) -> bool {
+    let v = value.trim().to_ascii_lowercase();
+    if v.starts_with("tlsv1_3")
+        || v == "tls_method"
+        || v.starts_with("sslv23")
+        || v == "tls_client_method"
+        || v == "tls_server_method"
+    {
+        return false;
+    }
+    v.starts_with("tlsv1") || v.starts_with("sslv")
+}
+
+fn is_classical_curve(value: &str) -> bool {
+    let v = value.trim().to_ascii_lowercase();
+    if v.is_empty() || v == "auto" || v.contains("mlkem") || v.contains("kyber") {
+        return false;
+    }
+    v.chars().any(|c| c.is_ascii_alphabetic())
+}
+
+/// Collect a Go `{ ... }` initializer block starting at line `i`.
+fn go_block(lines: &[String], i: usize) -> String {
+    let mut out = String::new();
+    let mut depth = 0i32;
+    let mut saw_open = false;
+    for line in lines.iter().skip(i).take(25) {
+        out.push_str(line);
+        out.push(' ');
+        for c in line.chars() {
+            match c {
+                '{' => {
+                    depth += 1;
+                    saw_open = true;
+                }
+                '}' => depth -= 1,
+                _ => {}
+            }
+        }
+        if saw_open && depth <= 0 {
+            break;
+        }
+        if !saw_open && (line.contains(';') || line.trim_end().ends_with(',')) {
+            break;
+        }
+    }
+    out
+}
+
+fn is_pq_package(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    l.contains("post-quantum")
+        || l.contains("postquantum")
+        || l.contains("ml-kem")
+        || l.contains("mlkem")
+        || l.contains("ml-dsa")
+        || l.contains("mldsa")
+        || l.contains("kyber")
+        || l.contains("pqcrypto")
+}
+
+fn scan_node_file(rel: &str, text: &str, out: &mut NodeSource) {
+    let cleaned: Vec<String> = text
+        .lines()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    for (i, line) in cleaned.iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let max_vals = property_values(&cleaned, i, &["maxversion", "max_version"]);
+        let protocol_vals = property_values(&cleaned, i, &["secureprotocol", "secure_protocol"]);
+        let curve_vals = property_values(&cleaned, i, &["ecdhcurve", "ecdh_curve"]);
+        let pin = if max_vals.iter().any(|v| is_tls_below_13(v)) {
+            Some("maxVersion pins TLS below 1.3")
+        } else if protocol_vals.iter().any(|v| is_legacy_secure_protocol(v)) {
+            Some("secureProtocol forces TLS below 1.3")
+        } else if curve_vals.iter().any(|v| is_classical_curve(v)) {
+            Some("ecdhCurve pins groups without ML-KEM")
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            if out.tls_pins.len() < 50 {
+                out.tls_pins.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: what.to_string(),
+                });
+            }
+        }
+
+        let http = if (l.contains("fetch(")
+            && !l.contains("function fetch")
+            && !l.contains("const fetch")
+            && !l.contains("let fetch")
+            && !l.contains("var fetch")
+            && !l.contains("fetch ="))
+            || l.contains("axios.")
+            || l.contains("axios(")
+            || l.contains("https.request(")
+            || l.contains("http.request(")
+            || l.contains("https.get(")
+            || l.contains("http.get(")
+        {
+            Some("fetch()/axios/http(s)")
+        } else {
+            None
+        };
+        if let Some(what) = http {
+            if out.http_calls.len() < 50 {
+                out.http_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: what.to_string(),
+                });
+            }
+        }
+
+        let pq = [
+            "ml-kem-768",
+            "ml-kem-1024",
+            "mlkem768",
+            "mlkem1024",
+            "ml-dsa-65",
+            "mldsa65",
+            "@noble/post-quantum",
+            "crystals-kyber",
+            "pqcrypto",
+        ]
+        .iter()
+        .find(|token| l.contains(*token));
+        if let Some(token) = pq {
+            if out.pq_calls.len() < 50 {
+                out.pq_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*token).to_string(),
+                });
+            }
+        }
+    }
+}
+
+fn scan_go_file(rel: &str, text: &str, out: &mut GoSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    for (i, line) in cleaned.iter().enumerate() {
+        let trimmed = line.trim();
+        let l = line.to_ascii_lowercase();
+        let raw_trim = raw[i].trim();
+        let raw_l = raw_trim.to_ascii_lowercase();
+        let debug_disable = if raw_trim.starts_with("//go:debug")
+            && (raw_l.contains("tlsmlkem=0") || raw_l.contains("tlskyber=0"))
+        {
+            Some(if raw_l.contains("tlskyber=0") {
+                "tlskyber=0 disables hybrid ML-KEM"
+            } else {
+                "tlsmlkem=0 disables hybrid ML-KEM"
+            })
+        } else if l.contains("tlsmlkem=0") {
+            Some("tlsmlkem=0 disables hybrid ML-KEM")
+        } else if l.contains("tlskyber=0") {
+            Some("tlskyber=0 disables hybrid ML-KEM")
+        } else {
+            None
+        };
+        let max_pin = if let Some(pos) = l.find("maxversion") {
+            let after = &l[pos + "maxversion".len()..];
+            let legacy = [
+                "versiontls10",
+                "versiontls11",
+                "versiontls12",
+                "versionssl30",
+                "0x0301",
+                "0x0302",
+                "0x0303",
+            ]
+            .iter()
+            .any(|v| after.contains(v));
+            let tls13 = after.contains("versiontls13") || after.contains("0x0304");
+            legacy && !tls13
+        } else {
+            false
+        };
+        let curve_pin = if l.contains("curvepreferences") {
+            let block = go_block(&cleaned, i).to_ascii_lowercase();
+            let has_mlkem = block.contains("mlkem") || block.contains("kyber");
+            let has_classical = [
+                "curvep256",
+                "curvep384",
+                "curvep521",
+                "tls.x25519",
+                "x25519",
+            ]
+            .iter()
+            .any(|c| block.contains(c));
+            has_classical && !has_mlkem
+        } else {
+            false
+        };
+        let pin = if let Some(what) = debug_disable {
+            Some(what.to_string())
+        } else if max_pin {
+            Some("MaxVersion caps TLS below 1.3".to_string())
+        } else if curve_pin {
+            Some("CurvePreferences pins groups without X25519MLKEM768".to_string())
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            if out.tls_pins.len() < 50 {
+                out.tls_pins.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what,
+                });
+            }
+        }
+
+        if trimmed.is_empty() || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+
+        let http = [
+            ("http.get(", "net/http"),
+            ("http.post(", "net/http"),
+            ("http.head(", "net/http"),
+            ("http.newrequest(", "net/http"),
+            ("http.newrequestwithcontext(", "net/http"),
+            ("http.client{", "net/http"),
+            ("http.defaultclient", "net/http"),
+            ("http.transport{", "net/http"),
+            ("grpc.dial(", "gRPC"),
+            ("grpc.dialcontext(", "gRPC"),
+            ("grpc.newclient(", "gRPC"),
+            ("tls.dial(", "crypto/tls"),
+            ("tls.dialwithdialer(", "crypto/tls"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            if out.http_calls.len() < 50 {
+                out.http_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*what).to_string(),
+                });
+            }
+        }
+
+        let pq = [
+            ("crypto/mlkem", "crypto/mlkem"),
+            ("crypto/mldsa", "crypto/mldsa"),
+            ("crypto/hpke", "crypto/hpke"),
+            ("circl/kem/mlkem", "circl/kem/mlkem"),
+            ("circl/sign/mldsa", "circl/sign/mldsa"),
+            ("cloudflare/circl", "cloudflare/circl"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = pq {
+            if out.pq_calls.len() < 50 {
+                out.pq_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*what).to_string(),
+                });
+            }
+        }
+    }
 }
 
 fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> {
@@ -400,7 +878,7 @@ pub fn apply_fixes(root: &Path, fixes: &[SafeFix]) -> Result<Vec<String>> {
     Ok(changed)
 }
 
-fn scan_sources(root: &Path, files: &[PathBuf], composer: &Composer) -> Result<Source> {
+fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
     let mut src = Source::default();
     for path in files {
         let r = rel(root, path);
@@ -408,7 +886,7 @@ fn scan_sources(root: &Path, files: &[PathBuf], composer: &Composer) -> Result<S
         let Some(text) = read_text(path) else {
             continue;
         };
-        if lower.ends_with(".php") || lower.ends_with(".phtml") || lower.ends_with(".inc") {
+        if is_php_file(&lower) {
             src.php_files += 1;
             if r == "config/database.php" {
                 src.sslmode = parse_sslmode(&text);
@@ -536,9 +1014,15 @@ fn scan_sources(root: &Path, files: &[PathBuf], composer: &Composer) -> Result<S
                     }
                 }
             }
+        } else if is_js_file(&lower) {
+            src.node.files += 1;
+            scan_node_file(&r, &text, &mut src.node);
+        } else if is_go_file(&lower) {
+            src.go.files += 1;
+            scan_go_file(&r, &text, &mut src.go);
         }
 
-        if lower.ends_with("openssl.cnf") || lower.ends_with("openssl.cnf.in") {
+        if is_openssl_cnf(&lower) {
             for (i, line) in text.lines().enumerate() {
                 let trimmed = line.trim();
                 if trimmed.starts_with('#') || trimmed.starts_with(';') {
@@ -577,7 +1061,6 @@ fn scan_sources(root: &Path, files: &[PathBuf], composer: &Composer) -> Result<S
             }
         }
     }
-    let _ = composer;
     Ok(src)
 }
 
@@ -592,45 +1075,106 @@ fn items(locs: &[Loc]) -> Vec<Item> {
         .collect()
 }
 
-fn pq_row(composer: &Composer, src: &Source) -> Option<Finding> {
+fn items_many(groups: &[&[Loc]]) -> Vec<Item> {
+    groups
+        .iter()
+        .flat_map(|g| g.iter())
+        .take(MAX_ITEMS)
+        .map(|l| Item {
+            name: l.label(),
+            status: None,
+            detail: l.what.clone(),
+        })
+        .collect()
+}
+
+fn pq_algorithm(what: &str) -> &'static str {
+    let w = what.to_ascii_lowercase();
+    if w.contains("mldsa") || w.contains("ml-dsa") {
+        "ML-DSA-65"
+    } else if w.contains("mlkem") || w.contains("ml-kem") || w.contains("kyber") {
+        "ML-KEM"
+    } else {
+        "post-quantum crypto"
+    }
+}
+
+fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding> {
     let pkg = composer
         .pq_compat_lock
         .as_deref()
         .or(composer.pq_compat.as_deref());
-    if pkg.is_none() && src.pq_calls.is_empty() {
+    let php_locs = &src.pq_calls;
+    let node_locs = &src.node.pq_calls;
+    let go_locs = &src.go.pq_calls;
+    let total = php_locs.len() + node_locs.len() + go_locs.len();
+    if pkg.is_none() && node.pq_packages.is_empty() && total == 0 {
         return None;
     }
     let mut algos = BTreeSet::new();
-    for loc in &src.pq_calls {
-        if loc.what.contains("mldsa") {
-            algos.insert("ML-DSA-65");
-        } else if loc.what.contains("mlkem") || loc.what.contains("x25519mlkem") {
-            algos.insert("ML-KEM");
-        }
+    for loc in php_locs.iter().chain(node_locs).chain(go_locs) {
+        algos.insert(pq_algorithm(&loc.what));
+    }
+    if algos.is_empty() && !node.pq_packages.is_empty() {
+        algos.insert("post-quantum crypto");
     }
     let pkg_text = pkg
         .map(|p| format!(" via paragonie/pqcrypto_compat {p}"))
         .unwrap_or_default();
-    let detail = if !src.pq_calls.is_empty() {
-        format!(
-            "Uses {} in {} PHP location(s){pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
-            algos.into_iter().collect::<Vec<_>>().join(" and "),
-            src.pq_calls.len()
-        )
+    let node_pkg_text = if node.pq_packages.is_empty() {
+        String::new()
     } else {
+        format!("; Node packages: {}", node.pq_packages.join(", "))
+    };
+    let detail = if total > 0 {
+        let algos_text = algos.into_iter().collect::<Vec<_>>().join(" and ");
+        if node_locs.is_empty() && go_locs.is_empty() && node.pq_packages.is_empty() {
+            format!(
+                "Uses {algos_text} in {} PHP location(s){pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
+                php_locs.len()
+            )
+        } else {
+            let mut parts = Vec::new();
+            if !php_locs.is_empty() {
+                parts.push(format!("{} PHP", php_locs.len()));
+            }
+            if !node_locs.is_empty() {
+                parts.push(format!("{} Node/TypeScript", node_locs.len()));
+            }
+            if !go_locs.is_empty() {
+                parts.push(format!("{} Go", go_locs.len()));
+            }
+            format!(
+                "Uses {algos_text} in {total} location(s) ({}){pkg_text}{node_pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
+                parts.join(", ")
+            )
+        }
+    } else if pkg.is_some() && node.pq_packages.is_empty() {
         format!(
             "paragonie/pqcrypto_compat {pkg} is installed; no direct ML-DSA/ML-KEM calls found in application code.",
             pkg = pkg.unwrap_or("unknown")
+        )
+    } else {
+        let mut bits = Vec::new();
+        if let Some(p) = pkg {
+            bits.push(format!("paragonie/pqcrypto_compat {p}"));
+        }
+        if !node.pq_packages.is_empty() {
+            bits.push(format!("Node package(s) {}", node.pq_packages.join(", ")));
+        }
+        format!(
+            "{} installed; no direct post-quantum crypto calls found in application code.",
+            bits.join(" and ")
         )
     };
     Some(
         Finding::new("Post-quantum crypto use", Status::Info, detail)
             .with_check("code-pq-crypto")
-            .with_items(items(&src.pq_calls)),
+            .with_items(items_many(&[php_locs, node_locs, go_locs])),
     )
 }
 
-fn runtime_row(composer: &Composer, src: &Source) -> Option<Finding> {
+fn php_runtime_row(composer: &Composer, src: &Source) -> Option<Finding> {
     if src.php_files == 0 && composer.php.is_none() && composer.laravel.is_none() {
         return None;
     }
@@ -783,6 +1327,146 @@ fn php_pins_row(src: &Source) -> Option<Finding> {
     )
 }
 
+fn node_pins_row(src: &Source) -> Option<Finding> {
+    if src.node.tls_pins.is_empty() {
+        return None;
+    }
+    let first = &src.node.tls_pins[0];
+    let detail = format!(
+        "{} TLS pin(s) in Node/TypeScript code prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let Node's OpenSSL use the runtime defaults.",
+        src.node.tls_pins.len(),
+        first.what,
+        first.label()
+    );
+    let fix = remedy(
+        "Node/TypeScript code pins TLS below 1.3 or groups without ML-KEM, so those connections cannot negotiate hybrid ML-KEM.",
+        vec![
+            step("Remove the maxVersion / secureProtocol / ecdhCurve pin listed under the row, or include TLS 1.3 and X25519MLKEM768 explicitly."),
+            step("Upgrade the Node runtime to a build with OpenSSL 3.5+."),
+            step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+        ],
+        "pq-doctor code . --fix",
+    );
+    Some(
+        Finding::new("Node TLS configuration", Status::NotPq, detail)
+            .with_check("code-node-tls")
+            .with_items(items(&src.node.tls_pins))
+            .with_fix(fix),
+    )
+}
+
+fn go_pins_row(src: &Source) -> Option<Finding> {
+    if src.go.tls_pins.is_empty() {
+        return None;
+    }
+    let first = &src.go.tls_pins[0];
+    let detail = format!(
+        "{} TLS pin(s) in Go code prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let crypto/tls use Go's defaults.",
+        src.go.tls_pins.len(),
+        first.what,
+        first.label()
+    );
+    let fix = remedy(
+        "Go code caps TLS below 1.3, pins classical curves or disables hybrid ML-KEM, so those connections cannot negotiate X25519MLKEM768.",
+        vec![
+            step("Remove the MaxVersion / CurvePreferences / tlsmlkem=0 / tlskyber=0 pin listed under the row, or include tls.VersionTLS13 and tls.X25519MLKEM768 explicitly."),
+            step("Build and deploy with Go 1.24+ (X25519MLKEM768 is enabled by default)."),
+            step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+        ],
+        "pq-doctor code . --fix",
+    );
+    Some(
+        Finding::new("Go TLS configuration", Status::NotPq, detail)
+            .with_check("code-go-tls")
+            .with_items(items(&src.go.tls_pins))
+            .with_fix(fix),
+    )
+}
+
+fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
+    if src.node.files == 0 && !node.present {
+        return None;
+    }
+    let version = node.engine.as_deref().unwrap_or("unknown");
+    let stack = format!("Node {version}");
+    let http = if src.node.http_calls.is_empty() {
+        "no outbound HTTP call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP call site(s) use fetch()/axios/http(s)",
+            src.node.http_calls.len()
+        )
+    };
+    let pins = if src.node.tls_pins.is_empty() && src.openssl_pins.is_empty() {
+        "No TLS protocol or group pin was found in code; "
+    } else {
+        "TLS protocol/group pins were also found in code (see Node TLS configuration). "
+    };
+    let detail = format!(
+        "{stack}; {http}. Outbound HTTPS, mail and other Node TLS clients use Node's OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
+    );
+    let fix = remedy(
+        "Node's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded.",
+        vec![
+            code(
+                "Check the Node runtime's OpenSSL and upgrade to a build with OpenSSL 3.5+ (or rebuild the image on a newer Node base image):",
+                "node -p \"process.versions.openssl\"",
+            ),
+            step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            step("No code change is needed if the runtime negotiates X25519MLKEM768; use `pq-doctor probe` or `--online` to confirm."),
+        ],
+        "pq-doctor scan   # Node outbound; pq-doctor probe <upstream>",
+    );
+    Some(
+        Finding::new("Node runtime TLS", Status::Unknown, detail)
+            .with_check("code-node-runtime")
+            .with_items(items(&src.node.http_calls))
+            .with_fix(fix),
+    )
+}
+
+fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
+    if src.go.files == 0 && !go.present {
+        return None;
+    }
+    let version = go.version.as_deref().unwrap_or("unknown");
+    let stack = format!("Go {version}");
+    let http = if src.go.http_calls.is_empty() {
+        "no outbound HTTP/gRPC/TLS call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP/gRPC/TLS call site(s) use net/http/gRPC/crypto/tls",
+            src.go.http_calls.len()
+        )
+    };
+    let pins = if src.go.tls_pins.is_empty() && src.openssl_pins.is_empty() {
+        "No TLS protocol or group pin was found in code; "
+    } else {
+        "TLS protocol/group pins were also found in code (see Go TLS configuration). "
+    };
+    let detail = format!(
+        "{stack}; {http}. Go's crypto/tls decides outbound TLS; Go 1.24+ enables X25519MLKEM768 by default. {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
+    );
+    let fix = remedy(
+        "Go's crypto/tls decides outbound TLS; source code cannot prove the deployed build's negotiated group.",
+        vec![
+            code(
+                "Check the Go toolchain used to build the deployed binary (Go 1.24+ enables X25519MLKEM768 by default):",
+                "go version",
+            ),
+            step("Upgrade builds to Go 1.24+ and remove any MaxVersion / CurvePreferences / tlsmlkem=0 pin listed under the row."),
+            step("Run `pq-doctor scan` on the deployed runtime and probe the upstream endpoint."),
+        ],
+        "pq-doctor scan   # Go outbound; pq-doctor probe <upstream>",
+    );
+    Some(
+        Finding::new("Go runtime TLS", Status::Unknown, detail)
+            .with_check("code-go-runtime")
+            .with_items(items(&src.go.http_calls))
+            .with_fix(fix),
+    )
+}
+
 fn openssl_conf_row(src: &Source) -> Option<Finding> {
     if src.openssl_pins.is_empty() {
         return None;
@@ -810,8 +1494,9 @@ fn openssl_conf_row(src: &Source) -> Option<Finding> {
     )
 }
 
-/// Walk up from `path` to the nearest repository root (`composer.json` or
-/// `.git`), so `pq-doctor code` works from any subdirectory.
+/// Walk up from `path` to the nearest repository root (`composer.json`,
+/// `package.json`, `go.mod`, `go.work` or `.git`), so `pq-doctor code` works
+/// from any subdirectory.
 pub fn find_root(path: &Path) -> Result<PathBuf> {
     if !path.exists() {
         bail!("{} does not exist", path.display());
@@ -823,29 +1508,43 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
     };
     let start = start.canonicalize().unwrap_or(start);
     for dir in start.ancestors() {
-        if dir.join("composer.json").is_file() || dir.join(".git").exists() {
+        if dir.join("composer.json").is_file()
+            || dir.join("package.json").is_file()
+            || dir.join("go.mod").is_file()
+            || dir.join("go.work").is_file()
+            || dir.join(".git").exists()
+        {
             return Ok(dir.to_path_buf());
         }
     }
     Ok(start)
 }
 
-/// Scan `root` (a Laravel/PHP repository) read-only. No network, no shell.
+/// Scan `root` (PHP/Laravel, Node/TypeScript or Go repository) read-only. No
+/// network, no shell.
 pub fn scan(root: &Path) -> Result<Scan> {
     let root = find_root(root)?;
     if !root.is_dir() {
         bail!("{} is not a directory", root.display());
     }
     let mut files = Vec::new();
-    walk(&root, &root, &mut files)?;
+    walk(&root, &mut files)?;
     let composer = composer_info(&root);
-    let src = scan_sources(&root, &files, &composer)?;
+    let node = node_info(&root);
+    let go = go_info(&root);
+    let src = scan_sources(&root, &files)?;
 
     let mut findings = Vec::new();
-    if let Some(f) = pq_row(&composer, &src) {
+    if let Some(f) = pq_row(&composer, &node, &src) {
         findings.push(f);
     }
     if let Some(f) = php_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = node_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = go_pins_row(&src) {
         findings.push(f);
     }
     if let Some(f) = openssl_conf_row(&src) {
@@ -854,28 +1553,85 @@ pub fn scan(root: &Path) -> Result<Scan> {
     if let Some(f) = db_row(&src) {
         findings.push(f);
     }
-    if let Some(f) = runtime_row(&composer, &src) {
+    if let Some(f) = php_runtime_row(&composer, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = node_runtime_row(&node, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = go_runtime_row(&go, &src) {
         findings.push(f);
     }
 
+    let has_php = src.php_files > 0 || composer.php.is_some() || composer.laravel.is_some();
+    let has_node = src.node.files > 0 || node.present;
+    let has_go = src.go.files > 0 || go.present;
+    let source_files = src.php_files + src.node.files + src.go.files;
     let laravel = composer
         .laravel_lock
         .as_deref()
         .or(composer.laravel.as_deref())
         .unwrap_or("not detected");
-    let footer = format!(
-        "Scanned {} PHP file(s) under {} (read-only, offline); Laravel: {}, PHP: {}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
-        src.php_files,
-        root.display(),
-        laravel,
-        composer.php.as_deref().unwrap_or("unknown"),
-    );
+    let footer = if has_node || has_go {
+        let mut scanned = Vec::new();
+        if has_php {
+            scanned.push(format!("{} PHP file(s)", src.php_files));
+        }
+        if has_node {
+            scanned.push(format!("{} Node/TypeScript file(s)", src.node.files));
+        }
+        if has_go {
+            scanned.push(format!("{} Go file(s)", src.go.files));
+        }
+        let scanned_text = if scanned.is_empty() {
+            "0 source file(s)".to_string()
+        } else {
+            scanned.join(", ")
+        };
+        let mut stacks = Vec::new();
+        if has_php {
+            stacks.push(format!(
+                "Laravel: {}, PHP: {}",
+                laravel,
+                composer.php.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_node {
+            stacks.push(format!(
+                "Node: {}",
+                node.engine.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_go {
+            stacks.push(format!(
+                "Go: {}",
+                go.version.as_deref().unwrap_or("unknown")
+            ));
+        }
+        let stacks_text = if stacks.is_empty() {
+            "no supported stack detected".to_string()
+        } else {
+            stacks.join("; ")
+        };
+        format!(
+            "Scanned {scanned_text} under {} (read-only, offline); {stacks_text}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
+            root.display()
+        )
+    } else {
+        format!(
+            "Scanned {} PHP file(s) under {} (read-only, offline); Laravel: {}, PHP: {}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
+            src.php_files,
+            root.display(),
+            laravel,
+            composer.php.as_deref().unwrap_or("unknown"),
+        )
+    };
     Ok(Scan {
         findings,
         footer,
         fixes: src.fixes,
         root,
-        php_files: src.php_files,
+        source_files,
     })
 }
 
@@ -1110,5 +1866,309 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
         );
         let scan = scan(&root).unwrap();
         assert!(!scan.findings.iter().any(|f| f.check == "code-php-tls"));
+    }
+
+    #[test]
+    fn node_repo_flags_tls_pins_and_reports_runtime_and_pq_use() {
+        let root = tmp("node");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "package.json",
+            r#"{"engines":{"node":">=22"},"dependencies":{"@noble/post-quantum":"^0.4.0"}}"#,
+        );
+        write(
+            &root,
+            "src/client.ts",
+            r#"import tls from 'node:tls';
+const agent = new tls.Agent({
+  maxVersion: 'TLSv1.2',
+  ecdhCurve: 'prime256v1',
+});
+await fetch('https://example.com');
+const key = crypto.generateKeyPairSync('ml-kem-768');
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-node-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-node-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-pq-crypto", Status::Info)),
+            "{checks:?}"
+        );
+        assert!(!checks.iter().any(|(_, s)| *s == Status::Pq));
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-node-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 2, "{:?}", pins.items);
+        assert!(
+            pins.items.iter().any(|i| i.detail.contains("maxVersion")),
+            "{:?}",
+            pins.items
+        );
+        assert!(
+            pins.items.iter().any(|i| i.detail.contains("ecdhCurve")),
+            "{:?}",
+            pins.items
+        );
+        assert!(pins.fix.is_some());
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-node-runtime")
+            .unwrap();
+        assert!(runtime.detail.contains("Node >=22"), "{}", runtime.detail);
+        assert!(
+            runtime.detail.contains("1 outbound HTTP call site"),
+            "{}",
+            runtime.detail
+        );
+        assert!(runtime.fix.is_some());
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Node/TypeScript"), "{}", pq.detail);
+        assert!(pq.detail.contains("@noble/post-quantum"), "{}", pq.detail);
+        assert!(
+            scan.footer.contains("1 Node/TypeScript file(s)"),
+            "{}",
+            scan.footer
+        );
+        assert!(scan.footer.contains("Node: >=22"), "{}", scan.footer);
+        assert_eq!(scan.source_files, 1);
+    }
+
+    #[test]
+    fn node_allow_tls13_and_mlkem_is_not_flagged() {
+        let root = tmp("node-good");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "package.json", r#"{"engines":{"node":"22"}}"#);
+        write(
+            &root,
+            "src/good.ts",
+            r#"tls.connect({ minVersion: 'TLSv1.2', maxVersion: 'TLSv1.3', ecdhCurve: 'X25519MLKEM768:X25519' });
+// maxVersion: 'TLSv1.2'
+const maxVersion = 'TLSv1.3';
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-node-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn node_multiline_property_pin_is_flagged() {
+        let root = tmp("node-multiline");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "src/tls.ts",
+            r#"const opts = {
+  maxVersion:
+    'TLSv1.2',
+  ecdhCurve:
+    'prime256v1',
+};
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let row = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-node-tls")
+            .unwrap();
+        assert_eq!(row.status, Status::NotPq);
+        assert_eq!(row.items.len(), 2, "{:?}", row.items);
+        assert_eq!(row.items[0].name, "src/tls.ts:2");
+        assert_eq!(row.items[1].name, "src/tls.ts:4");
+    }
+
+    #[test]
+    fn go_repo_flags_tls_pins_and_reports_runtime_and_pq_use() {
+        let root = tmp("go");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "go.mod", "module example.com/app\n\ngo 1.24.0\n");
+        write(
+            &root,
+            "main.go",
+            r#"package main
+
+import (
+    "crypto/mlkem"
+    "crypto/tls"
+    "net/http"
+)
+
+func main() {
+    _ = http.Client{}
+    cfg := &tls.Config{
+        MaxVersion: tls.VersionTLS12,
+        CurvePreferences: []tls.CurveID{
+            tls.CurveP256,
+            tls.X25519,
+        },
+    }
+    _ = cfg
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-go-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-go-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-pq-crypto", Status::Info)),
+            "{checks:?}"
+        );
+        assert!(!checks.iter().any(|(_, s)| *s == Status::Pq));
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-go-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 2, "{:?}", pins.items);
+        assert!(
+            pins.items.iter().any(|i| i.detail.contains("MaxVersion")),
+            "{:?}",
+            pins.items
+        );
+        assert!(
+            pins.items
+                .iter()
+                .any(|i| i.detail.contains("CurvePreferences")),
+            "{:?}",
+            pins.items
+        );
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-go-runtime")
+            .unwrap();
+        assert!(runtime.detail.contains("Go 1.24.0"), "{}", runtime.detail);
+        assert!(
+            runtime
+                .detail
+                .contains("1 outbound HTTP/gRPC/TLS call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Go"), "{}", pq.detail);
+        assert!(scan.footer.contains("1 Go file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("Go: 1.24.0"), "{}", scan.footer);
+        assert_eq!(scan.source_files, 1);
+    }
+
+    #[test]
+    fn go_allow_tls13_mlkem_curves_and_classical_cipher_suites_is_not_flagged() {
+        let root = tmp("go-good");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "go.mod", "module example.com/app\n\ngo 1.24.0\n");
+        write(
+            &root,
+            "main.go",
+            r#"package main
+
+import "crypto/tls"
+
+func main() {
+    _ = &tls.Config{
+        MinVersion:       tls.VersionTLS12,
+        MaxVersion:       tls.VersionTLS13,
+        CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.CurveP256},
+        CipherSuites:     []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256},
+    }
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-go-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn go_debug_directive_disabling_mlkem_is_flagged() {
+        let root = tmp("go-debug");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "go.mod", "module example.com/app\n\ngo 1.24.0\n");
+        write(&root, "main.go", "//go:debug tlsmlkem=0\npackage main\n");
+        let scan = scan(&root).unwrap();
+        let row = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-go-tls")
+            .unwrap();
+        assert_eq!(row.status, Status::NotPq);
+        assert!(
+            row.items[0].detail.contains("tlsmlkem=0"),
+            "{:?}",
+            row.items
+        );
+    }
+
+    #[test]
+    fn node_modules_and_go_test_files_are_not_scanned() {
+        let root = tmp("skip-node-go");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "node_modules/Bad.js",
+            "tls.connect({ maxVersion: 'TLSv1.2' });",
+        );
+        write(
+            &root,
+            "tests/Bad.ts",
+            "tls.connect({ maxVersion: 'TLSv1.2' });",
+        );
+        write(
+            &root,
+            "vendor/Bad.go",
+            "package bad\nvar _ = tls.Config{MaxVersion: tls.VersionTLS12}\n",
+        );
+        write(
+            &root,
+            "main_test.go",
+            "package main\nvar _ = tls.Config{MaxVersion: tls.VersionTLS12}\n",
+        );
+        let scan = scan(&root).unwrap();
+        assert!(!scan.findings.iter().any(|f| f.check == "code-node-tls"));
+        assert!(!scan.findings.iter().any(|f| f.check == "code-go-tls"));
     }
 }

@@ -386,15 +386,19 @@ Rows from `pq-doctor app`: a summary row (`app <id> (Android)` or `(iOS)`, `(mac
 
 ## Source code
 
-### PHP and Laravel code {#code}
+### Source code (PHP, Node/TypeScript and Go) {#code}
 
-Rows from `pq-doctor code`: a read-only, offline audit of a Laravel/PHP repository's source. It reads PHP, `composer.json`/`composer.lock` and `openssl*.cnf` files; it skips `vendor/`, `node_modules/`, `storage/`, build output and `tests/`, never reads `.env`, and changes nothing. A code report shows source evidence and does not prove a negotiated handshake.
+Rows from `pq-doctor code`: a read-only, offline audit of a PHP/Laravel, Node/TypeScript or Go repository's source. It reads PHP, JS/TS, Go, `composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod` and `openssl*.cnf` files; it skips `vendor/`, `node_modules/`, `storage/`, build output, test directories and Go `_test.go` files, never reads `.env`, and changes nothing. A code report shows source evidence and does not prove a negotiated handshake.
 
-- **`code-pq-crypto` (info)**: post-quantum crypto calls found in code (`ML-DSA-65` `mldsa65_sign`/`mldsa65_verify`/`mldsa65_seed_keypair`, or ML-KEM calls) and the installed `paragonie/pqcrypto_compat` version. This is not a key-exchange verdict; key exchange is checked by the runtime commands.
+- **`code-pq-crypto` (info)**: post-quantum crypto calls or packages found in code: PHP `ML-DSA-65` (`mldsa65_sign`/`mldsa65_verify`/`mldsa65_seed_keypair`), ML-KEM calls and `paragonie/pqcrypto_compat`; Node/TypeScript `ml-kem-768`/`ml-kem-1024`/`ml-dsa-65`, `@noble/post-quantum`, `crystals-kyber`; Go `crypto/mlkem`, `crypto/mldsa`, `crypto/hpke` or Cloudflare CIRCL. This is not a key-exchange verdict; key exchange is checked by the runtime commands.
 - **`code-php-tls` (not PQ ready)**: PHP hard-codes a TLS protocol below 1.3 (`STREAM_CRYPTO_METHOD_TLSv1_2_*`, `CURLOPT_SSLVERSION`), or `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`. **Fix**: remove the pin and let PHP/curl use the runtime defaults (or include TLS 1.3 and `X25519MLKEM768`), then upgrade the runtime's OpenSSL to 3.5+.
+- **`code-node-tls` (not PQ ready)**: Node/TypeScript sets `maxVersion` below TLS 1.3, `secureProtocol` to a legacy TLS method, or `ecdhCurve`/`DEFAULT_ECDH_CURVE` to classical curves without `X25519MLKEM768`. **Fix**: remove the pin (or include TLS 1.3 and `X25519MLKEM768`), then upgrade Node to a build with OpenSSL 3.5+.
+- **`code-go-tls` (not PQ ready)**: Go sets `MaxVersion` below `tls.VersionTLS13`, `CurvePreferences` without `tls.X25519MLKEM768`, or `tlsmlkem=0`/`tlskyber=0` (including `//go:debug`). **Fix**: remove the pin (or include `tls.VersionTLS13` and `tls.X25519MLKEM768`), then build with Go 1.24+.
 - **`code-openssl-conf` (not PQ ready)**: an `openssl*.cnf` in the repository sets `Groups`/`Curves` without ML-KEM. **Fix**: remove the override or put `X25519MLKEM768` first, and ensure the runtime uses that config.
 - **`code-laravel-db` (not PQ ready / unknown)**: Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is unknown because it allows a plaintext fallback; `require`/`verify-*` is unknown until the real endpoint is probed. **Fix**: set `DB_SSLMODE=verify-full`, run PostgreSQL 18+ and a client with OpenSSL 3.5+ with an ML-KEM group in `ssl_groups`, and verify with `pq-doctor probe postgres://…`.
 - **`code-php-runtime` (unknown)**: the PHP/Laravel versions and outbound HTTP call sites (`Http::`, Guzzle, `curl_init`) whose TLS comes from PHP's OpenSSL. **Fix**: upgrade the PHP runtime/OpenSSL to 3.5+ (or rebuild the image), then confirm with `pq-doctor scan` and `pq-doctor probe`.
+- **`code-node-runtime` (unknown)**: the Node version constraint (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch`, `axios`, `http(s).request/get`) whose TLS comes from Node's OpenSSL. **Fix**: upgrade Node to a build with OpenSSL 3.5+ (or rebuild the image), then confirm with `pq-doctor scan` and `pq-doctor probe`.
+- **`code-go-runtime` (unknown)**: the `go.mod` Go/toolchain version and outbound HTTP/gRPC/TLS call sites whose TLS comes from Go's `crypto/tls`. **Fix**: build and deploy with Go 1.24+ (X25519MLKEM768 is enabled by default), then confirm with `pq-doctor scan` and `pq-doctor probe`.
 
 ## Telephony
 
