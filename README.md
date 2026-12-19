@@ -148,6 +148,8 @@ scoop install fakiolinho/pq-doctor
 
 winget's first package is still in Microsoft's review ([#498206](https://github.com/microsoft/winget-pkgs/pull/498206)); Scoop and `install.ps1` work today.
 
+For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.24.0` adds a pq-doctor tab: scan this host, audit a Laravel/PHP repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
+
 There are also signed apt and dnf repositories (`apt-get install pq-doctor`, `dnf install pq-doctor`), a Fedora COPR repository (`sudo dnf copr enable fakiolinho/pq-doctor`), an openSUSE OBS repository for Tumbleweed and Leap 16.0 (`zypper addrepo`), `.deb` and `.rpm` packages, static binaries (Linux, macOS, Windows, FreeBSD) and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). For the repository setup commands, see [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
 ## Quick start

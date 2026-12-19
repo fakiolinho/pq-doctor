@@ -140,3 +140,19 @@ Both flavours are scanned for vulnerabilities (Trivy) before every release, and 
 | User | 65532 (non-root) |
 | Entrypoint | `pq-doctor`; default command `k8s` |
 | Signed | cosign keyless, with SBOM and provenance; see [Verify a download](../getting-started/verify.md) |
+
+## Docker Desktop extension
+
+The preview Docker Desktop extension adds a **pq-doctor** tab to the sidebar with three actions:
+
+- **This host**: runs `pq-doctor scan` against the machine Docker Desktop runs on, with `--online` opt-in.
+- **Repository**: picks or types a Laravel/PHP repository, runs `pq-doctor code`, shows the findings and fix plans, and can print the safe-fixes diff (`code --diff`).
+- **Probe endpoint**: runs `pq-doctor probe` for a TLS, SSH, database, SMTP or other target you enter.
+
+It ships the signed `pq-doctor` release binaries as host executables for macOS, Linux and Windows on amd64 and arm64. There is no backend container, no Docker socket access and no credentials; the host binary is read-only unless you run the CLI's own `--write` elsewhere. Reports are rendered from the CLI's JSON output unchanged.
+
+```bash
+docker extension install fakiolinho/pq-doctor-extension:0.24.0
+```
+
+Open Docker Desktop → **Extensions → pq-doctor**. Docker Desktop blocks unlisted extensions when **Settings → Extensions → Allow only extensions distributed through the Docker Marketplace** is enabled; turn that off to install the preview locally, or use the [share link](https://open.docker.com/extensions/marketplace?extensionId=fakiolinho/pq-doctor-extension&tag=0.24.0). Public Marketplace submissions are currently paused. The extension source and build instructions are in [`docker-extension/`](https://github.com/fakiolinho/pq-doctor/tree/main/docker-extension).
