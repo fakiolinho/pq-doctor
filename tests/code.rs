@@ -635,3 +635,98 @@ fn code_java_fixture_matches_schema_and_strict() {
         "{v}"
     );
 }
+
+fn extra_stacks_fixture() -> PathBuf {
+    let root = tmp("extra-stacks");
+    fs::create_dir_all(&root).unwrap();
+    write(
+        &root,
+        "main.tf",
+        "resource \"aws_lb_listener\" \"https\" {\n  ssl_policy = \"ELBSecurityPolicy-2016-08\"\n}\n",
+    );
+    write(
+        &root,
+        "template.yaml",
+        "AWSTemplateFormatVersion: '2010-09-09'\nResources:\n  Listener:\n    Type: AWS::ElasticLoadBalancingV2::Listener\n    Properties:\n      SslPolicy: ELBSecurityPolicy-2016-08\n",
+    );
+    write(&root, "deploy.sh", "curl --tlsv1.2 https://example.com\n");
+    write(
+        &root,
+        "net.c",
+        "void f() { curl_easy_setopt(h, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2); }\n",
+    );
+    write(
+        &root,
+        "App.swift",
+        "let c = URLSessionConfiguration.default\nc.tlsMaximumSupportedProtocol = .TLSv12\n",
+    );
+    write(
+        &root,
+        "App.kt",
+        "fun f() { System.setProperty(\"jdk.tls.client.protocols\", \"TLSv1.2\") }\n",
+    );
+    write(
+        &root,
+        "Net.m",
+        "void f() { c.TLSMaximumSupportedProtocol = kTLSProtocol12; }\n",
+    );
+    root
+}
+
+#[test]
+fn code_extra_stacks_fixture_matches_schema_and_sarif() {
+    let root = extra_stacks_fixture();
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    assert_eq!(v["scope"], "code");
+    let checks: Vec<(&str, &str)> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["check"].as_str().unwrap(), f["status"].as_str().unwrap()))
+        .collect();
+    for check in [
+        "code-bash-tls",
+        "code-c-tls",
+        "code-swift-tls",
+        "code-kotlin-tls",
+        "code-objc-tls",
+        "code-terraform-tls",
+        "code-cloudformation-tls",
+    ] {
+        assert!(checks.contains(&(check, "not_pq")), "{checks:?}");
+    }
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--strict", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--format", "sarif"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let sarif: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let results = sarif["runs"][0]["results"].as_array().unwrap();
+    for (check, file, line) in [
+        ("code-bash-tls", "deploy.sh", 1),
+        ("code-terraform-tls", "main.tf", 2),
+        ("code-cloudformation-tls", "template.yaml", 6),
+    ] {
+        let hit = results.iter().find(|r| r["ruleId"] == check).unwrap();
+        let loc = &hit["locations"][0]["physicalLocation"];
+        assert_eq!(loc["artifactLocation"]["uri"], file);
+        assert_eq!(loc["region"]["startLine"], line);
+    }
+
+    let v = validate(&["audit", root.to_str().unwrap(), "--no-host", "--json"]);
+    assert!(
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "code-cloudformation-tls"),
+        "{v}"
+    );
+}

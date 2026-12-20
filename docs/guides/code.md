@@ -1,8 +1,8 @@
-# Check source code (PHP, Node/JS/TS, Go, Java, Python, Ruby, Rust)
+# Check source code
 
-`pq-doctor code` audits a repository's source code for post-quantum gaps that live in the code rather than on a running host. It supports **PHP/Laravel**, **Node.js/JavaScript/TypeScript**, **Go**, **Java**, **Python**, **Ruby** and **Rust**.
+`pq-doctor code` audits a repository's source code or infrastructure-as-code for post-quantum gaps that live in code rather than on a running host. It supports **PHP/Laravel**, **Node.js/JavaScript/TypeScript**, **Go**, **Java**, **Python**, **Ruby**, **Rust**, **Bash**, **C**, **Swift**, **Kotlin**, **Objective-C**, **Terraform** and **CloudFormation**.
 
-It is read-only and offline: it reads source files, manifests (`composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod`, `pom.xml`, `build.gradle`, `pyproject.toml`, `.python-version`, `Gemfile`, `.ruby-version`, `Cargo.toml`), Java `.properties`/`java.security` and OpenSSL config files, never runs the scanned code, changes nothing, and contacts no network. Dependencies, build output, virtualenvs, test directories, `_test`/`_spec` test files and Go `_test.go` files are skipped; `.env` files are never read.
+It is read-only and offline: it reads source files, manifests (`composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod`, `pom.xml`, `build.gradle`, `Package.swift`, `.swift-version`, `Podfile`, `pyproject.toml`, `.python-version`, `Gemfile`, `.ruby-version`, `Cargo.toml`), Java `.properties`/`java.security`, Terraform `.tf`, CloudFormation YAML/JSON templates and `openssl*.cnf` files. It never runs the scanned code, changes nothing, and contacts no network. Dependencies, build output, virtualenvs, `Pods`, `Carthage`, `target/`, test directories, `_test`/`_spec` test files and Go `_test.go` files are skipped; `.env` and `.tfvars` files are never read.
 
 ```bash
 pq-doctor code .                  # table
@@ -14,7 +14,7 @@ pq-doctor code . --format sarif   # for code scanning, with real file/line locat
 pq-doctor code . --strict         # CI gate: exit 2 on a code-level blocker
 ```
 
-`code` walks up from the path to the repository root (`composer.json`, `package.json`, `go.mod`, `go.work`, `pom.xml`, `build.gradle`, `pyproject.toml`, `requirements.txt`, `setup.py`, `Gemfile`, `.ruby-version`, `Cargo.toml` or `.git`), so it works from a subdirectory such as `app/Http`, `src/` or `cmd/`.
+`code` walks up from the path to the repository root (a manifest such as `composer.json`, `package.json`, `go.mod`, `pom.xml`, `Package.swift`, `pyproject.toml`, `Gemfile`, `Cargo.toml`, `.tf`, `template.yaml` or `.git`), so it works from a subdirectory such as `app/Http`, `src/`, `cmd/` or `terraform/`.
 
 ### Safe fixes
 
@@ -23,7 +23,7 @@ pq-doctor code . --strict         # CI gate: exit 2 on a code-level blocker
 - `config/database.php`: change the PostgreSQL `sslmode` default from `disable` / `allow` / `prefer` to `verify-full`.
 - `openssl*.cnf`: put `X25519MLKEM768` first in a `Groups` or `Curves` line that omits ML-KEM.
 
-TLS pins in PHP, Node.js/JavaScript/TypeScript, Go, Java, Python, Ruby and Rust and runtime upgrades are left as printed fix steps; they need human judgment. `--write` changes only files under the scanned repository, never `.env`, and refuses if a line changed since the scan. `--diff` cannot be combined with `--json` or `--cbom`.
+TLS pins across all supported stacks and runtime upgrades are left as printed fix steps; they need human judgment. `--write` changes only files under the scanned repository, never `.env`, and refuses if a line changed since the scan. `--diff` cannot be combined with `--json` or `--cbom`.
 
 In GitHub Actions:
 
@@ -45,7 +45,7 @@ In GitHub Actions:
 
 | Check | Status | What it looks at |
 |---|---|---|
-| `code-pq-crypto` | info | Post-quantum crypto use in code: PHP `ML-DSA-65` (`mldsa65_sign`, `mldsa65_verify`, `mldsa65_seed_keypair`), ML-KEM calls and `paragonie/pqcrypto_compat`; Node.js/JavaScript/TypeScript `ml-kem-768`/`ml-kem-1024`/`ml-dsa-65`, `@noble/post-quantum`, `crystals-kyber`; Go `crypto/mlkem`, `crypto/mldsa`, `crypto/hpke` and Cloudflare CIRCL; Java `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, Kyber, Dilithium, SPHINCS, Bouncy Castle PQC, `liboqs`/`pqcrypto`; Python `pqcrypto`, `oqs`/`liboqs`, `kyber_py`, `dilithium_py`, `ml_kem`/`ml_dsa`; Ruby `oqs`/`liboqs`, `pqcrypto`, `ml_kem`/`ml_dsa`; Rust `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, `pqcrypto`, `oqs`, `fips203`/`fips204`, CIRCL. This is a note, not a key-exchange verdict. |
+| `code-pq-crypto` | info | Post-quantum crypto use in code: PHP `ML-DSA-65` (`mldsa65_sign`, `mldsa65_verify`, `mldsa65_seed_keypair`), ML-KEM calls and `paragonie/pqcrypto_compat`; Node.js/JavaScript/TypeScript `ml-kem-768`/`ml-kem-1024`/`ml-dsa-65`, `@noble/post-quantum`, `crystals-kyber`; Go `crypto/mlkem`, `crypto/mldsa`, `crypto/hpke` and Cloudflare CIRCL; Java/Kotlin `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, Kyber, Dilithium, SPHINCS, Bouncy Castle PQC, `liboqs`/`pqcrypto`; Python `pqcrypto`, `oqs`/`liboqs`, `kyber_py`, `dilithium_py`, `ml_kem`/`ml_dsa`; Ruby `oqs`/`liboqs`, `pqcrypto`, `ml_kem`/`ml_dsa`; Rust `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, `pqcrypto`, `oqs`, `fips203`/`fips204`, CIRCL; Bash/C/Swift/Kotlin/Objective-C/Terraform/CloudFormation `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, Kyber, Dilithium, SPHINCS, liboqs, pqcrypto. This is a note, not a key-exchange verdict. |
 | `code-php-tls` | not PQ ready | Hard-coded PHP TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `STREAM_CRYPTO_METHOD_TLSv1_2_*` / TLS 1.1 / 1.0 / SSLv3, `CURLOPT_SSLVERSION` pinned below TLS 1.3, or `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`. |
 | `code-node-tls` | not PQ ready | Node.js/JavaScript/TypeScript TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `maxVersion` / `DEFAULT_MAX_VERSION` below TLS 1.3, `secureProtocol` forced to a legacy TLS method, or `ecdhCurve` / `DEFAULT_ECDH_CURVE` set to classical curves without `X25519MLKEM768`. |
 | `code-go-tls` | not PQ ready | Go TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `MaxVersion` below `tls.VersionTLS13`, `CurvePreferences` without `tls.X25519MLKEM768`, or `tlsmlkem=0` / `tlskyber=0` (including `//go:debug`). `CipherSuites` does not disable TLS 1.3 suites and is not flagged. |
@@ -59,6 +59,20 @@ In GitHub Actions:
 | `code-node-runtime` | unknown | Node version constraints (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch()`, `axios`, `http(s).request/get`). Node's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade Node to a build with OpenSSL 3.5+ and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-go-runtime` | unknown | The `go.mod` Go/toolchain version and outbound HTTP/gRPC/TLS call sites (`net/http`, gRPC, `crypto/tls`). Go's `crypto/tls` decides outbound TLS (Go 1.24+ enables X25519MLKEM768 by default), but the deployed build and runtime still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-java-runtime` | unknown | The `pom.xml` / Gradle Java version and outbound HTTP call sites (`java.net.http`, `HttpURLConnection`, RestTemplate, WebClient, OkHttp, Apache HttpClient, Feign). JSSE decides outbound TLS; JDK 27+ enables X25519MLKEM768 by default (JEP 527), but the deployed JVM/JRE and provider still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-bash-tls` | not PQ ready | Bash TLS pins that prevent TLS 1.3 or hybrid ML-KEM: curl `--tlsv1.x` / `--tls-max` below 1.3 / `--curves` without ML-KEM, wget `--secure-protocol` below 1.3, `openssl s_client -tls1_x` below 1.3, or `GODEBUG=tlsmlkem=0` / `tlskyber=0`. |
+| `code-bash-runtime` | unknown | Bash scripts that invoke external TLS clients (`curl`, `wget`, `openssl s_client`); their linked OpenSSL/libcurl decides ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-c-tls` | not PQ ready | C TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `CURLOPT_SSLVERSION` below 1.3, `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`, `set_max_proto_version` below 1.3, `set1_groups` / `set1_curves` without ML-KEM, or `SSL_OP_NO_TLSv1_3`. |
+| `code-c-runtime` | unknown | C source outbound TLS call sites (`libcurl`, OpenSSL, GnuTLS, mbedTLS); the linked library and its version decide ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-swift-tls` | not PQ ready | Swift TLS pins that prevent TLS 1.3: `TLSMaximumSupportedProtocol` / `tlsMaximumSupportedProtocolVersion` / `maximumTLSVersion` below 1.3, or `sec_protocol_options_set_max_tls_protocol_version` below 1.3. |
+| `code-swift-runtime` | unknown | Swift version (`Package.swift`, `.swift-version`, `Podfile`) and outbound HTTP/TLS call sites (`URLSession`, Alamofire, Moya, Network.framework). Apple system TLS on Apple platforms or SwiftNIO/OpenSSL on Linux/server decides ML-KEM; confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-kotlin-tls` | not PQ ready | Kotlin/JVM TLS pins: JSSE property pins, `SSLContext.getInstance` / `setProtocols` below 1.3, or OkHttp `tlsVersions` below 1.3. |
+| `code-kotlin-runtime` | unknown | Kotlin version from Gradle build files and outbound HTTP call sites (`java.net.http`, OkHttp, Retrofit, Ktor, RestTemplate, WebClient, Apache HttpClient, Feign). JSSE decides outbound TLS (JDK 27+ / JEP 527); confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-objc-tls` | not PQ ready | Objective-C TLS pins that prevent TLS 1.3: `TLSMaximumSupportedProtocol`, `sec_protocol_options_set_max_tls_protocol_version`, `SSLSetProtocolVersionMax`, or CFStream TLS level below 1.3. |
+| `code-objc-runtime` | unknown | Objective-C source outbound HTTP/TLS call sites (`NSURLSession`, `NSURLConnection`, AFNetworking). Apple system TLS or a bundled OpenSSL/BoringSSL/native-tls library decides ML-KEM; confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-terraform-tls` | not PQ ready | Terraform config that pins legacy ELB `ssl_policy` values without TLS 1.3, max protocol versions below 1.3, `ssl_protocols` without TLS 1.3, SSL group lists without `X25519MLKEM768`, or embedded curl/wget/openssl pins/`GODEBUG=tlsmlkem=0`. |
+| `code-terraform-runtime` | unknown | Terraform `.tf` files: Terraform's own provider/state traffic uses Go TLS; configured resources are judged by their cloud service policy or deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
+| `code-cloudformation-tls` | not PQ ready | CloudFormation templates with the same IaC pins: legacy ELB `SslPolicy` values without TLS 1.3, max protocol below 1.3, `ssl_protocols` without TLS 1.3, SSL group lists without `X25519MLKEM768`, or embedded curl/wget/openssl pins. |
+| `code-cloudformation-runtime` | unknown | CloudFormation templates: TLS is enforced by each AWS resource's service policy or the deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
 | `code-python-runtime` | unknown | The `pyproject.toml` `requires-python` / `.python-version` constraint and outbound HTTP call sites (`requests`, `httpx`, `urllib`, `aiohttp`, `pycurl`). Python's `ssl`/OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-ruby-runtime` | unknown | The Gemfile/`.ruby-version` Ruby version and outbound HTTP call sites (`Net::HTTP`, Faraday, HTTParty, RestClient, Excon). Ruby's OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-rust-runtime` | unknown | The Cargo `rust-version`/toolchain file and outbound HTTP call sites (`reqwest`, `hyper`, `ureq`, `surf`, `isahc`, `curl`). Rust TLS comes from crates such as rustls, native-tls or openssl, so source code alone cannot prove ML-KEM; check `Cargo.lock`/the deployed binary (rustls 0.23+ with aws-lc-rs, or OpenSSL 3.5+) and confirm with `pq-doctor scan` and `pq-doctor probe`. |
@@ -106,13 +120,13 @@ pq-doctor · code · 2 layers checked
   1 not PQ ready · 1 unknown · 0 of 2 layers PQ ready (0%)
 ```
 
-Java, Python, Ruby and Rust produce the same row shapes (`code-java-tls` / `code-java-runtime`, `code-python-tls` / `code-python-runtime`, `code-ruby-tls` / `code-ruby-runtime`, `code-rust-tls` / `code-rust-runtime`) with the same `info` PQ-use row.
+Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform and CloudFormation produce the same row shapes (`code-<stack>-tls` / `code-<stack>-runtime`) with the same `info` PQ-use row.
 
 A code report is **source evidence**: it finds pins, defaults and dependencies, not what a running server negotiates. Pair it with `pq-doctor scan` in the runtime/container and `pq-doctor probe` against the real endpoints.
 
 ## What it does not do
 
-- It does not execute the scanned stacks, load dependencies, or read `.env` secrets.
+- It does not execute the scanned stacks, load dependencies, or read `.env` / `.tfvars` secrets.
 - It does not inspect vendor, `node_modules`, virtualenv or `target` code or generated caches; upgrade/scan the runtime for those.
 - It does not cover Laravel's application-level encryption choices such as `config/app.php` `cipher` (symmetric encryption is a different migration from key exchange).
-- It does not yet cover Kotlin/Scala-specific patterns or generic proxy/application configs beyond `openssl*.cnf`; more parsers can be added behind the same `code` command.
+- It does not yet cover Scala or generic proxy/application configs beyond `openssl*.cnf`; more parsers can be added behind the same `code` command.
