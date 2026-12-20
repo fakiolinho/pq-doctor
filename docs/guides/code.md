@@ -28,7 +28,7 @@ TLS pins across all supported stacks and runtime upgrades are left as printed fi
 In GitHub Actions:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.24.0
+      - uses: fakiolinho/pq-doctor@v0.25.0
         with:
           command: code
           args: . --strict --format sarif -o pq-code.sarif

@@ -4,10 +4,12 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.25.0 - 2026-12-20
+
 ### Added
 
 - **Source and IaC scanning for Node.js/JavaScript/TypeScript, Go, Java, Bash, C, Swift, Kotlin, Objective-C, Terraform and CloudFormation.** `pq-doctor code` now audits PHP/Laravel and all listed stacks: detects language TLS pins (Node `maxVersion`/`secureProtocol`/`ecdhCurve`, Go `MaxVersion`/`CurvePreferences`/`tlsmlkem=0`, Java/Kotlin `jdk.tls.*`/`SSLContext`/`setProtocols`/OkHttp `tlsVersions`, Python `maximum_version`/`PROTOCOL_TLSv1_2`/`OP_NO_TLSv1_3`, Ruby `max_version`/`ssl_version`/`OP_NO_TLSv1_3`, Rust `with_protocol_versions`/`max_protocol_version`/`NO_TLSV1_3`, Bash curl/wget/openssl flags, C `CURLOPT_SSLVERSION`/`SSL_CTX_set*` pins, Swift/Objective-C maximum protocol pins, Terraform/CloudFormation legacy `ssl_policy`/`ssl_protocols`/`ssl_groups` pins), reports runtime versions and outbound call sites, and detects post-quantum crypto calls and packages across all supported stacks. `audit` picks up all stacks automatically and root detection recognizes the corresponding source/IaC manifests.
-- **Docker Desktop extension.** Added a local Docker Desktop extension under `docker-extension/`: scan this host, audit a Laravel/PHP repository, probe an endpoint and view fix plans from a Docker Desktop tab. Ships signed `pq-doctor` release binaries as host executables for macOS/Linux/Windows on amd64/arm64; offline and read-only by default.
+- **Docker Desktop extension.** Added a local Docker Desktop extension under `docker-extension/`: scan this host, audit a source repository (all supported stacks), probe an endpoint and view fix plans from a Docker Desktop tab. Ships signed `pq-doctor` release binaries as host executables for macOS/Linux/Windows on amd64/arm64; offline and read-only by default.
 
 ## 0.24.0 - 2026-12-19
 

@@ -400,7 +400,7 @@ export function App() {
       {tab === 1 ? (
         <Box sx={{ mt: 2 }}>
           <Typography variant="body2" color="text.secondary">
-            Audits a Laravel/PHP repository's source code: TLS pins, database TLS defaults, outbound HTTP and PQ crypto use.
+            Audits a repository's source code (all supported stacks): TLS pins, database TLS defaults, outbound call sites and PQ crypto use.
           </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} sx={{ mt: 1.5 }}>
             <TextField

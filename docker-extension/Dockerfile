@@ -18,11 +18,11 @@ LABEL org.opencontainers.image.title="pq-doctor" \
     com.docker.desktop.extension.api.version="0.4.2" \
     com.docker.extension.screenshots='[{"alt":"pq-doctor scan output","url":"https://fakiolinho.github.io/pq-doctor/assets/scan.svg"}]' \
     com.docker.desktop.extension.icon="https://fakiolinho.github.io/pq-doctor/assets/mark.svg" \
-    com.docker.extension.detailed-description="pq-doctor checks whether TLS, SSH, databases, runtimes and Kubernetes services negotiate hybrid post-quantum key exchange. Audit this host, a Laravel/PHP repository or a remote endpoint, see what needs fixing and get a prioritized fix plan. Read-only and offline by default." \
+    com.docker.extension.detailed-description="pq-doctor checks whether TLS, SSH, databases, runtimes and Kubernetes services negotiate hybrid post-quantum key exchange. Audit this host, a source repository or a remote endpoint, see what needs fixing and get a prioritized fix plan. Read-only and offline by default." \
     com.docker.extension.publisher-url="https://github.com/fakiolinho/pq-doctor" \
     com.docker.extension.additional-urls='[{"title":"Documentation","url":"https://fakiolinho.github.io/pq-doctor/"},{"title":"GitHub","url":"https://github.com/fakiolinho/pq-doctor"},{"title":"Releases","url":"https://github.com/fakiolinho/pq-doctor/releases"}]' \
     com.docker.extension.categories="security" \
-    com.docker.extension.changelog="Initial release: scan this host, audit a Laravel/PHP repository and probe endpoints from Docker Desktop."
+    com.docker.extension.changelog="Scan this host, audit source repositories and probe endpoints from Docker Desktop."
 
 COPY metadata.json /
 COPY docker.svg /
