@@ -759,3 +759,279 @@ fn countersign_and_transparency_plans_and_validation() {
         assert!(String::from_utf8_lossy(&o.stderr).contains("attestation.json"));
     }
 }
+
+#[test]
+fn policy_gate_requires_trust_anchors_and_live() {
+    let d = dir();
+    let project = project();
+    let (op_ed, op_pq) = keys(&d, "operator");
+    let port = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let target = format!("https://127.0.0.1:{port}");
+    let att = d.join("policy-att.zip");
+    let o = run(&[
+        "attest",
+        project.to_str().unwrap(),
+        "--no-host",
+        "--target",
+        &target,
+        "-o",
+        att.to_str().unwrap(),
+        "--sign-key",
+        op_ed.to_str().unwrap(),
+        "--sign-pq-key",
+        op_pq.to_str().unwrap(),
+        "--asset",
+        "Acme API",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let report: Value = serde_json::from_slice(&read_bytes(&att, "report.json")).unwrap();
+    let op_fp = report["signature"]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let att_doc: Value = serde_json::from_slice(&read_bytes(&att, "attestation.json")).unwrap();
+    assert_eq!(att_doc["subject"]["targets"][0]["target"], target);
+    let transport_status = att_doc["claims"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "transport-key-exchange")
+        .unwrap()["status"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_ne!(transport_status, "pq");
+
+    let (as_ed, as_pq) = keys(&d, "assessor");
+    let assessed = d.join("policy-assessed.zip");
+    let o = run(&[
+        "countersign",
+        att.to_str().unwrap(),
+        "-o",
+        assessed.to_str().unwrap(),
+        "--sign-key",
+        as_ed.to_str().unwrap(),
+        "--sign-pq-key",
+        as_pq.to_str().unwrap(),
+        "--assessor",
+        "Audit LLP",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let endorsement: Value =
+        serde_json::from_slice(&read_bytes(&assessed, "ASSESSOR.json")).unwrap();
+    let as_fp = endorsement["signing"]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let (log_ed, log_pq) = keys(&d, "log");
+    let logged = d.join("policy-logged.json");
+    let o = run(&[
+        "transparency",
+        assessed.to_str().unwrap(),
+        "-o",
+        logged.to_str().unwrap(),
+        "--sign-key",
+        log_ed.to_str().unwrap(),
+        "--sign-pq-key",
+        log_pq.to_str().unwrap(),
+        "--log",
+        "log.example.test",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let statement: Value = serde_json::from_slice(&fs::read(&logged).unwrap()).unwrap();
+    let log_fp = statement["signing"]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let policy_path = d.join("policy.json");
+    let policy = serde_json::json!({
+        "format": "pq-doctor-policy/1",
+        "require_attestation": true,
+        "require_pq_signature": true,
+        "require_operator_pin": true,
+        "operator_keys": [op_fp],
+        "require_assessor": true,
+        "require_assessor_pin": true,
+        "assessor_keys": [as_fp],
+        "require_transparency": true,
+        "require_transparency_pin": true,
+        "transparency_keys": [log_fp],
+        "max_age_days": 90,
+        "max_transparency_age_days": 90,
+        "allowed_profiles": ["pq"],
+        "allowed_transport_status": [transport_status],
+        "require_live": true
+    });
+    fs::write(&policy_path, serde_json::to_vec_pretty(&policy).unwrap()).unwrap();
+
+    let o = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--assessor-key",
+        &as_fp,
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--transparency-key",
+        &log_fp,
+        "--policy",
+        policy_path.to_str().unwrap(),
+        "--live",
+        "--online",
+        "--json",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["verified"], true);
+    assert_eq!(v["policy"]["format"], "pq-doctor-policy/1");
+    assert_eq!(v["policy"]["passed"], true);
+    assert_eq!(v["live"]["passed"], true);
+    assert_eq!(v["live"]["checked"], 1);
+    assert_eq!(v["live"]["matched"], 1);
+    assert_eq!(v["live"]["targets"][0]["target"], target);
+
+    // A policy that requires live verification fails without --live.
+    let o = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--assessor-key",
+        &as_fp,
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--transparency-key",
+        &log_fp,
+        "--policy",
+        policy_path.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v["problems"]
+        .to_string()
+        .contains("live re-verification is required"));
+
+    // Missing operator pin fails.
+    let o = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--assessor-key",
+        &as_fp,
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--transparency-key",
+        &log_fp,
+        "--policy",
+        policy_path.to_str().unwrap(),
+        "--live",
+        "--online",
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v["problems"].to_string().contains("must be pinned (--key)"));
+
+    // --live requires --online.
+    let o = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--live",
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+
+    // Missing transparency statement fails the policy.
+    let o = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--assessor-key",
+        &as_fp,
+        "--policy",
+        policy_path.to_str().unwrap(),
+        "--live",
+        "--online",
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v["problems"]
+        .to_string()
+        .contains("a transparency statement is required"));
+
+    // Missing assessor endorsement fails the policy.
+    let o = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--transparency-key",
+        &log_fp,
+        "--policy",
+        policy_path.to_str().unwrap(),
+        "--live",
+        "--online",
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v["problems"]
+        .to_string()
+        .contains("ASSESSOR.json) is required"));
+
+    // Disallowed transport status fails the policy.
+    let mut bad_profile = policy.clone();
+    bad_profile["allowed_transport_status"] = serde_json::json!(["pq"]);
+    let bad_policy = d.join("bad-policy.json");
+    fs::write(
+        &bad_policy,
+        serde_json::to_vec_pretty(&bad_profile).unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--assessor-key",
+        &as_fp,
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--transparency-key",
+        &log_fp,
+        "--policy",
+        bad_policy.to_str().unwrap(),
+        "--live",
+        "--online",
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v["problems"]
+        .to_string()
+        .contains("not in allowed_transport_status"));
+
+    // A malformed policy is a usage error (exit 1).
+    let bad_format = d.join("bad-format.json");
+    fs::write(&bad_format, r#"{"format":"nope"}"#).unwrap();
+    let o = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--policy",
+        bad_format.to_str().unwrap(),
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("unsupported policy format"));
+}

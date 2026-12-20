@@ -21,6 +21,17 @@ pub enum Status {
 }
 
 impl Status {
+    /// The JSON value: `pq`, `partial`, `not_pq`, `unknown` or `info`.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Status::Pq => "pq",
+            Status::Partial => "partial",
+            Status::NotPq => "not_pq",
+            Status::Unknown => "unknown",
+            Status::Info => "info",
+        }
+    }
+
     /// The label shown in the status column, the tally and the HTML
     /// report. Display only: JSON, CSV and SARIF levels keep the snake_case
     /// values (`pq`, `partial`, `not_pq`, ...).

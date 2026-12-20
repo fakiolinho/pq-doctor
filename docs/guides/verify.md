@@ -2,7 +2,7 @@
 
 An evidence pack is a zip of audit evidence (reports, findings, coverage, certificates) with a signed manifest. `pq-doctor verify` checks that a pack is complete and unchanged since it was signed, and who signed it. It runs on your own machine, fully offline: no account, no server, no network.
 
-It reads evidence packs in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle` and `pq-doctor attest`). A pack may also carry a `pq-doctor-attestation/1` readiness attestation; `verify` checks its subject, claims, evidence coverage, ruleset digest, validity and required ML-DSA-65 co-signature too.
+It reads evidence packs in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle` and `pq-doctor attest`). A pack may also carry a `pq-doctor-attestation/1` readiness attestation; `verify` checks its subject, claims, evidence coverage, ruleset digest, validity and required ML-DSA-65 co-signature too. Optional independent trust anchors and verifier policy gates are described in [Post-quantum readiness attestations](attestation.md#verification-policies-and-live-re-verification).
 
 ```bash
 pq-doctor verify evidence-2026-12.zip --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5
@@ -61,6 +61,7 @@ In this order, and every problem is reported:
 6. **Attestation semantics**, when `attestation.json` is present: required ML-DSA-65 co-signature, timestamps and validity, subject and labels against `report.json`, ruleset digest, claims against the report's counts/coverage, evidence coverage and limitations.
 7. **Independent assessor**, when `ASSESSOR.json` is present: manifest SHA-256, review timestamp, statement, Ed25519 + ML-DSA-65 signatures and `--assessor-key` when given.
 8. **Transparency/revocation**, when `--transparency FILE` is given: statement signatures, exact manifest and attestation hashes, timestamp, status (`revoked` fails) and `--transparency-key` when given.
+9. **Policy and live checks**, when `--policy FILE` / `--live --online` are given: policy requirements (pins, allowed keys, profiles, transport status, ages, live requirement) and live re-probing of the `subject.targets` endpoints against the attested statuses.
 
 Since the manifest lists every file's hash and the signature covers the manifest, changing, adding or removing any file, or editing the manifest, makes verification fail and names what changed.
 
@@ -84,7 +85,7 @@ A pack signed by any other key fails with "signer: the pack was signed by key â€
 | 2 | Not verified: the pack was changed, is incomplete, has an extra or unsafe entry, or was signed by another key |
 | 1 | Usage error, or the file can't be read or isn't a zip at all |
 
-`--json` (or `--format json`) prints `verified`, `signer` (`algorithm`, `fingerprint`, `public_key`, `signature_verified`, `pinned`), `pq_cosignature` (`null`, or `algorithm` and `verified`), `attestation` when the pack has one (`asset`, `scope`, `labels`, `created_at`, `valid_until`, `expired`, `nonce`, `ruleset`, `ruleset_sha256`, `claims[]`, `limitations[]`, `evidence[]`), `assessor` when it has an endorsement (`assessor`, `statement`, `reviewed_at`, `manifest_sha256`, `fingerprint`, `signature_verified`, `pq_signature_verified`, `pinned`), `transparency` when `--transparency` was given (`status`, `log`, `reason`, `manifest_sha256`, `attestation_sha256`, `recorded_at`, `fingerprint`, `signature_verified`, `pq_signature_verified`, `pinned`), `format`, `created_at`, `window` (Unix seconds and RFC 3339), `files[]` (`path`, `bytes`, `sha256`, `status`: `intact`, `changed`, `missing` or `not_checked`) and `problems[]`. `-v` lists every file with its status under the table. `--format html` isn't available for `verify`.
+`--json` (or `--format json`) prints `verified`, `signer` (`algorithm`, `fingerprint`, `public_key`, `signature_verified`, `pinned`), `pq_cosignature` (`null`, or `algorithm` and `verified`), `attestation` when the pack has one (`asset`, `scope`, `labels`, `created_at`, `valid_until`, `expired`, `nonce`, `ruleset`, `ruleset_sha256`, `claims[]`, `limitations[]`, `evidence[]`, `targets[]`), `assessor` when it has an endorsement (`assessor`, `statement`, `reviewed_at`, `manifest_sha256`, `fingerprint`, `signature_verified`, `pq_signature_verified`, `pinned`), `transparency` when `--transparency` was given (`status`, `log`, `reason`, `manifest_sha256`, `attestation_sha256`, `recorded_at`, `fingerprint`, `signature_verified`, `pq_signature_verified`, `pinned`), `live` when `--live --online` ran (`passed`, `checked`, `matched`, `targets[]`), `policy` when `--policy` was applied (`format`, `passed`), `format`, `created_at`, `window` (Unix seconds and RFC 3339), `files[]` (`path`, `bytes`, `sha256`, `status`: `intact`, `changed`, `missing` or `not_checked`) and `problems[]`. `-v` lists every file with its status under the table. `--format html` isn't available for `verify`.
 
 ```bash
 pq-doctor verify pack.zip --key "$EXPECTED_FP" --json -o verify.json || echo "pack did not verify"

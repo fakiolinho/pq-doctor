@@ -24,6 +24,7 @@ mod ike;
 mod image;
 mod java;
 mod k8s;
+mod live;
 mod logs;
 mod mesh;
 mod net;
@@ -34,6 +35,7 @@ mod outside;
 mod par;
 mod pcap;
 mod plan;
+mod policy;
 mod privs;
 mod profile;
 mod progress;
@@ -1260,6 +1262,12 @@ enum Cmd {
         /// Pin the transparency signer's Ed25519 key or fingerprint
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key, requires = "transparency")]
         transparency_key: Option<String>,
+        /// Enforce a local verification policy (JSON, pq-doctor-policy/1)
+        #[arg(long, value_name = "FILE")]
+        policy: Option<PathBuf>,
+        /// Re-probe the target endpoints recorded in the attestation and compare their verdicts
+        #[arg(long, requires = "online")]
+        live: bool,
     },
     /// Check a signed --json report offline: its Ed25519 signature, optional ML-DSA-65 co-signature and signer.
     #[command(display_order = 22)]
@@ -2137,7 +2145,22 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             }];
             p
         }
-        Some(Cmd::Verify { pack, .. }) => plan::verify(&ctx, pack),
+        Some(Cmd::Verify {
+            pack, policy, live, ..
+        }) => {
+            let mut p = plan::verify(&ctx, pack);
+            if let Some(path) = policy {
+                p.reads
+                    .push(format!("{} (verification policy JSON)", path.display()));
+            }
+            if *live {
+                p.outbound.push(
+                    "targets recorded in the attestation's subject.targets: probe for live re-verification (verify --live; requires --online)"
+                        .into(),
+                );
+            }
+            p
+        }
         Some(Cmd::VerifyReport { file, .. }) => {
             plan::files_only(&ctx, "verify-report", &[file.as_path()])
         }
@@ -2595,6 +2618,7 @@ fn bundle_like(
         sign_key: cli.sign_key.as_deref().expect("validated in resolve"),
         pq_key: cli.sign_pq_key.as_deref(),
         attestation: spec,
+        targets,
     })?;
     write_private(output, &built.bytes).with_context(|| format!("writing {}", output.display()))?;
     let kind = if spec.is_some() {
@@ -2816,6 +2840,8 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             assessor_key,
             transparency,
             transparency_key,
+            policy,
+            live,
         }) => {
             let f =
                 std::fs::File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
@@ -2823,7 +2849,11 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 Some(path) => Some(read_limited(path, transparency::MAX_FILE)?),
                 None => None,
             };
-            let v = verify::verify_with(
+            let policy_doc = match policy {
+                Some(path) => Some(policy::load(&read_limited(path, policy::MAX_FILE)?)?),
+                None => None,
+            };
+            let mut v = verify::verify_with(
                 std::io::BufReader::new(f),
                 key.as_deref(),
                 assessor_key.as_deref(),
@@ -2833,6 +2863,37 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 &verify::LIMITS,
             )
             .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
+            if *live {
+                CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
+                match &v.attestation {
+                    Some(att) => {
+                        let (out, problems) = live::reverify(&att.targets, Duration::from_secs(5))?;
+                        v.live = Some(out);
+                        v.problems.extend(problems);
+                    }
+                    None => {
+                        v.live = Some(live::LiveOut {
+                            passed: false,
+                            checked: 0,
+                            matched: 0,
+                            targets: Vec::new(),
+                        });
+                        v.problems.push(
+                            "live: --live needs an attestation.json with subject.targets".into(),
+                        );
+                    }
+                }
+            }
+            if let Some(p) = &policy_doc {
+                let problems = policy::evaluate(p, &v, now() as i64);
+                let passed = problems.is_empty();
+                v.problems.extend(problems);
+                v.policy = Some(policy::PolicyOut {
+                    format: p.format.clone(),
+                    passed,
+                });
+            }
+            v.verified = v.verified && v.problems.is_empty();
             let out = match cli.format() {
                 Format::Json => {
                     #[derive(serde::Serialize)]

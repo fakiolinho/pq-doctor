@@ -126,6 +126,7 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `countersign <pack>` | The pack zip in memory; the assessor's `--sign-key` and `--sign-pq-key` (read in memory, never printed) | None | Writes only the `-o` countersigned zip, mode 0600 on unix |
 | `transparency <pack>` | The pack zip in memory; the log operator's `--sign-key` and `--sign-pq-key` (read in memory, never printed) | None | Writes only the `-o` statement JSON, mode 0600 on unix |
 | `verify <pack> --transparency <file>` | The pack zip and the statement JSON (at most 64 KiB) in memory | None | None |
+| `verify <pack> --policy <file> [--live --online]` | The pack zip, the policy JSON (at most 64 KiB), and the optional statement JSON, all in memory | With `--live --online` only: the `subject.targets` endpoints recorded in the attestation, probed as `probe` targets (refused air-gapped; no other network access) | None |
 | `merge` | The reports you pass: files, every `*.json`/`*.ndjson` under the directories you pass, or stdin; at most 64 MiB each | None | None |
 | `verify <pack>` | The zip, in memory only: nothing is extracted or written | None | None |
 | `pcap --probe --online` | The capture | Each server the capture names for a connection that started before it, TCP on the port the capture saw (usually 443): TLS handshakes, no data; DNS for those names. `--probe` without `--online` stops with an error | None |

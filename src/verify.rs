@@ -124,6 +124,12 @@ pub struct Verdict {
     /// Present when `--transparency FILE` was supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transparency: Option<crate::transparency::TransparencyOut>,
+    /// Present when `--live --online` re-verified the attested targets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live: Option<crate::live::LiveOut>,
+    /// Present when `--policy FILE` was applied.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy: Option<crate::policy::PolicyOut>,
     pub format: Option<String>,
     pub created_at: Option<String>,
     pub created_at_unix: Option<i64>,
@@ -923,6 +929,27 @@ pub fn render(v: &Verdict, pack: &str, st: &crate::ui::Style) -> String {
             ),
         ));
     }
+    if let Some(l) = &v.live {
+        rows.push((
+            "Live",
+            format!(
+                "{}/{} attested targets match{}",
+                l.matched,
+                l.checked,
+                if l.passed { "" } else { " (mismatch)" }
+            ),
+        ));
+    }
+    if let Some(p) = &v.policy {
+        rows.push((
+            "Policy",
+            format!(
+                "{} · {}",
+                p.format,
+                if p.passed { "passed" } else { "failed" }
+            ),
+        ));
+    }
     if let Some(f) = &v.format {
         rows.push(("Format", f.clone()));
     }
@@ -1493,8 +1520,8 @@ mod tests {
 
     fn att_doc(report: &crate::report::Report, days: u16) -> serde_json::Value {
         let fs = att_files(report);
-        let b =
-            crate::attestation::build(report, 1_796_551_200, days, Some("nonce-1"), &fs).unwrap();
+        let b = crate::attestation::build(report, 1_796_551_200, days, Some("nonce-1"), &fs, &[])
+            .unwrap();
         serde_json::from_slice(&b).unwrap()
     }
 
