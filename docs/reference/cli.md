@@ -26,7 +26,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `cloud aws\|gcp\|azure` | An AWS account, Google Cloud project or Azure subscription: every load balancer, CDN, API and app front end's TLS policy, and the managed certificates, through the cloud's own CLI | [Cloud accounts](../guides/cloud.md) |
 | `pcap <FILES>...` | Per-connection verdicts from a packet capture, for any device | [Check any device from a packet capture](../guides/pcap.md) |
 | `app <PACKAGES>...` | The TLS stacks a mobile app ships (APK, AAB, IPA, `.app`) and whether they can offer ML-KEM | [Check a mobile app](../guides/apps.md) |
-| `code [PATH]` | Audit a PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust repository's source code: TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline; `--diff`/`--write` for safe fixes | [Check source code (PHP, Node/TS, Go, Python, Ruby, Rust)](../guides/code.md) |
+| `code [PATH]` | Audit a PHP/Laravel, Node/JavaScript/TypeScript, Go, Java, Python, Ruby or Rust repository's source code: TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline; `--diff`/`--write` for safe fixes | [Check source code (PHP, Node, Go, Java, Python, Ruby, Rust)](../guides/code.md) |
 | `audit [PATH]` | Audit a project end to end: source code, this host (unless `--no-host`) and `--target` endpoints in one report | [Audit a project end to end](../guides/audit.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
@@ -231,7 +231,7 @@ Reads the manifest or `Info.plist`, native libraries, dex files and framework bi
 
 ## `code`
 
-Audit a PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust repository's source code for post-quantum gaps. Read-only and offline; never runs the scanned code or reads `.env`; walks up from `PATH` to the repository root (`composer.json`, `package.json`, `go.mod`, `pyproject.toml`, `Gemfile`, `Cargo.toml` or `.git`). Guide: [Check source code (PHP, Node/TS, Go, Python, Ruby, Rust)](../guides/code.md).
+Audit a PHP/Laravel, Node/JavaScript/TypeScript, Go, Java, Python, Ruby or Rust repository's source code for post-quantum gaps. Read-only and offline; never runs the scanned code or reads `.env`; walks up from `PATH` to the repository root (`composer.json`, `package.json`, `go.mod`, `pom.xml`, `pyproject.toml`, `Gemfile`, `Cargo.toml` or `.git`). Guide: [Check source code (PHP, Node, Go, Java, Python, Ruby, Rust)](../guides/code.md).
 
 | Option | Default | Effect |
 |---|---|---|
@@ -239,7 +239,7 @@ Audit a PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust repository's sour
 | `--diff` | off | Print a unified diff of safe fixes without writing (table output only) |
 | `--write` | off | Apply the safe fixes, checking each line still matches the scan, then re-scan |
 
-It reports `code-pq-crypto` (info), `code-php-tls` / `code-node-tls` / `code-go-tls` / `code-python-tls` / `code-ruby-tls` / `code-rust-tls` (not PQ ready), `code-openssl-conf` (not PQ ready), `code-laravel-db` (unknown/not PQ ready), and `code-php-runtime` / `code-node-runtime` / `code-go-runtime` / `code-python-runtime` / `code-ruby-runtime` / `code-rust-runtime` (unknown). SARIF locations point at the real files and lines from the report's items. It takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`; `--profile` is not accepted. The report's `scope` is `code`.
+It reports `code-pq-crypto` (info), `code-php-tls` / `code-node-tls` / `code-go-tls` / `code-java-tls` / `code-python-tls` / `code-ruby-tls` / `code-rust-tls` (not PQ ready), `code-openssl-conf` (not PQ ready), `code-laravel-db` (unknown/not PQ ready), and `code-php-runtime` / `code-node-runtime` / `code-go-runtime` / `code-java-runtime` / `code-python-runtime` / `code-ruby-runtime` / `code-rust-runtime` (unknown). SARIF locations point at the real files and lines from the report's items. It takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`; `--profile` is not accepted. The report's `scope` is `code`.
 
 ## `audit`
 

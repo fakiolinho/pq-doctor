@@ -1221,7 +1221,7 @@ enum Cmd {
         #[arg(long)]
         fail_on_new: bool,
     },
-    /// Audit a PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust repository's source code for post-quantum gaps: TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline.
+    /// Audit a PHP/Laravel, Node/TypeScript, Go, Java, Python, Ruby or Rust repository's source code for post-quantum gaps: TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline.
     #[command(display_order = 23)]
     Code {
         /// Repository or directory to scan
@@ -1238,7 +1238,7 @@ enum Cmd {
         #[command(flatten)]
         judge: MergeJudge,
     },
-    /// Audit a project end to end: source code (PHP/Laravel, Node/TypeScript, Go, Python, Ruby, Rust), this host (unless --no-host) and optional targets, in one report and fix plan.
+    /// Audit a project end to end: source code (PHP/Laravel, Node/TypeScript, Go, Java, Python, Ruby, Rust), this host (unless --no-host) and optional targets, in one report and fix plan.
     #[command(display_order = 24)]
     Audit {
         /// Repository or source directory to scan
@@ -1864,7 +1864,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             } else {
                 let mut p = plan::scan(&ctx, "audit");
                 p.reads.push(format!(
-                    "{}: source files (PHP, Node/TypeScript, Go, Python, Ruby, Rust, openssl*.cnf)",
+                    "{}: source files (PHP, Node/TypeScript, Go, Java, Python, Ruby, Rust, openssl*.cnf)",
                     path.display()
                 ));
                 p
@@ -1872,7 +1872,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             p.command = "audit".into();
             if *no_host {
                 p.reads = vec![format!(
-                    "{}: source files (PHP, Node/TypeScript, Go, Python, Ruby, Rust, openssl*.cnf)",
+                    "{}: source files (PHP, Node/TypeScript, Go, Java, Python, Ruby, Rust, openssl*.cnf)",
                     path.display()
                 )];
             }
@@ -3432,7 +3432,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 footers.push(host_footer);
             }
             let code_scan = code::scan(path)?;
-            if code_scan.source_files > 0 {
+            if code_scan.source_files > 0 || !code_scan.findings.is_empty() {
                 findings.extend(code_scan.findings.clone());
                 footers.push(code_scan.footer.clone());
                 if *no_host && cli.wants_default_asset() {

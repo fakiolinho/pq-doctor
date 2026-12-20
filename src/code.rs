@@ -1,5 +1,5 @@
-//! `code`: read a PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust
-//! repository and report post-quantum gaps visible in source code.
+//! `code`: read a PHP/Laravel, Node/JavaScript/TypeScript, Go, Java, Python,
+//! Ruby or Rust repository and report post-quantum gaps visible in source code.
 //!
 //! This is deliberately source-level evidence: it finds hard-coded TLS
 //! protocol/group pins, database TLS policy defaults, outbound HTTP clients
@@ -130,6 +130,7 @@ struct Source {
     fixes: Vec<SafeFix>,
     node: NodeSource,
     go: GoSource,
+    java: JavaSource,
     python: PythonSource,
     ruby: RubySource,
     rust: RustSource,
@@ -145,6 +146,14 @@ struct NodeSource {
 
 #[derive(Debug, Default)]
 struct GoSource {
+    files: usize,
+    http_calls: Vec<Loc>,
+    pq_calls: Vec<Loc>,
+    tls_pins: Vec<Loc>,
+}
+
+#[derive(Debug, Default)]
+struct JavaSource {
     files: usize,
     http_calls: Vec<Loc>,
     pq_calls: Vec<Loc>,
@@ -187,6 +196,13 @@ struct NodeInfo {
 #[derive(Debug, Default)]
 struct GoInfo {
     /// The `go` directive from go.mod (or a toolchain line).
+    version: Option<String>,
+    present: bool,
+}
+
+#[derive(Debug, Default)]
+struct JavaInfo {
+    /// `java.version`/compiler release from pom.xml, or Gradle compatibility setting.
     version: Option<String>,
     present: bool,
 }
@@ -258,6 +274,15 @@ fn is_rust_file(lower: &str) -> bool {
     lower.ends_with(".rs")
 }
 
+fn is_java_file(lower: &str) -> bool {
+    lower.ends_with(".java")
+}
+
+fn is_java_config_file(lower: &str) -> bool {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    name.ends_with(".properties") || name == "java.security"
+}
+
 fn is_openssl_cnf(lower: &str) -> bool {
     let name = lower.rsplit('/').next().unwrap_or(lower);
     (name.starts_with("openssl") && (name.ends_with(".cnf") || name.ends_with(".cnf.in")))
@@ -296,6 +321,8 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
             if is_php_file(&lower)
                 || is_js_file(&lower)
                 || is_go_file(&lower)
+                || is_java_file(&lower)
+                || is_java_config_file(&lower)
                 || is_python_file(&lower)
                 || is_ruby_file(&lower)
                 || is_rust_file(&lower)
@@ -1333,6 +1360,277 @@ fn scan_rust_file(rel: &str, text: &str, out: &mut RustSource) {
     }
 }
 
+fn java_version_from_line(line: &str) -> Option<String> {
+    let lower = line.to_ascii_lowercase();
+    for (pat, len) in [
+        ("version_", "version_".len()),
+        ("javalanguageversion.of(", "javalanguageversion.of(".len()),
+        ("sourcecompatibility", "sourcecompatibility".len()),
+        ("targetcompatibility", "targetcompatibility".len()),
+    ] {
+        if let Some(pos) = lower.find(pat) {
+            let rest = &line[pos + len..];
+            let mut out = String::new();
+            let mut started = false;
+            for c in rest.chars() {
+                if c.is_ascii_digit() {
+                    out.push(c);
+                    started = true;
+                } else if started && (c == '.' || c == '_') {
+                    out.push(if c == '_' { '.' } else { c });
+                } else if started {
+                    break;
+                }
+            }
+            let v = out.trim_end_matches('.').to_string();
+            if !v.is_empty() {
+                return Some(v);
+            }
+        }
+    }
+    None
+}
+
+fn java_info(root: &Path) -> JavaInfo {
+    let mut info = JavaInfo::default();
+    if let Some(text) = read_text(&root.join("pom.xml")) {
+        info.present = true;
+        'pom: for line in text.lines() {
+            let t = line.trim();
+            for tag in [
+                "java.version",
+                "maven.compiler.release",
+                "maven.compiler.source",
+                "maven.compiler.target",
+                "release",
+            ] {
+                let open = format!("<{tag}>");
+                let close = format!("</{tag}>");
+                if let Some(start) = t.find(&open) {
+                    let rest = &t[start + open.len()..];
+                    if let Some(end) = rest.find(&close) {
+                        let v = rest[..end].trim();
+                        if !v.is_empty() {
+                            info.version = Some(v.to_string());
+                            break 'pom;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for name in ["build.gradle", "build.gradle.kts"] {
+        if let Some(text) = read_text(&root.join(name)) {
+            info.present = true;
+            if info.version.is_none() {
+                for line in text.lines() {
+                    let t = line.trim();
+                    if t.starts_with("//") || t.starts_with("/*") || t.starts_with('*') {
+                        continue;
+                    }
+                    if let Some(v) = java_version_from_line(t) {
+                        info.version = Some(v);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    info
+}
+
+fn java_property_pin(line: &str) -> Option<String> {
+    let l = line.to_ascii_lowercase();
+    if let Some(pos) = l.find("jdk.tls.disabledalgorithms") {
+        let after = &l[pos..];
+        if after.contains("tlsv1.3") || after.contains("tlsv1_3") {
+            return Some("jdk.tls.disabledAlgorithms disables TLS 1.3".to_string());
+        }
+        if after.contains("mlkem") {
+            return Some("jdk.tls.disabledAlgorithms disables hybrid ML-KEM".to_string());
+        }
+        return None;
+    }
+    if let Some(pos) = ["jdk.tls.namedgroups", "jdk.tls.server.defaultgroups"]
+        .iter()
+        .filter_map(|k| l.find(k))
+        .min()
+    {
+        let after = &l[pos..];
+        if after.contains("mlkem") {
+            return None;
+        }
+        if [
+            "secp256r1",
+            "secp384r1",
+            "secp521r1",
+            "x25519",
+            "ffdhe2048",
+            "ffdhe3072",
+            "ffdhe4096",
+            "secp256k1",
+        ]
+        .iter()
+        .any(|g| after.contains(g))
+        {
+            return Some("jdk.tls.namedGroups pins groups without X25519MLKEM768".to_string());
+        }
+        return None;
+    }
+    let protocol_keys = [
+        "jdk.tls.client.protocols",
+        "jdk.tls.server.protocols",
+        "https.protocols",
+    ];
+    if let Some((key, pos)) = protocol_keys
+        .iter()
+        .filter_map(|k| l.find(k).map(|p| (*k, p)))
+        .min_by_key(|(_, p)| *p)
+    {
+        let after = &l[pos..];
+        if after.contains("tlsv1.3") || after.contains("tlsv1_3") {
+            return None;
+        }
+        if [
+            "tlsv1.2", "tlsv1_1", "tlsv1.1", "tlsv1", "tlsv1_2", "sslv3", "sslv2",
+        ]
+        .iter()
+        .any(|t| after.contains(t))
+        {
+            return Some(format!("{key} pins TLS below 1.3"));
+        }
+    }
+    None
+}
+
+fn scan_java_file(rel: &str, text: &str, out: &mut JavaSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    let mut in_block = false;
+    for (i, line) in cleaned.iter().enumerate() {
+        let raw_trim = raw[i].trim();
+        if in_block {
+            if raw_trim.contains("*/") {
+                in_block = false;
+            }
+            continue;
+        }
+        if raw_trim.starts_with("/*") {
+            if !raw_trim.contains("*/") {
+                in_block = true;
+            }
+            continue;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('*') {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if let Some(what) = java_property_pin(line) {
+            Some(what)
+        } else if l.contains("sslcontext.getinstance") {
+            let vals = values_after_keys(line, &["getinstance"]);
+            if vals.iter().any(|v| is_tls_below_13(v)) {
+                Some("SSLContext.getInstance pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if l.contains("setprotocols") || l.contains("setenabledprotocols") {
+            let block = paren_block(&cleaned, i);
+            if is_legacy_tls_text(&block) {
+                Some("setProtocols pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            if out.tls_pins.len() < 50 {
+                out.tls_pins.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what,
+                });
+            }
+        }
+
+        let http = [
+            ("httpclient.newhttpclient", "java.net.http"),
+            ("httpclient.newbuilder", "java.net.http"),
+            ("httprequest.newbuilder", "java.net.http"),
+            ("httpurlconnection", "HttpURLConnection"),
+            ("new url(", "java.net.URL"),
+            ("resttemplate", "RestTemplate"),
+            ("webclient", "WebClient"),
+            ("okhttpclient", "OkHttp"),
+            ("retrofit", "Retrofit"),
+            ("closeablehttpclient", "Apache HttpClient"),
+            ("httpclients.", "Apache HttpClient"),
+            ("feign", "Feign"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            if out.http_calls.len() < 50 {
+                out.http_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*what).to_string(),
+                });
+            }
+        }
+
+        let pq = [
+            "ml-kem",
+            "ml_kem",
+            "mlkem",
+            "ml-dsa",
+            "ml_dsa",
+            "mldsa",
+            "kyber",
+            "dilithium",
+            "sphincs",
+            "org.bouncycastle.pqc",
+            "bouncycastle.pqc",
+            "liboqs",
+            "pqcrypto",
+        ]
+        .iter()
+        .find(|token| l.contains(*token));
+        if let Some(token) = pq {
+            if out.pq_calls.len() < 50 {
+                out.pq_calls.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what: (*token).to_string(),
+                });
+            }
+        }
+    }
+}
+
+fn scan_java_config_file(rel: &str, text: &str, out: &mut JavaSource) {
+    for (i, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
+            continue;
+        }
+        if let Some(what) = java_property_pin(line) {
+            if out.tls_pins.len() < 50 {
+                out.tls_pins.push(Loc {
+                    path: rel.to_string(),
+                    line: i + 1,
+                    what,
+                });
+            }
+        }
+    }
+}
+
 fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> {
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim();
@@ -1635,6 +1933,11 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         } else if is_go_file(&lower) {
             src.go.files += 1;
             scan_go_file(&r, &text, &mut src.go);
+        } else if is_java_file(&lower) {
+            src.java.files += 1;
+            scan_java_file(&r, &text, &mut src.java);
+        } else if is_java_config_file(&lower) {
+            scan_java_config_file(&r, &text, &mut src.java);
         } else if is_python_file(&lower) {
             src.python.files += 1;
             scan_python_file(&r, &text, &mut src.python);
@@ -1741,12 +2044,14 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
     let php_locs = &src.pq_calls;
     let node_locs = &src.node.pq_calls;
     let go_locs = &src.go.pq_calls;
+    let java_locs = &src.java.pq_calls;
     let python_locs = &src.python.pq_calls;
     let ruby_locs = &src.ruby.pq_calls;
     let rust_locs = &src.rust.pq_calls;
     let total = php_locs.len()
         + node_locs.len()
         + go_locs.len()
+        + java_locs.len()
         + python_locs.len()
         + ruby_locs.len()
         + rust_locs.len();
@@ -1758,6 +2063,7 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
         .iter()
         .chain(node_locs)
         .chain(go_locs)
+        .chain(java_locs)
         .chain(python_locs)
         .chain(ruby_locs)
         .chain(rust_locs)
@@ -1779,6 +2085,7 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
         let algos_text = algos.into_iter().collect::<Vec<_>>().join(" and ");
         if node_locs.is_empty()
             && go_locs.is_empty()
+            && java_locs.is_empty()
             && python_locs.is_empty()
             && ruby_locs.is_empty()
             && rust_locs.is_empty()
@@ -1798,6 +2105,9 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
             }
             if !go_locs.is_empty() {
                 parts.push(format!("{} Go", go_locs.len()));
+            }
+            if !java_locs.is_empty() {
+                parts.push(format!("{} Java", java_locs.len()));
             }
             if !python_locs.is_empty() {
                 parts.push(format!("{} Python", python_locs.len()));
@@ -2348,6 +2658,76 @@ fn rust_runtime_row(rust: &RustInfo, src: &Source) -> Option<Finding> {
     )
 }
 
+fn java_pins_row(src: &Source) -> Option<Finding> {
+    if src.java.tls_pins.is_empty() {
+        return None;
+    }
+    let first = &src.java.tls_pins[0];
+    let detail = format!(
+        "{} TLS pin(s) in Java code/config prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let JSSE use the runtime defaults.",
+        src.java.tls_pins.len(),
+        first.what,
+        first.label()
+    );
+    let fix = remedy(
+        "Java code or config pins TLS below 1.3, groups without ML-KEM or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+        vec![
+            step("Remove the jdk.tls.client.protocols / jdk.tls.server.protocols / https.protocols / jdk.tls.namedGroups / jdk.tls.disabledAlgorithms / SSLContext / setProtocols pin listed under the row."),
+            step("Upgrade the deployed JVM/JRE to JDK 27+ (JEP 527) or use a JSSE provider with hybrid ML-KEM."),
+            step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+        ],
+        "pq-doctor code . --fix",
+    );
+    Some(
+        Finding::new("Java TLS configuration", Status::NotPq, detail)
+            .with_check("code-java-tls")
+            .with_items(items(&src.java.tls_pins))
+            .with_fix(fix),
+    )
+}
+
+fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
+    if src.java.files == 0 && !java.present {
+        return None;
+    }
+    let version = java.version.as_deref().unwrap_or("unknown");
+    let stack = format!("Java {version}");
+    let http = if src.java.http_calls.is_empty() {
+        "no outbound HTTP call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP call site(s) use java.net.http/HttpURLConnection/RestTemplate/WebClient/OkHttp/Apache HttpClient/Feign",
+            src.java.http_calls.len()
+        )
+    };
+    let pins = if src.java.tls_pins.is_empty() && src.openssl_pins.is_empty() {
+        "No TLS protocol or group pin was found in code; "
+    } else {
+        "TLS protocol/group pins were also found in code (see Java TLS configuration). "
+    };
+    let detail = format!(
+        "{stack}; {http}. Java TLS clients use the JVM's JSSE (SunJSSE or a third-party provider); JDK 27+ enables X25519MLKEM768 by default (JEP 527). {pins}run pq-doctor scan on the deployed JVM/JRE and probe the upstream endpoint."
+    );
+    let fix = remedy(
+        "Java TLS depends on the deployed JVM/JRE and JSSE provider; source code cannot prove ML-KEM until the runtime is upgraded and unpinned.",
+        vec![
+            code(
+                "Check the deployed JVM/JRE version (an app that bundles a JRE uses that runtime, not the java on PATH):",
+                "java -version",
+            ),
+            step("Upgrade to JDK 27+ (JEP 527) or a JSSE provider with hybrid ML-KEM, and remove the protocol/group pins listed under the row."),
+            step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime, and `pq-doctor probe` against the upstream endpoint."),
+        ],
+        "pq-doctor scan   # Java outbound; pq-doctor probe <upstream>",
+    );
+    Some(
+        Finding::new("Java runtime TLS", Status::Unknown, detail)
+            .with_check("code-java-runtime")
+            .with_items(items(&src.java.http_calls))
+            .with_fix(fix),
+    )
+}
+
 fn openssl_conf_row(src: &Source) -> Option<Finding> {
     if src.openssl_pins.is_empty() {
         return None;
@@ -2375,9 +2755,10 @@ fn openssl_conf_row(src: &Source) -> Option<Finding> {
     )
 }
 
-/// Walk up from `path` to the nearest repository root (`composer.json`,
-/// `package.json`, `go.mod`, `go.work` or `.git`), so `pq-doctor code` works
-/// from any subdirectory.
+/// Walk up from `path` to the nearest repository root (a manifest such as
+/// `composer.json`, `package.json`, `go.mod`, `pom.xml`, `pyproject.toml`,
+/// `Gemfile`, `Cargo.toml` or `.git`), so `pq-doctor code` works from any
+/// subdirectory.
 pub fn find_root(path: &Path) -> Result<PathBuf> {
     if !path.exists() {
         bail!("{} does not exist", path.display());
@@ -2393,6 +2774,9 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
             || dir.join("package.json").is_file()
             || dir.join("go.mod").is_file()
             || dir.join("go.work").is_file()
+            || dir.join("pom.xml").is_file()
+            || dir.join("build.gradle").is_file()
+            || dir.join("build.gradle.kts").is_file()
             || dir.join("pyproject.toml").is_file()
             || dir.join("requirements.txt").is_file()
             || dir.join("setup.py").is_file()
@@ -2407,8 +2791,8 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
     Ok(start)
 }
 
-/// Scan `root` (PHP/Laravel, Node/TypeScript, Go, Python, Ruby or Rust
-/// repository) read-only. No network, no shell.
+/// Scan `root` (PHP/Laravel, Node/JavaScript/TypeScript, Go, Java, Python,
+/// Ruby or Rust repository) read-only. No network, no shell.
 pub fn scan(root: &Path) -> Result<Scan> {
     let root = find_root(root)?;
     if !root.is_dir() {
@@ -2419,6 +2803,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
     let composer = composer_info(&root);
     let node = node_info(&root);
     let go = go_info(&root);
+    let java = java_info(&root);
     let python = python_info(&root);
     let ruby = ruby_info(&root);
     let rust = rust_info(&root);
@@ -2435,6 +2820,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = go_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = java_pins_row(&src) {
         findings.push(f);
     }
     if let Some(f) = python_pins_row(&src) {
@@ -2461,6 +2849,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
     if let Some(f) = go_runtime_row(&go, &src) {
         findings.push(f);
     }
+    if let Some(f) = java_runtime_row(&java, &src) {
+        findings.push(f);
+    }
     if let Some(f) = python_runtime_row(&python, &src) {
         findings.push(f);
     }
@@ -2474,12 +2865,14 @@ pub fn scan(root: &Path) -> Result<Scan> {
     let has_php = src.php_files > 0 || composer.php.is_some() || composer.laravel.is_some();
     let has_node = src.node.files > 0 || node.present;
     let has_go = src.go.files > 0 || go.present;
+    let has_java = src.java.files > 0 || java.present;
     let has_python = src.python.files > 0 || python.present;
     let has_ruby = src.ruby.files > 0 || ruby.present;
     let has_rust = src.rust.files > 0 || rust.present;
     let source_files = src.php_files
         + src.node.files
         + src.go.files
+        + src.java.files
         + src.python.files
         + src.ruby.files
         + src.rust.files;
@@ -2488,7 +2881,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
         .as_deref()
         .or(composer.laravel.as_deref())
         .unwrap_or("not detected");
-    let footer = if has_node || has_go || has_python || has_ruby || has_rust {
+    let footer = if has_node || has_go || has_java || has_python || has_ruby || has_rust {
         let mut scanned = Vec::new();
         if has_php {
             scanned.push(format!("{} PHP file(s)", src.php_files));
@@ -2498,6 +2891,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
         }
         if has_go {
             scanned.push(format!("{} Go file(s)", src.go.files));
+        }
+        if has_java {
+            scanned.push(format!("{} Java file(s)", src.java.files));
         }
         if has_python {
             scanned.push(format!("{} Python file(s)", src.python.files));
@@ -2531,6 +2927,12 @@ pub fn scan(root: &Path) -> Result<Scan> {
             stacks.push(format!(
                 "Go: {}",
                 go.version.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_java {
+            stacks.push(format!(
+                "Java: {}",
+                java.version.as_deref().unwrap_or("unknown")
             ));
         }
         if has_python {
@@ -3435,5 +3837,168 @@ fn main() {
         assert!(!scan.findings.iter().any(|f| f.check == "code-python-tls"));
         assert!(!scan.findings.iter().any(|f| f.check == "code-ruby-tls"));
         assert!(!scan.findings.iter().any(|f| f.check == "code-rust-tls"));
+    }
+    #[test]
+    fn java_repo_flags_tls_pins_and_reports_runtime_and_pq_use() {
+        let root = tmp("java");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "pom.xml",
+            "<project><properties><java.version>21</java.version></properties></project>\n",
+        );
+        write(
+            &root,
+            "src/main/resources/application.properties",
+            "jdk.tls.client.protocols=TLSv1.2\n",
+        );
+        write(
+            &root,
+            "src/main/java/App.java",
+            r#"import java.net.http.HttpClient;
+import java.security.KeyPairGenerator;
+class App {
+    void run() throws Exception {
+        System.setProperty("jdk.tls.disabledAlgorithms", "TLSv1.3");
+        System.setProperty("jdk.tls.namedGroups", "secp256r1");
+        javax.net.ssl.SSLContext.getInstance("TLSv1.2");
+        javax.net.ssl.SSLParameters p = new javax.net.ssl.SSLParameters();
+        p.setProtocols(new String[]{"TLSv1.2"});
+        HttpClient.newHttpClient();
+        KeyPairGenerator.getInstance("ML-KEM");
+    }
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-java-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-java-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-pq-crypto", Status::Info)),
+            "{checks:?}"
+        );
+        assert!(!checks.iter().any(|(_, s)| *s == Status::Pq));
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-java-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 5, "{:?}", pins.items);
+        assert!(
+            pins.items
+                .iter()
+                .any(|i| i.name.ends_with("application.properties:1")),
+            "{:?}",
+            pins.items
+        );
+        assert!(pins.fix.is_some());
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-java-runtime")
+            .unwrap();
+        assert!(runtime.detail.contains("Java 21"), "{}", runtime.detail);
+        assert!(
+            runtime.detail.contains("1 outbound HTTP call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Java"), "{}", pq.detail);
+        assert!(scan.footer.contains("1 Java file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("Java: 21"), "{}", scan.footer);
+        assert_eq!(scan.source_files, 1);
+    }
+
+    #[test]
+    fn java_allow_tls13_and_mlkem_groups_is_not_flagged() {
+        let root = tmp("java-good");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "src/main/resources/application.properties",
+            "jdk.tls.client.protocols=TLSv1.3,TLSv1.2\njdk.tls.namedGroups=X25519MLKEM768:X25519\njdk.tls.disabledAlgorithms=TLSv1.1\n",
+        );
+        write(
+            &root,
+            "src/main/java/Safe.java",
+            r#"class Safe {
+    void run() throws Exception {
+        // jdk.tls.client.protocols=TLSv1.2
+        System.setProperty("jdk.tls.namedGroups", "x25519mlkem768,secp256r1");
+        javax.net.ssl.SSLContext.getInstance("TLSv1.3");
+        javax.net.ssl.SSLParameters p = new javax.net.ssl.SSLParameters();
+        p.setProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+    }
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-java-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn plain_javascript_node_repo_is_scanned() {
+        let root = tmp("node-js");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+        write(
+            &root,
+            "src/server.js",
+            r#"const tls = require('tls');
+const opts = { maxVersion: 'TLSv1.2' };
+fetch('https://example.com');
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-node-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-node-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-node-runtime")
+            .unwrap();
+        assert!(
+            runtime.detail.contains("1 outbound HTTP call site"),
+            "{}",
+            runtime.detail
+        );
+        assert!(
+            scan.footer.contains("1 Node/TypeScript file(s)"),
+            "{}",
+            scan.footer
+        );
+        assert_eq!(scan.source_files, 1);
     }
 }
