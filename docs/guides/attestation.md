@@ -69,14 +69,60 @@ pq-doctor verify acme-attestation.zip --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:f
 
 Anything wrong — an expired attestation, a changed label, a falsified claim, a missing PQ signature or an uncovered file — is named as a problem and exits 2. `--json` includes an `attestation` object with the subject, labels, validity, nonce, ruleset digest, claims, limitations and evidence.
 
+## Independent assessor endorsement
+
+An independent assessor can countersign a verified attestation pack without touching the operator's signed manifest or evidence:
+
+```bash
+openssl genpkey -algorithm ED25519 -out assessor.pem
+openssl genpkey -algorithm ML-DSA-65 -out assessor-mldsa65.pem
+
+pq-doctor countersign acme-attestation.zip \
+  --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5 \
+  --assessor "Independent Audit LLP" \
+  --statement "Reviewed evidence and live probes." \
+  -o acme-assessed.zip \
+  --sign-key assessor.pem --sign-pq-key assessor-mldsa65.pem
+```
+
+`countersign` first verifies the input pack and requires `attestation.json`. The output zip keeps every original entry byte for byte and adds `ASSESSOR.json` (`pq-doctor-assessor-endorsement/1`): the assessor name, statement, review timestamp, the exact `MANIFEST.json` SHA-256, and an Ed25519 + ML-DSA-65 signature over those fields. The original operator signature and evidence hashes stay valid.
+
+`pq-doctor verify` checks `ASSESSOR.json` when present: format, manifest hash, timestamp, statement and both signatures. Pin the assessor out of band:
+
+```bash
+pq-doctor verify acme-assessed.zip \
+  --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5 \
+  --assessor-key 4f2a:8e11:0b4c:7d2e:91aa:55c3:6e80:1fb9
+```
+
+Without `--assessor-key` the endorsement is checked but reported unpinned. Giving `--assessor-key` for a pack that has no `ASSESSOR.json`, or signing with another key, exits 2. One endorsement per pack.
+
+## Transparency and revocation statements
+
+A log or registry operator can issue a detached statement that records the exact manifest and attestation hashes and whether the attestation is logged or revoked:
+
+```bash
+pq-doctor transparency acme-attestation.zip \
+  --log log.example.test --status logged \
+  -o acme-logged.json \
+  --sign-key log-operator.pem --sign-pq-key log-operator-mldsa65.pem
+
+pq-doctor verify acme-attestation.zip \
+  --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5 \
+  --transparency acme-logged.json \
+  --transparency-key 9c14:55aa:7e02:11bd:8f40:2c6e:a731:d0b2
+```
+
+The statement has format `pq-doctor-transparency/1` and records `manifest_sha256`, `attestation_sha256`, `status` (`logged` or `revoked`), optional `log` and `reason`, and a `recorded_at` timestamp, signed with Ed25519 + ML-DSA-65. `verify --transparency FILE` checks the statement against the pack's exact hashes, verifies both signatures, pins with `--transparency-key` when given, and fails (exit 2) if the statement is mismatched, tampered, expired in scheme, or has status `revoked` (naming the reason). A statement is a point-in-time record; fetch a fresh one to check later revocation status.
+
 ## Trust boundary
 
-A self-signed attestation is evidence from its signer. It proves that the holder of the signing key made these claims about these hashed files at this time. Trust comes from pinning the signer's public key or fingerprint out of band, keeping the signing key safe, and short validity windows with fresh re-attestation.
+A self-signed attestation is evidence from its signer. It proves that the holder of the signing key made these claims about these hashed files at this time. Trust comes from pinning the operator key, the assessor key and any transparency signer out of band, keeping signing keys safe, and short validity windows with fresh re-attestation.
 
 It is not:
 
-- independent certification or an audit opinion;
+- independent certification or an audit opinion unless an independent assessor or accreditation scheme is actually behind it;
 - proof about clients, third-party services, hidden endpoints, data at rest, key custody, hardware modules or supply chain outside the scanned scope;
 - a substitute for live runtime evidence when source findings are in scope; source findings show pins and dependencies, not what a deployed runtime negotiates.
 
-An independent-assessor countersignature, transparency-log timestamp, revocation lookup and continuous renewal build on this artifact in later steps. See [Verify an evidence pack offline](verify.md) and [Vendor evidence bundles](verify.md#vendor-evidence-bundles).
+Continuous live verification, an assessor/accreditation programme and a hosted transparency/revocation service build on these offline primitives in later steps. See [Verify an evidence pack offline](verify.md) and [Vendor evidence bundles](verify.md#vendor-evidence-bundles).

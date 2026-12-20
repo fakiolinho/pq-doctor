@@ -256,6 +256,39 @@ impl PackSigner {
             .map(|pq| B64.encode(pq.public_key().as_ref()))
     }
 
+    pub fn ed_public_key(&self) -> String {
+        B64.encode(self.ed.public_key().as_ref())
+    }
+
+    pub fn pq_fingerprint(&self) -> Option<String> {
+        self.pq
+            .as_ref()
+            .map(|pq| verify::fingerprint(pq.public_key().as_ref()))
+    }
+
+    /// A `signing` block for an endorsement/statement payload: Ed25519 and,
+    /// when loaded, ML-DSA-65.
+    pub fn signing_block(&self, payload: &[u8]) -> Result<Value> {
+        let (ed_sig, pq_sig) = self.sign_bytes(payload)?;
+        let mut signing = serde_json::json!({
+            "algorithm": ED25519_NAME,
+            "public_key": self.ed_public_key(),
+            "fingerprint": self.fingerprint(),
+            "value": ed_sig,
+        });
+        if let (Some(sig), Some(pk), Some(fp)) =
+            (pq_sig, self.pq_public_key(), self.pq_fingerprint())
+        {
+            signing["pq"] = serde_json::json!({
+                "algorithm": ML_DSA_65_NAME,
+                "public_key": pk,
+                "fingerprint": fp,
+                "value": sig,
+            });
+        }
+        Ok(signing)
+    }
+
     /// The manifest's `signing` object: Ed25519 public key/fingerprint and,
     /// when given, the optional ML-DSA-65 public key.
     pub fn manifest_signing(&self) -> Value {
@@ -291,6 +324,151 @@ impl PackSigner {
         };
         Ok((ed_sig, pq_sig))
     }
+}
+
+/// What a generic `signing` block verified (assessor endorsements and
+/// transparency statements). The Ed25519 signature is always required; an
+/// ML-DSA-65 signature is required when `require_pq` is true.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SignatureCheck {
+    pub algorithm: String,
+    pub fingerprint: String,
+    pub public_key: String,
+    pub signature_verified: bool,
+    pub pq_algorithm: Option<String>,
+    pub pq_fingerprint: Option<String>,
+    pub pq_public_key: Option<String>,
+    pub pq_signature_verified: bool,
+}
+
+/// Check a `signing` block over `payload`, reporting every problem with
+/// `label` as the prefix.
+pub fn verify_signing_block(
+    signing: &Value,
+    payload: &[u8],
+    label: &str,
+    require_pq: bool,
+    problems: &mut Vec<String>,
+) -> SignatureCheck {
+    let mut out = SignatureCheck::default();
+    let Some(o) = signing.as_object() else {
+        problems.push(format!("{label}: signing is not a JSON object"));
+        return out;
+    };
+    let get = |key: &str| {
+        o.get(key)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    out.algorithm = get("algorithm").unwrap_or_default();
+    if out.algorithm != ED25519_NAME {
+        problems.push(if out.algorithm.is_empty() {
+            format!("{label}: signing has no algorithm")
+        } else {
+            format!(
+                "{label}: unsupported signing algorithm {:?} (expected {ED25519_NAME})",
+                out.algorithm
+            )
+        });
+    }
+    out.public_key = get("public_key").unwrap_or_default();
+    let pk = B64.decode(&out.public_key).ok();
+    match pk.as_deref().filter(|k| k.len() == 32) {
+        Some(pk) => {
+            let fp = verify::fingerprint(pk);
+            out.fingerprint = fp.clone();
+            match get("fingerprint") {
+                Some(declared) => {
+                    if norm_fp(&declared) != norm_fp(&fp) {
+                        problems.push(format!(
+                            "{label}: signing.fingerprint {declared} is not the fingerprint of signing.public_key ({fp})"
+                        ));
+                    }
+                }
+                None => problems.push(format!("{label}: signing has no fingerprint")),
+            }
+            match get("value") {
+                Some(value) => match B64.decode(&value) {
+                    Ok(sig) => {
+                        out.signature_verified = UnparsedPublicKey::new(&ED25519, pk)
+                            .verify(payload, &sig)
+                            .is_ok();
+                        if !out.signature_verified {
+                            problems.push(format!(
+                                "{label}: the Ed25519 signature does not match: the document was changed after signing"
+                            ));
+                        }
+                    }
+                    Err(_) => problems.push(format!("{label}: signing.value is not base64")),
+                },
+                None => problems.push(format!("{label}: signing has no value")),
+            }
+        }
+        None => problems.push(format!(
+            "{label}: signing.public_key is not a 32-byte base64 Ed25519 key"
+        )),
+    }
+    match o.get("pq").and_then(Value::as_object) {
+        Some(pq) => {
+            let get_pq = |key: &str| {
+                pq.get(key)
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            };
+            out.pq_algorithm = get_pq("algorithm");
+            out.pq_public_key = get_pq("public_key");
+            if out.pq_algorithm.as_deref() != Some(ML_DSA_65_NAME) {
+                problems.push(format!(
+                    "{label}: unsupported post-quantum signing algorithm {:?} (expected {ML_DSA_65_NAME})",
+                    out.pq_algorithm.as_deref().unwrap_or("<missing>")
+                ));
+            }
+            match B64.decode(out.pq_public_key.as_deref().unwrap_or("")).ok() {
+                Some(pk) => {
+                    let fp = verify::fingerprint(&pk);
+                    out.pq_fingerprint = Some(fp.clone());
+                    match get_pq("fingerprint") {
+                        Some(declared) => {
+                            if norm_fp(&declared) != norm_fp(&fp) {
+                                problems.push(format!(
+                                    "{label}: signing.pq.fingerprint {declared} is not the fingerprint of signing.pq.public_key ({fp})"
+                                ));
+                            }
+                        }
+                        None => problems.push(format!("{label}: signing.pq has no fingerprint")),
+                    }
+                    match get_pq("value") {
+                        Some(value) => match B64.decode(&value) {
+                            Ok(sig) => {
+                                out.pq_signature_verified = UnparsedPublicKey::new(&ML_DSA_65, &pk)
+                                    .verify(payload, &sig)
+                                    .is_ok();
+                                if !out.pq_signature_verified {
+                                    problems.push(format!(
+                                        "{label}: the ML-DSA-65 signature does not match: the document was changed after signing, or the signature belongs to another key"
+                                    ));
+                                }
+                            }
+                            Err(_) => {
+                                problems.push(format!("{label}: signing.pq.value is not base64"))
+                            }
+                        },
+                        None => problems.push(format!("{label}: signing.pq has no value")),
+                    }
+                }
+                None => problems.push(format!("{label}: signing.pq.public_key is not base64")),
+            }
+        }
+        None if require_pq => problems.push(format!(
+            "{label}: the ML-DSA-65 signature is missing (a post-quantum signature is required)"
+        )),
+        None => {}
+    }
+    out
 }
 
 /// Sign a report instance in place: add its top-level `signature` field.

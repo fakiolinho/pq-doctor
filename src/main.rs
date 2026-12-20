@@ -2,6 +2,7 @@
 
 mod apache;
 mod app;
+mod assessor;
 mod attestation;
 mod bundle;
 mod cbom;
@@ -50,6 +51,7 @@ mod target;
 mod telephony;
 mod tls;
 mod traceserver;
+mod transparency;
 mod ui;
 mod verify;
 mod version;
@@ -731,20 +733,32 @@ impl Cli {
                 "--cbom is an output format of its own; drop --json/--format",
             ));
         }
-        let bundle_like = matches!(&self.command, Some(Cmd::Bundle { .. } | Cmd::Attest { .. }));
-        let attest_cmd = matches!(&self.command, Some(Cmd::Attest { .. }));
-        if bundle_like && !self.plan {
-            let name = if attest_cmd { "attest" } else { "bundle" };
+        let signed_artifact = matches!(
+            &self.command,
+            Some(
+                Cmd::Bundle { .. }
+                    | Cmd::Attest { .. }
+                    | Cmd::Countersign { .. }
+                    | Cmd::Transparency { .. }
+            )
+        );
+        if signed_artifact && !self.plan {
+            let (name, output_hint, needs_pq) = match &self.command {
+                Some(Cmd::Bundle { .. }) => ("bundle", "FILE.zip", false),
+                Some(Cmd::Attest { .. }) => ("attest", "FILE.zip", true),
+                Some(Cmd::Countersign { .. }) => ("countersign", "FILE.zip", true),
+                _ => ("transparency", "FILE.json", true),
+            };
             if self.format() != Format::Table || self.json {
                 return Err(top.clone().error(
                     ErrorKind::ArgumentConflict,
-                    format!("`pq-doctor {name}` writes a signed zip; use -o FILE.zip without --json/--format/--cbom"),
+                    format!("`pq-doctor {name}` writes a signed artifact; use -o {output_hint} without --json/--format/--cbom"),
                 ));
             }
             if self.output.is_none() {
                 return Err(top.clone().error(
                     ErrorKind::MissingRequiredArgument,
-                    format!("`pq-doctor {name}` needs -o/--output FILE.zip"),
+                    format!("`pq-doctor {name}` needs -o/--output {output_hint}"),
                 ));
             }
             if self.sign_key.is_none() {
@@ -755,10 +769,10 @@ impl Cli {
                     ),
                 ));
             }
-            if attest_cmd && self.sign_pq_key.is_none() {
+            if needs_pq && self.sign_pq_key.is_none() {
                 return Err(top.clone().error(
                     ErrorKind::MissingRequiredArgument,
-                    "`pq-doctor attest` needs --sign-pq-key FILE (ML-DSA-65 PKCS#8 private key) so the attestation carries a post-quantum signature",
+                    format!("`pq-doctor {name}` needs --sign-pq-key FILE (ML-DSA-65 PKCS#8 private key) so the artifact carries a post-quantum signature"),
                 ));
             }
         }
@@ -772,7 +786,15 @@ impl Cli {
         }
         if self.sign_key.is_some() {
             let push = matches!(self.command, Some(Cmd::Push { .. }));
-            let bundle_cmd = matches!(self.command, Some(Cmd::Bundle { .. } | Cmd::Attest { .. }));
+            let bundle_cmd = matches!(
+                self.command,
+                Some(
+                    Cmd::Bundle { .. }
+                        | Cmd::Attest { .. }
+                        | Cmd::Countersign { .. }
+                        | Cmd::Transparency { .. }
+                )
+            );
             let no_report = matches!(
                 self.command,
                 Some(
@@ -786,7 +808,7 @@ impl Cli {
             if no_report || self.cbom || (!push && !bundle_cmd && self.format() != Format::Json) {
                 return Err(top.clone().error(
                     ErrorKind::ArgumentConflict,
-                    "--sign-key signs JSON reports, `push`, `bundle` or `attest`; use --json (or --format json), `push`, `bundle -o FILE.zip` or `attest -o FILE.zip`",
+                    "--sign-key signs JSON reports, `push`, `bundle`, `attest`, `countersign` or `transparency`; use --json (or --format json), `push`, or `-o FILE` with those commands",
                 ));
             }
         }
@@ -799,6 +821,8 @@ impl Cli {
                         | Cmd::Push { .. }
                         | Cmd::Bundle { .. }
                         | Cmd::Attest { .. }
+                        | Cmd::Countersign { .. }
+                        | Cmd::Transparency { .. }
                         | Cmd::Completions { .. }
                         | Cmd::Man
                         | Cmd::TraceServer { .. }
@@ -1227,6 +1251,15 @@ enum Cmd {
         /// Without it the key inside the pack is used, and the output says so.
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the independent assessor's Ed25519 key or fingerprint (requires an ASSESSOR.json endorsement)
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
+        assessor_key: Option<String>,
+        /// A signed transparency/revocation statement (JSON) to check against the pack
+        #[arg(long, value_name = "FILE")]
+        transparency: Option<PathBuf>,
+        /// Pin the transparency signer's Ed25519 key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_key, requires = "transparency")]
+        transparency_key: Option<String>,
     },
     /// Check a signed --json report offline: its Ed25519 signature, optional ML-DSA-65 co-signature and signer.
     #[command(display_order = 22)]
@@ -1366,6 +1399,39 @@ enum Cmd {
         judge: Judge,
         #[command(flatten)]
         wait: Wait,
+    },
+    /// Countersign a verified attestation pack with an independent assessor's keys (Ed25519 + ML-DSA-65), adding ASSESSOR.json without changing the operator's manifest. Requires -o FILE.zip, --sign-key and --sign-pq-key.
+    #[command(display_order = 27)]
+    Countersign {
+        /// The attestation pack (.zip with attestation.json)
+        pack: PathBuf,
+        /// Pin the pack's signer: base64 Ed25519 public key or its fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
+        key: Option<String>,
+        /// Assessor or organisation name recorded in ASSESSOR.json
+        #[arg(long, value_name = "NAME", value_parser = assessor::parse_name)]
+        assessor: Option<String>,
+        /// Statement the assessor signs (default: reviewed the evidence and countersigned)
+        #[arg(long, value_name = "TEXT", value_parser = assessor::parse_statement)]
+        statement: Option<String>,
+    },
+    /// Issue a signed transparency or revocation statement for an attestation pack (Ed25519 + ML-DSA-65). Requires -o FILE.json, --sign-key and --sign-pq-key.
+    #[command(display_order = 28)]
+    Transparency {
+        /// The attestation pack (.zip with attestation.json)
+        pack: PathBuf,
+        /// Pin the pack's signer: base64 Ed25519 public key or its fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
+        key: Option<String>,
+        /// Statement status: logged (default) or revoked
+        #[arg(long, default_value = "logged", value_parser = ["logged", "revoked"])]
+        status: String,
+        /// Transparency log name or URL recorded in the statement
+        #[arg(long, value_name = "NAME", value_parser = transparency::parse_log)]
+        log: Option<String>,
+        /// Reason recorded in a revocation statement
+        #[arg(long, value_name = "TEXT", value_parser = transparency::parse_reason)]
+        reason: Option<String>,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
@@ -2049,6 +2115,28 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             }
             p
         }
+        Some(Cmd::Countersign { pack, .. }) => {
+            let mut p = plan::files_only(&ctx, "countersign", &[pack]);
+            p.writes = vec![match ctx.output {
+                Some(o) => format!(
+                    "{} (countersigned evidence pack zip; created or replaced, mode 0600 on unix)",
+                    o.display()
+                ),
+                None => "none: `countersign` needs -o FILE.zip, --sign-key FILE and --sign-pq-key FILE to run".to_string(),
+            }];
+            p
+        }
+        Some(Cmd::Transparency { pack, .. }) => {
+            let mut p = plan::files_only(&ctx, "transparency", &[pack]);
+            p.writes = vec![match ctx.output {
+                Some(o) => format!(
+                    "{} (signed transparency statement JSON; created or replaced, mode 0600 on unix)",
+                    o.display()
+                ),
+                None => "none: `transparency` needs -o FILE.json, --sign-key FILE and --sign-pq-key FILE to run".to_string(),
+            }];
+            p
+        }
         Some(Cmd::Verify { pack, .. }) => plan::verify(&ctx, pack),
         Some(Cmd::VerifyReport { file, .. }) => {
             plan::files_only(&ctx, "verify-report", &[file.as_path()])
@@ -2120,6 +2208,20 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
 fn read_json(p: &std::path::Path) -> Result<serde_json::Value> {
     let raw = std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
     serde_json::from_slice(&raw).with_context(|| format!("{} is not JSON", p.display()))
+}
+
+/// Read a small file up to `max` bytes.
+fn read_limited(p: &std::path::Path, max: u64) -> Result<Vec<u8>> {
+    use std::io::Read as _;
+    let f = std::fs::File::open(p).with_context(|| format!("reading {}", p.display()))?;
+    let mut buf = Vec::new();
+    f.take(max + 1)
+        .read_to_end(&mut buf)
+        .with_context(|| format!("reading {}", p.display()))?;
+    if buf.len() as u64 > max {
+        anyhow::bail!("{} is over the {max}-byte limit", p.display());
+    }
+    Ok(buf)
 }
 
 /// `mesh --namespace`, else the mesh namespaces.
@@ -2708,11 +2810,29 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             print_bytes(&shell::completions(Cli::command(), *shell))
         }
         Some(Cmd::Man) => print_bytes(&shell::man(Cli::command())?),
-        Some(Cmd::Verify { pack, key }) => {
+        Some(Cmd::Verify {
+            pack,
+            key,
+            assessor_key,
+            transparency,
+            transparency_key,
+        }) => {
             let f =
                 std::fs::File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
-            let v = verify::verify(std::io::BufReader::new(f), key.as_deref(), &verify::LIMITS)
-                .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
+            let transparency_bytes = match transparency {
+                Some(path) => Some(read_limited(path, transparency::MAX_FILE)?),
+                None => None,
+            };
+            let v = verify::verify_with(
+                std::io::BufReader::new(f),
+                key.as_deref(),
+                assessor_key.as_deref(),
+                transparency_bytes
+                    .as_deref()
+                    .map(|b| (b, transparency_key.as_deref())),
+                &verify::LIMITS,
+            )
+            .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
             let out = match cli.format() {
                 Format::Json => {
                     #[derive(serde::Serialize)]
@@ -3762,6 +3882,69 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 nonce: nonce.as_deref(),
             }),
         ),
+        Some(Cmd::Countersign {
+            pack,
+            key,
+            assessor,
+            statement,
+        }) => {
+            let output = cli.output.as_deref().expect("validated in resolve");
+            let res = assessor::countersign_pack(
+                pack,
+                key.as_deref(),
+                cli.sign_key.as_deref().expect("validated in resolve"),
+                cli.sign_pq_key.as_deref().expect("validated in resolve"),
+                assessor.as_deref(),
+                statement.as_deref(),
+            )?;
+            write_private(output, &res.bytes)
+                .with_context(|| format!("writing {}", output.display()))?;
+            eprintln!(
+                "Wrote {} ({} bytes, assessor countersignature by {}{})",
+                output.display(),
+                res.bytes.len(),
+                res.fingerprint,
+                if res.pq_fingerprint.is_some() {
+                    " + ML-DSA-65"
+                } else {
+                    ""
+                }
+            );
+            Ok(ExitCode::SUCCESS)
+        }
+        Some(Cmd::Transparency {
+            pack,
+            key,
+            status,
+            log,
+            reason,
+        }) => {
+            let output = cli.output.as_deref().expect("validated in resolve");
+            let res = transparency::issue_pack(
+                pack,
+                key.as_deref(),
+                status,
+                log.as_deref(),
+                reason.as_deref(),
+                cli.sign_key.as_deref().expect("validated in resolve"),
+                cli.sign_pq_key.as_deref().expect("validated in resolve"),
+            )?;
+            write_private(output, &res.bytes)
+                .with_context(|| format!("writing {}", output.display()))?;
+            eprintln!(
+                "Wrote {} ({} bytes, transparency statement '{}' signed by {}{})",
+                output.display(),
+                res.bytes.len(),
+                status,
+                res.fingerprint,
+                if res.pq_fingerprint.is_some() {
+                    " + ML-DSA-65"
+                } else {
+                    ""
+                }
+            );
+            Ok(ExitCode::SUCCESS)
+        }
     }
 }
 
