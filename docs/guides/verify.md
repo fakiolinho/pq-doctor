@@ -1,6 +1,6 @@
 # Verify an evidence pack offline
 
-An evidence pack is a zip of audit evidence (reports, findings, coverage, certificates) with a signed manifest. `pq-doctor verify` checks that a pack is complete and unchanged since it was signed, and who signed it. It runs on your own machine, fully offline: no account, no server, no network.
+An evidence pack is a zip of audit evidence (reports, findings, coverage, certificates) with a signed manifest. `pq-doctor verify` checks that a pack is complete and unchanged since it was signed, and who signed it. By default it runs on your own machine, fully offline: no account, no server, no network. The only opt-in network check is `--live --online`, which re-probes the endpoints recorded in an attestation and is refused when air-gapped.
 
 It reads evidence packs in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle` and `pq-doctor attest`). A pack may also carry a `pq-doctor-attestation/1` readiness attestation; `verify` checks its subject, claims, evidence coverage, ruleset digest, validity and required ML-DSA-65 co-signature too. Optional independent trust anchors and verifier policy gates are described in [Post-quantum readiness attestations](attestation.md#verification-policies-and-live-re-verification).
 

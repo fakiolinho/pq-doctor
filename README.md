@@ -13,6 +13,7 @@
   <a href="https://fakiolinho.github.io/pq-doctor/"><strong>Documentation</strong></a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/">Quickstart</a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/concepts/coverage/">Coverage guide</a> ·
+  <a href="https://fakiolinho.github.io/pq-doctor/reference/version-matrix/">Version matrix</a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/blog/2026-12-19-pqc-deadline-moved-to-2027/">Blog</a> ·
   <a href="https://github.com/fakiolinho/pq-doctor/releases">Releases</a>
 </p>
@@ -124,6 +125,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Telephony-aware.** It reads Asterisk, FreeSWITCH and Kamailio configs (plaintext SIP, TLS pinned to 1.2, unencrypted or SDES media), and probes `sips://`, `wss://` and `turns://`.
 - **VPNs too.** `probe ike://vpn.example.com` asks an IPsec gateway (any vendor) which IKEv2 key exchange it picks and whether it adds ML-KEM (RFC 9370), without authenticating or setting up a tunnel. `scan` reads strongSwan and Libreswan proposals and reports WireGuard tunnels, and a FortiGate or NetScaler on a probed port is named, so the fix says "vendor firmware".
 - **Audit-ready.** Every TLS row records the certificate (key, size, expiry), and `--cbom` turns any run into a CycloneDX 1.6 cryptography bill of materials.
+- **Verifiable handoffs.** `pq-doctor attest` produces a scoped, time-bounded post-quantum readiness attestation signed with Ed25519 and ML-DSA-65; assessors can countersign it, transparency/revocation statements can be checked offline, and `verify --policy` enforces pinned trust anchors, freshness and optional live target re-verification.
 - **Container-aware.** `pq-doctor docker` audits every running container from the host (with `--no-exec`, without exec'ing into them), and `pq-doctor image` reads an image's layers without running it, e.g. `docker save myimg | pq-doctor image - --strict` in CI. The pq-doctor image is about 3 MB to download: a static binary you can `COPY --from` into any image as a CI gate.
 - **Kubernetes-native.** `pq-doctor k8s` discovers every Service, Ingress, Gateway API listener and OpenShift Route in a cluster and probes them, with read-only RBAC and a ready-made CronJob (an SCC-compatible one for OpenShift), installed by a signed Helm chart or plain manifests.
 - **Beyond Docker and Kubernetes.** `docker --engine` covers Podman (rootless too), containerd (nerdctl) and Incus; `swarm` probes Swarm services' published ports; `nomad` probes Nomad's service catalog; `ecs` judges ECS/Fargate load balancers' TLS policies (PQ or not) and probes them; `mesh` judges Istio, Linkerd and Consul mesh mTLS between services, which no probe sees.

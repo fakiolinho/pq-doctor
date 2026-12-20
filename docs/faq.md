@@ -44,3 +44,9 @@ Images are signed with cosign (keyless), binaries and packages have GitHub build
 
 **How is this different from testssl.sh, ssh-audit or SSL Labs?**
 Those grade a server from outside, and none of them grade PQ key exchange. pq-doctor also checks the inside: outbound runtimes, localhost databases, pinned config. It also measures what real clients negotiated, and tells you how to fix each red row.
+
+**Can I get a certificate that proves my application or infrastructure is post-quantum?**
+There is no X.509-style “post-quantum certificate” a CA can issue to prove that. A certificate can only attest to an identity or to a signature algorithm; it cannot prove how an application negotiates keys, what it links against or what is deployed. pq-doctor instead produces a scoped, time-bounded [readiness attestation](guides/attestation.md) inside a signed evidence pack: explicit claims backed by hashed evidence, Ed25519 + ML-DSA-65 signatures, optional independent assessor endorsement (`countersign`), transparency/revocation statements and a verifier policy gate. A self-signed attestation is evidence from its signer; independent assurance comes from pinning the assessor/transparency keys and an actual assessor process.
+
+**Is Python 3.14, Node.js 22 or JDK 25 post-quantum?**
+Not by version label alone. The [version matrix](reference/version-matrix.md) lists the exact first defaults (for example JDK 27+, not JDK 25 LTS; Node 22.20+; Go 1.24+ with a matching module; OpenSSL 3.5+) and why “LTS or later” is not a safe rule. Many languages inherit their OS/runtime TLS library, and configuration or crypto policy can still disable ML-KEM. Use `pq-doctor scan`, `pq-doctor probe` or `pq-doctor code` to check the actual deployment.
