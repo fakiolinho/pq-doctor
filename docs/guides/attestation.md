@@ -10,7 +10,7 @@ An attestation answers a precise question: *what did this ruleset check, for whi
 
 | Part | What it records |
 |---|---|
-| `subject` | `asset`, `scope` (`audit`), `hostname`, OS, `profile`, `generated_at_unix`, and `labels` (`supplier`, `owner`, `environment` and any `--asset-label` entries). `machine_id` is included when the report has it. These fields must match `report.json` |
+| `subject` | `asset`, `scope` (`audit`), `hostname`, OS, `profile`, `generated_at_unix`, and `labels` (`supplier`, `owner`, `environment` and any `--asset-label` entries). `machine_id` is included when the report has it. `targets[]` records each `--target` endpoint and its status at attestation time (used by `verify --live`). These fields must match `report.json` |
 | `claims[]` | Explicit, fixed claims for this format: `transport-key-exchange` (derived from the report's counts and coverage), `authentication-signatures`, `symmetric-and-data-at-rest` and `cryptographic-inventory` |
 | `evidence[]` | Every other file in the pack with its SHA-256 and byte size, matching the signed manifest |
 | `ruleset` | `pq-doctor-readiness/1`, the pq-doctor version, profile and a SHA-256 digest of those ruleset fields |
@@ -125,4 +125,44 @@ It is not:
 - proof about clients, third-party services, hidden endpoints, data at rest, key custody, hardware modules or supply chain outside the scanned scope;
 - a substitute for live runtime evidence when source findings are in scope; source findings show pins and dependencies, not what a deployed runtime negotiates.
 
-Continuous live verification, an assessor/accreditation programme and a hosted transparency/revocation service build on these offline primitives in later steps. See [Verify an evidence pack offline](verify.md) and [Vendor evidence bundles](verify.md#vendor-evidence-bundles).
+## Verification policies and live re-verification
+
+A verifier can turn the trust anchors into an enforceable local gate with a `pq-doctor-policy/1` JSON file and `pq-doctor verify <PACK> --policy policy.json`. Policy files are verifier-side configuration, not part of the pack:
+
+```json
+{
+  "format": "pq-doctor-policy/1",
+  "require_attestation": true,
+  "require_pq_signature": true,
+  "require_operator_pin": true,
+  "operator_keys": ["7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5"],
+  "require_assessor": true,
+  "require_assessor_pin": true,
+  "assessor_keys": ["4f2a:8e11:0b4c:7d2e:91aa:55c3:6e80:1fb9"],
+  "require_transparency": true,
+  "require_transparency_pin": true,
+  "transparency_keys": ["9c14:55aa:7e02:11bd:8f40:2c6e:a731:d0b2"],
+  "max_age_days": 90,
+  "max_transparency_age_days": 30,
+  "allowed_profiles": ["pq"],
+  "allowed_transport_status": ["pq"],
+  "require_live": true
+}
+```
+
+| Field | Effect |
+|---|---|
+| `require_attestation` | Fail unless `attestation.json` is present |
+| `require_pq_signature` | Require a verified ML-DSA-65 co-signature |
+| `require_operator_pin`, `operator_keys` | Require `--key` and/or an allow-list match for the pack signer |
+| `require_assessor`, `require_assessor_pin`, `assessor_keys` | Require `ASSESSOR.json`, `--assessor-key` and/or an allow-list match |
+| `require_transparency`, `require_transparency_pin`, `transparency_keys` | Require `--transparency`, `--transparency-key` and/or an allow-list match; status must be `logged` |
+| `max_age_days` | Fail when the attestation is older than this at verification time |
+| `max_transparency_age_days` | Fail when the transparency statement is older than this |
+| `allowed_profiles` | Allow only listed attestation profiles (`pq`, `cnsa2`) |
+| `allowed_transport_status` | Allow only listed statuses for the `transport-key-exchange` claim |
+| `require_live` | Require live re-verification to run and pass |
+
+`--live --online` re-probes every endpoint recorded in `subject.targets` (from `attest --target ...`) and compares each live verdict with the status attested at signing time. A mismatch fails verification (exit 2). `--live` requires `--online`, so it is refused air-gapped and records its contacts like any other probe; `--plan` lists the policy read and the live-probe step. Pass `--json` to see `live` (`passed`, `checked`, `matched`, `targets[]`) and `policy` (`format`, `passed`) objects.
+
+Continuous renewal and a hosted assessor/accreditation and transparency service build on these offline primitives in later steps. See [Verify an evidence pack offline](verify.md) and [Vendor evidence bundles](verify.md#vendor-evidence-bundles).

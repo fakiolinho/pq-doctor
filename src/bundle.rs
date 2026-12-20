@@ -41,6 +41,8 @@ pub struct Inputs<'a> {
     pub pq_key: Option<&'a Path>,
     /// When set, add `attestation.json` and require a PQ co-signature.
     pub attestation: Option<AttestationSpec<'a>>,
+    /// The `--target` endpoints passed to the audit, recorded in the attestation.
+    pub targets: &'a [String],
 }
 
 pub struct Built {
@@ -198,6 +200,7 @@ pub fn build(inp: &Inputs) -> Result<Built> {
             spec.valid_days,
             spec.nonce,
             &files,
+            inp.targets,
         )?;
         files.push((attestation::FILE.to_string(), att));
         files.sort_by(|a, b| a.0.cmp(&b.0));
@@ -314,6 +317,7 @@ mod tests {
             sign_key: &key,
             pq_key: None,
             attestation: None,
+            targets: &[],
         })
         .unwrap();
         assert!(!built.pq);
@@ -370,6 +374,7 @@ mod tests {
             sign_key: &key,
             pq_key: Some(&pq_key),
             attestation: None,
+            targets: &[],
         })
         .unwrap();
         assert!(built.pq);

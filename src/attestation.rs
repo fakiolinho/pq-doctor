@@ -119,6 +119,7 @@ pub fn build(
     valid_days: u16,
     nonce: Option<&str>,
     files: &[(String, Vec<u8>)],
+    targets: &[String],
 ) -> Result<Vec<u8>> {
     let valid_until = valid_until_unix(created_at_unix, valid_days);
     let label_map = serde_json::to_value(&report.identity.labels)?;
@@ -133,6 +134,30 @@ pub fn build(
     });
     if let Some(id) = &report.identity.machine_id {
         subject["machine_id"] = json!(id);
+    }
+    let mut target_claims = Vec::new();
+    for raw in targets {
+        let raw = raw.trim();
+        if raw.is_empty() {
+            continue;
+        }
+        if let Ok(target) = crate::target::parse_target(raw) {
+            let label = target.label();
+            let status = report
+                .findings
+                .iter()
+                .find(|f| f.layer == label)
+                .map(|f| f.status.id())
+                .unwrap_or("unknown");
+            target_claims.push(json!({
+                "target": raw,
+                "label": label,
+                "status": status,
+            }));
+        }
+    }
+    if !target_claims.is_empty() {
+        subject["targets"] = json!(target_claims);
     }
 
     let mut ruleset = json!({
@@ -223,6 +248,15 @@ pub struct Claim {
     pub evidence: Vec<String>,
 }
 
+/// A `--target` endpoint recorded in the attestation, with the status the
+/// report gave it at attestation time (used by `verify --live`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TargetClaim {
+    pub target: String,
+    pub label: String,
+    pub status: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Evidence {
     pub path: String,
@@ -267,6 +301,8 @@ struct Subject {
     generated_at_unix: u64,
     #[serde(default)]
     labels: BTreeMap<String, String>,
+    #[serde(default)]
+    targets: Vec<TargetClaim>,
 }
 
 /// What `verify` prints for an attestation.
@@ -291,6 +327,8 @@ pub struct AttestationOut {
     pub claims: Vec<Claim>,
     pub limitations: Vec<String>,
     pub evidence: Vec<Evidence>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<TargetClaim>,
 }
 
 /// What the attestation is checked against, from the already-verified pack.
@@ -545,6 +583,38 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         problems.push(format!("{FILE}: limitations contains an empty entry"));
     }
 
+    const LIVE_STATUSES: [&str; 5] = ["pq", "partial", "not_pq", "unknown", "info"];
+    for t in &doc.subject.targets {
+        if t.target.trim().is_empty()
+            || t.target.chars().count() > 512
+            || t.target.chars().any(char::is_control)
+        {
+            problems.push(format!(
+                "{FILE}: subject.targets has an invalid target string"
+            ));
+        }
+        if t.label.trim().is_empty() {
+            problems.push(format!("{FILE}: subject.targets has an empty label"));
+        }
+        if !LIVE_STATUSES.contains(&t.status.as_str()) {
+            problems.push(format!(
+                "{FILE}: subject.targets status {:?} is not a live verdict status",
+                t.status
+            ));
+        }
+        match crate::target::parse_target(&t.target) {
+            Ok(parsed) if parsed.label() == t.label => {}
+            Ok(_) => problems.push(format!(
+                "{FILE}: subject.targets label {:?} does not match target {:?}",
+                t.label, t.target
+            )),
+            Err(e) => problems.push(format!(
+                "{FILE}: subject.targets target {:?} is not valid: {e}",
+                t.target
+            )),
+        }
+    }
+
     let mut seen_claims = BTreeSet::new();
     for claim in &doc.claims {
         if !seen_claims.insert(claim.id.clone()) {
@@ -664,6 +734,7 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         claims: doc.claims,
         limitations: doc.limitations,
         evidence: doc.evidence,
+        targets: doc.subject.targets,
     };
     (Some(out), problems)
 }
