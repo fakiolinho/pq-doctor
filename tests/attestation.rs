@@ -2,7 +2,7 @@
 //! pack, checked by `pq-doctor verify`.
 
 use std::fs;
-use std::io::Read as _;
+use std::io::{Cursor, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -63,6 +63,73 @@ fn read_bytes(zip: &Path, name: &str) -> Vec<u8> {
     let mut out = Vec::new();
     f.read_to_end(&mut out).unwrap();
     out
+}
+
+fn keys(d: &Path, prefix: &str) -> (PathBuf, PathBuf) {
+    let ed = d.join(format!("{prefix}-ed.der"));
+    let pq = d.join(format!("{prefix}-pq.der"));
+    let k = Ed25519KeyPair::generate().unwrap();
+    fs::write(&ed, k.to_pkcs8().unwrap().as_ref()).unwrap();
+    let p = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
+    fs::write(&pq, p.to_pkcs8v1().unwrap().as_ref()).unwrap();
+    (ed, pq)
+}
+
+fn rewrite_entry(src: &Path, dest: &Path, target: &str, bytes: &[u8]) {
+    let mut z = zip::ZipArchive::new(fs::File::open(src).unwrap()).unwrap();
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .unix_permissions(0o644);
+    let mut found = false;
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let name = f.name().unwrap().to_string();
+        if name.ends_with('/') {
+            continue;
+        }
+        let mut data = Vec::new();
+        f.read_to_end(&mut data).unwrap();
+        if name == target {
+            data = bytes.to_vec();
+            found = true;
+        }
+        out.start_file(name.as_str(), opts).unwrap();
+        out.write_all(&data).unwrap();
+    }
+    if !found {
+        out.start_file(target, opts).unwrap();
+        out.write_all(bytes).unwrap();
+    }
+    fs::write(dest, out.finish().unwrap().into_inner()).unwrap();
+}
+
+fn make_attestation(d: &Path) -> (PathBuf, PathBuf, PathBuf, String) {
+    let project = project();
+    let (ed, pq) = keys(d, "operator");
+    let out = d.join("operator-attestation.zip");
+    let o = run(&[
+        "attest",
+        project.to_str().unwrap(),
+        "--no-host",
+        "-o",
+        out.to_str().unwrap(),
+        "--sign-key",
+        ed.to_str().unwrap(),
+        "--sign-pq-key",
+        pq.to_str().unwrap(),
+        "--asset",
+        "Acme Payments API",
+        "--supplier",
+        "Acme Payments",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let report: Value = serde_json::from_slice(&read_bytes(&out, "report.json")).unwrap();
+    let fp = report["signature"]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    (out, ed, pq, fp)
 }
 
 #[test]
@@ -293,4 +360,402 @@ fn attestation_requires_pq_signature_and_valid_options() {
         .as_str()
         .unwrap()
         .contains("--sign-pq-key"));
+}
+
+#[test]
+fn countersign_adds_independent_assessor_endorsement() {
+    let d = dir();
+    let (att, _, _, op_fp) = make_attestation(&d);
+    let (as_ed, as_pq) = keys(&d, "assessor");
+    let assessed = d.join("assessed.zip");
+    let o = run(&[
+        "countersign",
+        att.to_str().unwrap(),
+        "-o",
+        assessed.to_str().unwrap(),
+        "--sign-key",
+        as_ed.to_str().unwrap(),
+        "--sign-pq-key",
+        as_pq.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--assessor",
+        "Independent Audit LLP",
+        "--statement",
+        "Reviewed evidence and live probes.",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("assessor countersignature"));
+    // The operator's signed manifest and evidence are untouched.
+    assert_eq!(
+        read_bytes(&att, "MANIFEST.json"),
+        read_bytes(&assessed, "MANIFEST.json")
+    );
+    assert_eq!(
+        read_bytes(&att, "report.json"),
+        read_bytes(&assessed, "report.json")
+    );
+    let endorsement: Value =
+        serde_json::from_slice(&read_bytes(&assessed, "ASSESSOR.json")).unwrap();
+    assert_eq!(endorsement["format"], "pq-doctor-assessor-endorsement/1");
+    assert_eq!(endorsement["assessor"], "Independent Audit LLP");
+    assert_eq!(
+        endorsement["statement"],
+        "Reviewed evidence and live probes."
+    );
+    let afp = endorsement["signing"]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(endorsement["signing"]["pq"]["value"].is_string());
+
+    let verify = run(&["verify", assessed.to_str().unwrap(), "--json"]);
+    assert!(
+        verify.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    let v: Value = serde_json::from_slice(&verify.stdout).unwrap();
+    assert_eq!(v["verified"], true);
+    assert_eq!(v["assessor"]["assessor"], "Independent Audit LLP");
+    assert_eq!(
+        v["assessor"]["statement"],
+        "Reviewed evidence and live probes."
+    );
+    assert_eq!(v["assessor"]["fingerprint"], afp);
+    assert_eq!(v["assessor"]["signature_verified"], true);
+    assert_eq!(v["assessor"]["pq_signature_verified"], true);
+    assert_eq!(v["assessor"]["pinned"], false);
+    let text = run(&["verify", assessed.to_str().unwrap()]);
+    let out = String::from_utf8_lossy(&text.stdout);
+    assert!(out.contains("Independent Audit LLP"), "{out}");
+    assert!(out.contains("Assessor"), "{out}");
+
+    // Pin the assessor's key; a wrong pin fails.
+    let pinned = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--assessor-key",
+        &afp,
+        "--json",
+    ]);
+    assert!(
+        pinned.status.success(),
+        "{}",
+        String::from_utf8_lossy(&pinned.stderr)
+    );
+    let pv: Value = serde_json::from_slice(&pinned.stdout).unwrap();
+    assert_eq!(pv["assessor"]["pinned"], true);
+    let wrong = run(&[
+        "verify",
+        assessed.to_str().unwrap(),
+        "--assessor-key",
+        "0000:0000:0000:0000:0000:0000:0000:0000",
+        "--json",
+    ]);
+    assert_eq!(wrong.status.code(), Some(2));
+    let wv: Value = serde_json::from_slice(&wrong.stdout).unwrap();
+    assert!(
+        wv["problems"]
+            .to_string()
+            .contains("not the expected assessor key"),
+        "{}",
+        wv["problems"]
+    );
+    // Asking for an assessor on an uncountersigned pack fails.
+    let none = run(&["verify", att.to_str().unwrap(), "--assessor-key", &afp]);
+    assert_eq!(none.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&none.stdout).contains("no ASSESSOR.json endorsement"));
+
+    // A changed assessor statement breaks the signature.
+    let mut changed = endorsement.clone();
+    changed["statement"] = serde_json::json!("Changed statement.");
+    let tampered = d.join("tampered.zip");
+    rewrite_entry(
+        &assessed,
+        &tampered,
+        "ASSESSOR.json",
+        serde_json::to_vec_pretty(&changed).unwrap().as_slice(),
+    );
+    let bad = run(&["verify", tampered.to_str().unwrap()]);
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad.stdout).contains("Ed25519 signature does not match"));
+
+    // Signing an already countersigned pack is refused.
+    let again = run(&[
+        "countersign",
+        assessed.to_str().unwrap(),
+        "-o",
+        d.join("again.zip").to_str().unwrap(),
+        "--sign-key",
+        as_ed.to_str().unwrap(),
+        "--sign-pq-key",
+        as_pq.to_str().unwrap(),
+    ]);
+    assert_eq!(again.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&again.stderr).contains("already has an assessor endorsement"));
+}
+
+#[test]
+fn transparency_statement_logs_and_revokes() {
+    let d = dir();
+    let (att, _, _, op_fp) = make_attestation(&d);
+    let (log_ed, log_pq) = keys(&d, "log");
+    let logged = d.join("logged.json");
+    let o = run(&[
+        "transparency",
+        att.to_str().unwrap(),
+        "-o",
+        logged.to_str().unwrap(),
+        "--sign-key",
+        log_ed.to_str().unwrap(),
+        "--sign-pq-key",
+        log_pq.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--log",
+        "log.example.test",
+        "--status",
+        "logged",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("transparency statement 'logged'"));
+    let st: Value = serde_json::from_slice(&fs::read(&logged).unwrap()).unwrap();
+    assert_eq!(st["format"], "pq-doctor-transparency/1");
+    assert_eq!(st["status"], "logged");
+    assert_eq!(st["log"], "log.example.test");
+    let lfp = st["signing"]["fingerprint"].as_str().unwrap().to_string();
+
+    let v = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(v.status.success(), "{}", String::from_utf8_lossy(&v.stderr));
+    let v: Value = serde_json::from_slice(&v.stdout).unwrap();
+    assert_eq!(v["verified"], true);
+    assert_eq!(v["transparency"]["status"], "logged");
+    assert_eq!(v["transparency"]["log"], "log.example.test");
+    assert_eq!(v["transparency"]["fingerprint"], lfp);
+    assert_eq!(v["transparency"]["signature_verified"], true);
+    assert_eq!(v["transparency"]["pq_signature_verified"], true);
+    assert_eq!(v["transparency"]["pinned"], false);
+    let text = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--transparency",
+        logged.to_str().unwrap(),
+    ]);
+    let out = String::from_utf8_lossy(&text.stdout);
+    assert!(out.contains("log.example.test"), "{out}");
+    assert!(out.contains("Transparency"), "{out}");
+
+    // Pin the log key; a wrong pin fails.
+    let pinned = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--transparency-key",
+        &lfp,
+        "--json",
+    ]);
+    assert!(
+        pinned.status.success(),
+        "{}",
+        String::from_utf8_lossy(&pinned.stderr)
+    );
+    let pv: Value = serde_json::from_slice(&pinned.stdout).unwrap();
+    assert_eq!(pv["transparency"]["pinned"], true);
+    let wrong = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--transparency",
+        logged.to_str().unwrap(),
+        "--transparency-key",
+        "0000:0000:0000:0000:0000:0000:0000:0000",
+        "--json",
+    ]);
+    assert_eq!(wrong.status.code(), Some(2));
+    let wv: Value = serde_json::from_slice(&wrong.stdout).unwrap();
+    assert!(
+        wv["problems"]
+            .to_string()
+            .contains("not the expected transparency key"),
+        "{}",
+        wv["problems"]
+    );
+
+    // Revocation fails verification and names the reason.
+    let revoked = d.join("revoked.json");
+    let o = run(&[
+        "transparency",
+        att.to_str().unwrap(),
+        "-o",
+        revoked.to_str().unwrap(),
+        "--sign-key",
+        log_ed.to_str().unwrap(),
+        "--sign-pq-key",
+        log_pq.to_str().unwrap(),
+        "--status",
+        "revoked",
+        "--reason",
+        "key rotation",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let r = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--transparency",
+        revoked.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(r.status.code(), Some(2));
+    let rv: Value = serde_json::from_slice(&r.stdout).unwrap();
+    assert_eq!(rv["verified"], false);
+    assert_eq!(rv["transparency"]["status"], "revoked");
+    assert_eq!(rv["transparency"]["reason"], "key rotation");
+    let problems = rv["problems"].to_string();
+    assert!(problems.contains("revoked at"), "{problems}");
+    assert!(problems.contains("key rotation"), "{problems}");
+
+    // A tampered statement fails its signature.
+    let mut changed = st.clone();
+    changed["status"] = serde_json::json!("revoked");
+    let tampered = d.join("tampered-statement.json");
+    fs::write(&tampered, serde_json::to_vec_pretty(&changed).unwrap()).unwrap();
+    let bad = run(&[
+        "verify",
+        att.to_str().unwrap(),
+        "--transparency",
+        tampered.to_str().unwrap(),
+    ]);
+    assert_eq!(bad.status.code(), Some(2));
+    let bad_out = String::from_utf8_lossy(&bad.stdout);
+    assert!(
+        bad_out.contains("Ed25519 signature does not match")
+            || bad_out.contains("ML-DSA-65 signature does not match"),
+        "{bad_out}"
+    );
+
+    // A statement for a different pack fails the manifest hash check.
+    let project2 = dir().join("project2");
+    fs::create_dir_all(&project2).unwrap();
+    fs::write(project2.join("package.json"), "{}").unwrap();
+    let (op_ed2, op_pq2) = keys(&d, "operator2");
+    let att2 = d.join("att2.zip");
+    let o = run(&[
+        "attest",
+        project2.to_str().unwrap(),
+        "--no-host",
+        "-o",
+        att2.to_str().unwrap(),
+        "--sign-key",
+        op_ed2.to_str().unwrap(),
+        "--sign-pq-key",
+        op_pq2.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let mismatch = run(&[
+        "verify",
+        att2.to_str().unwrap(),
+        "--transparency",
+        logged.to_str().unwrap(),
+    ]);
+    assert_eq!(mismatch.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&mismatch.stdout).contains("manifest_sha256 does not match"));
+}
+
+#[test]
+fn countersign_and_transparency_plans_and_validation() {
+    let d = dir();
+    let (att, _, _, _) = make_attestation(&d);
+    let (log_ed, log_pq) = keys(&d, "log");
+    let out = d.join("out.json");
+    let plan = run(&["transparency", att.to_str().unwrap(), "--plan", "--json"]);
+    assert!(
+        plan.status.success(),
+        "{}",
+        String::from_utf8_lossy(&plan.stderr)
+    );
+    let p: Value = serde_json::from_slice(&plan.stdout).unwrap();
+    assert_eq!(p["command"], "transparency");
+    assert!(p["writes"][0].as_str().unwrap().contains("--sign-pq-key"));
+
+    let plan = run(&["countersign", att.to_str().unwrap(), "--plan"]);
+    assert!(
+        plan.status.success(),
+        "{}",
+        String::from_utf8_lossy(&plan.stderr)
+    );
+    let p_text = String::from_utf8_lossy(&plan.stdout);
+    assert!(p_text.contains("countersign"), "{p_text}");
+    assert!(p_text.contains("--sign-pq-key"), "{p_text}");
+
+    // Without --sign-pq-key, both commands are usage errors.
+    for args in [
+        vec![
+            "transparency",
+            att.to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+            "--sign-key",
+            log_ed.to_str().unwrap(),
+        ],
+        vec![
+            "countersign",
+            att.to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+            "--sign-key",
+            log_ed.to_str().unwrap(),
+        ],
+    ] {
+        let o = run(&args);
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("--sign-pq-key"));
+    }
+    let _ = log_pq;
+
+    // Bundle-only packs (no attestation.json) cannot be countersigned or recorded.
+    let project = project();
+    let bundle = d.join("bundle-only.zip");
+    let o = run(&[
+        "bundle",
+        project.to_str().unwrap(),
+        "--no-host",
+        "-o",
+        bundle.to_str().unwrap(),
+        "--sign-key",
+        log_ed.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    for args in [
+        vec![
+            "countersign",
+            bundle.to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+            "--sign-key",
+            log_ed.to_str().unwrap(),
+            "--sign-pq-key",
+            log_pq.to_str().unwrap(),
+        ],
+        vec![
+            "transparency",
+            bundle.to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+            "--sign-key",
+            log_ed.to_str().unwrap(),
+            "--sign-pq-key",
+            log_pq.to_str().unwrap(),
+        ],
+    ] {
+        let o = run(&args);
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("attestation.json"));
+    }
 }

@@ -123,6 +123,9 @@ Egress is listed as destination, protocol and port. DNS means lookups through th
 | `audit [--no-host]` | As `code` (or the repository path) and, unless `--no-host`, as `scan` | As `scan` (unless `--no-host`) plus each `--target` endpoint as `probe` | None |
 | `bundle [--no-host]` | As `audit`, plus the signing key(s) you pass with `--sign-key`/`--sign-pq-key` (read in memory to sign the report and manifest, never printed) | As `audit` | Writes only the `-o` bundle zip, mode 0600 on unix |
 | `attest [--no-host]` | As `bundle`, plus `--nonce`/`--valid-days` values written into the attestation; `--sign-key` and `--sign-pq-key` are both required (read in memory only, never printed) | As `audit` | Writes only the `-o` attestation zip, mode 0600 on unix |
+| `countersign <pack>` | The pack zip in memory; the assessor's `--sign-key` and `--sign-pq-key` (read in memory, never printed) | None | Writes only the `-o` countersigned zip, mode 0600 on unix |
+| `transparency <pack>` | The pack zip in memory; the log operator's `--sign-key` and `--sign-pq-key` (read in memory, never printed) | None | Writes only the `-o` statement JSON, mode 0600 on unix |
+| `verify <pack> --transparency <file>` | The pack zip and the statement JSON (at most 64 KiB) in memory | None | None |
 | `merge` | The reports you pass: files, every `*.json`/`*.ndjson` under the directories you pass, or stdin; at most 64 MiB each | None | None |
 | `verify <pack>` | The zip, in memory only: nothing is extracted or written | None | None |
 | `pcap --probe --online` | The capture | Each server the capture names for a connection that started before it, TCP on the port the capture saw (usually 443): TLS handshakes, no data; DNS for those names. `--probe` without `--online` stops with an error | None |

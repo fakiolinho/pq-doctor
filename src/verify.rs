@@ -52,6 +52,8 @@ pub struct Limits {
     pub attestation: u64,
     /// `report.json`, read to bind an attestation's subject and claims.
     pub report: u64,
+    /// `ASSESSOR.json`, which is parsed whole.
+    pub assessor: u64,
 }
 
 pub const LIMITS: Limits = Limits {
@@ -62,6 +64,7 @@ pub const LIMITS: Limits = Limits {
     signature: 64 << 10,
     attestation: 1 << 20,
     report: 64 << 20,
+    assessor: 64 << 10,
 };
 
 /// The manifest's fields past `format`, which is checked on its own first.
@@ -114,6 +117,13 @@ pub struct Verdict {
     /// `pq-doctor-attestation/1` readiness attestation).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attestation: Option<crate::attestation::AttestationOut>,
+    /// Present when the pack carries `ASSESSOR.json` (an independent
+    /// assessor countersignature).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assessor: Option<crate::assessor::AssessorOut>,
+    /// Present when `--transparency FILE` was supplied.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transparency: Option<crate::transparency::TransparencyOut>,
     pub format: Option<String>,
     pub created_at: Option<String>,
     pub created_at_unix: Option<i64>,
@@ -196,7 +206,7 @@ pub fn parse_key(s: &str) -> Result<String, String> {
     Err("expected the signer's base64 Ed25519 public key (44 characters) or its fingerprint (32 hex digits, colons optional)".into())
 }
 
-fn key_matches(expected: &str, public_key: &[u8], fp: &str) -> bool {
+pub(crate) fn key_matches(expected: &str, public_key: &[u8], fp: &str) -> bool {
     let e = expected.trim();
     normal_fp(e) == fp.replace(':', "") || B64.decode(e).is_ok_and(|k| k == public_key)
 }
@@ -388,7 +398,19 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// Check a pack. `key` pins the signer (a base64 public key or its
 /// fingerprint). An error means the input isn't a readable zip at all;
 /// anything wrong inside a zip is a problem in the verdict.
-pub fn verify<R: Read + Seek>(mut r: R, key: Option<&str>, lim: &Limits) -> Result<Verdict> {
+pub fn verify<R: Read + Seek>(r: R, key: Option<&str>, lim: &Limits) -> Result<Verdict> {
+    verify_with(r, key, None, None, lim)
+}
+
+/// Like [`verify`], with optional independent trust anchors: the assessor
+/// key pin and a signed transparency/revocation statement.
+pub fn verify_with<R: Read + Seek>(
+    mut r: R,
+    key: Option<&str>,
+    assessor_key: Option<&str>,
+    transparency: Option<(&[u8], Option<&str>)>,
+    lim: &Limits,
+) -> Result<Verdict> {
     let mut v = Verdict::default();
     let declared = declared_entries(&mut r).context("not a readable file")?;
     if let Some(n) = declared.filter(|n| *n > lim.entries) {
@@ -618,7 +640,7 @@ pub fn verify<R: Read + Seek>(mut r: R, key: Option<&str>, lim: &Limits) -> Resu
 
     // 5. Nothing unlisted.
     for n in index.keys() {
-        if ![MANIFEST, SIGNATURE, PQ_SIGNATURE].contains(&n.as_str())
+        if ![MANIFEST, SIGNATURE, PQ_SIGNATURE, crate::assessor::FILE].contains(&n.as_str())
             && !listed.contains(n.as_str())
             && !n.ends_with('/')
         {
@@ -629,12 +651,14 @@ pub fn verify<R: Read + Seek>(mut r: R, key: Option<&str>, lim: &Limits) -> Resu
     }
 
     // 6. Attestation semantics, when the pack carries attestation.json.
+    let mut attestation_bytes_for_trust: Option<Vec<u8>> = None;
     let att_listed = m.files.iter().any(|f| f.path == crate::attestation::FILE);
     if att_listed {
         if let Some(&ai) = index.get(crate::attestation::FILE) {
             match read_small(&mut zip, ai, lim.attestation, &mut budget) {
                 Err(e) => v.problems.push(format!("{} {e}", crate::attestation::FILE)),
                 Ok(att_bytes) => {
+                    attestation_bytes_for_trust = Some(att_bytes.clone());
                     let report_bytes = index
                         .get("report.json")
                         .and_then(|&ri| read_small(&mut zip, ri, lim.report, &mut budget).ok());
@@ -660,6 +684,42 @@ pub fn verify<R: Read + Seek>(mut r: R, key: Option<&str>, lim: &Limits) -> Resu
                 }
             }
         }
+    }
+
+    // 7. Independent assessor countersignature (ASSESSOR.json).
+    if let Some(&ai) = index.get(crate::assessor::FILE) {
+        match read_small(&mut zip, ai, lim.assessor, &mut budget) {
+            Err(e) => v.problems.push(format!("{} {e}", crate::assessor::FILE)),
+            Ok(bytes) => {
+                let (assessor, problems) = crate::assessor::validate(
+                    &bytes,
+                    &manifest_bytes,
+                    m.created_at_unix,
+                    assessor_key,
+                );
+                v.assessor = assessor;
+                v.problems.extend(problems);
+            }
+        }
+    } else if let Some(expected) = assessor_key {
+        v.problems.push(format!(
+            "assessor: --assessor-key {} was given but the pack has no {} endorsement",
+            expected.trim(),
+            crate::assessor::FILE
+        ));
+    }
+
+    // 8. Detached transparency/revocation statement, when supplied.
+    if let Some((bytes, pin)) = transparency {
+        let (statement, problems) = crate::transparency::validate(
+            bytes,
+            &manifest_bytes,
+            attestation_bytes_for_trust.as_deref(),
+            m.created_at_unix,
+            pin,
+        );
+        v.transparency = statement;
+        v.problems.extend(problems);
     }
 
     v.verified = signature_ok && v.problems.is_empty();
@@ -814,6 +874,54 @@ pub fn render(v: &Verdict, pack: &str, st: &crate::ui::Style) -> String {
             .collect::<Vec<_>>()
             .join("; ");
         rows.push(("Claims", claims));
+    }
+    if let Some(a) = &v.assessor {
+        let name = a.assessor.as_deref().unwrap_or("independent assessor");
+        rows.push((
+            "Assessor",
+            format!(
+                "{name}, Ed25519 {} ({}), ML-DSA-65 {}",
+                a.fingerprint,
+                if a.pinned {
+                    "pinned with --assessor-key"
+                } else {
+                    "not pinned: pin with --assessor-key"
+                },
+                if a.pq_signature_verified {
+                    "verified"
+                } else {
+                    "not verified"
+                }
+            ),
+        ));
+        rows.push(("Statement", a.statement.clone()));
+        rows.push(("Reviewed", a.reviewed_at.clone()));
+    }
+    if let Some(t) = &v.transparency {
+        rows.push((
+            "Transparency",
+            format!(
+                "{} (log: {}) · recorded {} · signer {} ({}), ML-DSA-65 {}",
+                t.status,
+                t.log.as_deref().unwrap_or("unnamed"),
+                t.recorded_at,
+                if t.fingerprint.is_empty() {
+                    "<unknown>"
+                } else {
+                    &t.fingerprint
+                },
+                if t.pinned {
+                    "pinned with --transparency-key"
+                } else {
+                    "not pinned: pin with --transparency-key"
+                },
+                if t.pq_signature_verified {
+                    "verified"
+                } else {
+                    "not verified"
+                }
+            ),
+        ));
     }
     if let Some(f) = &v.format {
         rows.push(("Format", f.clone()));
