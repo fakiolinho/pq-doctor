@@ -1,8 +1,8 @@
 # Check source code
 
-`pq-doctor code` audits a repository's source code or infrastructure-as-code for post-quantum gaps that live in code rather than on a running host. It supports **PHP/Laravel**, **Node.js/JavaScript/TypeScript**, **Go**, **Java**, **Python**, **Ruby**, **Rust**, **Bash**, **C**, **Swift**, **Kotlin**, **Objective-C**, **Terraform** and **CloudFormation**.
+`pq-doctor code` audits a repository's source code, infrastructure-as-code and deployment configs for post-quantum gaps that live in code rather than on a running host. It supports **PHP/Laravel**, **Node.js/JavaScript/TypeScript**, **Go**, **Java**, **Python**, **Ruby**, **Rust**, **Bash**, **C**, **Swift**, **Kotlin**, **Objective-C**, **Terraform**, **CloudFormation**, **Dockerfiles**, **Compose**, **Kubernetes manifests** and **Helm values**.
 
-It is read-only and offline: it reads source files, manifests (`composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod`, `pom.xml`, `build.gradle`, `Package.swift`, `.swift-version`, `Podfile`, `pyproject.toml`, `.python-version`, `Gemfile`, `.ruby-version`, `Cargo.toml`), Java `.properties`/`java.security`, Terraform `.tf`, CloudFormation YAML/JSON templates and `openssl*.cnf` files. It never runs the scanned code, changes nothing, and contacts no network. Dependencies, build output, virtualenvs, `Pods`, `Carthage`, `target/`, test directories, `_test`/`_spec` test files and Go `_test.go` files are skipped; `.env` and `.tfvars` files are never read.
+It is read-only and offline: it reads source files, manifests (`composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod`, `pom.xml`, `build.gradle`, `Package.swift`, `.swift-version`, `Podfile`, `pyproject.toml`, `.python-version`, `Gemfile`, `.ruby-version`, `Cargo.toml`), Java `.properties`/`java.security`, Terraform `.tf`, CloudFormation YAML/JSON templates, Dockerfiles/Containerfiles, Compose files, Kubernetes manifests, Helm values and `openssl*.cnf` files. It never runs the scanned code, changes nothing, and contacts no network. Dependencies, build output, virtualenvs, `Pods`, `Carthage`, `target/`, test directories, `_test`/`_spec` test files and Go `_test.go` files are skipped; `.env` and `.tfvars` files are never read.
 
 ```bash
 pq-doctor code .                  # table
@@ -14,7 +14,7 @@ pq-doctor code . --format sarif   # for code scanning, with real file/line locat
 pq-doctor code . --strict         # CI gate: exit 2 on a code-level blocker
 ```
 
-`code` walks up from the path to the repository root (a manifest such as `composer.json`, `package.json`, `go.mod`, `pom.xml`, `Package.swift`, `pyproject.toml`, `Gemfile`, `Cargo.toml`, `.tf`, `template.yaml` or `.git`), so it works from a subdirectory such as `app/Http`, `src/`, `cmd/` or `terraform/`.
+`code` walks up from the path to the repository root (a manifest such as `composer.json`, `package.json`, `go.mod`, `pom.xml`, `Package.swift`, `pyproject.toml`, `Gemfile`, `Cargo.toml`, `.tf`, `template.yaml`, `Dockerfile`, `compose.yaml`, `Chart.yaml` or `.git`), so it works from a subdirectory such as `app/Http`, `src/`, `cmd/`, `terraform/` or `deploy/`.
 
 ### Safe fixes
 
@@ -73,6 +73,8 @@ In GitHub Actions:
 | `code-terraform-runtime` | unknown | Terraform `.tf` files: Terraform's own provider/state traffic uses Go TLS; configured resources are judged by their cloud service policy or deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
 | `code-cloudformation-tls` | not PQ ready | CloudFormation templates with the same IaC pins: legacy ELB `SslPolicy` values without TLS 1.3, max protocol below 1.3, `ssl_protocols` without TLS 1.3, SSL group lists without `X25519MLKEM768`, or embedded curl/wget/openssl pins. |
 | `code-cloudformation-runtime` | unknown | CloudFormation templates: TLS is enforced by each AWS resource's service policy or the deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
+| `code-deploy-tls` | not PQ ready | Dockerfile, Compose, Kubernetes manifest or Helm values pin TLS below 1.3 or groups without ML-KEM via env vars/commands/embedded configs: `NODE_OPTIONS` `--tls-max`/`--tlsv1.x`, `GODEBUG=tlsmlkem=0`, `JAVA_TOOL_OPTIONS` `-Djdk.tls.*`, `ssl_protocols`/`sslProtocols`/`ssl_groups`/`sslEcdhCurve`/`maxProtocolVersion`, legacy `ssl_policy`, or curl/wget/openssl flags. |
+| `code-deploy-runtime` | unknown | Dockerfile/Compose/Kubernetes/Helm config files; deployed containers and pods use their image's runtime TLS stack (or a proxy/cloud service policy). Verify with `pq-doctor docker`, `pq-doctor k8s` or `pq-doctor probe`. |
 | `code-python-runtime` | unknown | The `pyproject.toml` `requires-python` / `.python-version` constraint and outbound HTTP call sites (`requests`, `httpx`, `urllib`, `aiohttp`, `pycurl`). Python's `ssl`/OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-ruby-runtime` | unknown | The Gemfile/`.ruby-version` Ruby version and outbound HTTP call sites (`Net::HTTP`, Faraday, HTTParty, RestClient, Excon). Ruby's OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-rust-runtime` | unknown | The Cargo `rust-version`/toolchain file and outbound HTTP call sites (`reqwest`, `hyper`, `ureq`, `surf`, `isahc`, `curl`). Rust TLS comes from crates such as rustls, native-tls or openssl, so source code alone cannot prove ML-KEM; check `Cargo.lock`/the deployed binary (rustls 0.23+ with aws-lc-rs, or OpenSSL 3.5+) and confirm with `pq-doctor scan` and `pq-doctor probe`. |
@@ -126,7 +128,7 @@ A code report is **source evidence**: it finds pins, defaults and dependencies, 
 
 ## What it does not do
 
-- It does not execute the scanned stacks, load dependencies, or read `.env` / `.tfvars` secrets.
+- It does not execute the scanned stacks or containers, load dependencies, or read `.env` / `.tfvars` secrets.
 - It does not inspect vendor, `node_modules`, virtualenv or `target` code or generated caches; upgrade/scan the runtime for those.
 - It does not cover Laravel's application-level encryption choices such as `config/app.php` `cipher` (symmetric encryption is a different migration from key exchange).
 - It does not yet cover Scala or generic proxy/application configs beyond `openssl*.cnf`; more parsers can be added behind the same `code` command.

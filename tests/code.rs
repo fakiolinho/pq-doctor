@@ -670,6 +670,17 @@ fn extra_stacks_fixture() -> PathBuf {
         "Net.m",
         "void f() { c.TLSMaximumSupportedProtocol = kTLSProtocol12; }\n",
     );
+    write(
+        &root,
+        "Dockerfile",
+        "FROM node:22\nENV NODE_OPTIONS=\"--tls-max 1.2\"\n",
+    );
+    fs::create_dir_all(root.join("deploy")).unwrap();
+    write(
+        &root,
+        "deploy/k8s.yaml",
+        "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cfg\ndata:\n  ssl_protocols: \"TLSv1.2\"\n",
+    );
     root
 }
 
@@ -692,6 +703,7 @@ fn code_extra_stacks_fixture_matches_schema_and_sarif() {
         "code-objc-tls",
         "code-terraform-tls",
         "code-cloudformation-tls",
+        "code-deploy-tls",
     ] {
         assert!(checks.contains(&(check, "not_pq")), "{checks:?}");
     }
@@ -713,6 +725,7 @@ fn code_extra_stacks_fixture_matches_schema_and_sarif() {
         ("code-bash-tls", "deploy.sh", 1),
         ("code-terraform-tls", "main.tf", 2),
         ("code-cloudformation-tls", "template.yaml", 6),
+        ("code-deploy-tls", "Dockerfile", 2),
     ] {
         let hit = results.iter().find(|r| r["ruleId"] == check).unwrap();
         let loc = &hit["locations"][0]["physicalLocation"];
@@ -727,6 +740,14 @@ fn code_extra_stacks_fixture_matches_schema_and_sarif() {
             .unwrap()
             .iter()
             .any(|f| f["check"] == "code-cloudformation-tls"),
+        "{v}"
+    );
+    assert!(
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "code-deploy-tls"),
         "{v}"
     );
 }

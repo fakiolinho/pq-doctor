@@ -144,6 +144,7 @@ struct Source {
     objc: LangSource,
     terraform: LangSource,
     cloudformation: LangSource,
+    deploy: LangSource,
 }
 
 #[derive(Debug, Default)]
@@ -346,6 +347,21 @@ fn is_iac_candidate(lower: &str) -> bool {
         && name != "composer.lock"
 }
 
+fn is_dockerfile(lower: &str) -> bool {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    name == "dockerfile"
+        || name.starts_with("dockerfile.")
+        || name.ends_with(".dockerfile")
+        || name == "containerfile"
+        || name.starts_with("containerfile.")
+}
+
+fn is_compose_file(lower: &str) -> bool {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    (name.starts_with("docker-compose.") || name.starts_with("compose."))
+        && (name.ends_with(".yml") || name.ends_with(".yaml"))
+}
+
 fn dir_has_extension(dir: &Path, ext: &str) -> bool {
     fs::read_dir(dir)
         .ok()
@@ -409,6 +425,8 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
                 || is_kotlin_file(&lower)
                 || is_objc_file(&lower)
                 || is_terraform_file(&lower)
+                || is_dockerfile(&lower)
+                || is_compose_file(&lower)
                 || is_iac_candidate(&lower)
                 || is_openssl_cnf(&lower)
             {
@@ -1865,6 +1883,7 @@ fn iac_tls_pin(line: &str) -> Option<String> {
     }
     if let Some(pos) = [
         "ssl_max_protocol_version",
+        "sslmaxprotocolversion",
         "max_protocol_version",
         "maxprotocolversion",
     ]
@@ -1877,7 +1896,11 @@ fn iac_tls_pin(line: &str) -> Option<String> {
             return Some("max protocol version pins TLS below 1.3".to_string());
         }
     }
-    if let Some(pos) = l.find("ssl_protocols") {
+    if let Some(pos) = ["ssl_protocols", "sslprotocols"]
+        .iter()
+        .filter_map(|k| l.find(k))
+        .min()
+    {
         let after = &l[pos..];
         if is_legacy_tls_text(after) {
             return Some("ssl_protocols leaves out TLS 1.3".to_string());
@@ -1886,8 +1909,12 @@ fn iac_tls_pin(line: &str) -> Option<String> {
     if let Some(pos) = [
         "ssl_ecdh_curve",
         "ssl_ecdh_curves",
+        "sslecdhcurve",
+        "sslecdhcurves",
         "ssl_groups",
+        "sslgroups",
         "ssl_named_groups",
+        "sslnamedgroups",
     ]
     .iter()
     .filter_map(|k| l.find(k))
@@ -2467,6 +2494,59 @@ fn scan_cloudformation_file(rel: &str, text: &str, out: &mut LangSource) -> bool
     true
 }
 
+fn is_k8s_manifest(text: &str) -> bool {
+    let api = text.contains("apiVersion:") || text.contains("\"apiVersion\"");
+    let kind = text.contains("kind:") || text.contains("\"kind\"");
+    api && kind
+}
+
+fn is_helm_values(lower: &str) -> bool {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    (name == "values.yaml"
+        || name == "values.yml"
+        || (name.starts_with("values-") && (name.ends_with(".yaml") || name.ends_with(".yml"))))
+        && !name.starts_with("values.schema")
+}
+
+fn deploy_tls_pin(line: &str) -> Option<String> {
+    if let Some(what) = java_property_pin(line) {
+        return Some(what);
+    }
+    iac_tls_pin(line)
+}
+
+fn scan_deploy_file(rel: &str, text: &str, out: &mut LangSource) {
+    for (i, raw) in text.lines().enumerate() {
+        let no_slash = strip_line_comment(raw);
+        let line = strip_hash_comment(no_slash);
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        if let Some(what) = deploy_tls_pin(line) {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let l = line.to_ascii_lowercase();
+        if let Some(token) = [
+            "ml-kem", "ml_kem", "mlkem", "ml-dsa", "ml_dsa", "mldsa", "pqcrypto", "liboqs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+}
+
+fn scan_kubernetes_or_helm_file(rel: &str, text: &str, out: &mut LangSource) -> bool {
+    let lower = rel.to_ascii_lowercase();
+    if !(is_k8s_manifest(text) || is_helm_values(&lower)) {
+        return false;
+    }
+    scan_deploy_file(rel, text, out);
+    true
+}
+
 fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> {
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim();
@@ -2801,10 +2881,17 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         } else if is_terraform_file(&lower) {
             src.terraform.files += 1;
             scan_terraform_file(&r, &text, &mut src.terraform);
+        } else if is_dockerfile(&lower) || is_compose_file(&lower) {
+            src.deploy.files += 1;
+            scan_deploy_file(&r, &text, &mut src.deploy);
         } else if is_iac_candidate(&lower)
             && scan_cloudformation_file(&r, &text, &mut src.cloudformation)
         {
             src.cloudformation.files += 1;
+        } else if is_iac_candidate(&lower)
+            && scan_kubernetes_or_helm_file(&r, &text, &mut src.deploy)
+        {
+            src.deploy.files += 1;
         }
 
         if is_openssl_cnf(&lower) {
@@ -2913,6 +3000,7 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
     let objc_locs = &src.objc.pq_calls;
     let terraform_locs = &src.terraform.pq_calls;
     let cfn_locs = &src.cloudformation.pq_calls;
+    let deploy_locs = &src.deploy.pq_calls;
     let total = php_locs.len()
         + node_locs.len()
         + go_locs.len()
@@ -2926,7 +3014,8 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
         + kotlin_locs.len()
         + objc_locs.len()
         + terraform_locs.len()
-        + cfn_locs.len();
+        + cfn_locs.len()
+        + deploy_locs.len();
     if pkg.is_none() && node.pq_packages.is_empty() && total == 0 {
         return None;
     }
@@ -2946,6 +3035,7 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
         .chain(objc_locs)
         .chain(terraform_locs)
         .chain(cfn_locs)
+        .chain(deploy_locs)
     {
         algos.insert(pq_algorithm(&loc.what));
     }
@@ -2975,6 +3065,7 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
             && objc_locs.is_empty()
             && terraform_locs.is_empty()
             && cfn_locs.is_empty()
+            && deploy_locs.is_empty()
             && node.pq_packages.is_empty()
         {
             format!(
@@ -3025,6 +3116,9 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
             if !cfn_locs.is_empty() {
                 parts.push(format!("{} CloudFormation", cfn_locs.len()));
             }
+            if !deploy_locs.is_empty() {
+                parts.push(format!("{} deployment config", deploy_locs.len()));
+            }
             format!(
                 "Uses {algos_text} in {total} location(s) ({}){pkg_text}{node_pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
                 parts.join(", ")
@@ -3066,6 +3160,7 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
                 objc_locs,
                 terraform_locs,
                 cfn_locs,
+                deploy_locs,
             ])),
     )
 }
@@ -4077,6 +4172,64 @@ fn cloudformation_runtime_row(src: &Source) -> Option<Finding> {
     )
 }
 
+fn deploy_pins_row(src: &Source) -> Option<Finding> {
+    if src.deploy.tls_pins.is_empty() {
+        return None;
+    }
+    let first = &src.deploy.tls_pins[0];
+    let detail = format!(
+        "{} TLS pin(s) in Dockerfile/Compose/Kubernetes/Helm config prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let the runtime use its defaults.",
+        src.deploy.tls_pins.len(),
+        first.what,
+        first.label()
+    );
+    let fix = remedy(
+        "Deployment configuration pins TLS below 1.3, groups without ML-KEM or disables TLS 1.3, so those containers or pods cannot negotiate hybrid ML-KEM.",
+        vec![
+            step("Remove the env var / command / config pin listed under the row, or include TLS 1.3 and X25519MLKEM768 explicitly."),
+            step("Rebuild images on a runtime with OpenSSL 3.5+ (or a current JDK/Apple OS/Go toolchain) and redeploy the workload."),
+            step("Re-run `pq-doctor code`, `pq-doctor docker` or `pq-doctor k8s`, and probe the endpoint."),
+        ],
+        "pq-doctor code . --fix",
+    );
+    Some(
+        Finding::new("Deployment TLS configuration", Status::NotPq, detail)
+            .with_check("code-deploy-tls")
+            .with_items(items(&src.deploy.tls_pins))
+            .with_fix(fix),
+    )
+}
+
+fn deploy_runtime_row(src: &Source) -> Option<Finding> {
+    let present = src.deploy.files > 0;
+    let lead = format!(
+        "Deployment config ({} file(s)); deployed containers and pods use the image's runtime TLS stack (PHP/Node/Go/Java/Python/Ruby/Rust/OpenSSL), while TLS policies may be enforced by a proxy or cloud service.",
+        src.deploy.files
+    );
+    unknown_runtime_row(
+        "Deployment runtime TLS",
+        "code-deploy-runtime",
+        present,
+        &src.deploy.tls_pins,
+        lead,
+        !src.deploy.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "Deployment TLS configuration",
+        "run pq-doctor scan, docker or k8s on the deployed runtime and probe the upstream endpoint.",
+        remedy(
+            "Deployment config alone cannot prove what the container or pod negotiates; build and deploy the runtime fixes.",
+            vec![
+                code(
+                    "Audit the running workload and the upstream endpoint:",
+                    "pq-doctor docker --fix   # or: pq-doctor k8s --fix\npq-doctor probe <upstream>",
+                ),
+                step("Remove the env/protocol/group pins listed under the row, rebuild images on OpenSSL 3.5+/current runtimes, and redeploy."),
+                step("Re-run `pq-doctor code`, `pq-doctor scan`/`docker`/`k8s` and `pq-doctor probe`."),
+            ],
+            "pq-doctor docker --fix   # or: pq-doctor k8s --fix; pq-doctor probe <endpoint>",
+        ),
+    )
+}
+
 fn openssl_conf_row(src: &Source) -> Option<Finding> {
     if src.openssl_pins.is_empty() {
         return None;
@@ -4137,6 +4290,13 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
             || dir.join("template.yaml").is_file()
             || dir.join("template.yml").is_file()
             || dir.join("cloudformation.yaml").is_file()
+            || dir.join("Dockerfile").is_file()
+            || dir.join("Containerfile").is_file()
+            || dir.join("docker-compose.yml").is_file()
+            || dir.join("docker-compose.yaml").is_file()
+            || dir.join("compose.yml").is_file()
+            || dir.join("compose.yaml").is_file()
+            || dir.join("Chart.yaml").is_file()
             || dir_has_extension(dir, ".tf")
             || dir.join(".git").exists()
         {
@@ -4212,6 +4372,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
     if let Some(f) = cloudformation_pins_row(&src) {
         findings.push(f);
     }
+    if let Some(f) = deploy_pins_row(&src) {
+        findings.push(f);
+    }
     if let Some(f) = openssl_conf_row(&src) {
         findings.push(f);
     }
@@ -4260,6 +4423,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
     if let Some(f) = cloudformation_runtime_row(&src) {
         findings.push(f);
     }
+    if let Some(f) = deploy_runtime_row(&src) {
+        findings.push(f);
+    }
 
     let has_php = src.php_files > 0 || composer.php.is_some() || composer.laravel.is_some();
     let has_node = src.node.files > 0 || node.present;
@@ -4275,6 +4441,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
     let has_objc = src.objc.files > 0;
     let has_terraform = src.terraform.files > 0;
     let has_cfn = src.cloudformation.files > 0;
+    let has_deploy = src.deploy.files > 0;
     let source_files = src.php_files
         + src.node.files
         + src.go.files
@@ -4288,7 +4455,8 @@ pub fn scan(root: &Path) -> Result<Scan> {
         + src.kotlin.files
         + src.objc.files
         + src.terraform.files
-        + src.cloudformation.files;
+        + src.cloudformation.files
+        + src.deploy.files;
     let laravel = composer
         .laravel_lock
         .as_deref()
@@ -4307,6 +4475,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
         || has_objc
         || has_terraform
         || has_cfn
+        || has_deploy
     {
         let mut scanned = Vec::new();
         if has_php {
@@ -4353,6 +4522,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
                 "{} CloudFormation template(s)",
                 src.cloudformation.files
             ));
+        }
+        if has_deploy {
+            scanned.push(format!("{} deployment config file(s)", src.deploy.files));
         }
         let scanned_text = if scanned.is_empty() {
             "0 source file(s)".to_string()
@@ -4429,6 +4601,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
         }
         if has_cfn {
             stacks.push("CloudFormation".to_string());
+        }
+        if has_deploy {
+            stacks.push("Deployment configs".to_string());
         }
         let stacks_text = if stacks.is_empty() {
             "no supported stack detected".to_string()
@@ -6033,5 +6208,185 @@ Resources:
             .iter()
             .any(|f| f.check.starts_with("code-cloudformation-")));
         assert_eq!(scan.source_files, 0);
+    }
+    #[test]
+    fn dockerfile_and_compose_flags_env_command_pins() {
+        let root = tmp("deploy-docker");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "Dockerfile",
+            r#"FROM node:22
+ENV NODE_OPTIONS="--tls-max 1.2"
+ENV JAVA_TOOL_OPTIONS="-Djdk.tls.client.protocols=TLSv1.2"
+ENV GODEBUG=tlsmlkem=0
+RUN curl --tlsv1.2 https://example.com
+"#,
+        );
+        write(
+            &root,
+            "docker-compose.yml",
+            r#"services:
+  app:
+    image: myapp
+    environment:
+      NODE_OPTIONS: "--tls-max 1.2"
+    command: "curl --tlsv1.2 https://example.com"
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-deploy-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-deploy-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-deploy-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 6, "{:?}", pins.items);
+        assert!(
+            pins.items.iter().any(|i| i.name == "Dockerfile:2"),
+            "{:?}",
+            pins.items
+        );
+        assert!(
+            pins.items.iter().any(|i| i.name == "docker-compose.yml:5"),
+            "{:?}",
+            pins.items
+        );
+        assert!(
+            scan.footer.contains("2 deployment config file(s)"),
+            "{}",
+            scan.footer
+        );
+        assert_eq!(scan.source_files, 2);
+
+        let good = tmp("deploy-docker-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "Dockerfile",
+            r#"FROM node:22
+ENV NODE_OPTIONS="--tls-max 1.3"
+ENV JAVA_TOOL_OPTIONS="-Djdk.tls.client.protocols=TLSv1.3,TLSv1.2"
+ENV GODEBUG=tlsmlkem=1
+RUN curl --tlsv1.3 https://example.com
+"#,
+        );
+        write(
+            &good,
+            "compose.yaml",
+            r#"services:
+  app:
+    environment:
+      NODE_OPTIONS: "--tls-max 1.3"
+    command: "curl --tlsv1.3 https://example.com"
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-deploy-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn kubernetes_and_helm_config_flags_pins_and_allows_tls13() {
+        let root = tmp("deploy-k8s");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "k8s/deployment.yaml",
+            r#"apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          image: app:latest
+          env:
+            - name: NODE_OPTIONS
+              value: "--tls-max 1.2"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djdk.tls.client.protocols=TLSv1.2"
+"#,
+        );
+        write(
+            &root,
+            "helm/values.yaml",
+            "ingress:\n  sslProtocols: \"TLSv1.2\"\n",
+        );
+        let scan = scan(&root).unwrap();
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-deploy-tls")
+            .unwrap();
+        assert_eq!(pins.status, Status::NotPq);
+        assert_eq!(pins.items.len(), 3, "{:?}", pins.items);
+        assert!(
+            pins.items
+                .iter()
+                .any(|i| i.name == "k8s/deployment.yaml:13"),
+            "{:?}",
+            pins.items
+        );
+        assert!(
+            pins.items.iter().any(|i| i.name == "helm/values.yaml:2"),
+            "{:?}",
+            pins.items
+        );
+        assert!(
+            scan.footer.contains("2 deployment config file(s)"),
+            "{}",
+            scan.footer
+        );
+
+        let good = tmp("deploy-k8s-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "k8s/safe.yaml",
+            r#"apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          env:
+            - name: NODE_OPTIONS
+              value: "--tls-max 1.3"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djdk.tls.client.protocols=TLSv1.3,TLSv1.2"
+"#,
+        );
+        write(
+            &good,
+            "helm/values.yaml",
+            "ingress:\n  sslProtocols: \"TLSv1.3 TLSv1.2\"\n  sslEcdhCurve: \"X25519MLKEM768:X25519\"\n",
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-deploy-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
     }
 }
