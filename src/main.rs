@@ -2,6 +2,7 @@
 
 mod apache;
 mod app;
+mod bundle;
 mod cbom;
 mod cert;
 mod cloud;
@@ -157,6 +158,18 @@ struct Cli {
     /// A-Z a-z 0-9 _ . -; values: up to 256 characters, no control characters.
     #[arg(long = "asset-label", global = true, value_name = "KEY=VALUE", value_parser = identity::parse_label)]
     asset_labels: Vec<(String, String)>,
+
+    /// Set the report's `supplier` label (same as --asset-label supplier=NAME).
+    #[arg(long, global = true, value_name = "NAME", value_parser = identity::parse_label_value)]
+    supplier: Option<String>,
+
+    /// Set the report's `owner` label (same as --asset-label owner=NAME).
+    #[arg(long, global = true, value_name = "NAME", value_parser = identity::parse_label_value)]
+    owner: Option<String>,
+
+    /// Set the report's `environment` label (same as --asset-label environment=NAME).
+    #[arg(long, global = true, value_name = "NAME", value_parser = identity::parse_label_value)]
+    environment: Option<String>,
 
     /// Dry run: print what the command would read, run and connect to, and the privileges it needs,
     /// then exit without doing it.
@@ -352,16 +365,35 @@ impl Cli {
             .asset
             .as_deref()
             .or(self.scope_asset.get().map(String::as_str));
+        let mut overridden: Vec<&str> = self.asset_labels.iter().map(|(k, _)| k.as_str()).collect();
+        if self.supplier.is_some() {
+            overridden.push("supplier");
+        }
+        if self.owner.is_some() {
+            overridden.push("owner");
+        }
+        if self.environment.is_some() {
+            overridden.push("environment");
+        }
         let mut labels: Vec<(String, String)> = self
             .scope_labels
             .get()
             .map(|l| {
                 l.iter()
-                    .filter(|(k, _)| !self.asset_labels.iter().any(|(u, _)| u == k))
+                    .filter(|(k, _)| !overridden.contains(&k.as_str()))
                     .cloned()
                     .collect()
             })
             .unwrap_or_default();
+        for (key, value) in [
+            ("supplier", &self.supplier),
+            ("owner", &self.owner),
+            ("environment", &self.environment),
+        ] {
+            if let Some(v) = value {
+                labels.push((key.to_string(), v.clone()));
+            }
+        }
         labels.extend(self.asset_labels.iter().cloned());
         let id = identity::Identity::collect(asset, &labels);
         let mut r = Report::new(scope, findings, coverage, summary, id, now());
@@ -615,6 +647,7 @@ impl Cli {
                 ),
                 _,
             ) => (Some(rows), Some(judge), None, None),
+            (Some(Cmd::Bundle { judge, wait, .. }), _) => (None, Some(judge), Some(wait), None),
             (
                 Some(Cmd::Heal {
                     local,
@@ -695,6 +728,26 @@ impl Cli {
                 "--cbom is an output format of its own; drop --json/--format",
             ));
         }
+        if matches!(self.command, Some(Cmd::Bundle { .. })) && !self.plan {
+            if self.format() != Format::Table || self.json {
+                return Err(top.clone().error(
+                    ErrorKind::ArgumentConflict,
+                    "`pq-doctor bundle` writes a signed zip; use -o FILE.zip without --json/--format/--cbom",
+                ));
+            }
+            if self.output.is_none() {
+                return Err(top.clone().error(
+                    ErrorKind::MissingRequiredArgument,
+                    "`pq-doctor bundle` needs -o/--output FILE.zip",
+                ));
+            }
+            if self.sign_key.is_none() {
+                return Err(top.clone().error(
+                    ErrorKind::MissingRequiredArgument,
+                    "`pq-doctor bundle` needs --sign-key FILE (Ed25519 PKCS#8 private key)",
+                ));
+            }
+        }
         if matches!(self.command, Some(Cmd::Code { diff: true, .. }))
             && (self.format() != Format::Table || self.cbom)
         {
@@ -705,6 +758,7 @@ impl Cli {
         }
         if self.sign_key.is_some() {
             let push = matches!(self.command, Some(Cmd::Push { .. }));
+            let bundle_cmd = matches!(self.command, Some(Cmd::Bundle { .. }));
             let no_report = matches!(
                 self.command,
                 Some(
@@ -715,10 +769,10 @@ impl Cli {
                         | Cmd::TraceServer { .. }
                 )
             );
-            if no_report || self.cbom || (!push && self.format() != Format::Json) {
+            if no_report || self.cbom || (!push && !bundle_cmd && self.format() != Format::Json) {
                 return Err(top.clone().error(
                     ErrorKind::ArgumentConflict,
-                    "--sign-key signs JSON reports: use --json (or --format json), or `pq-doctor push`",
+                    "--sign-key signs JSON reports, `push`, or `bundle`; use --json (or --format json), `push`, or `bundle -o FILE.zip`",
                 ));
             }
         }
@@ -729,6 +783,7 @@ impl Cli {
                     Cmd::Verify { .. }
                         | Cmd::VerifyReport { .. }
                         | Cmd::Push { .. }
+                        | Cmd::Bundle { .. }
                         | Cmd::Completions { .. }
                         | Cmd::Man
                         | Cmd::TraceServer { .. }
@@ -1257,6 +1312,23 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
+    /// Build a signed vendor evidence bundle (.zip): audit the project, this host (unless --no-host) and targets, then package the signed JSON report, HTML, Markdown, CBOM and methodology. Requires -o FILE.zip and --sign-key.
+    #[command(display_order = 25)]
+    Bundle {
+        /// Repository or source directory to audit
+        #[arg(default_value = ".", value_name = "PATH")]
+        path: PathBuf,
+        /// Also probe this endpoint (repeatable): host[:port], https://, ssh://, postgres://, ...
+        #[arg(long = "target", value_name = "TARGET")]
+        targets: Vec<String>,
+        /// Skip the local host audit (source code/configs and --target probes only)
+        #[arg(long)]
+        no_host: bool,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
     Completions {
@@ -1572,6 +1644,8 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         output: cli.output.as_deref(),
         format: if cli.cbom {
             "cbom"
+        } else if matches!(cli.command, Some(Cmd::Bundle { .. })) {
+            "evidence bundle zip"
         } else {
             cli.format().name()
         },
@@ -1878,6 +1952,41 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             }
             for t in targets {
                 p.outbound.push(format!("{t}: probe (audit --target)"));
+            }
+            p
+        }
+        Some(Cmd::Bundle {
+            path,
+            targets,
+            no_host,
+            ..
+        }) => {
+            let mut p = if *no_host {
+                plan::files_only(&ctx, "bundle", &[path])
+            } else {
+                let mut p = plan::scan(&ctx, "bundle");
+                p.reads.push(format!(
+                    "{}: source files (all supported stacks)",
+                    path.display()
+                ));
+                p
+            };
+            p.command = "bundle".into();
+            if *no_host {
+                p.reads = vec![format!(
+                    "{}: source files (all supported stacks)",
+                    path.display()
+                )];
+            }
+            p.writes = vec![match ctx.output {
+                Some(o) => format!(
+                    "{} (signed vendor evidence bundle zip; created or replaced, mode 0600 on unix)",
+                    o.display()
+                ),
+                None => "none: `bundle` needs -o FILE.zip and --sign-key FILE to run".to_string(),
+            }];
+            for t in targets {
+                p.outbound.push(format!("{t}: probe (bundle --target)"));
             }
             p
         }
@@ -2260,6 +2369,58 @@ fn scan_host(cli: &Cli, timeout: Duration) -> Result<(Vec<Finding>, String)> {
     Ok((findings, footer))
 }
 
+/// Collect the rows and notes for `audit` and `bundle`: host audit unless
+/// `no_host`, source/deployment config scan, and explicit target probes.
+/// Returns the rows, the footer notes and the scanned repository name.
+fn collect_audit(
+    cli: &Cli,
+    path: &std::path::Path,
+    targets: &[String],
+    no_host: bool,
+    timeout: Duration,
+    purpose: &'static str,
+) -> Result<(Vec<Finding>, String, Option<String>)> {
+    let mut findings = Vec::new();
+    let mut footers: Vec<String> = Vec::new();
+    if !no_host {
+        let (mut host_findings, host_footer) = scan_host(cli, timeout)?;
+        report::assign_sections(&mut host_findings);
+        findings.extend(host_findings);
+        footers.push(host_footer);
+    }
+    let code_scan = code::scan(path)?;
+    let scanned_code = code_scan.source_files > 0 || !code_scan.findings.is_empty();
+    let root_asset = scanned_code
+        .then(|| {
+            code_scan
+                .root
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(str::to_string)
+        })
+        .flatten();
+    if scanned_code {
+        findings.extend(code_scan.findings.clone());
+        footers.push(code_scan.footer.clone());
+    }
+    if !targets.is_empty() {
+        let mut parsed = Vec::new();
+        for t in targets {
+            match target::parse_target(t) {
+                Ok(x) => parsed.push(x),
+                Err(e) => findings.push(Finding::new(t.clone(), Status::Unknown, format!("{e:#}"))),
+            }
+        }
+        let why = net::Why::Target(purpose);
+        net::refuse_targets(parsed.iter().map(|t| (t.host.as_str(), t.port)), why)?;
+        net::set_purpose(why);
+        let spin = progress::start("Probing", spin_color(cli.color));
+        findings.extend(target::probe_all(&parsed, timeout, 16));
+        drop(spin);
+    }
+    Ok((findings, footers.join("\n"), root_asset))
+}
+
 /// `merge`: read the reports, build the fleet, print it. Reads only the
 /// files it is given.
 fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Result<ExitCode> {
@@ -2523,9 +2684,13 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let cfg = push::tls_config(ca.as_deref())?;
             let report = match file {
                 Some(f) => {
-                    if cli.asset.is_some() || !cli.asset_labels.is_empty() {
+                    let has_labels = !cli.asset_labels.is_empty()
+                        || cli.supplier.is_some()
+                        || cli.owner.is_some()
+                        || cli.environment.is_some();
+                    if cli.asset.is_some() || has_labels {
                         anyhow::bail!(
-                            "a saved report is sent as it is: give --asset and --asset-label when you save it, not to push --file"
+                            "a saved report is sent as it is: give --asset and the label flags when you save it, not to push --file"
                         );
                     }
                     if redact::active().is_some() {
@@ -3423,45 +3588,81 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             no_host,
             ..
         }) => {
-            let mut findings = Vec::new();
-            let mut footers: Vec<String> = Vec::new();
-            if !*no_host {
-                let (mut host_findings, host_footer) = scan_host(&cli, timeout)?;
-                report::assign_sections(&mut host_findings);
-                findings.extend(host_findings);
-                footers.push(host_footer);
-            }
-            let code_scan = code::scan(path)?;
-            if code_scan.source_files > 0 || !code_scan.findings.is_empty() {
-                findings.extend(code_scan.findings.clone());
-                footers.push(code_scan.footer.clone());
-                if *no_host && cli.wants_default_asset() {
-                    if let Some(name) = code_scan.root.file_name().and_then(|n| n.to_str()) {
-                        cli.default_asset(Some(name.to_string()));
-                    }
+            let (findings, footer, root_asset) =
+                collect_audit(&cli, path, targets, *no_host, timeout, "audit target")?;
+            if *no_host && cli.wants_default_asset() {
+                if let Some(name) = root_asset {
+                    cli.default_asset(Some(name));
                 }
             }
-            if !targets.is_empty() {
-                let mut parsed = Vec::new();
-                for t in targets {
-                    match target::parse_target(t) {
-                        Ok(x) => parsed.push(x),
-                        Err(e) => findings.push(Finding::new(
-                            t.clone(),
-                            Status::Unknown,
-                            format!("{e:#}"),
-                        )),
-                    }
-                }
-                let why = net::Why::Target("audit target");
-                net::refuse_targets(parsed.iter().map(|t| (t.host.as_str(), t.port)), why)?;
-                net::set_purpose(why);
-                let spin = progress::start("Probing", spin_color(cli.color));
-                findings.extend(target::probe_all(&parsed, timeout, 16));
-                drop(spin);
-            }
-            let footer = footers.join("\n");
             emit(&cli, "audit", findings, &footer, &heal::Os::detect())
+        }
+        Some(Cmd::Bundle {
+            path,
+            targets,
+            no_host,
+            ..
+        }) => {
+            let (mut findings, footer, root_asset) =
+                collect_audit(&cli, path, targets, *no_host, timeout, "bundle target")?;
+            if *no_host && cli.asset.is_none() {
+                if let Some(name) = root_asset {
+                    cli.default_asset(Some(name));
+                }
+            }
+            let os = heal::Os::detect();
+            profile::apply(&mut findings, cli.profile, &os);
+            heal::attach(&mut findings, &os);
+            let redacted_footer;
+            let footer = match redact::active() {
+                Some(r) => {
+                    r.findings(&mut findings);
+                    redacted_footer = r.text(&footer);
+                    redacted_footer.as_str()
+                }
+                None => footer.as_str(),
+            };
+            let coverage = Coverage::of(&findings);
+            let report = cli.report("audit", findings.clone(), coverage, None);
+            let created_at = report.generated_at_unix;
+            let mut report_value = serde_json::to_value(&report)?;
+            cli.sign_value(&mut report_value)?;
+            let meta = html::Meta {
+                command: match redact::active() {
+                    Some(_) => "pq-doctor … --redact (command line withheld)".to_string(),
+                    None => html::command_line(),
+                },
+                host: None,
+                footer: footer.to_string(),
+                heal: false,
+                fleet: None,
+            };
+            let html = html::render(&report_value, &meta);
+            let markdown = export::markdown(&report);
+            let mut cbom = cbom::build(&findings, "audit", created_at as i64, &cbom::serial());
+            bundle::add_labels(&mut cbom, &report.identity.labels);
+            let output = cli.output.as_deref().expect("validated in resolve");
+            let built = bundle::build(&bundle::Inputs {
+                report: &report,
+                report_json: &report_value,
+                html: &html,
+                markdown: &markdown,
+                cbom: &cbom,
+                footer,
+                created_at_unix: created_at,
+                sign_key: cli.sign_key.as_deref().expect("validated in resolve"),
+                pq_key: cli.sign_pq_key.as_deref(),
+            })?;
+            write_private(output, &built.bytes)
+                .with_context(|| format!("writing {}", output.display()))?;
+            eprintln!(
+                "Wrote {} ({} bytes, vendor evidence bundle signed by {}{})",
+                output.display(),
+                built.bytes.len(),
+                built.fingerprint,
+                if built.pq { " + ML-DSA-65" } else { "" }
+            );
+            Ok(exit_for(&cli, &findings, &coverage))
         }
     }
 }

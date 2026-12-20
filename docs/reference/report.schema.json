@@ -48,7 +48,7 @@
     },
     "os": { "description": "OS name and version, e.g. \"macOS 27.2\", \"Ubuntu 24.04\", \"Windows 11\".", "type": "string" },
     "labels": {
-      "description": "--asset-label KEY=VALUE. Absent when none were given.",
+      "description": "--asset-label KEY=VALUE, or --supplier/--owner/--environment (which set supplier/owner/environment; --asset-label of the same key wins). Absent when none were given.",
       "type": "object",
       "propertyNames": { "pattern": "^[A-Za-z0-9_.-]{1,63}$" },
       "additionalProperties": { "type": "string", "maxLength": 256, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$" }

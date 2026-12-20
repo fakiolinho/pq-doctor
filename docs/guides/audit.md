@@ -19,4 +19,13 @@ pq-doctor audit . --strict                     # exit 2 when something is not PQ
 
 The report uses the usual table, `--json`, `--format sarif`, `--cbom`, `--fix`, `--redact`, signing and OTLP options. `--plan` shows the host reads, code path and targets before anything runs.
 
+For a vendor or bank handoff, `pq-doctor bundle` runs the same audit and writes the signed JSON report, HTML, Markdown, CBOM and methodology into one verifiable zip, with optional `--supplier`, `--owner` and `--environment` labels:
+
+```bash
+pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Security" \
+  --environment production -o acme-evidence.zip --sign-key pq-signing.pem
+```
+
+See [Vendor evidence bundles](verify.md#vendor-evidence-bundles).
+
 For a code-only CI gate use `pq-doctor code . --strict --format sarif`; for a production-edge watch use `pq-doctor probe`. See [Check source code](code.md) and [Audit this machine](host-audit.md).

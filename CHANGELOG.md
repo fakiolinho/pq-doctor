@@ -4,6 +4,11 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Vendor evidence bundles.** `pq-doctor bundle [PATH] [--target TARGET]... [--no-host] -o FILE.zip --sign-key KEY` runs the same audit as `audit` and writes a signed handoff zip in the `jackline-control-evidence-pack/1` format: signed `report.json` (scope `audit`), self-contained `report.html`, `report.md`, CycloneDX 1.6 `cbom.json`, a methodology/scope `README.txt` and the signed manifest. Ed25519 is required, with an optional ML-DSA-65 co-signature via `--sign-pq-key`. Check the whole bundle offline with `pq-doctor verify FILE.zip --key FINGERPRINT`; check the extracted report with `verify-report`. Supports `--asset`, labels, `--strict`, `--min-coverage`, `--profile`, `--redact`, `--timeout` and `--plan`.
+- **Ownership and supplier labels.** `--supplier NAME`, `--owner NAME` and `--environment NAME` on any report command are shortcuts for the `supplier`, `owner` and `environment` labels (`--asset-label` of the same key still wins). They appear in JSON, HTML, Markdown and fleet reports, and in a bundle's `README.txt` and CBOM metadata properties (`pq-doctor:label:<key>`).
+
 ## 0.26.0 - 2026-12-20
 
 ### Added

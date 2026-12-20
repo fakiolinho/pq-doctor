@@ -34,6 +34,8 @@ Every document is validated against the official CycloneDX 1.6 schema in CI. It 
 
 `dependencies` link each protocol to its algorithms and certificate, and each certificate to its key and signature algorithm.
 
+A `pq-doctor bundle` CBOM carries the report's labels (supplier, owner, environment and `--asset-label` entries) in `metadata.properties` as `pq-doctor:label:<key>`, so ownership travels with the inventory. Plain `--cbom` output does not add them.
+
 ### Queries auditors ask
 
 Every endpoint that still uses classical key exchange:

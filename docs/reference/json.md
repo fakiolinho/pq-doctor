@@ -51,7 +51,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 | `hostname` | string | The hostname of the machine pq-doctor ran on. |
 | `machine_id` | string, optional | A stable id for the machine, the same across renames and reinstalls of pq-doctor: 64 hex characters (see [Machine identity](#machine-identity)). Left out inside a container, when the OS has no machine id, and with `--redact`. |
 | `os` | string | The OS name and version of the machine pq-doctor ran on, e.g. `macOS 27.2`, `Ubuntu 24.04`, `Windows 11`. |
-| `labels` | object, optional | `--asset-label KEY=VALUE`, one entry per label (the last value wins for a key given twice). Left out when none are given. |
+| `labels` | object, optional | `--asset-label KEY=VALUE`, one entry per label (the last value wins for a key given twice). `--supplier`, `--owner` and `--environment` set `supplier`, `owner` and `environment`; an `--asset-label` of the same key wins. Left out when none are given. |
 | `counts` | object | Rows by status: `pq`, `partial`, `not_pq`, `unknown`, `info`, and `total` (every row, info included). |
 | `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts, their `total` (info rows are left out), and `percent`, `pq` out of `total` as an integer rounded down (99.6 is 99). `percent` is `null` when `total` is 0 (nothing to judge). For `logs` it counts connections, not rows. A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
 | `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)). |
@@ -85,7 +85,7 @@ With [`--redact`](security.md#redacted-reports), `asset` and `hostname` are pseu
 | `probe`, one target | That endpoint as `host:port`, without the scheme or path (`https://shop.example.com/health` is `shop.example.com:443`; IPv6 in brackets, `[2001:db8::1]:443`). |
 | `probe`, several targets | The hostname. |
 | `image` | The reference you gave (`nginx:1.27`); for an archive, its tag (`RepoTags`, or the OCI `io.containerd.image.name` annotation), else the image's config digest (`sha256:…`), else the file name. |
-| `code`, `audit --no-host` | The repository directory name when `--asset` is not given (for `audit` with host scanning, the hostname). |
+| `code`, `audit --no-host`, `bundle --no-host` | The repository directory name when `--asset` is not given (for `audit` and `bundle` with host scanning, the hostname). |
 | everything else | The hostname. |
 
 The `k8s` lookups only happen when the output carries the asset (`--json`, `--format html`, `markdown` or `sarif`), and `--plan` lists them.
@@ -102,7 +102,7 @@ The `k8s` lookups only happen when the output carries the asset (`--json`, `--fo
 
 Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the field is left out: the id there belongs to the image, not the machine. Everything here is read locally; nothing touches the network, and `--plan` lists these reads when the output is a report.
 
-`--asset` takes 1 to 256 characters without control characters. `--asset-label` keys are 1 to 63 of `A-Z a-z 0-9 _ . -`; values are at most 256 characters without control characters. Anything else is a usage error (exit 1).
+`--asset` takes 1 to 256 characters without control characters. `--asset-label` keys are 1 to 63 of `A-Z a-z 0-9 _ . -`; values are at most 256 characters without control characters. `--supplier`, `--owner` and `--environment` take 1 to 256 characters (trimmed) without control characters. Anything else is a usage error (exit 1).
 
 ## Findings
 
