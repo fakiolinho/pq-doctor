@@ -1,5 +1,6 @@
-//! `code`: read a PHP/Laravel, Node/JavaScript/TypeScript, Go, Java, Python,
-//! Ruby or Rust repository and report post-quantum gaps visible in source code.
+//! `code`: read a repository's source (PHP/Laravel, Node/JavaScript/TypeScript,
+//! Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C,
+//! Terraform or CloudFormation) and report post-quantum gaps visible in code.
 //!
 //! This is deliberately source-level evidence: it finds hard-coded TLS
 //! protocol/group pins, database TLS policy defaults, outbound HTTP clients
@@ -27,6 +28,7 @@ const MAX_ITEMS: usize = 100;
 const SKIP_DIRS: &[&str] = &[
     ".bundle",
     ".cache",
+    "Carthage",
     ".git",
     ".hg",
     ".mypy_cache",
@@ -45,6 +47,7 @@ const SKIP_DIRS: &[&str] = &[
     "coverage",
     "dist",
     "node_modules",
+    "Pods",
     "site-packages",
     "spec",
     "storage",
@@ -134,6 +137,21 @@ struct Source {
     python: PythonSource,
     ruby: RubySource,
     rust: RustSource,
+    bash: LangSource,
+    c_lang: LangSource,
+    swift: LangSource,
+    kotlin: LangSource,
+    objc: LangSource,
+    terraform: LangSource,
+    cloudformation: LangSource,
+}
+
+#[derive(Debug, Default)]
+struct LangSource {
+    files: usize,
+    http_calls: Vec<Loc>,
+    pq_calls: Vec<Loc>,
+    tls_pins: Vec<Loc>,
 }
 
 #[derive(Debug, Default)]
@@ -228,6 +246,20 @@ struct RustInfo {
     present: bool,
 }
 
+#[derive(Debug, Default)]
+struct SwiftInfo {
+    /// `swift-tools-version` from Package.swift or `.swift-version`.
+    version: Option<String>,
+    present: bool,
+}
+
+#[derive(Debug, Default)]
+struct KotlinInfo {
+    /// Kotlin plugin/compiler version from Gradle build files.
+    version: Option<String>,
+    present: bool,
+}
+
 fn read_text(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
     if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
@@ -283,6 +315,51 @@ fn is_java_config_file(lower: &str) -> bool {
     name.ends_with(".properties") || name == "java.security"
 }
 
+fn is_bash_file(lower: &str) -> bool {
+    lower.ends_with(".sh") || lower.ends_with(".bash")
+}
+
+fn is_c_file(lower: &str) -> bool {
+    lower.ends_with(".c") || lower.ends_with(".h")
+}
+
+fn is_swift_file(lower: &str) -> bool {
+    lower.ends_with(".swift")
+}
+
+fn is_kotlin_file(lower: &str) -> bool {
+    lower.ends_with(".kt") || lower.ends_with(".kts")
+}
+
+fn is_objc_file(lower: &str) -> bool {
+    lower.ends_with(".m") || lower.ends_with(".mm")
+}
+
+fn is_terraform_file(lower: &str) -> bool {
+    lower.ends_with(".tf") || lower.ends_with(".tf.json")
+}
+
+fn is_iac_candidate(lower: &str) -> bool {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    (name.ends_with(".yaml") || name.ends_with(".yml") || name.ends_with(".json"))
+        && name != "package-lock.json"
+        && name != "composer.lock"
+}
+
+fn dir_has_extension(dir: &Path, ext: &str) -> bool {
+    fs::read_dir(dir)
+        .ok()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok())
+        .any(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .to_ascii_lowercase()
+                .ends_with(ext)
+        })
+}
+
 fn is_openssl_cnf(lower: &str) -> bool {
     let name = lower.rsplit('/').next().unwrap_or(lower);
     (name.starts_with("openssl") && (name.ends_with(".cnf") || name.ends_with(".cnf.in")))
@@ -326,6 +403,13 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
                 || is_python_file(&lower)
                 || is_ruby_file(&lower)
                 || is_rust_file(&lower)
+                || is_bash_file(&lower)
+                || is_c_file(&lower)
+                || is_swift_file(&lower)
+                || is_kotlin_file(&lower)
+                || is_objc_file(&lower)
+                || is_terraform_file(&lower)
+                || is_iac_candidate(&lower)
                 || is_openssl_cnf(&lower)
             {
                 files.push(path);
@@ -960,12 +1044,14 @@ fn is_legacy_tls_text(text: &str) -> bool {
         || l.contains("tls1_3")
         || l.contains("tls13")
         || l.contains("tlsv13")
+        || l.contains("tls_1_3")
     {
         return false;
     }
     [
         "tlsv1_2", "tlsv1.2", "tlsv1_1", "tlsv1.1", "tlsv1", "tls1_2", "tls1_1", "tls1.2",
-        "tls1.1", "tls1", "tls12", "tls11", "sslv3", "sslv2", "ssl3", "ssl2",
+        "tls1.1", "tls1", "tls12", "tls11", "tls_1_2", "tls_1_1", "tls_1_0", "tls_1", "sslv3",
+        "sslv2", "ssl3", "ssl2",
     ]
     .iter()
     .any(|t| l.contains(t))
@@ -1419,7 +1505,7 @@ fn java_info(root: &Path) -> JavaInfo {
             }
         }
     }
-    for name in ["build.gradle", "build.gradle.kts"] {
+    for name in ["build.gradle"] {
         if let Some(text) = read_text(&root.join(name)) {
             info.present = true;
             if info.version.is_none() {
@@ -1629,6 +1715,756 @@ fn scan_java_config_file(rel: &str, text: &str, out: &mut JavaSource) {
             }
         }
     }
+}
+
+fn push_loc(out: &mut Vec<Loc>, rel: &str, line: usize, what: impl Into<String>) {
+    if out.len() < 50 {
+        out.push(Loc {
+            path: rel.to_string(),
+            line,
+            what: what.into(),
+        });
+    }
+}
+
+fn swift_info(root: &Path) -> SwiftInfo {
+    let mut info = SwiftInfo::default();
+    if let Some(text) = read_text(&root.join("Package.swift")) {
+        info.present = true;
+        for line in text.lines() {
+            let t = line.trim();
+            let lower = t.to_ascii_lowercase();
+            if let Some(pos) = lower.find("swift-tools-version") {
+                let after = &t[pos..];
+                let mut started = false;
+                let mut out = String::new();
+                for c in after.chars() {
+                    if c == ':' {
+                        started = true;
+                    } else if started {
+                        if c.is_ascii_digit() || c == '.' {
+                            out.push(c);
+                        } else if !out.is_empty() {
+                            break;
+                        }
+                    }
+                }
+                let v = out.trim_end_matches('.').to_string();
+                if !v.is_empty() {
+                    info.version = Some(v);
+                    break;
+                }
+            }
+        }
+    }
+    if let Some(text) = read_text(&root.join(".swift-version")) {
+        let version = text.trim();
+        if !version.is_empty() {
+            info.present = true;
+            info.version = Some(version.to_string());
+        }
+    }
+    if root.join("Podfile").is_file() {
+        info.present = true;
+    }
+    info
+}
+
+fn kotlin_info(root: &Path) -> KotlinInfo {
+    let mut info = KotlinInfo::default();
+    for name in ["build.gradle.kts", "build.gradle"] {
+        if let Some(text) = read_text(&root.join(name)) {
+            info.present = true;
+            if info.version.is_none() {
+                for line in text.lines() {
+                    let t = line.trim();
+                    let lower = t.to_ascii_lowercase();
+                    if t.starts_with("//") || t.starts_with("/*") || t.starts_with('*') {
+                        continue;
+                    }
+                    if lower.contains("kotlin") && lower.contains("version") {
+                        if let Some(v) = values_after_keys(t, &["version"]).into_iter().next() {
+                            if v.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                                info.version = Some(v);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    info
+}
+
+fn is_legacy_apple_tls(text: &str) -> bool {
+    let l = text.to_ascii_lowercase();
+    if l.contains("tlsv13")
+        || l.contains("tlsv1_3")
+        || l.contains("tlsv1.3")
+        || l.contains("tlsprotocol13")
+        || l.contains("tls_protocol_version_tlsv13")
+        || l.contains("tlsv1.3")
+    {
+        return false;
+    }
+    [
+        "tlsv12",
+        "tlsv11",
+        "tlsv10",
+        "tlsv1",
+        "tlsv1_2",
+        "tlsv1_1",
+        "tlsv1_0",
+        "tlsv1.2",
+        "tlsv1.1",
+        "tlsv1.0",
+        "tlsprotocol12",
+        "tlsprotocol11",
+        "tlsprotocol10",
+        "tlsprotocol1",
+        "ktlsprotocol12",
+        "ktlsprotocol11",
+        "ktlsprotocol10",
+        "ktlsprotocol1",
+        "tls_protocol_version_tlsv12",
+        "tls_protocol_version_tlsv11",
+        "tls_protocol_version_tlsv10",
+        "tls_protocol_version_tlsv1",
+        "sslv3",
+        "ksslprotocol3",
+    ]
+    .iter()
+    .any(|t| l.contains(t))
+}
+
+fn legacy_elb_policy(value: &str) -> bool {
+    let v = value.to_ascii_lowercase();
+    if v.contains("tls13") || v.contains("pq") {
+        return false;
+    }
+    v.contains("elbsecuritypolicy")
+        && (v.contains("2016-08")
+            || v.contains("tls-1-0")
+            || v.contains("tls-1-1")
+            || v.contains("tls-1-2")
+            || v.contains("fs-1-2"))
+}
+
+fn iac_tls_pin(line: &str) -> Option<String> {
+    let l = line.to_ascii_lowercase();
+    if let Some(pos) = ["ssl_policy", "sslpolic"]
+        .iter()
+        .filter_map(|k| l.find(k))
+        .min()
+    {
+        let after = &l[pos..];
+        if legacy_elb_policy(after) {
+            return Some("legacy ELB ssl_policy does not offer TLS 1.3".to_string());
+        }
+    }
+    if let Some(pos) = [
+        "ssl_max_protocol_version",
+        "max_protocol_version",
+        "maxprotocolversion",
+    ]
+    .iter()
+    .filter_map(|k| l.find(k))
+    .min()
+    {
+        let after = &l[pos..];
+        if is_legacy_tls_text(after) {
+            return Some("max protocol version pins TLS below 1.3".to_string());
+        }
+    }
+    if let Some(pos) = l.find("ssl_protocols") {
+        let after = &l[pos..];
+        if is_legacy_tls_text(after) {
+            return Some("ssl_protocols leaves out TLS 1.3".to_string());
+        }
+    }
+    if let Some(pos) = [
+        "ssl_ecdh_curve",
+        "ssl_ecdh_curves",
+        "ssl_groups",
+        "ssl_named_groups",
+    ]
+    .iter()
+    .filter_map(|k| l.find(k))
+    .min()
+    {
+        let after = &l[pos..];
+        if !after.contains("mlkem")
+            && [
+                "prime256v1",
+                "secp256r1",
+                "secp384r1",
+                "secp521r1",
+                "x25519",
+                "p-256",
+            ]
+            .iter()
+            .any(|g| after.contains(g))
+        {
+            return Some("SSL group list pins groups without X25519MLKEM768".to_string());
+        }
+    }
+    bash_tls_pin(&l).map(str::to_string)
+}
+
+fn bash_tls_pin(lower: &str) -> Option<&'static str> {
+    if lower.contains("tlsmlkem=0") || lower.contains("tlskyber=0") {
+        return Some("GODEBUG tlsmlkem=0 disables hybrid ML-KEM");
+    }
+    if lower.contains("openssl")
+        && lower.contains("s_client")
+        && !lower.contains("-tls1_3")
+        && ["-tls1_2", "-tls1_1", "-tls1_0", "-tls1", "-sslv3"]
+            .iter()
+            .any(|t| lower.contains(t))
+    {
+        return Some("openssl s_client pins TLS below 1.3");
+    }
+    if !(lower.contains("--tlsv1.3") || lower.contains("--tlsv1_3"))
+        && [
+            "--tlsv1.2",
+            "--tlsv1.1",
+            "--tlsv1.0",
+            "--tlsv1_2",
+            "--tlsv1_1",
+            "--tlsv1",
+        ]
+        .iter()
+        .any(|t| lower.contains(t))
+    {
+        return Some("curl --tlsv1.x pins TLS below 1.3");
+    }
+    if let Some(pos) = lower.find("--tls-max") {
+        let after = &lower[pos..];
+        if !after.contains("1.3")
+            && (after.contains("1.2")
+                || after.contains("1.1")
+                || after.contains("1.0")
+                || after.contains("tlsv1"))
+        {
+            return Some("curl --tls-max pins TLS below 1.3");
+        }
+    }
+    if let Some(pos) = lower.find("--curves") {
+        let after = &lower[pos..];
+        if !after.contains("mlkem")
+            && [
+                "prime256v1",
+                "secp256r1",
+                "secp384r1",
+                "secp521r1",
+                "x25519",
+                "p-256",
+            ]
+            .iter()
+            .any(|g| after.contains(g))
+        {
+            return Some("curl --curves pins groups without ML-KEM");
+        }
+    }
+    if let Some(pos) = lower.find("secure-protocol") {
+        let after = &lower[pos..];
+        if !(after.contains("tlsv1_3") || after.contains("tlsv1.3") || after.contains("tlsv13"))
+            && (after.contains("tlsv1_2")
+                || after.contains("tlsv1_1")
+                || after.contains("tlsv1")
+                || after.contains("sslv3")
+                || after.contains("tlsv1.2"))
+        {
+            return Some("wget --secure-protocol pins TLS below 1.3");
+        }
+    }
+    None
+}
+
+fn scan_bash_file(rel: &str, text: &str, out: &mut LangSource) {
+    for (i, raw) in text.lines().enumerate() {
+        let line = strip_hash_comment(raw);
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        if let Some(what) = bash_tls_pin(&l) {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let http = if l.contains("curl ") || l.contains("curl\t") || l.starts_with("curl") {
+            Some("curl")
+        } else if l.contains("wget ") || l.starts_with("wget") {
+            Some("wget")
+        } else if l.contains("openssl s_client") {
+            Some("openssl s_client")
+        } else {
+            None
+        };
+        if let Some(what) = http {
+            push_loc(&mut out.http_calls, rel, i + 1, what);
+        }
+        if let Some(token) = [
+            "ml-kem", "ml_kem", "mlkem", "ml-dsa", "ml_dsa", "mldsa", "liboqs", "pqcrypto", "oqs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+}
+
+fn scan_c_file(rel: &str, text: &str, out: &mut LangSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    let mut in_block = false;
+    for (i, line) in cleaned.iter().enumerate() {
+        let raw_trim = raw[i].trim();
+        if in_block {
+            if raw_trim.contains("*/") {
+                in_block = false;
+            }
+            continue;
+        }
+        if raw_trim.starts_with("/*") {
+            if !raw_trim.contains("*/") {
+                in_block = true;
+            }
+            continue;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('*') {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if l.contains("ssl_op_no_tlsv1_3") || l.contains("no_tlsv1_3") {
+            Some("SSL_OP_NO_TLSv1_3 disables TLS 1.3".to_string())
+        } else if let Some(pos) = l.find("curlopt_sslversion") {
+            let after = &l[pos..];
+            if is_legacy_tls_text(after) {
+                Some("CURLOPT_SSLVERSION pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if let Some(pos) = l.find("curlopt_ssl_ec_curves") {
+            let vals = quoted_values(&line[pos..]);
+            if vals.iter().any(|v| {
+                let v = v.trim().to_ascii_lowercase();
+                !v.is_empty() && !v.contains("mlkem")
+            }) {
+                Some("CURLOPT_SSL_EC_CURVES pins groups without ML-KEM".to_string())
+            } else {
+                None
+            }
+        } else if let Some(pos) = l.find("set_max_proto_version") {
+            let after = &l[pos..];
+            if is_legacy_tls_text(after) {
+                Some("max protocol version caps TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if let Some(pos) = ["set1_groups", "set1_curves"]
+            .iter()
+            .filter_map(|k| l.find(k))
+            .min()
+        {
+            let vals = quoted_values(&line[pos..]);
+            if vals.iter().any(|v| {
+                let v = v.trim().to_ascii_lowercase();
+                !v.is_empty() && !v.contains("mlkem")
+            }) {
+                Some("SSL group list pins groups without ML-KEM".to_string())
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let http = [
+            ("curl_easy_init", "libcurl"),
+            ("curl_easy_perform", "libcurl"),
+            ("curl_multi_add_handle", "libcurl"),
+            ("curl_multi_perform", "libcurl"),
+            ("curl_global_init", "libcurl"),
+            ("ssl_connect(", "OpenSSL"),
+            ("ssl_do_handshake(", "OpenSSL"),
+            ("gnutls_handshake", "GnuTLS"),
+            ("mbedtls_ssl_handshake", "mbedTLS"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            push_loc(&mut out.http_calls, rel, i + 1, *what);
+        }
+        if let Some(token) = [
+            "ml-kem",
+            "ml_kem",
+            "mlkem",
+            "ml-dsa",
+            "ml_dsa",
+            "mldsa",
+            "oqs_",
+            "liboqs",
+            "pqcrypto",
+            "kyber",
+            "dilithium",
+            "sphincs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+}
+
+fn scan_swift_file(rel: &str, text: &str, out: &mut LangSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    let mut in_block = false;
+    for (i, line) in cleaned.iter().enumerate() {
+        let raw_trim = raw[i].trim();
+        if in_block {
+            if raw_trim.contains("*/") {
+                in_block = false;
+            }
+            continue;
+        }
+        if raw_trim.starts_with("/*") {
+            if !raw_trim.contains("*/") {
+                in_block = true;
+            }
+            continue;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('*') {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if let Some(pos) = [
+            "tlsmaximumsupportedprotocolversion",
+            "tlsmaximumsupportedprotocol",
+            "maximumtlsversion",
+        ]
+        .iter()
+        .filter_map(|k| l.find(k))
+        .min()
+        {
+            let after = &l[pos..];
+            if is_legacy_apple_tls(after) {
+                Some("TLSMaximumSupportedProtocol pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if let Some(pos) = l.find("set_max_tls_protocol_version") {
+            let after = &l[pos..];
+            if is_legacy_apple_tls(after) {
+                Some(
+                    "sec_protocol_options_set_max_tls_protocol_version caps TLS below 1.3"
+                        .to_string(),
+                )
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let http = [
+            ("urlsessiondatatask", "URLSession"),
+            ("urlsession", "URLSession"),
+            ("datatask(", "URLSession"),
+            ("uploadtask(", "URLSession"),
+            ("downloadtask(", "URLSession"),
+            ("alamofire", "Alamofire"),
+            ("af.request", "Alamofire"),
+            ("moya", "Moya"),
+            ("nwconnection", "Network.framework"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            push_loc(&mut out.http_calls, rel, i + 1, *what);
+        }
+        if let Some(token) = [
+            "ml-kem",
+            "ml_kem",
+            "mlkem",
+            "ml-dsa",
+            "ml_dsa",
+            "mldsa",
+            "liboqs",
+            "oqs.",
+            "pqcrypto",
+            "kyber",
+            "dilithium",
+            "sphincs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+}
+
+fn scan_kotlin_file(rel: &str, text: &str, out: &mut LangSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    let mut in_block = false;
+    for (i, line) in cleaned.iter().enumerate() {
+        let raw_trim = raw[i].trim();
+        if in_block {
+            if raw_trim.contains("*/") {
+                in_block = false;
+            }
+            continue;
+        }
+        if raw_trim.starts_with("/*") {
+            if !raw_trim.contains("*/") {
+                in_block = true;
+            }
+            continue;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('*') {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if let Some(what) = java_property_pin(line) {
+            Some(what)
+        } else if l.contains("sslcontext.getinstance") {
+            let vals = values_after_keys(line, &["getinstance"]);
+            if vals.iter().any(|v| is_tls_below_13(v)) {
+                Some("SSLContext.getInstance pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if l.contains("setprotocols") || l.contains("setenabledprotocols") {
+            let block = paren_block(&cleaned, i);
+            if is_legacy_tls_text(&block) {
+                Some("setProtocols pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if l.contains("tlsversions") {
+            let block = paren_block(&cleaned, i);
+            if is_legacy_tls_text(&block) {
+                Some("OkHttp tlsVersions pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let http = [
+            ("httpclient.newhttpclient", "java.net.http"),
+            ("httpclient.newbuilder", "java.net.http"),
+            ("httprequest.newbuilder", "java.net.http"),
+            ("httpurlconnection", "HttpURLConnection"),
+            ("new url(", "java.net.URL"),
+            ("resttemplate", "RestTemplate"),
+            ("webclient", "WebClient"),
+            ("okhttpclient", "OkHttp"),
+            ("retrofit", "Retrofit"),
+            ("ktorclient", "Ktor"),
+            ("closeablehttpclient", "Apache HttpClient"),
+            ("httpclients.", "Apache HttpClient"),
+            ("feign", "Feign"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            push_loc(&mut out.http_calls, rel, i + 1, *what);
+        }
+        if let Some(token) = [
+            "ml-kem",
+            "ml_kem",
+            "mlkem",
+            "ml-dsa",
+            "ml_dsa",
+            "mldsa",
+            "kyber",
+            "dilithium",
+            "sphincs",
+            "org.bouncycastle.pqc",
+            "bouncycastle.pqc",
+            "liboqs",
+            "pqcrypto",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+}
+
+fn scan_objc_file(rel: &str, text: &str, out: &mut LangSource) {
+    let raw: Vec<&str> = text.lines().collect();
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|l| strip_line_comment(l).to_string())
+        .collect();
+    let mut in_block = false;
+    for (i, line) in cleaned.iter().enumerate() {
+        let raw_trim = raw[i].trim();
+        if in_block {
+            if raw_trim.contains("*/") {
+                in_block = false;
+            }
+            continue;
+        }
+        if raw_trim.starts_with("/*") {
+            if !raw_trim.contains("*/") {
+                in_block = true;
+            }
+            continue;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('*') {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        let pin = if let Some(pos) = l.find("tlsmaximumsupportedprotocol") {
+            let after = &l[pos..];
+            if is_legacy_apple_tls(after) {
+                Some("TLSMaximumSupportedProtocol pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if let Some(pos) = l.find("set_max_tls_protocol_version") {
+            let after = &l[pos..];
+            if is_legacy_apple_tls(after) {
+                Some(
+                    "sec_protocol_options_set_max_tls_protocol_version caps TLS below 1.3"
+                        .to_string(),
+                )
+            } else {
+                None
+            }
+        } else if let Some(pos) = l.find("sslsetprotocolversionmax") {
+            let after = &l[pos..];
+            if is_legacy_apple_tls(after) {
+                Some("SSLSetProtocolVersionMax pins TLS below 1.3".to_string())
+            } else {
+                None
+            }
+        } else if l.contains("cfstreamsocketsecuritylevel") && is_legacy_apple_tls(&l) {
+            Some("CFStream TLS level pins TLS below 1.3".to_string())
+        } else {
+            None
+        };
+        if let Some(what) = pin {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let http = [
+            ("nsurlsessiondatatask", "NSURLSession"),
+            ("nsurlsession", "NSURLSession"),
+            ("nsurlconnection", "NSURLConnection"),
+            ("nsurlrequest", "NSURLRequest"),
+            ("afhttpsessionmanager", "AFNetworking"),
+            ("afnetworking", "AFNetworking"),
+        ]
+        .iter()
+        .find(|(token, _)| l.contains(*token));
+        if let Some((_, what)) = http {
+            push_loc(&mut out.http_calls, rel, i + 1, *what);
+        }
+        if let Some(token) = [
+            "ml-kem",
+            "ml_kem",
+            "mlkem",
+            "ml-dsa",
+            "ml_dsa",
+            "mldsa",
+            "liboqs",
+            "oqs.",
+            "pqcrypto",
+            "kyber",
+            "dilithium",
+            "sphincs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+}
+
+fn scan_terraform_file(rel: &str, text: &str, out: &mut LangSource) {
+    for (i, raw) in text.lines().enumerate() {
+        let no_slash = strip_line_comment(raw);
+        let line = strip_hash_comment(no_slash);
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        if let Some(what) = iac_tls_pin(line) {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let l = line.to_ascii_lowercase();
+        if let Some(token) = [
+            "ml-kem", "ml_kem", "mlkem", "ml-dsa", "ml_dsa", "mldsa", "pqcrypto", "liboqs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+}
+
+fn is_cloudformation_template(text: &str) -> bool {
+    text.contains("AWSTemplateFormatVersion")
+        || (text.contains("AWS::") && (text.contains("Resources") || text.contains("\"Type\"")))
+}
+
+fn scan_cloudformation_file(rel: &str, text: &str, out: &mut LangSource) -> bool {
+    if !is_cloudformation_template(text) {
+        return false;
+    }
+    for (i, raw) in text.lines().enumerate() {
+        let no_slash = strip_line_comment(raw);
+        let line = strip_hash_comment(no_slash);
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        if let Some(what) = iac_tls_pin(line) {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        let l = line.to_ascii_lowercase();
+        if let Some(token) = [
+            "ml-kem", "ml_kem", "mlkem", "ml-dsa", "ml_dsa", "mldsa", "pqcrypto", "liboqs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+    true
 }
 
 fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> {
@@ -1947,6 +2783,28 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         } else if is_rust_file(&lower) {
             src.rust.files += 1;
             scan_rust_file(&r, &text, &mut src.rust);
+        } else if is_bash_file(&lower) {
+            src.bash.files += 1;
+            scan_bash_file(&r, &text, &mut src.bash);
+        } else if is_c_file(&lower) {
+            src.c_lang.files += 1;
+            scan_c_file(&r, &text, &mut src.c_lang);
+        } else if is_swift_file(&lower) {
+            src.swift.files += 1;
+            scan_swift_file(&r, &text, &mut src.swift);
+        } else if is_kotlin_file(&lower) {
+            src.kotlin.files += 1;
+            scan_kotlin_file(&r, &text, &mut src.kotlin);
+        } else if is_objc_file(&lower) {
+            src.objc.files += 1;
+            scan_objc_file(&r, &text, &mut src.objc);
+        } else if is_terraform_file(&lower) {
+            src.terraform.files += 1;
+            scan_terraform_file(&r, &text, &mut src.terraform);
+        } else if is_iac_candidate(&lower)
+            && scan_cloudformation_file(&r, &text, &mut src.cloudformation)
+        {
+            src.cloudformation.files += 1;
         }
 
         if is_openssl_cnf(&lower) {
@@ -2048,13 +2906,27 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
     let python_locs = &src.python.pq_calls;
     let ruby_locs = &src.ruby.pq_calls;
     let rust_locs = &src.rust.pq_calls;
+    let bash_locs = &src.bash.pq_calls;
+    let c_locs = &src.c_lang.pq_calls;
+    let swift_locs = &src.swift.pq_calls;
+    let kotlin_locs = &src.kotlin.pq_calls;
+    let objc_locs = &src.objc.pq_calls;
+    let terraform_locs = &src.terraform.pq_calls;
+    let cfn_locs = &src.cloudformation.pq_calls;
     let total = php_locs.len()
         + node_locs.len()
         + go_locs.len()
         + java_locs.len()
         + python_locs.len()
         + ruby_locs.len()
-        + rust_locs.len();
+        + rust_locs.len()
+        + bash_locs.len()
+        + c_locs.len()
+        + swift_locs.len()
+        + kotlin_locs.len()
+        + objc_locs.len()
+        + terraform_locs.len()
+        + cfn_locs.len();
     if pkg.is_none() && node.pq_packages.is_empty() && total == 0 {
         return None;
     }
@@ -2067,6 +2939,13 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
         .chain(python_locs)
         .chain(ruby_locs)
         .chain(rust_locs)
+        .chain(bash_locs)
+        .chain(c_locs)
+        .chain(swift_locs)
+        .chain(kotlin_locs)
+        .chain(objc_locs)
+        .chain(terraform_locs)
+        .chain(cfn_locs)
     {
         algos.insert(pq_algorithm(&loc.what));
     }
@@ -2089,6 +2968,13 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
             && python_locs.is_empty()
             && ruby_locs.is_empty()
             && rust_locs.is_empty()
+            && bash_locs.is_empty()
+            && c_locs.is_empty()
+            && swift_locs.is_empty()
+            && kotlin_locs.is_empty()
+            && objc_locs.is_empty()
+            && terraform_locs.is_empty()
+            && cfn_locs.is_empty()
             && node.pq_packages.is_empty()
         {
             format!(
@@ -2117,6 +3003,27 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
             }
             if !rust_locs.is_empty() {
                 parts.push(format!("{} Rust", rust_locs.len()));
+            }
+            if !bash_locs.is_empty() {
+                parts.push(format!("{} Bash", bash_locs.len()));
+            }
+            if !c_locs.is_empty() {
+                parts.push(format!("{} C", c_locs.len()));
+            }
+            if !swift_locs.is_empty() {
+                parts.push(format!("{} Swift", swift_locs.len()));
+            }
+            if !kotlin_locs.is_empty() {
+                parts.push(format!("{} Kotlin", kotlin_locs.len()));
+            }
+            if !objc_locs.is_empty() {
+                parts.push(format!("{} Objective-C", objc_locs.len()));
+            }
+            if !terraform_locs.is_empty() {
+                parts.push(format!("{} Terraform", terraform_locs.len()));
+            }
+            if !cfn_locs.is_empty() {
+                parts.push(format!("{} CloudFormation", cfn_locs.len()));
             }
             format!(
                 "Uses {algos_text} in {total} location(s) ({}){pkg_text}{node_pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
@@ -2148,9 +3055,17 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
                 php_locs,
                 node_locs,
                 go_locs,
+                java_locs,
                 python_locs,
                 ruby_locs,
                 rust_locs,
+                bash_locs,
+                c_locs,
+                swift_locs,
+                kotlin_locs,
+                objc_locs,
+                terraform_locs,
+                cfn_locs,
             ])),
     )
 }
@@ -2728,6 +3643,440 @@ fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
     )
 }
 
+fn lang_pins_row(
+    layer: &str,
+    check: &str,
+    lang: &str,
+    locs: &[Loc],
+    fix: Remedy,
+) -> Option<Finding> {
+    if locs.is_empty() {
+        return None;
+    }
+    let first = &locs[0];
+    let detail = format!(
+        "{} TLS pin(s) in {lang} code/config prevent TLS 1.3 or hybrid ML-KEM (first: {} at {}); remove the pin and let the runtime use its defaults.",
+        locs.len(),
+        first.what,
+        first.label()
+    );
+    Some(
+        Finding::new(layer, Status::NotPq, detail)
+            .with_check(check)
+            .with_items(items(locs))
+            .with_fix(fix),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn unknown_runtime_row(
+    layer: &str,
+    check: &str,
+    present: bool,
+    locs: &[Loc],
+    lead: String,
+    has_pins: bool,
+    pin_ref: &str,
+    tail: &str,
+    fix: Remedy,
+) -> Option<Finding> {
+    if !present {
+        return None;
+    }
+    let pins = if has_pins {
+        format!("TLS protocol/group pins were also found in code (see {pin_ref}). ")
+    } else {
+        "No TLS protocol or group pin was found in code; ".to_string()
+    };
+    let detail = format!("{lead} {pins}{tail}");
+    Some(
+        Finding::new(layer, Status::Unknown, detail)
+            .with_check(check)
+            .with_items(items(locs))
+            .with_fix(fix),
+    )
+}
+
+fn bash_pins_row(src: &Source) -> Option<Finding> {
+    lang_pins_row(
+        "Bash TLS configuration",
+        "code-bash-tls",
+        "Bash",
+        &src.bash.tls_pins,
+        remedy(
+            "Bash scripts pass TLS flags that pin below TLS 1.3 or groups without ML-KEM, so those commands cannot negotiate hybrid ML-KEM.",
+            vec![
+                step("Remove the curl --tlsv1.x / --tls-max / --curves, wget --secure-protocol, openssl s_client -tls1_x or GODEBUG=tlsmlkem=0 pin listed under the row."),
+                step("Upgrade curl, wget and OpenSSL to 3.5+ (or rebuild the image on a distro that ships it)."),
+                step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+            ],
+            "pq-doctor code . --fix",
+        ),
+    )
+}
+
+fn c_pins_row(src: &Source) -> Option<Finding> {
+    lang_pins_row(
+        "C TLS configuration",
+        "code-c-tls",
+        "C",
+        &src.c_lang.tls_pins,
+        remedy(
+            "C code pins TLS below 1.3, groups without ML-KEM or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+            vec![
+                step("Remove the CURLOPT_SSLVERSION / CURLOPT_SSL_EC_CURVES / set_max_proto_version / set1_groups / SSL_OP_NO_TLSv1_3 pin listed under the row, or include TLS 1.3 and X25519MLKEM768."),
+                step("Link against OpenSSL 3.5+ and a libcurl built against it."),
+                step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+            ],
+            "pq-doctor code . --fix",
+        ),
+    )
+}
+
+fn swift_pins_row(src: &Source) -> Option<Finding> {
+    lang_pins_row(
+        "Swift TLS configuration",
+        "code-swift-tls",
+        "Swift",
+        &src.swift.tls_pins,
+        remedy(
+            "Swift code pins TLS below 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+            vec![
+                step("Remove the maximum TLS version / set_max_tls_protocol_version pin listed under the row, or include TLS 1.3."),
+                step("Use a current Apple OS (Apple system TLS) or SwiftNIO/OpenSSL 3.5+ on Linux/server."),
+                step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+            ],
+            "pq-doctor code . --fix",
+        ),
+    )
+}
+
+fn kotlin_pins_row(src: &Source) -> Option<Finding> {
+    lang_pins_row(
+        "Kotlin TLS configuration",
+        "code-kotlin-tls",
+        "Kotlin",
+        &src.kotlin.tls_pins,
+        remedy(
+            "Kotlin code pins TLS below 1.3 or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+            vec![
+                step("Remove the JSSE protocol/group pin or OkHttp tlsVersions pin listed under the row, or include TLS 1.3 and X25519MLKEM768."),
+                step("Upgrade the deployed JVM/JRE to JDK 27+ (JEP 527) or a provider with hybrid ML-KEM."),
+                step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+            ],
+            "pq-doctor code . --fix",
+        ),
+    )
+}
+
+fn objc_pins_row(src: &Source) -> Option<Finding> {
+    lang_pins_row(
+        "Objective-C TLS configuration",
+        "code-objc-tls",
+        "Objective-C",
+        &src.objc.tls_pins,
+        remedy(
+            "Objective-C code pins TLS below 1.3, so those connections cannot negotiate hybrid ML-KEM.",
+            vec![
+                step("Remove the TLSMaximumSupportedProtocol / set_max_tls_protocol_version / SSLSetProtocolVersionMax / CFStream TLS level pin listed under the row, or include TLS 1.3."),
+                step("Use a current Apple OS (Apple system TLS) or a bundled OpenSSL/BoringSSL/native-tls that supports ML-KEM."),
+                step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
+            ],
+            "pq-doctor code . --fix",
+        ),
+    )
+}
+
+fn terraform_pins_row(src: &Source) -> Option<Finding> {
+    lang_pins_row(
+        "Terraform TLS configuration",
+        "code-terraform-tls",
+        "Terraform",
+        &src.terraform.tls_pins,
+        remedy(
+            "Terraform config pins a legacy TLS policy or embedded protocol/group setting, so the deployed resource cannot negotiate hybrid ML-KEM.",
+            vec![
+                step("Replace the legacy SslPolicy with a TLS 1.3 policy (ideally a PQ policy), and remove embedded ssl_protocols/ssl_groups/max-protocol pins listed under the row."),
+                step("Re-run `pq-doctor code` and verify the deployed resources with `pq-doctor cloud aws` or `pq-doctor probe`."),
+            ],
+            "pq-doctor code . --fix",
+        ),
+    )
+}
+
+fn cloudformation_pins_row(src: &Source) -> Option<Finding> {
+    lang_pins_row(
+        "CloudFormation TLS configuration",
+        "code-cloudformation-tls",
+        "CloudFormation",
+        &src.cloudformation.tls_pins,
+        remedy(
+            "CloudFormation template pins a legacy TLS policy or embedded protocol/group setting, so the deployed resource cannot negotiate hybrid ML-KEM.",
+            vec![
+                step("Replace the legacy SslPolicy with a TLS 1.3 policy (ideally a PQ policy), and remove embedded ssl_protocols/ssl_groups/max-protocol pins listed under the row."),
+                step("Deploy the stack update and verify the deployed resources with `pq-doctor cloud aws` or `pq-doctor probe`."),
+            ],
+            "pq-doctor code . --fix",
+        ),
+    )
+}
+
+fn bash_runtime_row(src: &Source) -> Option<Finding> {
+    let present = src.bash.files > 0;
+    let http = if src.bash.http_calls.is_empty() {
+        "no outbound TLS CLI call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound TLS CLI call site(s) use curl/wget/openssl s_client",
+            src.bash.http_calls.len()
+        )
+    };
+    let lead = format!(
+        "Bash ({} file(s)); {http}. Bash scripts invoke external TLS clients whose linked OpenSSL/libcurl decides whether X25519MLKEM768 is offered.",
+        src.bash.files
+    );
+    unknown_runtime_row(
+        "Bash runtime TLS",
+        "code-bash-runtime",
+        present,
+        &src.bash.http_calls,
+        lead,
+        !src.bash.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "Bash TLS configuration",
+        "run pq-doctor scan on the deployed runtime and probe the upstream endpoint.",
+        remedy(
+            "Bash outbound TLS depends on the linked curl/wget/OpenSSL; source code cannot prove ML-KEM until the runtime is upgraded and unpinned.",
+            vec![
+                code(
+                    "Check curl, wget and OpenSSL versions; upgrade to OpenSSL 3.5+ (or rebuild the image):",
+                    "curl -V && openssl version",
+                ),
+                step("Remove the TLS flags listed under the row."),
+                step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            ],
+            "pq-doctor scan   # Bash outbound; pq-doctor probe <upstream>",
+        ),
+    )
+}
+
+fn c_runtime_row(src: &Source) -> Option<Finding> {
+    let present = src.c_lang.files > 0;
+    let http = if src.c_lang.http_calls.is_empty() {
+        "no outbound TLS call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound TLS call site(s) use libcurl/OpenSSL/GnuTLS/mbedTLS",
+            src.c_lang.http_calls.len()
+        )
+    };
+    let lead = format!(
+        "C ({} file(s)); {http}. The linked TLS library and its version decide whether X25519MLKEM768 is offered.",
+        src.c_lang.files
+    );
+    unknown_runtime_row(
+        "C runtime TLS",
+        "code-c-runtime",
+        present,
+        &src.c_lang.http_calls,
+        lead,
+        !src.c_lang.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "C TLS configuration",
+        "run pq-doctor scan on the deployed runtime and probe the upstream endpoint.",
+        remedy(
+            "C outbound TLS depends on the linked library; source code cannot prove ML-KEM until the library is upgraded and unpinned.",
+            vec![
+                code(
+                    "Check the linked TLS libraries (OpenSSL 3.5+, libcurl built against it):",
+                    "pkg-config --modversion openssl   # or: ldd ./app | grep -E 'ssl|crypto'",
+                ),
+                step("Remove the TLS pins listed under the row."),
+                step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            ],
+            "pq-doctor scan   # C outbound; pq-doctor probe <upstream>",
+        ),
+    )
+}
+
+fn swift_runtime_row(swift: &SwiftInfo, src: &Source) -> Option<Finding> {
+    let present = src.swift.files > 0 || swift.present;
+    let stack = match swift.version.as_deref() {
+        Some(v) => format!("Swift {v}"),
+        None => "Swift".to_string(),
+    };
+    let http = if src.swift.http_calls.is_empty() {
+        "no outbound HTTP/TLS call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP/TLS call site(s) use URLSession/Alamofire/Moya/Network.framework",
+            src.swift.http_calls.len()
+        )
+    };
+    let lead = format!(
+        "{stack}; {http}. On Apple platforms URLSession uses Apple system TLS; on Linux/server SwiftNIO/OpenSSL decides."
+    );
+    unknown_runtime_row(
+        "Swift runtime TLS",
+        "code-swift-runtime",
+        present,
+        &src.swift.http_calls,
+        lead,
+        !src.swift.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "Swift TLS configuration",
+        "run pq-doctor scan on the deployed runtime and probe the upstream endpoint.",
+        remedy(
+            "Swift TLS depends on Apple system TLS or SwiftNIO/OpenSSL; source code cannot prove ML-KEM until the runtime is current and unpinned.",
+            vec![
+                code(
+                    "Check the deployment target and TLS stack (Apple system TLS needs a current OS; Linux/server needs swift-nio/OpenSSL 3.5+):",
+                    "swift --version   # and check the deployed OS / Package.resolved",
+                ),
+                step("Remove the maximum TLS version pins listed under the row."),
+                step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            ],
+            "pq-doctor scan   # Swift outbound; pq-doctor probe <upstream>",
+        ),
+    )
+}
+
+fn kotlin_runtime_row(kotlin: &KotlinInfo, src: &Source) -> Option<Finding> {
+    let present = src.kotlin.files > 0 || kotlin.present;
+    let stack = match kotlin.version.as_deref() {
+        Some(v) => format!("Kotlin {v}"),
+        None => "Kotlin".to_string(),
+    };
+    let http = if src.kotlin.http_calls.is_empty() {
+        "no outbound HTTP call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP call site(s) use java.net.http/OkHttp/Retrofit/Ktor/RestTemplate/WebClient/Apache HttpClient/Feign",
+            src.kotlin.http_calls.len()
+        )
+    };
+    let lead = format!(
+        "{stack}; {http}. Kotlin/JVM TLS uses JSSE (JDK 27+ enables X25519MLKEM768 by default, JEP 527) or a client library's stack."
+    );
+    unknown_runtime_row(
+        "Kotlin runtime TLS",
+        "code-kotlin-runtime",
+        present,
+        &src.kotlin.http_calls,
+        lead,
+        !src.kotlin.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "Kotlin TLS configuration",
+        "run pq-doctor scan on the deployed JVM/JRE and probe the upstream endpoint.",
+        remedy(
+            "Kotlin/JVM TLS depends on the deployed JVM/JRE and provider; source code cannot prove ML-KEM until the runtime is upgraded and unpinned.",
+            vec![
+                code(
+                    "Check the deployed JVM/JRE version (an app that bundles a JRE uses that runtime, not the java on PATH):",
+                    "java -version",
+                ),
+                step("Upgrade to JDK 27+ (JEP 527) or a JSSE provider with hybrid ML-KEM, and remove the pins listed under the row."),
+                step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            ],
+            "pq-doctor scan   # Kotlin outbound; pq-doctor probe <upstream>",
+        ),
+    )
+}
+
+fn objc_runtime_row(src: &Source) -> Option<Finding> {
+    let present = src.objc.files > 0;
+    let http = if src.objc.http_calls.is_empty() {
+        "no outbound HTTP/TLS call sites found".to_string()
+    } else {
+        format!(
+            "{} outbound HTTP/TLS call site(s) use NSURLSession/NSURLConnection/AFNetworking",
+            src.objc.http_calls.len()
+        )
+    };
+    let lead = format!(
+        "Objective-C ({} file(s)); {http}. On Apple platforms URLSession/NSURLConnection use Apple system TLS; a bundled OpenSSL/BoringSSL/native-tls library follows its own version.",
+        src.objc.files
+    );
+    unknown_runtime_row(
+        "Objective-C runtime TLS",
+        "code-objc-runtime",
+        present,
+        &src.objc.http_calls,
+        lead,
+        !src.objc.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "Objective-C TLS configuration",
+        "run pq-doctor scan on the deployed runtime and probe the upstream endpoint.",
+        remedy(
+            "Objective-C TLS depends on Apple system TLS or a bundled library; source code cannot prove ML-KEM until the runtime is current and unpinned.",
+            vec![
+                code(
+                    "Check the deployed OS and any bundled TLS library (Apple system TLS needs a current OS; bundled OpenSSL 3.5+):",
+                    "sw_vers   # and check the linked OpenSSL/BoringSSL/native-tls in the app",
+                ),
+                step("Remove the maximum protocol pins listed under the row."),
+                step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
+            ],
+            "pq-doctor scan   # Objective-C outbound; pq-doctor probe <upstream>",
+        ),
+    )
+}
+
+fn terraform_runtime_row(src: &Source) -> Option<Finding> {
+    let present = src.terraform.files > 0;
+    let lead = format!(
+        "Terraform ({} file(s)); Terraform's own provider/state traffic uses Go's TLS, while configured resources use each cloud service's TLS policy or the deployed workload's TLS.",
+        src.terraform.files
+    );
+    unknown_runtime_row(
+        "Terraform TLS",
+        "code-terraform-runtime",
+        present,
+        &src.terraform.tls_pins,
+        lead,
+        !src.terraform.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "Terraform TLS configuration",
+        "verify the deployed resources with `pq-doctor cloud aws --online` or `pq-doctor probe <endpoint>`.",
+        remedy(
+            "Terraform itself is not the TLS endpoint; source code cannot prove what deployed resources or workloads negotiate.",
+            vec![
+                code(
+                    "Inspect the deployed resources, not just the template:",
+                    "pq-doctor cloud aws --online   # or: pq-doctor probe <endpoint>",
+                ),
+                step("Set ELB listener SslPolicy values to a TLS 1.3 policy (ideally a PQ policy) and remove embedded legacy TLS pins."),
+                step("Re-run `pq-doctor code` and verify with `pq-doctor cloud aws` or `pq-doctor probe`."),
+            ],
+            "pq-doctor cloud aws --online   # or: pq-doctor probe <endpoint>",
+        ),
+    )
+}
+
+fn cloudformation_runtime_row(src: &Source) -> Option<Finding> {
+    let present = src.cloudformation.files > 0;
+    let lead = format!(
+        "CloudFormation ({} template(s)); TLS is enforced by each AWS resource's service policy or the deployed workload's TLS, not by the template itself.",
+        src.cloudformation.files
+    );
+    unknown_runtime_row(
+        "CloudFormation TLS",
+        "code-cloudformation-runtime",
+        present,
+        &src.cloudformation.tls_pins,
+        lead,
+        !src.cloudformation.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+        "CloudFormation TLS configuration",
+        "verify the deployed resources with `pq-doctor cloud aws --online` or `pq-doctor probe <endpoint>`.",
+        remedy(
+            "CloudFormation itself is not the TLS endpoint; source code cannot prove what deployed resources or workloads negotiate.",
+            vec![
+                code(
+                    "Inspect the deployed resources, not just the template:",
+                    "pq-doctor cloud aws --online   # or: pq-doctor probe <endpoint>",
+                ),
+                step("Set ELB listener SslPolicy values to a TLS 1.3 policy (ideally a PQ policy) and remove embedded legacy TLS pins."),
+                step("Deploy the stack update and verify with `pq-doctor cloud aws` or `pq-doctor probe`."),
+            ],
+            "pq-doctor cloud aws --online   # or: pq-doctor probe <endpoint>",
+        ),
+    )
+}
+
 fn openssl_conf_row(src: &Source) -> Option<Finding> {
     if src.openssl_pins.is_empty() {
         return None;
@@ -2777,12 +4126,18 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
             || dir.join("pom.xml").is_file()
             || dir.join("build.gradle").is_file()
             || dir.join("build.gradle.kts").is_file()
+            || dir.join("Package.swift").is_file()
+            || dir.join("Podfile").is_file()
             || dir.join("pyproject.toml").is_file()
             || dir.join("requirements.txt").is_file()
             || dir.join("setup.py").is_file()
             || dir.join("Gemfile").is_file()
             || dir.join(".ruby-version").is_file()
             || dir.join("Cargo.toml").is_file()
+            || dir.join("template.yaml").is_file()
+            || dir.join("template.yml").is_file()
+            || dir.join("cloudformation.yaml").is_file()
+            || dir_has_extension(dir, ".tf")
             || dir.join(".git").exists()
         {
             return Ok(dir.to_path_buf());
@@ -2791,8 +4146,8 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
     Ok(start)
 }
 
-/// Scan `root` (PHP/Laravel, Node/JavaScript/TypeScript, Go, Java, Python,
-/// Ruby or Rust repository) read-only. No network, no shell.
+/// Scan `root` (source, shell, C/Apple, JVM, Terraform or CloudFormation)
+/// read-only. No network, no shell.
 pub fn scan(root: &Path) -> Result<Scan> {
     let root = find_root(root)?;
     if !root.is_dir() {
@@ -2807,6 +4162,8 @@ pub fn scan(root: &Path) -> Result<Scan> {
     let python = python_info(&root);
     let ruby = ruby_info(&root);
     let rust = rust_info(&root);
+    let swift = swift_info(&root);
+    let kotlin = kotlin_info(&root);
     let src = scan_sources(&root, &files)?;
 
     let mut findings = Vec::new();
@@ -2832,6 +4189,27 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = rust_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = bash_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = c_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = swift_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = kotlin_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = objc_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = terraform_pins_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = cloudformation_pins_row(&src) {
         findings.push(f);
     }
     if let Some(f) = openssl_conf_row(&src) {
@@ -2861,6 +4239,27 @@ pub fn scan(root: &Path) -> Result<Scan> {
     if let Some(f) = rust_runtime_row(&rust, &src) {
         findings.push(f);
     }
+    if let Some(f) = bash_runtime_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = c_runtime_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = swift_runtime_row(&swift, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = kotlin_runtime_row(&kotlin, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = objc_runtime_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = terraform_runtime_row(&src) {
+        findings.push(f);
+    }
+    if let Some(f) = cloudformation_runtime_row(&src) {
+        findings.push(f);
+    }
 
     let has_php = src.php_files > 0 || composer.php.is_some() || composer.laravel.is_some();
     let has_node = src.node.files > 0 || node.present;
@@ -2869,19 +4268,46 @@ pub fn scan(root: &Path) -> Result<Scan> {
     let has_python = src.python.files > 0 || python.present;
     let has_ruby = src.ruby.files > 0 || ruby.present;
     let has_rust = src.rust.files > 0 || rust.present;
+    let has_bash = src.bash.files > 0;
+    let has_c = src.c_lang.files > 0;
+    let has_swift = src.swift.files > 0 || swift.present;
+    let has_kotlin = src.kotlin.files > 0 || kotlin.present;
+    let has_objc = src.objc.files > 0;
+    let has_terraform = src.terraform.files > 0;
+    let has_cfn = src.cloudformation.files > 0;
     let source_files = src.php_files
         + src.node.files
         + src.go.files
         + src.java.files
         + src.python.files
         + src.ruby.files
-        + src.rust.files;
+        + src.rust.files
+        + src.bash.files
+        + src.c_lang.files
+        + src.swift.files
+        + src.kotlin.files
+        + src.objc.files
+        + src.terraform.files
+        + src.cloudformation.files;
     let laravel = composer
         .laravel_lock
         .as_deref()
         .or(composer.laravel.as_deref())
         .unwrap_or("not detected");
-    let footer = if has_node || has_go || has_java || has_python || has_ruby || has_rust {
+    let footer = if has_node
+        || has_go
+        || has_java
+        || has_python
+        || has_ruby
+        || has_rust
+        || has_bash
+        || has_c
+        || has_swift
+        || has_kotlin
+        || has_objc
+        || has_terraform
+        || has_cfn
+    {
         let mut scanned = Vec::new();
         if has_php {
             scanned.push(format!("{} PHP file(s)", src.php_files));
@@ -2903,6 +4329,30 @@ pub fn scan(root: &Path) -> Result<Scan> {
         }
         if has_rust {
             scanned.push(format!("{} Rust file(s)", src.rust.files));
+        }
+        if has_bash {
+            scanned.push(format!("{} Bash file(s)", src.bash.files));
+        }
+        if has_c {
+            scanned.push(format!("{} C file(s)", src.c_lang.files));
+        }
+        if has_swift {
+            scanned.push(format!("{} Swift file(s)", src.swift.files));
+        }
+        if has_kotlin {
+            scanned.push(format!("{} Kotlin file(s)", src.kotlin.files));
+        }
+        if has_objc {
+            scanned.push(format!("{} Objective-C file(s)", src.objc.files));
+        }
+        if has_terraform {
+            scanned.push(format!("{} Terraform file(s)", src.terraform.files));
+        }
+        if has_cfn {
+            scanned.push(format!(
+                "{} CloudFormation template(s)",
+                src.cloudformation.files
+            ));
         }
         let scanned_text = if scanned.is_empty() {
             "0 source file(s)".to_string()
@@ -2952,6 +4402,33 @@ pub fn scan(root: &Path) -> Result<Scan> {
                 "Rust: {}",
                 rust.version.as_deref().unwrap_or("unknown")
             ));
+        }
+        if has_bash {
+            stacks.push("Bash".to_string());
+        }
+        if has_c {
+            stacks.push("C".to_string());
+        }
+        if has_swift {
+            stacks.push(format!(
+                "Swift: {}",
+                swift.version.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_kotlin {
+            stacks.push(format!(
+                "Kotlin: {}",
+                kotlin.version.as_deref().unwrap_or("unknown")
+            ));
+        }
+        if has_objc {
+            stacks.push("Objective-C".to_string());
+        }
+        if has_terraform {
+            stacks.push("Terraform".to_string());
+        }
+        if has_cfn {
+            stacks.push("CloudFormation".to_string());
         }
         let stacks_text = if stacks.is_empty() {
             "no supported stack detected".to_string()
@@ -4000,5 +5477,561 @@ fetch('https://example.com');
             scan.footer
         );
         assert_eq!(scan.source_files, 1);
+    }
+    #[test]
+    fn bash_repo_flags_tls_pins_and_allows_tls13() {
+        let root = tmp("bash");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "deploy/connect.sh",
+            r#"#!/usr/bin/env bash
+curl --tlsv1.2 https://example.com
+curl --tls-max 1.2 https://example.com
+wget --secure-protocol=TLSv1_2 https://example.com
+openssl s_client -tls1_2 -connect example.com:443
+curl --curves prime256v1 https://example.com
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-bash-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-bash-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-bash-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 5, "{:?}", pins.items);
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-bash-runtime")
+            .unwrap();
+        assert!(
+            runtime.detail.contains("5 outbound TLS CLI call site"),
+            "{}",
+            runtime.detail
+        );
+        assert!(scan.footer.contains("1 Bash file(s)"), "{}", scan.footer);
+        assert_eq!(scan.source_files, 1);
+
+        let good = tmp("bash-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "connect.sh",
+            r#"#!/usr/bin/env bash
+# curl --tlsv1.2 https://example.com
+curl --tlsv1.3 https://example.com
+wget --secure-protocol=TLSv1_3 https://example.com
+openssl s_client -tls1_3 -connect example.com:443
+curl --tls-max 1.3 --curves X25519MLKEM768:X25519 https://example.com
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-bash-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn c_repo_flags_tls_pins_and_allows_tls13() {
+        let root = tmp("c");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "src/net.c",
+            r#"#include <curl/curl.h>
+#include <openssl/ssl.h>
+void f() {
+    curl_easy_init();
+    curl_easy_setopt(h, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+    curl_easy_setopt(h, CURLOPT_SSL_EC_CURVES, "prime256v1");
+    SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION);
+    SSL_CTX_set1_groups_list(ctx, "P-256");
+    SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1_3);
+    EVP_PKEY_CTX_new_from_name(NULL, "ML-KEM-768", NULL);
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-c-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-c-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-pq-crypto", Status::Info)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-c-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 5, "{:?}", pins.items);
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-c-runtime")
+            .unwrap();
+        assert!(
+            runtime.detail.contains("1 outbound TLS call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("C"), "{}", pq.detail);
+        assert!(scan.footer.contains("1 C file(s)"), "{}", scan.footer);
+
+        let good = tmp("c-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "src/safe.c",
+            r#"#include <curl/curl.h>
+void f() {
+    curl_easy_setopt(h, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3);
+    curl_easy_setopt(h, CURLOPT_SSL_EC_CURVES, "X25519MLKEM768:X25519");
+    SSL_CTX_set_max_proto_version(ctx, TLS1_3_VERSION);
+    SSL_CTX_set1_groups_list(ctx, "X25519MLKEM768:X25519");
+    SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1_2);
+    // CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2
+}
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-c-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn swift_repo_flags_tls_pins_and_allows_tls13() {
+        let root = tmp("swift");
+        fs::create_dir_all(&root).unwrap();
+        write(&root, "Podfile", "platform :ios, '18.0'\n");
+        write(&root, ".swift-version", "6.0\n");
+        write(
+            &root,
+            "Sources/App/Net.swift",
+            r#"import Foundation
+let config = URLSessionConfiguration.default
+config.tlsMaximumSupportedProtocol = .TLSv12
+let session = URLSession.shared
+sec_protocol_options_set_max_tls_protocol_version(opts, .TLSv12)
+// config.tlsMaximumSupportedProtocol = .TLSv12
+let _ = MLKEM768()
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-swift-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-swift-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-swift-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 2, "{:?}", pins.items);
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-swift-runtime")
+            .unwrap();
+        assert!(
+            runtime.detail.contains("2 outbound HTTP/TLS call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Swift"), "{}", pq.detail);
+        assert!(scan.footer.contains("1 Swift file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("Swift: 6.0"), "{}", scan.footer);
+
+        let good = tmp("swift-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "Sources/Safe.swift",
+            r#"let config = URLSessionConfiguration.default
+config.tlsMaximumSupportedProtocol = .TLSv13
+sec_protocol_options_set_max_tls_protocol_version(opts, .TLSv13)
+// config.tlsMaximumSupportedProtocol = .TLSv12
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-swift-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn kotlin_repo_flags_tls_pins_and_allows_tls13() {
+        let root = tmp("kotlin");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "build.gradle.kts",
+            "plugins { kotlin(\"jvm\") version \"2.1.0\" }\n",
+        );
+        write(
+            &root,
+            "src/main/kotlin/App.kt",
+            r#"fun run() {
+    System.setProperty("jdk.tls.client.protocols", "TLSv1.2")
+    javax.net.ssl.SSLContext.getInstance("TLSv1.2")
+    val p = javax.net.ssl.SSLParameters()
+    p.setProtocols(arrayOf("TLSv1.2"))
+    val spec = ConnectionSpec.Builder().tlsVersions(TlsVersion.TLS_1_2).build()
+    HttpClient.newHttpClient()
+    OkHttpClient()
+    KeyPairGenerator.getInstance("ML-KEM")
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-kotlin-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-kotlin-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-kotlin-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 4, "{:?}", pins.items);
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-kotlin-runtime")
+            .unwrap();
+        assert!(
+            runtime.detail.contains("2 outbound HTTP call site"),
+            "{}",
+            runtime.detail
+        );
+        assert!(scan.footer.contains("2 Kotlin file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("Kotlin: 2.1.0"), "{}", scan.footer);
+
+        let good = tmp("kotlin-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "src/Safe.kt",
+            r#"fun run() {
+    System.setProperty("jdk.tls.client.protocols", "TLSv1.3,TLSv1.2")
+    javax.net.ssl.SSLContext.getInstance("TLSv1.3")
+    val p = javax.net.ssl.SSLParameters()
+    p.setProtocols(arrayOf("TLSv1.3", "TLSv1.2"))
+    val spec = ConnectionSpec.Builder().tlsVersions(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2).build()
+}
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-kotlin-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn objc_repo_flags_tls_pins_and_allows_tls13() {
+        let root = tmp("objc");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "App/Net.m",
+            r#"#import <Foundation/Foundation.h>
+void run() {
+    NSURLSessionConfiguration *c = [NSURLSessionConfiguration defaultSessionConfiguration];
+    c.TLSMaximumSupportedProtocol = kTLSProtocol12;
+    sec_protocol_options_set_max_tls_protocol_version(opts, tls_protocol_version_TLSv12);
+    SSLSetProtocolVersionMax(ctx, kTLSProtocol12);
+    NSURLSessionDataTask *t = [session dataTaskWithRequest:req];
+    id oqs = OQS_KEM_new(OQS_KEM_alg_ml_kem_768);
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-objc-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-objc-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-objc-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 3, "{:?}", pins.items);
+        let runtime = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-objc-runtime")
+            .unwrap();
+        assert!(
+            runtime.detail.contains("2 outbound HTTP/TLS call site"),
+            "{}",
+            runtime.detail
+        );
+        let pq = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-pq-crypto")
+            .unwrap();
+        assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
+        assert!(pq.detail.contains("Objective-C"), "{}", pq.detail);
+        assert!(
+            scan.footer.contains("1 Objective-C file(s)"),
+            "{}",
+            scan.footer
+        );
+
+        let good = tmp("objc-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "App/Safe.m",
+            r#"void run() {
+    c.TLSMaximumSupportedProtocol = kTLSProtocol13;
+    sec_protocol_options_set_max_tls_protocol_version(opts, tls_protocol_version_TLSv13);
+    SSLSetProtocolVersionMax(ctx, kTLSProtocol13);
+    // c.TLSMaximumSupportedProtocol = kTLSProtocol12;
+}
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-objc-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn terraform_repo_flags_legacy_policies_and_embedded_pins() {
+        let root = tmp("terraform");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "main.tf",
+            r#"terraform {
+  required_version = ">= 1.6"
+}
+resource "aws_lb_listener" "https" {
+  ssl_policy = "ELBSecurityPolicy-2016-08"
+}
+resource "kubernetes_config_map" "nginx" {
+  data = {
+    "nginx.conf" = <<EOF
+      ssl_protocols TLSv1.2;
+      ssl_ecdh_curve prime256v1:secp384r1;
+    EOF
+  }
+}
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-terraform-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-terraform-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-terraform-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 3, "{:?}", pins.items);
+        assert!(
+            scan.footer.contains("1 Terraform file(s)"),
+            "{}",
+            scan.footer
+        );
+
+        let good = tmp("terraform-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "main.tf",
+            r#"resource "aws_lb_listener" "https" {
+  ssl_policy = "ELBSecurityPolicy-TLS13-1-2-PQ-2025-09"
+  # ssl_policy = "ELBSecurityPolicy-2016-08"
+}
+resource "kubernetes_config_map" "nginx" {
+  data = {
+    "nginx.conf" = "ssl_protocols TLSv1.3 TLSv1.2; ssl_ecdh_curve X25519MLKEM768:X25519;"
+  }
+}
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan
+                .findings
+                .iter()
+                .any(|f| f.check == "code-terraform-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn cloudformation_template_flags_legacy_policies_and_ignores_plain_yaml() {
+        let root = tmp("cfn");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "template.yaml",
+            r#"AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-2016-08
+  Config:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      InputParameters:
+        nginx: "ssl_protocols TLSv1.2;"
+        curves: "ssl_ecdh_curve prime256v1;"
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let checks: Vec<_> = scan
+            .findings
+            .iter()
+            .map(|f| (f.check.as_str(), f.status))
+            .collect();
+        assert!(
+            checks.contains(&("code-cloudformation-tls", Status::NotPq)),
+            "{checks:?}"
+        );
+        assert!(
+            checks.contains(&("code-cloudformation-runtime", Status::Unknown)),
+            "{checks:?}"
+        );
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-cloudformation-tls")
+            .unwrap();
+        assert_eq!(pins.items.len(), 3, "{:?}", pins.items);
+        assert!(
+            scan.footer.contains("1 CloudFormation template(s)"),
+            "{}",
+            scan.footer
+        );
+
+        let good = tmp("cfn-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "template.yaml",
+            r#"AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-PQ-2025-09
+  Config:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      InputParameters:
+        nginx: "ssl_protocols TLSv1.3 TLSv1.2; ssl_ecdh_curve X25519MLKEM768:X25519;"
+"#,
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan
+                .findings
+                .iter()
+                .any(|f| f.check == "code-cloudformation-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+
+        let plain = tmp("plain-yaml");
+        fs::create_dir_all(&plain).unwrap();
+        write(&plain, "config.yaml", "ssl_protocols: TLSv1.2\n");
+        let scan = super::scan(&plain).unwrap();
+        assert!(!scan
+            .findings
+            .iter()
+            .any(|f| f.check.starts_with("code-cloudformation-")));
+        assert_eq!(scan.source_files, 0);
     }
 }
