@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.28.0 - 2026-12-21
+
 ### Added
 
 - **Post-quantum readiness attestations.** `pq-doctor attest [PATH] [--target TARGET]... [--no-host] -o FILE.zip --sign-key KEY --sign-pq-key PQKEY [--valid-days 90] [--nonce NONCE]` builds the same evidence pack as `bundle` plus `attestation.json` in the `pq-doctor-attestation/1` format: subject and labels bound to `report.json`, explicit claims (`transport-key-exchange` with exact report counts/coverage, `authentication-signatures`, `symmetric-and-data-at-rest`, `cryptographic-inventory`), hashes covering every evidence file, ruleset id and SHA-256 digest, validity window, optional challenge nonce and limitations. ML-DSA-65 is required and verifies on the report and manifest. `pq-doctor verify` validates the attestation semantics, subject, claims, evidence coverage, ruleset, expiry and required PQ co-signature; `--json` includes an `attestation` object. See the [attestation guide](https://fakiolinho.github.io/pq-doctor/guides/attestation/).

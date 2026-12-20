@@ -113,7 +113,7 @@ pq-doctor verify acme-attestation.zip \
   --transparency-key 9c14:55aa:7e02:11bd:8f40:2c6e:a731:d0b2
 ```
 
-The statement has format `pq-doctor-transparency/1` and records `manifest_sha256`, `attestation_sha256`, `status` (`logged` or `revoked`), optional `log` and `reason`, and a `recorded_at` timestamp, signed with Ed25519 + ML-DSA-65. `verify --transparency FILE` checks the statement against the pack's exact hashes, verifies both signatures, pins with `--transparency-key` when given, and fails (exit 2) if the statement is mismatched, tampered, expired in scheme, or has status `revoked` (naming the reason). A statement is a point-in-time record; fetch a fresh one to check later revocation status.
+The statement has format `pq-doctor-transparency/1` and records `manifest_sha256`, `attestation_sha256`, `status` (`logged` or `revoked`), optional `log` and `reason`, and a `recorded_at` timestamp, signed with Ed25519 + ML-DSA-65. `verify --transparency FILE` checks the statement against the pack's exact hashes, verifies both signatures, pins with `--transparency-key` when given, and fails (exit 2) if the statement is mismatched, tampered, or has status `revoked` (naming the reason). A statement is a point-in-time record; fetch a fresh one to check later revocation status.
 
 ## Trust boundary
 
