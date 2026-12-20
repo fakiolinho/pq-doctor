@@ -97,6 +97,43 @@ A pack may come from anywhere, so `verify` treats it as hostile:
 
 `pq-doctor --plan verify pack.zip` prints exactly this and touches nothing.
 
+## Vendor evidence bundles
+
+`pq-doctor bundle [PATH]` builds a signed vendor evidence bundle for supplier, bank or auditor handoffs: one `.zip` that packages the evidence and the method behind it.
+
+```bash
+pq-doctor bundle . \
+  --no-host \
+  --target https://api.example.com \
+  --asset "Acme Payments API" \
+  --supplier "Acme Payments" \
+  --owner "Platform Security" \
+  --environment production \
+  -o acme-pq-evidence.zip \
+  --sign-key pq-signing.pem
+```
+
+It audits the source and deployment configs in `PATH`, this host (unless `--no-host`) and any `--target` probes, then writes one zip containing:
+
+| Entry | What it is |
+|---|---|
+| `report.json` | The `audit` report, signed as a [signed report](#signed-reports) (Ed25519, plus ML-DSA-65 with `--sign-pq-key`) |
+| `report.html` | The self-contained HTML report |
+| `report.md` | Markdown summary and table |
+| `cbom.json` | CycloneDX 1.6 CBOM, including the report's labels under `metadata.properties` as `pq-doctor:label:<key>` |
+| `README.txt` | Scope, profile, labels, counts, what was scanned and the method: what each check means and what is not claimed |
+| `MANIFEST.json`, `MANIFEST.json.sig` | The signed manifest in the `jackline-control-evidence-pack/1` format, with optional `MANIFEST.json.mldsa65.sig` |
+
+The zip is a standard evidence pack, so the same command checks the whole bundle offline, with nothing extracted:
+
+```bash
+pq-doctor verify acme-pq-evidence.zip --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5
+```
+
+`--supplier`, `--owner` and `--environment` are shortcuts for `--asset-label supplier=...`, `owner=...` and `environment=...`; the labels appear in `report.json`, in the HTML and Markdown reports, in `README.txt` and in the CBOM. `--asset` names the report, and `--profile cnsa2` judges the rows against CNSA 2.0. `bundle` takes `--no-host`, repeatable `--target`, `--strict` and `--min-coverage` (same exit status as `audit`), `--redact` and `--plan`. It needs `-o FILE.zip` and `--sign-key FILE`; `--sign-pq-key FILE` adds the ML-DSA-65 co-signature. `--json`, `--format` and `--cbom` are not accepted because the command writes the zip itself. `--redact` leaves the labels alone so ownership stays usable, while pseudonymising the scan output.
+
+Verification is complete only when the verifier pins the signer with `--key` using a fingerprint or public key received out of band, not from the bundle.
+
 ## Signed reports
 
 A saved `--json` report can be signed at the source, sent or stored anywhere, and verified offline later. That covers single-host reports (`scan`, `probe`, `logs`, `pcap`, ...) and `merge` fleet reports; `push` signs the JSON it sends when `--sign-key` is given.

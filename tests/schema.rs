@@ -245,12 +245,42 @@ fn scan_matches_the_schema_with_asset_and_labels() {
 }
 
 #[test]
+fn ownership_labels_are_shortcuts_for_the_same_labels() {
+    let from = saved_report();
+    let o = bin()
+        .args([
+            "heal",
+            "--from",
+            from.to_str().unwrap(),
+            "--json",
+            "--supplier",
+            " Acme Payments ",
+            "--owner",
+            "Platform Security",
+            "--environment",
+            "production",
+            "--asset-label",
+            "supplier=Acme Override",
+        ])
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["labels"]["supplier"], "Acme Override");
+    assert_eq!(v["labels"]["owner"], "Platform Security");
+    assert_eq!(v["labels"]["environment"], "production");
+}
+
+#[test]
 fn bad_labels_are_usage_errors() {
     for args in [
         &["--asset-label", "noequals", "heal", "--plan"][..],
         &["--asset-label", "bad key=v", "heal", "--plan"],
         &["--asset-label", "k=a\u{1}b", "heal", "--plan"],
         &["--asset", "", "heal", "--plan"],
+        &["--supplier", "", "heal", "--plan"],
+        &["--owner", "a\u{1}b", "heal", "--plan"],
+        &["--environment", &"x".repeat(257), "heal", "--plan"],
     ] {
         let o = bin().args(args).output().unwrap();
         assert_eq!(o.status.code(), Some(1), "{args:?}");

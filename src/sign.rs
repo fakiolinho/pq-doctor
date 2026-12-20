@@ -230,6 +230,69 @@ fn load_pq(path: &Path) -> Result<PqdsaKeyPair> {
     })
 }
 
+/// Keys for signing an evidence-pack manifest (`pq-doctor bundle`).
+pub struct PackSigner {
+    ed: Ed25519KeyPair,
+    pq: Option<PqdsaKeyPair>,
+}
+
+impl PackSigner {
+    pub fn load(key: &Path, pq_key: Option<&Path>) -> Result<Self> {
+        let ed = load_ed25519(key)?;
+        let pq = match pq_key {
+            Some(p) => Some(load_pq(p)?),
+            None => None,
+        };
+        Ok(PackSigner { ed, pq })
+    }
+
+    pub fn fingerprint(&self) -> String {
+        verify::fingerprint(self.ed.public_key().as_ref())
+    }
+
+    pub fn pq_public_key(&self) -> Option<String> {
+        self.pq
+            .as_ref()
+            .map(|pq| B64.encode(pq.public_key().as_ref()))
+    }
+
+    /// The manifest's `signing` object: Ed25519 public key/fingerprint and,
+    /// when given, the optional ML-DSA-65 public key.
+    pub fn manifest_signing(&self) -> Value {
+        let pk = self.ed.public_key();
+        let mut signing = serde_json::json!({
+            "algorithm": ED25519_NAME,
+            "public_key": B64.encode(pk.as_ref()),
+            "fingerprint": verify::fingerprint(pk.as_ref()),
+        });
+        if let Some(pq) = &self.pq {
+            signing["pq"] = serde_json::json!({
+                "algorithm": ML_DSA_65_NAME,
+                "public_key": B64.encode(pq.public_key().as_ref()),
+            });
+        }
+        signing
+    }
+
+    /// Sign bytes with Ed25519 and, when loaded, ML-DSA-65. Returns base64
+    /// signatures.
+    pub fn sign_bytes(&self, payload: &[u8]) -> Result<(String, Option<String>)> {
+        let ed_sig = B64.encode(self.ed.sign(payload).as_ref());
+        let pq_sig = match &self.pq {
+            Some(pq) => {
+                let mut buf = vec![0u8; ML_DSA_65_SIGNING.signature_len()];
+                let n = pq
+                    .sign(payload, &mut buf)
+                    .map_err(|_| anyhow!("signing with ML-DSA-65 failed"))?;
+                buf.truncate(n);
+                Some(B64.encode(&buf))
+            }
+            None => None,
+        };
+        Ok((ed_sig, pq_sig))
+    }
+}
+
 /// Sign a report instance in place: add its top-level `signature` field.
 pub fn sign_report(v: &mut Value, key: &Path, pq_key: Option<&Path>) -> Result<()> {
     let Some(o) = v.as_object() else {

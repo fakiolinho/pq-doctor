@@ -280,6 +280,22 @@ pub fn parse_label(s: &str) -> Result<(String, String), String> {
     Ok((k.to_string(), v.to_string()))
 }
 
+/// A value for `--supplier`, `--owner` or `--environment`: up to 256
+/// characters, non-empty, no control characters.
+pub fn parse_label_value(s: &str) -> Result<String, String> {
+    let t = s.trim();
+    if t.is_empty() {
+        return Err("the value is empty".into());
+    }
+    if t.chars().count() > 256 {
+        return Err("the value is longer than 256 characters".into());
+    }
+    if has_control(t) {
+        return Err("the value has a control character".into());
+    }
+    Ok(t.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,6 +393,17 @@ mod tests {
         assert!(parse_asset("web-01").is_ok());
         for bad in ["", "  ", "a\tb", &"x".repeat(257)] {
             assert!(parse_asset(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(
+            parse_label_value("  Acme Payments  ").unwrap(),
+            "Acme Payments"
+        );
+        assert_eq!(
+            parse_label_value(&"é".repeat(256)).unwrap().chars().count(),
+            256
+        );
+        for bad in ["", "  ", "a\u{1}b", &"x".repeat(257)] {
+            assert!(parse_label_value(bad).is_err(), "{bad:?}");
         }
     }
 

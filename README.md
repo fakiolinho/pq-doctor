@@ -174,6 +174,10 @@ pq-doctor logs /var/log/nginx/pq.log
 
 # 5. Audit a whole Kubernetes cluster (or kubectl apply -f deploy/k8s/pq-doctor.yaml)
 helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.26.0 -n pq-doctor --create-namespace
+
+# 6. Vendor/bank handoff: one signed evidence zip with report, HTML, CBOM and labels
+pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Security" \
+  --environment production -o acme-evidence.zip --sign-key pq-signing.pem
 ```
 
 ## Commands
@@ -197,6 +201,7 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.26.
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
 | `pq-doctor code <path>` | Audits source and deployment configs (PHP/Laravel, Node.js/JavaScript/TypeScript, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfile/Compose/Kubernetes/Helm/nginx/Apache/HAProxy) for post-quantum gaps: TLS pins, `sslmode` defaults, outbound call sites and PQ crypto use. Auto-finds the repo root; `--diff`/`--write` offer safe fixes; SARIF locations point at real lines. |
 | `pq-doctor audit <path>` | Runs source-code, host and `--target` probe checks together in one report and fix plan (`--no-host` for code + targets only). |
+| `pq-doctor bundle <path>` | Builds a signed vendor evidence bundle zip for bank/supplier handoffs: signed JSON report, HTML, Markdown, CBOM, methodology and labels (`--supplier`, `--owner`, `--environment`). Needs `-o evidence.zip --sign-key key.pem`; verify with `pq-doctor verify`. |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
 | `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
 | `pq-doctor verify-report <report.json>` | Checks a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature, and the signer with `--key`. Sign reports with `--sign-key`; `merge` reports each asset's signature status. |
@@ -213,7 +218,8 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.26.
 | `--format prometheus` | Prometheus/OpenMetrics text exposition for a textfile collector: coverage percent, row counts by status, and one sample per row (also `merge` and `diff`). |
 | `--asset <name>` | The `asset` the report is filed under (default: the hostname). |
 | `--asset-label k=v` | Add a label to the report's `labels`, e.g. `env=prod`. Repeatable. |
-| `--sign-key <file>` | Sign the JSON report with an Ed25519 PKCS#8 key (PEM or DER), adding a `signature` field; `--sign-pq-key <file>` adds an optional ML-DSA-65 co-signature. Works with `--json` and `push`. |
+| `--supplier <name>`, `--owner <name>`, `--environment <name>` | Shortcuts for the `supplier`, `owner` and `environment` labels, for ownership and supplier handoffs. |
+| `--sign-key <file>` | Sign the JSON report with an Ed25519 PKCS#8 key (PEM or DER), adding a `signature` field; `--sign-pq-key <file>` adds an optional ML-DSA-65 co-signature. Works with `--json`, `push` and `bundle`. |
 | `--otel-endpoint <url>` | Push OTLP/HTTP JSON metrics for the report to a collector (same metric model as Prometheus; headers/token from environment variables only). Off by default. |
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
