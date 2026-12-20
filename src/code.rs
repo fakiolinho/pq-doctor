@@ -362,6 +362,27 @@ fn is_compose_file(lower: &str) -> bool {
         && (name.ends_with(".yml") || name.ends_with(".yaml"))
 }
 
+fn is_server_config_file(lower: &str) -> bool {
+    if is_openssl_cnf(lower) {
+        return false;
+    }
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    if !(name.ends_with(".conf") || name.ends_with(".cfg")) {
+        return false;
+    }
+    name.starts_with("nginx")
+        || name.ends_with(".nginx.conf")
+        || name.starts_with("httpd")
+        || name.starts_with("apache")
+        || name.starts_with("haproxy")
+        || name.ends_with(".haproxy.cfg")
+        || lower.contains("/nginx/")
+        || lower.contains("/apache")
+        || lower.contains("/httpd/")
+        || lower.contains("/haproxy/")
+        || lower.contains("/conf.d/")
+}
+
 fn dir_has_extension(dir: &Path, ext: &str) -> bool {
     fs::read_dir(dir)
         .ok()
@@ -427,6 +448,7 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
                 || is_terraform_file(&lower)
                 || is_dockerfile(&lower)
                 || is_compose_file(&lower)
+                || is_server_config_file(&lower)
                 || is_iac_candidate(&lower)
                 || is_openssl_cnf(&lower)
             {
@@ -1886,6 +1908,9 @@ fn iac_tls_pin(line: &str) -> Option<String> {
         "sslmaxprotocolversion",
         "max_protocol_version",
         "maxprotocolversion",
+        "ssl-max-version",
+        "ssl-max-ver",
+        "ssl-max-protocol",
     ]
     .iter()
     .filter_map(|k| l.find(k))
@@ -1896,7 +1921,7 @@ fn iac_tls_pin(line: &str) -> Option<String> {
             return Some("max protocol version pins TLS below 1.3".to_string());
         }
     }
-    if let Some(pos) = ["ssl_protocols", "sslprotocols"]
+    if let Some(pos) = ["ssl_protocols", "sslprotocols", "ssl-protocols"]
         .iter()
         .filter_map(|k| l.find(k))
         .min()
@@ -1911,10 +1936,15 @@ fn iac_tls_pin(line: &str) -> Option<String> {
         "ssl_ecdh_curves",
         "sslecdhcurve",
         "sslecdhcurves",
+        "ssl-ecdh-curve",
+        "ssl-ecdh-curves",
         "ssl_groups",
         "sslgroups",
+        "ssl-groups",
         "ssl_named_groups",
         "sslnamedgroups",
+        "ssl-named-groups",
+        "ssl-curves",
     ]
     .iter()
     .filter_map(|k| l.find(k))
@@ -2547,6 +2577,139 @@ fn scan_kubernetes_or_helm_file(rel: &str, text: &str, out: &mut LangSource) -> 
     true
 }
 
+fn server_tls_pin(line: &str) -> Option<String> {
+    let l = line.to_ascii_lowercase();
+    if let Some(what) = iac_tls_pin(line) {
+        return Some(what);
+    }
+    if let Some(pos) = l.find("sslprotocol") {
+        let after = &l[pos..];
+        if after.contains("-tlsv1.3") || after.contains("-tlsv13") {
+            return Some("SSLProtocol disables TLS 1.3".to_string());
+        }
+        if !after.contains("all") && is_legacy_tls_text(after) {
+            return Some("SSLProtocol pins TLS below 1.3".to_string());
+        }
+    }
+    if let Some(pos) = ["sslopensslconfcmd", "ssl_conf_command"]
+        .iter()
+        .filter_map(|k| l.find(k))
+        .min()
+    {
+        let after = &l[pos..];
+        if (after.contains("groups") || after.contains("curves"))
+            && !after.contains("mlkem")
+            && [
+                "prime256v1",
+                "secp256r1",
+                "secp384r1",
+                "secp521r1",
+                "x25519",
+                "p-256",
+            ]
+            .iter()
+            .any(|g| after.contains(g))
+        {
+            return Some("SSLOpenSSLConfCmd Curves pins groups without X25519MLKEM768".to_string());
+        }
+    }
+    if let Some(pos) = ["ssl-max-ver", "ssl-max-version", "ssl-max-protocol"]
+        .iter()
+        .filter_map(|k| l.find(k))
+        .min()
+    {
+        let after = &l[pos..];
+        if is_legacy_tls_text(after) {
+            return Some("ssl-max-ver pins TLS below 1.3".to_string());
+        }
+    }
+    if !l.contains("force-tlsv13")
+        && [
+            "force-tlsv12",
+            "force-tlsv11",
+            "force-tlsv10",
+            "force-sslv3",
+        ]
+        .iter()
+        .any(|t| l.contains(t))
+    {
+        return Some("HAProxy force-tlsv1x pins TLS below 1.3".to_string());
+    }
+    if let Some(pos) = ["ssl-default-bind-curves", "ssl-bind-curves"]
+        .iter()
+        .filter_map(|k| l.find(k))
+        .min()
+    {
+        let after = &l[pos..];
+        if !after.contains("mlkem")
+            && [
+                "prime256v1",
+                "secp256r1",
+                "secp384r1",
+                "secp521r1",
+                "x25519",
+                "p-256",
+            ]
+            .iter()
+            .any(|g| after.contains(g))
+        {
+            return Some("ssl-default-bind-curves pins groups without X25519MLKEM768".to_string());
+        }
+    }
+    None
+}
+
+fn server_has_tls_directive(lower: &str) -> bool {
+    [
+        "ssl_protocols",
+        "sslprotocol",
+        "ssl_ecdh_curve",
+        "ssl_ecdh_curves",
+        "ssl_groups",
+        "ssl_conf_command",
+        "sslopensslconfcmd",
+        "ssl-max-ver",
+        "ssl-max-version",
+        "ssl-max-protocol",
+        "force-tlsv",
+        "ssl-default-bind-curves",
+        "ssl-bind-curves",
+        "ssl-protocols",
+        "ssl-ecdh-curve",
+        "ssl-curves",
+        "ssl-named-groups",
+    ]
+    .iter()
+    .any(|t| lower.contains(t))
+}
+
+fn scan_server_config_file(rel: &str, text: &str, out: &mut LangSource) -> bool {
+    let mut recognized = false;
+    for (i, raw) in text.lines().enumerate() {
+        let line = strip_hash_comment(raw);
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let l = line.to_ascii_lowercase();
+        if server_has_tls_directive(&l) {
+            recognized = true;
+        }
+        if let Some(what) = server_tls_pin(line) {
+            push_loc(&mut out.tls_pins, rel, i + 1, what);
+        }
+        if let Some(token) = [
+            "ml-kem", "ml_kem", "mlkem", "ml-dsa", "ml_dsa", "mldsa", "pqcrypto", "liboqs",
+        ]
+        .iter()
+        .find(|token| l.contains(*token))
+        {
+            push_loc(&mut out.pq_calls, rel, i + 1, *token);
+        }
+    }
+    recognized
+}
+
 fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> {
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim();
@@ -2884,6 +3047,10 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         } else if is_dockerfile(&lower) || is_compose_file(&lower) {
             src.deploy.files += 1;
             scan_deploy_file(&r, &text, &mut src.deploy);
+        } else if is_server_config_file(&lower)
+            && scan_server_config_file(&r, &text, &mut src.deploy)
+        {
+            src.deploy.files += 1;
         } else if is_iac_candidate(&lower)
             && scan_cloudformation_file(&r, &text, &mut src.cloudformation)
         {
@@ -6381,6 +6548,138 @@ spec:
             &good,
             "helm/values.yaml",
             "ingress:\n  sslProtocols: \"TLSv1.3 TLSv1.2\"\n  sslEcdhCurve: \"X25519MLKEM768:X25519\"\n",
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-deploy-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+    #[test]
+    fn server_config_files_flag_nginx_apache_haproxy_pins_and_allow_tls13() {
+        let root = tmp("server-config");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "nginx/nginx.conf",
+            "server {\n  ssl_protocols TLSv1.2;\n  ssl_ecdh_curve prime256v1;\n}\n",
+        );
+        write(
+            &root,
+            "apache/httpd.conf",
+            "SSLProtocol TLSv1.2\nSSLOpenSSLConfCmd Curves prime256v1\n",
+        );
+        write(
+            &root,
+            "haproxy/haproxy.cfg",
+            "bind :443 ssl crt /etc/ssl/x ssl-max-ver TLSv1.2\nbind :8443 ssl crt /etc/ssl/x force-tlsv12\n",
+        );
+        let scan = scan(&root).unwrap();
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-deploy-tls")
+            .unwrap();
+        assert_eq!(pins.status, Status::NotPq);
+        assert_eq!(pins.items.len(), 6, "{:?}", pins.items);
+        for expected in [
+            "nginx/nginx.conf:2",
+            "nginx/nginx.conf:3",
+            "apache/httpd.conf:1",
+            "apache/httpd.conf:2",
+            "haproxy/haproxy.cfg:1",
+            "haproxy/haproxy.cfg:2",
+        ] {
+            assert!(
+                pins.items.iter().any(|i| i.name == expected),
+                "{expected} in {:?}",
+                pins.items
+            );
+        }
+        assert!(
+            scan.footer.contains("3 deployment config file(s)"),
+            "{}",
+            scan.footer
+        );
+
+        let good = tmp("server-config-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "nginx/nginx.conf",
+            "server {\n  ssl_protocols TLSv1.3 TLSv1.2;\n  ssl_ecdh_curve X25519MLKEM768:X25519;\n}\n",
+        );
+        write(
+            &good,
+            "apache/httpd.conf",
+            "SSLProtocol all -SSLv3\nSSLOpenSSLConfCmd Curves X25519MLKEM768:X25519\n",
+        );
+        write(
+            &good,
+            "haproxy/haproxy.cfg",
+            "bind :443 ssl crt /etc/ssl/x ssl-max-ver TLSv1.3\nbind :8443 ssl crt /etc/ssl/x force-tlsv13\n",
+        );
+        let scan = super::scan(&good).unwrap();
+        assert!(
+            !scan.findings.iter().any(|f| f.check == "code-deploy-tls"),
+            "{:?}",
+            scan.findings.iter().map(|f| &f.check).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn ingress_annotations_flag_protocols_and_curves() {
+        let root = tmp("ingress-annotations");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "k8s/ingress.yaml",
+            r#"apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-protocols: "TLSv1.2"
+    nginx.ingress.kubernetes.io/ssl-ecdh-curve: "prime256v1"
+spec:
+  rules: []
+"#,
+        );
+        let scan = scan(&root).unwrap();
+        let pins = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-deploy-tls")
+            .unwrap();
+        assert_eq!(pins.status, Status::NotPq);
+        assert_eq!(pins.items.len(), 2, "{:?}", pins.items);
+        assert!(
+            pins.items.iter().any(|i| i.name == "k8s/ingress.yaml:6"),
+            "{:?}",
+            pins.items
+        );
+        assert!(
+            pins.items.iter().any(|i| i.name == "k8s/ingress.yaml:7"),
+            "{:?}",
+            pins.items
+        );
+
+        let good = tmp("ingress-annotations-good");
+        fs::create_dir_all(&good).unwrap();
+        write(
+            &good,
+            "k8s/ingress.yaml",
+            r#"apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-protocols: "TLSv1.3 TLSv1.2"
+    nginx.ingress.kubernetes.io/ssl-ecdh-curve: "X25519MLKEM768:X25519"
+spec:
+  rules: []
+"#,
         );
         let scan = super::scan(&good).unwrap();
         assert!(

@@ -6,7 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
-- **Deployment config scanning.** `pq-doctor code` now scans Dockerfiles/Containerfiles, Compose files, Kubernetes manifests and Helm values for TLS pins in env vars, commands and embedded configs (`NODE_OPTIONS` `--tls-max`/`--tlsv1.x`, `GODEBUG=tlsmlkem=0`, `JAVA_TOOL_OPTIONS` `-Djdk.tls.*`, `ssl_protocols`/`sslProtocols`/`ssl_groups`/`sslEcdhCurve`/`maxProtocolVersion`, legacy `ssl_policy`, curl/wget/openssl flags). Adds `code-deploy-tls` / `code-deploy-runtime` and recognizes Dockerfile/Compose/Chart.yaml roots.
+- **Deployment and server config scanning.** `pq-doctor code` now scans Dockerfiles/Containerfiles, Compose files, Kubernetes manifests/Ingress annotations, Helm values and nginx/Apache/HAProxy config files for TLS pins in env vars, commands, annotations and embedded configs (`NODE_OPTIONS` `--tls-max`/`--tlsv1.x`, `GODEBUG=tlsmlkem=0`, `JAVA_TOOL_OPTIONS` `-Djdk.tls.*`, `ssl_protocols`/`sslProtocols`/`ssl-protocols`/`ssl_groups`/`sslEcdhCurve`/`ssl-ecdh-curve`/`maxProtocolVersion`, Apache `SSLProtocol`/`SSLOpenSSLConfCmd Curves`, HAProxy `ssl-max-ver`/`force-tlsv12`, legacy `ssl_policy`, curl/wget/openssl flags). Adds `code-deploy-tls` / `code-deploy-runtime` and recognizes Dockerfile/Compose/Chart.yaml roots.
 
 ## 0.25.0 - 2026-12-20
 
