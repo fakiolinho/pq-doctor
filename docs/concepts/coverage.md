@@ -1,6 +1,6 @@
 # Coverage guide: is *this* post-quantum?
 
-**The short version:** almost every question here comes down to one thing. *Which TLS (or SSH, or VPN) library does this component use, which version, and does its configuration pin classical groups?* Application code, frameworks and HTTP versions rarely matter. The library underneath does.
+**The short version:** almost every question here comes down to one thing. *Which TLS (or SSH, or VPN) library does this component use, which version, and does its configuration pin classical groups?* Application code, frameworks and HTTP versions rarely matter. The library underneath does. For the quick per-language and per-platform thresholds, see the [Version matrix](../reference/version-matrix.md).
 
 | If it uses... | It's PQ by default when... |
 |---|---|

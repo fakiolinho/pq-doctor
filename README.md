@@ -338,6 +338,7 @@ Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a
 - [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/): cosign, attestations, checksums, SBOM
 - [Post-quantum readiness attestations](https://fakiolinho.github.io/pq-doctor/guides/attestation/): scoped claims, subject binding, PQ signatures and verification
 - [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): languages, protocols, databases, observability, telephony, messaging, containers
+- [Version matrix](https://fakiolinho.github.io/pq-doctor/reference/version-matrix/): first PQ-ready versions for languages, runtimes, TLS libraries and common platforms
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/): the exact test behind every row
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md)
 
