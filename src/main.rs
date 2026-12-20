@@ -1221,7 +1221,7 @@ enum Cmd {
         #[arg(long)]
         fail_on_new: bool,
     },
-    /// Audit a repository's source code (PHP/Laravel, Node/JS/TS, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation) for post-quantum gaps. Read-only and offline.
+    /// Audit a repository's source code and deployment configs (PHP/Laravel, Node/JS/TS, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfiles/Compose/Kubernetes/Helm) for post-quantum gaps. Read-only and offline.
     #[command(display_order = 23)]
     Code {
         /// Repository or directory to scan
