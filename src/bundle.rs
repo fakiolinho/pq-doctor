@@ -15,10 +15,18 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
 
+use crate::attestation;
 use crate::cert::rfc3339;
 use crate::report::Report;
 use crate::sign::PackSigner;
 use crate::verify;
+
+/// Optional attestation settings for `pq-doctor attest`.
+#[derive(Debug, Clone, Copy)]
+pub struct AttestationSpec<'a> {
+    pub valid_days: u16,
+    pub nonce: Option<&'a str>,
+}
 
 pub struct Inputs<'a> {
     pub report: &'a Report,
@@ -31,6 +39,8 @@ pub struct Inputs<'a> {
     pub created_at_unix: u64,
     pub sign_key: &'a Path,
     pub pq_key: Option<&'a Path>,
+    /// When set, add `attestation.json` and require a PQ co-signature.
+    pub attestation: Option<AttestationSpec<'a>>,
 }
 
 pub struct Built {
@@ -84,6 +94,16 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     out.push_str(&format!("Scope: {}\n", r.scope));
     out.push_str(&format!("Profile: {}\n", r.profile));
     out.push_str(&format!("OS: {}\n", r.identity.os));
+    if let Some(spec) = inp.attestation {
+        let until = attestation::valid_until_unix(inp.created_at_unix, spec.valid_days);
+        out.push_str(&format!(
+            "Attestation: attestation.json (valid until {})\n",
+            rfc3339(until as i64)
+        ));
+        if let Some(nonce) = spec.nonce {
+            out.push_str(&format!("Attestation nonce: {nonce}\n"));
+        }
+    }
     if !r.identity.labels.is_empty() {
         out.push_str("\nLabels\n------\n");
         for (k, v) in &r.identity.labels {
@@ -108,6 +128,9 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     out.push_str("  report.html  self-contained HTML report for a browser\n");
     out.push_str("  report.md    Markdown summary and table\n");
     out.push_str("  cbom.json    CycloneDX 1.6 cryptography bill of materials (CBOM)\n");
+    if inp.attestation.is_some() {
+        out.push_str("  attestation.json  signed post-quantum readiness attestation (claims, subject, validity, limitations)\n");
+    }
     out.push_str("  README.txt   this file and methodology\n");
     out.push_str("\nMethod and scope\n----------------\n");
     out.push_str("- Read-only, offline audit; the scanned source, host and target endpoints are never changed.\n");
@@ -115,6 +138,12 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     out.push_str("- Runtime evidence: local host audit (unless --no-host was used) and probes of the explicitly named targets; handshake evidence records the negotiated key exchange.\n");
     out.push_str("- Key exchange is the verdict: X25519MLKEM768/ML-KEM in TLS and mlkem768x25519-sha256 in SSH. Certificates and signatures are reported but are not graded as PQ ready.\n");
     out.push_str("- Source findings are evidence of pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime scans/probes.\n");
+    if inp.attestation.is_some() {
+        out.push_str("\nAttestation\n-----------\n");
+        out.push_str("- Format: pq-doctor-attestation/1.\n");
+        out.push_str("- This is a self-declared, evidence-backed readiness statement for the asset above, signed by the bundle signer with Ed25519 and ML-DSA-65 (required for an attestation). It is not an independent certification.\n");
+        out.push_str("- See attestation.json for the claims, evidence hashes, ruleset digest, validity window, optional nonce and limitations.\n");
+    }
     if !inp.footer.trim().is_empty() {
         out.push_str("\nScan notes\n----------\n");
         for line in inp.footer.lines() {
@@ -159,6 +188,20 @@ pub fn build(inp: &Inputs) -> Result<Built> {
         ("report.md".into(), markdown),
     ];
     files.sort_by(|a, b| a.0.cmp(&b.0));
+    if let Some(spec) = inp.attestation {
+        if signer.pq_public_key().is_none() {
+            anyhow::bail!("an attestation needs a post-quantum signature: pass --sign-pq-key FILE");
+        }
+        let att = attestation::build(
+            inp.report,
+            inp.created_at_unix,
+            spec.valid_days,
+            spec.nonce,
+            &files,
+        )?;
+        files.push((attestation::FILE.to_string(), att));
+        files.sort_by(|a, b| a.0.cmp(&b.0));
+    }
 
     let manifest = json!({
         "format": verify::FORMAT,
@@ -270,6 +313,7 @@ mod tests {
             created_at_unix: 1_796_551_200,
             sign_key: &key,
             pq_key: None,
+            attestation: None,
         })
         .unwrap();
         assert!(!built.pq);
@@ -325,6 +369,7 @@ mod tests {
             created_at_unix: 1_796_551_200,
             sign_key: &key,
             pq_key: Some(&pq_key),
+            attestation: None,
         })
         .unwrap();
         assert!(built.pq);

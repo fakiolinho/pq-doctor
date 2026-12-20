@@ -178,6 +178,11 @@ helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.27.
 # 6. Vendor/bank handoff: one signed evidence zip with report, HTML, CBOM and labels
 pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Security" \
   --environment production -o acme-evidence.zip --sign-key pq-signing.pem
+
+# 7. Higher-assurance handoff: a PQ-signed readiness attestation (ML-DSA-65 required)
+pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Security" \
+  --environment production --valid-days 90 \
+  -o acme-attestation.zip --sign-key pq-signing.pem --sign-pq-key pq-signing-mldsa65.pem
 ```
 
 ## Commands
@@ -202,8 +207,9 @@ pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | `pq-doctor code <path>` | Audits source and deployment configs (PHP/Laravel, Node.js/JavaScript/TypeScript, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfile/Compose/Kubernetes/Helm/nginx/Apache/HAProxy) for post-quantum gaps: TLS pins, `sslmode` defaults, outbound call sites and PQ crypto use. Auto-finds the repo root; `--diff`/`--write` offer safe fixes; SARIF locations point at real lines. |
 | `pq-doctor audit <path>` | Runs source-code, host and `--target` probe checks together in one report and fix plan (`--no-host` for code + targets only). |
 | `pq-doctor bundle <path>` | Builds a signed vendor evidence bundle zip for bank/supplier handoffs: signed JSON report, HTML, Markdown, CBOM, methodology and labels (`--supplier`, `--owner`, `--environment`). Needs `-o evidence.zip --sign-key key.pem`; verify with `pq-doctor verify`. |
+| `pq-doctor attest <path>` | Builds a signed post-quantum readiness attestation zip: the bundle plus `attestation.json` with scoped claims, subject binding, evidence hashes, ruleset digest, validity, optional nonce and limitations. Needs `-o attestation.zip --sign-key key.pem --sign-pq-key mldsa65.pem`; verify with `pq-doctor verify`. |
 | `pq-doctor logs <files>` | Reads access logs that record the key-exchange group and reports the share of connections that were PQ. |
-| `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
+| `pq-doctor verify <pack.zip>` | Checks a signed evidence pack offline (the `jackline-control-evidence-pack/1` format, as exported by Jackline Control or built by `bundle`/`attest`): the Ed25519 signature (and an ML-DSA-65 co-signature when present), the signer with `--key`, and every file's size and SHA-256. For an attestation pack it also checks the subject, claims, evidence coverage, ruleset digest, expiry and required ML-DSA-65 signature. Names every changed, missing or added file; exits 2 if the pack doesn't verify. |
 | `pq-doctor verify-report <report.json>` | Checks a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature, and the signer with `--key`. Sign reports with `--sign-key`; `merge` reports each asset's signature status. |
 | `pq-doctor push <URL>` | Sends this host's scan (or a saved report with `--file`) to a fleet server that accepts pq-doctor JSON (for example Jackline Control). Contacts only the URL you give; `--online` additionally enables the scan's outbound checks. HTTPS with X25519MLKEM768 first and the certificate checked; the token comes from `PQ_DOCTOR_TOKEN` only and is never printed. |
 | `pq-doctor merge <REPORTS\|DIR>` | Combines saved `--json` reports from many machines into one fleet view: each asset's coverage, what to fix first across the fleet, every row (table, JSON, HTML, Markdown, SARIF, CBOM). Reads only local files. |
@@ -219,7 +225,7 @@ pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | `--asset <name>` | The `asset` the report is filed under (default: the hostname). |
 | `--asset-label k=v` | Add a label to the report's `labels`, e.g. `env=prod`. Repeatable. |
 | `--supplier <name>`, `--owner <name>`, `--environment <name>` | Shortcuts for the `supplier`, `owner` and `environment` labels, for ownership and supplier handoffs. |
-| `--sign-key <file>` | Sign the JSON report with an Ed25519 PKCS#8 key (PEM or DER), adding a `signature` field; `--sign-pq-key <file>` adds an optional ML-DSA-65 co-signature. Works with `--json`, `push` and `bundle`. |
+| `--sign-key <file>` | Sign the JSON report with an Ed25519 PKCS#8 key (PEM or DER), adding a `signature` field; `--sign-pq-key <file>` adds an ML-DSA-65 co-signature (optional for `--json`/`push`/`bundle`, required for `attest`). |
 | `--otel-endpoint <url>` | Push OTLP/HTTP JSON metrics for the report to a collector (same metric model as Prometheus; headers/token from environment variables only). Off by default. |
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
@@ -328,6 +334,7 @@ Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a
 - [Push reports to a fleet server](https://fakiolinho.github.io/pq-doctor/guides/push/): `pq-doctor push` from cron, a systemd timer or CI
 - [Scan a fleet](https://fakiolinho.github.io/pq-doctor/guides/fleet/): `scan --json` everywhere (AWS Systems Manager, GCP OS Config, Azure Run Command, a Kubernetes DaemonSet), then `pq-doctor merge`
 - [Verify a download](https://fakiolinho.github.io/pq-doctor/getting-started/verify/): cosign, attestations, checksums, SBOM
+- [Post-quantum readiness attestations](https://fakiolinho.github.io/pq-doctor/guides/attestation/): scoped claims, subject binding, PQ signatures and verification
 - [Coverage guide](https://fakiolinho.github.io/pq-doctor/concepts/coverage/): languages, protocols, databases, observability, telephony, messaging, containers
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/): the exact test behind every row
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md)
