@@ -550,3 +550,88 @@ fn code_python_ruby_rust_fixture_matches_schema_and_strict() {
     assert!(checks.contains(&"code-ruby-tls"), "{checks:?}");
     assert!(checks.contains(&"code-rust-tls"), "{checks:?}");
 }
+
+fn java_fixture() -> PathBuf {
+    let root = tmp("java-repo");
+    fs::create_dir_all(root.join("src/main/java")).unwrap();
+    write(
+        &root,
+        "pom.xml",
+        "<project><properties><java.version>21</java.version></properties></project>\n",
+    );
+    write(
+        &root,
+        "src/main/java/App.java",
+        r#"import java.net.http.HttpClient;
+class App {
+    void run() {
+        System.setProperty("jdk.tls.client.protocols", "TLSv1.2");
+        HttpClient.newHttpClient();
+    }
+}
+"#,
+    );
+    root
+}
+
+#[test]
+fn code_java_fixture_matches_schema_and_strict() {
+    let root = java_fixture();
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    assert_eq!(v["scope"], "code");
+    let checks: Vec<(&str, &str)> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["check"].as_str().unwrap(), f["status"].as_str().unwrap()))
+        .collect();
+    assert!(checks.contains(&("code-java-tls", "not_pq")), "{checks:?}");
+    assert!(
+        checks.contains(&("code-java-runtime", "unknown")),
+        "{checks:?}"
+    );
+
+    // Root detection walks up from src/main/java to pom.xml.
+    let sub = root.join("src/main/java");
+    let v = validate(&["code", sub.to_str().unwrap(), "--json"]);
+    assert!(
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "code-java-tls"),
+        "{v}"
+    );
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--strict", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--format", "sarif"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let sarif: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let hit = sarif["runs"][0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["ruleId"] == "code-java-tls")
+        .unwrap();
+    let loc = &hit["locations"][0]["physicalLocation"];
+    assert_eq!(loc["artifactLocation"]["uri"], "src/main/java/App.java");
+    assert_eq!(loc["region"]["startLine"], 4);
+
+    let v = validate(&["audit", root.to_str().unwrap(), "--no-host", "--json"]);
+    assert!(
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "code-java-tls"),
+        "{v}"
+    );
+}
