@@ -29,6 +29,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `code [PATH]` | Audit source code, IaC and deployment configs: PHP/Laravel, Node/JavaScript/TypeScript, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfiles, Compose, Kubernetes/Helm, nginx/Apache/HAProxy configs and Ingress annotations. TLS pins, database TLS, outbound HTTP and PQ crypto libraries. Read-only and offline; `--diff`/`--write` for safe fixes | [Check source code](../guides/code.md) |
 | `audit [PATH]` | Audit a project end to end: source code, this host (unless `--no-host`) and `--target` endpoints in one report | [Audit a project end to end](../guides/audit.md) |
 | `bundle [PATH]` | The same audit, packaged as a signed vendor evidence bundle (`.zip`): signed JSON report, HTML, Markdown, CBOM, methodology and labels in the `jackline-control-evidence-pack/1` format. Needs `-o FILE.zip` and `--sign-key` | [Vendor evidence bundles](../guides/verify.md#vendor-evidence-bundles) |
+| `attest [PATH]` | The same audit, packaged as a signed post-quantum readiness attestation (`.zip`): adds `attestation.json` with scoped claims, subject binding, evidence hashes, ruleset digest, validity, nonce and limitations. Requires `-o FILE.zip`, `--sign-key` and `--sign-pq-key` | [Post-quantum readiness attestations](../guides/attestation.md) |
 | `logs <FILES>...` | PQ share of real connections from access logs | [Measure real visitors](../guides/delivered-pq.md) |
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file | [Verify an evidence pack offline](../guides/verify.md) |
 | `verify-report <FILE>` | Check a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature and signer | [Signed reports](../guides/verify.md#signed-reports) |
@@ -63,8 +64,8 @@ These go before or after the command name.
 | `--trace-url <URL>` | Cloudflare's | The HTTPS URL the outbound checks fetch to see what each client negotiates, e.g. a [`trace-server`](../guides/air-gapped.md#a-trace-server-inside-the-network). Needs `--online` unless it is on this machine. Also set by `trace_url` in the config file; the flag wins |
 | `--redact` | off | Replace host names, IP addresses, file paths and user names in the output (every format, and the closing contact line) with stable pseudonyms, and leave out `machine_id`, for reports shared outside the team. Statuses, checks, versions and groups stay. See [Redacted reports](security.md#redacted-reports) |
 | `--redact-key <KEY>` | random per run | The key for `--redact`'s pseudonyms (implies `--redact`): the same key gives the same pseudonyms across runs, so redacted reports can be compared. Also `PQ_DOCTOR_REDACT_KEY` |
-| `--sign-key <FILE>` | | Sign JSON report output (and `push`) with this Ed25519 PKCS#8 private key (PEM or DER), adding a top-level `signature` field. Requires `--json` (or `--format json`), or `push`. Also signs a `bundle`'s report and manifest. Not with `--cbom`. Verify with `verify-report` or `verify`. See [Signed reports](../guides/verify.md#signed-reports) |
-| `--sign-pq-key <FILE>` | | Optional ML-DSA-65 PKCS#8 private key (PEM or DER) to add a post-quantum co-signature when `--sign-key` is given (also in `bundle`) |
+| `--sign-key <FILE>` | | Sign JSON report output (and `push`) with this Ed25519 PKCS#8 private key (PEM or DER), adding a top-level `signature` field. Requires `--json` (or `--format json`), or `push`. Also signs a `bundle` or `attest` report and manifest. Not with `--cbom`. Verify with `verify-report` or `verify`. See [Signed reports](../guides/verify.md#signed-reports) |
+| `--sign-pq-key <FILE>` | | Optional ML-DSA-65 PKCS#8 private key (PEM or DER) to add a post-quantum co-signature when `--sign-key` is given. Required for `attest`, optional for `bundle` |
 | `--otel-endpoint <URL>` | from `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT` if unset | Export OTLP/HTTP JSON metrics for the report to this collector base URL (`/v1/metrics` is appended); off by default. Remote endpoints must be `https://`; `http://` only on this machine. Headers/token come from environment variables only. See [OTLP metrics export](../guides/otlp.md) |
 | `--plan` | off | Dry run: print what the command would read, run and connect to (local ports; outbound host, port and protocol) and the privileges it needs, then exit 0 without doing it. With `--json`, as JSON. For a report format (`json`, `html`, `markdown`, `sarif`) it also lists the local reads behind the [identity fields](json.md#machine-identity); with `--otel-endpoint` it lists the OTLP destination |
 | `-h, --help` | | Help: the command's own options, then these |
@@ -276,6 +277,23 @@ Runs the same audit as `audit` and writes one signed vendor evidence bundle zip 
 
 It also takes `--asset`, the label flags (`--asset-label`, `--supplier`, `--owner`, `--environment`), `--strict`, `--min-coverage`, `--profile`, `--redact` (labels are kept), `--timeout` and `--plan`. It writes the zip itself, so `--json`, `--format` and `--cbom` are usage errors.
 
+## `attest`
+
+```
+pq-doctor attest [PATH] [--target <TARGET>]... [--no-host] -o <FILE.zip> --sign-key <FILE> --sign-pq-key <FILE> [--valid-days DAYS] [--nonce NONCE] [options]
+```
+
+Runs the same audit and packages the same files as `bundle`, plus `attestation.json` in the `pq-doctor-attestation/1` format: the subject and labels bound to `report.json`, explicit claims (`transport-key-exchange`, `authentication-signatures`, `symmetric-and-data-at-rest`, `cryptographic-inventory`), hashes of every evidence file, ruleset id and digest, validity window, optional challenge nonce and limitations. The report and manifest are signed with Ed25519 and ML-DSA-65; `pq-doctor verify` requires the ML-DSA-65 co-signature and validates the attestation semantics (subject, claims against the report's counts and coverage, evidence coverage, ruleset digest and expiry). Guide: [Post-quantum readiness attestations](../guides/attestation.md).
+
+| Option | Default | Effect |
+|---|---|---|
+| `[PATH]`, `--target`, `--no-host`, `-o`, `--sign-key` | | As for `bundle` |
+| `--sign-pq-key <FILE>` | required | ML-DSA-65 PKCS#8 private key (PEM or DER); an attestation needs a post-quantum signature |
+| `--valid-days <DAYS>` | `90` | Validity window, 1 to 3650 days from creation. `verify` rejects an expired attestation |
+| `--nonce <NONCE>` | none | Optional challenge nonce to bind the attestation to a verifier's request (1 to 256 characters, no control characters) |
+
+It also takes `--asset`, the label flags, `--strict`, `--min-coverage`, `--profile`, `--redact`, `--timeout` and `--plan`. `--json`, `--format` and `--cbom` are usage errors.
+
 ## `logs`
 
 | Option | Effect |
@@ -288,10 +306,10 @@ It also takes `--asset`, the label flags (`--asset-label`, `--supplier`, `--owne
 
 | Option | Effect |
 |---|---|
-| `<PACK>` | An evidence pack: a zip in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle`), with `MANIFEST.json` and `MANIFEST.json.sig` |
+| `<PACK>` | An evidence pack: a zip in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle`/`attest`), with `MANIFEST.json` and `MANIFEST.json.sig` |
 | `--key <KEY>` | The signer you expect: its base64 Ed25519 public key, or its fingerprint (32 hex digits, colons optional, any case). Without it, the key inside the pack is used and the output says the signer is not pinned |
 
-Checks, in order, and reports every problem: the format is known; the Ed25519 signature over the manifest's exact bytes verifies (and the ML-DSA-65 co-signature, when the pack has one); the signer matches `--key`; every listed file is present with its size and SHA-256; no file is unlisted. Exits 0 when the pack verifies, 2 when it doesn't, 1 when the file isn't a readable zip or on a usage error. Table or `--json` (`--format html` and `--format prometheus` are usage errors); `-v` lists every file. Reads the zip in memory only (at most 512 MiB per file, 1 GiB in all, 100,000 entries), extracts nothing, never opens an entry name as a path, and contacts nothing. See [Verify an evidence pack offline](../guides/verify.md).
+Checks, in order, and reports every problem: the format is known; the Ed25519 signature over the manifest's exact bytes verifies (and the ML-DSA-65 co-signature, when the pack has one); the signer matches `--key`; every listed file is present with its size and SHA-256; no file is unlisted. If the pack lists `attestation.json`, it also validates the `pq-doctor-attestation/1` document: required ML-DSA-65 co-signature, timestamps and expiry, subject match with `report.json`, ruleset digest, claims against the report's counts/coverage, evidence coverage and limitations. Exits 0 when the pack verifies, 2 when it doesn't, 1 when the file isn't a readable zip or on a usage error. Table or `--json` (`--format html` and `--format prometheus` are usage errors); `-v` lists every file. Reads the zip in memory only (at most 512 MiB per file, 1 GiB in all, 100,000 entries), extracts nothing, never opens an entry name as a path, and contacts nothing. See [Verify an evidence pack offline](../guides/verify.md) and [Post-quantum readiness attestations](../guides/attestation.md).
 
 ## `verify-report`
 
@@ -401,7 +419,7 @@ Both are generated from the same definition as `--help`, so they always match th
 |---|---|
 | 0 | Success (and, with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
 | 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, a contact air-gapped mode refuses (`--online`, a target elsewhere), an image archive a limit refuses, or a `push` the server didn't accept |
-| 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage` (`bundle` included). For `verify`: the evidence pack did not verify. For `verify-report`: the report did not verify (unsigned, changed, wrong key or bad co-signature). For `diff --fail-on-new`: a new non-PQ-ready row or a regression |
+| 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage` (`bundle` and `attest` included). For `verify`: the evidence pack did not verify, or an attestation is expired, tampered or missing its required ML-DSA-65 signature. For `verify-report`: the report did not verify (unsigned, changed, wrong key or bad co-signature). For `diff --fail-on-new`: a new non-PQ-ready row or a regression |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
 
 Partly ready, unknown and info rows don't fail `--strict`; partly ready and unknown rows do count against `--min-coverage`. A usage error is never 2, so a typo in a CI flag can't pass for "not PQ ready".

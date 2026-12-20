@@ -2,7 +2,7 @@
 
 An evidence pack is a zip of audit evidence (reports, findings, coverage, certificates) with a signed manifest. `pq-doctor verify` checks that a pack is complete and unchanged since it was signed, and who signed it. It runs on your own machine, fully offline: no account, no server, no network.
 
-It reads evidence packs in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control).
+It reads evidence packs in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle` and `pq-doctor attest`). A pack may also carry a `pq-doctor-attestation/1` readiness attestation; `verify` checks its subject, claims, evidence coverage, ruleset digest, validity and required ML-DSA-65 co-signature too.
 
 ```bash
 pq-doctor verify evidence-2026-12.zip --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5
@@ -43,6 +43,7 @@ pq-doctor · verify · evidence-2026-12.zip
 | `MANIFEST.json` | `format` (`jackline-control-evidence-pack/1`), `created_at` and `created_at_unix`, `window` (`since_unix`, `until_unix`), `signing` (`algorithm` `Ed25519`, `public_key` in base64, `fingerprint`), and `files[]`: the `path`, `sha256` (hex) and `bytes` of every other file |
 | `MANIFEST.json.sig` | A base64 Ed25519 signature over the exact bytes of `MANIFEST.json` |
 | `MANIFEST.json.mldsa65.sig` | Optional: a base64 ML-DSA-65 (FIPS 204) co-signature over the same bytes, with its key in `signing.pq` (`algorithm` `ML-DSA-65`, `public_key` in base64) |
+| `attestation.json` | Optional: a signed `pq-doctor-attestation/1` readiness attestation from `pq-doctor attest` ([Post-quantum readiness attestations](attestation.md)) |
 | Everything else | The evidence files the manifest lists |
 
 The signer's **fingerprint** is the first 32 hex digits of the SHA-256 of the Ed25519 public key, in groups of 4 separated by `:`, e.g. `7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5`.
@@ -79,7 +80,7 @@ A pack signed by any other key fails with "signer: the pack was signed by key �
 | 2 | Not verified: the pack was changed, is incomplete, has an extra or unsafe entry, or was signed by another key |
 | 1 | Usage error, or the file can't be read or isn't a zip at all |
 
-`--json` (or `--format json`) prints `verified`, `signer` (`algorithm`, `fingerprint`, `public_key`, `signature_verified`, `pinned`), `pq_cosignature` (`null`, or `algorithm` and `verified`), `format`, `created_at`, `window` (Unix seconds and RFC 3339), `files[]` (`path`, `bytes`, `sha256`, `status`: `intact`, `changed`, `missing` or `not_checked`) and `problems[]`. `-v` lists every file with its status under the table. `--format html` isn't available for `verify`.
+`--json` (or `--format json`) prints `verified`, `signer` (`algorithm`, `fingerprint`, `public_key`, `signature_verified`, `pinned`), `pq_cosignature` (`null`, or `algorithm` and `verified`), `attestation` when the pack has one (`asset`, `scope`, `labels`, `created_at`, `valid_until`, `expired`, `nonce`, `ruleset`, `ruleset_sha256`, `claims[]`, `limitations[]`, `evidence[]`), `format`, `created_at`, `window` (Unix seconds and RFC 3339), `files[]` (`path`, `bytes`, `sha256`, `status`: `intact`, `changed`, `missing` or `not_checked`) and `problems[]`. `-v` lists every file with its status under the table. `--format html` isn't available for `verify`.
 
 ```bash
 pq-doctor verify pack.zip --key "$EXPECTED_FP" --json -o verify.json || echo "pack did not verify"

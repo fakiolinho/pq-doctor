@@ -48,6 +48,10 @@ pub struct Limits {
     pub manifest: u64,
     /// Each signature file.
     pub signature: u64,
+    /// `attestation.json`, which is parsed whole.
+    pub attestation: u64,
+    /// `report.json`, read to bind an attestation's subject and claims.
+    pub report: u64,
 }
 
 pub const LIMITS: Limits = Limits {
@@ -56,6 +60,8 @@ pub const LIMITS: Limits = Limits {
     entries: 100_000,
     manifest: 64 << 20,
     signature: 64 << 10,
+    attestation: 1 << 20,
+    report: 64 << 20,
 };
 
 /// The manifest's fields past `format`, which is checked on its own first.
@@ -104,6 +110,10 @@ pub struct Verdict {
     pub signer: Option<Signer>,
     /// `null` when the pack has no post-quantum co-signature.
     pub pq_cosignature: Option<PqCosignature>,
+    /// Present when the pack carries `attestation.json` (a
+    /// `pq-doctor-attestation/1` readiness attestation).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attestation: Option<crate::attestation::AttestationOut>,
     pub format: Option<String>,
     pub created_at: Option<String>,
     pub created_at_unix: Option<i64>,
@@ -618,6 +628,40 @@ pub fn verify<R: Read + Seek>(mut r: R, key: Option<&str>, lim: &Limits) -> Resu
         }
     }
 
+    // 6. Attestation semantics, when the pack carries attestation.json.
+    let att_listed = m.files.iter().any(|f| f.path == crate::attestation::FILE);
+    if att_listed {
+        if let Some(&ai) = index.get(crate::attestation::FILE) {
+            match read_small(&mut zip, ai, lim.attestation, &mut budget) {
+                Err(e) => v.problems.push(format!("{} {e}", crate::attestation::FILE)),
+                Ok(att_bytes) => {
+                    let report_bytes = index
+                        .get("report.json")
+                        .and_then(|&ri| read_small(&mut zip, ri, lim.report, &mut budget).ok());
+                    let manifest_files: BTreeMap<String, (String, u64)> = m
+                        .files
+                        .iter()
+                        .map(|f| (f.path.clone(), (f.sha256.clone(), f.bytes)))
+                        .collect();
+                    let now_unix = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs() as i64)
+                        .unwrap_or(0);
+                    let ctx = crate::attestation::Context {
+                        manifest_created_at_unix: m.created_at_unix,
+                        now_unix,
+                        pq_verified: v.pq_cosignature.as_ref().is_some_and(|p| p.verified),
+                        manifest_files: &manifest_files,
+                        report_bytes: report_bytes.as_deref(),
+                    };
+                    let (att, problems) = crate::attestation::validate(&att_bytes, &ctx);
+                    v.attestation = att;
+                    v.problems.extend(problems);
+                }
+            }
+        }
+    }
+
     v.verified = signature_ok && v.problems.is_empty();
     Ok(v)
 }
@@ -748,6 +792,29 @@ pub fn render(v: &Verdict, pack: &str, st: &crate::ui::Style) -> String {
             ),
         },
     ));
+    if let Some(a) = &v.attestation {
+        rows.push((
+            "Attestation",
+            format!(
+                "{} · {}{}",
+                a.format,
+                a.asset,
+                if a.expired { " (expired)" } else { "" }
+            ),
+        ));
+        rows.push(("Subject", format!("{} ({})", a.asset, a.scope)));
+        rows.push(("Valid until", a.valid_until.clone()));
+        if let Some(n) = &a.nonce {
+            rows.push(("Nonce", n.clone()));
+        }
+        let claims = a
+            .claims
+            .iter()
+            .map(|c| format!("{} {}", c.id, c.status))
+            .collect::<Vec<_>>()
+            .join("; ");
+        rows.push(("Claims", claims));
+    }
     if let Some(f) = &v.format {
         rows.push(("Format", f.clone()));
     }
@@ -1282,6 +1349,150 @@ mod tests {
         let v = check(&stray, None);
         assert!(!v.verified);
         assert!(has(&v, "has no signing.pq key"));
+    }
+
+    fn att_report() -> crate::report::Report {
+        use crate::report::{Coverage, Finding, Report, Status};
+        let findings = vec![
+            Finding::new("TLS service", Status::NotPq, "classical"),
+            Finding::new("SSH server", Status::Pq, "hybrid"),
+        ];
+        let cov = Coverage::of(&findings);
+        let mut labels = BTreeMap::new();
+        labels.insert("supplier".to_string(), "Acme".to_string());
+        let id = crate::identity::Identity {
+            asset: "api".into(),
+            hostname: "host".into(),
+            machine_id: None,
+            os: "Linux".into(),
+            labels,
+        };
+        Report::new("audit", findings, cov, None, id, 1_796_551_200)
+    }
+
+    fn att_files(report: &crate::report::Report) -> Vec<(String, Vec<u8>)> {
+        let report_json =
+            serde_json::to_vec_pretty(&serde_json::to_value(report).unwrap()).unwrap();
+        vec![
+            ("README.txt".into(), b"evidence".to_vec()),
+            (
+                "cbom.json".into(),
+                b"{\"bomFormat\":\"CycloneDX\"}".to_vec(),
+            ),
+            ("report.json".into(), report_json),
+        ]
+    }
+
+    fn att_doc(report: &crate::report::Report, days: u16) -> serde_json::Value {
+        let fs = att_files(report);
+        let b =
+            crate::attestation::build(report, 1_796_551_200, days, Some("nonce-1"), &fs).unwrap();
+        serde_json::from_slice(&b).unwrap()
+    }
+
+    fn att_entries(
+        key: &Ed25519KeyPair,
+        pq: Option<&PqdsaKeyPair>,
+        report: &crate::report::Report,
+        att: &serde_json::Value,
+    ) -> Vec<(String, Vec<u8>)> {
+        let mut fs = att_files(report);
+        fs.push((
+            crate::attestation::FILE.into(),
+            serde_json::to_vec_pretty(att).unwrap(),
+        ));
+        fs.sort_by(|a, b| a.0.cmp(&b.0));
+        let m = manifest(&fs, key, pq);
+        let mut e = vec![
+            (MANIFEST.to_string(), m.clone()),
+            (SIGNATURE.to_string(), ed_sig(key, &m)),
+        ];
+        if let Some(pq) = pq {
+            e.push((PQ_SIGNATURE.to_string(), pq_sig(pq, &m)));
+        }
+        e.extend(fs);
+        e
+    }
+
+    #[test]
+    fn a_valid_attestation_verifies_and_exposes_its_claims() {
+        let k = ed_key();
+        let pq = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
+        let report = att_report();
+        let att = att_doc(&report, 90);
+        let v = check(&att_entries(&k, Some(&pq), &report, &att), None);
+        assert!(v.verified, "{:?}", v.problems);
+        let a = v.attestation.as_ref().unwrap();
+        assert_eq!(a.format, crate::attestation::FORMAT);
+        assert_eq!(a.asset, "api");
+        assert_eq!(a.scope, "audit");
+        assert_eq!(a.nonce.as_deref(), Some("nonce-1"));
+        assert!(!a.expired);
+        assert_eq!(a.claims.len(), 4);
+        assert!(a
+            .claims
+            .iter()
+            .any(|c| c.id == "transport-key-exchange" && c.status == "partial"));
+    }
+
+    #[test]
+    fn an_attestation_requires_the_pq_cosignature() {
+        let k = ed_key();
+        let report = att_report();
+        let att = att_doc(&report, 90);
+        let v = check(&att_entries(&k, None, &report, &att), None);
+        assert!(!v.verified);
+        assert!(has(
+            &v,
+            "attestation.json requires a verified ML-DSA-65 co-signature"
+        ));
+    }
+
+    #[test]
+    fn expired_attestations_and_falsified_claims_fail() {
+        let k = ed_key();
+        let pq = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
+        let report = att_report();
+
+        let expired = att_doc(&report, 1);
+        let v = check(&att_entries(&k, Some(&pq), &report, &expired), None);
+        assert!(!v.verified);
+        assert!(has(&v, "expired at"), "{:?}", v.problems);
+        assert!(v.attestation.as_ref().unwrap().expired);
+
+        let mut falsified = att_doc(&report, 90);
+        for claim in falsified["claims"].as_array_mut().unwrap() {
+            if claim["id"] == "transport-key-exchange" {
+                claim["status"] = serde_json::json!("pq");
+            }
+        }
+        let v = check(&att_entries(&k, Some(&pq), &report, &falsified), None);
+        assert!(!v.verified);
+        assert!(
+            has(&v, "transport-key-exchange status \"pq\" does not match"),
+            "{:?}",
+            v.problems
+        );
+
+        let mut wrong_subject = att_doc(&report, 90);
+        wrong_subject["subject"]["labels"]["supplier"] = serde_json::json!("Other");
+        let v = check(&att_entries(&k, Some(&pq), &report, &wrong_subject), None);
+        assert!(!v.verified);
+        assert!(
+            has(&v, "subject.labels do not match report.json labels"),
+            "{:?}",
+            v.problems
+        );
+
+        let mut bad_evidence = att_doc(&report, 90);
+        bad_evidence["evidence"][0]["sha256"] = serde_json::json!("00");
+        let v = check(&att_entries(&k, Some(&pq), &report, &bad_evidence), None);
+        assert!(!v.verified);
+        assert!(
+            has(&v, "sha256 does not match the manifest"),
+            "{:?}",
+            v.problems
+        );
     }
 
     #[test]

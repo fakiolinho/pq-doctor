@@ -2,6 +2,7 @@
 
 mod apache;
 mod app;
+mod attestation;
 mod bundle;
 mod cbom;
 mod cert;
@@ -647,7 +648,9 @@ impl Cli {
                 ),
                 _,
             ) => (Some(rows), Some(judge), None, None),
-            (Some(Cmd::Bundle { judge, wait, .. }), _) => (None, Some(judge), Some(wait), None),
+            (Some(Cmd::Bundle { judge, wait, .. } | Cmd::Attest { judge, wait, .. }), _) => {
+                (None, Some(judge), Some(wait), None)
+            }
             (
                 Some(Cmd::Heal {
                     local,
@@ -728,23 +731,34 @@ impl Cli {
                 "--cbom is an output format of its own; drop --json/--format",
             ));
         }
-        if matches!(self.command, Some(Cmd::Bundle { .. })) && !self.plan {
+        let bundle_like = matches!(&self.command, Some(Cmd::Bundle { .. } | Cmd::Attest { .. }));
+        let attest_cmd = matches!(&self.command, Some(Cmd::Attest { .. }));
+        if bundle_like && !self.plan {
+            let name = if attest_cmd { "attest" } else { "bundle" };
             if self.format() != Format::Table || self.json {
                 return Err(top.clone().error(
                     ErrorKind::ArgumentConflict,
-                    "`pq-doctor bundle` writes a signed zip; use -o FILE.zip without --json/--format/--cbom",
+                    format!("`pq-doctor {name}` writes a signed zip; use -o FILE.zip without --json/--format/--cbom"),
                 ));
             }
             if self.output.is_none() {
                 return Err(top.clone().error(
                     ErrorKind::MissingRequiredArgument,
-                    "`pq-doctor bundle` needs -o/--output FILE.zip",
+                    format!("`pq-doctor {name}` needs -o/--output FILE.zip"),
                 ));
             }
             if self.sign_key.is_none() {
                 return Err(top.clone().error(
                     ErrorKind::MissingRequiredArgument,
-                    "`pq-doctor bundle` needs --sign-key FILE (Ed25519 PKCS#8 private key)",
+                    format!(
+                        "`pq-doctor {name}` needs --sign-key FILE (Ed25519 PKCS#8 private key)"
+                    ),
+                ));
+            }
+            if attest_cmd && self.sign_pq_key.is_none() {
+                return Err(top.clone().error(
+                    ErrorKind::MissingRequiredArgument,
+                    "`pq-doctor attest` needs --sign-pq-key FILE (ML-DSA-65 PKCS#8 private key) so the attestation carries a post-quantum signature",
                 ));
             }
         }
@@ -758,7 +772,7 @@ impl Cli {
         }
         if self.sign_key.is_some() {
             let push = matches!(self.command, Some(Cmd::Push { .. }));
-            let bundle_cmd = matches!(self.command, Some(Cmd::Bundle { .. }));
+            let bundle_cmd = matches!(self.command, Some(Cmd::Bundle { .. } | Cmd::Attest { .. }));
             let no_report = matches!(
                 self.command,
                 Some(
@@ -772,7 +786,7 @@ impl Cli {
             if no_report || self.cbom || (!push && !bundle_cmd && self.format() != Format::Json) {
                 return Err(top.clone().error(
                     ErrorKind::ArgumentConflict,
-                    "--sign-key signs JSON reports, `push`, or `bundle`; use --json (or --format json), `push`, or `bundle -o FILE.zip`",
+                    "--sign-key signs JSON reports, `push`, `bundle` or `attest`; use --json (or --format json), `push`, `bundle -o FILE.zip` or `attest -o FILE.zip`",
                 ));
             }
         }
@@ -784,6 +798,7 @@ impl Cli {
                         | Cmd::VerifyReport { .. }
                         | Cmd::Push { .. }
                         | Cmd::Bundle { .. }
+                        | Cmd::Attest { .. }
                         | Cmd::Completions { .. }
                         | Cmd::Man
                         | Cmd::TraceServer { .. }
@@ -1329,6 +1344,29 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
+    /// Build a signed post-quantum readiness attestation (.zip): audit the project, this host (unless --no-host) and targets, and add attestation.json with explicit claims, subject binding, evidence hashes, validity and limitations. Requires -o FILE.zip, --sign-key and --sign-pq-key.
+    #[command(display_order = 26)]
+    Attest {
+        /// Repository or source directory to audit
+        #[arg(default_value = ".", value_name = "PATH")]
+        path: PathBuf,
+        /// Also probe this endpoint (repeatable): host[:port], https://, ssh://, postgres://, ...
+        #[arg(long = "target", value_name = "TARGET")]
+        targets: Vec<String>,
+        /// Skip the local host audit (source code/configs and --target probes only)
+        #[arg(long)]
+        no_host: bool,
+        /// How many days the attestation is valid (1 to 3650)
+        #[arg(long, default_value_t = attestation::DEFAULT_VALID_DAYS, value_name = "DAYS", value_parser = clap::value_parser!(u16).range(1..=i64::from(attestation::MAX_VALID_DAYS)))]
+        valid_days: u16,
+        /// Optional verifier challenge nonce to bind this attestation to a request
+        #[arg(long, value_name = "NONCE", value_parser = attestation::parse_nonce)]
+        nonce: Option<String>,
+        #[command(flatten)]
+        judge: Judge,
+        #[command(flatten)]
+        wait: Wait,
+    },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
     Completions {
@@ -1644,7 +1682,9 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         output: cli.output.as_deref(),
         format: if cli.cbom {
             "cbom"
-        } else if matches!(cli.command, Some(Cmd::Bundle { .. })) {
+        } else if matches!(&cli.command, Some(Cmd::Attest { .. })) {
+            "PQ readiness attestation zip"
+        } else if matches!(&cli.command, Some(Cmd::Bundle { .. })) {
             "evidence bundle zip"
         } else {
             cli.format().name()
@@ -1960,18 +2000,37 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             targets,
             no_host,
             ..
+        })
+        | Some(Cmd::Attest {
+            path,
+            targets,
+            no_host,
+            ..
         }) => {
-            let mut p = if *no_host {
-                plan::files_only(&ctx, "bundle", &[path])
+            let (name, what, needs) = if matches!(&cli.command, Some(Cmd::Attest { .. })) {
+                (
+                    "attest",
+                    "signed post-quantum readiness attestation zip",
+                    "`attest` needs -o FILE.zip, --sign-key FILE and --sign-pq-key FILE to run",
+                )
             } else {
-                let mut p = plan::scan(&ctx, "bundle");
+                (
+                    "bundle",
+                    "signed vendor evidence bundle zip",
+                    "`bundle` needs -o FILE.zip and --sign-key FILE to run",
+                )
+            };
+            let mut p = if *no_host {
+                plan::files_only(&ctx, name, &[path])
+            } else {
+                let mut p = plan::scan(&ctx, name);
                 p.reads.push(format!(
                     "{}: source files (all supported stacks)",
                     path.display()
                 ));
                 p
             };
-            p.command = "bundle".into();
+            p.command = name.into();
             if *no_host {
                 p.reads = vec![format!(
                     "{}: source files (all supported stacks)",
@@ -1980,13 +2039,13 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             }
             p.writes = vec![match ctx.output {
                 Some(o) => format!(
-                    "{} (signed vendor evidence bundle zip; created or replaced, mode 0600 on unix)",
+                    "{} ({what}; created or replaced, mode 0600 on unix)",
                     o.display()
                 ),
-                None => "none: `bundle` needs -o FILE.zip and --sign-key FILE to run".to_string(),
+                None => format!("none: {needs}"),
             }];
             for t in targets {
-                p.outbound.push(format!("{t}: probe (bundle --target)"));
+                p.outbound.push(format!("{t}: probe ({name} --target)"));
             }
             p
         }
@@ -2367,6 +2426,88 @@ fn scan_host(cli: &Cli, timeout: Duration) -> Result<(Vec<Finding>, String)> {
         footer.push_str(&line);
     }
     Ok((findings, footer))
+}
+
+/// `bundle` and `attest`: collect the audit, sign the report, and write the
+/// signed zip (with attestation.json when `spec` is set).
+fn bundle_like(
+    cli: &Cli,
+    path: &std::path::Path,
+    targets: &[String],
+    no_host: bool,
+    timeout: Duration,
+    spec: Option<bundle::AttestationSpec<'_>>,
+) -> Result<ExitCode> {
+    let purpose = if spec.is_some() {
+        "attest target"
+    } else {
+        "bundle target"
+    };
+    let (mut findings, footer, root_asset) =
+        collect_audit(cli, path, targets, no_host, timeout, purpose)?;
+    if no_host && cli.asset.is_none() {
+        if let Some(name) = root_asset {
+            cli.default_asset(Some(name));
+        }
+    }
+    let os = heal::Os::detect();
+    profile::apply(&mut findings, cli.profile, &os);
+    heal::attach(&mut findings, &os);
+    let redacted_footer;
+    let footer = match redact::active() {
+        Some(r) => {
+            r.findings(&mut findings);
+            redacted_footer = r.text(&footer);
+            redacted_footer.as_str()
+        }
+        None => footer.as_str(),
+    };
+    let coverage = Coverage::of(&findings);
+    let report = cli.report("audit", findings.clone(), coverage, None);
+    let created_at = report.generated_at_unix;
+    let mut report_value = serde_json::to_value(&report)?;
+    cli.sign_value(&mut report_value)?;
+    let meta = html::Meta {
+        command: match redact::active() {
+            Some(_) => "pq-doctor … --redact (command line withheld)".to_string(),
+            None => html::command_line(),
+        },
+        host: None,
+        footer: footer.to_string(),
+        heal: false,
+        fleet: None,
+    };
+    let html = html::render(&report_value, &meta);
+    let markdown = export::markdown(&report);
+    let mut cbom = cbom::build(&findings, "audit", created_at as i64, &cbom::serial());
+    bundle::add_labels(&mut cbom, &report.identity.labels);
+    let output = cli.output.as_deref().expect("validated in resolve");
+    let built = bundle::build(&bundle::Inputs {
+        report: &report,
+        report_json: &report_value,
+        html: &html,
+        markdown: &markdown,
+        cbom: &cbom,
+        footer,
+        created_at_unix: created_at,
+        sign_key: cli.sign_key.as_deref().expect("validated in resolve"),
+        pq_key: cli.sign_pq_key.as_deref(),
+        attestation: spec,
+    })?;
+    write_private(output, &built.bytes).with_context(|| format!("writing {}", output.display()))?;
+    let kind = if spec.is_some() {
+        "post-quantum readiness attestation"
+    } else {
+        "vendor evidence bundle"
+    };
+    eprintln!(
+        "Wrote {} ({} bytes, {kind} signed by {}{})",
+        output.display(),
+        built.bytes.len(),
+        built.fingerprint,
+        if built.pq { " + ML-DSA-65" } else { "" }
+    );
+    Ok(exit_for(cli, &findings, &coverage))
 }
 
 /// Collect the rows and notes for `audit` and `bundle`: host audit unless
@@ -3602,68 +3743,25 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             targets,
             no_host,
             ..
-        }) => {
-            let (mut findings, footer, root_asset) =
-                collect_audit(&cli, path, targets, *no_host, timeout, "bundle target")?;
-            if *no_host && cli.asset.is_none() {
-                if let Some(name) = root_asset {
-                    cli.default_asset(Some(name));
-                }
-            }
-            let os = heal::Os::detect();
-            profile::apply(&mut findings, cli.profile, &os);
-            heal::attach(&mut findings, &os);
-            let redacted_footer;
-            let footer = match redact::active() {
-                Some(r) => {
-                    r.findings(&mut findings);
-                    redacted_footer = r.text(&footer);
-                    redacted_footer.as_str()
-                }
-                None => footer.as_str(),
-            };
-            let coverage = Coverage::of(&findings);
-            let report = cli.report("audit", findings.clone(), coverage, None);
-            let created_at = report.generated_at_unix;
-            let mut report_value = serde_json::to_value(&report)?;
-            cli.sign_value(&mut report_value)?;
-            let meta = html::Meta {
-                command: match redact::active() {
-                    Some(_) => "pq-doctor … --redact (command line withheld)".to_string(),
-                    None => html::command_line(),
-                },
-                host: None,
-                footer: footer.to_string(),
-                heal: false,
-                fleet: None,
-            };
-            let html = html::render(&report_value, &meta);
-            let markdown = export::markdown(&report);
-            let mut cbom = cbom::build(&findings, "audit", created_at as i64, &cbom::serial());
-            bundle::add_labels(&mut cbom, &report.identity.labels);
-            let output = cli.output.as_deref().expect("validated in resolve");
-            let built = bundle::build(&bundle::Inputs {
-                report: &report,
-                report_json: &report_value,
-                html: &html,
-                markdown: &markdown,
-                cbom: &cbom,
-                footer,
-                created_at_unix: created_at,
-                sign_key: cli.sign_key.as_deref().expect("validated in resolve"),
-                pq_key: cli.sign_pq_key.as_deref(),
-            })?;
-            write_private(output, &built.bytes)
-                .with_context(|| format!("writing {}", output.display()))?;
-            eprintln!(
-                "Wrote {} ({} bytes, vendor evidence bundle signed by {}{})",
-                output.display(),
-                built.bytes.len(),
-                built.fingerprint,
-                if built.pq { " + ML-DSA-65" } else { "" }
-            );
-            Ok(exit_for(&cli, &findings, &coverage))
-        }
+        }) => bundle_like(&cli, path, targets, *no_host, timeout, None),
+        Some(Cmd::Attest {
+            path,
+            targets,
+            no_host,
+            valid_days,
+            nonce,
+            ..
+        }) => bundle_like(
+            &cli,
+            path,
+            targets,
+            *no_host,
+            timeout,
+            Some(bundle::AttestationSpec {
+                valid_days: *valid_days,
+                nonce: nonce.as_deref(),
+            }),
+        ),
     }
 }
 
