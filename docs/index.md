@@ -113,6 +113,18 @@ pq-doctor finds those layers and tells you how to fix each one.
 
     `pq-doctor k8s` discovers every Service and Ingress and probes them from inside the cluster, with read-only RBAC and a ready-made CronJob.
 
+-   :material-file-certificate-outline:{ .lg .middle } **Verifiable handoffs**
+
+    ---
+
+    `pq-doctor attest` produces a PQ-signed readiness attestation with scoped claims, independent assessor countersignatures, transparency/revocation statements, a trust-policy gate and live re-verification.
+
+-   :material-format-list-numbered:{ .lg .middle } **Version matrix**
+
+    ---
+
+    The exact first PQ-ready versions for Python, Node.js, Java, Ruby, Go, Rust, TLS libraries and common platforms — with the conditions that can still disable ML-KEM.
+
 </div>
 
 ## Get started
@@ -174,4 +186,7 @@ Then follow the [quickstart](getting-started/quickstart.md): about five minutes 
 - **[Platforms](platforms/index.md):** Linux servers, Macs and laptops, Windows, containers and Kubernetes, mobile apps and devices
 - **[Fix what's red](guides/heal.md):** how `heal` builds its plan
 - **[Coverage guide](concepts/coverage.md):** PHP, Ruby, Java, Rust, databases, ELK, Kafka, SIP, WhatsApp, Kubernetes, Docker... what decides each one
+- **[Version matrix](reference/version-matrix.md):** first PQ-ready defaults for languages, runtimes, TLS libraries and platforms
+- **[Post-quantum readiness attestations](guides/attestation.md):** scoped, PQ-signed attestations, assessor endorsements, transparency/revocation statements and verification policies
+- **[Verify an evidence pack offline](guides/verify.md):** evidence bundles, signed reports and offline verification
 - **[How pq-doctor decides](concepts/how-it-works.md):** the exact test behind every verdict

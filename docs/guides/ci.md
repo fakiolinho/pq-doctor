@@ -97,6 +97,35 @@ The message is `passing` or `failing` plus `coverage.percent` (PQ rows out of ju
 
 It contacts only the `targets` you pass, and treats them as trusted input: do not build `targets` from event data. The badge is only as honest as those targets: `probe` measures each service's TLS, so put the target in the badge's alt text and link the run. For an image, use `docker save ... | pq-doctor image - --strict` in your own job and publish the same JSON; for a host, run `scan` on that host. Pin `version` (default `0.28.0`) so a new release can't change the gate by itself. A private repository's `badges` branch is not readable by shields.io. Use a [workflow status badge](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/adding-a-workflow-status-badge), or publish the JSON somewhere public yourself.
 
+## Signed attestations and policy gates
+
+`pq-doctor attest` produces a scoped, PQ-signed handoff artifact; a later job can enforce a [verification policy](attestation.md#verification-policies-and-live-re-verification) before accepting it. Keep signing keys in CI secrets, materialize them with mode `0600`, and never echo them:
+
+```yaml
+      - name: Attest the release
+        env:
+          PQ_ED_KEY: ${{ secrets.PQ_ED_KEY }}
+          PQ_MLDSA65_KEY: ${{ secrets.PQ_MLDSA65_KEY }}
+        run: |
+          umask 077
+          printf '%s
+' "$PQ_ED_KEY" > pq-signing.pem
+          printf '%s
+' "$PQ_MLDSA65_KEY" > pq-signing-mldsa65.pem
+          pq-doctor attest . --no-host \
+            --asset "${{ github.repository }}" \
+            --supplier "${{ github.repository_owner }}" \
+            --environment production \
+            -o pq-attestation.zip \
+            --sign-key pq-signing.pem --sign-pq-key pq-signing-mldsa65.pem
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pq-attestation
+          path: pq-attestation.zip
+```
+
+Downstream, pin the operator, assessor and transparency keys in a `pq-doctor-policy/1` file and run `pq-doctor verify pq-attestation.zip --policy policy.json --key ... --assessor-key ... --transparency logged.json --transparency-key ...`; add `--live --online` to re-probe the attested targets. See [Post-quantum readiness attestations](attestation.md) for the formats and trust model.
+
 ## Check your images before they ship
 
 Read the image you just built without running it: `docker save` streams it into [`pq-doctor image`](images.md), which judges its OpenSSL, runtimes and Go binaries from its layers. No registry, no container:
