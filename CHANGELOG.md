@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.30.0 - 2026-12-22
+
 ### Added
 
 - **`pq-doctor mcp`.** A read-only stdio Model Context Protocol server for AI agents with `pq_doctor_info`, `pq_doctor_scan`, `pq_doctor_probe`, `pq_doctor_code`, `pq_doctor_keys`, `pq_doctor_verify` and `pq_doctor_verify_report` tools. Each tool runs the same binary with JSON output and the normal network gate, air-gap, redaction and report limits; no signing keys or write operations are exposed.
