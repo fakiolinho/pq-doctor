@@ -38,6 +38,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `push <URL>` | Send this host's scan (or a saved `--json` report) to a fleet server that accepts pq-doctor JSON. Contacts only the URL you give; `--online` additionally enables the scan's outbound checks | [Push reports to a fleet server](../guides/push.md) |
 | `push-attestation <URL>` | Upload a signed attestation pack (`.zip`) and optional transparency statement as multipart/form-data to a fleet or evidence server such as Hammer Control. Contacts only the URL you give; token from `PQ_DOCTOR_TOKEN` | [Uploading to a control plane](../guides/attestation.md#uploading-to-a-control-plane) |
 | `mcp` | Speak the Model Context Protocol (MCP) over stdin/stdout for AI agents: `pq_doctor_scan`, `pq_doctor_probe`, `pq_doctor_code`, `pq_doctor_verify`, `pq_doctor_verify_report`, `pq_doctor_info` | [MCP server for AI agents](../guides/mcp.md) |
+| `keys <PATH>` | Audit certificate and SSH public-key files for post-quantum signature readiness; parse PEM/DER certificates and SSH public keys, grade algorithms, emit a CycloneDX CBOM with `--cbom`. Read-only and offline | [Audit certificates and SSH keys](../guides/keys.md) |
 | `merge <REPORTS...\|DIR\|->` | Combine saved `--json` reports (files, directories, stdin or NDJSON) into one fleet view: each asset's coverage, what to fix first across the fleet, every row. Reads only local files | [Scan a fleet](../guides/fleet.md) |
 | `diff <BEFORE> <AFTER>` | Compare two saved `--json` reports: new, regressed, fixed, improved, changed and removed rows. Reads only local files | |
 | `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
@@ -83,10 +84,10 @@ Each command takes only the options that mean something for it; any other is an 
 |---|---|---|---|
 | `--strict` | off | Exit 2 if any row is not PQ ready, 3 if no row has a verdict (see [Exit status](#exit-status)); for `merge`, over every asset's rows | all but `verify`, `verify-report`, `push`, `diff`, `completions`, `man` |
 | `--min-coverage <PERCENT>` | | Exit 2 if fewer than PERCENT (0 to 100) of the judged rows are PQ ready, 3 if no row has a verdict. Partly ready counts as not yet PQ ready; info rows are left out; `logs` counts connections. With or without `--strict` ([Coverage](../concepts/how-it-works.md#coverage)) | all but `verify`, `verify-report`, `push`, `diff`, `completions`, `man` |
-| `--profile <PROFILE>` | `pq` | What PQ ready means: `pq` (any ML-KEM key exchange) or `cnsa2` (CNSA 2.0 key establishment, strictly: pure ML-KEM-1024 that the TLS server selects, `mlkem1024-sha384` first for SSH; everything else is not PQ ready). `cnsa2` adds up to two TLS handshakes per TLS target. With `--strict` it is the CNSA 2.0 gate ([CNSA 2.0](../guides/cnsa2.md)) | all but `merge`, `diff`, `code`, `verify`, `verify-report`, `push`, `completions`, `man` |
+| `--profile <PROFILE>` | `pq` | What PQ ready means: `pq` (any ML-KEM key exchange) or `cnsa2` (CNSA 2.0 key establishment, strictly: pure ML-KEM-1024 that the TLS server selects, `mlkem1024-sha384` first for SSH; everything else is not PQ ready). `cnsa2` adds up to two TLS handshakes per TLS target. With `--strict` it is the CNSA 2.0 gate ([CNSA 2.0](../guides/cnsa2.md)) | all but `merge`, `diff`, `code`, `keys`, `verify`, `verify-report`, `push`, `completions`, `man` |
 | `--fix` | off | Print a fix plan after the table | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `audit` |
 | `--brief` | off | Hide the detail column. With `--fix`, and on `heal`: one line per action in the plan | `scan`, `heal`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `audit` |
-| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `audit`, `merge` |
+| `--cbom` | off | Print a CycloneDX 1.6 CBOM instead of a table ([CBOM](cbom.md)); not with `--json` or `--format` | `scan`, `probe`, `docker`, `image`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `logs`, `pcap`, `app`, `code`, `keys`, `audit`, `merge` |
 | `--timeout <S>` | 5 | Per-connection timeout in seconds | `scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `docker`, `pcap`, `audit` |
 | `--ssh-port`, `--https-port`, `--config-root` | | [`scan` options](#scan) | `scan`, `heal` |
 | `--domain <NAME>` | | [`scan` options](#scan) | `scan` |
@@ -249,6 +250,14 @@ Audit source code, IaC and deployment configs for post-quantum gaps across PHP/L
 | `--write` | off | Apply the safe fixes, checking each line still matches the scan, then re-scan |
 
 It reports `code-pq-crypto` (info), `code-<stack>-tls` / `code-deploy-tls` (not PQ ready), `code-openssl-conf` (not PQ ready), `code-laravel-db` (unknown/not PQ ready), and `code-<stack>-runtime` / `code-deploy-runtime` (unknown) for PHP, Node, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation and deployment configs. SARIF locations point at the real files and lines from the report's items. It takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`; `--profile` is not accepted. The report's `scope` is `code`.
+
+## `keys`
+
+```
+pq-doctor keys [PATH...] [--strict] [--min-coverage PERCENT] [--cbom]
+```
+
+Scans files and directories (default `.`) for PEM/DER certificates and SSH public-key lines (`known_hosts`, `authorized_keys`, `*.pub`), grades the certificate public key and signature algorithm (and SSH key type) as `pq`, `partial`, `not_pq` or `unknown`, and reports one row per asset. It reads at most 1 MiB per file, 5,000 files and 64 MiB total, skips known large directories and symlinks, never extracts private keys, prints no key material and contacts nothing. `--cbom` emits a CycloneDX 1.6 CBOM; `--strict`, `--min-coverage`, `--fix`, `--brief` and `--redact` work as with other report commands. `--profile cnsa2` is a usage error: this command grades signature algorithms, not CNSA 2.0 key establishment. Scope is `keys`. See [Audit certificates and SSH keys](../guides/keys.md).
 
 ## `audit`
 

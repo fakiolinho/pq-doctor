@@ -24,6 +24,7 @@ mod ike;
 mod image;
 mod java;
 mod k8s;
+mod keys;
 mod live;
 mod logs;
 mod mcp;
@@ -684,6 +685,14 @@ impl Cli {
                 self.min_coverage = judge.min_coverage;
                 (None, None, None, None)
             }
+            (Some(Cmd::Keys { rows, judge, .. }), _) => {
+                self.cbom = rows.cbom;
+                self.brief = rows.brief;
+                self.fix = rows.fix;
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                (None, None, None, None)
+            }
             _ => (None, None, None, None),
         };
         if let Some(r) = rows {
@@ -737,6 +746,12 @@ impl Cli {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
                 "--cbom is an output format of its own; drop --json/--format",
+            ));
+        }
+        if matches!(self.command, Some(Cmd::Keys { .. })) && self.profile != profile::Profile::Pq {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor keys` grades certificate and SSH key algorithms directly; --profile cnsa2 is not applicable",
             ));
         }
         if matches!(self.command, Some(Cmd::Mcp))
@@ -1477,6 +1492,17 @@ enum Cmd {
         #[arg(long, value_name = "TEXT", value_parser = transparency::parse_reason)]
         reason: Option<String>,
     },
+    /// Audit certificate and SSH public-key files for post-quantum signature readiness: parse PEM/DER certificates and SSH public keys, grade their key and signature algorithms, and optionally print a CycloneDX CBOM. Read-only and offline.
+    #[command(display_order = 31)]
+    Keys {
+        /// Files or directories to scan (default: .)
+        #[arg(value_name = "PATH")]
+        paths: Vec<PathBuf>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: MergeJudge,
+    },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
     Completions {
@@ -2080,6 +2106,15 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         }
         Some(Cmd::App { packages, .. }) => plan::files_only(&ctx, "app", &paths(packages)),
         Some(Cmd::Code { path, .. }) => plan::files_only(&ctx, "code", &[path]),
+        Some(Cmd::Keys { paths, .. }) => {
+            let default = [PathBuf::from(".")];
+            let refs: Vec<&std::path::Path> = if paths.is_empty() {
+                default.iter().map(PathBuf::as_path).collect()
+            } else {
+                paths.iter().map(PathBuf::as_path).collect()
+            };
+            plan::files_only(&ctx, "keys", &refs)
+        }
         Some(Cmd::Audit {
             path,
             targets,
@@ -3008,6 +3043,11 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             };
             cli.deliver(&out)?;
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
+        }
+        Some(Cmd::Keys { paths, .. }) => {
+            let scan = keys::scan(paths)?;
+            let footer = keys::footer(&scan);
+            emit(&cli, "keys", scan.findings, &footer, &heal::Os::detect())
         }
         Some(Cmd::Diff {
             before,

@@ -7,6 +7,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 ### Added
 
 - **`pq-doctor mcp`.** A read-only stdio Model Context Protocol server for AI agents with `pq_doctor_info`, `pq_doctor_scan`, `pq_doctor_probe`, `pq_doctor_code`, `pq_doctor_verify` and `pq_doctor_verify_report` tools. Each tool runs the same binary with JSON output and the normal network gate, air-gap, redaction and report limits; no signing keys or write operations are exposed.
+- **`pq-doctor keys`.** Audits PEM/DER certificate files and SSH public keys for post-quantum signature readiness, grading certificate public-key/signature algorithms and SSH key types (`pq`, `partial`, `not_pq`, `unknown`), with `--cbom` export and the normal strict/coverage gates.
 - **Starter verification policy templates.** `examples/policies/` now includes `basic-attestation.json`, `supplier-assurance.json` and `fintech-cnsa2-live.json` for common operator, assessor, transparency and CNSA 2.0 gates.
 
 ## 0.29.1 - 2026-12-21
