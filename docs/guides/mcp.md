@@ -21,6 +21,7 @@ network gate, air-gap policy, limits, redaction and report formats apply.
 | `pq_doctor_scan` | Audit this machine from the inside (`scan`). Offline unless `online: true`; optional `profile`, `asset`, `verbose`, `redact` |
 | `pq_doctor_probe` | Probe explicitly named targets (`probe`). Contacts only the `targets` in the call; optional `timeout`, `profile`, `asset`, `redact` |
 | `pq_doctor_code` | Audit source code and deployment/IaC configs (`code`). Read-only; never applies `--write` |
+| `pq_doctor_keys` | Inventory certificate and SSH public-key files (`keys`), grading key/signature algorithms. Read-only; optional `paths`, `redact` |
 | `pq_doctor_verify` | Verify a signed evidence or attestation pack offline (`verify --json`). Optional `key`, `assessor_key`, `transparency`, `transparency_key`, `policy`, and opt-in `live: true` network re-check |
 | `pq_doctor_verify_report` | Verify a signed `--json` report (`verify-report --json`) and optional signer `key` |
 

@@ -196,6 +196,23 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
             args.push(path);
             Ok(run_tool(args, &[0]))
         }
+        "pq_doctor_keys" => {
+            let mut args = vec![
+                "keys".to_string(),
+                "--json".to_string(),
+                "--color".to_string(),
+                "never".to_string(),
+            ];
+            if bool_arg(&arguments, "redact", false).map_err(invalid)? {
+                args.push("--redact".to_string());
+            }
+            let paths = string_array(&arguments, "paths", false).map_err(invalid)?;
+            if !paths.is_empty() {
+                args.push("--".to_string());
+                args.extend(paths);
+            }
+            Ok(run_tool(args, &[0]))
+        }
         "pq_doctor_verify" => {
             let pack = required_string(&arguments, "pack").map_err(invalid)?;
             let mut args = vec![
@@ -433,6 +450,22 @@ fn tools() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "pq_doctor_keys",
+            "description": "Inventory PEM/DER certificate files and SSH public keys for post-quantum signature readiness. Grades certificate key/signature algorithms and SSH key types as pq, partial, not_pq or unknown; read-only, offline, no private keys or keystores. Returns the pq-doctor JSON report.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Files or directories to scan (default: current directory)."
+                    },
+                    "redact": { "type": "boolean", "default": false }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
             "name": "pq_doctor_verify",
             "description": "Verify a signed pq-doctor evidence/attestation pack offline and return the locked verify --json verdict (verified, signer, pq_cosignature, attestation, assessor, transparency, live, policy, format, window, files, problems). A verified:false verdict is a normal result; unreadable input/usage failure is an error.",
             "inputSchema": {
@@ -497,6 +530,7 @@ mod tests {
                 "pq_doctor_scan",
                 "pq_doctor_probe",
                 "pq_doctor_code",
+                "pq_doctor_keys",
                 "pq_doctor_verify",
                 "pq_doctor_verify_report"
             ]
