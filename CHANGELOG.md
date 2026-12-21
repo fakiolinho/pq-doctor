@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.29.1 - 2026-12-21
+
 ### Fixed
 
 - **32-bit Android manifest parsing.** `axml()` now checks the chunk end with `checked_add`, so a corrupt or adversarial manifest with a huge chunk size cannot overflow `usize` (and panic in debug builds) on 32-bit platforms such as Alpine `armhf`.
