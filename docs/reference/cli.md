@@ -36,6 +36,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `verify <PACK>` | Check a signed evidence pack offline: signature, signer and every file; optional attestation, assessor, transparency, policy and live target checks | [Verify an evidence pack offline](../guides/verify.md) |
 | `verify-report <FILE>` | Check a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature and signer | [Signed reports](../guides/verify.md#signed-reports) |
 | `push <URL>` | Send this host's scan (or a saved `--json` report) to a fleet server that accepts pq-doctor JSON. Contacts only the URL you give; `--online` additionally enables the scan's outbound checks | [Push reports to a fleet server](../guides/push.md) |
+| `push-attestation <URL>` | Upload a signed attestation pack (`.zip`) and optional transparency statement as multipart/form-data to a fleet or evidence server such as Hammer Control. Contacts only the URL you give; token from `PQ_DOCTOR_TOKEN` | [Uploading to a control plane](../guides/attestation.md#uploading-to-a-control-plane) |
 | `merge <REPORTS...\|DIR\|->` | Combine saved `--json` reports (files, directories, stdin or NDJSON) into one fleet view: each asset's coverage, what to fix first across the fleet, every row. Reads only local files | [Scan a fleet](../guides/fleet.md) |
 | `diff <BEFORE> <AFTER>` | Compare two saved `--json` reports: new, regressed, fixed, improved, changed and removed rows. Reads only local files | |
 | `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
@@ -395,6 +396,37 @@ The connection goes through the [network gate](security.md#the-network-gate-and-
 | Anything else | The status and the start of the body, exit 1 |
 
 With `--json` it prints what was delivered: `{"status": "created", "http_status": 201, "asset": "web-01", "url_host": "control.example"}`. `push` reports delivery only: its exit status is 0 or 1, never a PQ verdict, and it takes no `--strict` or `--min-coverage`. Run `pq-doctor scan --strict` separately for that.
+
+## `push-attestation`
+
+```
+PQ_DOCTOR_TOKEN=... pq-doctor push-attestation <URL> --file <PACK.zip> [--transparency <FILE>] [--ca <FILE>]
+```
+
+Uploads a signed attestation pack to a server that accepts pq-doctor attestations, e.g. Hammer Control's `https://api.hammercontrol.com/v1/attestations`. The body is `multipart/form-data` with `pack` (`application/zip`) and, when given, `transparency` (`application/json`, a detached `pq-doctor-transparency/1` statement). The pack and statement are sent byte for byte; the server verifies them with `pq-doctor verify --json --policy ...` and returns its stored attestation id/status.
+
+| Option | Default | Effect |
+|---|---|---|
+| `<URL>` | | The attestation import URL (`https://api.hammercontrol.com/v1/attestations`). HTTPS only; `http://` is accepted only for a server on this machine, for testing |
+| `--file <FILE>` | required | The signed attestation pack (`.zip`, at most 50 MiB). `-` reads stdin |
+| `--transparency <FILE>` | none | Optional detached transparency/revocation statement (JSON, at most 64 KiB); `-` reads stdin |
+| `--ca <FILE>` | | Also trust the CA certificates in this PEM file, for a server with a private CA; Mozilla roots are always trusted |
+| `--timeout <SECONDS>` | `5` | Connect timeout |
+
+Like `push`, it uses only `PQ_DOCTOR_TOKEN` (never printed), goes through the network gate as a named target (no `--online` needed; refused air-gapped for anything but this machine), offers X25519MLKEM768 first and checks the certificate. `--asset`, labels and `--redact` are rejected: set those when you create the pack with `pq-doctor attest` / `--redact`. Redirects are not followed; a 429 retries once as `Retry-After` says. `--plan` lists the files read, token source, URL/path and multipart upload without reading or sending anything.
+
+| Server answers | pq-doctor |
+|---|---|
+| 201 / 202 | `Uploaded attestation to <host> (accepted, <status>, <id>)`, exit 0 |
+| 200 with `"duplicate": true` or `"status": "duplicate"` | `Uploaded attestation to <host> (duplicate: already stored, <status>, <id>)`, exit 0 |
+| 401 | `token rejected (bad or revoked)`, exit 1 |
+| 403 | `outside this token's scope`, exit 1 |
+| 413 | `attestation pack too large (server limit)`, exit 1 |
+| 422 | The server's `error`/`message`/`reason`, exit 1 |
+| 429 | Waits as `Retry-After` says (at most 60 s; 5 s without one) and tries once more; a second 429 exits 1 |
+| Anything else | The status and start of the body, exit 1 |
+
+With `--json` it prints what was delivered: `{"status":"created","http_status":202,"attestation_id":"att_...","attestation_status":"pending","url_host":"api.hammercontrol.com"}`. It reports delivery only (exit 0 or 1), never a PQ verdict; verification runs on the receiving server.
 
 ## `merge`
 

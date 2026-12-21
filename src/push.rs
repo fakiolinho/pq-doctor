@@ -41,6 +41,10 @@ pub const MAX_RETRY_WAIT: Duration = Duration::from_secs(60);
 const DEFAULT_RETRY_WAIT: Duration = Duration::from_secs(5);
 /// The most of a saved report `--file` reads.
 const MAX_FILE: u64 = 64 * 1024 * 1024;
+/// The most of an attestation pack `push-attestation --file` reads.
+pub const ATTESTATION_MAX_FILE: u64 = 50 * 1024 * 1024;
+/// The most of a transparency statement reads.
+pub const TRANSPARENCY_MAX_FILE: u64 = crate::transparency::MAX_FILE;
 /// Read and write timeout once connected: the server may take a while to
 /// store the report.
 const IO_TIMEOUT: Duration = Duration::from_secs(30);
@@ -209,6 +213,106 @@ pub fn check_report(bytes: Vec<u8>, from: &str) -> Result<Report> {
     Ok(Report { json: bytes, asset })
 }
 
+fn read_limited(path: &Path, max: u64, what: &str) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let name = if path == Path::new("-") {
+        "stdin".to_string()
+    } else {
+        path.display().to_string()
+    };
+    if path == Path::new("-") {
+        std::io::stdin()
+            .take(max + 1)
+            .read_to_end(&mut bytes)
+            .context(format!("reading the {what} from stdin"))?;
+    } else {
+        std::fs::File::open(path)
+            .and_then(|f| f.take(max + 1).read_to_end(&mut bytes))
+            .with_context(|| format!("reading {name}"))?;
+    }
+    if bytes.is_empty() {
+        bail!("{name}: the {what} is empty");
+    }
+    if bytes.len() as u64 > max {
+        let limit = if max >= (1 << 20) {
+            format!("{} MiB", max >> 20)
+        } else {
+            format!("{} KiB", max >> 10)
+        };
+        bail!("{name}: the {what} is over {limit}");
+    }
+    Ok(bytes)
+}
+
+/// Read a signed attestation pack (`.zip`, or `-` for stdin).
+pub fn read_attestation_file(path: &Path) -> Result<Vec<u8>> {
+    read_limited(path, ATTESTATION_MAX_FILE, "attestation pack")
+}
+
+/// Read a detached transparency/revocation statement (JSON, or `-` for stdin).
+pub fn read_transparency_file(path: &Path) -> Result<Vec<u8>> {
+    read_limited(path, TRANSPARENCY_MAX_FILE, "transparency statement")
+}
+
+/// A harmless filename for the multipart `Content-Disposition` header.
+fn safe_filename(name: &str, fallback: &str) -> String {
+    let base = Path::new(name)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(fallback);
+    let cleaned: String = base
+        .chars()
+        .map(|c| {
+            if c.is_ascii_graphic() && c != '"' && c != '\\' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        fallback.to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// Encode a multipart/form-data upload: `pack` and optional `transparency`.
+pub fn multipart(pack: &[u8], filename: &str, transparency: Option<&[u8]>) -> (String, Vec<u8>) {
+    let mut random = [0u8; 16];
+    ::aws_lc_rs::rand::fill(&mut random).expect("random bytes");
+    let boundary: String = format!(
+        "----pqdoctor{}",
+        random
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    );
+    let pack_name = safe_filename(filename, "attestation.zip");
+    let mut body = Vec::new();
+    let mut part = |name: &str, file: &str, content_type: &str, bytes: &[u8]| {
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{file}\"\r\nContent-Type: {content_type}\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(b"\r\n");
+    };
+    part("pack", &pack_name, "application/zip", pack);
+    if let Some(statement) = transparency {
+        part(
+            "transparency",
+            "transparency.json",
+            "application/json",
+            statement,
+        );
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
 /// The client's TLS config: X25519MLKEM768 first, the Mozilla roots plus
 /// the certificates in `ca`.
 pub fn tls_config(ca: Option<&Path>) -> Result<Arc<ClientConfig>> {
@@ -253,19 +357,17 @@ pub fn encode(json: &[u8]) -> Result<(Vec<u8>, bool)> {
 }
 
 /// The request head.
-fn head(url: &Url, token: &str, len: usize, gzip: bool) -> String {
+fn head(url: &Url, token: &str, len: usize, content_type: &str, encoding: Option<&str>) -> String {
     format!(
         "POST {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: pq-doctor/{}\r\nAccept: application/json\r\n\
-         Content-Type: application/json\r\n{}Content-Length: {len}\r\n\
+         Content-Type: {content_type}\r\n{}Content-Length: {len}\r\n\
          Authorization: Bearer {token}\r\nConnection: close\r\n\r\n",
         url.path,
         url.host_header(),
         env!("CARGO_PKG_VERSION"),
-        if gzip {
-            "Content-Encoding: gzip\r\n"
-        } else {
-            ""
-        },
+        encoding
+            .map(|e| format!("Content-Encoding: {e}\r\n"))
+            .unwrap_or_default(),
     )
 }
 
@@ -297,7 +399,8 @@ fn send(
     cfg: &Arc<ClientConfig>,
     token: &str,
     body: &[u8],
-    gzip: bool,
+    content_type: &str,
+    encoding: Option<&str>,
     timeout: Duration,
 ) -> Result<Response> {
     let sock = {
@@ -321,7 +424,7 @@ fn send(
     } else {
         Box::new(sock)
     };
-    conn.write_all(head(url, token, body.len(), gzip).as_bytes())
+    conn.write_all(head(url, token, body.len(), content_type, encoding).as_bytes())
         .context("sending the request")?;
     conn.write_all(body).context("sending the report")?;
     conn.flush()?;
@@ -571,14 +674,155 @@ pub fn push(
     let (body, gzip) = encode(json)?;
     let fail = |m: String| anyhow::anyhow!("push to {}: {m}", url.endpoint());
     for attempt in 0..2 {
-        let resp = send(url, cfg, token, &body, gzip, timeout)
-            .map_err(|e| fail(format!("{e:#}").replace(token, "[token]")))?;
+        let resp = send(
+            url,
+            cfg,
+            token,
+            &body,
+            "application/json",
+            if gzip { Some("gzip") } else { None },
+            timeout,
+        )
+        .map_err(|e| fail(format!("{e:#}").replace(token, "[token]")))?;
         match judge(&resp, token, SystemTime::now()) {
             Verdict::Done(outcome) => {
                 return Ok(Pushed {
                     outcome,
                     http_status: resp.status,
                 })
+            }
+            Verdict::Retry(wait) if attempt == 0 => {
+                crate::progress::note(&format!(
+                    "pq-doctor: the server is busy (HTTP 429); trying again in {} s",
+                    wait.as_secs_f32().ceil()
+                ));
+                sleep(wait);
+            }
+            Verdict::Retry(_) => {
+                return Err(fail(
+                    "rate limited (HTTP 429) twice; try again later".into(),
+                ))
+            }
+            Verdict::Failed(m) => return Err(fail(m)),
+        }
+    }
+    unreachable!("the loop returns")
+}
+
+/// What `push-attestation` did.
+pub struct Uploaded {
+    pub outcome: Outcome,
+    pub http_status: u16,
+    pub public_id: Option<String>,
+    pub status: Option<String>,
+}
+
+fn response_json(resp: &Response, token: &str) -> Option<serde_json::Value> {
+    let body = String::from_utf8_lossy(&resp.body).replace(token, "[token]");
+    serde_json::from_str(&body).ok()
+}
+
+fn response_field(json: Option<&serde_json::Value>, key: &str) -> Option<String> {
+    json.and_then(|j| {
+        j.pointer(&format!("/attestation/{key}"))
+            .or_else(|| j.get(key))
+            .and_then(|v| v.as_str())
+            .map(|s| clean(s, 300))
+    })
+}
+
+/// What an answer to `push-attestation` means.
+pub fn judge_attestation(resp: &Response, token: &str, now: SystemTime) -> Verdict {
+    let body = String::from_utf8_lossy(&resp.body).replace(token, "[token]");
+    let json: Option<serde_json::Value> = serde_json::from_str(&body).ok();
+    let field = |k: &str| {
+        json.as_ref()
+            .and_then(|j| j.get(k))
+            .and_then(|v| v.as_str())
+            .map(|s| clean(s, 300))
+    };
+    let duplicate = json
+        .as_ref()
+        .and_then(|j| j.get("duplicate"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+        || field("status").as_deref() == Some("duplicate");
+    let code = resp.status;
+    match code {
+        201 | 202 => Verdict::Done(Outcome::Created),
+        200 if duplicate => Verdict::Done(Outcome::Duplicate),
+        200 if json
+            .as_ref()
+            .and_then(|j| j.get("attestation"))
+            .is_some() =>
+        {
+            Verdict::Done(Outcome::Created)
+        }
+        200 => Verdict::Failed(
+            "unexpected answer (HTTP 200 without a duplicate or attestation JSON): is this the attestation import URL of a server that accepts pq-doctor attestations?"
+                .into(),
+        ),
+        300..=399 => Verdict::Failed(format!(
+            "the server redirected (HTTP {code}) to {}; redirects aren't followed, so the token only goes where you point it: push to that URL instead",
+            resp.header("location")
+                .map(|l| clean(l, 200))
+                .unwrap_or_else(|| "nowhere".into())
+        )),
+        401 => Verdict::Failed("token rejected (bad or revoked) (HTTP 401)".into()),
+        403 => Verdict::Failed("outside this token's scope (HTTP 403)".into()),
+        413 => Verdict::Failed("attestation pack too large (server limit) (HTTP 413)".into()),
+        422 => Verdict::Failed(format!(
+            "the server rejected the attestation (HTTP 422): {}",
+            field("error")
+                .or_else(|| field("message"))
+                .or_else(|| field("reason"))
+                .unwrap_or_else(|| clean(&body, 300))
+        )),
+        429 => Verdict::Retry(retry_after(resp.header("retry-after"), now)),
+        _ => {
+            let short = field("error")
+                .or_else(|| field("message"))
+                .unwrap_or_else(|| clean(&body, 200));
+            Verdict::Failed(if short.is_empty() {
+                format!("HTTP {code}")
+            } else {
+                format!("HTTP {code}: {short}")
+            })
+        }
+    }
+}
+
+/// The files of one `push-attestation` upload.
+pub struct UploadPack<'a> {
+    pub bytes: &'a [u8],
+    pub filename: &'a str,
+    pub transparency: Option<&'a [u8]>,
+}
+
+/// Upload a signed attestation pack (and optional transparency statement) as
+/// multipart/form-data. Retries once after a 429.
+pub fn upload_attestation(
+    url: &Url,
+    cfg: &Arc<ClientConfig>,
+    token: &str,
+    upload: &UploadPack<'_>,
+    timeout: Duration,
+    sleep: &dyn Fn(Duration),
+) -> Result<Uploaded> {
+    let (content_type, body) = multipart(upload.bytes, upload.filename, upload.transparency);
+    let fail = |m: String| anyhow::anyhow!("push-attestation to {}: {m}", url.endpoint());
+    for attempt in 0..2 {
+        let resp = send(url, cfg, token, &body, &content_type, None, timeout)
+            .map_err(|e| fail(format!("{e:#}").replace(token, "[token]")))?;
+        match judge_attestation(&resp, token, SystemTime::now()) {
+            Verdict::Done(outcome) => {
+                let json = response_json(&resp, token);
+                return Ok(Uploaded {
+                    outcome,
+                    http_status: resp.status,
+                    public_id: response_field(json.as_ref(), "public_id"),
+                    status: response_field(json.as_ref(), "status"),
+                });
             }
             Verdict::Retry(wait) if attempt == 0 => {
                 crate::progress::note(&format!(

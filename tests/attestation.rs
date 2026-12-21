@@ -1035,3 +1035,82 @@ fn policy_gate_requires_trust_anchors_and_live() {
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&o.stderr).contains("unsupported policy format"));
 }
+
+#[test]
+fn verify_json_contract_is_stable_for_control_planes() {
+    let d = dir();
+    let (att, _, _, op_fp) = make_attestation(&d);
+    let o = run(&["verify", att.to_str().unwrap(), "--key", &op_fp, "--json"]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+
+    let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "attestation",
+            "created_at",
+            "created_at_unix",
+            "files",
+            "format",
+            "pack",
+            "pq_cosignature",
+            "problems",
+            "signer",
+            "tool",
+            "verified",
+            "version",
+            "window",
+        ]
+    );
+    assert_eq!(v["tool"], "pq-doctor");
+    assert_eq!(v["verified"], true);
+    assert!(v["version"].as_str().is_some());
+    assert!(v["pack"].as_str().is_some());
+    assert_eq!(v["format"], "jackline-control-evidence-pack/1");
+    let signer = v["signer"].as_object().unwrap();
+    for key in [
+        "algorithm",
+        "fingerprint",
+        "public_key",
+        "signature_verified",
+        "pinned",
+    ] {
+        assert!(signer.contains_key(key), "signer.{key} missing");
+    }
+    assert_eq!(signer["pinned"], true);
+    let pq = v["pq_cosignature"].as_object().unwrap();
+    assert!(pq.contains_key("algorithm") && pq.contains_key("verified"));
+    assert_eq!(pq["verified"], true);
+    assert_eq!(v["window"]["until_unix"], v["window"]["since_unix"]);
+    assert!(v["files"][0]["status"].is_string());
+    assert_eq!(v["problems"], serde_json::json!([]));
+
+    let a = v["attestation"].as_object().unwrap();
+    for key in [
+        "format",
+        "asset",
+        "scope",
+        "hostname",
+        "profile",
+        "created_at",
+        "created_at_unix",
+        "valid_until",
+        "valid_until_unix",
+        "ruleset",
+        "ruleset_sha256",
+        "claims",
+        "limitations",
+        "evidence",
+        "labels",
+    ] {
+        assert!(a.contains_key(key), "attestation.{key} missing");
+    }
+    assert_eq!(a["format"], "pq-doctor-attestation/1");
+    assert_eq!(a["asset"], "Acme Payments API");
+    let claim = &a["claims"].as_array().unwrap()[0];
+    for key in ["id", "title", "status", "summary", "counts", "coverage"] {
+        assert!(claim.get(key).is_some(), "claim.{key} missing");
+    }
+}

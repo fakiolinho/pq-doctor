@@ -165,4 +165,18 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
 
 `--live --online` re-probes every endpoint recorded in `subject.targets` (from `attest --target ...`) and compares each live verdict with the status attested at signing time. A mismatch fails verification (exit 2). `--live` requires `--online`, so it is refused air-gapped and records its contacts like any other probe; `--plan` lists the policy read and the live-probe step. Pass `--json` to see `live` (`passed`, `checked`, `matched`, `targets[]`) and `policy` (`format`, `passed`) objects.
 
+## Uploading to a control plane
+
+`pq-doctor push-attestation` uploads a signed pack to a server that accepts pq-doctor attestations, such as Hammer Control. It sends `multipart/form-data` with `pack` and optional `transparency`, uses `PQ_DOCTOR_TOKEN`, and follows the same network gate, CA and TLS rules as `push`:
+
+```bash
+export PQ_DOCTOR_TOKEN=...
+pq-doctor push-attestation https://api.hammercontrol.com/v1/attestations \
+  --file acme-attestation.zip \
+  --transparency acme-logged.json \
+  --ca internal-ca.pem
+```
+
+The pack and statement are sent as they are; set `--asset`, labels and `--redact` when creating the pack. The server should verify with `pq-doctor verify --json --policy policy.json` (see the [machine-readable contract](verify.md#machine-readable-verification-contract)) and return `202` with the stored `attestation.public_id`/`status` (`200` with `duplicate: true` on replay). `--plan` shows what would be uploaded and contacted without reading or sending.
+
 Continuous renewal and a hosted assessor/accreditation and transparency service build on these offline primitives in later steps. See [Verify an evidence pack offline](verify.md) and [Vendor evidence bundles](verify.md#vendor-evidence-bundles).

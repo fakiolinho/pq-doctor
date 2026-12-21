@@ -91,6 +91,25 @@ A pack signed by any other key fails with "signer: the pack was signed by key â€
 pq-doctor verify pack.zip --key "$EXPECTED_FP" --json -o verify.json || echo "pack did not verify"
 ```
 
+### Machine-readable verification contract
+
+`verify --json` is the contract servers such as Hammer Control consume. It always prints:
+
+| Field | What it is |
+|---|---|
+| `tool`, `version`, `pack` | `pq-doctor`, its version and the pack path |
+| `verified` | Overall boolean (signatures, files, attestation/assessor/transparency checks, policy and live checks) |
+| `signer` | `algorithm`, `fingerprint`, `public_key`, `signature_verified`, `pinned` |
+| `pq_cosignature` | `null` or `{algorithm, verified}` |
+| `attestation` | Present when `attestation.json` exists: subject, labels, profile, timestamps, validity, ruleset/digest, claims, limitations, evidence and optional `targets` |
+| `assessor` | Present with `ASSESSOR.json`: name, statement, reviewed time, manifest hash, Ed25519/ML-DSA-65 fingerprint and verification flags, `pinned` |
+| `transparency` | Present with `--transparency`: status, log, reason, manifest/attestation hashes, recorded time, signer fingerprint/verification flags, `pinned` |
+| `live` | Present with `--live --online`: `passed`, `checked`, `matched`, `targets[]` |
+| `policy` | Present with `--policy`: `format`, `passed` |
+| `format`, `created_at`, `created_at_unix`, `window`, `files[]`, `problems[]` | Pack format, manifest timestamps/window, per-file status and every problem |
+
+Optional objects (`assessor`, `transparency`, `live`, `policy`) are omitted when not applicable; `problems` is always an array (empty on success). Exit codes are `0` verified, `2` not verified, `1` usage/unreadable input/bad policy. Fields are additive within `jackline-control-evidence-pack/1` and guarded by the contract test `verify_json_contract_is_stable_for_control_planes`; parse this JSON, not the table.
+
 ## Safe with untrusted zips
 
 A pack may come from anywhere, so `verify` treats it as hostile:
