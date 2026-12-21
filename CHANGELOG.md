@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.29.0 - 2026-12-21
+
 ### Added
 
 - **Attestation upload client.** `pq-doctor push-attestation <URL> --file <pack.zip> [--transparency <statement.json>] [--ca <FILE>]` uploads a signed attestation pack (and optional detached transparency/revocation statement) as `multipart/form-data` to a control plane such as Hammer Control, with the same `PQ_DOCTOR_TOKEN`, certificate, network-gate and retry rules as `push`. `--plan` lists the upload without reading or sending. Added a CI contract test and documentation for the `verify --json` fields consumed by control planes.
