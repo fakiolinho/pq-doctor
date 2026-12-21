@@ -832,14 +832,17 @@ fn axml(b: &[u8]) -> Option<Vec<El>> {
     let mut els: Vec<El> = Vec::new();
     let mut open: Vec<usize> = Vec::new();
     let s = |strings: &Vec<String>, i: u32| strings.get(i as usize).cloned().unwrap_or_default();
-    while pos + 8 <= total && els.len() < MAX_ELEMENTS {
+    while pos.checked_add(8).is_some_and(|end| end <= total) && els.len() < MAX_ELEMENTS {
         let typ = le16(b, pos)?;
         let hsize = le16(b, pos + 2)? as usize;
         let csize = le32(b, pos + 4)? as usize;
-        if csize < 8 || hsize > csize || pos + csize > total {
+        let Some(end) = pos.checked_add(csize) else {
+            break;
+        };
+        if csize < 8 || hsize > csize || end > total {
             break;
         }
-        let c = &b[pos..pos + csize];
+        let c = &b[pos..end];
         let ext = &c[hsize..];
         match typ {
             0x0001 => strings = string_pool(c).unwrap_or_default(),
