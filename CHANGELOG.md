@@ -4,9 +4,11 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
-### Added
+## 0.28.1 - 2026-12-21
 
-- **Version matrix reference.** Added a per-language, runtime, TLS-library and platform page recording the first PQ-ready defaults, the conditions that can still disable them, and why a blanket "LTS or later" cutoff is not reliable.
+### Changed
+
+- **Documentation release.** Added the [version matrix](https://fakiolinho.github.io/pq-doctor/reference/version-matrix/) for languages, runtimes, TLS libraries and platforms; documented attestations, assessor countersignatures, transparency/revocation statements, verification policies and live re-verification; added FAQ and CI examples; clarified offline vs opt-in live verification; polished the homepage and navigation.
 
 ## 0.28.0 - 2026-12-21
 
