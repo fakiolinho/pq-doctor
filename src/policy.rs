@@ -264,3 +264,37 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
     }
     problems
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn example_policies_load() {
+        let cases = [
+            (
+                "basic-attestation.json",
+                include_str!("../examples/policies/basic-attestation.json"),
+                "pq",
+                false,
+            ),
+            (
+                "supplier-assurance.json",
+                include_str!("../examples/policies/supplier-assurance.json"),
+                "pq",
+                false,
+            ),
+            (
+                "fintech-cnsa2-live.json",
+                include_str!("../examples/policies/fintech-cnsa2-live.json"),
+                "cnsa2",
+                true,
+            ),
+        ];
+        for (name, text, profile, live) in cases {
+            let p = load(text.as_bytes()).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            assert_eq!(p.allowed_profiles, [profile.to_string()], "{name}");
+            assert_eq!(p.require_live, live, "{name}");
+        }
+    }
+}

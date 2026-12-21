@@ -163,6 +163,12 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
 | `allowed_transport_status` | Allow only listed statuses for the `transport-key-exchange` claim |
 | `require_live` | Require live re-verification to run and pass |
 
+Starter policy templates are in [`examples/policies/`](https://github.com/fakiolinho/pq-doctor/tree/main/examples/policies):
+
+- `basic-attestation.json`: signed attestation, PQ co-signature, pinned operator key, 90-day freshness, `pq` profile.
+- `supplier-assurance.json`: adds assessor and transparency allow-lists; replace the placeholder fingerprints before use.
+- `fintech-cnsa2-live.json`: strict CNSA 2.0 profile, transparency, 30-day attestation / 14-day statement freshness, and live re-verification.
+
 `--live --online` re-probes every endpoint recorded in `subject.targets` (from `attest --target ...`) and compares each live verdict with the status attested at signing time. A mismatch fails verification (exit 2). `--live` requires `--online`, so it is refused air-gapped and records its contacts like any other probe; `--plan` lists the policy read and the live-probe step. Pass `--json` to see `live` (`passed`, `checked`, `matched`, `targets[]`) and `policy` (`format`, `passed`) objects.
 
 ## Uploading to a control plane
