@@ -1361,6 +1361,80 @@ pub fn push(
     p
 }
 
+/// `push-attestation`: one multipart upload of a signed attestation pack,
+/// plus an optional detached transparency statement. Same network gate and
+/// token handling as `push`.
+pub fn push_attestation(
+    ctx: &Ctx,
+    file: &Path,
+    transparency: Option<&Path>,
+    url: &crate::push::Url,
+    ca: Option<&Path>,
+    token_set: bool,
+) -> Plan {
+    let mut p = files_only(ctx, "push-attestation", &[]);
+    p.reads = vec![if file == Path::new("-") {
+        s("the signed attestation pack on stdin (sent as it is)")
+    } else {
+        format!(
+            "{} (the signed attestation pack, sent as it is)",
+            file.display()
+        )
+    }];
+    if let Some(t) = transparency {
+        p.reads.push(if t == Path::new("-") {
+            s("the detached transparency/revocation statement on stdin (sent as it is)")
+        } else {
+            format!(
+                "{} (the detached transparency/revocation statement, sent as it is)",
+                t.display()
+            )
+        });
+    }
+    if let Some(ca) = ca {
+        p.reads
+            .push(format!("{} (CA certificates to trust, PEM)", ca.display()));
+    }
+    p.reads.push(format!(
+        "the bearer token from ${} ({}; its value is never shown or written)",
+        crate::push::TOKEN_ENV,
+        if token_set {
+            "set"
+        } else {
+            "not set: push-attestation would stop here"
+        }
+    ));
+    let line = format!(
+        "{}/tcp: one POST of the attestation pack (multipart/form-data: pack and optional transparency) to {} over {}, with the bearer token (once more after a 429)",
+        url.endpoint(),
+        url.path,
+        if url.https {
+            "HTTPS (TLS 1.3/1.2, X25519MLKEM768 first, certificate checked against the Mozilla roots and --ca)"
+        } else {
+            "plain HTTP (this machine only)"
+        },
+    );
+    let refusal = match ctx.gate.refusal(&url.host, url.port, crate::net::Why::Push) {
+        None => "",
+        Some(_) => REFUSED,
+    };
+    if crate::net::is_local(&url.host) {
+        p.local_connections.retain(|l| l != "none");
+        p.local_connections.push(line);
+    } else {
+        p.outbound.retain(|l| !l.starts_with("none"));
+        p.outbound.push(format!("{refusal}{line}"));
+        if refusal.is_empty() {
+            p.outbound
+                .extend(dns_line(ctx, [url.host.as_str()].into_iter()));
+        }
+    }
+    p.writes = vec![s(
+        "nothing: one line (or, with --json, what was delivered) to stdout",
+    )];
+    p
+}
+
 /// The plan as text.
 pub fn render(p: &Plan) -> String {
     let mut out = format!(

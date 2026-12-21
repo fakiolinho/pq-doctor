@@ -558,3 +558,274 @@ fn push_without_file_sends_a_fresh_scan() {
     assert_eq!(v["labels"]["env"], "test");
     assert!(v["findings"].is_array());
 }
+
+const ATTESTATION_ACCEPTED: &str =
+    "HTTP/1.1 202 Accepted\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"attestation\":{\"public_id\":\"att_123\",\"status\":\"pending\"},\"duplicate\":false}";
+const ATTESTATION_DUPLICATE: &str =
+    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"attestation\":{\"public_id\":\"att_123\",\"status\":\"verified\"},\"duplicate\":true}";
+const ATTESTATION_BAD: &str =
+    "HTTP/1.1 422 Unprocessable Content\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"error\":\"invalid attestation\"}";
+
+fn attestation_url(s: &Server) -> String {
+    format!("https://127.0.0.1:{}/v1/attestations", s.port)
+}
+
+#[test]
+fn attestation_upload_is_multipart_and_reports_status() {
+    let s = server(&[ATTESTATION_ACCEPTED]);
+    let pack = tmp("acme-attestation.zip");
+    let pack_bytes = b"PK\x03\x04fake attestation zip bytes";
+    std::fs::write(&pack, pack_bytes).unwrap();
+    let statement = tmp("transparency.json");
+    let statement_bytes = br#"{"format":"pq-doctor-transparency/1","status":"logged"}"#;
+    std::fs::write(&statement, statement_bytes).unwrap();
+
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            pack.to_str().unwrap(),
+            "--transparency",
+            statement.to_str().unwrap(),
+            "--ca",
+            s.ca.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let (out, err) = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{err}");
+    assert_eq!(
+        out,
+        "Uploaded attestation to 127.0.0.1 (accepted, pending, att_123)\n"
+    );
+    assert!(
+        err.contains("Contacted: nothing outside this machine"),
+        "{err}"
+    );
+    let reqs = s.requests();
+    assert_eq!(reqs.len(), 1);
+    let h = &reqs[0].head;
+    assert!(h.starts_with("POST /v1/attestations HTTP/1.1\r\n"), "{h}");
+    assert!(
+        h.contains(&format!("\r\nAuthorization: Bearer {TOKEN}\r\n")),
+        "{h}"
+    );
+    assert!(
+        h.contains("\r\nContent-Type: multipart/form-data; boundary=----pqdoctor")
+            && h.contains("\r\nContent-Length: "),
+        "{h}"
+    );
+    assert!(!h.contains("Content-Encoding"), "{h}");
+    let body = String::from_utf8_lossy(&reqs[0].body);
+    assert!(
+        body.contains("name=\"pack\"; filename=\"acme-attestation.zip\""),
+        "{body}"
+    );
+    assert!(body.contains("Content-Type: application/zip"), "{body}");
+    assert!(body.contains("PK\u{3}\u{4}fake attestation zip bytes"));
+    assert!(
+        body.contains("name=\"transparency\"; filename=\"transparency.json\""),
+        "{body}"
+    );
+    assert!(body.contains("Content-Type: application/json"), "{body}");
+    assert!(body.contains("pq-doctor-transparency/1"), "{body}");
+    assert!(body.ends_with("--\r\n"), "{body}");
+}
+
+#[test]
+fn attestation_duplicate_and_json_output() {
+    let s = server(&[ATTESTATION_DUPLICATE]);
+    let pack = tmp("dup.zip");
+    std::fs::write(&pack, b"PK\x03\x04dup").unwrap();
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            pack.to_str().unwrap(),
+            "--ca",
+            s.ca.to_str().unwrap(),
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    let (out, err) = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{err}");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        v,
+        serde_json::json!({
+            "status": "duplicate",
+            "http_status": 200,
+            "attestation_id": "att_123",
+            "attestation_status": "verified",
+            "url_host": "127.0.0.1"
+        })
+    );
+
+    let s = server(&[ATTESTATION_DUPLICATE]);
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            pack.to_str().unwrap(),
+            "--ca",
+            s.ca.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        text(&o).0,
+        "Uploaded attestation to 127.0.0.1 (duplicate: already stored, verified, att_123)\n"
+    );
+}
+
+#[test]
+fn attestation_upload_errors_limits_and_plan() {
+    let pack = tmp("acme.zip");
+    std::fs::write(&pack, b"PK\x03\x04x").unwrap();
+    let check = |o: &Output, want: &str| {
+        let (out, err) = text(o);
+        assert_eq!(o.status.code(), Some(1), "{err}");
+        assert!(out.is_empty());
+        assert!(err.contains(want), "{want}: {err}");
+    };
+
+    // Server-side validation errors are not retried and are named.
+    let s = server(&[ATTESTATION_BAD]);
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            pack.to_str().unwrap(),
+            "--ca",
+            s.ca.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    check(
+        &o,
+        "the server rejected the attestation (HTTP 422): invalid attestation",
+    );
+    assert_eq!(s.requests().len(), 1);
+
+    // No token: stop before reading or sending.
+    let o = bin()
+        .env_remove("PQ_DOCTOR_TOKEN")
+        .args([
+            "push-attestation",
+            "https://127.0.0.1:9/v1/attestations",
+            "--file",
+            pack.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("PQ_DOCTOR_TOKEN is not set"));
+
+    // Air-gapped runs refuse a remote endpoint before reading the file.
+    let o = bin()
+        .env("PQ_DOCTOR_NETWORK", "off")
+        .args([
+            "push-attestation",
+            "https://control.example/v1/attestations",
+            "--file",
+            pack.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    check(&o, "air-gapped by PQ_DOCTOR_NETWORK=off");
+
+    // Empty pack, oversized transparency, and labels/redaction are rejected.
+    let empty = tmp("empty.zip");
+    std::fs::write(&empty, b"").unwrap();
+    let s = server(&[ATTESTATION_ACCEPTED]);
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            empty.to_str().unwrap(),
+            "--ca",
+            s.ca.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    check(&o, "the attestation pack is empty");
+    let big = tmp("big-transparency.json");
+    std::fs::write(&big, vec![b'x'; 65 * 1024]).unwrap();
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            pack.to_str().unwrap(),
+            "--transparency",
+            big.to_str().unwrap(),
+            "--ca",
+            s.ca.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    check(&o, "transparency statement is over 64 KiB");
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            pack.to_str().unwrap(),
+            "--asset",
+            "ignored",
+        ])
+        .output()
+        .unwrap();
+    check(&o, "a signed attestation pack is sent as it is");
+    let o = bin()
+        .args([
+            "push-attestation",
+            &attestation_url(&s),
+            "--file",
+            pack.to_str().unwrap(),
+            "--redact",
+        ])
+        .output()
+        .unwrap();
+    check(&o, "use --redact when you run `pq-doctor attest`");
+
+    // Plan lists the files, response/auth handling and write target.
+    let o = bin()
+        .args([
+            "push-attestation",
+            "https://control.example:8443/v1/attestations",
+            "--file",
+            pack.to_str().unwrap(),
+            "--transparency",
+            "transparency.json",
+            "--plan",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    let (out, err) = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{err}");
+    let plan: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(plan["command"], "push-attestation");
+    assert!(plan["reads"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r.as_str().unwrap().contains("acme.zip")));
+    assert!(plan["reads"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r.as_str().unwrap().contains("transparency.json")));
+    assert!(plan["outbound"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r.as_str().unwrap().contains("multipart/form-data")));
+}

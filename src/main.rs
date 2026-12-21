@@ -644,6 +644,7 @@ impl Cli {
                 self.domains = domains.clone();
                 (None, None, Some(wait), Some(local))
             }
+            (Some(Cmd::PushAttestation { wait, .. }), _) => (None, None, Some(wait), None),
             (
                 Some(
                     Cmd::Logs { rows, judge, .. }
@@ -721,12 +722,14 @@ impl Cli {
                 "`pq-doctor diff` prints a table, JSON, Markdown or Prometheus; --format html/sarif is not available for it",
             ));
         }
-        if matches!(self.command, Some(Cmd::Push { .. }))
-            && !matches!(self.format(), Format::Table | Format::Json)
+        if matches!(
+            self.command,
+            Some(Cmd::Push { .. } | Cmd::PushAttestation { .. })
+        ) && !matches!(self.format(), Format::Table | Format::Json)
         {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
-                "`pq-doctor push` prints one line or, with --json, what was delivered; it sends the JSON report whatever --format says",
+                "`pq-doctor push` and `push-attestation` print one line or, with --json, what was delivered; --format html/markdown/sarif/prometheus is not available for them",
             ));
         }
         if self.cbom && self.format() != Format::Table {
@@ -821,6 +824,7 @@ impl Cli {
                     Cmd::Verify { .. }
                         | Cmd::VerifyReport { .. }
                         | Cmd::Push { .. }
+                        | Cmd::PushAttestation { .. }
                         | Cmd::Bundle { .. }
                         | Cmd::Attest { .. }
                         | Cmd::Countersign { .. }
@@ -1298,6 +1302,25 @@ enum Cmd {
         /// As for `scan`: also check this host from the outside (repeatable).
         #[arg(long = "domain")]
         domains: Vec<String>,
+        #[command(flatten)]
+        wait: Wait,
+    },
+    /// Upload a signed attestation pack (.zip) to a fleet/evidence server that accepts pq-doctor attestations (multipart/form-data: pack and optional transparency). Contacts only the URL you give; the token comes from PQ_DOCTOR_TOKEN.
+    #[command(display_order = 29)]
+    PushAttestation {
+        /// The server's attestation import URL, e.g. https://api.hammercontrol.com/v1/attestations. HTTPS only
+        /// (http:// is accepted for a server on this machine, for testing).
+        url: String,
+        /// The signed attestation pack (.zip) to upload (- reads stdin)
+        #[arg(long, value_name = "FILE")]
+        file: PathBuf,
+        /// Optional detached transparency/revocation statement (JSON) to upload with the pack
+        #[arg(long, value_name = "FILE")]
+        transparency: Option<PathBuf>,
+        /// Also trust the CA certificates in this PEM file (a private CA). The Mozilla roots are
+        /// always trusted; certificate checks can't be turned off.
+        #[arg(long, value_name = "FILE")]
+        ca: Option<PathBuf>,
         #[command(flatten)]
         wait: Wait,
     },
@@ -2167,6 +2190,20 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         Some(Cmd::Push { url, file, ca, .. }) => plan::push(
             &ctx,
             file.as_deref(),
+            &push::Url::parse(url)?,
+            ca.as_deref(),
+            std::env::var_os(push::TOKEN_ENV).is_some_and(|t| !t.is_empty()),
+        ),
+        Some(Cmd::PushAttestation {
+            url,
+            file,
+            transparency,
+            ca,
+            ..
+        }) => plan::push_attestation(
+            &ctx,
+            file,
+            transparency.as_deref(),
             &push::Url::parse(url)?,
             ca.as_deref(),
             std::env::var_os(push::TOKEN_ENV).is_some_and(|t| !t.is_empty()),
@@ -3077,6 +3114,89 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         push::Outcome::Duplicate => "duplicate: already stored",
                     }
                 )
+            };
+            cli.deliver(&out)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Some(Cmd::PushAttestation {
+            url,
+            file,
+            transparency,
+            ca,
+            ..
+        }) => {
+            let url = push::Url::parse(url)?;
+            // Policy, token and CA before reading the files.
+            push::preflight(&url)?;
+            let token = push::token()?;
+            let cfg = push::tls_config(ca.as_deref())?;
+            if cli.asset.is_some()
+                || !cli.asset_labels.is_empty()
+                || cli.supplier.is_some()
+                || cli.owner.is_some()
+                || cli.environment.is_some()
+            {
+                anyhow::bail!(
+                    "a signed attestation pack is sent as it is: set --asset and labels when you run `pq-doctor attest`, not here"
+                );
+            }
+            if redact::active().is_some() {
+                anyhow::bail!(
+                    "a signed attestation pack is sent as it is: use --redact when you run `pq-doctor attest`, not here"
+                );
+            }
+            let pack = push::read_attestation_file(file)?;
+            let statement = match transparency {
+                Some(path) => Some(push::read_transparency_file(path)?),
+                None => None,
+            };
+            let filename = if file == std::path::Path::new("-") {
+                "attestation.zip".to_string()
+            } else {
+                file.file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("attestation.zip")
+                    .to_string()
+            };
+            let done = push::upload_attestation(
+                &url,
+                &cfg,
+                &token,
+                &push::UploadPack {
+                    bytes: &pack,
+                    filename: &filename,
+                    transparency: statement.as_deref(),
+                },
+                timeout,
+                &std::thread::sleep,
+            )?;
+            let out = if cli.format() == Format::Json {
+                let o = serde_json::json!({
+                    "status": done.outcome.name(),
+                    "http_status": done.http_status,
+                    "attestation_id": done.public_id,
+                    "attestation_status": done.status,
+                    "url_host": url.host,
+                });
+                format!("{}\n", serde_json::to_string_pretty(&o)?)
+            } else {
+                let status = match done.outcome {
+                    push::Outcome::Created => "accepted",
+                    push::Outcome::Duplicate => "duplicate: already stored",
+                };
+                let details = [done.status.clone(), done.public_id.clone()]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>();
+                if details.is_empty() {
+                    format!("Uploaded attestation to {} ({status})\n", url.host)
+                } else {
+                    format!(
+                        "Uploaded attestation to {} ({status}, {})\n",
+                        url.host,
+                        details.join(", ")
+                    )
+                }
             };
             cli.deliver(&out)?;
             Ok(ExitCode::SUCCESS)
