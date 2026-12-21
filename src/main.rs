@@ -26,6 +26,7 @@ mod java;
 mod k8s;
 mod live;
 mod logs;
+mod mcp;
 mod mesh;
 mod net;
 mod nomad;
@@ -736,6 +737,18 @@ impl Cli {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
                 "--cbom is an output format of its own; drop --json/--format",
+            ));
+        }
+        if matches!(self.command, Some(Cmd::Mcp))
+            && (self.plan
+                || self.output.is_some()
+                || self.json
+                || self.format() != Format::Table
+                || self.cbom)
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor mcp` speaks MCP over stdin/stdout; it takes no --json, --format, --output, --plan or --cbom flags",
             ));
         }
         let signed_artifact = matches!(
@@ -1474,6 +1487,9 @@ enum Cmd {
     /// Print the man page (roff), e.g. `pq-doctor man > pq-doctor.1`.
     #[command(display_order = 20)]
     Man,
+    /// Speak the Model Context Protocol (MCP) over stdin/stdout for AI agents: scan, probe, code, verify and verify-report tools.
+    #[command(display_order = 30)]
+    Mcp,
     /// Serve a self-hosted trace endpoint over HTTPS for the outbound checks on an internal network (--trace-url). The only command that listens.
     #[command(display_order = 18)]
     TraceServer {
@@ -2214,6 +2230,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         }
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
+        Some(Cmd::Mcp) => plan::files_only(&ctx, "mcp", &[]),
         Some(Cmd::TraceServer {
             listen,
             cert,
@@ -2544,6 +2561,7 @@ fn real_main() -> Result<ExitCode> {
                 | Cmd::TraceServer { .. }
                 | Cmd::Verify { .. }
                 | Cmd::VerifyReport { .. }
+                | Cmd::Mcp
         )
     ) {
         CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -2871,6 +2889,10 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             print_bytes(&shell::completions(Cli::command(), *shell))
         }
         Some(Cmd::Man) => print_bytes(&shell::man(Cli::command())?),
+        Some(Cmd::Mcp) => {
+            mcp::serve()?;
+            Ok(ExitCode::SUCCESS)
+        }
         Some(Cmd::Verify {
             pack,
             key,

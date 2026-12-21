@@ -37,6 +37,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `verify-report <FILE>` | Check a signed `--json` report offline: Ed25519 signature, optional ML-DSA-65 co-signature and signer | [Signed reports](../guides/verify.md#signed-reports) |
 | `push <URL>` | Send this host's scan (or a saved `--json` report) to a fleet server that accepts pq-doctor JSON. Contacts only the URL you give; `--online` additionally enables the scan's outbound checks | [Push reports to a fleet server](../guides/push.md) |
 | `push-attestation <URL>` | Upload a signed attestation pack (`.zip`) and optional transparency statement as multipart/form-data to a fleet or evidence server such as Hammer Control. Contacts only the URL you give; token from `PQ_DOCTOR_TOKEN` | [Uploading to a control plane](../guides/attestation.md#uploading-to-a-control-plane) |
+| `mcp` | Speak the Model Context Protocol (MCP) over stdin/stdout for AI agents: `pq_doctor_scan`, `pq_doctor_probe`, `pq_doctor_code`, `pq_doctor_verify`, `pq_doctor_verify_report`, `pq_doctor_info` | [MCP server for AI agents](../guides/mcp.md) |
 | `merge <REPORTS...\|DIR\|->` | Combine saved `--json` reports (files, directories, stdin or NDJSON) into one fleet view: each asset's coverage, what to fix first across the fleet, every row. Reads only local files | [Scan a fleet](../guides/fleet.md) |
 | `diff <BEFORE> <AFTER>` | Compare two saved `--json` reports: new, regressed, fixed, improved, changed and removed rows. Reads only local files | |
 | `trace-server` | Serve a self-hosted trace endpoint for the outbound checks (`--trace-url`) on an internal network. The only command that listens | [Air-gapped and regulated networks](../guides/air-gapped.md#a-trace-server-inside-the-network) |
@@ -427,6 +428,14 @@ Like `push`, it uses only `PQ_DOCTOR_TOKEN` (never printed), goes through the ne
 | Anything else | The status and start of the body, exit 1 |
 
 With `--json` it prints what was delivered: `{"status":"created","http_status":202,"attestation_id":"att_...","attestation_status":"pending","url_host":"api.hammercontrol.com"}`. It reports delivery only (exit 0 or 1), never a PQ verdict; verification runs on the receiving server.
+
+## `mcp`
+
+```
+pq-doctor mcp
+```
+
+Runs a read-only stdio Model Context Protocol server for AI agents. It speaks newline-delimited JSON-RPC 2.0 on stdin/stdout and takes no report output flags (`--json`, `--format`, `--output`, `--plan` and `--cbom` are refused). The tools are `pq_doctor_info`, `pq_doctor_scan`, `pq_doctor_probe`, `pq_doctor_code`, `pq_doctor_verify` and `pq_doctor_verify_report`; each runs the same binary with `--json`, so the normal network gate, air-gap, redaction and report limits apply. `verify` and `verify-report` return exit-2 verdicts as normal tool results; unreadable input or usage errors are tool errors. No signing keys or write operations are exposed. See [MCP server for AI agents](../guides/mcp.md).
 
 ## `merge`
 
