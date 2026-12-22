@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Fixed
+
+- **Attestation key inventory with JKS private-key rows.** `auth-evidence.json` now accepts `keystore-private-key` rows (JKS private-key entries graded from their leaf certificate's public-key algorithm), so `pq-doctor attest` over a path containing a JKS keystore with a private-key entry produces a pack that `pq-doctor verify` accepts; encrypted key material is still skipped and never decrypted or printed. Docs updated and an end-to-end JKS attest/verify test added.
+
 ## 0.41.0 - 2026-12-23
 
 ### Added

@@ -191,7 +191,7 @@ impl AuthEvidence {
         check_rows(
             "key_inventory",
             &ev.key_inventory,
-            &["x509-cert", "ssh-key"],
+            &["x509-cert", "ssh-key", "keystore-private-key"],
         )?;
         Ok(ev)
     }
