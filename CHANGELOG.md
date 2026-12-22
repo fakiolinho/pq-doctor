@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Data-at-rest and key-custody inventory in `pq-doctor code`.** Two new source/config rows: `code-data-at-rest` inventories symmetric ciphers and storage-encryption settings (AES/ChaCha20/Fernet APIs, Laravel `config/app.php` `cipher`, Kubernetes encryption providers, Terraform/CloudFormation/JSON storage flags, InnoDB/Rails/Django field encryption): AES-256/ChaCha20 are `pq`, AES-128/192 and Fernet `partial`, ECB/3DES/RC4/Blowfish and explicitly disabled storage encryption `not_pq`, runtime key lengths/provider flags `info`. `code-key-custody` inventories KMS/HSM/Vault/PKCS#11/keystore/secret-store references and key specs (ML-DSA/ML-KEM/SLH-DSA/SYMMETRIC_DEFAULT/AES-256 `pq`; AES-128 `partial`; RSA/EC/Ed25519 `not_pq`; generic references and disabled key rotation `info`) and lists keystore/truststore files (`.p12`, `.pfx`, `.jks`, `.jceks`, `.bcfks`, `*.keystore`, `*.truststore`) by path only without opening them. Docs, MCP scope text and tests updated.
+
 ## 0.33.0 - 2026-12-22
 
 ### Added

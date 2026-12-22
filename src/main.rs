@@ -11,6 +11,7 @@ mod cloud;
 mod cluster;
 mod code;
 mod code_crypto;
+mod code_data;
 mod code_deploy;
 mod diff;
 mod docker;

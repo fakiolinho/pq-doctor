@@ -92,7 +92,7 @@ pub(crate) fn scan_file(rel: &str, text: &str, lower_path: &str, out: &mut Vec<C
     }
 }
 
-fn strip_block_comments(line: &str, in_block: &mut bool) -> String {
+pub(crate) fn strip_block_comments(line: &str, in_block: &mut bool) -> String {
     let mut out = String::with_capacity(line.len());
     let mut chars = line.chars().peekable();
     let mut quote: Option<char> = None;

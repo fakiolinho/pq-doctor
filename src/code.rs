@@ -155,6 +155,7 @@ struct Source {
     terraform: LangSource,
     cloudformation: LangSource,
     deploy: LangSource,
+    data: crate::code_data::Inventory,
 }
 
 #[derive(Debug, Default)]
@@ -464,6 +465,7 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
                 || is_server_config_file(&lower)
                 || is_iac_candidate(&lower)
                 || is_openssl_cnf(&lower)
+                || crate::code_data::is_keystore_file(&lower)
             {
                 files.push(path);
             }
@@ -3180,9 +3182,14 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
     for path in files {
         let r = rel(root, path);
         let lower = r.to_ascii_lowercase();
+        if crate::code_data::is_keystore_file(&lower) {
+            src.data.keystore_file(&r);
+            continue;
+        }
         let Some(text) = read_text(path) else {
             continue;
         };
+        crate::code_data::scan_file(&r, &text, &lower, &mut src.data);
         if is_crypto_source(&lower, &text) {
             crate::code_crypto::scan_file(&r, &text, &lower, &mut src.crypto_uses);
         }
@@ -5119,6 +5126,12 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = crypto_inventory_row(&composer, &node, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = crate::code_data::data_at_rest_row(&src.data) {
+        findings.push(f);
+    }
+    if let Some(f) = crate::code_data::key_custody_row(&src.data) {
         findings.push(f);
     }
     if let Some(f) = php_pins_row(&src) {
