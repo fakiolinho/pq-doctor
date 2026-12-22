@@ -9,8 +9,8 @@ type: application
 # version and appVersion follow the pq-doctor release (Cargo.toml): the
 # release workflow packages the chart with the tag's version, and CI
 # (scripts/helm_check.sh) fails when they differ.
-version: 0.37.0
-appVersion: "0.37.0"
+version: 0.38.0
+appVersion: "0.38.0"
 kubeVersion: ">=1.25.0-0"
 home: https://fakiolinho.github.io/pq-doctor/
 icon: https://fakiolinho.github.io/pq-doctor/assets/mark.svg
@@ -44,13 +44,18 @@ annotations:
   # The image tag must equal appVersion (scripts/helm_check.sh checks it).
   artifacthub.io/images: |
     - name: pq-doctor
-      image: ghcr.io/fakiolinho/pq-doctor:0.37.0
+      image: ghcr.io/fakiolinho/pq-doctor:0.38.0
       platforms:
         - linux/amd64
         - linux/arm64
     - name: pause
       image: registry.k8s.io/pause:3.10
   artifacthub.io/changes: |
+    - kind: added
+      description: "pq-doctor 0.38.0: attestation v4 with cloud/KMS evidence, plus EFS/Cloud SQL/Cloud KMS/Azure disk data-at-rest depth"
+      links:
+        - name: GitHub Release
+          url: https://github.com/fakiolinho/pq-doctor/releases/tag/v0.38.0
     - kind: added
       description: "pq-doctor 0.37.0: keystore metadata inspection in pq-doctor keys (JKS trusted certs/private-key chains without decryption; PKCS#12/JCEKS/BCFKS metadata-only)"
       links:

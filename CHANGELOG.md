@@ -1,18 +1,20 @@
 # Changelog
 
-All notable changes to pq-doctor are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to pq-doctor are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+
+## 0.38.0 - 2026-12-22
 
 ### Added
 
 - **Cloud data-at-rest/KMS depth.** `cloud aws` adds EFS storage encryption (`aws-efs-encryption`: `Encrypted` true `pq` / false `not_pq`, fix via encrypted file system and migration). `cloud gcp` adds Cloud SQL instance encryption (`gcp-cloudsql-encryption`: AES-256 Google-managed/CMEK `pq` inferred) and saved Cloud KMS key inventory (`gcp-kms-key`: symmetric/PQ algorithms `pq`, AES-128/HMAC-224 `partial`, RSA/EC `not_pq`, missing/unknown `info`; `gcloud kms keys list` output via `--from-json`, not collected live). `cloud azure` adds managed disk encryption (`azure-disk-encryption`: platform-managed `pq`, customer-managed Key Vault key/missing metadata `info`) and Key Vault rotation-policy metadata when readable. Adds CLI/plan entries, fixtures, docs/glossary/JSON references and tests.
+- **Attestation v4 with cloud/KMS evidence.** `pq-doctor attest` now emits `pq-doctor-attestation/4` (ruleset `pq-doctor-readiness/4`) and accepts `--cloud aws|gcp|azure --cloud-json FILE|DIR` to include cloud/KMS data-at-rest rows from saved cloud CLI JSON as signed `cloud-evidence.json`. The `symmetric-and-data-at-rest` claim now combines code source/config rows (`data-evidence.json`) and cloud rows (`cloud-evidence.json`) with combined counts/coverage/status; `verify` validates v4 cloud evidence and claims and still accepts legacy v3/v2/v1 packs. `--redact` redacts cloud evidence rows. Docs, CLI/MCP scope, bundle README and tests updated.
 
 ## 0.37.0 - 2026-12-22
 
 ### Added
 
-- **Attestation v4 with cloud/KMS evidence.** `pq-doctor attest` now emits `pq-doctor-attestation/4` (ruleset `pq-doctor-readiness/4`) and accepts `--cloud aws|gcp|azure --cloud-json FILE|DIR` to include cloud/KMS data-at-rest rows from saved cloud CLI JSON as signed `cloud-evidence.json`. The `symmetric-and-data-at-rest` claim now combines code source/config rows (`data-evidence.json`) and cloud rows (`cloud-evidence.json`) with combined counts/coverage/status; `verify` validates v4 cloud evidence and claims and still accepts legacy v3/v2/v1 packs. `--redact` redacts cloud evidence rows. Docs, CLI/MCP scope, bundle README and tests updated.
 - **Keystore metadata inspection in `pq-doctor keys`.** JKS/JCEKS keystores and truststores are detected by magic; JKS trusted certificate entries and private-key certificate chains are parsed without a password (`x509-cert` rows and `keystore-private-key` rows graded by the leaf certificate public key), while encrypted private-key bytes are skipped and never decrypted or printed. PKCS#12 (`.p12`/`.pfx`), JCEKS, BCFKS and unparsed Java `.keystore`/`.truststore` files are recognized by magic/extension and reported as metadata-only `keystore` info rows. Adds docs, glossary/JSON/MCP updates and unit/integration tests (including a no-key-material check).
 
 ## 0.36.0 - 2026-12-22
