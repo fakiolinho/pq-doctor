@@ -80,7 +80,7 @@ The generic row for a TLS port that pq-doctor probed: from `pq-doctor probe`, a 
 
 ### TLS signature {#tls-signature}
 
-Rows from `pq-doctor signatures` for a TLS endpoint: it completes the same read-only handshake as `probe` (no `HEAD /` request, no application data) and grades the certificate public key, the signature on the certificate and the TLS handshake signature. It does not validate the certificate chain or hostname.
+Rows from `pq-doctor signatures` for a TLS endpoint: it completes the same read-only handshake as `probe` (no `HEAD /` request, no application data) and grades the leaf certificate public key, the signature on the leaf certificate, the TLS handshake signature and every presented certificate-chain certificate's key/signature algorithms. It checks the presented chain's issuer/subject links, signatures, validity periods, CA constraints and hostname; it does not validate against a trust anchor or revocation list. A presented chain with a non-PQ certificate downgrades an otherwise PQ row to `partial`; chain issues are reported in the detail and evidence (`chain`, `chain_valid`, `chain_issues`, `hostname_matches`).
 
 - **PQ ready**: certificate public key and certificate signature are ML-DSA/SLH-DSA and the observed handshake signature is not classical.
 - **partly ready**: one of the certificate key, certificate signature or handshake signature is post-quantum (for example a PQ leaf key signed by a classical CA).

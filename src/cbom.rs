@@ -256,6 +256,9 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
         if let Some(c) = &e.cert {
             refs.push(b.certificate(c));
         }
+        for c in &e.chain {
+            refs.push(b.certificate(&c.info));
+        }
         refs.sort();
         refs.dedup();
 

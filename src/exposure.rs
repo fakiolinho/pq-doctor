@@ -235,6 +235,33 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 entry.rows.push(row.to_string());
             }
         }
+        for c in &e.chain {
+            let key = c.info.key_label();
+            let Some(fam) = sig_family(&key).or_else(|| sig_family(&c.info.key_algorithm)) else {
+                continue;
+            };
+            sig.add(fam, &key, "certificate key", row);
+            if let Some(sf) = sig_family(&c.info.signature_algorithm) {
+                sig.add(
+                    sf,
+                    &c.info.signature_algorithm,
+                    "certificate signature",
+                    row,
+                );
+            }
+            let entry = certs.entry(c.info.sha256.clone()).or_insert_with(|| Cert {
+                subject: c.info.subject.clone(),
+                key: key.clone(),
+                family: fam.to_string(),
+                signature_algorithm: Some(c.info.signature_algorithm.clone()),
+                not_after_unix: Some(c.info.not_after_unix),
+                id: c.info.sha256.clone(),
+                rows: Vec::new(),
+            });
+            if !entry.rows.iter().any(|r| r == row) {
+                entry.rows.push(row.to_string());
+            }
+        }
         if let Some(c) = &e.cloud_cert {
             if c.key_algorithm.is_empty() {
                 continue;
@@ -466,6 +493,61 @@ pub(crate) mod tests {
         v.iter()
             .find(|u| u.algorithm == alg && u.role == role)
             .unwrap_or_else(|| panic!("{alg} {role} not in {v:?}"))
+    }
+
+    #[test]
+    fn counts_chain_certificates_too() {
+        use crate::cert::{ChainCert, ChainReport};
+        let issuer = cert("cc", "RSA", Some(2048), None);
+        let leaf = cert("aa", "EC", Some(256), Some("P-256"));
+        let mut f = Finding::new("tls a:443", Status::NotPq, "classical").with_evidence(
+            Evidence {
+                protocol: "tls".into(),
+                cert: Some(leaf),
+                ..Default::default()
+            }
+            .with_chain(ChainReport {
+                chain: vec![
+                    ChainCert {
+                        info: cert("aa", "EC", Some(256), Some("P-256")),
+                        ca: false,
+                        self_signed: false,
+                        issuer_name_matches: Some(true),
+                        signature_verified: Some(true),
+                        expired: false,
+                        not_yet_valid: false,
+                    },
+                    ChainCert {
+                        info: issuer,
+                        ca: true,
+                        self_signed: false,
+                        issuer_name_matches: None,
+                        signature_verified: None,
+                        expired: false,
+                        not_yet_valid: false,
+                    },
+                ],
+                chain_valid: Some(true),
+                chain_issues: Vec::new(),
+                hostname_matches: Some(true),
+            }),
+        );
+        f.id = "tls:a-443".into();
+        let x = build(&[f]).unwrap();
+        assert_eq!(x.certificates.len(), 2);
+        assert_eq!(
+            find(&x.signatures, "RSA-2048", "certificate key").rows,
+            ["tls:a-443"]
+        );
+        assert_eq!(
+            find(
+                &x.signatures,
+                "sha256WithRSAEncryption",
+                "certificate signature"
+            )
+            .family,
+            "RSA"
+        );
     }
 
     #[test]

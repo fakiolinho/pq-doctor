@@ -1535,7 +1535,7 @@ enum Cmd {
         #[command(flatten)]
         judge: MergeJudge,
     },
-    /// Grade live TLS certificate/handshake signatures and SSH host-key algorithms for post-quantum readiness. Read-only handshakes; no application data, no certificate validation.
+    /// Grade live TLS certificate/handshake signatures and SSH host-key algorithms for post-quantum readiness. Read-only handshakes; no application data; checks the presented certificate chain without trust-anchor validation.
     #[command(display_order = 32)]
     Signatures {
         /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com
@@ -2680,7 +2680,7 @@ fn outbound_footer(online: bool) -> String {
     }
 }
 
-const SIGNATURES_FOOTER: &str = "Certificate chains, client certificates, code-signing keys, HSM/keystore keys and data at rest are not graded; key exchange is graded separately by `pq-doctor probe`.";
+const SIGNATURES_FOOTER: &str = "The presented TLS certificate chain is checked (links, signatures, validity, hostname) but not against a trust anchor or revocation list; client certificates, code-signing keys, HSM/keystore keys and data at rest are not graded; key exchange is graded separately by `pq-doctor probe`.";
 
 const FOOTER: &str = "Post-quantum = key exchange (protects recorded traffic). \
 Certificates and SSH host keys are still classical almost everywhere.";
@@ -2929,7 +2929,7 @@ fn bundle_like(
 
 /// Gather the evidence behind attestation v2's authentication-signatures
 /// claim: live signature probes of the same `--target` endpoints (no
-/// application data, no certificate validation) and the certificate/SSH
+/// application data; presented-chain checks, no trust-anchor validation) and the certificate/SSH
 /// public-key inventory under the audited path.
 fn collect_auth_evidence(
     cli: &Cli,

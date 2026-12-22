@@ -215,3 +215,133 @@ fn signatures_cbom_and_plan() {
         .iter()
         .any(|l| l.as_str().unwrap().contains("127.0.0.1:9/tcp")));
 }
+
+/// A TLS server presenting leaf + intermediate (signed by a root that is not
+/// sent). The leaf is for `leaf_san`.
+fn chained_tls_server(leaf_san: &str) -> String {
+    use rcgen::{
+        BasicConstraints, CertificateParams, DistinguishedName, DnType, IsCa, Issuer, KeyPair,
+        KeyUsagePurpose,
+    };
+    let root_key = KeyPair::generate().unwrap();
+    let mut root_params = CertificateParams::new(Vec::new()).unwrap();
+    root_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    root_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "Test Root CA");
+    root_params.distinguished_name = dn;
+    let _root = root_params.self_signed(&root_key).unwrap();
+
+    let inter_key = KeyPair::generate().unwrap();
+    let mut inter_params = CertificateParams::new(Vec::new()).unwrap();
+    inter_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    inter_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "Test Intermediate CA");
+    inter_params.distinguished_name = dn;
+    let inter = inter_params
+        .signed_by(&inter_key, &Issuer::from_params(&root_params, &root_key))
+        .unwrap();
+
+    let leaf_key = KeyPair::generate().unwrap();
+    let leaf_params = CertificateParams::new(vec![leaf_san.to_string()]).unwrap();
+    let leaf = leaf_params
+        .signed_by(&leaf_key, &Issuer::from_params(&inter_params, &inter_key))
+        .unwrap();
+    let certificates = vec![
+        CertificateDer::from(leaf.der().to_vec()),
+        CertificateDer::from(inter.der().to_vec()),
+    ];
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(leaf_key.serialize_der()));
+    let cfg = Arc::new(
+        rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(certificates, key)
+            .unwrap(),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in listener.incoming() {
+            let Ok(mut sock) = s else { return };
+            let cfg = cfg.clone();
+            std::thread::spawn(move || {
+                let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
+                let mut conn = rustls::ServerConnection::new(cfg).unwrap();
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut sock).is_err() {
+                        return;
+                    }
+                }
+                conn.send_close_notify();
+                let _ = conn.complete_io(&mut sock);
+            });
+        }
+    });
+    format!("127.0.0.1:{port}")
+}
+
+#[test]
+fn grades_presented_certificate_chains_and_hostnames() {
+    let tls = chained_tls_server("localhost");
+    let v = json(&[
+        "signatures",
+        "--json",
+        "--timeout",
+        "5",
+        "--sni",
+        "localhost",
+        tls.as_str(),
+    ]);
+    let row = &v["findings"][0];
+    assert_eq!(row["status"], "not_pq");
+    let ev = &row["evidence"];
+    assert_eq!(ev["cert"]["key_algorithm"], "EC");
+    let chain = ev["chain"].as_array().unwrap();
+    assert_eq!(chain.len(), 2, "{chain:?}");
+    assert_eq!(chain[0]["issuer"], "Test Intermediate CA");
+    assert_eq!(chain[0]["issuer_name_matches"], true);
+    assert_eq!(chain[0]["signature_verified"], true);
+    assert_eq!(chain[0]["ca"], false);
+    assert_eq!(chain[0]["self_signed"], false);
+    assert_eq!(chain[1]["subject"], "Test Intermediate CA");
+    assert_eq!(chain[1]["ca"], true);
+    assert!(chain[1].get("issuer_name_matches").is_none());
+    assert_eq!(ev["chain_valid"], true);
+    assert_eq!(ev["hostname_matches"], true);
+    let detail = row["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("chain: 2 certificates, links verified"),
+        "{detail}"
+    );
+
+    // Without SNI the target is 127.0.0.1 and does not match a DNS-only leaf.
+    let v = json(&["signatures", "--json", "--timeout", "5", tls.as_str()]);
+    let row = &v["findings"][0];
+    assert_eq!(row["evidence"]["chain_valid"], true);
+    assert_eq!(row["evidence"]["hostname_matches"], false);
+    assert!(row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("hostname does not match certificate"));
+    // The same chain evidence comes from `probe`.
+    let v = json(&[
+        "probe",
+        "--json",
+        "--timeout",
+        "5",
+        "--sni",
+        "localhost",
+        tls.as_str(),
+    ]);
+    assert_eq!(
+        v["findings"][0]["evidence"]["chain"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(v["findings"][0]["evidence"]["hostname_matches"], true);
+}

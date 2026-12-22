@@ -130,6 +130,20 @@ pub struct Evidence {
     pub signature: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cert: Option<crate::cert::CertInfo>,
+    /// Presented TLS certificate chain, leaf first (leaf + any intermediates
+    /// the server sent). Never a trust-anchor lookup or revocation check.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain: Vec<crate::cert::ChainCert>,
+    /// Whether the presented chain's validity periods, issuer links,
+    /// signatures and CA constraints hold. `None` when no chain was presented.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain_valid: Option<bool>,
+    /// Problems in the presented certificate chain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain_issues: Vec<String>,
+    /// Whether the checked hostname matches the leaf certificate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hostname_matches: Option<bool>,
     /// SSH: key exchanges offered by the server.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ssh_kex: Vec<String>,
@@ -139,6 +153,17 @@ pub struct Evidence {
     /// `cloud`: a managed certificate's metadata (protocol `x509`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud_cert: Option<crate::cloud::CloudCert>,
+}
+
+impl Evidence {
+    /// Copy a presented certificate-chain report into this evidence.
+    pub fn with_chain(mut self, chain: crate::cert::ChainReport) -> Self {
+        self.chain = chain.chain;
+        self.chain_valid = chain.chain_valid;
+        self.chain_issues = chain.chain_issues;
+        self.hostname_matches = chain.hostname_matches;
+        self
+    }
 }
 
 impl Finding {
@@ -571,7 +596,7 @@ impl Coverage {
 
 /// The version of the report's JSON shape (`docs/reference/report.schema.json`).
 /// Additive changes bump the minor, breaking ones the major.
-pub const SCHEMA_VERSION: &str = "1.2";
+pub const SCHEMA_VERSION: &str = "1.3";
 
 /// Rows by status: every row, info included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -935,7 +960,7 @@ mod id_tests {
             }
         );
         assert!(r.findings.iter().all(|f| !f.id.is_empty()));
-        assert_eq!(r.schema_version, "1.2");
+        assert_eq!(r.schema_version, "1.3");
     }
 }
 

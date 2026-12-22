@@ -112,7 +112,7 @@ fn cnsa2_judges_ml_kem_1024() {
     args.extend(targets);
     let v = json(&args);
     assert_eq!(v["profile"], "cnsa2");
-    assert_eq!(v["schema_version"], "1.2");
+    assert_eq!(v["schema_version"], "1.3");
     assert_eq!(statuses(&v), ["not_pq", "pq", "not_pq"]);
     let f = &v["findings"];
     let detail = |i: usize| f[i]["detail"].as_str().unwrap().to_string();

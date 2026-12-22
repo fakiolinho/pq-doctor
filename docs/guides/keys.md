@@ -68,5 +68,7 @@ does not prove what TLS or SSH endpoints negotiate or present (use
 `pq-doctor signatures` for live certificate/signature algorithms and
 `probe`/`scan` for key exchange), does not inspect application code (use
 `code`), does not decrypt private keys or PKCS#12/JCEKS/BCFKS contents, and
-does not cover certificate chain/trust validation, code signing, HSM/key
-custody, KMS keys, or data at rest. Those remain explicit limitations.
+does not cover certificate chain/trust validation of local files, code
+signing, HSM/key custody, KMS keys, or data at rest. (Live TLS presented
+chains are checked by `pq-doctor signatures` and recorded by `probe`.) Those
+remain explicit limitations.

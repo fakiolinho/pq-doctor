@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Presented certificate-chain validation.** `pq-doctor signatures` and `probe` now capture the full certificate chain a TLS server presents (leaf plus intermediates) and check every certificate's validity, issuer/subject links, signature under the next certificate's key, CA constraints and the leaf hostname match (SAN, CN fallback), without a trust-anchor lookup or revocation check. Chain evidence is serialized as `chain`, `chain_valid`, `chain_issues` and `hostname_matches` (schema version `1.3`), included in `signatures` detail/CBOM and in classical exposure, and redacted with `--redact`. A presented chain containing a non-PQ certificate downgrades an otherwise PQ `signatures` row to `partial`. Docs, schema, MCP scope and tests updated.
+
 ## 0.38.0 - 2026-12-22
 
 ### Added

@@ -1,11 +1,12 @@
 //! Live TLS probes: does a server accept a post-quantum key exchange, and
 //! what does it pick when a client offers both?
 //!
-//! Certificates and handshake signatures are deliberately not validated.
-//! pq-doctor asks a narrow question (which key exchange, which signature
-//! scheme) and must work against `127.0.0.1`, self-signed origins and
-//! internal services with old certificates. It sends no secrets over these
-//! connections.
+//! Certificates and handshake signatures are recorded rather than used to
+//! refuse a connection: pq-doctor asks which key exchange and signature
+//! scheme a server uses and must work against `127.0.0.1`, self-signed
+//! origins and internal services with old certificates. The presented chain
+//! is inspected (linkage, signatures, validity, hostname) when certificates
+//! are recorded. It sends no secrets over these connections.
 
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -54,6 +55,9 @@ pub struct TlsProbe {
     pub endpoint: String,
     /// The server's certificate, parsed.
     pub cert: Option<crate::cert::CertInfo>,
+    /// The presented certificate chain's linkage, signatures, validity and
+    /// hostname check (leaf first; no trust-anchor lookup).
+    pub chain: crate::cert::ChainReport,
     /// The PQ group the server accepted when offered only PQ groups, or why
     /// the handshake failed.
     pub pq_only: Result<String, String>,
@@ -186,18 +190,21 @@ struct RecordingVerifier {
     provider: Arc<CryptoProvider>,
     scheme: Mutex<Option<SignatureScheme>>,
     leaf: Mutex<Option<Vec<u8>>>,
+    intermediates: Mutex<Vec<Vec<u8>>>,
 }
 
 impl ServerCertVerifier for RecordingVerifier {
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
+        intermediates: &[CertificateDer<'_>],
         _server_name: &ServerName<'_>,
         _ocsp_response: &[u8],
         _now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         *self.leaf.lock().unwrap() = Some(end_entity.as_ref().to_vec());
+        *self.intermediates.lock().unwrap() =
+            intermediates.iter().map(|c| c.as_ref().to_vec()).collect();
         Ok(ServerCertVerified::assertion())
     }
 
@@ -260,6 +267,7 @@ fn config(
         provider: provider.clone(),
         scheme: Mutex::new(None),
         leaf: Mutex::new(None),
+        intermediates: Mutex::new(Vec::new()),
     });
     let versions: &[&'static rustls::SupportedProtocolVersion] = if tls13_only {
         &[&rustls::version::TLS13]
@@ -939,6 +947,7 @@ struct Handshake {
     protocol: Option<String>,
     auth_scheme: Option<String>,
     cert: Option<crate::cert::CertInfo>,
+    chain: crate::cert::ChainReport,
     server: Option<String>,
     headers: Vec<(String, String)>,
 }
@@ -1028,17 +1037,28 @@ fn handshake_capture(
         });
     let protocol = conn.protocol_version().map(|v| format!("{v:?}"));
     let auth_scheme = verifier.scheme.lock().unwrap().map(|s| format!("{s:?}"));
-    let cert = verifier
-        .leaf
-        .lock()
-        .unwrap()
-        .as_deref()
-        .and_then(crate::cert::parse);
+    let leaf = verifier.leaf.lock().unwrap().clone();
+    let intermediates = verifier.intermediates.lock().unwrap().clone();
+    let cert = leaf.as_deref().and_then(crate::cert::parse);
+    let chain = match &leaf {
+        Some(l) => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            let mut presented = Vec::with_capacity(1 + intermediates.len());
+            presented.push(l.clone());
+            presented.extend(intermediates);
+            crate::cert::chain_report(&presented, Some(sni.unwrap_or(host)), now)
+        }
+        None => crate::cert::ChainReport::default(),
+    };
     Ok(Handshake {
         group,
         protocol,
         auth_scheme,
         cert,
+        chain,
         server,
         headers,
     })
@@ -1369,16 +1389,25 @@ fn probe_impl(
         }
     }
 
-    let (default_group, mut protocol, mut auth_scheme, mut cert, mut server) = match &mixed {
-        Ok(h) => (
-            h.group.clone(),
-            h.protocol.clone(),
-            h.auth_scheme.clone(),
-            h.cert.clone(),
-            h.server.clone(),
-        ),
-        Err(_) => (None, None, None, None, None),
-    };
+    let (default_group, mut protocol, mut auth_scheme, mut cert, mut chain, mut server) =
+        match &mixed {
+            Ok(h) => (
+                h.group.clone(),
+                h.protocol.clone(),
+                h.auth_scheme.clone(),
+                h.cert.clone(),
+                h.chain.clone(),
+                h.server.clone(),
+            ),
+            Err(_) => (
+                None,
+                None,
+                None,
+                None,
+                crate::cert::ChainReport::default(),
+                None,
+            ),
+        };
     // `--profile cnsa2`: does it take ML-KEM-1024? Only asked of a server
     // that answered at all.
     // Asked even when both default handshakes failed: a CNSA 2.0 server
@@ -1405,7 +1434,10 @@ fn probe_impl(
                     if mixed.is_err() {
                         protocol = protocol.or(h.protocol.clone());
                         auth_scheme = auth_scheme.or(h.auth_scheme.clone());
-                        cert = cert.or(h.cert.clone());
+                        if cert.is_none() {
+                            cert = h.cert.clone();
+                            chain = h.chain.clone();
+                        }
                         server = server.or(h.server.clone());
                     }
                     Ok(h.group.unwrap_or_else(|| "unknown".into()))
@@ -1440,6 +1472,7 @@ fn probe_impl(
             }
             if cert.is_none() {
                 cert = h.cert.clone();
+                chain = h.chain.clone();
             }
             if server.is_none() {
                 server = h.server.clone();
@@ -1472,6 +1505,7 @@ fn probe_impl(
     Ok(TlsProbe {
         endpoint: format!("{host}:{port}"),
         cert,
+        chain,
         pq_only,
         default_group,
         protocol,

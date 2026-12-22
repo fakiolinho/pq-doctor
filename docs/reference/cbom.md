@@ -2,7 +2,7 @@
 
 ## Certificate inventory
 
-Every TLS row records the server's certificate: key algorithm and size, signature algorithm, subject, issuer, validity and SHA-256 fingerprint. The table shows the key, and flags certificates that are expired or expire within 30 days:
+Every TLS row records the server's certificate and, when the server sends intermediates, the presented certificate chain: key algorithm and size, signature algorithm, subject, issuer, validity and SHA-256 fingerprint for each certificate, plus chain validation evidence (links, signatures, expiry, hostname match; no trust-anchor lookup). The table shows the leaf key, and flags certificates that are expired or expire within 30 days:
 
 ```
   + tls api.example.com:443   PQ ready      TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical)
@@ -27,12 +27,12 @@ Every document is validated against the official CycloneDX 1.6 schema in CI. It 
 |---|---|---|
 | One per endpoint | `protocol` (`tls` or `ssh`) | Version, and `cryptoRefArray` pointing at its algorithms. pq-doctor's verdict is in `properties` (`pq-doctor:status`, `pq-doctor:check`, `pq-doctor:detail`). |
 | One per algorithm | `algorithm` | Key exchange groups, signature schemes, SSH algorithms. `primitive` is `kem`, `key-agree` or `signature`, with **`nistQuantumSecurityLevel`**: 0 for classical, 3 for ML-KEM-768. |
-| One per certificate | `certificate` | Subject, issuer, validity, `signatureAlgorithmRef`, `subjectPublicKeyRef` |
+| One per presented certificate (leaf and chain) | `certificate` | Subject, issuer, validity, `signatureAlgorithmRef`, `subjectPublicKeyRef` |
 | One per certificate key | `related-crypto-material` | `public-key`, its algorithm and size |
 
 `cloud aws|gcp|azure --cbom` adds the account's managed certificates (ACM, Certificate Manager and Compute SSL certificates, Key Vault) as `certificate` components, from what the cloud lists: subject (the domain), validity, the key's algorithm and size when the cloud says, and `properties` `pq-doctor:provider`, `pq-doctor:resource` (the ARN, resource name or URL), `pq-doctor:san` per alternative name, `pq-doctor:in-use` (ACM) and `pq-doctor:sha256` (when the public PEM was listed). They have no protocol component: nothing was negotiated. Metadata only; no private key or secret is ever read ([Cloud accounts](../guides/cloud.md)).
 
-`dependencies` link each protocol to its algorithms and certificate, and each certificate to its key and signature algorithm.
+`dependencies` link each protocol to its algorithms and presented certificates, and each certificate to its key and signature algorithm.
 
 A `pq-doctor bundle` CBOM carries the report's labels (supplier, owner, environment and `--asset-label` entries) in `metadata.properties` as `pq-doctor:label:<key>`, so ownership travels with the inventory. Plain `--cbom` output does not add them.
 
