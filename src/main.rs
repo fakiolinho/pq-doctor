@@ -13,6 +13,7 @@ mod code;
 mod code_crypto;
 mod code_data;
 mod code_deploy;
+mod code_sign;
 mod diff;
 mod docker;
 mod ecs;
@@ -1409,7 +1410,7 @@ enum Cmd {
         #[arg(long)]
         fail_on_new: bool,
     },
-    /// Audit a repository's source code and deployment configs (PHP/Laravel, Node/JS/TS, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfiles/Compose/Kubernetes/Helm/nginx/Apache/HAProxy) for post-quantum gaps. Read-only and offline.
+    /// Audit a repository's source code and deployment configs (PHP/Laravel, Node/JS/TS, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfiles/Compose/Kubernetes/Helm/nginx/Apache/HAProxy) for post-quantum gaps, including data-at-rest, key-custody and code-signing/notarization references. Read-only and offline.
     #[command(display_order = 23)]
     Code {
         /// Repository or directory to scan

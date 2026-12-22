@@ -485,8 +485,14 @@ fn cert_finding(path: &str, info: &CertInfo) -> Finding {
         Status::NotPq => "classical key and signature; not PQ ready",
         _ => "algorithm unknown; cannot judge PQ readiness",
     };
+    let code_signing = info.eku.iter().any(|e| e == "codeSigning");
+    let eku_note = if code_signing {
+        " (code-signing EKU codeSigning)"
+    } else {
+        ""
+    };
     let detail = format!(
-        "{} certificate at {path}: key {}, certificate signed with {}; {verdict}",
+        "{} certificate at {path}{eku_note}: key {}, certificate signed with {}; {verdict}",
         info.subject,
         info.key_label(),
         info.signature_algorithm,

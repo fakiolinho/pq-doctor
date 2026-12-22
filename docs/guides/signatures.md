@@ -103,11 +103,13 @@ endpoint when one target is given (like `probe`).
   links it sent.
 - **No application data or credentials.** No HTTP request body, database login,
   SSH authentication or client certificate is sent.
-- **No application-level keys or code signing.** For certificate files and SSH
-  public keys on disk use [`pq-doctor keys`](keys.md); for application crypto
-  API use in source code use [`pq-doctor code`](code.md); for key exchange use
-  [`pq-doctor probe`](probing.md). HSM/keystore keys, KMS, data at rest and
-  code-signing stores remain explicit limitations.
+- **No application-level keys or code-signing verification.** For certificate
+  files and SSH public keys on disk use [`pq-doctor keys`](keys.md); for
+  application crypto API use and code-signing/notarization configuration in
+  source code use [`pq-doctor code`](code.md); for key exchange use
+  [`pq-doctor probe`](probing.md). HSM/keystore keys, KMS, data at rest,
+  signing private keys and signed-artifact verification remain explicit
+  limitations.
 - **Attestation v2 evidence.** `pq-doctor attest` folds live signature probes
   of its `--target` endpoints (the same checks as this command) and the
   certificate/SSH public-key inventory under the audited path into

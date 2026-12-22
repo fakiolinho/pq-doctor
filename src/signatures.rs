@@ -391,6 +391,7 @@ mod tests {
             key_size: None,
             curve: None,
             signature_algorithm: sig.into(),
+            eku: Vec::new(),
             not_before_unix: 0,
             not_after_unix: 0,
             sha256: String::new(),

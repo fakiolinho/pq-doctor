@@ -973,6 +973,7 @@ secrets { ike-1 { secret = x } }
                 key_size: Some(2048),
                 curve: None,
                 signature_algorithm: "sha256WithRSAEncryption".into(),
+                eku: Vec::new(),
                 not_before_unix: 0,
                 not_after_unix: 0,
                 sha256: "00".into(),

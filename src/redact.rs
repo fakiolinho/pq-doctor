@@ -797,6 +797,7 @@ mod tests {
             key_size: Some(256),
             curve: Some("P-256".into()),
             signature_algorithm: "ecdsa-with-SHA256".into(),
+            eku: Vec::new(),
             not_before_unix: 0,
             not_after_unix: 1_900_000_000,
             sha256: "ab".repeat(32),

@@ -428,6 +428,7 @@ pub(crate) mod tests {
             key_size: size,
             curve: curve.map(String::from),
             signature_algorithm: "sha256WithRSAEncryption".into(),
+            eku: Vec::new(),
             not_before_unix: 0,
             not_after_unix: 1_900_000_000,
             sha256: sha.into(),

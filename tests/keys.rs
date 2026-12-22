@@ -196,3 +196,42 @@ fn keys_inventories_jks_and_other_keystores() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_code_signing_eku() {
+    use rcgen::{CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, KeyPair};
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-eku-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let key = KeyPair::generate().unwrap();
+    let mut params = CertificateParams::new(vec!["signer.internal".into()]).unwrap();
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "Release Signer");
+    params.distinguished_name = dn;
+    params.extended_key_usages = vec![ExtendedKeyUsagePurpose::CodeSigning];
+    let cert = params.self_signed(&key).unwrap();
+    fs::write(dir.join("signer.pem"), cert.pem()).unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "x509-cert")
+        .unwrap();
+    assert!(row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("code-signing EKU codeSigning"));
+    assert_eq!(row["evidence"]["cert"]["eku"][0], "codeSigning");
+    let _ = fs::remove_dir_all(&dir);
+}
