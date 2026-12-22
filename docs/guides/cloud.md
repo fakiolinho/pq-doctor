@@ -1,6 +1,6 @@
 # Cloud accounts
 
-`pq-doctor cloud aws|gcp|azure` lists every TLS-terminating resource in an AWS account, a Google Cloud project or an Azure subscription, judges each one's TLS settings against what the provider documents about post-quantum key exchange, and lists the managed certificates for the [CBOM](../reference/cbom.md).
+`pq-doctor cloud aws|gcp|azure` lists every TLS-terminating resource in an AWS account, a Google Cloud project or an Azure subscription, judges each one's TLS settings against what the provider documents about post-quantum key exchange, and lists the managed certificates for the [CBOM](../reference/cbom.md). On AWS it also inventories KMS keys and data-at-rest encryption settings (S3, RDS, EBS default).
 
 ```bash
 pq-doctor cloud aws --online --all-regions
@@ -10,7 +10,7 @@ pq-doctor cloud azure --online --subscription "Shop Production" --fix
 
 | Cloud | Resources judged | Certificates listed |
 |---|---|---|
-| AWS | ALB and NLB listeners (every load balancer, not only ECS ones), CloudFront distributions, API Gateway custom domains | ACM |
+| AWS | ALB and NLB listeners (every load balancer, not only ECS ones), CloudFront distributions, API Gateway custom domains; KMS keys, S3 bucket encryption, RDS storage encryption, EBS default encryption | ACM |
 | Google Cloud | Target HTTPS and SSL proxies (Application Load Balancers, proxy Network Load Balancers) and their SSL policies | Certificate Manager, Compute Engine SSL certificates |
 | Azure | Front Door (Standard and Premium) endpoints and custom domains, Application Gateway TLS policies, App Service and Function apps | Key Vault |
 
@@ -44,7 +44,7 @@ pq-doctor cloud aws --from-json ./aws-out/ --json -o aws.json
 | `asset` (unless `--asset`) | the account id | the project id | the subscription id |
 | `labels` (under any `--asset-label`) | `cloud=aws`, `regions=<the regions scanned or seen>` | `cloud=gcp` | `cloud=azure` |
 
-Rows: one per listener, distribution, domain, proxy, gateway policy or app, then one `info` row per certificate (check `cloud-cert`). Certificate rows are not verdicts: every certificate there is classical today, and key exchange is what protects recorded traffic. Their metadata (key algorithm and size, expiry, domains, state) is in the row's `evidence.cloud_cert` and becomes a certificate in `--cbom`; nothing private is read. Each check is in the [findings glossary](../reference/findings.md#cloud-accounts).
+Rows: one per listener, distribution, domain, proxy, gateway policy or app, then one `info` row per certificate (check `cloud-cert`), then on AWS one row per KMS key, S3 bucket, RDS instance and EBS default-encryption region (`aws-kms-key`, `aws-s3-encryption`, `aws-rds-encryption`, `aws-ebs-default-encryption`). Certificate rows are not verdicts: every certificate there is classical today, and key exchange is what protects recorded traffic. Their metadata (key algorithm and size, expiry, domains, state) is in the row's `evidence.cloud_cert` and becomes a certificate in `--cbom`; nothing private is read. Data-at-rest/KMS rows are inferred from metadata only; they do not verify deployed encryption or key custody beyond what the API reports. Each check is in the [findings glossary](../reference/findings.md#cloud-accounts).
 
 `--redact` replaces account, project and subscription ids, resource group and resource names (also inside ARNs and resource ids), host names and addresses with pseudonyms, in every format and in the CBOM. `--strict` and `--min-coverage` work as for every command; with only certificates (info rows) there is nothing to judge (exit 3).
 
@@ -69,22 +69,40 @@ The region is `--region` (repeatable), else `AWS_REGION`, `AWS_DEFAULT_REGION`, 
 
 CloudFront's ML-KEM covers viewer (client to edge) connections; CloudFront to your origin is a separate connection (an ALB origin is judged on its own row). The fixes: `aws elbv2 modify-listener --ssl-policy <PQ policy>` for listeners, `aws apigateway update-domain-name` with the PQ policy and `endpointAccessMode` `STRICT` for API domains ([how](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-custom-domain-tls-version.html); enhanced policies can't be combined with mutual TLS or HTTP API mappings), and `redirect-to-https` for CloudFront behaviors that allow HTTP. Load balancers without TLS listeners and gateway load balancers are listed under the table, not judged.
 
+**Data at rest and KMS**
+
+| Resource | PQ ready | Not PQ ready | Info |
+|---|---|---|---|
+| KMS key (`aws-kms-key`) | `SYMMETRIC_DEFAULT`, `AES_256`, `HMAC_256`/`384`/`512`; `ML_DSA_*`, `ML_KEM_*`, `SLH_DSA_*` key specs | `RSA_*`, `ECC_*`, `SM2` key specs *(partly ready: `AES_128`, `HMAC_224`)* | key spec missing or not classified; rotation/state appear in the detail |
+| S3 bucket (`aws-s3-encryption`) | default `SSEAlgorithm` `AES256` (SSE-S3) or `aws:kms` (SSE-KMS; AES-256 data encryption with a symmetric KMS key) | | no explicit bucket encryption configuration (S3 still applies SSE-S3 by default to new objects since January 2023); configuration not in the input; unrecognised algorithm |
+| RDS instance (`aws-rds-encryption`) | `StorageEncrypted=true` (AES-256 with a symmetric KMS key) | `StorageEncrypted=false` | `StorageEncrypted` missing from the input |
+| EBS default (`aws-ebs-default-encryption`) | `EbsEncryptionByDefault=true` in the region | `EbsEncryptionByDefault=false` | |
+
+Key specs and encryption settings are inferred from API metadata; KMS key custody, rotation status (reported when fetched), existing unencrypted volumes and deployed encryption are only as reliable as the input. `--fix` gives the replacement-key, S3 bucket-encryption, RDS encrypted-snapshot restore and EBS-default commands.
+
 **What it runs** (read-only, `--output json`):
 
 ```bash
 aws sts get-caller-identity
 aws ec2 describe-regions                                  # --all-regions only
 aws cloudfront list-distributions
+aws s3api list-buckets
+aws s3api get-bucket-encryption --bucket <bucket>         # per bucket
 # in each region:
 aws elbv2 describe-load-balancers
 aws elbv2 describe-listeners --load-balancer-arn <arn>    # per ALB and NLB
 aws apigateway get-domain-names
 aws acm list-certificates --includes keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1
+aws rds describe-db-instances
+aws ec2 get-ebs-encryption-by-default
+aws kms list-keys
+aws kms describe-key --key-id <key-id>                    # per key
+aws kms get-key-rotation-status --key-id <key-id>         # per key (best effort)
 ```
 
-`acm list-certificates` lists only RSA 1024/2048 certificates unless `--includes keyTypes=...` names the others. Contacted: `sts.<home region>.amazonaws.com`, `ec2.<home region>.amazonaws.com` (with `--all-regions`), `cloudfront.amazonaws.com`, and `elasticloadbalancing.`, `apigateway.` and `acm.<region>.amazonaws.com` per region.
+`acm list-certificates` lists only RSA 1024/2048 certificates unless `--includes keyTypes=...` names the others. Contacted: `sts.<home region>.amazonaws.com`, `ec2.<home region>.amazonaws.com` (with `--all-regions` or in each region), `s3.<home region>.amazonaws.com`, `cloudfront.amazonaws.com`, and `elasticloadbalancing.`, `apigateway.`, `acm.`, `kms.` and `rds.<region>.amazonaws.com` per region.
 
-**Offline:** run the same commands, one file per command and region (`> elbv2-lbs.eu-west-1.json`, ...), and give the directory. The account id comes from `sts get-caller-identity` or, without it, from the ARNs; regions from the ARNs and host names.
+**Offline:** run the same commands, one file per command and region (`> elbv2-lbs.eu-west-1.json`, ...), and give the directory. The account id comes from `sts get-caller-identity` or, without it, from the ARNs; regions from the ARNs and host names. `get-bucket-encryption` output has no bucket name: add `"Bucket": "<bucket>"` (the live run does this itself), for example `aws s3api get-bucket-encryption --bucket B | jq '. + {Bucket: "B"}' > s3-enc-B.json`. EBS default-encryption output has no region: add `"Region": "<region>"` (the live run passes it) for each region's file. KMS rotation is merged from `get-key-rotation-status` by the live run; saved `describe-key` output still grades the key spec/usage without it.
 
 **Minimal IAM policy.** `sts:GetCallerIdentity` needs no permission. API Gateway's read action is `apigateway:GET` on the resource path.
 
@@ -97,10 +115,17 @@ aws acm list-certificates --includes keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_409
       "Effect": "Allow",
       "Action": [
         "ec2:DescribeRegions",
+        "ec2:GetEbsEncryptionByDefault",
         "elasticloadbalancing:DescribeLoadBalancers",
         "elasticloadbalancing:DescribeListeners",
         "cloudfront:ListDistributions",
-        "acm:ListCertificates"
+        "acm:ListCertificates",
+        "s3:ListAllMyBuckets",
+        "s3:GetEncryptionConfiguration",
+        "rds:DescribeDBInstances",
+        "kms:ListKeys",
+        "kms:DescribeKey",
+        "kms:GetKeyRotationStatus"
       ],
       "Resource": "*"
     },

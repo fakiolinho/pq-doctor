@@ -3952,7 +3952,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 )?);
             }
             let mut footer = format!(
-                "{FOOTER}\nCloud rows are judged from each resource's TLS settings and the provider's documentation; they need no connection{}.",
+                "{FOOTER}\nCloud rows are judged from each resource's TLS settings and, on AWS, KMS/data-at-rest metadata and the provider's documentation; they need no connection{}.",
                 if *probe {
                     ""
                 } else {
