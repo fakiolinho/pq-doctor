@@ -1462,7 +1462,7 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
-    /// Build a signed post-quantum readiness attestation (.zip, format pq-doctor-attestation/2): audit the project, this host (unless --no-host) and targets, probe targets for signature readiness, scan the path for certificate/SSH public keys, and add attestation.json plus auth-evidence.json with explicit claims, subject binding, evidence hashes, validity and limitations. Requires -o FILE.zip, --sign-key and --sign-pq-key.
+    /// Build a signed post-quantum readiness attestation (.zip, format pq-doctor-attestation/3): audit the project, this host (unless --no-host) and targets, probe targets for signature readiness, scan the path for certificate/SSH public keys, record source/config data-at-rest and key-custody inventory, and add attestation.json plus auth-evidence.json and data-evidence.json with explicit claims, subject binding, evidence hashes, validity and limitations. Requires -o FILE.zip, --sign-key and --sign-pq-key.
     #[command(display_order = 26)]
     Attest {
         /// Repository or source directory to audit
@@ -2772,6 +2772,13 @@ fn scan_host(cli: &Cli, timeout: Duration) -> Result<(Vec<Finding>, String)> {
     Ok((findings, footer))
 }
 
+struct AuditOutcome {
+    findings: Vec<Finding>,
+    footer: String,
+    root_asset: Option<String>,
+    data: Option<crate::code_data::Inventory>,
+}
+
 /// `bundle` and `attest`: collect the audit, sign the report, and write the
 /// signed zip (with attestation.json when `spec` is set).
 fn bundle_like(
@@ -2787,13 +2794,19 @@ fn bundle_like(
     } else {
         "bundle target"
     };
-    let (mut findings, footer, root_asset) =
-        collect_audit(cli, path, targets, no_host, timeout, purpose)?;
+    let AuditOutcome {
+        mut findings,
+        footer,
+        root_asset,
+        data: data_inventory,
+    } = collect_audit(cli, path, targets, no_host, timeout, purpose)?;
     let mut auth_findings = if spec.is_some() {
         Some(collect_auth_evidence(cli, path, targets, timeout)?)
     } else {
         None
     };
+    let mut data_evidence =
+        data_inventory.map(|inv| attestation::DataEvidence::from_inventory(&inv));
     if no_host && cli.asset.is_none() {
         if let Some(name) = root_asset {
             cli.default_asset(Some(name));
@@ -2809,6 +2822,9 @@ fn bundle_like(
             if let Some((live, keys_findings, _)) = auth_findings.as_mut() {
                 r.findings(live);
                 r.findings(keys_findings);
+            }
+            if let Some(ev) = data_evidence.as_mut() {
+                ev.redact(r);
             }
             redacted_footer = r.text(&footer);
             redacted_footer.as_str()
@@ -2850,6 +2866,7 @@ fn bundle_like(
         pq_key: cli.sign_pq_key.as_deref(),
         attestation: spec,
         attestation_auth: auth_evidence.as_ref(),
+        attestation_data: data_evidence.as_ref(),
         targets,
     })?;
     write_private(output, &built.bytes).with_context(|| format!("writing {}", output.display()))?;
@@ -2909,9 +2926,10 @@ fn collect_audit(
     no_host: bool,
     timeout: Duration,
     purpose: &'static str,
-) -> Result<(Vec<Finding>, String, Option<String>)> {
+) -> Result<AuditOutcome> {
     let mut findings = Vec::new();
     let mut footers: Vec<String> = Vec::new();
+    let mut data_inventory = None;
     if !no_host {
         let (mut host_findings, host_footer) = scan_host(cli, timeout)?;
         report::assign_sections(&mut host_findings);
@@ -2932,6 +2950,7 @@ fn collect_audit(
     if scanned_code {
         findings.extend(code_scan.findings.clone());
         footers.push(code_scan.footer.clone());
+        data_inventory = Some(code_scan.data);
     }
     if !targets.is_empty() {
         let mut parsed = Vec::new();
@@ -2948,7 +2967,12 @@ fn collect_audit(
         findings.extend(target::probe_all(&parsed, timeout, 16));
         drop(spin);
     }
-    Ok((findings, footers.join("\n"), root_asset))
+    Ok(AuditOutcome {
+        findings,
+        footer: footers.join("\n"),
+        root_asset,
+        data: data_inventory,
+    })
 }
 
 /// `merge`: read the reports, build the fleet, print it. Reads only the
@@ -4342,8 +4366,12 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             no_host,
             ..
         }) => {
-            let (findings, footer, root_asset) =
-                collect_audit(&cli, path, targets, *no_host, timeout, "audit target")?;
+            let AuditOutcome {
+                findings,
+                footer,
+                root_asset,
+                ..
+            } = collect_audit(&cli, path, targets, *no_host, timeout, "audit target")?;
             if *no_host && cli.wants_default_asset() {
                 if let Some(name) = root_asset {
                     cli.default_asset(Some(name));

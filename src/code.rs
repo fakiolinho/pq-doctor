@@ -66,6 +66,8 @@ pub struct Scan {
     pub root: PathBuf,
     /// Source files read across all supported stacks.
     pub source_files: usize,
+    /// Data-at-rest and key-custody inventory collected during the scan.
+    pub data: crate::code_data::Inventory,
 }
 
 /// A mechanical, safe edit: one source line changed to another.
@@ -5433,6 +5435,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
         fixes: src.fixes,
         root,
         source_files,
+        data: src.data,
     })
 }
 
