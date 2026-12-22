@@ -984,11 +984,20 @@ pub fn cloud(
                         l.join(" ")
                     ));
                 }
+                runs.push(format!(
+                    "{gate}gcloud kms locations list --project={project} --format=json"
+                ));
+                runs.push(format!(
+                    "{gate}gcloud kms keyrings list --location=<location> --project={project} --format=json"
+                ));
+                runs.push(format!(
+                    "{gate}gcloud kms keys list --location=<location> --keyring=<keyring> --project={project} --format=json"
+                ));
                 outbound.push(format!(
                     "{gate}{}:443/tcp: the Google Cloud APIs, HTTPS, {via} (gcloud may also refresh its token at oauth2.googleapis.com)",
                     crate::cloud::gcp::API_HOSTS.join(":443/tcp, ")
                 ));
-                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer, roles/certificatemanager.viewer, roles/storage.objectViewer/bucket viewer and roles/cloudsql.viewer as needed on the project (or the list permissions in the cloud guide); Cloud KMS keys are accepted from saved gcloud JSON only"));
+                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer, roles/certificatemanager.viewer, roles/storage.objectViewer/bucket viewer, roles/cloudsql.viewer and roles/cloudkms.viewer (or the list permissions in the cloud guide)"));
             }
             Provider::Azure => {
                 let sub = scope

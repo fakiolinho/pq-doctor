@@ -388,7 +388,7 @@ One row per disk from `gcloud compute disks list`. **PQ ready**: Compute Engine 
 
 ### Google Cloud KMS key {#gcp-kms-key}
 
-One row per Cloud KMS key from saved `gcloud kms keys list` output (not collected live). **PQ ready**: `GOOGLE_SYMMETRIC_ENCRYPTION`, `AES_256`, `HMAC_SHA256`+ and `PQ_*`/`ML_DSA*`/`ML_KEM*`/`SLH_*` algorithms. **partly ready**: `AES_128`/`HMAC_224`. **not PQ ready**: `RSA_*`/`EC_SIGN_*`/`EC_DECRYPT_*` classical asymmetric algorithms. **info**: algorithm missing/unknown. Detail carries purpose, primary state and rotation period; no key material is read.
+One row per Cloud KMS key from live `gcloud kms locations list` / `keyrings list` / `keys list` enumeration or saved `gcloud kms keys list` output. **PQ ready**: `GOOGLE_SYMMETRIC_ENCRYPTION`, `AES_256`, `HMAC_SHA256`+ and `PQ_*`/`ML_DSA*`/`ML_KEM*`/`SLH_*` algorithms. **partly ready**: `AES_128`/`HMAC_224`. **not PQ ready**: `RSA_*`/`EC_SIGN_*`/`EC_DECRYPT_*` classical asymmetric algorithms. **info**: algorithm missing/unknown. Detail carries purpose, primary state and rotation period; no key material is read.
 
 ### Google Cloud SQL instance encryption {#gcp-cloudsql-encryption}
 
