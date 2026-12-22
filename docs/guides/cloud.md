@@ -1,6 +1,6 @@
 # Cloud accounts
 
-`pq-doctor cloud aws|gcp|azure` lists every TLS-terminating resource in an AWS account, a Google Cloud project or an Azure subscription, judges each one's TLS settings against what the provider documents about post-quantum key exchange, and lists the managed certificates for the [CBOM](../reference/cbom.md). On AWS it also inventories KMS keys and data-at-rest encryption settings (S3, RDS, EBS default).
+`pq-doctor cloud aws|gcp|azure` lists every TLS-terminating resource in an AWS account, a Google Cloud project or an Azure subscription, judges each one's TLS settings against what the provider documents about post-quantum key exchange, and lists the managed certificates for the [CBOM](../reference/cbom.md). It also inventories data-at-rest settings and key custody: AWS KMS keys, S3 bucket encryption, RDS storage encryption and EBS default encryption; GCP Cloud Storage buckets and Compute disks; Azure Key Vault keys and Storage account encryption.
 
 ```bash
 pq-doctor cloud aws --online --all-regions
@@ -11,8 +11,8 @@ pq-doctor cloud azure --online --subscription "Shop Production" --fix
 | Cloud | Resources judged | Certificates listed |
 |---|---|---|
 | AWS | ALB and NLB listeners (every load balancer, not only ECS ones), CloudFront distributions, API Gateway custom domains; KMS keys, S3 bucket encryption, RDS storage encryption, EBS default encryption | ACM |
-| Google Cloud | Target HTTPS and SSL proxies (Application Load Balancers, proxy Network Load Balancers) and their SSL policies | Certificate Manager, Compute Engine SSL certificates |
-| Azure | Front Door (Standard and Premium) endpoints and custom domains, Application Gateway TLS policies, App Service and Function apps | Key Vault |
+| Google Cloud | Target HTTPS and SSL proxies (Application Load Balancers, proxy Network Load Balancers) and their SSL policies; Cloud Storage bucket and Compute disk encryption | Certificate Manager, Compute Engine SSL certificates |
+| Azure | Front Door (Standard and Premium) endpoints and custom domains, Application Gateway TLS policies, App Service and Function apps; Key Vault keys, Storage account encryption | Key Vault |
 
 The verdicts need no connection to the resources: they come from each resource's TLS policy and the provider's documentation (sources below), and are marked inferred. `--probe` also connects to the public endpoints it found (load balancer DNS names and IPs, CloudFront, API, Front Door and App Service host names) for a TLS handshake each, as [`probe`](probing.md) does, with `--parallel` and `--rate`. Probing is off by default.
 
@@ -44,7 +44,7 @@ pq-doctor cloud aws --from-json ./aws-out/ --json -o aws.json
 | `asset` (unless `--asset`) | the account id | the project id | the subscription id |
 | `labels` (under any `--asset-label`) | `cloud=aws`, `regions=<the regions scanned or seen>` | `cloud=gcp` | `cloud=azure` |
 
-Rows: one per listener, distribution, domain, proxy, gateway policy or app, then one `info` row per certificate (check `cloud-cert`), then on AWS one row per KMS key, S3 bucket, RDS instance and EBS default-encryption region (`aws-kms-key`, `aws-s3-encryption`, `aws-rds-encryption`, `aws-ebs-default-encryption`). Certificate rows are not verdicts: every certificate there is classical today, and key exchange is what protects recorded traffic. Their metadata (key algorithm and size, expiry, domains, state) is in the row's `evidence.cloud_cert` and becomes a certificate in `--cbom`; nothing private is read. Data-at-rest/KMS rows are inferred from metadata only; they do not verify deployed encryption or key custody beyond what the API reports. Each check is in the [findings glossary](../reference/findings.md#cloud-accounts).
+Rows: one per listener, distribution, domain, proxy, gateway policy or app, then one `info` row per certificate (check `cloud-cert`), then data-at-rest/key-custody rows: AWS KMS keys, S3 buckets, RDS instances and EBS default-encryption regions; GCP Cloud Storage buckets and Compute disks; Azure Key Vault keys and Storage accounts (`aws-kms-key`, `aws-s3-encryption`, `aws-rds-encryption`, `aws-ebs-default-encryption`, `gcp-bucket-encryption`, `gcp-disk-encryption`, `azure-keyvault-key`, `azure-storage-encryption`). Certificate rows are not verdicts: every certificate there is classical today, and key exchange is what protects recorded traffic. Their metadata (key algorithm and size, expiry, domains, state) is in the row's `evidence.cloud_cert` and becomes a certificate in `--cbom`; nothing private is read. Data-at-rest/KMS rows are inferred from metadata only; they do not verify deployed encryption or key custody beyond what the API reports. Each check is in the [findings glossary](../reference/findings.md#cloud-accounts).
 
 `--redact` replaces account, project and subscription ids, resource group and resource names (also inside ARNs and resource ids), host names and addresses with pseudonyms, in every format and in the CBOM. `--strict` and `--min-coverage` work as for every command; with only certificates (info rows) there is nothing to judge (exit 3).
 
@@ -168,13 +168,17 @@ gcloud compute ssl-policies list
 gcloud compute forwarding-rules list
 gcloud compute ssl-certificates list
 gcloud certificate-manager certificates list
+gcloud storage buckets list
+gcloud compute disks list
 ```
 
 The `compute` lists cover global and regional resources together. `gcloud certificate-manager certificates list` lists the global location; for regional Certificate Manager certificates, save `gcloud certificate-manager certificates list --location=<region> --format=json` too and give it with `--from-json`. Certificates whose public PEM is in the output get their key algorithm, size and SHA-256 from it. Contacted: `compute.googleapis.com` and `certificatemanager.googleapis.com` (gcloud may also refresh its token at `oauth2.googleapis.com`).
 
+**Data at rest.** `gcloud storage buckets list` and `gcloud compute disks list` add one `pq` row per Cloud Storage bucket (`gcp-bucket-encryption`) and Compute Engine disk (`gcp-disk-encryption`). Google encrypts both with AES-256 at rest by default using Google-managed keys; the row's detail names the CMEK key when `encryption.defaultKmsKeyName` or `diskEncryptionKey.kmsKeyName` is configured and asks you to verify that Cloud KMS key's algorithm (symmetric AES-256 verifies with `GOOGLE_SYMMETRIC_ENCRYPTION`), custody and rotation. The `pq` verdict is an inferred default-encryption fact, not proof that a bucket policy or CMEK configuration is complete; Cloud KMS key inventory is not yet collected live.
+
 **Offline:** the same commands with `--format=json`, one file each. The project comes from the resources' URLs, or from `gcloud config list --format=json`.
 
-**Permissions.** The predefined roles `roles/compute.viewer` and `roles/certificatemanager.viewer` on the project, or a custom role with only: `compute.targetHttpsProxies.list`, `compute.regionTargetHttpsProxies.list`, `compute.targetSslProxies.list`, `compute.sslPolicies.list`, `compute.regionSslPolicies.list`, `compute.globalForwardingRules.list`, `compute.forwardingRules.list`, `compute.sslCertificates.list`, `compute.regionSslCertificates.list`, `certificatemanager.certs.list`.
+**Permissions.** The predefined roles `roles/compute.viewer`, `roles/certificatemanager.viewer` and `roles/storage.buckets.list` (e.g. `roles/storage.objectViewer`/bucket viewer) on the project, or a custom role with only: `compute.targetHttpsProxies.list`, `compute.regionTargetHttpsProxies.list`, `compute.targetSslProxies.list`, `compute.sslPolicies.list`, `compute.regionSslPolicies.list`, `compute.globalForwardingRules.list`, `compute.forwardingRules.list`, `compute.sslCertificates.list`, `compute.regionSslCertificates.list`, `compute.disks.list`, `storage.buckets.list`, `certificatemanager.certs.list`.
 
 ## Azure
 
@@ -205,13 +209,18 @@ az afd profile list
 az afd endpoint list --profile-name <profile> --resource-group <rg>        # per Front Door profile
 az afd custom-domain list --profile-name <profile> --resource-group <rg>   # per Front Door profile
 az webapp list
+az storage account list
 az keyvault list
 az keyvault certificate list --vault-name <vault>                          # per vault
 az keyvault certificate show --id <certificate id>                         # per certificate
+az keyvault key list --vault-name <vault>                                  # per vault
+az keyvault key show --id <key id>                                         # per key
 ```
 
 `az keyvault certificate show` returns the certificate's metadata and policy (key type and size, subject, names, expiry); pq-doctor never calls `az keyvault secret show`, which would return the private key. Contacted: `management.azure.com` and `<vault>.vault.azure.net` per Key Vault (az may also refresh its token at `login.microsoftonline.com`).
 
-**Offline:** the same commands, one file each. The subscription comes from `az account show`, or from the resource ids.
+**Data at rest and Key Vault keys.** `az keyvault key list` + `az keyvault key show` add one `azure-keyvault-key` row per key: `ML-DSA`/`ML-KEM`/`SLH` key types `pq`; `RSA`/`RSA-HSM`/`EC`/`EC-HSM` `not_pq` (classical asymmetric); `oct` or missing/unknown `info`. Only metadata (`kid`, `kty`, `key_ops`, attributes) is read — never private key material or secrets. `az storage account list` adds one `azure-storage-encryption` row per account: platform-managed `Microsoft.Storage` encryption `pq` (AES-256), customer-managed Key Vault keys `info` (verify the Key Vault key type/custody), disabled services `not_pq`, missing metadata `info`. `--fix` gives the key-rotation and storage-encryption steps.
 
-**Permissions.** The built-in **Reader** role on the subscription covers everything but Key Vault certificates. For those: **Key Vault Reader** on each vault that uses Azure RBAC ("read metadata of key vaults and its certificates, keys, and secrets", without secret values or key material: [built-in roles](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/security#key-vault-reader)), or the `list` and `get` certificate permissions in a vault's access policy. Without them the vault is a note under the table.
+**Offline:** the same commands, one file each (`az keyvault key show` outputs work directly; `az keyvault key list` alone has no `kty`, so include `show` output for key types). The subscription comes from `az account show`, or from the resource ids.
+
+**Permissions.** The built-in **Reader** role on the subscription covers everything including Storage accounts, but not Key Vault certificates/keys. For those: **Key Vault Reader** on each vault that uses Azure RBAC ("read metadata of key vaults and its certificates, keys, and secrets", without secret values or key material: [built-in roles](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/security#key-vault-reader)), or the `list` and `get` certificate/key permissions in a vault's access policy. Without them the vault is a note under the table.
