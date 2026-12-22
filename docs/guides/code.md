@@ -36,7 +36,9 @@ the changes, checking each line still matches the scan:
 TLS pins across all supported stacks and runtime upgrades are left as printed fix steps; they need human judgment. `--write` changes only files under the scanned repository, never `.env`, and refuses if a line changed since the scan. `--diff` cannot be combined with `--json` or `--cbom`.
 
 For example, a Laravel PostgreSQL fix explains why `sslmode=prefer` falls back
-to plaintext and what to prepare before changing it to `verify-full`:
+to plaintext, what to prepare before changing it to `verify-full`, and checks
+the file's `default` connection (`env('DB_CONNECTION', 'mysql')` here) so it can
+warn when the active driver may not be `pgsql`:
 
 ```text
 Safe fix (1):

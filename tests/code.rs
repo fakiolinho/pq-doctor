@@ -47,10 +47,13 @@ fn laravel_fixture() -> PathBuf {
         &root,
         "config/database.php",
         r#"<?php
-return ['connections' => ['pgsql' => [
-    'driver' => 'pgsql',
-    'sslmode' => env('DB_SSLMODE', 'prefer'),
-]]];
+return [
+    'default' => env('DB_CONNECTION', 'mysql'),
+    'connections' => ['pgsql' => [
+        'driver' => 'pgsql',
+        'sslmode' => env('DB_SSLMODE', 'prefer'),
+    ]],
+];
 "#,
     );
     write(
@@ -159,11 +162,11 @@ fn code_diff_prints_without_writing_and_write_applies_fix() {
     let diff = String::from_utf8_lossy(&out.stdout);
     assert!(diff.contains("--- a/config/database.php"), "{diff}");
     assert!(
-        diff.contains("-    'sslmode' => env('DB_SSLMODE', 'prefer'),"),
+        diff.contains("-        'sslmode' => env('DB_SSLMODE', 'prefer'),"),
         "{diff}"
     );
     assert!(
-        diff.contains("+    'sslmode' => env('DB_SSLMODE', 'verify-full'),"),
+        diff.contains("+        'sslmode' => env('DB_SSLMODE', 'verify-full'),"),
         "{diff}"
     );
     // The explanation goes to stderr, so stdout stays a plain patch.
@@ -173,6 +176,8 @@ fn code_diff_prints_without_writing_and_write_applies_fix() {
     assert!(notes.contains("falls back to plaintext"), "{notes}");
     assert!(notes.contains("Before applying:"), "{notes}");
     assert!(notes.contains("sslrootcert"), "{notes}");
+    assert!(notes.contains("default connection is 'mysql'"), "{notes}");
+    assert!(notes.contains("DB_CONNECTION=pgsql"), "{notes}");
     assert!(notes.contains("git apply"), "{notes}");
     assert!(
         !diff.contains("Why:"),

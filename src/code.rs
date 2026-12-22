@@ -134,6 +134,7 @@ struct Source {
     tls_pins: Vec<Loc>,
     openssl_pins: Vec<Loc>,
     sslmode: Option<(String, Option<String>, String, usize)>,
+    db_connection: Option<(Option<String>, String)>,
     fixes: Vec<SafeFix>,
     crypto_uses: Vec<crate::code_crypto::CryptoUse>,
     node: NodeSource,
@@ -2746,6 +2747,57 @@ fn parse_sslmode(text: &str) -> Option<(String, Option<String>, String, usize)> 
     None
 }
 
+/// Laravel's `'default' => env('DB_CONNECTION', 'mysql')` line: the env
+/// variable (if any) and its fallback driver.
+fn parse_default_connection(text: &str) -> Option<(Option<String>, String)> {
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//")
+            || trimmed.starts_with('#')
+            || trimmed.starts_with('*')
+            || trimmed.starts_with("/*")
+        {
+            continue;
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        if !(lower.starts_with("'default'") || lower.starts_with("\"default\""))
+            || !trimmed.contains("=>")
+        {
+            continue;
+        }
+        let Some((_, rhs)) = trimmed.split_once("=>") else {
+            continue;
+        };
+        let values = quoted_values(rhs);
+        if values.is_empty() {
+            continue;
+        }
+        if lower.contains("env(") && values.len() >= 2 {
+            return Some((Some(values[0].clone()), values[1].to_ascii_lowercase()));
+        }
+        return Some((None, values[0].to_ascii_lowercase()));
+    }
+    None
+}
+
+fn db_connection_note(default: &Option<(Option<String>, String)>) -> String {
+    match default {
+        Some((Some(env), name)) if name == "pgsql" => format!(
+            "The config's default connection is 'pgsql' via env('{env}', 'pgsql'), so this block is active unless the environment overrides {env} to another driver."
+        ),
+        Some((None, name)) if name == "pgsql" => {
+            "The config's default connection is 'pgsql', so this block is active unless the environment overrides DB_CONNECTION to another driver.".to_string()
+        }
+        Some((Some(env), name)) => format!(
+            "The config's default connection is '{name}' via env('{env}', '{name}'), not 'pgsql', so this edit only changes the pgsql block and may be unused. Confirm the app actually uses PostgreSQL (DB_CONNECTION=pgsql or a PostgreSQL DATABASE_URL) in every environment; where the default stays '{name}', configure TLS certificate/hostname verification for that driver instead."
+        ),
+        Some((None, name)) => format!(
+            "The config's default connection is '{name}', not 'pgsql', so this edit only changes the pgsql block and may be unused. Confirm the app actually uses PostgreSQL (DB_CONNECTION=pgsql or a PostgreSQL DATABASE_URL) in every environment; where the default stays '{name}', configure TLS certificate/hostname verification for that driver instead."
+        ),
+        None => "The config's default connection could not be read; confirm the app actually uses PostgreSQL (DB_CONNECTION=pgsql or a PostgreSQL DATABASE_URL) or this pgsql block may be unused.".to_string(),
+    }
+}
+
 /// Byte spans (content start, content end) of single/double-quoted PHP strings.
 fn quoted_spans(s: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
@@ -2978,6 +3030,8 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
             src.php_files += 1;
             if r == "config/database.php" {
                 src.sslmode = parse_sslmode(&text);
+                src.db_connection = parse_default_connection(&text);
+                let conn_note = db_connection_note(&src.db_connection);
                 if let Some((value, _, _, line)) = &src.sslmode {
                     if matches!(value.as_str(), "disable" | "allow" | "prefer") {
                         if let Some(old_line) = text.lines().nth(line.saturating_sub(1)) {
@@ -2998,7 +3052,9 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
                                     why: format!(
                                         "{why} verify-full requires TLS and verifies both the CA chain and hostname; it also lets libpq negotiate TLS 1.3 with X25519MLKEM768 when the server and client support it."
                                     ),
-                                    prerequisite: "The PostgreSQL server must have TLS enabled and the app must trust its CA certificate (set sslrootcert in the connection config or install the CA in the system trust store). With verify-full, a missing or untrusted CA, or a hostname mismatch, makes connections fail instead of falling back to plaintext. Check DB_SSLMODE, environment overrides and deployment configs so they do not re-enable a weaker mode.".to_string(),
+                                    prerequisite: format!(
+                                        "The PostgreSQL server must have TLS enabled and the app must trust its CA certificate (set sslrootcert in the connection config or install the CA in the system trust store). With verify-full, a missing or untrusted CA, or a hostname mismatch, makes connections fail instead of falling back to plaintext. Check DB_SSLMODE, environment overrides and deployment configs so they do not re-enable a weaker mode. {conn_note}"
+                                    ),
                                 });
                             }
                         }
@@ -3637,6 +3693,13 @@ fn db_row(src: &Source) -> Option<Finding> {
             ],
         ),
     };
+    let mut steps = steps;
+    if src.db_connection.is_some() {
+        steps.push(step(format!(
+            "Connection check: {}",
+            db_connection_note(&src.db_connection)
+        )));
+    }
     let fix = remedy(summary, steps, "pq-doctor probe postgres://<host>:5432");
     Some(
         Finding::new("Database TLS config (PostgreSQL)", status, detail)
@@ -5042,10 +5105,13 @@ mod tests {
             root,
             "config/database.php",
             r#"<?php
-return ['connections' => ['pgsql' => [
-    'driver' => 'pgsql',
-    'sslmode' => env('DB_SSLMODE', 'prefer'),
-]]];
+return [
+    'default' => env('DB_CONNECTION', 'mysql'),
+    'connections' => ['pgsql' => [
+        'driver' => 'pgsql',
+        'sslmode' => env('DB_SSLMODE', 'prefer'),
+    ]],
+];
 "#,
         );
         write(
@@ -5146,6 +5212,26 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
     }
 
     #[test]
+    fn parses_laravel_default_connection() {
+        assert_eq!(
+            parse_default_connection("'default' => env('DB_CONNECTION', 'mysql'),"),
+            Some((Some("DB_CONNECTION".to_string()), "mysql".to_string()))
+        );
+        assert_eq!(
+            parse_default_connection("'default' => 'pgsql',"),
+            Some((None, "pgsql".to_string()))
+        );
+        assert_eq!(
+            parse_default_connection("return ['connections' => []];"),
+            None
+        );
+        assert!(
+            db_connection_note(&Some((Some("DB_CONNECTION".into()), "mysql".into())))
+                .contains("not 'pgsql'")
+        );
+    }
+
+    #[test]
     fn sslmode_disable_is_not_pq_ready() {
         let root = tmp("disable");
         fs::create_dir_all(&root).unwrap();
@@ -5207,6 +5293,8 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
         assert!(notes.contains("Why:"), "{notes}");
         assert!(notes.contains("Before applying:"), "{notes}");
         assert!(notes.contains("sslrootcert"), "{notes}");
+        assert!(notes.contains("default connection is 'mysql'"), "{notes}");
+        assert!(notes.contains("DB_CONNECTION=pgsql"), "{notes}");
         assert!(notes.contains("OpenSSL 3.5+"), "{notes}");
         assert!(
             notes.contains("pq-doctor code --diff | git apply"),
