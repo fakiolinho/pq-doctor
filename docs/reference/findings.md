@@ -19,7 +19,7 @@ The first five are the statuses. The table, the HTML report and the Markdown exp
 | `(inferred)` | Judged from a version number or a build record, not a handshake. It's usually right, but check it with a probe if it matters. |
 | `auth RSA_PSS_SHA256 (classical)` | The certificate's signature. Certificates are classical almost everywhere today, and that's expected: it doesn't make the row red. |
 | `host key ... (classical)` | The same for SSH host keys. OpenSSH has no PQ host keys yet. |
-| For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert) and [SSH public key file](#ssh-key). |
+| For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert), [SSH public key file](#ssh-key), [JKS private-key entry](#keystore-private-key) and [keystore metadata](#keystore). |
 | `server refused every PQ group (closed the connection)` | pq-doctor offered only PQ groups and the server hung up. It has no ML-KEM, or it's configured to refuse it. |
 | `classical only: secp256r1` | The server answered, but only with the classical groups listed. |
 | `connecting to ...` / `timed out` | No verdict: the port is closed, filtered or unreachable from where pq-doctor ran. |
@@ -105,6 +105,14 @@ Rows from `pq-doctor keys` for a PEM/DER certificate file. Grades the certificat
 ### SSH public key file {#ssh-key}
 
 Rows from `pq-doctor keys` for SSH public-key lines (`known_hosts`, `authorized_keys`, `*.pub`). Grades the key type: PQ for `ssh-mldsa*`, `slh-dsa*` and similar; classical for `ssh-rsa`, `ssh-ed25519`, `ecdsa-*` and `sk-*`. Private keys are never read or printed.
+
+### Keystore metadata {#keystore}
+
+`info` rows from `pq-doctor keys` for keystore/truststore files. JKS files (magic `0xFEEDFEED`) are parsed without a password for trusted certificate entries and private-key entry certificate chains; the summary row reports entry counts and parsed certificate count. PKCS#12 (`.p12`/`.pfx`), JCEKS, BCFKS and unparsed Java `.keystore`/`.truststore` files are recognized by magic/extension and reported metadata-only (`info`). Encrypted key material and keystore contents are never decrypted or printed.
+
+### JKS private-key entry {#keystore-private-key}
+
+Rows from `pq-doctor keys` for a private-key entry in a JKS keystore, graded from the public-key algorithm of its certificate chain's leaf certificate: `pq` for ML-DSA/SLH-DSA, `not_pq` for classical RSA/ECDSA/Ed25519 keys, `unknown` when the certificate algorithm is unknown, `info` when no parsable chain is present. The encrypted private-key bytes are skipped and **never decrypted or printed**. **Fix**: re-key with ML-DSA/SLH-DSA in the keystore and migrate trust/verification to the new certificates.
 
 ### Ingress {#ingress}
 

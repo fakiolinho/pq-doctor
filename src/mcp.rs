@@ -406,7 +406,7 @@ fn info() -> Value {
         "source": "https://github.com/fakiolinho/pq-doctor",
         "scope": {
             "measured": "Transport key exchange (hybrid ML-KEM / X25519MLKEM768 and SSH mlkem768x25519-sha256) by scan/probe; live certificate and handshake signature readiness with pq_doctor_signatures (also folded into v2/v3 attestations), certificate/SSH key files with pq_doctor_keys, and source-level crypto API use, data-at-rest symmetric encryption and key-custody references with pq_doctor_code.",
-            "not_graded": "Certificate chain/trust validation, client certificates, code-signing keys, keystore contents, deployed KMS/HSM key specs, hardware modules, application runtime keys and deployed data-at-rest settings are reported or left explicitly out of scope."
+            "not_graded": "Certificate chain/trust validation, client certificates, code-signing keys, PKCS#12/JCEKS/BCFKS keystore contents, deployed KMS/HSM key specs, hardware modules, application runtime keys and deployed data-at-rest settings are reported or left explicitly out of scope."
         },
         "tools": tools().iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect::<Vec<_>>()
     })
@@ -475,7 +475,7 @@ fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "pq_doctor_keys",
-            "description": "Inventory PEM/DER certificate files and SSH public keys for post-quantum signature readiness. Grades certificate key/signature algorithms and SSH key types as pq, partial, not_pq or unknown; read-only, offline, no private keys or keystores. Returns the pq-doctor JSON report.",
+            "description": "Inventory PEM/DER certificate files, SSH public keys and keystore/truststore metadata for post-quantum signature readiness: grades certificate key/signature algorithms, SSH key types and JKS private-key chains (JKS parsed without passwords; PKCS#12/JCEKS/BCFKS metadata-only); read-only, offline, never decrypts private keys. Returns the pq-doctor JSON report.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

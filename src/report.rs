@@ -411,6 +411,8 @@ pub const GLOSSARY: &[&str] = &[
     "ssh-host-key",
     "x509-cert",
     "ssh-key",
+    "keystore",
+    "keystore-private-key",
     "code",
 ];
 
