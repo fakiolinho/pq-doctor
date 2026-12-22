@@ -918,3 +918,161 @@ const token = jwt.sign(payload, privateKey, { algorithm: 'RS256' });
         .unwrap();
     assert_eq!(row["status"], "partial", "{row}");
 }
+
+#[test]
+fn code_deep_inspects_deployment_images_browser_tooling_and_crypto_maps() {
+    let root = tmp("deep-repo");
+    fs::create_dir_all(root.join("config")).unwrap();
+    fs::create_dir_all(root.join("resources/js")).unwrap();
+    fs::create_dir_all(root.join("scripts")).unwrap();
+    fs::create_dir_all(root.join("app")).unwrap();
+    fs::create_dir_all(root.join("docker/8.3")).unwrap();
+    write(
+        &root,
+        "package.json",
+        r#"{"engines":{"node":">=22.0.0"},"scripts":{"build":"vite build"},"devDependencies":{"react":"^19","vite":"^7"}}"#,
+    );
+    write(
+        &root,
+        "config/database.php",
+        "<?php\nreturn [\n  'default' => env('DB_CONNECTION', 'mysql'),\n  'connections' => ['pgsql' => [\n    'driver' => 'pgsql',\n    'sslmode' => env('DB_SSLMODE', 'prefer'),\n  ]],\n];\n",
+    );
+    write(
+        &root,
+        "Dockerfile",
+        "FROM node:22-bookworm AS public\nRUN yarn build\nFROM php:8.3-fpm AS backend\nRUN docker-php-ext-install pdo pdo_pgsql\n",
+    );
+    write(&root, "docker/8.3/Dockerfile", "FROM ubuntu:22.04\n");
+    write(
+        &root,
+        "docker-compose.yml",
+        "services:\n  db:\n    image: pgvector/pgvector:pg16\n  redis:\n    image: redis:alpine\n  mail:\n    image: axllent/mailpit:latest\n",
+    );
+    write(
+        &root,
+        "resources/js/App.tsx",
+        "import React from 'react';\nfetch('/api/items');\n",
+    );
+    write(
+        &root,
+        "scripts/check.py",
+        "import requests\nrequests.get('https://example.com')\n",
+    );
+    write(
+        &root,
+        "scripts/wait.sh",
+        "curl --tlsv1.2 https://example.com\n",
+    );
+    write(&root, "vite.config.ts", "export default {};\n");
+    write(
+        &root,
+        "app/Jwt.php",
+        "<?php\n/**\n * Access tokens are RS256 JWTs.\n */\n$description = 'Generate the RS256 key pair for MCP OAuth access tokens';\n$header = ['alg' => 'RS256'];\n$signature = '';\nopenssl_sign($input, $signature, $private, OPENSSL_ALGO_SHA256);\n$ec = ['P-256' => 'ES256'];\n$ed = ['Ed25519' => 'EdDSA'];\n",
+    );
+
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let checks: Vec<(&str, &str)> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["check"].as_str().unwrap(), f["status"].as_str().unwrap()))
+        .collect();
+    assert!(
+        !checks.iter().any(|(c, _)| *c == "code-node-runtime"),
+        "{checks:?}"
+    );
+    assert!(
+        !checks.iter().any(|(c, _)| *c == "code-python-runtime"),
+        "{checks:?}"
+    );
+    assert!(
+        !checks.iter().any(|(c, _)| *c == "code-bash-runtime"),
+        "{checks:?}"
+    );
+    assert!(checks.iter().all(|(_, s)| *s != "unknown"), "{checks:?}");
+
+    let crypto = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-crypto-inventory")
+        .unwrap();
+    let crypto_items = crypto["items"].as_array().unwrap();
+    assert_eq!(crypto_items.len(), 4, "{crypto}");
+    assert!(
+        crypto_items.iter().all(|i| i["name"] != "app/Jwt.php:3"
+            && i["name"] != "app/Jwt.php:4"
+            && i["name"] != "app/Jwt.php:5"),
+        "{crypto_items:?}"
+    );
+    assert!(crypto["detail"].as_str().unwrap().contains("ECDSA"));
+    assert!(crypto["detail"].as_str().unwrap().contains("EdDSA"));
+
+    let deploy = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-deploy-runtime")
+        .unwrap();
+    assert_eq!(deploy["status"], "info", "{deploy}");
+    let detail = deploy["detail"].as_str().unwrap();
+    assert!(detail.contains("php:8.3-fpm"), "{detail}");
+    assert!(detail.contains("node:22-bookworm"), "{detail}");
+    assert!(detail.contains("pgvector/pgvector:pg16"), "{detail}");
+    assert!(detail.contains("PostgreSQL 16"), "{detail}");
+    assert!(
+        detail.contains("1 legacy/tooling deployment file(s) ignored"),
+        "{detail}"
+    );
+    let deploy_items = deploy["items"].as_array().unwrap();
+    assert!(deploy_items.iter().any(|i| i["name"] == "Dockerfile:1"));
+    assert!(deploy_items.iter().any(|i| i["name"] == "Dockerfile:3"));
+    assert!(!deploy_items
+        .iter()
+        .any(|i| i["name"].as_str().unwrap().starts_with("docker/8.3/")));
+
+    let db = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-laravel-db")
+        .unwrap();
+    assert_eq!(db["status"], "not_pq", "{db}");
+    let db_detail = db["detail"].as_str().unwrap();
+    assert!(db_detail.contains("pdo_pgsql"), "{db_detail}");
+    assert!(
+        db_detail.contains("config fallback is 'mysql'"),
+        "{db_detail}"
+    );
+    assert!(db["fix"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["text"].as_str().unwrap().contains("pdo_pgsql")));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--diff"])
+        .output()
+        .unwrap();
+    let notes = String::from_utf8_lossy(&out.stderr);
+    assert!(notes.contains("pdo_pgsql"), "{notes}");
+    assert!(notes.contains("PostgreSQL"), "{notes}");
+
+    // An explicit old base image makes the deployment runtime row red.
+    write(
+        &root,
+        "Dockerfile",
+        "FROM php:8.3-fpm-bookworm AS backend\nRUN docker-php-ext-install pdo pdo_pgsql\n",
+    );
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let deploy = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-deploy-runtime")
+        .unwrap();
+    assert_eq!(deploy["status"], "not_pq", "{deploy}");
+    let detail = deploy["detail"].as_str().unwrap();
+    assert!(detail.contains("Debian 12 bookworm"), "{detail}");
+    assert!(detail.contains("OpenSSL 3.0"), "{detail}");
+}

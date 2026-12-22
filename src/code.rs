@@ -135,6 +135,10 @@ struct Source {
     openssl_pins: Vec<Loc>,
     sslmode: Option<(String, Option<String>, String, usize)>,
     db_connection: Option<(Option<String>, String)>,
+    docker_stages: Vec<crate::code_deploy::DockerStage>,
+    compose_images: Vec<crate::code_deploy::ComposeImage>,
+    docker_db_driver: Option<&'static str>,
+    ignored_deploy_files: usize,
     fixes: Vec<SafeFix>,
     crypto_uses: Vec<crate::code_crypto::CryptoUse>,
     node: NodeSource,
@@ -164,6 +168,9 @@ struct LangSource {
 #[derive(Debug, Default)]
 struct NodeSource {
     files: usize,
+    server_files: usize,
+    browser_files: usize,
+    tooling_files: usize,
     http_calls: Vec<Loc>,
     pq_calls: Vec<Loc>,
     tls_pins: Vec<Loc>,
@@ -737,7 +744,62 @@ fn is_pq_package(name: &str) -> bool {
         || l.contains("pqcrypto")
 }
 
-fn scan_node_file(rel: &str, text: &str, out: &mut NodeSource) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum JsKind {
+    Server,
+    Browser,
+    Tooling,
+}
+
+fn js_file_kind(lower: &str, text: &str) -> JsKind {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    if lower.starts_with("scripts/")
+        || lower.starts_with("tools/")
+        || lower.starts_with("docker/")
+        || lower.starts_with("docs/")
+        || lower.starts_with("doc/")
+        || lower.starts_with("documentation/")
+        || name.contains(".config.")
+        || name.starts_with("vite.")
+        || name.starts_with("eslint.")
+        || name.starts_with("prettier.")
+        || name.starts_with("postcss.")
+        || name.starts_with("tailwind.")
+        || name.starts_with("vitest.")
+        || name.starts_with("playwright.")
+        || name.starts_with("cypress.")
+    {
+        return JsKind::Tooling;
+    }
+    let text_l = text.to_ascii_lowercase();
+    if lower.starts_with("resources/")
+        || lower.starts_with("public/")
+        || lower.starts_with("frontend/")
+        || lower.starts_with("client/")
+        || name.ends_with(".jsx")
+        || name.ends_with(".tsx")
+        || text_l.contains("from 'react'")
+        || text_l.contains("from \"react\"")
+        || text_l.contains("from '@inertiajs/")
+        || text_l.contains("from \"@inertiajs/")
+        || text_l.contains("from 'vue'")
+        || text_l.contains("from \"vue\"")
+        || text_l.contains("from 'svelte'")
+        || text_l.contains("from \"svelte\"")
+        || text_l.contains("from 'solid-js'")
+        || text_l.contains("from \"solid-js\"")
+        || text_l.contains("document.")
+        || text_l.contains("window.")
+        || text_l.contains("localstorage")
+        || text_l.contains("addeventlistener")
+    {
+        return JsKind::Browser;
+    }
+    JsKind::Server
+}
+
+fn scan_node_file(rel: &str, text: &str, out: &mut NodeSource, kind: JsKind) {
+    let server = kind == JsKind::Server;
     let cleaned: Vec<String> = text
         .lines()
         .map(|l| strip_line_comment(l).to_string())
@@ -760,7 +822,7 @@ fn scan_node_file(rel: &str, text: &str, out: &mut NodeSource) {
         } else {
             None
         };
-        if let Some(what) = pin {
+        if let Some(what) = if server { pin } else { None } {
             if out.tls_pins.len() < 50 {
                 out.tls_pins.push(Loc {
                     path: rel.to_string(),
@@ -787,7 +849,7 @@ fn scan_node_file(rel: &str, text: &str, out: &mut NodeSource) {
         } else {
             None
         };
-        if let Some(what) = http {
+        if let Some(what) = if server { http } else { None } {
             if out.http_calls.len() < 50 {
                 out.http_calls.push(Loc {
                     path: rel.to_string(),
@@ -811,7 +873,7 @@ fn scan_node_file(rel: &str, text: &str, out: &mut NodeSource) {
         .iter()
         .find(|token| l.contains(*token));
         if let Some(token) = pq {
-            if out.pq_calls.len() < 50 {
+            if kind != JsKind::Tooling && out.pq_calls.len() < 50 {
                 out.pq_calls.push(Loc {
                     path: rel.to_string(),
                     line: i + 1,
@@ -2798,6 +2860,28 @@ fn db_connection_note(default: &Option<(Option<String>, String)>) -> String {
     }
 }
 
+fn docker_driver_note(
+    default: &Option<(Option<String>, String)>,
+    driver: Option<&'static str>,
+) -> Option<String> {
+    let driver = driver?;
+    let expected = if driver.starts_with("PostgreSQL") {
+        "pgsql"
+    } else if driver.starts_with("MySQL") {
+        "mysql"
+    } else if driver.starts_with("SQL Server") {
+        "sqlsrv"
+    } else {
+        return None;
+    };
+    match default {
+        Some((_, name)) if name != expected => Some(format!(
+            "The Dockerfile installs {driver}, which points to {expected} even though the config fallback is '{name}'; confirm DB_CONNECTION={expected} (or the matching override) in every environment."
+        )),
+        _ => None,
+    }
+}
+
 /// Byte spans (content start, content end) of single/double-quoted PHP strings.
 fn quoted_spans(s: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
@@ -3244,8 +3328,14 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
                 }
             }
         } else if is_js_file(&lower) {
+            let kind = js_file_kind(&lower, &text);
             src.node.files += 1;
-            scan_node_file(&r, &text, &mut src.node);
+            match kind {
+                JsKind::Server => src.node.server_files += 1,
+                JsKind::Browser => src.node.browser_files += 1,
+                JsKind::Tooling => src.node.tooling_files += 1,
+            }
+            scan_node_file(&r, &text, &mut src.node, kind);
         } else if is_go_file(&lower) {
             src.go.files += 1;
             scan_go_file(&r, &text, &mut src.go);
@@ -3255,8 +3345,10 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         } else if is_java_config_file(&lower) {
             scan_java_config_file(&r, &text, &mut src.java);
         } else if is_python_file(&lower) {
-            src.python.files += 1;
-            scan_python_file(&r, &text, &mut src.python);
+            if !crate::code_deploy::is_tooling_path(&lower) {
+                src.python.files += 1;
+                scan_python_file(&r, &text, &mut src.python);
+            }
         } else if is_ruby_file(&lower) {
             src.ruby.files += 1;
             scan_ruby_file(&r, &text, &mut src.ruby);
@@ -3264,8 +3356,10 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
             src.rust.files += 1;
             scan_rust_file(&r, &text, &mut src.rust);
         } else if is_bash_file(&lower) {
-            src.bash.files += 1;
-            scan_bash_file(&r, &text, &mut src.bash);
+            if !crate::code_deploy::is_tooling_path(&lower) {
+                src.bash.files += 1;
+                scan_bash_file(&r, &text, &mut src.bash);
+            }
         } else if is_c_file(&lower) {
             src.c_lang.files += 1;
             scan_c_file(&r, &text, &mut src.c_lang);
@@ -3282,8 +3376,22 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
             src.terraform.files += 1;
             scan_terraform_file(&r, &text, &mut src.terraform);
         } else if is_dockerfile(&lower) || is_compose_file(&lower) {
-            src.deploy.files += 1;
-            scan_deploy_file(&r, &text, &mut src.deploy);
+            if crate::code_deploy::is_deploy_scaffolding(&lower) {
+                src.ignored_deploy_files += 1;
+            } else {
+                src.deploy.files += 1;
+                scan_deploy_file(&r, &text, &mut src.deploy);
+                if is_dockerfile(&lower) {
+                    src.docker_stages
+                        .extend(crate::code_deploy::scan_dockerfile(&r, &text));
+                    if src.docker_db_driver.is_none() {
+                        src.docker_db_driver = crate::code_deploy::php_pdo_driver(&text);
+                    }
+                } else if is_compose_file(&lower) {
+                    src.compose_images
+                        .extend(crate::code_deploy::scan_compose(&r, &text));
+                }
+            }
         } else if is_server_config_file(&lower)
             && scan_server_config_file(&r, &text, &mut src.deploy)
         {
@@ -3337,6 +3445,16 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
                     }
                 }
             }
+        }
+    }
+    if let Some(extra) = docker_driver_note(&src.db_connection, src.docker_db_driver) {
+        for fix in src
+            .fixes
+            .iter_mut()
+            .filter(|f| f.path == "config/database.php")
+        {
+            fix.prerequisite.push(' ');
+            fix.prerequisite.push_str(&extra);
         }
     }
     Ok(src)
@@ -3770,11 +3888,17 @@ fn db_row(src: &Source) -> Option<Finding> {
         ),
     };
     let mut steps = steps;
-    if src.db_connection.is_some() {
-        steps.push(step(format!(
-            "Connection check: {}",
-            db_connection_note(&src.db_connection)
-        )));
+    if src.db_connection.is_some() || src.docker_db_driver.is_some() {
+        let mut notes = vec![db_connection_note(&src.db_connection)];
+        if let Some(extra) = docker_driver_note(&src.db_connection, src.docker_db_driver) {
+            notes.push(extra);
+        }
+        steps.push(step(format!("Connection check: {}", notes.join(" "))));
+    }
+    let mut detail = detail;
+    if let Some(extra) = docker_driver_note(&src.db_connection, src.docker_db_driver) {
+        detail.push(' ');
+        detail.push_str(&extra);
     }
     let fix = remedy(summary, steps, "pq-doctor probe postgres://<host>:5432");
     Some(
@@ -3888,6 +4012,11 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
     if src.node.files == 0 && !node.present {
         return None;
     }
+    // A browser/frontend-only or build-tooling JS tree is not a Node server:
+    // its fetch/axios calls run in the visitor's browser or at build time.
+    if src.node.files > 0 && src.node.server_files == 0 {
+        return None;
+    }
     let version = node.engine.as_deref().unwrap_or("unknown");
     let stack = format!("Node {version}");
     let http = if src.node.http_calls.is_empty() {
@@ -3903,9 +4032,15 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
     } else {
         "TLS protocol/group pins were also found in code (see Node TLS configuration). "
     };
-    let detail = format!(
+    let mut detail = format!(
         "{stack}; {http}. Outbound HTTPS, mail and other Node TLS clients use Node's OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
     );
+    if src.node.browser_files > 0 || src.node.tooling_files > 0 {
+        detail.push_str(&format!(
+            " ({} browser/frontend and {} build-tooling file(s) not counted as Node runtime.)",
+            src.node.browser_files, src.node.tooling_files
+        ));
+    }
     let fix = remedy(
         "Node's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded.",
         vec![
@@ -4285,6 +4420,33 @@ fn runtime_note_row(
     tail: &str,
     fix: Remedy,
 ) -> Option<Finding> {
+    runtime_note_row_with_status(
+        layer,
+        check,
+        Status::Info,
+        present,
+        locs,
+        lead,
+        has_pins,
+        pin_ref,
+        tail,
+        fix,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn runtime_note_row_with_status(
+    layer: &str,
+    check: &str,
+    status: Status,
+    present: bool,
+    locs: &[Loc],
+    lead: String,
+    has_pins: bool,
+    pin_ref: &str,
+    tail: &str,
+    fix: Remedy,
+) -> Option<Finding> {
     if !present {
         return None;
     }
@@ -4295,7 +4457,7 @@ fn runtime_note_row(
     };
     let detail = format!("{lead} {pins}{tail}");
     Some(
-        Finding::new(layer, Status::Info, detail)
+        Finding::new(layer, status, detail)
             .with_check(check)
             .with_items(items(locs))
             .with_fix(fix),
@@ -4710,33 +4872,159 @@ fn deploy_pins_row(src: &Source) -> Option<Finding> {
     )
 }
 
+fn combine_image_status(a: Status, b: Status) -> Status {
+    match (a, b) {
+        (Status::NotPq, _) | (_, Status::NotPq) => Status::NotPq,
+        (Status::Pq, Status::Pq) => Status::Pq,
+        _ => Status::Info,
+    }
+}
+
 fn deploy_runtime_row(src: &Source) -> Option<Finding> {
-    let present = src.deploy.files > 0;
-    let lead = format!(
-        "Deployment config ({} file(s)); deployed containers and pods use the image's runtime TLS stack (PHP/Node/Go/Java/Python/Ruby/Rust/OpenSSL), while TLS policies may be enforced by a proxy or cloud service.",
-        src.deploy.files
+    let present =
+        src.deploy.files > 0 || !src.docker_stages.is_empty() || !src.compose_images.is_empty();
+    if !present {
+        return None;
+    }
+    if src.docker_stages.is_empty() && src.compose_images.is_empty() {
+        let lead = format!(
+            "Deployment config ({} file(s)); deployed containers and pods use the image's runtime TLS stack (PHP/Node/Go/Java/Python/Ruby/Rust/OpenSSL), while TLS policies may be enforced by a proxy or cloud service.",
+            src.deploy.files
+        );
+        return runtime_note_row(
+            "Deployment runtime TLS",
+            "code-deploy-runtime",
+            present,
+            &src.deploy.tls_pins,
+            lead,
+            !src.deploy.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
+            "Deployment TLS configuration",
+            "run pq-doctor scan, docker or k8s on the deployed runtime and probe the upstream endpoint.",
+            deploy_remedy(Status::Info),
+        );
+    }
+
+    let mut status = Status::Info;
+    let mut items_out: Vec<Item> = Vec::new();
+    let mut final_parts: Vec<String> = Vec::new();
+    let mut build_parts: Vec<String> = Vec::new();
+    for stage in &src.docker_stages {
+        let assessment = crate::code_deploy::assess_image(&stage.image, !stage.final_stage);
+        let role = if stage.final_stage {
+            "final runtime stage"
+        } else {
+            "build stage"
+        };
+        let alias = stage
+            .stage
+            .as_deref()
+            .map(|s| format!(" AS {s}"))
+            .unwrap_or_default();
+        items_out.push(Item {
+            name: format!("{}:{}", stage.path, stage.line),
+            status: Some(assessment.status),
+            detail: format!("FROM {}{alias} ({role}) — {}", stage.image, assessment.note),
+        });
+        if stage.final_stage {
+            status = combine_image_status(status, assessment.status);
+            final_parts.push(format!(
+                "{} {role} FROM {}{alias} — {}",
+                stage.path, stage.image, assessment.note
+            ));
+        } else {
+            build_parts.push(format!("{}{alias} ({})", stage.image, stage.path));
+        }
+    }
+    let mut compose_parts = Vec::new();
+    for image in &src.compose_images {
+        let assessment = crate::code_deploy::assess_image(&image.image, false);
+        items_out.push(Item {
+            name: format!("{}:{}", image.path, image.line),
+            status: Some(assessment.status),
+            detail: format!(
+                "compose service '{}' image {} — {}",
+                image.service, image.image, assessment.note
+            ),
+        });
+        if assessment.status != Status::Info
+            || matches!(
+                image.service.as_str(),
+                "db" | "postgres" | "mysql" | "redis"
+            )
+        {
+            compose_parts.push(format!(
+                "{}={} — {}",
+                image.service, image.image, assessment.note
+            ));
+        }
+    }
+    if src.docker_stages.iter().all(|s| !s.final_stage) && !src.compose_images.is_empty() {
+        for image in &src.compose_images {
+            let a = crate::code_deploy::assess_image(&image.image, false);
+            status = combine_image_status(status, a.status);
+        }
+    }
+    let mut lead = String::new();
+    if !final_parts.is_empty() {
+        lead.push_str(&final_parts.join("; "));
+    }
+    if !build_parts.is_empty() {
+        if !lead.is_empty() {
+            lead.push_str("; ");
+        }
+        lead.push_str(&format!("build stages: {}", build_parts.join("; ")));
+    }
+    if !compose_parts.is_empty() {
+        if !lead.is_empty() {
+            lead.push_str("; ");
+        }
+        lead.push_str(&format!("compose services: {}", compose_parts.join("; ")));
+    }
+    if src.ignored_deploy_files > 0 {
+        lead.push_str(&format!(
+            "; {} legacy/tooling deployment file(s) ignored (not production runtime)",
+            src.ignored_deploy_files
+        ));
+    }
+    let pins = if src.deploy.tls_pins.is_empty() && src.openssl_pins.is_empty() {
+        "No TLS protocol or group pin was found in code. "
+    } else {
+        "TLS protocol/group pins were also found in code (see Deployment TLS configuration). "
+    };
+    let detail = format!(
+        "{lead}. {pins}Inferred from deployment image tags; verify with `pq-doctor image` on the built image and `pq-doctor scan`/`probe` in the deployed runtime."
     );
-    runtime_note_row(
-        "Deployment runtime TLS",
-        "code-deploy-runtime",
-        present,
-        &src.deploy.tls_pins,
-        lead,
-        !src.deploy.tls_pins.is_empty() || !src.openssl_pins.is_empty(),
-        "Deployment TLS configuration",
-        "run pq-doctor scan, docker or k8s on the deployed runtime and probe the upstream endpoint.",
-        remedy(
-            "Deployment config alone cannot prove what the container or pod negotiates; build and deploy the runtime fixes.",
+    Some(
+        Finding::new("Deployment runtime TLS", status, detail)
+            .with_check("code-deploy-runtime")
+            .with_items(items_out)
+            .with_fix(deploy_remedy(status)),
+    )
+}
+
+fn deploy_remedy(status: Status) -> Remedy {
+    if status == Status::NotPq {
+        return remedy(
+            "A container base image in the deployment config uses a runtime or database version that cannot negotiate hybrid ML-KEM.",
             vec![
-                code(
-                    "Audit the running workload and the upstream endpoint:",
-                    "pq-doctor docker --fix   # or: pq-doctor k8s --fix\npq-doctor probe <upstream>",
-                ),
-                step("Remove the env/protocol/group pins listed under the row, rebuild images on OpenSSL 3.5+/current runtimes, and redeploy."),
-                step("Re-run `pq-doctor code`, `pq-doctor scan`/`docker`/`k8s` and `pq-doctor probe`."),
+                step("Change the final runtime/image to a base with OpenSSL 3.5+ (for PHP use php:<version>-fpm-trixie or Debian 13; for Ubuntu use 26.04+; for PostgreSQL upgrade to 18+ or put a PQ-capable proxy in front) and rebuild."),
+                step("Check the built image with `pq-doctor image` / `pq-doctor scan` and probe the upstream endpoints."),
+                step("Re-run `pq-doctor code . --fix` and `pq-doctor probe <endpoint>`."),
             ],
-            "pq-doctor docker --fix   # or: pq-doctor k8s --fix; pq-doctor probe <endpoint>",
-        ),
+            "pq-doctor image .   # then: pq-doctor probe <upstream>",
+        );
+    }
+    remedy(
+        "Deployment config alone cannot prove what the container or pod negotiates; build and deploy the runtime fixes.",
+        vec![
+            code(
+                "Audit the built image, running workload and upstream endpoint:",
+                "pq-doctor image .   # or: pq-doctor docker --fix / pq-doctor k8s --fix\npq-doctor probe <upstream>",
+            ),
+            step("Pin the runtime base image (and its Debian/OpenSSL variant) so it does not drift; remove env/protocol/group pins listed under the row."),
+            step("Re-run `pq-doctor code`, `pq-doctor scan`/`docker`/`k8s` and `pq-doctor probe`."),
+        ],
+        "pq-doctor image .   # or: pq-doctor docker --fix; pq-doctor probe <endpoint>",
     )
 }
 
