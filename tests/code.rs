@@ -103,15 +103,18 @@ fn code_laravel_fixture_matches_the_schema() {
         .collect();
     assert!(checks.contains(&("code-pq-crypto", "info")), "{checks:?}");
     assert!(
-        checks.contains(&("code-laravel-db", "unknown")),
+        checks.contains(&("code-laravel-db", "not_pq")),
         "{checks:?}"
     );
-    assert!(
-        checks.contains(&("code-php-runtime", "unknown")),
+    assert!(checks.contains(&("code-php-runtime", "info")), "{checks:?}");
+    // vendor/ is skipped: no PHP TLS pin from it, and prefer is the only red row.
+    assert!(!checks.contains(&("code-php-tls", "not_pq")), "{checks:?}");
+    assert_eq!(
+        checks.iter().filter(|(_, s)| *s == "not_pq").count(),
+        1,
         "{checks:?}"
     );
-    // vendor/ is skipped, so it cannot make the report not_pq.
-    assert!(!checks.iter().any(|(_, s)| *s == "not_pq"), "{checks:?}");
+    assert!(checks.iter().all(|(_, s)| *s != "unknown"), "{checks:?}");
 }
 
 #[test]
@@ -222,6 +225,28 @@ fn code_diff_prints_without_writing_and_write_applies_fix() {
     let saved_notes = String::from_utf8_lossy(&out.stderr);
     assert!(saved_notes.contains("Before applying:"), "{saved_notes}");
     assert!(saved_notes.contains("Wrote"), "{saved_notes}");
+    let out = bin()
+        .args([
+            "code",
+            root.to_str().unwrap(),
+            "--diff",
+            "--color",
+            "always",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let colored = String::from_utf8_lossy(&out.stdout);
+    assert!(colored.contains("\x1b[31m-"), "{colored}");
+    assert!(colored.contains("\x1b[32m+"), "{colored}");
+    assert!(colored.contains("\x1b[36m@@"), "{colored}");
+    let colored_notes = String::from_utf8_lossy(&out.stderr);
+    assert!(colored_notes.contains("\x1b[1m"), "{colored_notes}");
+    assert!(colored_notes.contains("\n\n  "), "{colored_notes}");
     assert_eq!(
         fs::read_to_string(&db).unwrap(),
         before,
@@ -431,7 +456,7 @@ fn code_node_fixture_matches_schema_and_sarif() {
         .collect();
     assert!(checks.contains(&("code-node-tls", "not_pq")), "{checks:?}");
     assert!(
-        checks.contains(&("code-node-runtime", "unknown")),
+        checks.contains(&("code-node-runtime", "info")),
         "{checks:?}"
     );
     assert!(checks.contains(&("code-pq-crypto", "info")), "{checks:?}");
@@ -563,7 +588,7 @@ fn code_python_ruby_rust_fixture_matches_schema_and_strict() {
         "code-ruby-runtime",
         "code-rust-runtime",
     ] {
-        assert!(checks.contains(&(check, "unknown")), "{checks:?}");
+        assert!(checks.contains(&(check, "info")), "{checks:?}");
     }
 
     let out = bin()
@@ -641,7 +666,7 @@ fn code_java_fixture_matches_schema_and_strict() {
         .collect();
     assert!(checks.contains(&("code-java-tls", "not_pq")), "{checks:?}");
     assert!(
-        checks.contains(&("code-java-runtime", "unknown")),
+        checks.contains(&("code-java-runtime", "info")),
         "{checks:?}"
     );
 

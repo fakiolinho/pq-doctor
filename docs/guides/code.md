@@ -81,30 +81,30 @@ In GitHub Actions:
 | `code-ruby-tls` | not PQ ready | Ruby TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `max_version` / `ssl_version` below TLS 1.3 or `OP_NO_TLSv1_3`. |
 | `code-rust-tls` | not PQ ready | Rust TLS pins that prevent TLS 1.3 or hybrid ML-KEM: rustls `with_protocol_versions` restricted below TLS 1.3, `max_protocol_version` / `max_proto_version` below TLS 1.3, or `NO_TLSV1_3`. |
 | `code-openssl-conf` | not PQ ready | An `openssl*.cnf` in the source tree whose `Groups`/`Curves` override leaves ML-KEM out. |
-| `code-laravel-db` | unknown / not PQ ready | Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is unknown because it permits plaintext fallback; `require`/`verify-*` is unknown until the real endpoint is probed. |
-| `code-php-runtime` | unknown | PHP/Laravel version constraints and outbound HTTP call sites (`Http::`, Guzzle, `curl_init`). PHP's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
-| `code-node-runtime` | unknown | Node version constraints (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch()`, `axios`, `http(s).request/get`). Node's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade Node to a build with OpenSSL 3.5+ and confirm with `pq-doctor scan` or `pq-doctor probe`. |
-| `code-go-runtime` | unknown | The `go.mod` Go/toolchain version and outbound HTTP/gRPC/TLS call sites (`net/http`, gRPC, `crypto/tls`). Go's `crypto/tls` decides outbound TLS (Go 1.24+ enables X25519MLKEM768 by default), but the deployed build and runtime still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
-| `code-java-runtime` | unknown | The `pom.xml` / Gradle Java version and outbound HTTP call sites (`java.net.http`, `HttpURLConnection`, RestTemplate, WebClient, OkHttp, Apache HttpClient, Feign). JSSE decides outbound TLS; JDK 27+ enables X25519MLKEM768 by default (JEP 527), but the deployed JVM/JRE and provider still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-laravel-db` | not PQ ready / info | Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is not PQ ready because it permits plaintext fallback and skips certificate/hostname verification; `require`/`verify-*` is info because TLS is required but the negotiated group still depends on the runtime — probe the real endpoint. |
+| `code-php-runtime` | info | PHP/Laravel version constraints and outbound HTTP call sites (`Http::`, Guzzle, `curl_init`). PHP's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-node-runtime` | info | Node version constraints (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch()`, `axios`, `http(s).request/get`). Node's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade Node to a build with OpenSSL 3.5+ and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-go-runtime` | info | The `go.mod` Go/toolchain version and outbound HTTP/gRPC/TLS call sites (`net/http`, gRPC, `crypto/tls`). Go's `crypto/tls` decides outbound TLS (Go 1.24+ enables X25519MLKEM768 by default), but the deployed build and runtime still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-java-runtime` | info | The `pom.xml` / Gradle Java version and outbound HTTP call sites (`java.net.http`, `HttpURLConnection`, RestTemplate, WebClient, OkHttp, Apache HttpClient, Feign). JSSE decides outbound TLS; JDK 27+ enables X25519MLKEM768 by default (JEP 527), but the deployed JVM/JRE and provider still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-bash-tls` | not PQ ready | Bash TLS pins that prevent TLS 1.3 or hybrid ML-KEM: curl `--tlsv1.x` / `--tls-max` below 1.3 / `--curves` without ML-KEM, wget `--secure-protocol` below 1.3, `openssl s_client -tls1_x` below 1.3, or `GODEBUG=tlsmlkem=0` / `tlskyber=0`. |
-| `code-bash-runtime` | unknown | Bash scripts that invoke external TLS clients (`curl`, `wget`, `openssl s_client`); their linked OpenSSL/libcurl decides ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-bash-runtime` | info | Bash scripts that invoke external TLS clients (`curl`, `wget`, `openssl s_client`); their linked OpenSSL/libcurl decides ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-c-tls` | not PQ ready | C TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `CURLOPT_SSLVERSION` below 1.3, `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`, `set_max_proto_version` below 1.3, `set1_groups` / `set1_curves` without ML-KEM, or `SSL_OP_NO_TLSv1_3`. |
-| `code-c-runtime` | unknown | C source outbound TLS call sites (`libcurl`, OpenSSL, GnuTLS, mbedTLS); the linked library and its version decide ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-c-runtime` | info | C source outbound TLS call sites (`libcurl`, OpenSSL, GnuTLS, mbedTLS); the linked library and its version decide ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-swift-tls` | not PQ ready | Swift TLS pins that prevent TLS 1.3: `TLSMaximumSupportedProtocol` / `tlsMaximumSupportedProtocolVersion` / `maximumTLSVersion` below 1.3, or `sec_protocol_options_set_max_tls_protocol_version` below 1.3. |
-| `code-swift-runtime` | unknown | Swift version (`Package.swift`, `.swift-version`, `Podfile`) and outbound HTTP/TLS call sites (`URLSession`, Alamofire, Moya, Network.framework). Apple system TLS on Apple platforms or SwiftNIO/OpenSSL on Linux/server decides ML-KEM; confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-swift-runtime` | info | Swift version (`Package.swift`, `.swift-version`, `Podfile`) and outbound HTTP/TLS call sites (`URLSession`, Alamofire, Moya, Network.framework). Apple system TLS on Apple platforms or SwiftNIO/OpenSSL on Linux/server decides ML-KEM; confirm with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-kotlin-tls` | not PQ ready | Kotlin/JVM TLS pins: JSSE property pins, `SSLContext.getInstance` / `setProtocols` below 1.3, or OkHttp `tlsVersions` below 1.3. |
-| `code-kotlin-runtime` | unknown | Kotlin version from Gradle build files and outbound HTTP call sites (`java.net.http`, OkHttp, Retrofit, Ktor, RestTemplate, WebClient, Apache HttpClient, Feign). JSSE decides outbound TLS (JDK 27+ / JEP 527); confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-kotlin-runtime` | info | Kotlin version from Gradle build files and outbound HTTP call sites (`java.net.http`, OkHttp, Retrofit, Ktor, RestTemplate, WebClient, Apache HttpClient, Feign). JSSE decides outbound TLS (JDK 27+ / JEP 527); confirm with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-objc-tls` | not PQ ready | Objective-C TLS pins that prevent TLS 1.3: `TLSMaximumSupportedProtocol`, `sec_protocol_options_set_max_tls_protocol_version`, `SSLSetProtocolVersionMax`, or CFStream TLS level below 1.3. |
-| `code-objc-runtime` | unknown | Objective-C source outbound HTTP/TLS call sites (`NSURLSession`, `NSURLConnection`, AFNetworking). Apple system TLS or a bundled OpenSSL/BoringSSL/native-tls library decides ML-KEM; confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-objc-runtime` | info | Objective-C source outbound HTTP/TLS call sites (`NSURLSession`, `NSURLConnection`, AFNetworking). Apple system TLS or a bundled OpenSSL/BoringSSL/native-tls library decides ML-KEM; confirm with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-terraform-tls` | not PQ ready | Terraform config that pins legacy ELB `ssl_policy` values without TLS 1.3, max protocol versions below 1.3, `ssl_protocols` without TLS 1.3, SSL group lists without `X25519MLKEM768`, or embedded curl/wget/openssl pins/`GODEBUG=tlsmlkem=0`. |
-| `code-terraform-runtime` | unknown | Terraform `.tf` files: Terraform's own provider/state traffic uses Go TLS; configured resources are judged by their cloud service policy or deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
+| `code-terraform-runtime` | info | Terraform `.tf` files: Terraform's own provider/state traffic uses Go TLS; configured resources are judged by their cloud service policy or deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
 | `code-cloudformation-tls` | not PQ ready | CloudFormation templates with the same IaC pins: legacy ELB `SslPolicy` values without TLS 1.3, max protocol below 1.3, `ssl_protocols` without TLS 1.3, SSL group lists without `X25519MLKEM768`, or embedded curl/wget/openssl pins. |
-| `code-cloudformation-runtime` | unknown | CloudFormation templates: TLS is enforced by each AWS resource's service policy or the deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
+| `code-cloudformation-runtime` | info | CloudFormation templates: TLS is enforced by each AWS resource's service policy or the deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
 | `code-deploy-tls` | not PQ ready | Dockerfile, Compose, Kubernetes manifest, Helm values or nginx/Apache/HAProxy config pin TLS below 1.3 or groups without ML-KEM via env vars/commands/embedded configs: `NODE_OPTIONS` `--tls-max`/`--tlsv1.x`, `GODEBUG=tlsmlkem=0`, `JAVA_TOOL_OPTIONS` `-Djdk.tls.*`, `ssl_protocols`/`sslProtocols`/`ssl-protocols`/`ssl_groups`/`sslEcdhCurve`/`ssl-ecdh-curve`/`maxProtocolVersion`, Apache `SSLProtocol`/`SSLOpenSSLConfCmd Curves`, HAProxy `ssl-max-ver`/`force-tlsv12`, legacy `ssl_policy`, or curl/wget/openssl flags. |
-| `code-deploy-runtime` | unknown | Dockerfile/Compose/Kubernetes/Helm and nginx/Apache/HAProxy config files; deployed containers, pods or proxies use their runtime TLS stack/service policy. Verify with `pq-doctor docker`, `pq-doctor k8s` or `pq-doctor probe`. |
-| `code-python-runtime` | unknown | The `pyproject.toml` `requires-python` / `.python-version` constraint and outbound HTTP call sites (`requests`, `httpx`, `urllib`, `aiohttp`, `pycurl`). Python's `ssl`/OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
-| `code-ruby-runtime` | unknown | The Gemfile/`.ruby-version` Ruby version and outbound HTTP call sites (`Net::HTTP`, Faraday, HTTParty, RestClient, Excon). Ruby's OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
-| `code-rust-runtime` | unknown | The Cargo `rust-version`/toolchain file and outbound HTTP call sites (`reqwest`, `hyper`, `ureq`, `surf`, `isahc`, `curl`). Rust TLS comes from crates such as rustls, native-tls or openssl, so source code alone cannot prove ML-KEM; check `Cargo.lock`/the deployed binary (rustls 0.23+ with aws-lc-rs, or OpenSSL 3.5+) and confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-deploy-runtime` | info | Dockerfile/Compose/Kubernetes/Helm and nginx/Apache/HAProxy config files; deployed containers, pods or proxies use their runtime TLS stack/service policy. Verify with `pq-doctor docker`, `pq-doctor k8s` or `pq-doctor probe`. |
+| `code-python-runtime` | info | The `pyproject.toml` `requires-python` / `.python-version` constraint and outbound HTTP call sites (`requests`, `httpx`, `urllib`, `aiohttp`, `pycurl`). Python's `ssl`/OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-ruby-runtime` | info | The Gemfile/`.ruby-version` Ruby version and outbound HTTP call sites (`Net::HTTP`, Faraday, HTTParty, RestClient, Excon). Ruby's OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-rust-runtime` | info | The Cargo `rust-version`/toolchain file and outbound HTTP call sites (`reqwest`, `hyper`, `ureq`, `surf`, `isahc`, `curl`). Rust TLS comes from crates such as rustls, native-tls or openssl, so source code alone cannot prove ML-KEM; check `Cargo.lock`/the deployed binary (rustls 0.23+ with aws-lc-rs, or OpenSSL 3.5+) and confirm with `pq-doctor scan` and `pq-doctor probe`. |
 
 ## Examples
 
@@ -115,11 +115,11 @@ pq-doctor · code · 3 layers checked
 
   i Post-quantum crypto use           info          Uses ML-DSA-65 in 10 PHP location(s) via
                                                     paragonie/pqcrypto_compat v0.4.0. ...
-  ? Database TLS config (PostgreSQL)  unknown       PostgreSQL sslmode defaults to prefer ...
-  ? PHP runtime TLS                   unknown       Laravel v13.46.0 (PHP ^8.3); 12 outbound
+  x Database TLS config (PostgreSQL)  not PQ ready  PostgreSQL sslmode defaults to prefer ...
+  i PHP runtime TLS                   info          Laravel v13.46.0 (PHP ^8.3); 12 outbound
                                                     HTTP call site(s) use Laravel Http::/Guzzle/curl ...
 
-  2 unknown · 1 info · 0 of 2 layers PQ ready (0%)
+  1 not PQ ready · 2 info · 0 of 1 layers PQ ready (0%)
 ```
 
 Node/TypeScript:
@@ -132,7 +132,7 @@ pq-doctor · code · 3 layers checked
   x Node TLS configuration   not PQ ready  1 TLS pin(s) in Node/TypeScript code prevent TLS 1.3 or
                                            hybrid ML-KEM (first: maxVersion pins TLS below 1.3 at
                                            src/client.ts:2); ...
-  ? Node runtime TLS         unknown       Node >=22; 1 outbound HTTP call site(s) use
+  i Node runtime TLS         info          Node >=22; 1 outbound HTTP call site(s) use
                                            fetch()/axios/http(s). ...
 ```
 
@@ -143,10 +143,10 @@ pq-doctor · code · 2 layers checked
 
   x Go TLS configuration  not PQ ready  1 TLS pin(s) in Go code prevent TLS 1.3 or hybrid ML-KEM
                                         (first: MaxVersion caps TLS below 1.3 at main.go:10); ...
-  ? Go runtime TLS        unknown       Go 1.24.0; 1 outbound HTTP/gRPC/TLS call site(s) use
+  i Go runtime TLS        info          Go 1.24.0; 1 outbound HTTP/gRPC/TLS call site(s) use
                                         net/http/gRPC/crypto/tls. ...
 
-  1 not PQ ready · 1 unknown · 0 of 2 layers PQ ready (0%)
+  1 not PQ ready · 1 info · 0 of 1 layers PQ ready (0%)
 ```
 
 Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform and CloudFormation produce the same row shapes (`code-<stack>-tls` / `code-<stack>-runtime`) with the same `info` PQ-use row.

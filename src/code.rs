@@ -2855,27 +2855,103 @@ fn add_pq_group(line: &str) -> Option<String> {
 
 /// Human notes for the safe fixes, printed to stderr alongside `--diff` and
 /// before `--write`: what each line changes, why it matters, and what to
-/// check before applying it. The diff on stdout stays a plain unified diff.
-pub fn render_fix_notes(fixes: &[SafeFix]) -> String {
+/// check before applying it. Lines are indented and wrapped to a readable
+/// width; the diff on stdout stays a plain unified diff.
+pub fn render_fix_notes(fixes: &[SafeFix], st: &crate::ui::Style) -> String {
     if fixes.is_empty() {
         return String::new();
     }
+    let mut st = *st;
+    st.width = st.width.min(100);
+    let st = &st;
+    let redact = |s: &str| match crate::redact::active() {
+        Some(r) => r.text(s),
+        None => s.to_string(),
+    };
     let mut sorted = fixes.to_vec();
     sorted.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
-    let mut out = format!(
-        "Safe fix{} ({}):\n",
+    let mut out = String::from("\n");
+    let header = redact(&format!(
+        "Safe fix{} ({}):",
         if sorted.len() == 1 { "" } else { "es" },
         sorted.len()
-    );
+    ));
+    out.push_str(&format!("  {}\n", st.bold(&header)));
     for f in &sorted {
+        out.push('\n');
         out.push_str(&format!(
-            "  {}:{} — {}\n    Why: {}\n    Before applying: {}\n",
-            f.path, f.line, f.description, f.why, f.prerequisite
+            "  {}\n",
+            st.bold(&redact(&format!("{}:{}", f.path, f.line)))
+        ));
+        for line in crate::ui::wrap(&redact(&f.description), st.width.saturating_sub(4)) {
+            out.push_str(&format!("    {}\n", st.dim(&line)));
+        }
+        out.push_str(&wrapped_note("Why:", &redact(&f.why), 4, st));
+        out.push_str(&wrapped_note(
+            "Before applying:",
+            &redact(&f.prerequisite),
+            4,
+            st,
         ));
     }
+    out.push('\n');
+    out.push_str(&format!("  {}\n", st.bold("How to apply")));
     out.push_str(
-        "How to apply:\n  - In place, checking each line still matches first: pq-doctor code --write\n  - Or apply the diff from the repository root: pq-doctor code --diff | git apply\n  The diff on stdout is a plain unified diff; these notes are on stderr, so piping stdout or saving it with -o keeps it patchable. Safe fixes are mechanical only: other rows (TLS pins, runtimes, crypto use) still need `pq-doctor code --fix`.\n",
+        "    - In place, checking each line still matches first: pq-doctor code --write\n",
     );
+    out.push_str(
+        "    - Or apply the diff from the repository root: pq-doctor code --diff | git apply\n",
+    );
+    let note = "The diff on stdout is a plain unified diff; these notes are on stderr, so piping stdout or saving it with -o keeps it patchable. Safe fixes are mechanical only: other rows (TLS pins, runtimes, crypto use) still need `pq-doctor code --fix`.";
+    for line in crate::ui::wrap(note, st.width.saturating_sub(4)) {
+        out.push_str(&format!("    {}\n", st.dim(&line)));
+    }
+    out
+}
+
+fn wrapped_note(label: &str, text: &str, indent: usize, st: &crate::ui::Style) -> String {
+    let prefix = format!("{}{} ", " ".repeat(indent), st.bold(label));
+    let continuation = " ".repeat(indent + label.chars().count() + 1);
+    let width = st
+        .width
+        .saturating_sub(indent + label.chars().count() + 1)
+        .max(20);
+    let mut out = String::new();
+    for (i, line) in crate::ui::wrap(text, width).into_iter().enumerate() {
+        if i == 0 {
+            out.push_str(&prefix);
+        } else {
+            out.push_str(&continuation);
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
+/// Color a unified diff for a terminal: removed lines red, added lines green,
+/// hunk headers cyan and file headers bold. Without color it is unchanged.
+pub fn colorize_diff(diff: &str, st: &crate::ui::Style) -> String {
+    if !st.color {
+        return diff.to_string();
+    }
+    let mut out = String::with_capacity(diff.len() + diff.len() / 4);
+    for line in diff.split_inclusive('\n') {
+        let (body, ending) = split_ending(line);
+        let styled = if body.starts_with("--- ") || body.starts_with("+++ ") {
+            st.bold(body)
+        } else if body.starts_with("@@") {
+            st.diff_hunk(body)
+        } else if body.starts_with('+') {
+            st.diff_added(body)
+        } else if body.starts_with('-') {
+            st.diff_removed(body)
+        } else {
+            body.to_string()
+        };
+        out.push_str(&styled);
+        out.push_str(ending);
+    }
     out
 }
 
@@ -3634,7 +3710,7 @@ fn php_runtime_row(composer: &Composer, src: &Source) -> Option<Finding> {
         "pq-doctor scan   # PHP outbound; pq-doctor probe <upstream>",
     );
     Some(
-        Finding::new("PHP runtime TLS", Status::Unknown, detail)
+        Finding::new("PHP runtime TLS", Status::Info, detail)
             .with_check("code-php-runtime")
             .with_items(items(&src.http_calls)),
     )
@@ -3667,9 +3743,9 @@ fn db_row(src: &Source) -> Option<Finding> {
             ],
         ),
         "allow" | "prefer" => (
-            Status::Unknown,
+            Status::NotPq,
             format!(
-                "PostgreSQL sslmode defaults to {value}{env_text} ({raw} at {where_}). That allows a plaintext fallback and does not prove PQ; require verify-full, then probe the database."
+                "PostgreSQL sslmode defaults to {value}{env_text} ({raw} at {where_}). That allows a plaintext fallback and skips certificate/hostname verification; not PQ ready. Require verify-full, then probe the database."
             ),
             "PostgreSQL sslmode allows a plaintext fallback; require verify-full and check the negotiated TLS group.",
             vec![
@@ -3682,7 +3758,7 @@ fn db_row(src: &Source) -> Option<Finding> {
             ],
         ),
         _ => (
-            Status::Unknown,
+            Status::Info,
             format!(
                 "PostgreSQL sslmode is {value}{env_text} ({raw} at {where_}); TLS is required, but the negotiated group depends on libpq/OpenSSL and the server config. Probe the real endpoint."
             ),
@@ -3843,7 +3919,7 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
         "pq-doctor scan   # Node outbound; pq-doctor probe <upstream>",
     );
     Some(
-        Finding::new("Node runtime TLS", Status::Unknown, detail)
+        Finding::new("Node runtime TLS", Status::Info, detail)
             .with_check("code-node-runtime")
             .with_items(items(&src.node.http_calls))
             .with_fix(fix),
@@ -3885,7 +3961,7 @@ fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
         "pq-doctor scan   # Go outbound; pq-doctor probe <upstream>",
     );
     Some(
-        Finding::new("Go runtime TLS", Status::Unknown, detail)
+        Finding::new("Go runtime TLS", Status::Info, detail)
             .with_check("code-go-runtime")
             .with_items(items(&src.go.http_calls))
             .with_fix(fix),
@@ -4011,7 +4087,7 @@ fn python_runtime_row(python: &PythonInfo, src: &Source) -> Option<Finding> {
         "pq-doctor scan   # Python outbound; pq-doctor probe <upstream>",
     );
     Some(
-        Finding::new("Python runtime TLS", Status::Unknown, detail)
+        Finding::new("Python runtime TLS", Status::Info, detail)
             .with_check("code-python-runtime")
             .with_items(items(&src.python.http_calls))
             .with_fix(fix),
@@ -4053,7 +4129,7 @@ fn ruby_runtime_row(ruby: &RubyInfo, src: &Source) -> Option<Finding> {
         "pq-doctor scan   # Ruby outbound; pq-doctor probe <upstream>",
     );
     Some(
-        Finding::new("Ruby runtime TLS", Status::Unknown, detail)
+        Finding::new("Ruby runtime TLS", Status::Info, detail)
             .with_check("code-ruby-runtime")
             .with_items(items(&src.ruby.http_calls))
             .with_fix(fix),
@@ -4095,7 +4171,7 @@ fn rust_runtime_row(rust: &RustInfo, src: &Source) -> Option<Finding> {
         "pq-doctor scan   # Rust outbound; pq-doctor probe <upstream>",
     );
     Some(
-        Finding::new("Rust runtime TLS", Status::Unknown, detail)
+        Finding::new("Rust runtime TLS", Status::Info, detail)
             .with_check("code-rust-runtime")
             .with_items(items(&src.rust.http_calls))
             .with_fix(fix),
@@ -4165,7 +4241,7 @@ fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
         "pq-doctor scan   # Java outbound; pq-doctor probe <upstream>",
     );
     Some(
-        Finding::new("Java runtime TLS", Status::Unknown, detail)
+        Finding::new("Java runtime TLS", Status::Info, detail)
             .with_check("code-java-runtime")
             .with_items(items(&src.java.http_calls))
             .with_fix(fix),
@@ -4198,7 +4274,7 @@ fn lang_pins_row(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn unknown_runtime_row(
+fn runtime_note_row(
     layer: &str,
     check: &str,
     present: bool,
@@ -4219,7 +4295,7 @@ fn unknown_runtime_row(
     };
     let detail = format!("{lead} {pins}{tail}");
     Some(
-        Finding::new(layer, Status::Unknown, detail)
+        Finding::new(layer, Status::Info, detail)
             .with_check(check)
             .with_items(items(locs))
             .with_fix(fix),
@@ -4364,7 +4440,7 @@ fn bash_runtime_row(src: &Source) -> Option<Finding> {
         "Bash ({} file(s)); {http}. Bash scripts invoke external TLS clients whose linked OpenSSL/libcurl decides whether X25519MLKEM768 is offered.",
         src.bash.files
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "Bash runtime TLS",
         "code-bash-runtime",
         present,
@@ -4402,7 +4478,7 @@ fn c_runtime_row(src: &Source) -> Option<Finding> {
         "C ({} file(s)); {http}. The linked TLS library and its version decide whether X25519MLKEM768 is offered.",
         src.c_lang.files
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "C runtime TLS",
         "code-c-runtime",
         present,
@@ -4443,7 +4519,7 @@ fn swift_runtime_row(swift: &SwiftInfo, src: &Source) -> Option<Finding> {
     let lead = format!(
         "{stack}; {http}. On Apple platforms URLSession uses Apple system TLS; on Linux/server SwiftNIO/OpenSSL decides."
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "Swift runtime TLS",
         "code-swift-runtime",
         present,
@@ -4484,7 +4560,7 @@ fn kotlin_runtime_row(kotlin: &KotlinInfo, src: &Source) -> Option<Finding> {
     let lead = format!(
         "{stack}; {http}. Kotlin/JVM TLS uses JSSE (JDK 27+ enables X25519MLKEM768 by default, JEP 527) or a client library's stack."
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "Kotlin runtime TLS",
         "code-kotlin-runtime",
         present,
@@ -4522,7 +4598,7 @@ fn objc_runtime_row(src: &Source) -> Option<Finding> {
         "Objective-C ({} file(s)); {http}. On Apple platforms URLSession/NSURLConnection use Apple system TLS; a bundled OpenSSL/BoringSSL/native-tls library follows its own version.",
         src.objc.files
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "Objective-C runtime TLS",
         "code-objc-runtime",
         present,
@@ -4552,7 +4628,7 @@ fn terraform_runtime_row(src: &Source) -> Option<Finding> {
         "Terraform ({} file(s)); Terraform's own provider/state traffic uses Go's TLS, while configured resources use each cloud service's TLS policy or the deployed workload's TLS.",
         src.terraform.files
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "Terraform TLS",
         "code-terraform-runtime",
         present,
@@ -4582,7 +4658,7 @@ fn cloudformation_runtime_row(src: &Source) -> Option<Finding> {
         "CloudFormation ({} template(s)); TLS is enforced by each AWS resource's service policy or the deployed workload's TLS, not by the template itself.",
         src.cloudformation.files
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "CloudFormation TLS",
         "code-cloudformation-runtime",
         present,
@@ -4640,7 +4716,7 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
         "Deployment config ({} file(s)); deployed containers and pods use the image's runtime TLS stack (PHP/Node/Go/Java/Python/Ruby/Rust/OpenSSL), while TLS policies may be enforced by a proxy or cloud service.",
         src.deploy.files
     );
-    unknown_runtime_row(
+    runtime_note_row(
         "Deployment runtime TLS",
         "code-deploy-runtime",
         present,
@@ -5132,7 +5208,7 @@ $name = 'MLKEM1024'; // a label, not a library call
     }
 
     #[test]
-    fn laravel_repo_reports_runtime_and_database_unknowns_and_pq_use() {
+    fn laravel_repo_reports_runtime_and_database_notes_and_pq_use() {
         let root = tmp("laravel");
         fs::create_dir_all(&root).unwrap();
         laravel(&root);
@@ -5147,14 +5223,20 @@ $name = 'MLKEM1024'; // a label, not a library call
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-laravel-db", Status::Unknown)),
+            checks.contains(&("code-laravel-db", Status::NotPq)),
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-php-runtime", Status::Unknown)),
+            checks.contains(&("code-php-runtime", Status::Info)),
             "{checks:?}"
         );
-        assert!(!checks.iter().any(|(_, s)| *s == Status::NotPq));
+        assert!(
+            checks
+                .iter()
+                .filter(|(_, s)| *s == Status::NotPq)
+                .all(|(c, _)| *c == "code-laravel-db"),
+            "{checks:?}"
+        );
         let pq = scan
             .findings
             .iter()
@@ -5251,6 +5333,25 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
     }
 
     #[test]
+    fn sslmode_verify_full_is_info_not_unknown() {
+        let root = tmp("verify-full");
+        fs::create_dir_all(&root).unwrap();
+        write(
+            &root,
+            "config/database.php",
+            "<?php return ['sslmode' => 'verify-full'];",
+        );
+        let scan = scan(&root).unwrap();
+        let row = scan
+            .findings
+            .iter()
+            .find(|f| f.check == "code-laravel-db")
+            .unwrap();
+        assert_eq!(row.status, Status::Info);
+        assert!(scan.findings.iter().all(|f| f.status != Status::Unknown));
+    }
+
+    #[test]
     fn openssl_conf_pin_is_flagged() {
         let root = tmp("cnf");
         fs::create_dir_all(&root).unwrap();
@@ -5289,7 +5390,7 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
             diff.contains("+Groups = X25519MLKEM768:prime256v1:secp384r1"),
             "{diff}"
         );
-        let notes = render_fix_notes(&first.fixes);
+        let notes = render_fix_notes(&first.fixes, &crate::ui::Style::plain(90));
         assert!(notes.contains("Why:"), "{notes}");
         assert!(notes.contains("Before applying:"), "{notes}");
         assert!(notes.contains("sslrootcert"), "{notes}");
@@ -5312,6 +5413,25 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
         );
         let rescan = scan(&root).unwrap();
         assert!(rescan.fixes.is_empty());
+    }
+
+    #[test]
+    fn colorize_diff_marks_lines() {
+        let raw = "--- a/x\n+++ b/x\n@@ -1 +1 @@\n old\n-old\n+new\n";
+        let st = crate::ui::Style {
+            color: true,
+            truecolor: false,
+            width: 90,
+            layout: crate::ui::Layout::Plain,
+            verbose: false,
+        };
+        let out = colorize_diff(raw, &st);
+        assert!(out.contains("\x1b[1m--- a/x\x1b[0m"), "{out}");
+        assert!(out.contains("\x1b[36m@@ -1 +1 @@\x1b[0m"), "{out}");
+        assert!(out.contains("\x1b[31m-old\x1b[0m"), "{out}");
+        assert!(out.contains("\x1b[32m+new\x1b[0m"), "{out}");
+        assert!(out.contains(" old\n"), "{out}");
+        assert_eq!(colorize_diff(raw, &crate::ui::Style::plain(90)), raw);
     }
 
     #[test]
@@ -5369,7 +5489,7 @@ const key = crypto.generateKeyPairSync('ml-kem-768');
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-node-runtime", Status::Unknown)),
+            checks.contains(&("code-node-runtime", Status::Info)),
             "{checks:?}"
         );
         assert!(
@@ -5511,7 +5631,7 @@ func main() {
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-go-runtime", Status::Unknown)),
+            checks.contains(&("code-go-runtime", Status::Info)),
             "{checks:?}"
         );
         assert!(
@@ -5674,7 +5794,7 @@ requests.get("https://example.com")
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-python-runtime", Status::Unknown)),
+            checks.contains(&("code-python-runtime", Status::Info)),
             "{checks:?}"
         );
         assert!(
@@ -5770,7 +5890,7 @@ require "pqcrypto/ml_kem"
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-ruby-runtime", Status::Unknown)),
+            checks.contains(&("code-ruby-runtime", Status::Info)),
             "{checks:?}"
         );
         assert!(
@@ -5866,7 +5986,7 @@ fn main() {
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-rust-runtime", Status::Unknown)),
+            checks.contains(&("code-rust-runtime", Status::Info)),
             "{checks:?}"
         );
         assert!(
@@ -6005,7 +6125,7 @@ class App {
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-java-runtime", Status::Unknown)),
+            checks.contains(&("code-java-runtime", Status::Info)),
             "{checks:?}"
         );
         assert!(
@@ -6105,7 +6225,7 @@ fetch('https://example.com');
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-node-runtime", Status::Unknown)),
+            checks.contains(&("code-node-runtime", Status::Info)),
             "{checks:?}"
         );
         let runtime = scan
@@ -6151,7 +6271,7 @@ curl --curves prime256v1 https://example.com
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-bash-runtime", Status::Unknown)),
+            checks.contains(&("code-bash-runtime", Status::Info)),
             "{checks:?}"
         );
         let pins = scan
@@ -6225,7 +6345,7 @@ void f() {
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-c-runtime", Status::Unknown)),
+            checks.contains(&("code-c-runtime", Status::Info)),
             "{checks:?}"
         );
         assert!(
@@ -6310,7 +6430,7 @@ let _ = MLKEM768()
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-swift-runtime", Status::Unknown)),
+            checks.contains(&("code-swift-runtime", Status::Info)),
             "{checks:?}"
         );
         let pins = scan
@@ -6393,7 +6513,7 @@ sec_protocol_options_set_max_tls_protocol_version(opts, .TLSv13)
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-kotlin-runtime", Status::Unknown)),
+            checks.contains(&("code-kotlin-runtime", Status::Info)),
             "{checks:?}"
         );
         let pins = scan
@@ -6466,7 +6586,7 @@ void run() {
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-objc-runtime", Status::Unknown)),
+            checks.contains(&("code-objc-runtime", Status::Info)),
             "{checks:?}"
         );
         let pins = scan
@@ -6553,7 +6673,7 @@ resource "kubernetes_config_map" "nginx" {
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-terraform-runtime", Status::Unknown)),
+            checks.contains(&("code-terraform-runtime", Status::Info)),
             "{checks:?}"
         );
         let pins = scan
@@ -6628,7 +6748,7 @@ Resources:
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-cloudformation-runtime", Status::Unknown)),
+            checks.contains(&("code-cloudformation-runtime", Status::Info)),
             "{checks:?}"
         );
         let pins = scan
@@ -6717,7 +6837,7 @@ RUN curl --tlsv1.2 https://example.com
             "{checks:?}"
         );
         assert!(
-            checks.contains(&("code-deploy-runtime", Status::Unknown)),
+            checks.contains(&("code-deploy-runtime", Status::Info)),
             "{checks:?}"
         );
         let pins = scan

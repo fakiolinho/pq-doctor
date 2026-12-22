@@ -38,7 +38,16 @@ pub struct Style {
 
 impl Style {
     pub fn detect(choice: ColorChoice, layout: Layout) -> Style {
-        let tty = std::io::stdout().is_terminal();
+        Style::detect_with(choice, layout, std::io::stdout().is_terminal())
+    }
+
+    /// Like [`Style::detect`], but color decisions follow stderr. Used by
+    /// `code --diff`, whose notes go to stderr while stdout stays a patch.
+    pub fn detect_stderr(choice: ColorChoice, layout: Layout) -> Style {
+        Style::detect_with(choice, layout, std::io::stderr().is_terminal())
+    }
+
+    fn detect_with(choice: ColorChoice, layout: Layout, tty: bool) -> Style {
         let color = match choice {
             ColorChoice::Always => true,
             ColorChoice::Never => false,
@@ -94,6 +103,15 @@ impl Style {
         self.paint(s, "2")
     }
     pub fn code(&self, s: &str) -> String {
+        self.paint(s, "36")
+    }
+    pub fn diff_removed(&self, s: &str) -> String {
+        self.paint(s, "31")
+    }
+    pub fn diff_added(&self, s: &str) -> String {
+        self.paint(s, "32")
+    }
+    pub fn diff_hunk(&self, s: &str) -> String {
         self.paint(s, "36")
     }
     /// A passing verdict, in the PQ-ready green.
@@ -258,13 +276,8 @@ fn has_verdict(scope: &str) -> bool {
 /// The mark after an inferred verdict, explained under the table.
 const INFERRED_MARK: &str = "*";
 
-/// The findings as aligned rows with a header, a verdict block and a
-/// summary line. The host audit (`scope == "host"`) is grouped into
-/// sections, classical rows first in each; `--brief` (`!with_detail`) keeps
-/// the plain list in scan order.
-pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) -> String {
-    let mut out = String::new();
-    let n = findings.len();
+/// The subtitle under the banner: `<scope> · N layers checked`.
+pub fn subtitle(scope: &str, n: usize) -> String {
     let mut sub = format!(
         "{scope} · {n} layer{} checked",
         if n == 1 { "" } else { "s" }
@@ -273,15 +286,55 @@ pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) 
     if p != crate::profile::Profile::Pq {
         sub.push_str(&format!(" · {} profile", p.title()));
     }
+    sub
+}
+
+/// The logo banner on a color terminal, or one plain pq-doctor line otherwise.
+pub fn header(sub: &str, st: &Style) -> String {
     if st.color {
-        out.push_str(&st.banner(&sub));
+        let mut out = st.banner(sub);
         out.push('\n');
+        out
     } else {
-        out.push_str(&format!(
+        format!(
             "{} {}\n\n",
             st.bold("pq-doctor"),
             st.dim(&format!("· {sub}"))
-        ));
+        )
+    }
+}
+
+/// The findings as aligned rows with a header, a verdict block and a
+/// summary line. The host audit (`scope == "host"`) is grouped into
+/// sections, classical rows first in each; `--brief` (`!with_detail`) keeps
+/// the plain list in scan order.
+pub fn render(findings: &[Finding], scope: &str, with_detail: bool, st: &Style) -> String {
+    render_with(findings, scope, with_detail, st, true)
+}
+
+/// Like [`render`] but without the logo header, for callers that printed it
+/// first (for example `code --write`, whose notes go to stderr before the
+/// table).
+pub fn render_without_header(
+    findings: &[Finding],
+    scope: &str,
+    with_detail: bool,
+    st: &Style,
+) -> String {
+    render_with(findings, scope, with_detail, st, false)
+}
+
+fn render_with(
+    findings: &[Finding],
+    scope: &str,
+    with_detail: bool,
+    st: &Style,
+    show_header: bool,
+) -> String {
+    let mut out = String::new();
+    let n = findings.len();
+    if show_header {
+        out.push_str(&header(&subtitle(scope, n), st));
     }
     let grouping = with_detail && scope == "host";
     if with_detail && has_verdict(scope) {
@@ -487,6 +540,7 @@ fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
     // "  ● " + layer + "  " + status + "  "
     let detail_col = 4 + lw + 2 + sw + 2;
     let room = st.width.saturating_sub(detail_col);
+    let mut have_row = false;
     for (k, line) in lines.iter().enumerate() {
         let f = match line {
             Line::Heading(t) => {
@@ -494,10 +548,17 @@ fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
                     out.push('\n');
                 }
                 out.push_str(&format!("  {}\n", st.bold(t)));
+                have_row = false;
                 continue;
             }
             Line::Row(r) => r,
         };
+        // Breathing room between findings: blank line between top-level rows,
+        // not between a finding and its `-v` item lines. `--brief` stays compact.
+        if with_detail && !f.sub && have_row {
+            out.push('\n');
+        }
+        have_row = true;
         let layer_pad = " ".repeat(lw - f.layer.chars().count());
         let beside = with_detail && !f.detail.is_empty() && room >= 30;
         let mark = match (f.sub, f.status) {
@@ -785,6 +846,15 @@ mod tests {
             .collect();
         assert_eq!(starts.len(), 3, "{out}");
         assert!(starts.windows(2).all(|w| w[0] == w[1]), "{out}");
+    }
+
+    #[test]
+    fn findings_are_separated_by_a_blank_line() {
+        let out = render(&rows(), "probe", true, &Style::plain(100));
+        assert!(out.contains("\n\n  x nginx config"), "{out}");
+        assert!(out.contains("\n\n  ~ Tailscale"), "{out}");
+        let brief = render(&rows(), "probe", false, &Style::plain(100));
+        assert!(!brief.contains("\n\n  x nginx config"), "{brief}");
     }
 
     #[test]
