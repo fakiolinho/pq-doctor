@@ -76,6 +76,10 @@ pub struct SafeFix {
     pub description: String,
     pub old: String,
     pub new: String,
+    /// Why the change matters, shown by `code --diff` and `code --write`.
+    pub why: String,
+    /// What must be true before the change is applied safely.
+    pub prerequisite: String,
 }
 
 fn step(text: impl Into<String>) -> Step {
@@ -2797,21 +2801,92 @@ fn add_pq_group(line: &str) -> Option<String> {
     ))
 }
 
-/// Unified diff of the safe fixes, sorted by path and line.
-pub fn render_diff(fixes: &[SafeFix]) -> String {
+/// Human notes for the safe fixes, printed to stderr alongside `--diff` and
+/// before `--write`: what each line changes, why it matters, and what to
+/// check before applying it. The diff on stdout stays a plain unified diff.
+pub fn render_fix_notes(fixes: &[SafeFix]) -> String {
+    if fixes.is_empty() {
+        return String::new();
+    }
     let mut sorted = fixes.to_vec();
     sorted.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
-    let mut out = String::new();
-    let mut last = String::new();
-    for f in sorted {
-        if f.path != last {
-            out.push_str(&format!("--- a/{}\n+++ b/{}\n", f.path, f.path));
-            last = f.path.clone();
-        }
+    let mut out = format!(
+        "Safe fix{} ({}):\n",
+        if sorted.len() == 1 { "" } else { "es" },
+        sorted.len()
+    );
+    for f in &sorted {
         out.push_str(&format!(
-            "@@ -{},1 +{},1 @@\n-{}\n+{}\n",
-            f.line, f.line, f.old, f.new
+            "  {}:{} — {}\n    Why: {}\n    Before applying: {}\n",
+            f.path, f.line, f.description, f.why, f.prerequisite
         ));
+    }
+    out.push_str(
+        "How to apply:\n  - In place, checking each line still matches first: pq-doctor code --write\n  - Or apply the diff from the repository root: pq-doctor code --diff | git apply\n  The diff on stdout is a plain unified diff; these notes are on stderr, so piping stdout or saving it with -o keeps it patchable. Safe fixes are mechanical only: other rows (TLS pins, runtimes, crypto use) still need `pq-doctor code --fix`.\n",
+    );
+    out
+}
+
+/// Standard unified diff of the safe fixes, sorted by path and line, with
+/// three lines of context so `git apply` and `patch` accept it directly.
+/// Reads the affected files under `root` to build the context.
+pub fn render_diff(root: &Path, fixes: &[SafeFix]) -> String {
+    let mut by_path: BTreeMap<&str, Vec<&SafeFix>> = BTreeMap::new();
+    for f in fixes {
+        by_path.entry(&f.path).or_default().push(f);
+    }
+    let mut out = String::new();
+    for (rel, mut list) in by_path {
+        let path = root.join(rel);
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let original: Vec<String> = text.lines().map(str::to_string).collect();
+        let mut new = original.clone();
+        list.sort_by_key(|f| f.line);
+        for f in list {
+            let Some(idx) = f.line.checked_sub(1) else {
+                continue;
+            };
+            if idx < new.len() {
+                new[idx] = f.new.clone();
+            }
+        }
+        let changed: Vec<usize> = (0..original.len())
+            .filter(|&i| original[i] != new[i])
+            .collect();
+        if changed.is_empty() {
+            continue;
+        }
+        // Cluster changes within 2*3 context lines into one hunk.
+        const CONTEXT: usize = 3;
+        let mut ranges: Vec<(usize, usize)> = Vec::new();
+        for i in changed {
+            let start = i.saturating_sub(CONTEXT);
+            let end = (i + CONTEXT + 1).min(new.len());
+            match ranges.last_mut() {
+                Some((_, last_end)) if start <= *last_end => *last_end = end,
+                _ => ranges.push((start, end)),
+            }
+        }
+        out.push_str(&format!("--- a/{rel}\n+++ b/{rel}\n"));
+        for (start, end) in ranges {
+            let count = end - start;
+            out.push_str(&format!(
+                "@@ -{},{} +{},{} @@\n",
+                start + 1,
+                count,
+                start + 1,
+                count
+            ));
+            for i in start..end {
+                if original[i] == new[i] {
+                    out.push_str(&format!(" {}\n", original[i]));
+                } else {
+                    out.push_str(&format!("-{}\n+{}\n", original[i], new[i]));
+                }
+            }
+        }
     }
     out
 }
@@ -2907,6 +2982,11 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
                     if matches!(value.as_str(), "disable" | "allow" | "prefer") {
                         if let Some(old_line) = text.lines().nth(line.saturating_sub(1)) {
                             if let Some(new_line) = replace_sslmode(old_line, value) {
+                                let why = match value.as_str() {
+                                    "disable" => "sslmode=disable sends database traffic in plaintext.".to_string(),
+                                    "allow" => "sslmode=allow tries plaintext first and only then TLS, and does not verify the server certificate or hostname; database traffic can be downgraded or intercepted.".to_string(),
+                                    _ => "sslmode=prefer tries TLS but silently falls back to plaintext when TLS is unavailable and does not verify the server certificate or hostname; an active attacker can downgrade or impersonate the database.".to_string(),
+                                };
                                 src.fixes.push(SafeFix {
                                     path: r.clone(),
                                     line: *line,
@@ -2915,6 +2995,10 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
                                     ),
                                     old: old_line.to_string(),
                                     new: new_line,
+                                    why: format!(
+                                        "{why} verify-full requires TLS and verifies both the CA chain and hostname; it also lets libpq negotiate TLS 1.3 with X25519MLKEM768 when the server and client support it."
+                                    ),
+                                    prerequisite: "The PostgreSQL server must have TLS enabled and the app must trust its CA certificate (set sslrootcert in the connection config or install the CA in the system trust store). With verify-full, a missing or untrusted CA, or a hostname mismatch, makes connections fail instead of falling back to plaintext. Check DB_SSLMODE, environment overrides and deployment configs so they do not re-enable a weaker mode.".to_string(),
                                 });
                             }
                         }
@@ -3113,6 +3197,8 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
                                         .into(),
                                     old: old_line.to_string(),
                                     new: new_line,
+                                    why: "An OpenSSL Groups/Curves line that leaves out ML-KEM prevents TLS 1.3 from negotiating the hybrid X25519MLKEM768 group, even on OpenSSL 3.5+. Putting X25519MLKEM768 first makes post-quantum key exchange preferred while keeping the listed classical fallbacks.".to_string(),
+                                    prerequisite: "The process that loads this openssl*.cnf must use OpenSSL 3.5+ (older versions may reject X25519MLKEM768 and fail to start). Make sure the file is actually loaded via OPENSSL_CONF or the default openssl.cnf path, then restart the affected service.".to_string(),
                                 });
                             }
                         }
@@ -5109,12 +5195,22 @@ curl_setopt($ch, CURLOPT_SSL_EC_CURVES, 'prime256v1');
         );
         let first = scan(&root).unwrap();
         assert_eq!(first.fixes.len(), 2, "{:?}", first.fixes);
-        let diff = render_diff(&first.fixes);
+        let diff = render_diff(&first.root, &first.fixes);
         assert!(diff.contains("--- a/config/database.php"), "{diff}");
         assert!(diff.contains("verify-full"), "{diff}");
+        assert!(diff.contains(" 'driver' => 'pgsql',"), "{diff}");
         assert!(
             diff.contains("+Groups = X25519MLKEM768:prime256v1:secp384r1"),
             "{diff}"
+        );
+        let notes = render_fix_notes(&first.fixes);
+        assert!(notes.contains("Why:"), "{notes}");
+        assert!(notes.contains("Before applying:"), "{notes}");
+        assert!(notes.contains("sslrootcert"), "{notes}");
+        assert!(notes.contains("OpenSSL 3.5+"), "{notes}");
+        assert!(
+            notes.contains("pq-doctor code --diff | git apply"),
+            "{notes}"
         );
         let changed = apply_fixes(&first.root, &first.fixes).unwrap();
         assert!(changed.contains(&"config/database.php".to_string()));
