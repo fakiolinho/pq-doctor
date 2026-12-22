@@ -341,7 +341,7 @@ fn render_with(
         out.push_str(&verdict(findings, grouping, st));
         out.push('\n');
     }
-    let lines = layout(findings, grouping, st.verbose);
+    let lines = layout(findings, grouping, st.verbose, with_detail);
     let marks = with_detail
         && lines
             .iter()
@@ -479,25 +479,34 @@ struct Row {
 
 /// The table's lines: grouped by section (headings, classical rows first),
 /// or in scan order.
-fn layout(findings: &[Finding], grouping: bool, verbose: bool) -> Vec<Line> {
+fn layout(findings: &[Finding], grouping: bool, verbose: bool, with_detail: bool) -> Vec<Line> {
     if !grouping {
         let all: Vec<&Finding> = findings.iter().collect();
-        return expand(&all, verbose).into_iter().map(Line::Row).collect();
+        return expand(&all, verbose, with_detail)
+            .into_iter()
+            .map(Line::Row)
+            .collect();
     }
     let mut lines = Vec::new();
     for (section, rows) in report::grouped(findings) {
         lines.push(Line::Heading(section.title()));
-        lines.extend(expand(&rows, verbose).into_iter().map(Line::Row));
+        lines.extend(
+            expand(&rows, verbose, with_detail)
+                .into_iter()
+                .map(Line::Row),
+        );
     }
     lines
 }
 
-fn expand(findings: &[&Finding], verbose: bool) -> Vec<Row> {
+fn expand(findings: &[&Finding], verbose: bool, with_detail: bool) -> Vec<Row> {
     let mut rows = Vec::new();
     for f in findings {
-        // Expanded, the summary keeps only its headline ("3 of 12 installed
-        // versions PQ"): the item rows below carry the rest.
-        let detail = if verbose && !f.items.is_empty() {
+        // The deployment runtime row is a list of image assessments, shown
+        // inline whenever detail is shown; other rows expand under -v.
+        let deploy_row = f.check == "code-deploy-runtime";
+        let show_items = verbose || (with_detail && deploy_row);
+        let detail = if verbose && !deploy_row && !f.items.is_empty() {
             f.detail.split("; ").next().unwrap_or(&f.detail).to_string()
         } else {
             f.detail.clone()
@@ -509,7 +518,7 @@ fn expand(findings: &[&Finding], verbose: bool) -> Vec<Row> {
             detail,
             sub: false,
         });
-        if verbose {
+        if show_items {
             for i in &f.items {
                 rows.push(Row {
                     layer: format!("  └ {}", i.name),
@@ -615,11 +624,15 @@ fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
 
 /// The hint under the table when some rows can be expanded.
 pub fn verbose_hint(findings: &[Finding], st: &Style) -> Option<String> {
-    let n: usize = findings.iter().map(|f| f.items.len()).sum();
+    let n: usize = findings
+        .iter()
+        .filter(|f| f.check != "code-deploy-runtime")
+        .map(|f| f.items.len())
+        .sum();
     (!st.verbose && n > 0).then(|| {
         let rows: Vec<&str> = findings
             .iter()
-            .filter(|f| !f.items.is_empty())
+            .filter(|f| f.check != "code-deploy-runtime" && !f.items.is_empty())
             .map(|f| f.layer.as_str())
             .collect();
         format!(
@@ -855,6 +868,35 @@ mod tests {
         assert!(out.contains("\n\n  ~ Tailscale"), "{out}");
         let brief = render(&rows(), "probe", false, &Style::plain(100));
         assert!(!brief.contains("\n\n  x nginx config"), "{brief}");
+    }
+
+    #[test]
+    fn deploy_runtime_items_are_an_inline_list() {
+        use crate::report::Item;
+        let f = Finding::new("Deployment runtime TLS", Status::Info, "images assessed")
+            .with_check("code-deploy-runtime")
+            .with_items(vec![
+                Item {
+                    name: "Dockerfile:11".into(),
+                    status: None,
+                    detail: "final runtime stage FROM php:8.3-fpm — official image".into(),
+                },
+                Item {
+                    name: "docker-compose.yml:68".into(),
+                    status: Some(Status::NotPq),
+                    detail: "compose service 'db' image pgvector/pgvector:pg16".into(),
+                },
+            ]);
+        let out = render(std::slice::from_ref(&f), "code", true, &Style::plain(100));
+        assert!(out.contains("└ Dockerfile:11"), "{out}");
+        assert!(
+            out.contains("final runtime stage FROM php:8.3-fpm"),
+            "{out}"
+        );
+        assert!(out.contains("└ docker-compose.yml:68"), "{out}");
+        assert!(!out.contains("Add -v to list"), "{out}");
+        let brief = render(&[f], "code", false, &Style::plain(100));
+        assert!(!brief.contains("└ Dockerfile:11"), "{brief}");
     }
 
     #[test]

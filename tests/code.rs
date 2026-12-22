@@ -1016,20 +1016,27 @@ fn code_deep_inspects_deployment_images_browser_tooling_and_crypto_maps() {
         .unwrap();
     assert_eq!(deploy["status"], "info", "{deploy}");
     let detail = deploy["detail"].as_str().unwrap();
-    assert!(detail.contains("php:8.3-fpm"), "{detail}");
-    assert!(detail.contains("node:22-bookworm"), "{detail}");
-    assert!(detail.contains("pgvector/pgvector:pg16"), "{detail}");
-    assert!(detail.contains("PostgreSQL 16"), "{detail}");
     assert!(
-        detail.contains("1 legacy/tooling deployment file(s) ignored"),
+        detail.contains("legacy/tooling deployment file(s) ignored"),
         "{detail}"
     );
+    assert!(detail.contains("Verify the built image"), "{detail}");
     let deploy_items = deploy["items"].as_array().unwrap();
-    assert!(deploy_items.iter().any(|i| i["name"] == "Dockerfile:1"));
-    assert!(deploy_items.iter().any(|i| i["name"] == "Dockerfile:3"));
+    let all_items = deploy_items
+        .iter()
+        .map(|i| format!("{} {}", i["name"], i["detail"]))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(all_items.contains("Dockerfile:3"), "{all_items}");
+    assert!(all_items.contains("php:8.3-fpm"), "{all_items}");
+    assert!(all_items.contains("node:22-bookworm"), "{all_items}");
+    assert!(all_items.contains("pgvector/pgvector:pg16"), "{all_items}");
+    assert!(all_items.contains("PostgreSQL 16"), "{all_items}");
     assert!(!deploy_items
         .iter()
         .any(|i| i["name"].as_str().unwrap().starts_with("docker/8.3/")));
+    // Final runtime stage first, then build stages, then Compose.
+    assert_eq!(deploy_items[0]["name"], "Dockerfile:3", "{deploy_items:?}");
 
     let db = v["findings"]
         .as_array()
@@ -1072,7 +1079,13 @@ fn code_deep_inspects_deployment_images_browser_tooling_and_crypto_maps() {
         .find(|f| f["check"] == "code-deploy-runtime")
         .unwrap();
     assert_eq!(deploy["status"], "not_pq", "{deploy}");
-    let detail = deploy["detail"].as_str().unwrap();
-    assert!(detail.contains("Debian 12 bookworm"), "{detail}");
-    assert!(detail.contains("OpenSSL 3.0"), "{detail}");
+    let details = deploy["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["detail"].as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(details.contains("Debian 12 bookworm"), "{details}");
+    assert!(details.contains("OpenSSL 3.0"), "{details}");
 }
