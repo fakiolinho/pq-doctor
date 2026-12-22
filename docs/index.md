@@ -16,7 +16,7 @@ hide:
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.31.1
+      █▀▀▄ ▄▀▀█   pq-doctor  0.31.2
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 

@@ -4,10 +4,13 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.31.2 - 2026-12-22
+
 ### Changed
 
 - **Code output polish and no more `unknown` rows.** `pq-doctor code` now reports source-only runtime and deployment TLS rows as `info` notes (pointing to `pq-doctor scan`/`probe`), not `unknown` verdicts; `code-laravel-db` marks `sslmode=disable`/`allow`/`prefer` as `not PQ ready` and `require`/`verify-*` as `info`. Findings in the plain table are separated by blank lines for readability, and `--brief` stays compact. `pq-doctor code --diff` prints the pq-doctor logo banner first on the terminal, colors removed lines red, added lines green, hunk headers cyan and file headers bold, and wraps explanations with hanging indents; piped or `-o` stdout remains a plain context unified diff. `code --write` prints the same logo-first header and notes before applying, then emits the table without duplicating the header.
-- **`pq-doctor code --diff` and `--write` explain safe fixes.**
+
+## 0.31.1 - 2026-12-22
 
 ### Changed
 

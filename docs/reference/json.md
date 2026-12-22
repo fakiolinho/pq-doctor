@@ -6,7 +6,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 {
   "schema_version": "1.2",
   "tool": "pq-doctor",
-  "version": "0.31.1",
+  "version": "0.31.2",
   "generated_at_unix": 1796489003,
   "scope": "probe",
   "profile": "pq",
