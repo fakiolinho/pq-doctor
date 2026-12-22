@@ -386,6 +386,19 @@ pub fn probe(ctx: &Ctx, files: &[&Path], targets: &[Target], bad: &[String]) -> 
     }
 }
 
+/// `signatures`: the same endpoints as `probe`, without the appliance
+/// `HEAD /` request.
+pub fn signatures(ctx: &Ctx, files: &[&Path], targets: &[Target], bad: &[String]) -> Plan {
+    let mut p = probe(ctx, files, targets, bad);
+    p.command = s("signatures");
+    p.outbound = p
+        .outbound
+        .into_iter()
+        .map(|l| l.replace(", then one HEAD / for appliance headers", ""))
+        .collect();
+    p
+}
+
 /// `k8s`. `discovered` is set when Services/Ingresses come from files, so
 /// the exact targets are known.
 pub fn k8s(

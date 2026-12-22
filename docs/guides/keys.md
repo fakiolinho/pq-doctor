@@ -50,7 +50,8 @@ is about protocol key establishment, not signature-algorithm key inventory.
 ## Scope
 
 This grades certificates and SSH public keys **as files**. It does not prove
-what TLS or SSH endpoints negotiate (use `probe`/`scan`), does not inspect
-application code (use `code`), and does not cover code signing, HSM/key
-custody, KMS keys, or data at rest. Those remain explicit limitations until
-separate checks exist.
+what TLS or SSH endpoints negotiate or present (use `pq-doctor signatures` for
+live certificate/signature algorithms and `probe`/`scan` for key exchange),
+does not inspect application code (use `code`), and does not cover certificate
+chains/trust validation, code signing, HSM/key custody, KMS keys, or data at
+rest. Those remain explicit limitations.

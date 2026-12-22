@@ -399,6 +399,10 @@ pub const GLOSSARY: &[&str] = &[
     "azure-afd-tls",
     "azure-appservice-tls",
     "cloud-cert",
+    "tls-signature",
+    "ssh-host-key",
+    "x509-cert",
+    "ssh-key",
     "code",
 ];
 

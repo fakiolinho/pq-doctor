@@ -28,7 +28,7 @@
     "generated_at_unix": { "description": "When the report was made, Unix seconds.", "type": "integer", "minimum": 0 },
     "scope": {
       "description": "The command that made the report; fleet for pq-doctor merge.",
-      "enum": ["host", "probe", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "cloud-aws", "cloud-gcp", "cloud-azure", "pcap", "app", "code", "audit", "logs", "heal", "fleet"]
+      "enum": ["host", "probe", "signatures", "keys", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "cloud-aws", "cloud-gcp", "cloud-azure", "pcap", "app", "code", "audit", "logs", "heal", "fleet"]
     },
     "profile": {
       "description": "What PQ ready means in this report (--profile): pq, any ML-KEM key exchange (the default); cnsa2, CNSA 2.0 key establishment, only ML-KEM-1024. A fleet whose reports differ is mixed. Reports made before schema 1.1 have none: read it as pq.",

@@ -82,6 +82,12 @@ pq-doctor probe postgres://mydb.abc123.eu-west-1.rds.amazonaws.com
 
 ## What the verdict covers
 
+`probe` grades **transport key exchange**. To grade the other half of the
+handshake — certificate public keys, certificate signatures, the TLS handshake
+signature and SSH host-key algorithms — use
+[`pq-doctor signatures`](signatures.md). For certificate and SSH key files on
+disk, use [`pq-doctor keys`](keys.md).
+
 A probe shows what *pq-doctor's* client negotiated, offering a PQ hybrid first like a modern browser. Clients that don't support PQ, or that take a different network path (through a proxy or a different load balancer), can get something else. To see what your real visitors get, use [`pq-doctor logs`](delivered-pq.md).
 
 ## Probing etiquette

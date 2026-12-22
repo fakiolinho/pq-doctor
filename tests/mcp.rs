@@ -76,7 +76,7 @@ fn mcp_handshake_lists_tools_and_runs_info() {
     let text = info["result"]["content"][0]["text"].as_str().unwrap();
     let info: Value = serde_json::from_str(text).unwrap();
     assert_eq!(info["name"], "pq-doctor");
-    assert_eq!(info["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(info["tools"].as_array().unwrap().len(), 8);
 
     send(
         &mut stdin,

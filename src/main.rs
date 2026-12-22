@@ -10,6 +10,7 @@ mod cert;
 mod cloud;
 mod cluster;
 mod code;
+mod code_crypto;
 mod diff;
 mod docker;
 mod ecs;
@@ -49,6 +50,7 @@ mod report;
 mod services;
 mod shell;
 mod sign;
+mod signatures;
 mod ssh;
 mod swarm;
 mod target;
@@ -693,6 +695,20 @@ impl Cli {
                 self.min_coverage = judge.min_coverage;
                 (None, None, None, None)
             }
+            (
+                Some(Cmd::Signatures {
+                    rows, judge, wait, ..
+                }),
+                _,
+            ) => {
+                self.cbom = rows.cbom;
+                self.brief = rows.brief;
+                self.fix = rows.fix;
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                self.timeout = wait.timeout;
+                (None, None, None, None)
+            }
             _ => (None, None, None, None),
         };
         if let Some(r) = rows {
@@ -752,6 +768,14 @@ impl Cli {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
                 "`pq-doctor keys` grades certificate and SSH key algorithms directly; --profile cnsa2 is not applicable",
+            ));
+        }
+        if matches!(self.command, Some(Cmd::Signatures { .. }))
+            && self.profile != profile::Profile::Pq
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor signatures` grades live certificate and handshake algorithms directly; --profile cnsa2 is not applicable",
             ));
         }
         if matches!(self.command, Some(Cmd::Mcp))
@@ -1503,6 +1527,29 @@ enum Cmd {
         #[command(flatten)]
         judge: MergeJudge,
     },
+    /// Grade live TLS certificate/handshake signatures and SSH host-key algorithms for post-quantum readiness. Read-only handshakes; no application data, no certificate validation.
+    #[command(display_order = 32)]
+    Signatures {
+        /// Endpoints, e.g. example.com, db.internal:5432, ssh://git.example.com
+        targets: Vec<String>,
+        /// Read more targets from a file: one per line, blank lines and # comments ignored.
+        #[arg(long = "file", short = 'f')]
+        files: Vec<PathBuf>,
+        /// SNI to send instead of the target host name.
+        #[arg(long)]
+        sni: Option<String>,
+        /// Probes to run at once.
+        #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        parallel: u16,
+        #[command(flatten)]
+        pace: Pace,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: MergeJudge,
+        #[command(flatten)]
+        wait: Wait,
+    },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
     Completions {
@@ -2115,6 +2162,35 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             };
             plan::files_only(&ctx, "keys", &refs)
         }
+        Some(Cmd::Signatures {
+            targets,
+            files,
+            sni,
+            parallel,
+            pace,
+            ..
+        }) => {
+            let mut all = targets.clone();
+            for f in files {
+                let text = std::fs::read_to_string(f)
+                    .with_context(|| format!("reading {}", f.display()))?;
+                all.extend(target::targets_from_list(&text));
+            }
+            let (mut ok, mut bad) = (Vec::new(), Vec::new());
+            for t in &all {
+                match target::parse_target(t) {
+                    Ok(mut x) => {
+                        x.sni = sni.clone();
+                        ok.push(x);
+                    }
+                    Err(_) => bad.push(t.clone()),
+                }
+            }
+            let files: Vec<&std::path::Path> = files.iter().map(PathBuf::as_path).collect();
+            let mut p = plan::signatures(&ctx, &files, &ok, &bad);
+            p.outbound.push(plan::etiquette(pace.rate, *parallel));
+            p
+        }
         Some(Cmd::Audit {
             path,
             targets,
@@ -2526,6 +2602,8 @@ fn outbound_footer(online: bool) -> String {
         )
     }
 }
+
+const SIGNATURES_FOOTER: &str = "Certificate chains, client certificates, code-signing keys, HSM/keystore keys and data at rest are not graded; key exchange is graded separately by `pq-doctor probe`.";
 
 const FOOTER: &str = "Post-quantum = key exchange (protects recorded traffic). \
 Certificates and SSH host keys are still classical almost everywhere.";
@@ -3048,6 +3126,59 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let scan = keys::scan(paths)?;
             let footer = keys::footer(&scan);
             emit(&cli, "keys", scan.findings, &footer, &heal::Os::detect())
+        }
+        Some(Cmd::Signatures {
+            targets,
+            files,
+            sni,
+            parallel,
+            pace,
+            ..
+        }) => {
+            let mut findings = Vec::new();
+            let mut parsed = Vec::new();
+            let mut all = targets.clone();
+            for f in files {
+                let text = std::fs::read_to_string(f)
+                    .with_context(|| format!("reading {}", f.display()))?;
+                all.extend(target::targets_from_list(&text));
+            }
+            if all.is_empty() {
+                anyhow::bail!("nothing to probe: give targets or --file");
+            }
+            for t in &all {
+                match target::parse_target(t) {
+                    Ok(mut x) => {
+                        x.sni = sni.clone();
+                        parsed.push(x);
+                    }
+                    Err(e) => findings.push(
+                        Finding::new(t.clone(), Status::Unknown, format!("{e:#}"))
+                            .with_check("tls-signature"),
+                    ),
+                }
+            }
+            let why = net::Why::Target("signatures");
+            net::refuse_targets(parsed.iter().map(|t| (t.host.as_str(), t.port)), why)?;
+            net::set_purpose(why);
+            cli.default_asset(identity::probe_asset(all.len(), &parsed));
+            if let Some(r) = pace.rate {
+                net::set_rate(r);
+            }
+            let spin = progress::start("Probing signatures", spin_color(cli.color));
+            findings.extend(signatures::probe_all(
+                &parsed,
+                timeout,
+                usize::from(*parallel),
+            ));
+            drop(spin);
+            emit(
+                &cli,
+                "signatures",
+                findings,
+                SIGNATURES_FOOTER,
+                &heal::Os::Remote,
+            )
         }
         Some(Cmd::Diff {
             before,

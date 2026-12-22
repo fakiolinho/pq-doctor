@@ -23,7 +23,7 @@ An attestation answers a precise question: *what did this ruleset check, for whi
 | Claim | v1 status |
 |---|---|
 | `transport-key-exchange` | `pq` when every judged row is PQ ready; `partial` when verdicts are mixed or partial; `not_pq` when every judged row is not PQ ready; `unknown` when all judged rows are unknown; `not_assessed` when nothing had a verdict. The claim also carries the report's exact `counts` and `coverage` |
-| `authentication-signatures` | `not_assessed`: certificates, TLS handshake signatures, SSH host keys and code-signing keys are reported as evidence, not graded as PQ ready |
+| `authentication-signatures` | `not_assessed`: certificates, TLS handshake signatures, SSH host keys and code-signing keys are reported as evidence, not graded as PQ ready by this ruleset. Use the separate `pq-doctor keys` and `pq-doctor signatures` commands for signature readiness; they are not folded into the v1 attestation claim |
 | `symmetric-and-data-at-rest` | `not_assessed`: symmetric ciphers, data at rest, key custody and hardware modules are outside the scan |
 | `cryptographic-inventory` | `reported`: the CycloneDX 1.6 CBOM and report findings list the cryptographic assets in scope |
 

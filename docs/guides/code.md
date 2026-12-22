@@ -2,6 +2,12 @@
 
 `pq-doctor code` audits a repository's source code, infrastructure-as-code and deployment configs for post-quantum gaps that live in code rather than on a running host. It supports **PHP/Laravel**, **Node.js/JavaScript/TypeScript**, **Go**, **Java**, **Python**, **Ruby**, **Rust**, **Bash**, **C**, **Swift**, **Kotlin**, **Objective-C**, **Terraform**, **CloudFormation**, **Dockerfiles**, **Compose**, **Kubernetes manifests** (including Ingress annotations), **Helm values**, and **nginx/Apache/HAProxy configs**.
 
+It also inventories **application-level public-key cryptography**: concrete
+RSA, ECDSA/EC, EdDSA, DSA and ECDH key generation, signing and verification
+API calls across the supported stacks, `tls_private_key` algorithms in
+Terraform, and classical JWT/JOSE signing algorithms (`RS*`, `PS*`, `ES*`,
+`EdDSA`) pinned in code.
+
 It is read-only and offline: it reads source files, manifests (`composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod`, `pom.xml`, `build.gradle`, `Package.swift`, `.swift-version`, `Podfile`, `pyproject.toml`, `.python-version`, `Gemfile`, `.ruby-version`, `Cargo.toml`), Java `.properties`/`java.security`, Terraform `.tf`, CloudFormation YAML/JSON templates, Dockerfiles/Containerfiles, Compose files, Kubernetes manifests, Helm values, nginx/Apache/HAProxy configs and `openssl*.cnf` files. It never runs the scanned code, changes nothing, and contacts no network. Dependencies, build output, virtualenvs, `Pods`, `Carthage`, `target/`, test directories, `_test`/`_spec` test files and Go `_test.go` files are skipped; `.env` and `.tfvars` files are never read.
 
 ```bash
@@ -45,6 +51,7 @@ In GitHub Actions:
 
 | Check | Status | What it looks at |
 |---|---|---|
+| `code-crypto-inventory` | not PQ ready / partly ready | Classical public-key crypto call sites in application code: PHP `openssl_pkey_new`/`openssl_sign`/`openssl_verify`/`openssl_public_encrypt`/`sodium_crypto_sign`; Node/WebCrypto `generateKeyPair(Sync)`/`createSign`/`createVerify`/`subtle.generateKey`; Go `rsa`/`ecdsa`/`ed25519`/`dsa`/`ecdh` key generation and signing; Java/Kotlin `KeyPairGenerator`/`Signature`/`Cipher`/`KeyAgreement`; Python `cryptography`/`python-rsa`/`pycryptodome`/`python-ecdsa`/`PyNaCl`; Ruby `OpenSSL::PKey::RSA`/`EC`/`DSA`/`Sign`; Rust `rsa`/`p256`/`p384`/`ed25519_dalek`/`x25519_dalek`/`ring`/`openssl`; Bash `openssl genrsa`/`genpkey`/`ecparam -genkey`/`req -newkey`/`dgst -sign`/`ssh-keygen`; C `EVP_PKEY_RSA`/`EC`/`ED25519`/`X25519`/`RSA_generate_key`/`ECDSA_*`/mbedTLS; Swift/Objective-C `kSecAttrKeyType*`/CryptoKit `.Signing`/`.KeyAgreement`; Terraform `tls_private_key` algorithms; and JWT/JOSE algorithms (`RS256`, `PS256`, `ES256`, `EdDSA`, ...). **not PQ ready** when no PQ calls/packages exist, **partly ready** when PQ calls/packages coexist with classical uses. Source inventory only: it does not prove which keys or algorithms the deployed service uses. |
 | `code-pq-crypto` | info | Post-quantum crypto use in code: PHP `ML-DSA-65` (`mldsa65_sign`, `mldsa65_verify`, `mldsa65_seed_keypair`), ML-KEM calls and `paragonie/pqcrypto_compat`; Node.js/JavaScript/TypeScript `ml-kem-768`/`ml-kem-1024`/`ml-dsa-65`, `@noble/post-quantum`, `crystals-kyber`; Go `crypto/mlkem`, `crypto/mldsa`, `crypto/hpke` and Cloudflare CIRCL; Java/Kotlin `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, Kyber, Dilithium, SPHINCS, Bouncy Castle PQC, `liboqs`/`pqcrypto`; Python `pqcrypto`, `oqs`/`liboqs`, `kyber_py`, `dilithium_py`, `ml_kem`/`ml_dsa`; Ruby `oqs`/`liboqs`, `pqcrypto`, `ml_kem`/`ml_dsa`; Rust `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, `pqcrypto`, `oqs`, `fips203`/`fips204`, CIRCL; Bash/C/Swift/Kotlin/Objective-C/Terraform/CloudFormation `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, Kyber, Dilithium, SPHINCS, liboqs, pqcrypto. This is a note, not a key-exchange verdict. |
 | `code-php-tls` | not PQ ready | Hard-coded PHP TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `STREAM_CRYPTO_METHOD_TLSv1_2_*` / TLS 1.1 / 1.0 / SSLv3, `CURLOPT_SSLVERSION` pinned below TLS 1.3, or `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`. |
 | `code-node-tls` | not PQ ready | Node.js/JavaScript/TypeScript TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `maxVersion` / `DEFAULT_MAX_VERSION` below TLS 1.3, `secureProtocol` forced to a legacy TLS method, or `ecdhCurve` / `DEFAULT_ECDH_CURVE` set to classical curves without `X25519MLKEM768`. |
@@ -130,5 +137,6 @@ A code report is **source evidence**: it finds pins, defaults and dependencies, 
 
 - It does not execute the scanned stacks or containers, load dependencies, or read `.env` / `.tfvars` secrets.
 - It does not inspect vendor, `node_modules`, virtualenv or `target` code or generated caches; upgrade/scan the runtime for those.
+- The `code-crypto-inventory` row is static source evidence: it does not resolve which keys are used at runtime, does not read keystores/PKCS#12/HSM/KMS custody, and does not grade symmetric ciphers or HMAC (`HS*`) algorithms. For certificate and SSH key files use `pq-doctor keys`; for live endpoint signatures use `pq-doctor signatures`.
 - It does not cover Laravel's application-level encryption choices such as `config/app.php` `cipher` (symmetric encryption is a different migration from key exchange).
 - It does not yet cover Scala or generic proxy/application configs beyond `openssl*.cnf`; more parsers can be added behind the same `code` command.

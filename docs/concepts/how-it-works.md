@@ -32,7 +32,7 @@ For each TLS endpoint pq-doctor makes **two handshakes** with its own TLS client
 | 1 fails, 2 succeeds | not PQ ready |
 | Neither connects | unknown (the connection error is shown) |
 
-Certificates and handshake signatures are **not validated**. The probe asks which key exchange is used, not who the server is, and it has to work against `127.0.0.1`, self-signed origins, internal CAs and old X.509 v1 certificates. No credentials or application data are ever sent.
+Certificates and handshake signatures are **not validated**. The probe asks which key exchange is used, not who the server is, and it has to work against `127.0.0.1`, self-signed origins, internal CAs and old X.509 v1 certificates. `pq-doctor signatures` uses the same handshakes to grade the algorithms presented, also without validating the chain or hostname. No credentials or application data are ever sent.
 
 Protocol-specific openings, before the TLS handshake:
 
@@ -103,7 +103,7 @@ Use coverage to track progress and to gate CI before you reach zero red rows (`-
 
 ## Known limits
 
-- **Key exchange only.** Signatures, certificate chains and code signing are reported, not graded.
+- **Key exchange by default.** `scan`, `probe` and the orchestrator/cloud commands grade key exchange; signatures are reported there, and graded separately by `pq-doctor keys` (certificate/SSH key files, `code-crypto-inventory` for source API use, and `pq-doctor signatures` for live endpoint certificate/handshake and SSH host-key algorithms). Certificate chains and trust validation, client certificates, code-signing keys and key custody are not graded.
 - **TCP, plus IKEv2.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed; IKEv2 is, over UDP (`probe ike://`, [VPNs](../guides/vpn.md)). `pq-doctor pcap` does read QUIC handshakes from a capture.
 - **One vantage point.** A probe shows what *pq-doctor's* client gets. A path through a proxy, load balancer or mesh sidecar can differ. Run it from where the real clients are.
 - **NATS** uses a mid-protocol TLS upgrade that isn't implemented yet.

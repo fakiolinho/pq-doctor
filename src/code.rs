@@ -8,7 +8,7 @@
 //! a file or contacts the network; a code row cannot prove what a runtime
 //! negotiates.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -131,6 +131,7 @@ struct Source {
     openssl_pins: Vec<Loc>,
     sslmode: Option<(String, Option<String>, String, usize)>,
     fixes: Vec<SafeFix>,
+    crypto_uses: Vec<crate::code_crypto::CryptoUse>,
     node: NodeSource,
     go: GoSource,
     java: JavaSource,
@@ -595,7 +596,7 @@ fn quoted_values(rhs: &str) -> Vec<String> {
 }
 
 /// Drop an inline `//` comment outside string literals (JS/TS and Go).
-fn strip_line_comment(line: &str) -> &str {
+pub(crate) fn strip_line_comment(line: &str) -> &str {
     let bytes = line.as_bytes();
     let mut i = 0;
     let mut quote: Option<u8> = None;
@@ -1045,7 +1046,7 @@ fn rust_info(root: &Path) -> RustInfo {
 }
 
 /// Drop an inline `#` comment outside string literals (Python and Ruby).
-fn strip_hash_comment(line: &str) -> &str {
+pub(crate) fn strip_hash_comment(line: &str) -> &str {
     let bytes = line.as_bytes();
     let mut i = 0;
     let mut quote: Option<u8> = None;
@@ -2870,6 +2871,23 @@ pub fn apply_fixes(root: &Path, fixes: &[SafeFix]) -> Result<Vec<String>> {
     Ok(changed)
 }
 
+fn is_crypto_source(lower: &str, text: &str) -> bool {
+    is_php_file(lower)
+        || is_js_file(lower)
+        || is_go_file(lower)
+        || is_java_file(lower)
+        || is_python_file(lower)
+        || is_ruby_file(lower)
+        || is_rust_file(lower)
+        || is_bash_file(lower)
+        || is_c_file(lower)
+        || is_swift_file(lower)
+        || is_kotlin_file(lower)
+        || is_objc_file(lower)
+        || is_terraform_file(lower)
+        || (is_iac_candidate(lower) && is_cloudformation_template(text))
+}
+
 fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
     let mut src = Source::default();
     for path in files {
@@ -2878,6 +2896,9 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         let Some(text) = read_text(path) else {
             continue;
         };
+        if is_crypto_source(&lower, &text) {
+            crate::code_crypto::scan_file(&r, &text, &lower, &mut src.crypto_uses);
+        }
         if is_php_file(&lower) {
             src.php_files += 1;
             if r == "config/database.php" {
@@ -3329,6 +3350,103 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
                 cfn_locs,
                 deploy_locs,
             ])),
+    )
+}
+
+fn has_pq_use(composer: &Composer, node: &NodeInfo, src: &Source) -> bool {
+    composer.pq_compat_lock.is_some()
+        || composer.pq_compat.is_some()
+        || !node.pq_packages.is_empty()
+        || [
+            &src.pq_calls,
+            &src.node.pq_calls,
+            &src.go.pq_calls,
+            &src.java.pq_calls,
+            &src.python.pq_calls,
+            &src.ruby.pq_calls,
+            &src.rust.pq_calls,
+            &src.bash.pq_calls,
+            &src.c_lang.pq_calls,
+            &src.swift.pq_calls,
+            &src.kotlin.pq_calls,
+            &src.objc.pq_calls,
+            &src.terraform.pq_calls,
+            &src.cloudformation.pq_calls,
+            &src.deploy.pq_calls,
+        ]
+        .into_iter()
+        .any(|locs| !locs.is_empty())
+}
+
+fn crypto_inventory_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding> {
+    if src.crypto_uses.is_empty() {
+        return None;
+    }
+    let mut uses = src.crypto_uses.clone();
+    uses.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
+    let mut by_alg: BTreeMap<&'static str, BTreeMap<&'static str, usize>> = BTreeMap::new();
+    for u in &uses {
+        *by_alg
+            .entry(u.algorithm)
+            .or_default()
+            .entry(u.role)
+            .or_default() += 1;
+    }
+    let summary = by_alg
+        .iter()
+        .map(|(alg, roles)| {
+            let n: usize = roles.values().sum();
+            let parts = roles
+                .iter()
+                .map(|(role, count)| format!("{count} {role}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("{alg} ({n}: {parts})")
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    let pq_present = has_pq_use(composer, node, src);
+    let status = if pq_present {
+        Status::Partial
+    } else {
+        Status::NotPq
+    };
+    let pq_note = if pq_present {
+        "Post-quantum crypto calls or packages are also present; migrate the remaining classical uses."
+    } else {
+        "No post-quantum crypto calls or packages were found in application code."
+    };
+    let detail = format!(
+        "{} classical public-key crypto call site(s) in application code: {summary}. Source inventory only: keys and runtime algorithms are not verified. {pq_note} Replace signatures with ML-DSA and key establishment with ML-KEM where supported; see --fix.",
+        uses.len()
+    );
+    let items: Vec<Item> = uses
+        .iter()
+        .take(MAX_ITEMS)
+        .map(|u| Item {
+            name: format!("{}:{}", u.path, u.line),
+            status: None,
+            detail: format!("{} {} ({})", u.algorithm, u.role, u.api),
+        })
+        .collect();
+    let fix = remedy(
+        "Application code calls classical public-key algorithms (RSA, ECDSA/EC, EdDSA, DSA or ECDH) or pins a classical JWT/JOSE signing algorithm, so those application signatures and keys are not post-quantum.",
+        vec![
+            step("Review every call site listed under the row and decide which keys sign data, authenticate tokens, wrap keys or establish application-level sessions."),
+            step("Migrate signatures and key generation/verification to ML-DSA (for example Go crypto/mldsa, OpenSSL 3.5+ ML-DSA, liboqs, Bouncy Castle PQC, pqcrypto_compat, @noble/post-quantum or the cryptography package) and key agreement/KEM to ML-KEM where supported. Dual-sign or keep both paths during migration so old clients still verify."),
+            step("Check that the JWT/JOSE library and token consumers support the chosen ML-DSA algorithm before changing alg values; HMAC-based HS* algorithms are symmetric and outside this public-key inventory."),
+            code(
+                "Re-scan the source, inventory key files and grade live endpoints:",
+                "pq-doctor code . --fix\npq-doctor keys ./certs\npq-doctor signatures https://api.example.com",
+            ),
+        ],
+        "pq-doctor code . --strict",
+    );
+    Some(
+        Finding::new("Application crypto use", status, detail)
+            .with_check("code-crypto-inventory")
+            .with_items(items)
+            .with_fix(fix),
     )
 }
 
@@ -4495,6 +4613,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
 
     let mut findings = Vec::new();
     if let Some(f) = pq_row(&composer, &node, &src) {
+        findings.push(f);
+    }
+    if let Some(f) = crypto_inventory_row(&composer, &node, &src) {
         findings.push(f);
     }
     if let Some(f) = php_pins_row(&src) {

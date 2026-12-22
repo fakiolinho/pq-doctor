@@ -86,7 +86,7 @@ impl TlsProbe {
     pub fn auth_is_pq(&self) -> bool {
         self.auth_scheme
             .as_deref()
-            .is_some_and(|s| s.to_ascii_uppercase().contains("ML_DSA") || s.contains("SLH"))
+            .is_some_and(crate::signatures::is_pq_auth_scheme)
     }
 }
 
@@ -1263,13 +1263,36 @@ pub fn probe(
     mode: StartTls,
     timeout: Duration,
 ) -> Result<TlsProbe> {
+    probe_impl(host, port, sni, mode, timeout, true)
+}
+
+/// Like [`probe`], but never sends the `HEAD /` appliance fingerprint
+/// request: `signatures` needs only the certificate and handshake signature.
+pub fn probe_auth(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    mode: StartTls,
+    timeout: Duration,
+) -> Result<TlsProbe> {
+    probe_impl(host, port, sni, mode, timeout, false)
+}
+
+fn probe_impl(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    mode: StartTls,
+    timeout: Duration,
+    capture_appliance: bool,
+) -> Result<TlsProbe> {
     let pq_groups = pq_only_groups();
     let mixed = mixed_groups();
     let cnsa2 = crate::profile::current() == crate::profile::Profile::Cnsa2;
     // A HEAD after the mixed handshake identifies an appliance in front
     // (BIG-IP's BIGipServer cookie, NetScaler's NSC_ cookies). Only HTTPS
     // on 443: other TLS ports don't speak HTTP.
-    let capture_http = port == 443 && mode == StartTls::None;
+    let capture_http = capture_appliance && port == 443 && mode == StartTls::None;
     // The path TLS 1.3 handshakes take (SQL Server: TDS 8.0 strict only).
     let mut tls13_path = Some(Path::Direct(mode));
 

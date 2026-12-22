@@ -751,3 +751,91 @@ fn code_extra_stacks_fixture_matches_schema_and_sarif() {
         "{v}"
     );
 }
+
+#[test]
+fn code_inventories_application_public_key_crypto_use() {
+    let root = tmp("crypto-app");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("app")).unwrap();
+    write(&root, "package.json", r#"{"name":"app"}"#);
+    write(
+        &root,
+        "src/auth.ts",
+        r#"import jwt from 'jsonwebtoken';
+// crypto.generateKeyPairSync('rsa');
+const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const token = jwt.sign(payload, privateKey, { algorithm: 'RS256' });
+"#,
+    );
+    write(
+        &root,
+        "app/Signer.php",
+        "<?php\n$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC]);\nopenssl_sign($data, $sig, $key);\n",
+    );
+    write(
+        &root,
+        "main.tf",
+        "resource \"tls_private_key\" \"app\" {\n  algorithm = \"RSA\"\n}\n",
+    );
+
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-crypto-inventory")
+        .expect("crypto inventory row");
+    assert_eq!(row["status"], "not_pq", "{row}");
+    let detail = row["detail"].as_str().unwrap();
+    assert!(detail.contains("RSA"), "{detail}");
+    assert!(detail.contains("JWT signing algorithm"), "{detail}");
+    assert!(detail.contains("EC"), "{detail}");
+    assert!(detail.contains("Source inventory only"), "{detail}");
+    let items: Vec<&str> = row["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["detail"].as_str().unwrap())
+        .collect();
+    assert_eq!(items.len(), 5, "{items:?}");
+    assert!(items.iter().any(|d| d.contains("JWT signing algorithm")));
+    assert!(items.iter().any(|d| d.contains("tls_private_key")));
+    assert!(items
+        .iter()
+        .any(|d| d.contains("ECDSA/EC") || d.contains("EC key generation")));
+    // The commented-out call must not be counted.
+    assert!(
+        row["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["name"] != "src/auth.ts:2"),
+        "{row}"
+    );
+    assert!(row["fix"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["text"].as_str().unwrap().contains("ML-DSA")));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--strict", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+
+    // With a post-quantum library present, the row becomes partly ready.
+    write(
+        &root,
+        "package.json",
+        r#"{"name":"app","dependencies":{"@noble/post-quantum":"^0.4.0"}}"#,
+    );
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-crypto-inventory")
+        .unwrap();
+    assert_eq!(row["status"], "partial", "{row}");
+}
