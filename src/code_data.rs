@@ -23,7 +23,7 @@ pub(crate) enum Grade {
 }
 
 impl Grade {
-    fn status(self) -> Status {
+    pub(crate) fn status(self) -> Status {
         match self {
             Grade::Pq => Status::Pq,
             Grade::Partial => Status::Partial,
@@ -32,7 +32,7 @@ impl Grade {
         }
     }
 
-    fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             Grade::Pq => "pq",
             Grade::Partial => "partial",

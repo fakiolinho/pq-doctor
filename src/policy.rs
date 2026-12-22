@@ -107,7 +107,13 @@ pub fn load(bytes: &[u8]) -> Result<Policy> {
         }
     }
     for f in &policy.allowed_attestation_formats {
-        if ![crate::attestation::FORMAT, crate::attestation::FORMAT_V1].contains(&f.as_str()) {
+        if ![
+            crate::attestation::FORMAT,
+            crate::attestation::FORMAT_V2,
+            crate::attestation::FORMAT_V1,
+        ]
+        .contains(&f.as_str())
+        {
             bail!("policy allowed_attestation_formats: unknown format {f:?}");
         }
     }

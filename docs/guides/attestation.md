@@ -6,28 +6,32 @@ An attestation answers a precise question: *what did this ruleset check, for whi
 
 ## What is in the attestation
 
-`pq-doctor attest` runs the same audit as `audit` and `bundle` and adds `attestation.json` (format `pq-doctor-attestation/2`) to the signed evidence pack. The pack remains a `jackline-control-evidence-pack/1` zip, verified offline by `pq-doctor verify`. Legacy `pq-doctor-attestation/1` packs still verify; see [Versioning and migration](#versioning-and-migration).
+`pq-doctor attest` runs the same audit as `audit` and `bundle` and adds `attestation.json` (format `pq-doctor-attestation/3`) to the signed evidence pack. The pack remains a `jackline-control-evidence-pack/1` zip, verified offline by `pq-doctor verify`. Legacy `pq-doctor-attestation/2` and `/1` packs still verify; see [Versioning and migration](#versioning-and-migration).
 
 | Part | What it records |
 |---|---|
 | `subject` | `asset`, `scope` (`audit`), `hostname`, OS, `profile`, `generated_at_unix`, and `labels` (`supplier`, `owner`, `environment` and any `--asset-label` entries). `machine_id` is included when the report has it. `targets[]` records each `--target` endpoint and its status at attestation time (used by `verify --live`). These fields must match `report.json` |
-| `claims[]` | Explicit, fixed claims for this format: `transport-key-exchange` (derived from the report's counts and coverage), `authentication-signatures` (graded from `auth-evidence.json`), `symmetric-and-data-at-rest` and `cryptographic-inventory` |
-| `evidence[]` | Every other file in the pack with its SHA-256 and byte size, matching the signed manifest. v2 adds `auth-evidence.json`: live signature probes of the `--target` endpoints and the certificate/SSH public-key inventory under the audited path |
-| `ruleset` | `pq-doctor-readiness/2`, the pq-doctor version, profile and a SHA-256 digest of those ruleset fields |
+| `claims[]` | Explicit, fixed claims for this format: `transport-key-exchange` (derived from the report's counts and coverage), `authentication-signatures` (graded from `auth-evidence.json`), `symmetric-and-data-at-rest` (graded from `data-evidence.json`) and `cryptographic-inventory` |
+| `evidence[]` | Every other file in the pack with its SHA-256 and byte size, matching the signed manifest. v2 added `auth-evidence.json` (live probes of `--target` endpoints and certificate/SSH public-key files under the audited path); v3 adds `data-evidence.json` (symmetric/at-rest encryption and key-custody source/config references under the audited path) |
+| `ruleset` | `pq-doctor-readiness/3`, the pq-doctor version, profile and a SHA-256 digest of those ruleset fields |
 | `created_at`, `valid_until` | RFC 3339 and Unix timestamps; the default validity is 90 days (`--valid-days 1..3650`) |
 | `nonce` | Optional verifier challenge (`--nonce`) binding the attestation to a request |
 | `limitations[]` | What this attestation does not assert |
 
 ### Claim statuses
 
-| Claim | v2 status | v1 status |
+| Claim | v3 status | v2 / v1 status |
 |---|---|---|
 | `transport-key-exchange` | `pq` when every judged row is PQ ready; `partial` when verdicts are mixed or partial; `not_pq` when every judged row is not PQ ready; `unknown` when all judged rows are unknown; `not_assessed` when nothing had a verdict. The claim also carries the report's exact `counts` and `coverage` | same |
-| `authentication-signatures` | Graded from `auth-evidence.json`: live signature probes of each `--target` (`pq-doctor signatures` checks, no application data or certificate validation) and the certificate/SSH public-key files under `PATH` (`pq-doctor keys` checks). `pq`/`partial`/`not_pq`/`unknown`/`not_assessed` follow the same aggregation as transport; the claim carries the signature `counts`, `coverage` and `auth-evidence.json` evidence reference | `not_assessed` |
-| `symmetric-and-data-at-rest` | `not_assessed`: symmetric ciphers, data at rest, key custody and hardware modules are outside this ruleset and no data-at-rest evidence is included | `not_assessed` |
-| `cryptographic-inventory` | `reported`: the CycloneDX 1.6 CBOM, report findings and `auth-evidence.json` list the cryptographic assets in scope | `reported` |
+| `authentication-signatures` | Graded from `auth-evidence.json`: live signature probes of each `--target` (`pq-doctor signatures` checks, no application data or certificate validation) and the certificate/SSH public-key files under `PATH` (`pq-doctor keys` checks). `pq`/`partial`/`not_pq`/`unknown`/`not_assessed` follow the same aggregation as transport; the claim carries the signature `counts`, `coverage` and `auth-evidence.json` evidence reference | v2 same; v1 `not_assessed` |
+| `symmetric-and-data-at-rest` | Graded from `data-evidence.json`: symmetric cipher/storage-encryption source/config references (`code-data-at-rest` grading) and key-custody/KMS/HSM/keystore references (`code-key-custody` grading) under `PATH`. `pq` (all judged rows PQ ready), `partial` (mixed or partly ready), `not_pq` (all judged not PQ ready), `not_assessed` (no judged rows: none or info-only). The claim carries `counts` (including info references), `coverage`, and the `data-evidence.json` reference | v2/v1 `not_assessed` |
+| `cryptographic-inventory` | `reported`: the CycloneDX 1.6 CBOM, report findings, `auth-evidence.json` and `data-evidence.json` list the cryptographic assets in scope | v2 includes `auth-evidence.json`; v1 report/CBOM only |
 
-`auth-evidence.json` (`pq-doctor-auth-evidence/1`) records `live_signatures[]` and `key_inventory[]` rows with `label`, `status` (`pq`, `partial`, `not_pq`, `unknown`), `check` (`tls-signature`, `ssh-host-key`, `ike` for live probes; `x509-cert`, `ssh-key` for files) and `detail`, plus `key_files_scanned`. It is covered by the signed manifest and checked by `verify`; changing a row or a claim's status fails verification.
+`auth-evidence.json` (`pq-doctor-auth-evidence/1`) records `live_signatures[]` and `key_inventory[]` rows with `label`, `status` (`pq`, `partial`, `not_pq`, `unknown`), `check` (`tls-signature`, `ssh-host-key`, `ike` for live probes; `x509-cert`, `ssh-key` for files) and `detail`, plus `key_files_scanned`.
+
+`data-evidence.json` (`pq-doctor-data-evidence/1`) records `symmetric_and_data_at_rest[]` and `key_custody[]` rows with `label` (file path or `path:line`), `status` (`pq`, `partial`, `not_pq`, `info`), `check` (`code-data-at-rest` or `code-key-custody`) and `detail`, plus `files_scanned` and `keystore_files`. Keystore/truststore files are recorded by path only and never opened.
+
+Both evidence files are covered by the signed manifest and checked by `verify`; changing a row or a claim's status fails verification.
 
 ## Build and verify
 
@@ -52,7 +56,7 @@ pq-doctor attest . \
 
 `attest` takes `--target TARGET` like `audit` and `bundle`, `--no-host`, `--asset`, the label flags, `--strict`, `--min-coverage`, `--profile`, `--redact`, `--timeout` and `--plan`. It needs `-o FILE.zip`, `--sign-key FILE` and `--sign-pq-key FILE`; `--json`, `--format` and `--cbom` are usage errors because it writes the zip itself.
 
-In addition to the audit's key-exchange probes, `attest` probes the same `--target` endpoints for authentication signature readiness and scans `PATH` for certificate and SSH public-key files, writing both as `auth-evidence.json`. With no targets and no certificate/SSH key files the claim is `not_assessed` and records zero counts; `--redact` redacts `auth-evidence.json` rows like report findings.
+In addition to the audit's key-exchange probes, `attest` probes the same `--target` endpoints for authentication signature readiness and scans `PATH` for certificate and SSH public-key files, writing both as `auth-evidence.json`. It also records the source/config data-at-rest and key-custody inventory from `PATH` as `data-evidence.json`. With no targets and no certificate/SSH key files the signature claim is `not_assessed` with zero counts; with no judged data-at-rest or key-custody rows the data claim is `not_assessed` (info-only references still appear in `counts.info`). `--redact` redacts both evidence files' rows like report findings.
 
 Verify the whole pack, with the signer's fingerprint received out of band:
 
@@ -62,13 +66,13 @@ pq-doctor verify acme-attestation.zip --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:f
 
 `verify` now checks everything an evidence pack needs (manifest signatures, file sizes and SHA-256, no added or missing files) **and**, when `attestation.json` is listed:
 
-- the format is `pq-doctor-attestation/2` (or legacy `pq-doctor-attestation/1`);
+- the format is `pq-doctor-attestation/3` (or legacy `/2` / `/1`);
 - the timestamp fields agree with the manifest and `valid_until` is after `created_at`, and the attestation is not expired;
 - the ML-DSA-65 co-signature over the manifest is present and verified (an Ed25519-only pack with `attestation.json` does not verify);
 - `subject` matches `report.json` (asset, scope, hostname, OS, profile, generation time, labels and machine id);
-- `ruleset` matches the format's ruleset (`pq-doctor-readiness/2` for v2, `pq-doctor-readiness/1` for v1), the report's tool version and profile, and its SHA-256 digest;
-- every `evidence[]` entry matches the signed manifest, covers every manifest file other than `attestation.json`, and includes `report.json` and `cbom.json` (plus `auth-evidence.json` for v2);
-- the claims are the required set. For v2: `authentication-signatures` must match `auth-evidence.json`'s schema, status, `counts` and `coverage` and reference it; `symmetric-and-data-at-rest` stays `not_assessed`. For v1: `authentication-signatures` and `symmetric-and-data-at-rest` stay `not_assessed`. The transport claim's `counts` and `coverage` match `report.json` and its status follows from them, and every claim's evidence references exist;
+- `ruleset` matches the format's ruleset (`pq-doctor-readiness/3` for v3, `/2` for v2, `/1` for v1), the report's tool version and profile, and its SHA-256 digest;
+- every `evidence[]` entry matches the signed manifest, covers every manifest file other than `attestation.json`, and includes `report.json` and `cbom.json` (plus `auth-evidence.json` for v2+ and `data-evidence.json` for v3);
+- the claims are the required set. For v3: `authentication-signatures` must match `auth-evidence.json` and `symmetric-and-data-at-rest` must match `data-evidence.json` (schema, status, `counts`, `coverage` and evidence reference). For v2: `authentication-signatures` matches `auth-evidence.json` and `symmetric-and-data-at-rest` stays `not_assessed`. For v1: both stay `not_assessed`. The transport claim's `counts` and `coverage` match `report.json` and its status follows from them, and every claim's evidence references exist;
 - `limitations` is present and non-empty.
 
 Anything wrong — an expired attestation, a changed label, a falsified claim, a missing PQ signature or an uncovered file — is named as a problem and exits 2. `--json` includes an `attestation` object with the subject, labels, validity, nonce, ruleset digest, claims, limitations and evidence.
@@ -149,10 +153,10 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
   "max_age_days": 90,
   "max_transparency_age_days": 30,
   "allowed_profiles": ["pq"],
-  "allowed_attestation_formats": ["pq-doctor-attestation/2"],
+  "allowed_attestation_formats": ["pq-doctor-attestation/3"],
   "allowed_transport_status": ["pq"],
   "allowed_signature_status": ["pq"],
-  "allowed_data_at_rest_status": ["not_assessed"],
+  "allowed_data_at_rest_status": ["pq"],
   "require_live": true
 }
 ```
@@ -167,10 +171,10 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
 | `max_age_days` | Fail when the attestation is older than this at verification time |
 | `max_transparency_age_days` | Fail when the transparency statement is older than this |
 | `allowed_profiles` | Allow only listed attestation profiles (`pq`, `cnsa2`) |
-| `allowed_attestation_formats` | Allow only listed attestation formats (`pq-doctor-attestation/2` and/or `pq-doctor-attestation/1`); use it to require v2 while migrating |
+| `allowed_attestation_formats` | Allow only listed attestation formats (`pq-doctor-attestation/3`, `/2` and/or `/1`); use it to require v3 while migrating |
 | `allowed_transport_status` | Allow only listed statuses for the `transport-key-exchange` claim |
 | `allowed_signature_status` | Allow only listed statuses for the `authentication-signatures` claim (`pq`, `partial`, `not_pq`, `unknown`, `not_assessed`); e.g. `["pq"]` requires assessed PQ signature readiness |
-| `allowed_data_at_rest_status` | Allow only listed statuses for the `symmetric-and-data-at-rest` claim; with the current ruleset that claim is always `not_assessed`, so `["pq"]` intentionally fails until data-at-rest evidence exists |
+| `allowed_data_at_rest_status` | Allow only listed statuses for the `symmetric-and-data-at-rest` claim (`pq`, `partial`, `not_pq`, `unknown`, `not_assessed`); in v3 it is graded from `data-evidence.json` (source/config evidence and key-custody references); v2/v1 packs report `not_assessed`, so `["pq"]` fails closed on older formats |
 | `require_live` | Require live re-verification to run and pass |
 
 Starter policy templates are in [`examples/policies/`](https://github.com/fakiolinho/pq-doctor/tree/main/examples/policies):
@@ -181,10 +185,10 @@ Starter policy templates are in [`examples/policies/`](https://github.com/fakiol
 
 ### Versioning and migration
 
-- `pq-doctor attest` now emits `pq-doctor-attestation/2` with ruleset `pq-doctor-readiness/2`: authentication signatures are graded from included evidence instead of always `not_assessed`, and `auth-evidence.json` is part of the signed manifest and evidence coverage.
-- `pq-doctor-attestation/1` packs remain accepted and verified with their original ruleset (`pq-doctor-readiness/1`) and v1 claim rules; `countersign`, `transparency`, `verify --policy` and `push-attestation` work with both formats.
-- Metadata is versioned by the `format` field and the ruleset digest, not by the tool version, so newer pq-doctor releases may still verify old packs. A verifier that must require v2 sets `allowed_attestation_formats` to `["pq-doctor-attestation/2"]`; the `basic-attestation.json` and `fintech-cnsa2-live.json` templates remain valid policies and can be tightened with these fields.
-- `symmetric-and-data-at-rest` is still `not_assessed` in v2; a policy requiring `allowed_data_at_rest_status: ["pq"]` fails closed until data-at-rest evidence is added in a later ruleset.
+- `pq-doctor attest` emits `pq-doctor-attestation/3` with ruleset `pq-doctor-readiness/3`: authentication signatures are graded from `auth-evidence.json` (v2) and `symmetric-and-data-at-rest` is graded from `data-evidence.json` (source/config symmetric encryption and key custody, v3). Both evidence files are part of the signed manifest and evidence coverage.
+- `pq-doctor-attestation/2` packs remain accepted with their original ruleset (`pq-doctor-readiness/2`): `authentication-signatures` is checked against `auth-evidence.json` and `symmetric-and-data-at-rest` stays `not_assessed`. `pq-doctor-attestation/1` packs remain accepted with ruleset `pq-doctor-readiness/1` and both claims `not_assessed`. `countersign`, `transparency`, `verify --policy` and `push-attestation` work with all three formats.
+- Metadata is versioned by the `format` field and the ruleset digest, not by the tool version, so newer pq-doctor releases may still verify old packs. A verifier that must require v3 sets `allowed_attestation_formats` to `["pq-doctor-attestation/3"]`; the `basic-attestation.json` and `fintech-cnsa2-live.json` templates remain valid policies and can be tightened with these fields.
+- `symmetric-and-data-at-rest` is source/config evidence only in v3: it does not verify deployed database/disk/object-storage encryption, KMS/HSM runtime key specs, keystore contents, code signing or hardware modules. A policy requiring `allowed_data_at_rest_status: ["pq"]` fails closed on older formats and on packs whose only data-at-rest references are info-only or not PQ ready.
 
 `--live --online` re-probes every endpoint recorded in `subject.targets` (from `attest --target ...`) and compares each live verdict with the status attested at signing time. A mismatch fails verification (exit 2). `--live` requires `--online`, so it is refused air-gapped and records its contacts like any other probe; `--plan` lists the policy read and the live-probe step. Pass `--json` to see `live` (`passed`, `checked`, `matched`, `targets[]`) and `policy` (`format`, `passed`) objects.
 
