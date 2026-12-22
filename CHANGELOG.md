@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.34.0 - 2026-12-22
+
 ### Added
 
 - **Attestation v3 with data-at-rest/key-custody evidence.** `pq-doctor attest` now emits `pq-doctor-attestation/3` (ruleset `pq-doctor-readiness/3`): it records the source/config data-at-rest and key-custody inventory as `data-evidence.json` and grades the `symmetric-and-data-at-rest` claim from its rows (AES-256/ChaCha20 and PQ/ symmetric key specs `pq`; AES-128/192 and Fernet `partial`; weak ciphers/disabled encryption and classical asymmetric key specs `not_pq`; info-only references leave the claim `not_assessed`). `verify` validates v3 data evidence and claims and still accepts legacy `pq-doctor-attestation/2` and `/1` packs; `allowed_data_at_rest_status` policy gates now match real source/config evidence. Keystore files remain path-only and are never opened; deployed storage encryption and provider key specs are not verified. Docs and tests updated.
