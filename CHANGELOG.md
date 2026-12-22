@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.42.0 - 2026-12-23
+
 ### Added
 
 - **mTLS client-certificate request visibility.** `probe` and `signatures` now record whether a TLS server sends a `CertificateRequest` and which signature schemes it accepts for client certificates (`client_auth_requested`, `client_auth_signatures`; report schema `1.5`), without sending any client certificate. Details note the request and schemes; a classical-only client-certificate request downgrades an otherwise PQ `signatures` row to `partial`. Client-auth schemes feed the CBOM and classical exposure, and docs/schema/MCP scope/tests are updated.
