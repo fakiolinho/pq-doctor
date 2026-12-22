@@ -54,7 +54,7 @@ How to apply:
 In GitHub Actions:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.32.1
+      - uses: fakiolinho/pq-doctor@v0.33.0
         with:
           command: code
           args: . --strict --format sarif -o pq-code.sarif

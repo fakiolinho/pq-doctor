@@ -4,8 +4,11 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.33.0 - 2026-12-22
+
 ### Added
 
+- **Homebrew tap updates on release.** The tap now polls pq-doctor releases every 15 minutes and skips its install matrix when the formula is unchanged; the release workflow can dispatch it immediately when `HOMEBREW_TAP_TOKEN` is configured.
 - **Attestation v2 and signature/data-at-rest policy gates.** `pq-doctor attest` now emits `pq-doctor-attestation/2` (ruleset `pq-doctor-readiness/2`): it probes each `--target` for authentication signature readiness and scans the audited path for certificate/SSH public-key files, recording both in `auth-evidence.json` and grading the `authentication-signatures` claim from their statuses, counts and coverage (instead of always `not_assessed`). `pq-doctor verify` validates v2 claims and evidence and still accepts legacy `pq-doctor-attestation/1` packs with their original rules. Policies (`pq-doctor-policy/1`) gain `allowed_attestation_formats`, `allowed_signature_status` and `allowed_data_at_rest_status`; `symmetric-and-data-at-rest` remains `not_assessed` with no data-at-rest evidence yet. Docs, findings and tests updated.
 
 ## 0.32.1 - 2026-12-22
