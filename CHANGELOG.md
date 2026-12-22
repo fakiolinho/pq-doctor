@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Keystore metadata inspection in `pq-doctor keys`.** JKS/JCEKS keystores and truststores are detected by magic; JKS trusted certificate entries and private-key certificate chains are parsed without a password (`x509-cert` rows and `keystore-private-key` rows graded by the leaf certificate public key), while encrypted private-key bytes are skipped and never decrypted or printed. PKCS#12 (`.p12`/`.pfx`), JCEKS, BCFKS and unparsed Java `.keystore`/`.truststore` files are recognized by magic/extension and reported as metadata-only `keystore` info rows. Adds docs, glossary/JSON/MCP updates and unit/integration tests (including a no-key-material check).
+
 ## 0.36.0 - 2026-12-22
 
 ### Added

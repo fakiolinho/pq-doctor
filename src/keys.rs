@@ -1,10 +1,12 @@
-//! `pq-doctor keys`: audit certificate and SSH public-key files for
-//! post-quantum authentication/signature readiness.
+//! `pq-doctor keys`: audit certificate and SSH public-key files, and
+//! keystore metadata, for post-quantum authentication/signature readiness.
 //!
 //! This is a file inventory: PEM certificates (`BEGIN CERTIFICATE`), DER
-//! certificates, and SSH public-key lines (known_hosts, authorized_keys,
-//! `*.pub`). It never reads a private key as an output, never prints key
-//! material, and contacts nothing.
+//! certificates, SSH public-key lines (known_hosts, authorized_keys, `*.pub`),
+//! and metadata from Java JKS keystores (trusted certificates and private-key
+//! entry certificate chains). PKCS#12/JCEKS/BCFKS files are recognized by
+//! header/extension and reported as metadata-only. It never decrypts private
+//! keys, never prints key material, and contacts nothing.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +24,8 @@ const MAX_TOTAL_BYTES: u64 = 64 << 20;
 const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
 const BEGIN_CERT: &str = "-----BEGIN CERTIFICATE-----";
 const END_CERT: &str = "-----END CERTIFICATE-----";
+const JKS_MAGIC: u32 = 0xFEED_FEED;
+const JCEKS_MAGIC: u32 = 0xCECE_CECE;
 const SKIP_DIRS: &[&str] = &[
     ".git",
     ".hg",
@@ -113,6 +117,9 @@ impl Scanner {
         self.out.bytes_read += bytes.len() as u64;
         self.out.files += 1;
         let rel = path.display().to_string();
+        if self.scan_keystore(&rel, &bytes) {
+            return Ok(());
+        }
         let text = String::from_utf8_lossy(&bytes);
         let mut found = false;
 
@@ -158,6 +165,303 @@ impl Scanner {
 
         Ok(())
     }
+}
+
+impl Scanner {
+    /// Detect keystore/truststore files by magic or extension. Returns true
+    /// when the file was consumed as keystore metadata (never parsed as PEM /
+    /// SSH text). Private key bytes are skipped, never decrypted or printed.
+    fn scan_keystore(&mut self, rel: &str, bytes: &[u8]) -> bool {
+        let lower = rel.to_ascii_lowercase();
+        if bytes.len() >= 4 {
+            let magic = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+            if magic == JKS_MAGIC {
+                self.scan_jks(rel, bytes);
+                return true;
+            }
+            if magic == JCEKS_MAGIC {
+                self.out.findings.push(keystore_info(
+                    rel,
+                    "JCEKS",
+                    "JCEKS entries are password-protected/encoded and are not parsed; inspect with keytool -list -v without exposing passwords or private keys",
+                ));
+                return true;
+            }
+        }
+        let kind = if lower.ends_with(".p12") || lower.ends_with(".pfx") {
+            Some((
+                "PKCS#12",
+                "PKCS#12 containers are encrypted and are not decrypted; inspect key and certificate metadata with openssl pkcs12 -info -nokeys or keytool -list -v (no passwords are printed here)",
+            ))
+        } else if lower.ends_with(".jks") {
+            Some((
+                "JKS",
+                "the file has a .jks extension but no JKS magic header; it was not parsed",
+            ))
+        } else if lower.ends_with(".jceks") {
+            Some((
+                "JCEKS",
+                "JCEKS entries are not parsed; inspect with keytool -list -v without exposing passwords or private keys",
+            ))
+        } else if lower.ends_with(".bcfks") {
+            Some((
+                "BCFKS",
+                "BCFKS (Bouncy Castle) keystores are encrypted and are not decrypted; inspect with the Bouncy Castle keytool -list -v",
+            ))
+        } else if lower.ends_with(".keystore") || lower.ends_with(".truststore") {
+            Some((
+                "Java keystore",
+                "the file has a Java keystore/truststore extension but no recognized JKS/JCEKS header; it was not parsed",
+            ))
+        } else {
+            None
+        };
+        if let Some((kind, what)) = kind {
+            self.out.findings.push(keystore_info(rel, kind, what));
+            return true;
+        }
+        false
+    }
+
+    fn scan_jks(&mut self, rel: &str, bytes: &[u8]) {
+        let parsed = match parse_jks(bytes) {
+            Ok(p) => p,
+            Err(e) => {
+                self.out.findings.push(Finding::new(
+                    format!("JKS keystore at {rel}"),
+                    Status::Info,
+                    format!("JKS keystore at {rel}: could not parse the JKS structure ({e}); contents were not decrypted; inspect with keytool -list -v without exposing passwords or private keys"),
+                ).with_check("keystore"));
+                return;
+            }
+        };
+        let priv_count = parsed
+            .entries
+            .iter()
+            .filter(|e| matches!(e.kind, JksKind::Private(_)))
+            .count();
+        let trust_count = parsed
+            .entries
+            .iter()
+            .filter(|e| matches!(e.kind, JksKind::Trusted(_)))
+            .count();
+        let cert_count: usize = parsed
+            .entries
+            .iter()
+            .map(|e| match &e.kind {
+                JksKind::Private(certs) => certs.len(),
+                JksKind::Trusted(Some(_)) => 1,
+                JksKind::Trusted(None) => 0,
+            })
+            .sum();
+        let mut summary = format!(
+            "JKS keystore at {rel}: {priv_count} private key entr{} (encrypted key material not decrypted), {trust_count} trusted certificate entr{}, {cert_count} certificate(s) parsed",
+            if priv_count == 1 { "y" } else { "ies" },
+            if trust_count == 1 { "y" } else { "ies" },
+        );
+        if parsed.invalid_certs > 0 {
+            summary.push_str(&format!(
+                ", {} unparsable certificate(s) in entries",
+                parsed.invalid_certs
+            ));
+        }
+        self.out.findings.push(
+            Finding::new(format!("JKS keystore at {rel}"), Status::Info, summary)
+                .with_check("keystore"),
+        );
+        for entry in parsed.entries {
+            let alias_path = format!("{rel} (JKS alias {})", entry.alias);
+            match entry.kind {
+                JksKind::Private(certs) => {
+                    if let Some(leaf) = certs.first() {
+                        let status = private_key_status(&leaf.key_algorithm);
+                        let verdict = match status {
+                            Status::Pq => "post-quantum key; PQ ready",
+                            Status::NotPq => "classical key; not PQ ready",
+                            _ => "algorithm unknown; cannot judge PQ readiness",
+                        };
+                        self.out.findings.push(
+                            Finding::new(
+                                format!("keystore private key {}", entry.alias),
+                                status,
+                                format!(
+                                    "private key entry {} in JKS keystore at {rel}: certificate chain public key is {} ({}); {verdict}; private key material was not decrypted or printed",
+                                    entry.alias,
+                                    leaf.key_label(),
+                                    leaf.key_label(),
+                                ),
+                            )
+                            .with_check("keystore-private-key"),
+                        );
+                    } else {
+                        self.out.findings.push(
+                            Finding::new(
+                                format!("keystore private key {}", entry.alias),
+                                Status::Info,
+                                format!(
+                                    "private key entry {} in JKS keystore at {rel}: no parsable certificate chain to infer the key algorithm; private key material was not decrypted or printed",
+                                    entry.alias
+                                ),
+                            )
+                            .with_check("keystore-private-key"),
+                        );
+                    }
+                    for cert in certs {
+                        self.out.findings.push(cert_finding(&alias_path, &cert));
+                    }
+                }
+                JksKind::Trusted(Some(cert)) => {
+                    self.out.findings.push(cert_finding(&alias_path, &cert));
+                }
+                JksKind::Trusted(None) => {}
+            }
+        }
+    }
+}
+
+fn keystore_info(rel: &str, kind: &str, what: &str) -> Finding {
+    Finding::new(
+        format!("{kind} keystore at {rel}"),
+        Status::Info,
+        format!("{kind} keystore at {rel}: {what}. Metadata only: contents are not decrypted; private key material is never printed."),
+    )
+    .with_check("keystore")
+}
+
+fn private_key_status(algorithm: &str) -> Status {
+    if algorithm == "unknown" || algorithm.is_empty() {
+        Status::Unknown
+    } else if cert::is_pq_signature(algorithm) {
+        Status::Pq
+    } else {
+        Status::NotPq
+    }
+}
+
+struct ParsedJks {
+    entries: Vec<JksEntry>,
+    invalid_certs: usize,
+}
+
+struct JksEntry {
+    alias: String,
+    kind: JksKind,
+}
+
+enum JksKind {
+    Private(Vec<CertInfo>),
+    Trusted(Option<CertInfo>),
+}
+
+struct JksReader<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> JksReader<'a> {
+    fn take(&mut self, n: usize) -> std::result::Result<&'a [u8], String> {
+        let end = self.pos.checked_add(n).ok_or("JKS size overflow")?;
+        if end > self.bytes.len() {
+            return Err("truncated JKS data".into());
+        }
+        let out = &self.bytes[self.pos..end];
+        self.pos = end;
+        Ok(out)
+    }
+    fn u16(&mut self) -> std::result::Result<u16, String> {
+        let b = self.take(2)?;
+        Ok(u16::from_be_bytes([b[0], b[1]]))
+    }
+    fn u32(&mut self) -> std::result::Result<u32, String> {
+        let b = self.take(4)?;
+        Ok(u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+    }
+    fn u64(&mut self) -> std::result::Result<u64, String> {
+        let b = self.take(8)?;
+        Ok(u64::from_be_bytes([
+            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+        ]))
+    }
+    fn skip(&mut self, n: usize) -> std::result::Result<(), String> {
+        self.take(n).map(|_| ())
+    }
+    fn utf(&mut self) -> std::result::Result<String, String> {
+        let n = self.u16()? as usize;
+        if n > 1_000_000 {
+            return Err("JKS string too long".into());
+        }
+        let b = self.take(n)?;
+        Ok(String::from_utf8_lossy(b).into_owned())
+    }
+}
+
+fn parse_jks(bytes: &[u8]) -> std::result::Result<ParsedJks, String> {
+    let mut r = JksReader { bytes, pos: 0 };
+    let magic = r.u32()?;
+    if magic != JKS_MAGIC {
+        return Err("not a JKS file".into());
+    }
+    let version = r.u32()?;
+    if version != 1 && version != 2 {
+        return Err(format!("unsupported JKS version {version}"));
+    }
+    let count = r.u32()?;
+    if count > 10_000 {
+        return Err(format!("too many JKS entries ({count})"));
+    }
+    let mut entries = Vec::new();
+    let mut invalid_certs = 0usize;
+    for _ in 0..count {
+        let tag = r.u32()?;
+        let alias = r.utf()?;
+        let _timestamp = r.u64()?;
+        match tag {
+            1 => {
+                let key_len = r.u32()? as usize;
+                if key_len > 16 << 20 {
+                    return Err("JKS private key entry too large".into());
+                }
+                // Skip the encrypted private key bytes without reading them as text.
+                r.skip(key_len)?;
+                let chain_len = r.u32()?;
+                if chain_len > 1_000 {
+                    return Err(format!("too many certificates in JKS chain ({chain_len})"));
+                }
+                let mut certs = Vec::new();
+                for _ in 0..chain_len {
+                    let _cert_type = r.utf()?;
+                    let cert_len = r.u32()? as usize;
+                    let der = r.take(cert_len)?;
+                    match cert::parse(der) {
+                        Some(c) => certs.push(c),
+                        None => invalid_certs += 1,
+                    }
+                }
+                entries.push(JksEntry {
+                    alias,
+                    kind: JksKind::Private(certs),
+                });
+            }
+            2 => {
+                let _cert_type = r.utf()?;
+                let cert_len = r.u32()? as usize;
+                let der = r.take(cert_len)?;
+                let cert = cert::parse(der);
+                if cert.is_none() {
+                    invalid_certs += 1;
+                }
+                entries.push(JksEntry {
+                    alias,
+                    kind: JksKind::Trusted(cert),
+                });
+            }
+            other => return Err(format!("unsupported JKS entry tag {other}")),
+        }
+    }
+    Ok(ParsedJks {
+        entries,
+        invalid_certs,
+    })
 }
 
 fn cert_finding(path: &str, info: &CertInfo) -> Finding {
@@ -266,7 +570,7 @@ fn ssh_finding(path: &str, kind: &str) -> Finding {
 
 pub fn footer(scan: &Scan) -> String {
     let mut s = format!(
-        "Scanned {} file(s) ({} bytes) for certificates and SSH public keys. Certificates are graded by their public-key and certificate-signature algorithms; SSH keys by their key type. Code-signing keys, private keys, keystores, key custody and data at rest are outside this command.",
+        "Scanned {} file(s) ({} bytes) for certificates, SSH public keys and keystore/truststore metadata. Certificates, SSH keys and JKS private-key entries are graded by their key/certificate algorithms; JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
         scan.files, scan.bytes_read
     );
     if scan.skipped_large > 0 {
@@ -304,6 +608,97 @@ mod tests {
         assert_eq!(out.findings[0].check, "x509-cert");
         assert_eq!(out.findings[0].status, Status::NotPq);
         assert_eq!(out.findings[0].evidence.as_ref().unwrap().protocol, "x509");
+    }
+
+    fn push_u16(out: &mut Vec<u8>, n: u16) {
+        out.extend_from_slice(&n.to_be_bytes());
+    }
+    fn push_u32(out: &mut Vec<u8>, n: u32) {
+        out.extend_from_slice(&n.to_be_bytes());
+    }
+    fn push_u64(out: &mut Vec<u8>, n: u64) {
+        out.extend_from_slice(&n.to_be_bytes());
+    }
+    fn push_utf(out: &mut Vec<u8>, s: &str) {
+        push_u16(out, s.len() as u16);
+        out.extend_from_slice(s.as_bytes());
+    }
+    fn make_jks(certs: &[&[u8]], key_bytes: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_u32(&mut out, JKS_MAGIC);
+        push_u32(&mut out, 2); // version
+        push_u32(&mut out, 2); // entries
+                               // private key entry with a one-cert chain
+        push_u32(&mut out, 1);
+        push_utf(&mut out, "signing");
+        push_u64(&mut out, 0);
+        push_u32(&mut out, key_bytes.len() as u32);
+        out.extend_from_slice(key_bytes);
+        push_u32(&mut out, 1);
+        push_utf(&mut out, "X.509");
+        push_u32(&mut out, certs[0].len() as u32);
+        out.extend_from_slice(certs[0]);
+        // trusted certificate entry
+        push_u32(&mut out, 2);
+        push_utf(&mut out, "trusted");
+        push_u64(&mut out, 0);
+        push_utf(&mut out, "X.509");
+        push_u32(&mut out, certs[1].len() as u32);
+        out.extend_from_slice(certs[1]);
+        out
+    }
+
+    #[test]
+    fn parses_jks_metadata_without_key_material() {
+        let c1 = rcgen::generate_simple_self_signed(vec!["leaf.internal".into()]).unwrap();
+        let c2 = rcgen::generate_simple_self_signed(vec!["root.internal".into()]).unwrap();
+        let der1 = c1.cert.der();
+        let der2 = c2.cert.der();
+        let jks = make_jks(&[der1.as_ref(), der2.as_ref()], b"SECRETKEYBYTES");
+        let d = tmp("jks");
+        fs::write(d.join("app.jks"), &jks).unwrap();
+        fs::write(d.join("legacy.p12"), b"not-a-real-p12").unwrap();
+        fs::write(d.join("store.bcfks"), b"not-a-real-bcfks").unwrap();
+        let out = scan(&[d]).unwrap();
+        let checks: Vec<&str> = out.findings.iter().map(|f| f.check.as_str()).collect();
+        assert!(checks.contains(&"x509-cert"), "{checks:?}");
+        assert!(checks.contains(&"keystore-private-key"), "{checks:?}");
+        assert!(checks.contains(&"keystore"), "{checks:?}");
+        let priv_row = out
+            .findings
+            .iter()
+            .find(|f| f.check == "keystore-private-key")
+            .unwrap();
+        assert_eq!(priv_row.layer, "keystore private key signing");
+        assert_eq!(priv_row.status, Status::NotPq);
+        assert!(priv_row.detail.contains("not decrypted"));
+        assert!(!priv_row.detail.contains("SECRETKEYBYTES"));
+        let keystores: Vec<&Finding> = out
+            .findings
+            .iter()
+            .filter(|f| f.check == "keystore")
+            .collect();
+        assert!(keystores.iter().any(|f| f.layer.contains("PKCS#12")));
+        assert!(keystores.iter().any(|f| f.layer.contains("BCFKS")));
+        assert!(keystores
+            .iter()
+            .any(|f| f.detail.contains("1 private key entry")
+                && f.detail.contains("1 trusted certificate entry")
+                && f.detail.contains("2 certificate(s) parsed")));
+    }
+
+    #[test]
+    fn malformed_jks_is_info_not_a_verdict() {
+        let d = tmp("bad-jks");
+        let mut bad = Vec::new();
+        push_u32(&mut bad, JKS_MAGIC);
+        push_u32(&mut bad, 2);
+        push_u32(&mut bad, 1);
+        fs::write(d.join("bad.jks"), &bad).unwrap();
+        let out = scan(&[d]).unwrap();
+        assert_eq!(out.findings.len(), 1);
+        assert_eq!(out.findings[0].check, "keystore");
+        assert_eq!(out.findings[0].status, Status::Info);
     }
 
     #[test]

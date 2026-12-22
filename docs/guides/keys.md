@@ -1,7 +1,8 @@
-# Audit certificates and SSH keys
+# Audit certificates, SSH keys and keystores
 
-`pq-doctor keys` inventories **certificate and SSH public-key files** and grades
-their post-quantum signature readiness. It is read-only, offline, and never
+`pq-doctor keys` inventories **certificate files, SSH public keys and
+keystore/truststore metadata**, and grades their post-quantum signature
+readiness. It is read-only, offline, never decrypts private keys and never
 prints key material.
 
 ```bash
@@ -16,11 +17,22 @@ pq-doctor keys ./certs --cbom
 - **DER certificates** (single certificate per file)
 - **SSH public keys**: `known_hosts`, `authorized_keys`, `*.pub` lines with
   `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa`, `slh-dsa`/`slhdsa` types
+- **JKS keystores/truststores** (magic `0xFEEDFEED`): trusted certificate
+  entries and the certificate chains of private-key entries are parsed without
+  a password; private-key entries are graded from their leaf certificate's
+  public-key algorithm, while the encrypted private-key bytes are skipped and
+  never decrypted or printed. Certificates found in a JKS are reported as
+  `x509-cert` rows (with the keystore path and alias) and feed `--cbom`.
+- **Other keystores by header/extension**: PKCS#12 (`.p12`, `.pfx`), JCEKS,
+  BCFKS (`.bcfks`) and Java `.keystore`/`.truststore` files are recognized and
+  reported as `keystore` `info` rows; their encrypted contents are not
+  decrypted. Inspect them with `keytool -list -v` or
+  `openssl pkcs12 -info -nokeys` without exposing passwords.
 
 It skips symlinks, known large directories (`.git`, `node_modules`, `target`,
 `vendor`, `dist`, `build`, virtual environments), files over 1 MiB, files after
-5,000 visited, and more than 64 MiB in total. It does not parse private keys,
-Java keystores, PKCS#12 files, code-signing trust stores, or data at rest.
+5,000 visited, and more than 64 MiB in total. It never decrypts private keys,
+PKCS#12/JCEKS/BCFKS contents, code-signing trust stores or data at rest.
 
 ## Verdicts
 
@@ -28,11 +40,13 @@ Java keystores, PKCS#12 files, code-signing trust stores, or data at rest.
 |---|---|---|---|---|
 | Certificate | Public key and certificate signature both ML-DSA/SLH-DSA | One of key or signature is PQ | Both classical (RSA, ECDSA, Ed25519, ...) | Unrecognised OID/algorithm |
 | SSH public key | PQ key type (`ssh-mldsa65`, `slh-dsa`, ...) | — | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
+| JKS private-key entry (`keystore-private-key`) | Leaf certificate public key is ML-DSA/SLH-DSA | — | Leaf certificate public key is classical | Leaf certificate algorithm unknown; no chain present is `info` |
+| Keystore/truststore metadata (`keystore`) | — | — | — | Always `info` (never a verdict): JKS entry counts, or format-only notice for PKCS#12/JCEKS/BCFKS/unparsed files |
 
-Each row carries its evidence: certificates include the parsed key label,
-signature algorithm, issuer and expiry; SSH rows include the key type. The
-certificate evidence feeds the CycloneDX 1.6 CBOM with `--cbom`, so the same
-inventory can be exported to a security register.
+Each row carries its evidence: certificates (including those inside JKS files)
+include the parsed key label, signature algorithm, issuer and expiry; SSH rows
+include the key type. Certificate evidence feeds the CycloneDX 1.6 CBOM with
+`--cbom`, so the same inventory can be exported to a security register.
 
 ## Use it as a gate
 
@@ -49,9 +63,10 @@ is about protocol key establishment, not signature-algorithm key inventory.
 
 ## Scope
 
-This grades certificates and SSH public keys **as files**. It does not prove
-what TLS or SSH endpoints negotiate or present (use `pq-doctor signatures` for
-live certificate/signature algorithms and `probe`/`scan` for key exchange),
-does not inspect application code (use `code`), and does not cover certificate
-chains/trust validation, code signing, HSM/key custody, KMS keys, or data at
-rest. Those remain explicit limitations.
+This grades certificates, SSH public keys and JKS metadata **as files**. It
+does not prove what TLS or SSH endpoints negotiate or present (use
+`pq-doctor signatures` for live certificate/signature algorithms and
+`probe`/`scan` for key exchange), does not inspect application code (use
+`code`), does not decrypt private keys or PKCS#12/JCEKS/BCFKS contents, and
+does not cover certificate chain/trust validation, code signing, HSM/key
+custody, KMS keys, or data at rest. Those remain explicit limitations.
