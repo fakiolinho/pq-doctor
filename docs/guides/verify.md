@@ -2,7 +2,7 @@
 
 An evidence pack is a zip of audit evidence (reports, findings, coverage, certificates) with a signed manifest. `pq-doctor verify` checks that a pack is complete and unchanged since it was signed, and who signed it. By default it runs on your own machine, fully offline: no account, no server, no network. The only opt-in network check is `--live --online`, which re-probes the endpoints recorded in an attestation and is refused when air-gapped.
 
-It reads evidence packs in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle` and `pq-doctor attest`). A pack may also carry a `pq-doctor-attestation/3` readiness attestation (legacy `/2` and `/1` packs are still accepted); `verify` checks its subject, claims, evidence coverage (including `auth-evidence.json` and `data-evidence.json`), ruleset digest, validity and required ML-DSA-65 co-signature too. Optional independent trust anchors and verifier policy gates are described in [Post-quantum readiness attestations](attestation.md#verification-policies-and-live-re-verification).
+It reads evidence packs in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle` and `pq-doctor attest`). A pack may also carry a `pq-doctor-attestation/4` readiness attestation (legacy `/3`, `/2` and `/1` packs are still accepted); `verify` checks its subject, claims, evidence coverage (including `auth-evidence.json`, `data-evidence.json` and `cloud-evidence.json`), ruleset digest, validity and required ML-DSA-65 co-signature too. Optional independent trust anchors and verifier policy gates are described in [Post-quantum readiness attestations](attestation.md#verification-policies-and-live-re-verification).
 
 ```bash
 pq-doctor verify evidence-2026-12.zip --key 7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5
@@ -43,9 +43,10 @@ pq-doctor · verify · evidence-2026-12.zip
 | `MANIFEST.json` | `format` (`jackline-control-evidence-pack/1`), `created_at` and `created_at_unix`, `window` (`since_unix`, `until_unix`), `signing` (`algorithm` `Ed25519`, `public_key` in base64, `fingerprint`), and `files[]`: the `path`, `sha256` (hex) and `bytes` of every other file |
 | `MANIFEST.json.sig` | A base64 Ed25519 signature over the exact bytes of `MANIFEST.json` |
 | `MANIFEST.json.mldsa65.sig` | Optional: a base64 ML-DSA-65 (FIPS 204) co-signature over the same bytes, with its key in `signing.pq` (`algorithm` `ML-DSA-65`, `public_key` in base64) |
-| `attestation.json` | Optional: a signed `pq-doctor-attestation/3` (or legacy `/2`/`/1`) readiness attestation from `pq-doctor attest` ([Post-quantum readiness attestations](attestation.md)) |
+| `attestation.json` | Optional: a signed `pq-doctor-attestation/4` (or legacy `/3`/`/2`/`/1`) readiness attestation from `pq-doctor attest` ([Post-quantum readiness attestations](attestation.md)) |
 | `auth-evidence.json` | Optional: v2+ live signature probes and certificate/SSH public-key inventory behind `authentication-signatures` |
-| `data-evidence.json` | Optional: v3 v3 source/config symmetric encryption and key-custody inventory behind `symmetric-and-data-at-rest` |
+| `data-evidence.json` | Optional: v3+ source/config symmetric encryption and key-custody inventory behind `symmetric-and-data-at-rest` |
+| `cloud-evidence.json` | Optional: v4 cloud/KMS data-at-rest rows included from saved cloud CLI JSON behind `symmetric-and-data-at-rest` |
 | `ASSESSOR.json` | Optional sidecar: an independent assessor's `pq-doctor-assessor-endorsement/1` countersignature over the exact manifest hash, from `pq-doctor countersign` |
 | Everything else | The evidence files the manifest lists |
 
@@ -60,7 +61,7 @@ In this order, and every problem is reported:
 3. **The signer** is the one you expect, when you give `--key`.
 4. **Every listed file** is in the pack, with the size and SHA-256 the manifest gives.
 5. **No unlisted file** is in the pack (directory entries are ignored), except the optional `ASSESSOR.json` sidecar.
-6. **Attestation semantics**, when `attestation.json` is present: required ML-DSA-65 co-signature, timestamps and validity, subject and labels against `report.json`, ruleset digest, claims against the report's counts/coverage, v2+ signature claims against `auth-evidence.json`, v3 data-at-rest/key-custody claims against `data-evidence.json`, evidence coverage and limitations.
+6. **Attestation semantics**, when `attestation.json` is present: required ML-DSA-65 co-signature, timestamps and validity, subject and labels against `report.json`, ruleset digest, claims against the report's counts/coverage, v2+ signature claims against `auth-evidence.json`, v3+ data-at-rest/key-custody claims against `data-evidence.json` and v4 cloud/KMS rows against `cloud-evidence.json`, evidence coverage and limitations.
 7. **Independent assessor**, when `ASSESSOR.json` is present: manifest SHA-256, review timestamp, statement, Ed25519 + ML-DSA-65 signatures and `--assessor-key` when given.
 8. **Transparency/revocation**, when `--transparency FILE` is given: statement signatures, exact manifest and attestation hashes, timestamp, status (`revoked` fails) and `--transparency-key` when given.
 9. **Policy and live checks**, when `--policy FILE` / `--live --online` are given: policy requirements (pins, allowed keys, profiles, attestation formats, transport/signature/data-at-rest statuses, ages, live requirement) and live re-probing of the `subject.targets` endpoints against the attested statuses.

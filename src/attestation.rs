@@ -16,7 +16,8 @@ use serde_json::{json, Value};
 use crate::cert::rfc3339;
 use crate::report::{Counts, Coverage, Finding, Report, Status};
 
-pub const FORMAT: &str = "pq-doctor-attestation/3";
+pub const FORMAT: &str = "pq-doctor-attestation/4";
+pub const FORMAT_V3: &str = "pq-doctor-attestation/3";
 pub const FORMAT_V2: &str = "pq-doctor-attestation/2";
 pub const FORMAT_V1: &str = "pq-doctor-attestation/1";
 pub const FILE: &str = "attestation.json";
@@ -24,7 +25,10 @@ pub const AUTH_EVIDENCE_FORMAT: &str = "pq-doctor-auth-evidence/1";
 pub const AUTH_EVIDENCE_FILE: &str = "auth-evidence.json";
 pub const DATA_EVIDENCE_FORMAT: &str = "pq-doctor-data-evidence/1";
 pub const DATA_EVIDENCE_FILE: &str = "data-evidence.json";
-pub const RULESET_ID: &str = "pq-doctor-readiness/3";
+pub const CLOUD_EVIDENCE_FORMAT: &str = "pq-doctor-cloud-evidence/1";
+pub const CLOUD_EVIDENCE_FILE: &str = "cloud-evidence.json";
+pub const RULESET_ID: &str = "pq-doctor-readiness/4";
+pub const RULESET_ID_V3: &str = "pq-doctor-readiness/3";
 pub const RULESET_ID_V2: &str = "pq-doctor-readiness/2";
 pub const RULESET_ID_V1: &str = "pq-doctor-readiness/1";
 pub const DEFAULT_VALID_DAYS: u16 = 90;
@@ -48,6 +52,15 @@ const ALLOWED_STATUSES: [&str; 6] = [
 ];
 
 const LIMITATIONS: [&str; 5] = [
+    "This is operator evidence for the scanned scope, not a certification by an independent assessor.",
+    "Authentication signatures, data-at-rest encryption and key custody are graded only from the included signature probes, key/keystore inventory, cloud API metadata and source/config references; certificate chains, trust validation, code-signing keys, keystore contents, provider key specs and deployed storage encryption are not assessed beyond what the evidence reports.",
+    "Source findings show pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime evidence.",
+    "Not assessed: clients outside scope, hardware modules, application runtime keys and supply chain beyond the scanned source.",
+    "Trust comes from pinning the signer key out of band and, for independent assurance, an assessor countersignature.",
+];
+
+#[cfg(test)]
+const LIMITATIONS_V3: [&str; 5] = [
     "This is operator evidence for the scanned scope, not a certification by an independent assessor.",
     "Authentication signatures, data-at-rest encryption and key custody are graded only from the included signature probes, key inventory and source/config references; certificate chains, trust validation, code-signing keys, keystore contents, provider key specs and deployed storage encryption are not assessed.",
     "Source findings show pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime evidence.",
@@ -413,6 +426,169 @@ impl DataEvidence {
     }
 }
 
+/// The cloud/KMS data-at-rest evidence behind the v4 claim: rows from saved
+/// cloud CLI analysis (`cloud-evidence.json`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudEvidence {
+    pub format: String,
+    #[serde(default)]
+    pub provider: String,
+    #[serde(default)]
+    pub rows: Vec<AuthRow>,
+}
+
+const CLOUD_AT_REST_CHECKS: [&str; 8] = [
+    "aws-kms-key",
+    "aws-s3-encryption",
+    "aws-rds-encryption",
+    "aws-ebs-default-encryption",
+    "gcp-bucket-encryption",
+    "gcp-disk-encryption",
+    "azure-keyvault-key",
+    "azure-storage-encryption",
+];
+
+impl CloudEvidence {
+    pub fn empty() -> Self {
+        CloudEvidence {
+            format: CLOUD_EVIDENCE_FORMAT.to_string(),
+            provider: String::new(),
+            rows: Vec::new(),
+        }
+    }
+
+    pub fn from_analysis(provider: &str, findings: &[Finding]) -> Self {
+        let rows = findings
+            .iter()
+            .filter(|f| CLOUD_AT_REST_CHECKS.contains(&f.check.as_str()))
+            .map(|f| AuthRow {
+                label: f.layer.clone(),
+                status: f.status.id().to_string(),
+                check: f.check.clone(),
+                detail: f.detail.clone(),
+            })
+            .collect();
+        CloudEvidence {
+            format: CLOUD_EVIDENCE_FORMAT.to_string(),
+            provider: provider.to_string(),
+            rows,
+        }
+    }
+
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        let mut out = serde_json::to_vec_pretty(self)?;
+        out.push(b'\n');
+        Ok(out)
+    }
+
+    pub fn redact(&mut self, r: &crate::redact::Redactor) {
+        for row in &mut self.rows {
+            row.label = r.text(&row.label);
+            row.detail = r.text(&row.detail);
+        }
+    }
+
+    fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
+        let ev: CloudEvidence = serde_json::from_slice(bytes)
+            .map_err(|e| format!("{CLOUD_EVIDENCE_FILE} is not valid JSON: {e}"))?;
+        if ev.format != CLOUD_EVIDENCE_FORMAT {
+            return Err(format!(
+                "{CLOUD_EVIDENCE_FILE}: unsupported format {:?} (expected {CLOUD_EVIDENCE_FORMAT})",
+                ev.format
+            ));
+        }
+        if !["", "aws", "gcp", "azure"].contains(&ev.provider.as_str()) {
+            return Err(format!(
+                "{CLOUD_EVIDENCE_FILE}: unsupported provider {:?} (expected aws, gcp or azure)",
+                ev.provider
+            ));
+        }
+        for (i, row) in ev.rows.iter().enumerate() {
+            if row.label.trim().is_empty() {
+                return Err(format!(
+                    "{CLOUD_EVIDENCE_FILE}: rows[{i}] has an empty label"
+                ));
+            }
+            if row.detail.trim().is_empty() {
+                return Err(format!(
+                    "{CLOUD_EVIDENCE_FILE}: rows[{i}] has an empty detail"
+                ));
+            }
+            if !["pq", "partial", "not_pq", "unknown", "info"].contains(&row.status.as_str()) {
+                return Err(format!(
+                    "{CLOUD_EVIDENCE_FILE}: rows[{i}] has unsupported status {:?}",
+                    row.status
+                ));
+            }
+            if !CLOUD_AT_REST_CHECKS.contains(&row.check.as_str()) {
+                return Err(format!(
+                    "{CLOUD_EVIDENCE_FILE}: rows[{i}] has unexpected check {:?}",
+                    row.check
+                ));
+            }
+        }
+        Ok(ev)
+    }
+}
+
+fn combined_counts(data: &DataEvidence, cloud: Option<&CloudEvidence>) -> Counts {
+    let mut counts = data.counts();
+    if let Some(cloud) = cloud {
+        for row in &cloud.rows {
+            match row.status.as_str() {
+                "pq" => counts.pq += 1,
+                "partial" => counts.partial += 1,
+                "not_pq" => counts.not_pq += 1,
+                "unknown" => counts.unknown += 1,
+                "info" => counts.info += 1,
+                _ => {}
+            }
+            counts.total += 1;
+        }
+    }
+    counts
+}
+
+fn combined_coverage(data: &DataEvidence, cloud: Option<&CloudEvidence>) -> Coverage {
+    let c = combined_counts(data, cloud);
+    Coverage::new(c.pq, c.partial, c.not_pq, c.unknown)
+}
+
+fn combined_status(data: &DataEvidence, cloud: Option<&CloudEvidence>) -> &'static str {
+    let c = combined_coverage(data, cloud);
+    if c.total == 0 {
+        "not_assessed"
+    } else if c.pq == c.total {
+        "pq"
+    } else if c.pq == 0 && c.partial == 0 && c.not_pq == 0 {
+        "unknown"
+    } else if c.pq == 0 && c.partial == 0 && c.not_pq > 0 {
+        "not_pq"
+    } else {
+        "partial"
+    }
+}
+
+fn combined_summary(data: &DataEvidence, cloud: Option<&CloudEvidence>) -> String {
+    let c = combined_counts(data, cloud);
+    let judged = c.pq + c.partial + c.not_pq + c.unknown;
+    let code_rows = data.symmetric_and_data_at_rest.len() + data.key_custody.len();
+    let cloud_rows = cloud.map(|x| x.rows.len()).unwrap_or(0);
+    if c.total == 0 {
+        "No data-at-rest or key-custody references were included in data-evidence.json/cloud-evidence.json; data-at-rest readiness was not assessed.".to_string()
+    } else if judged == 0 {
+        format!(
+            "{} info-only data-at-rest/key-custody reference(s) were found ({} code source row(s), {} cloud/KMS row(s)); encryption readiness was not graded. Verify AES-256/ChaCha20 settings and key custody in the deployment.",
+            c.info, code_rows, cloud_rows
+        )
+    } else {
+        format!(
+            "{} code source row(s) and {} cloud/KMS row(s) were assessed: {} PQ ready, {} partly ready, {} not PQ ready, {} unknown, {} info reference(s). Source/config and cloud API metadata only: deployed storage encryption and provider key specs are not verified beyond what the evidence reports.",
+            code_rows, cloud_rows, c.pq, c.partial, c.not_pq, c.unknown, c.info
+        )
+    }
+}
+
 /// A challenge nonce for `--nonce`: non-empty, at most 256 characters, no
 /// control characters, surrounding whitespace trimmed.
 pub fn parse_nonce(s: &str) -> Result<String, String> {
@@ -477,7 +653,7 @@ fn transport_summary(counts: &Counts, coverage: &Coverage) -> String {
     }
 }
 
-/// Build the deterministic `attestation.json` bytes (current v3 format) from
+/// Build the deterministic `attestation.json` bytes (current v4 format) from
 /// the report and the other evidence files that will be in the pack.
 pub fn build(
     report: &Report,
@@ -500,8 +676,32 @@ pub fn build(
     )
 }
 
+/// Build a legacy `pq-doctor-attestation/3` document (tests and migration
+/// coverage only; new attestations always use v4).
+#[cfg(test)]
+pub(crate) fn build_v3(
+    report: &Report,
+    created_at_unix: u64,
+    valid_days: u16,
+    nonce: Option<&str>,
+    files: &[(String, Vec<u8>)],
+    targets: &[String],
+) -> Result<Vec<u8>> {
+    build_version(
+        FORMAT_V3,
+        RULESET_ID_V3,
+        &LIMITATIONS_V3,
+        report,
+        created_at_unix,
+        valid_days,
+        nonce,
+        files,
+        targets,
+    )
+}
+
 /// Build a legacy `pq-doctor-attestation/2` document (tests and migration
-/// coverage only; new attestations always use v3).
+/// coverage only; new attestations always use v4).
 #[cfg(test)]
 pub(crate) fn build_v2(
     report: &Report,
@@ -525,7 +725,7 @@ pub(crate) fn build_v2(
 }
 
 /// Build a legacy `pq-doctor-attestation/1` document (tests and migration
-/// coverage only; new attestations always use v3).
+/// coverage only; new attestations always use v4).
 #[cfg(test)]
 pub(crate) fn build_v1(
     report: &Report,
@@ -561,7 +761,8 @@ fn build_version(
     targets: &[String],
 ) -> Result<Vec<u8>> {
     let valid_until = valid_until_unix(created_at_unix, valid_days);
-    let v3 = format == FORMAT;
+    let v4 = format == FORMAT;
+    let v3 = v4 || format == FORMAT_V3;
     let v2 = v3 || format == FORMAT_V2;
     let auth_evidence = if v2 {
         let bytes = files
@@ -580,6 +781,16 @@ fn build_version(
             .map(|(_, bytes)| bytes.as_slice())
             .ok_or_else(|| anyhow::anyhow!("{format} needs {DATA_EVIDENCE_FILE} in the pack"))?;
         Some(DataEvidence::parse(bytes).map_err(anyhow::Error::msg)?)
+    } else {
+        None
+    };
+    let cloud_evidence = if v4 {
+        let bytes = files
+            .iter()
+            .find(|(path, _)| path == CLOUD_EVIDENCE_FILE)
+            .map(|(_, bytes)| bytes.as_slice())
+            .ok_or_else(|| anyhow::anyhow!("{format} needs {CLOUD_EVIDENCE_FILE} in the pack"))?;
+        Some(CloudEvidence::parse(bytes).map_err(anyhow::Error::msg)?)
     } else {
         None
     };
@@ -642,15 +853,30 @@ fn build_version(
     });
     let claims = if let Some(auth) = &auth_evidence {
         let data_claim = match &data_evidence {
-            Some(data) => json!({
-                "id": "symmetric-and-data-at-rest",
-                "title": "Symmetric encryption and data at rest",
-                "status": data.status(),
-                "summary": data.summary(),
-                "counts": data.counts(),
-                "coverage": data.coverage(),
-                "evidence": [DATA_EVIDENCE_FILE],
-            }),
+            Some(data) => {
+                if v4 {
+                    let cloud = cloud_evidence.as_ref().expect("v4 cloud evidence parsed");
+                    json!({
+                        "id": "symmetric-and-data-at-rest",
+                        "title": "Symmetric encryption and data at rest",
+                        "status": combined_status(data, Some(cloud)),
+                        "summary": combined_summary(data, Some(cloud)),
+                        "counts": combined_counts(data, Some(cloud)),
+                        "coverage": combined_coverage(data, Some(cloud)),
+                        "evidence": [DATA_EVIDENCE_FILE, CLOUD_EVIDENCE_FILE],
+                    })
+                } else {
+                    json!({
+                        "id": "symmetric-and-data-at-rest",
+                        "title": "Symmetric encryption and data at rest",
+                        "status": data.status(),
+                        "summary": data.summary(),
+                        "counts": data.counts(),
+                        "coverage": data.coverage(),
+                        "evidence": [DATA_EVIDENCE_FILE],
+                    })
+                }
+            }
             None => json!({
                 "id": "symmetric-and-data-at-rest",
                 "title": "Symmetric encryption and data at rest",
@@ -659,7 +885,12 @@ fn build_version(
                 "evidence": [],
             }),
         };
-        let (inventory_summary, inventory_evidence) = if v3 {
+        let (inventory_summary, inventory_evidence) = if v4 {
+            (
+                "The CycloneDX 1.6 CBOM and report findings list the cryptographic assets observed in the scanned scope; auth-evidence.json, data-evidence.json and cloud-evidence.json list the signature, source/config and cloud/KMS rows.",
+                vec![AUTH_EVIDENCE_FILE, DATA_EVIDENCE_FILE, CLOUD_EVIDENCE_FILE, "cbom.json", "report.json"],
+            )
+        } else if v3 {
             (
                 "The CycloneDX 1.6 CBOM and report findings list the cryptographic assets observed in the scanned scope; auth-evidence.json and data-evidence.json list the signature and data-at-rest/key-custody rows.",
                 vec![AUTH_EVIDENCE_FILE, DATA_EVIDENCE_FILE, "cbom.json", "report.json"],
@@ -856,8 +1087,10 @@ pub struct Context<'a> {
     pub report_bytes: Option<&'a [u8]>,
     /// The auth-evidence.json bytes from the pack, when readable (v2+).
     pub auth_evidence_bytes: Option<&'a [u8]>,
-    /// The data-evidence.json bytes from the pack, when readable (v3).
+    /// The data-evidence.json bytes from the pack, when readable (v3+).
     pub data_evidence_bytes: Option<&'a [u8]>,
+    /// The cloud-evidence.json bytes from the pack, when readable (v4).
+    pub cloud_evidence_bytes: Option<&'a [u8]>,
 }
 
 /// Validate `attestation.json` against the manifest, report and current time.
@@ -873,26 +1106,29 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
     };
     let format = value.get("format").and_then(Value::as_str);
     let version: u8 = match format {
-        Some(FORMAT) => 3,
+        Some(FORMAT) => 4,
+        Some(FORMAT_V3) => 3,
         Some(FORMAT_V2) => 2,
         Some(FORMAT_V1) => 1,
         Some(f) => {
             problems.push(format!(
-                "{FILE}: unsupported format {f:?} (expected {FORMAT}, {FORMAT_V2} or {FORMAT_V1})"
+                "{FILE}: unsupported format {f:?} (expected {FORMAT}, {FORMAT_V3}, {FORMAT_V2} or {FORMAT_V1})"
             ));
             return (None, problems);
         }
         None => {
             problems.push(format!(
-                "{FILE}: missing format (expected {FORMAT}, {FORMAT_V2} or {FORMAT_V1})"
+                "{FILE}: missing format (expected {FORMAT}, {FORMAT_V3}, {FORMAT_V2} or {FORMAT_V1})"
             ));
             return (None, problems);
         }
     };
+    let v4 = version == 4;
+    let v3 = version >= 3;
     let v2 = version >= 2;
-    let v3 = version == 3;
     let (expected_format, expected_ruleset) = match version {
-        3 => (FORMAT, RULESET_ID),
+        4 => (FORMAT, RULESET_ID),
+        3 => (FORMAT_V3, RULESET_ID_V3),
         2 => (FORMAT_V2, RULESET_ID_V2),
         _ => (FORMAT_V1, RULESET_ID_V1),
     };
@@ -1100,6 +1336,13 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         }
     }
     let required_evidence: &[&str] = match version {
+        4 => &[
+            "report.json",
+            "cbom.json",
+            AUTH_EVIDENCE_FILE,
+            DATA_EVIDENCE_FILE,
+            CLOUD_EVIDENCE_FILE,
+        ],
         3 => &[
             "report.json",
             "cbom.json",
@@ -1136,6 +1379,18 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
             },
             None => problems.push(format!(
                 "{FILE}: {DATA_EVIDENCE_FILE} is missing: cannot validate symmetric-and-data-at-rest"
+            )),
+        }
+    }
+    let mut parsed_cloud: Option<CloudEvidence> = None;
+    if v4 {
+        match ctx.cloud_evidence_bytes {
+            Some(bytes) => match CloudEvidence::parse(bytes) {
+                Ok(ev) => parsed_cloud = Some(ev),
+                Err(e) => problems.push(format!("{FILE}: {e}")),
+            },
+            None => problems.push(format!(
+                "{FILE}: {CLOUD_EVIDENCE_FILE} is missing: cannot validate symmetric-and-data-at-rest"
             )),
         }
     }
@@ -1297,17 +1552,38 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
                             "{FILE}: symmetric-and-data-at-rest must reference {DATA_EVIDENCE_FILE:?}"
                         ));
                     }
+                    if v4 && !claim.evidence.iter().any(|p| p == CLOUD_EVIDENCE_FILE) {
+                        problems.push(format!(
+                            "{FILE}: symmetric-and-data-at-rest must reference {CLOUD_EVIDENCE_FILE:?}"
+                        ));
+                    }
                     if let Some(ev) = &parsed_data {
+                        let cloud = if v4 { parsed_cloud.as_ref() } else { None };
+                        let expected_counts = if v4 {
+                            combined_counts(ev, cloud)
+                        } else {
+                            ev.counts()
+                        };
+                        let expected_coverage = if v4 {
+                            combined_coverage(ev, cloud)
+                        } else {
+                            ev.coverage()
+                        };
+                        let expected_status = if v4 {
+                            combined_status(ev, cloud)
+                        } else {
+                            ev.status()
+                        };
                         match (&claim.counts, &claim.coverage) {
                             (Some(counts), Some(coverage)) => {
-                                if *counts != ev.counts() {
+                                if *counts != expected_counts {
                                     problems.push(format!(
-                                        "{FILE}: symmetric-and-data-at-rest counts do not match {DATA_EVIDENCE_FILE}"
+                                        "{FILE}: symmetric-and-data-at-rest counts do not match the evidence files"
                                     ));
                                 }
-                                if *coverage != ev.coverage() {
+                                if *coverage != expected_coverage {
                                     problems.push(format!(
-                                        "{FILE}: symmetric-and-data-at-rest coverage does not match {DATA_EVIDENCE_FILE}"
+                                        "{FILE}: symmetric-and-data-at-rest coverage does not match the evidence files"
                                     ));
                                 }
                             }
@@ -1315,10 +1591,9 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
                                 "{FILE}: symmetric-and-data-at-rest must include counts and coverage"
                             )),
                         }
-                        let expected = ev.status();
-                        if claim.status != expected {
+                        if claim.status != expected_status {
                             problems.push(format!(
-                                "{FILE}: symmetric-and-data-at-rest status {:?} does not match {DATA_EVIDENCE_FILE} ({expected:?})",
+                                "{FILE}: symmetric-and-data-at-rest status {:?} does not match the evidence files ({expected_status:?})",
                                 claim.status
                             ));
                         }

@@ -8,6 +8,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Attestation v4 with cloud/KMS evidence.** `pq-doctor attest` now emits `pq-doctor-attestation/4` (ruleset `pq-doctor-readiness/4`) and accepts `--cloud aws|gcp|azure --cloud-json FILE|DIR` to include cloud/KMS data-at-rest rows from saved cloud CLI JSON as signed `cloud-evidence.json`. The `symmetric-and-data-at-rest` claim now combines code source/config rows (`data-evidence.json`) and cloud rows (`cloud-evidence.json`) with combined counts/coverage/status; `verify` validates v4 cloud evidence and claims and still accepts legacy v3/v2/v1 packs. `--redact` redacts cloud evidence rows. Docs, CLI/MCP scope, bundle README and tests updated.
 - **Keystore metadata inspection in `pq-doctor keys`.** JKS/JCEKS keystores and truststores are detected by magic; JKS trusted certificate entries and private-key certificate chains are parsed without a password (`x509-cert` rows and `keystore-private-key` rows graded by the leaf certificate public key), while encrypted private-key bytes are skipped and never decrypted or printed. PKCS#12 (`.p12`/`.pfx`), JCEKS, BCFKS and unparsed Java `.keystore`/`.truststore` files are recognized by magic/extension and reported as metadata-only `keystore` info rows. Adds docs, glossary/JSON/MCP updates and unit/integration tests (including a no-key-material check).
 
 ## 0.36.0 - 2026-12-22

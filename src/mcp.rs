@@ -405,7 +405,7 @@ fn info() -> Value {
         "docs": DOCS_URL,
         "source": "https://github.com/fakiolinho/pq-doctor",
         "scope": {
-            "measured": "Transport key exchange (hybrid ML-KEM / X25519MLKEM768 and SSH mlkem768x25519-sha256) by scan/probe; live certificate and handshake signature readiness with pq_doctor_signatures (also folded into v2/v3 attestations), certificate/SSH key files with pq_doctor_keys, and source-level crypto API use, data-at-rest symmetric encryption and key-custody references with pq_doctor_code.",
+            "measured": "Transport key exchange (hybrid ML-KEM / X25519MLKEM768 and SSH mlkem768x25519-sha256) by scan/probe; live certificate and handshake signature readiness with pq_doctor_signatures (also folded into v2-v4 attestations), certificate/SSH key files with pq_doctor_keys, and source-level crypto API use, data-at-rest symmetric encryption and key-custody references with pq_doctor_code.",
             "not_graded": "Certificate chain/trust validation, client certificates, code-signing keys, PKCS#12/JCEKS/BCFKS keystore contents, deployed KMS/HSM key specs, hardware modules, application runtime keys and deployed data-at-rest settings are reported or left explicitly out of scope."
         },
         "tools": tools().iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect::<Vec<_>>()

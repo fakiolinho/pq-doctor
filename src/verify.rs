@@ -674,6 +674,9 @@ pub fn verify_with<R: Read + Seek>(
                     let data_evidence_bytes = index
                         .get(crate::attestation::DATA_EVIDENCE_FILE)
                         .and_then(|&di| read_small(&mut zip, di, lim.report, &mut budget).ok());
+                    let cloud_evidence_bytes = index
+                        .get(crate::attestation::CLOUD_EVIDENCE_FILE)
+                        .and_then(|&ci| read_small(&mut zip, ci, lim.report, &mut budget).ok());
                     let manifest_files: BTreeMap<String, (String, u64)> = m
                         .files
                         .iter()
@@ -691,6 +694,7 @@ pub fn verify_with<R: Read + Seek>(
                         report_bytes: report_bytes.as_deref(),
                         auth_evidence_bytes: auth_evidence_bytes.as_deref(),
                         data_evidence_bytes: data_evidence_bytes.as_deref(),
+                        cloud_evidence_bytes: cloud_evidence_bytes.as_deref(),
                     };
                     let (att, problems) = crate::attestation::validate(&att_bytes, &ctx);
                     v.attestation = att;
@@ -1531,6 +1535,12 @@ mod tests {
                     .unwrap(),
             ),
             (
+                crate::attestation::CLOUD_EVIDENCE_FILE.into(),
+                crate::attestation::CloudEvidence::empty()
+                    .to_bytes()
+                    .unwrap(),
+            ),
+            (
                 "cbom.json".into(),
                 b"{\"bomFormat\":\"CycloneDX\"}".to_vec(),
             ),
@@ -1544,6 +1554,7 @@ mod tests {
             .filter(|(p, _)| {
                 p != crate::attestation::AUTH_EVIDENCE_FILE
                     && p != crate::attestation::DATA_EVIDENCE_FILE
+                    && p != crate::attestation::CLOUD_EVIDENCE_FILE
             })
             .collect()
     }
@@ -1600,11 +1611,55 @@ mod tests {
             .any(|c| c.id == "transport-key-exchange" && c.status == "partial"));
     }
 
+    fn att_files_v3(report: &crate::report::Report) -> Vec<(String, Vec<u8>)> {
+        att_files(report)
+            .into_iter()
+            .filter(|(p, _)| p != crate::attestation::CLOUD_EVIDENCE_FILE)
+            .collect()
+    }
+
     fn att_files_v2(report: &crate::report::Report) -> Vec<(String, Vec<u8>)> {
         att_files(report)
             .into_iter()
-            .filter(|(p, _)| p != crate::attestation::DATA_EVIDENCE_FILE)
+            .filter(|(p, _)| {
+                p != crate::attestation::DATA_EVIDENCE_FILE
+                    && p != crate::attestation::CLOUD_EVIDENCE_FILE
+            })
             .collect()
+    }
+
+    #[test]
+    fn a_v3_attestation_still_verifies() {
+        let k = ed_key();
+        let pq = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
+        let report = att_report();
+        let fs = att_files_v3(&report);
+        let b = crate::attestation::build_v3(&report, 1_796_551_200, 90, Some("nonce-1"), &fs, &[])
+            .unwrap();
+        let att: serde_json::Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(att["format"], crate::attestation::FORMAT_V3);
+        let mut entries = fs;
+        entries.push((
+            crate::attestation::FILE.into(),
+            serde_json::to_vec_pretty(&att).unwrap(),
+        ));
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        let m = manifest(&entries, &k, Some(&pq));
+        let mut e = vec![
+            (MANIFEST.to_string(), m.clone()),
+            (SIGNATURE.to_string(), ed_sig(&k, &m)),
+            (PQ_SIGNATURE.to_string(), pq_sig(&pq, &m)),
+        ];
+        e.extend(entries);
+        let v = check(&e, None);
+        assert!(v.verified, "{:?}", v.problems);
+        let a = v.attestation.as_ref().unwrap();
+        assert_eq!(a.format, crate::attestation::FORMAT_V3);
+        assert_eq!(a.ruleset, crate::attestation::RULESET_ID_V3);
+        assert!(a
+            .claims
+            .iter()
+            .any(|c| c.id == "symmetric-and-data-at-rest" && c.status == "not_assessed"));
     }
 
     #[test]
