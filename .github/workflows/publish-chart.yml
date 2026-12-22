@@ -66,7 +66,7 @@ jobs:
           REF: ${{ steps.push.outputs.ref }}
           DIGEST: ${{ steps.push.outputs.digest }}
           VERSION: ${{ inputs.version }}
-          IDENTITY: ^https://github.com/${{ github.repository }}/\.github/workflows/release\.yml@refs/tags/v
+          IDENTITY: ^https://github.com/${{ github.repository }}/\.github/workflows/publish-chart\.yml@refs/heads/main$
         run: |
           cosign verify "$REF:$VERSION" \
             --certificate-identity-regexp "$IDENTITY" \
