@@ -2,6 +2,9 @@
 //! NIST IR 8547 (RSA and elliptic curves deprecated after 2030) and PCI DSS
 //! 12.3.3 (documented cryptography) ask for.
 
+use std::net::IpAddr;
+
+use aws_lc_rs::signature::{self, UnparsedPublicKey};
 use serde::{Deserialize, Serialize};
 use x509_parser::prelude::*;
 
@@ -39,6 +42,89 @@ impl CertInfo {
 
     pub fn days_left(&self, now_unix: i64) -> i64 {
         (self.not_after_unix - now_unix).div_euclid(86_400)
+    }
+}
+
+/// One certificate in the chain a TLS server presented.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChainCert {
+    #[serde(flatten)]
+    pub info: CertInfo,
+    /// BasicConstraints says this certificate is a CA.
+    pub ca: bool,
+    /// Subject equals issuer and the certificate's signature verifies with
+    /// its own public key.
+    pub self_signed: bool,
+    /// This certificate's issuer name equals the next presented
+    /// certificate's subject (or its own for a self-issued last
+    /// certificate).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issuer_name_matches: Option<bool>,
+    /// This certificate's signature verified with the next presented
+    /// certificate's key (or its own for a self-issued last certificate).
+    /// `None` when no issuer was presented or the algorithm is unsupported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature_verified: Option<bool>,
+    /// Expired at probe time.
+    pub expired: bool,
+    /// Not yet valid at probe time.
+    pub not_yet_valid: bool,
+}
+
+/// What a TLS handshake's presented certificate chain shows: linkage,
+/// signatures, validity and hostname, without a trust-anchor lookup.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChainReport {
+    /// Presented certificates, leaf first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain: Vec<ChainCert>,
+    /// `true` when every presented certificate is in its validity period and
+    /// each presented link has a matching issuer name, a verified signature
+    /// and a CA issuer. `None` when no certificate was presented. Trust
+    /// anchors, revocation and name constraints are not checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain_valid: Option<bool>,
+    /// Problems in the presented chain (expiry, broken issuer links, failed
+    /// or unsupported signatures, non-CA issuers).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain_issues: Vec<String>,
+    /// Whether the checked hostname matches the leaf certificate's
+    /// SAN/CN. `None` when no leaf certificate or hostname was available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hostname_matches: Option<bool>,
+}
+
+impl ChainReport {
+    /// Whether any presented certificate has a key or signature algorithm
+    /// that is not post-quantum (unknown counts as not PQ).
+    pub fn has_non_pq_cert(&self) -> bool {
+        self.chain.iter().any(|c| {
+            !is_pq_signature(&c.info.key_algorithm) || !is_pq_signature(&c.info.signature_algorithm)
+        })
+    }
+
+    /// A short human summary for a finding's detail, when there is anything
+    /// to say beyond the leaf certificate.
+    pub fn note(&self) -> Option<String> {
+        if self.chain.is_empty() {
+            return None;
+        }
+        let n = self.chain.len();
+        let mut parts: Vec<String> = Vec::new();
+        if n > 1 {
+            parts.push(format!("{n} certificates"));
+        } else if self.chain[0].self_signed {
+            parts.push("self-signed certificate".into());
+        }
+        if !self.chain_issues.is_empty() {
+            parts.push(format!("issues: {}", self.chain_issues.join("; ")));
+        } else if n > 1 && self.chain_valid == Some(true) {
+            parts.push("links verified".into());
+        }
+        if self.hostname_matches == Some(false) {
+            parts.push("hostname does not match certificate".into());
+        }
+        (!parts.is_empty()).then(|| format!("chain: {}", parts.join(", ")))
     }
 }
 
@@ -102,9 +188,7 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Parse a DER certificate. `None` if it isn't one.
-pub fn parse(der: &[u8]) -> Option<CertInfo> {
-    let (_, cert) = X509Certificate::from_der(der).ok()?;
+fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
     let spki = cert.public_key();
     let key_oid = spki.algorithm.algorithm.to_id_string();
     let alg = key_algorithm(&key_oid);
@@ -124,7 +208,7 @@ pub fn parse(der: &[u8]) -> Option<CertInfo> {
     }
     let sig = signature_algorithm(&cert.signature_algorithm.algorithm.to_id_string());
     let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, der);
-    Some(CertInfo {
+    CertInfo {
         subject: name(cert.subject()),
         issuer: name(cert.issuer()),
         key_algorithm: alg.to_string(),
@@ -135,7 +219,243 @@ pub fn parse(der: &[u8]) -> Option<CertInfo> {
         not_before_unix: cert.validity().not_before.timestamp(),
         not_after_unix: cert.validity().not_after.timestamp(),
         sha256: hex(digest.as_ref()),
-    })
+    }
+}
+
+/// Parse a DER certificate. `None` if it isn't one.
+pub fn parse(der: &[u8]) -> Option<CertInfo> {
+    let (_, cert) = X509Certificate::from_der(der).ok()?;
+    Some(cert_info(&cert, der))
+}
+
+/// Verify one certificate's signature with the given issuer public key
+/// (itself for a self-signed certificate). `None` when the algorithm is not
+/// supported; `Some(false)` when the signature does not verify.
+fn verify_cert_signature(
+    cert: &X509Certificate<'_>,
+    issuer: &SubjectPublicKeyInfo<'_>,
+) -> Option<bool> {
+    let sig_oid = cert.signature_algorithm.algorithm.to_id_string();
+    let pq_alg: Option<&'static dyn signature::VerificationAlgorithm> = match sig_oid.as_str() {
+        "2.16.840.1.101.3.4.3.17" => Some(&signature::ML_DSA_44),
+        "2.16.840.1.101.3.4.3.18" => Some(&signature::ML_DSA_65),
+        "2.16.840.1.101.3.4.3.19" => Some(&signature::ML_DSA_87),
+        _ => None,
+    };
+    if let Some(alg) = pq_alg {
+        let key = UnparsedPublicKey::new(alg, issuer.raw);
+        return Some(
+            key.verify(cert.tbs_certificate.as_ref(), &cert.signature_value.data)
+                .is_ok(),
+        );
+    }
+    match cert.verify_signature(Some(issuer)) {
+        Ok(()) => Some(true),
+        Err(X509Error::SignatureUnsupportedAlgorithm) => None,
+        Err(_) => Some(false),
+    }
+}
+
+fn role(i: usize) -> &'static str {
+    if i == 0 {
+        "leaf certificate"
+    } else if i == 1 {
+        "issuer certificate"
+    } else {
+        "chain certificate"
+    }
+}
+
+fn dns_matches(pattern: &str, host: &str) -> bool {
+    let p = pattern.trim_end_matches('.').to_ascii_lowercase();
+    if let Some(suffix) = p.strip_prefix("*.") {
+        host.strip_suffix(suffix)
+            .and_then(|prefix| prefix.strip_suffix('.'))
+            .is_some_and(|label| !label.is_empty() && !label.contains('.'))
+    } else {
+        p == host
+    }
+}
+
+fn ip_matches(ip: IpAddr, bytes: &[u8]) -> bool {
+    match ip {
+        IpAddr::V4(v4) => bytes == v4.octets(),
+        IpAddr::V6(v6) => bytes == v6.octets(),
+    }
+}
+
+fn hostname_matches(host: &str, cert: &X509Certificate<'_>) -> bool {
+    let host = host
+        .trim()
+        .trim_matches(|c| c == '[' || c == ']')
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if host.is_empty() {
+        return false;
+    }
+    let ip = host.parse::<IpAddr>().ok();
+    let mut saw_name = false;
+    if let Ok(Some(ext)) = cert.subject_alternative_name() {
+        for name in &ext.value.general_names {
+            match name {
+                GeneralName::DNSName(d) => {
+                    saw_name = true;
+                    if ip.is_none() && dns_matches(d, &host) {
+                        return true;
+                    }
+                }
+                GeneralName::IPAddress(b) => {
+                    saw_name = true;
+                    if ip.is_some_and(|ip| ip_matches(ip, b)) {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if saw_name {
+        return false;
+    }
+    // No DNS/IP SAN: fall back to the common name (legacy certificates).
+    cert.subject()
+        .iter_common_name()
+        .next()
+        .and_then(|a| a.as_str().ok())
+        .is_some_and(|cn| match ip {
+            Some(ip) => cn.parse::<IpAddr>().is_ok_and(|c| c == ip),
+            None => dns_matches(cn, &host),
+        })
+}
+
+/// Validate the certificate chain a TLS server presented (leaf first):
+/// expiry, issuer/subject links, signatures under the next certificate's
+/// key, CA constraints and hostname match. No trust-anchor lookup or
+/// revocation check is done.
+pub fn chain_report(chain_der: &[Vec<u8>], host: Option<&str>, now: i64) -> ChainReport {
+    if chain_der.is_empty() {
+        return ChainReport::default();
+    }
+    let mut issues: Vec<String> = Vec::new();
+    let mut parsed: Vec<(X509Certificate<'_>, CertInfo)> = Vec::with_capacity(chain_der.len());
+    for (i, der) in chain_der.iter().enumerate() {
+        match X509Certificate::from_der(der) {
+            Ok((_, cert)) => {
+                let info = cert_info(&cert, der);
+                parsed.push((cert, info));
+            }
+            Err(_) => {
+                issues.push(format!("{} could not be parsed", role(i)));
+            }
+        }
+    }
+    if parsed.is_empty() {
+        return ChainReport {
+            chain: Vec::new(),
+            chain_valid: Some(false),
+            chain_issues: issues,
+            hostname_matches: None,
+        };
+    }
+    let n = parsed.len();
+    let mut chain = Vec::with_capacity(n);
+    for i in 0..n {
+        let (cert, info) = &parsed[i];
+        let expired = now > info.not_after_unix;
+        if expired {
+            issues.push(format!(
+                "{} ({}) expired {}",
+                role(i),
+                info.subject,
+                date(info.not_after_unix)
+            ));
+        }
+        let not_yet_valid = now < info.not_before_unix;
+        if not_yet_valid {
+            issues.push(format!(
+                "{} ({}) not yet valid until {}",
+                role(i),
+                info.subject,
+                date(info.not_before_unix)
+            ));
+        }
+        let self_issued = cert.subject().as_raw() == cert.issuer().as_raw();
+        let (issuer_name_matches, signature_verified, self_signed) = if i + 1 < n {
+            let (next, next_info) = &parsed[i + 1];
+            let name_match = cert.issuer().as_raw() == next.subject().as_raw();
+            if !name_match {
+                issues.push(format!(
+                    "{} ({}) issuer does not match the next certificate's subject ({})",
+                    role(i),
+                    info.subject,
+                    next_info.subject
+                ));
+            }
+            let sig = verify_cert_signature(cert, next.public_key());
+            match sig {
+                Some(true) => {}
+                Some(false) => issues.push(format!(
+                    "{} ({}) signature does not verify with the next certificate's key",
+                    role(i),
+                    info.subject
+                )),
+                None => issues.push(format!(
+                    "{} ({}) signature algorithm {} could not be verified",
+                    role(i),
+                    info.subject,
+                    info.signature_algorithm
+                )),
+            }
+            if !next.is_ca() {
+                issues.push(format!(
+                    "{} ({}) is not a CA but signs {} ({})",
+                    role(i + 1),
+                    next_info.subject,
+                    role(i),
+                    info.subject
+                ));
+            }
+            (Some(name_match), sig, false)
+        } else if self_issued {
+            let sig = verify_cert_signature(cert, cert.public_key());
+            match sig {
+                Some(true) => {}
+                Some(false) => issues.push(format!(
+                    "{} ({}) self-signature does not verify",
+                    role(i),
+                    info.subject
+                )),
+                None => issues.push(format!(
+                    "{} ({}) signature algorithm {} could not be verified",
+                    role(i),
+                    info.subject,
+                    info.signature_algorithm
+                )),
+            }
+            (Some(true), sig, sig == Some(true))
+        } else {
+            // A normal server omits the root; the presented chain stops here.
+            (None, None, false)
+        };
+        chain.push(ChainCert {
+            info: info.clone(),
+            ca: cert.is_ca(),
+            self_signed,
+            issuer_name_matches,
+            signature_verified,
+            expired,
+            not_yet_valid,
+        });
+    }
+    let hostname_matches = host
+        .filter(|h| !h.trim().is_empty())
+        .map(|h| hostname_matches(h, &parsed[0].0));
+    ChainReport {
+        chain,
+        chain_valid: Some(issues.is_empty()),
+        chain_issues: issues,
+        hostname_matches,
+    }
 }
 
 /// Unix seconds as YYYY-MM-DD (UTC).
@@ -195,6 +515,147 @@ mod tests {
         assert_eq!(date(1_796_489_003), "2026-12-05");
         assert_eq!(rfc3339(1_796_489_003), "2026-12-05T16:43:23Z");
         assert_eq!(date(951_782_400), "2000-02-29");
+    }
+
+    fn chain_for_leaf(leaf_san: &str) -> Vec<Vec<u8>> {
+        use rcgen::{
+            BasicConstraints, CertificateParams, DistinguishedName, DnType, IsCa, Issuer, KeyPair,
+            KeyUsagePurpose,
+        };
+        let root_key = KeyPair::generate().unwrap();
+        let mut root_params = CertificateParams::new(Vec::new()).unwrap();
+        root_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        root_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+        let mut root_dn = DistinguishedName::new();
+        root_dn.push(DnType::CommonName, "Test Root CA");
+        root_params.distinguished_name = root_dn;
+        let _root = root_params.self_signed(&root_key).unwrap();
+
+        let inter_key = KeyPair::generate().unwrap();
+        let mut inter_params = CertificateParams::new(Vec::new()).unwrap();
+        inter_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        inter_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+        let mut inter_dn = DistinguishedName::new();
+        inter_dn.push(DnType::CommonName, "Test Intermediate CA");
+        inter_params.distinguished_name = inter_dn;
+        let inter = inter_params
+            .signed_by(&inter_key, &Issuer::from_params(&root_params, &root_key))
+            .unwrap();
+
+        let leaf_key = KeyPair::generate().unwrap();
+        let leaf_params = CertificateParams::new(vec![leaf_san.to_string()]).unwrap();
+        let leaf = leaf_params
+            .signed_by(&leaf_key, &Issuer::from_params(&inter_params, &inter_key))
+            .unwrap();
+        vec![
+            leaf.der().to_vec(),
+            inter.der().to_vec(),
+            _root.der().to_vec(),
+        ]
+    }
+
+    #[test]
+    fn validates_a_presented_chain() {
+        let chain = chain_for_leaf("localhost");
+        let r = chain_report(&chain, Some("localhost"), 1_800_000_000);
+        assert_eq!(r.chain.len(), 3);
+        assert_eq!(r.chain_valid, Some(true), "{:?}", r.chain_issues);
+        assert!(r.chain_issues.is_empty());
+        assert_eq!(r.hostname_matches, Some(true));
+        assert!(r.chain[0].issuer_name_matches == Some(true));
+        assert!(r.chain[0].signature_verified == Some(true));
+        assert!(!r.chain[0].ca && !r.chain[0].expired);
+        assert!(r.chain[1].ca && !r.chain[1].self_signed);
+        assert!(r.chain[2].ca && r.chain[2].self_signed);
+        assert!(r.note().unwrap().contains("3 certificates"));
+        assert!(r.note().unwrap().contains("links verified"));
+
+        let bad_host = chain_report(&chain, Some("shop.example.com"), 1_800_000_000);
+        assert_eq!(bad_host.chain_valid, Some(true));
+        assert_eq!(bad_host.hostname_matches, Some(false));
+        assert!(bad_host.note().unwrap().contains("hostname does not match"));
+
+        // A leaf and its intermediate alone still verify; the root is omitted.
+        let two = chain_report(&chain[..2], Some("localhost"), 1_800_000_000);
+        assert_eq!(two.chain_valid, Some(true));
+        assert_eq!(two.chain[1].issuer_name_matches, None);
+        assert_eq!(two.chain[1].signature_verified, None);
+        assert!(!two.chain[1].self_signed);
+    }
+
+    #[test]
+    fn flags_broken_chains_and_expiry() {
+        let leaf = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+        let unrelated = rcgen::generate_simple_self_signed(vec!["other.example".into()]).unwrap();
+        let r = chain_report(
+            &[leaf.cert.der().to_vec(), unrelated.cert.der().to_vec()],
+            Some("localhost"),
+            1_800_000_000,
+        );
+        assert_eq!(r.chain_valid, Some(false));
+        assert!(r
+            .chain_issues
+            .iter()
+            .any(|i| i.contains("signature does not verify")));
+        assert!(r.chain_issues.iter().any(|i| i.contains("is not a CA")));
+
+        use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair};
+        let other_key = KeyPair::generate().unwrap();
+        let mut other_params = CertificateParams::new(Vec::new()).unwrap();
+        let mut other_dn = DistinguishedName::new();
+        other_dn.push(DnType::CommonName, "Different CA");
+        other_params.distinguished_name = other_dn;
+        let other = other_params.self_signed(&other_key).unwrap();
+        let r = chain_report(
+            &[leaf.cert.der().to_vec(), other.der().to_vec()],
+            Some("localhost"),
+            1_800_000_000,
+        );
+        assert_eq!(r.chain_valid, Some(false));
+        assert!(r
+            .chain_issues
+            .iter()
+            .any(|i| i.contains("issuer does not match")));
+
+        use rcgen::date_time_ymd;
+        let key = KeyPair::generate().unwrap();
+        let mut params = CertificateParams::new(vec!["localhost".into()]).unwrap();
+        params.not_before = date_time_ymd(2020, 1, 1);
+        params.not_after = date_time_ymd(2021, 1, 1);
+        let old = params.self_signed(&key).unwrap();
+        let r = chain_report(&[old.der().to_vec()], Some("localhost"), 1_800_000_000);
+        assert!(r.chain[0].expired);
+        assert_eq!(r.chain_valid, Some(false));
+        assert!(r.chain_issues.iter().any(|i| i.contains("expired")));
+        assert_eq!(r.hostname_matches, Some(true));
+    }
+
+    #[test]
+    fn matches_hostnames_and_wildcards() {
+        assert!(dns_matches("api.example.com", "api.example.com"));
+        assert!(dns_matches("API.Example.com.", "api.example.com"));
+        assert!(dns_matches("*.example.com", "api.example.com"));
+        assert!(!dns_matches("*.example.com", "example.com"));
+        assert!(!dns_matches("*.example.com", "a.b.example.com"));
+        assert!(!dns_matches("api.example.com", "evil-api.example.com"));
+
+        let made = rcgen::generate_simple_self_signed(vec!["localhost".into(), "127.0.0.1".into()])
+            .unwrap();
+        let der = made.cert.der().to_vec();
+        assert_eq!(
+            chain_report(std::slice::from_ref(&der), Some("127.0.0.1"), 1_800_000_000)
+                .hostname_matches,
+            Some(true)
+        );
+        assert_eq!(
+            chain_report(std::slice::from_ref(&der), Some("localhost"), 1_800_000_000)
+                .hostname_matches,
+            Some(true)
+        );
+        assert_eq!(
+            chain_report(&[der], Some("other.example"), 1_800_000_000).hostname_matches,
+            Some(false)
+        );
     }
 
     #[test]

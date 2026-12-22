@@ -1154,6 +1154,7 @@ pub(crate) fn probe(
     Ok(TlsProbe {
         endpoint: format!("{host}:{port}"),
         cert: None,
+        chain: Default::default(),
         pq_only: match pq {
             Ok(g) => Ok(g),
             Err(e) => Err(format!("{e:#}")),

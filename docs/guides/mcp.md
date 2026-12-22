@@ -76,10 +76,12 @@ Grade the live certificate and SSH host-key signatures on those endpoints, and t
 `signatures`, certificate and SSH key files with `keys`, and source-level
 classical public-key crypto API/JWT use, data-at-rest symmetric encryption and
 key-custody references with `code` (as source/config evidence).
-Certificate chain validation, client certificates, code-signing keys,
-keystore contents, deployed KMS/HSM key specs, hardware modules, application
-runtime keys and deployed data-at-rest settings are **not verified** and
-remain explicit limitations. `pq_doctor_info` returns the same scope statement
+Certificate-chain trust-anchor and revocation validation, client certificates,
+code-signing keys, keystore contents, deployed KMS/HSM key specs, hardware
+modules, application runtime keys and deployed data-at-rest settings are
+**not verified** and remain explicit limitations. (`pq_doctor_signatures`
+checks the presented chain's links, signatures, validity and hostname without
+a trust-anchor lookup.) `pq_doctor_info` returns the same scope statement
 the CLI docs use, so an assistant can be explicit about the limits.
 
 The MCP server is deliberately small: tools only, no resources, prompts or

@@ -263,6 +263,35 @@
                 "pq": { "type": "boolean" }
               }
             },
+            "chain": {
+              "description": "TLS: the presented certificate chain, leaf first. Checked for expiry, issuer/subject links, signatures under the next certificate's key, CA constraints and hostname; no trust-anchor lookup or revocation check.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["subject", "issuer", "key_algorithm", "signature_algorithm", "not_before_unix", "not_after_unix", "sha256", "pq", "ca", "self_signed", "expired", "not_yet_valid"],
+                "properties": {
+                  "subject": { "type": "string" },
+                  "issuer": { "type": "string" },
+                  "key_algorithm": { "type": "string" },
+                  "key_size": { "type": "integer" },
+                  "curve": { "type": "string" },
+                  "signature_algorithm": { "type": "string" },
+                  "not_before_unix": { "type": "integer" },
+                  "not_after_unix": { "type": "integer" },
+                  "sha256": { "type": "string" },
+                  "pq": { "type": "boolean" },
+                  "ca": { "type": "boolean" },
+                  "self_signed": { "type": "boolean" },
+                  "issuer_name_matches": { "type": "boolean" },
+                  "signature_verified": { "type": "boolean" },
+                  "expired": { "type": "boolean" },
+                  "not_yet_valid": { "type": "boolean" }
+                }
+              }
+            },
+            "chain_valid": { "description": "TLS: whether the presented chain's validity periods, issuer links, signatures and CA constraints hold. No trust-anchor lookup or revocation check.", "type": "boolean" },
+            "chain_issues": { "description": "TLS: problems found in the presented certificate chain.", "type": "array", "items": { "type": "string" } },
+            "hostname_matches": { "description": "TLS: whether the checked hostname matches the leaf certificate's SAN/CN.", "type": "boolean" },
             "ssh_kex": { "type": "array", "items": { "type": "string" } },
             "ssh_host_keys": { "type": "array", "items": { "type": "string" } },
             "cloud_cert": {

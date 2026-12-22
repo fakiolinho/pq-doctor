@@ -491,6 +491,14 @@ impl Redactor {
             // A fingerprint finds the certificate (and its names) in CT logs.
             c.sha256 = self.pseudonym("cert", &c.sha256);
         }
+        for c in &mut e.chain {
+            c.info.subject = self.text(&c.info.subject);
+            c.info.issuer = self.text(&c.info.issuer);
+            c.info.sha256 = self.pseudonym("cert", &c.info.sha256);
+        }
+        for issue in &mut e.chain_issues {
+            *issue = self.text(issue);
+        }
         if let Some(c) = &mut e.cloud_cert {
             c.id = self.text(&c.id);
             c.domain = self.text(&c.domain);
@@ -777,6 +785,55 @@ mod tests {
         for leak in ["shop.example.com", "123456789012", &"ab".repeat(32)] {
             assert!(!all.contains(leak), "{leak} in {all}");
         }
+    }
+
+    #[test]
+    fn redacts_chain_certificates_and_issues() {
+        let r = r();
+        let info = crate::cert::CertInfo {
+            subject: "CN=shop.internal".into(),
+            issuer: "CN=ca.shop.internal".into(),
+            key_algorithm: "EC".into(),
+            key_size: Some(256),
+            curve: Some("P-256".into()),
+            signature_algorithm: "ecdsa-with-SHA256".into(),
+            not_before_unix: 0,
+            not_after_unix: 1_900_000_000,
+            sha256: "ab".repeat(32),
+            pq: false,
+        };
+        let chain = crate::cert::ChainReport {
+            chain: vec![crate::cert::ChainCert {
+                info,
+                ca: false,
+                self_signed: false,
+                issuer_name_matches: Some(true),
+                signature_verified: Some(true),
+                expired: false,
+                not_yet_valid: false,
+            }],
+            chain_valid: Some(true),
+            chain_issues: vec!["leaf certificate for shop.internal expired".into()],
+            hostname_matches: Some(false),
+        };
+        let mut fs = vec![Finding::new(
+            "tls shop.internal:443",
+            Status::NotPq,
+            "tls shop.internal:443: chain issue for shop.internal",
+        )
+        .with_evidence(
+            Evidence {
+                protocol: "tls".into(),
+                ..Default::default()
+            }
+            .with_chain(chain),
+        )];
+        r.findings(&mut fs);
+        let all = serde_json::to_string(&fs).unwrap();
+        for leak in ["shop.internal", "ca.shop.internal", &"ab".repeat(32)] {
+            assert!(!all.contains(leak), "{leak} in {all}");
+        }
+        assert!(fs[0].evidence.as_ref().unwrap().chain_issues[0].contains("leaf certificate"));
     }
 
     #[test]

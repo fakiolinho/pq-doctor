@@ -5,8 +5,9 @@
 //! of the handshake: the certificate public key, the signature on the
 //! certificate and the TLS handshake signature (or the SSH host-key algorithms
 //! an SSH server offers). It is read-only: it completes the same handshakes as
-//! `probe`, sends no application data and never validates the certificate
-//! chain or host identity.
+//! `probe`, sends no application data, and checks the presented certificate
+//! chain's links, signatures, validity and hostname without a trust-anchor
+//! lookup.
 
 use std::time::Duration;
 
@@ -136,7 +137,8 @@ fn tls_hit(layer: &str, r: Result<TlsProbe>) -> Finding {
         signature: p.auth_scheme.clone(),
         cert: p.cert.clone(),
         ..Default::default()
-    };
+    }
+    .with_chain(p.chain.clone());
     if p.quic {
         return Finding::new(
             layer,
@@ -146,7 +148,7 @@ fn tls_hit(layer: &str, r: Result<TlsProbe>) -> Finding {
         .with_check("tls-signature")
         .with_evidence(evidence);
     }
-    let (status, verdict) = auth_verdict(p.cert.as_ref(), p.auth_scheme.as_deref());
+    let (status, verdict) = tls_verdict(p.cert.as_ref(), p.auth_scheme.as_deref(), &p.chain);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -177,6 +179,9 @@ fn tls_hit(layer: &str, r: Result<TlsProbe>) -> Finding {
             "handshake signature {s} ({})",
             pq_word(is_pq_auth_scheme(s))
         ));
+    }
+    if let Some(note) = p.chain.note() {
+        parts.push(note);
     }
     if parts.is_empty() {
         parts.push("no certificate or handshake signature observed".into());
@@ -211,6 +216,20 @@ fn maybe_tls_hit(layer: &str, name: &str, r: Result<TlsProbe>) -> Finding {
         ),
     )
     .with_check("tls-signature")
+}
+
+/// Grade a TLS leaf certificate, handshake signature and presented chain.
+fn tls_verdict(
+    cert: Option<&CertInfo>,
+    scheme: Option<&str>,
+    chain: &cert::ChainReport,
+) -> (Status, &'static str) {
+    let (mut status, mut verdict) = auth_verdict(cert, scheme);
+    if status == Status::Pq && chain.has_non_pq_cert() {
+        status = Status::Partial;
+        verdict = "post-quantum leaf key, certificate signature and handshake signature, but the presented chain includes a certificate that is not PQ ready; not fully PQ ready";
+    }
+    (status, verdict)
 }
 
 /// Grade a certificate and handshake signature from live evidence.
@@ -401,6 +420,35 @@ mod tests {
         assert_eq!(auth_verdict(None, Some("ML_DSA_65")).0, Status::Pq);
         assert_eq!(auth_verdict(None, Some("ED25519")).0, Status::NotPq);
         assert_eq!(auth_verdict(None, None).0, Status::Unknown);
+    }
+
+    #[test]
+    fn chain_grade_requires_pq_certificates_too() {
+        use crate::cert::{ChainCert, ChainReport};
+        let pq = cert_info("ML-DSA-65", "ML-DSA-65");
+        let classical = cert_info("EC", "ecdsa-with-SHA256");
+        let chain = |c: CertInfo| ChainReport {
+            chain: vec![ChainCert {
+                info: c,
+                ca: false,
+                self_signed: false,
+                issuer_name_matches: None,
+                signature_verified: None,
+                expired: false,
+                not_yet_valid: false,
+            }],
+            chain_valid: Some(true),
+            chain_issues: Vec::new(),
+            hostname_matches: Some(true),
+        };
+        let (status, verdict) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &chain(pq.clone()));
+        assert_eq!(status, Status::Pq, "{verdict}");
+        let (status, verdict) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &chain(classical));
+        assert_eq!(status, Status::Partial);
+        assert!(verdict.contains("presented chain"));
+        // No chain report (e.g. QUIC) leaves the leaf verdict alone.
+        let (status, _) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &ChainReport::default());
+        assert_eq!(status, Status::Pq);
     }
 
     #[test]

@@ -4,7 +4,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 
 ```json
 {
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "tool": "pq-doctor",
   "version": "0.38.0",
   "generated_at_unix": 1796489003,
@@ -41,7 +41,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | string | The version of this shape, `"1.2"`. Fields are only added within a major version, and each addition bumps the minor; a breaking change would bump the major. 1.2 added the optional `signature` field and the fleet `assets[].signature`; 1.1 added `profile`, `exposure`, the `mlkem1024_*` evidence fields and the fleet `assets[].profile`. |
+| `schema_version` | string | The version of this shape, `"1.3"`. Fields are only added within a major version, and each addition bumps the minor; a breaking change would bump the major. 1.3 added the presented TLS certificate-chain evidence fields (`chain`, `chain_valid`, `chain_issues`, `hostname_matches`); 1.2 added the optional `signature` field and the fleet `assets[].signature`; 1.1 added `profile`, `exposure`, the `mlkem1024_*` evidence fields and the fleet `assets[].profile`. |
 | `tool` | string | Always `pq-doctor` |
 | `version` | string | pq-doctor version |
 | `generated_at_unix` | integer | When the report was made (Unix seconds) |
@@ -117,8 +117,12 @@ Inside a container (`/.dockerenv`, `/run/.containerenv` or a Kubernetes pod) the
 | `findings[].asset` | string, optional | Fleet reports (`merge`) only: the asset the row is about ([below](#fleet-reports-merge)) |
 | `findings[].fix` | object, optional | Present when the row needs fixing |
 | `findings[].items` | array, optional | What a summary row is made of (each installed version, each container, each listening process, each captured connection): `name`, `status` (optional), `detail`. `-v` shows them in the table. |
-| `findings[].evidence` | object, optional | What the handshake showed: `protocol` (`tls`/`ssh`/`ike`; `x509` for `cloud` certificate rows), `endpoint`, `version`, `key_exchange`, `pq_key_exchange`, `mlkem1024_key_exchange`, `mlkem1024_refused` and `mlkem1024_preferred` (`--profile cnsa2` only: the group the server took when offered only pure MLKEM1024, or why that handshake failed; and the group it selected when offered MLKEM1024 first among others), `signature`, `cert`, `ssh_kex`, `ssh_host_keys`, `cloud_cert` |
+| `findings[].evidence` | object, optional | What the handshake showed: `protocol` (`tls`/`ssh`/`ike`; `x509` for `cloud` certificate rows), `endpoint`, `version`, `key_exchange`, `pq_key_exchange`, `mlkem1024_key_exchange`, `mlkem1024_refused` and `mlkem1024_preferred` (`--profile cnsa2` only: the group the server took when offered only pure MLKEM1024, or why that handshake failed; and the group it selected when offered MLKEM1024 first among others), `signature`, `cert`, `chain`, `chain_valid`, `chain_issues`, `hostname_matches`, `ssh_kex`, `ssh_host_keys`, `cloud_cert` |
 | `evidence.cert` | object, optional | `subject`, `issuer`, `key_algorithm`, `key_size`, `curve`, `signature_algorithm`, `not_before_unix`, `not_after_unix`, `sha256`, `pq` |
+| `evidence.chain` | array, optional | TLS: the presented certificate chain, leaf first. Each entry has all `cert` fields plus `ca` (BasicConstraints), `self_signed`, `issuer_name_matches` and `signature_verified` (whether the next presented certificate's subject/key matches; absent for a last certificate whose issuer was not sent), `expired` and `not_yet_valid`. Checked without a trust-anchor lookup or revocation check |
+| `evidence.chain_valid` | boolean, optional | TLS: whether every presented certificate's validity period, issuer link, signature and CA constraint checked out. `null`/absent when no chain was presented |
+| `evidence.chain_issues` | array, optional | TLS: problems found in the presented chain (expired/not-yet-valid certificate, issuer mismatch, failed or unsupported signature, non-CA issuer, unparsable certificate) |
+| `evidence.hostname_matches` | boolean, optional | TLS: whether the checked hostname (`--sni`, else target host) matched the leaf SAN/CN |
 | `evidence.cloud_cert` | object, optional | `cloud` only: a managed certificate as the cloud lists it, metadata only: `provider` (`aws-acm`, `gcp-compute`, `gcp-certificate-manager`, `azure-key-vault`), `id` (ARN, resource name or URL), `domain`, `sans`, `key_algorithm` (`RSA`, `EC`, or empty when the cloud doesn't say), `key_size`, `curve`, `not_before_unix`, `not_after_unix`, `issuer`, `sha256` (when the public PEM was listed), `state`, `in_use` |
 | `fix.summary` | string | Why it matters |
 | `fix.steps[]` | array | `text`, and optionally `code` (commands or config) |
@@ -253,7 +257,7 @@ The signature covers the canonical JSON of the report with the top-level `signat
 
 ```json
 {
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "scope": "logs",
   "counts": { "pq": 1, "partial": 1, "not_pq": 2, "unknown": 0, "info": 0, "total": 4 },
   "coverage": { "pq": 166656, "partial": 0, "not_pq": 15674, "unknown": 0, "total": 182330, "percent": 91 },
