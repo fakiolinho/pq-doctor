@@ -1,7 +1,8 @@
 //! `cloud aws|gcp|azure` from the canned CLI output in tests/fixtures/cloud:
 //! reports against the published schema, the asset and labels, the CBOM,
 //! --redact, --plan, exit codes and the network gate. No cloud is called:
-//! the CLIs only run with --online, which these tests never give.
+//! except where a fake CLI stands in for gcloud, the CLIs only run with
+//! --online, which these tests never give.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -523,6 +524,26 @@ fn plans() {
         .unwrap()
         .iter()
         .any(|r| r == "gcloud sql instances list --project=p-1 --format=json"));
+    for want in [
+        "gcloud kms locations list --project=p-1 --format=json",
+        "gcloud kms keyrings list --location=<location> --project=p-1 --format=json",
+        "gcloud kms keys list --location=<location> --keyring=<keyring> --project=p-1 --format=json",
+    ] {
+        assert!(p["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r == want), "{want} not in {p:?}");
+    }
+    assert!(p["outbound"].as_array().unwrap().iter().any(|h| h
+        .as_str()
+        .unwrap()
+        .contains("cloudkms.googleapis.com:443/tcp")));
+    assert!(p["privileges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|h| h.as_str().unwrap().contains("roles/cloudkms.viewer")));
     // From files with --probe: the endpoints it would contact.
     let o = run(&[
         "cloud",
@@ -551,4 +572,78 @@ fn plans() {
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn gcp_live_kms_enumeration_uses_locations_keyrings_and_keys() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("pq-doctor-gcp-kms-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let gcloud = dir.join("gcloud");
+    std::fs::write(
+        &gcloud,
+        r#"#!/bin/sh
+echo "$*" >> "$GCLOUD_LOG"
+case "$*" in
+  "kms locations list"*)
+    echo '[{"name":"projects/p-1/locations/europe-west1","locationId":"europe-west1"},{"name":"projects/p-1/locations/global"}]'
+    ;;
+  "kms keyrings list"*"--location=europe-west1"*)
+    echo '[{"name":"projects/p-1/locations/europe-west1/keyRings/shop"}]'
+    ;;
+  "kms keys list"*"--location=europe-west1 --keyring=shop"*)
+    echo '[{"name":"projects/p-1/locations/europe-west1/keyRings/shop/cryptoKeys/data-key","purpose":"ENCRYPT_DECRYPT","versionTemplate":{"algorithm":"GOOGLE_SYMMETRIC_ENCRYPTION"}},{"name":"projects/p-1/locations/europe-west1/keyRings/shop/cryptoKeys/sign-key","purpose":"ASYMMETRIC_SIGN","versionTemplate":{"algorithm":"RSA_SIGN_PKCS1_2048_SHA256"}}]'
+    ;;
+  *)
+    echo '[]'
+    ;;
+esac
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&gcloud, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let log = dir.join("calls.log");
+    let out = bin()
+        .env("PATH", &dir)
+        .env("GCLOUD_LOG", &log)
+        .args(["cloud", "gcp", "--online", "--project", "p-1", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        matches!(out.status.code(), Some(0 | 2)),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["scope"], "cloud-gcp");
+    assert_eq!(
+        by_check(&v, "gcp-kms-key"),
+        [
+            ("Cloud KMS key data-key".into(), "pq".into()),
+            ("Cloud KMS key sign-key".into(), "not_pq".into()),
+        ]
+    );
+    let calls = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        calls.contains("kms locations list --project=p-1 --format=json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("kms keyrings list --location=global --project=p-1 --format=json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains(
+            "kms keys list --location=europe-west1 --keyring=shop --project=p-1 --format=json"
+        ),
+        "{calls}"
+    );
+    assert!(v["contacted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["host"] == "cloudkms.googleapis.com"));
+    let _ = std::fs::remove_dir_all(&dir);
 }

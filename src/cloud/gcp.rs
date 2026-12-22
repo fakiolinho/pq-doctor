@@ -1,10 +1,10 @@
 //! `pq-doctor cloud gcp`: the Application and proxy Network Load
 //! Balancers' target HTTPS and SSL proxies, judged from their SSL policy's
 //! `postQuantumKeyExchange`, Certificate Manager and Compute Engine SSL
-//! certificates for the CBOM, and Cloud Storage bucket / Compute Engine disk
-//! encryption inventory (both AWS-style data-at-rest rows are inferred: GCP
-//! encrypts data at rest with AES-256 by default, and CMEK references are
-//! reported for verification).
+//! certificates for the CBOM, and Cloud Storage bucket / Compute Engine disk /
+//! Cloud SQL / Cloud KMS data-at-rest and key-custody inventory (data-at-rest
+//! rows are inferred: GCP encrypts data at rest with AES-256 by default, and
+//! CMEK references are reported for verification).
 //!
 //! `postQuantumKeyExchange` is `DEFAULT`, `ENABLED` or `DEFERRED`. With
 //! `DEFAULT`, or no SSL policy on the proxy, the load balancer negotiates
@@ -41,7 +41,7 @@ pub struct Data {
     pub buckets: Vec<Value>,
     /// `gcloud compute disks list`.
     pub disks: Vec<Value>,
-    /// `gcloud kms keys list` (saved output; optional live collection not yet requested).
+    /// `gcloud kms keys list` (live per location/key ring, or saved output).
     pub kms_keys: Vec<Value>,
     /// `gcloud sql instances list`.
     pub sql_instances: Vec<Value>,
@@ -81,8 +81,8 @@ impl Data {
         };
         for it in items {
             // Cloud KMS keys have no `kind`; identify them by their resource
-            // name and purpose/version fields. Only saved `gcloud kms keys
-            // list` output is ingested (live collection is not executed).
+            // name and purpose/version fields, from live or saved `gcloud kms
+            // keys list` output.
             if s(it, "name").contains("/cryptoKeys/")
                 && (it.get("purpose").is_some()
                     || it.get("versionTemplate").is_some()
@@ -645,11 +645,12 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
 }
 
 /// The hosts gcloud contacts.
-pub const API_HOSTS: [&str; 4] = [
+pub const API_HOSTS: [&str; 5] = [
     "compute.googleapis.com",
     "certificatemanager.googleapis.com",
     "storage.googleapis.com",
     "sqladmin.googleapis.com",
+    "cloudkms.googleapis.com",
 ];
 
 /// The project gcloud will use: `--project`, else
@@ -688,9 +689,127 @@ pub const LISTS: [&[&str]; 9] = [
     &["sql", "instances", "list"],
 ];
 
+/// Most Cloud KMS locations/key rings enumerated live in one run.
+const MAX_KMS_LOCATIONS: usize = 100;
+const MAX_KMS_KEYRINGS: usize = 500;
+
+fn kms_location_id(v: &Value) -> Option<String> {
+    let id = s(v, "locationId");
+    if !id.is_empty() {
+        return Some(id.to_string());
+    }
+    let name = s(v, "name");
+    name.split("/locations/")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .filter(|x| !x.is_empty())
+        .map(str::to_string)
+}
+
+fn kms_keyring_id(v: &Value) -> Option<String> {
+    let name = s(v, "name");
+    if !name.contains("/keyRings/") {
+        return None;
+    }
+    name.rsplit('/')
+        .next()
+        .filter(|x| !x.is_empty())
+        .map(str::to_string)
+}
+
+/// Enumerate Cloud KMS keys live: locations, then key rings per location,
+/// then keys per key ring. Failures become notes; the rest of the cloud
+/// report still runs.
+fn fetch_kms(d: &mut Data, project: &str, run: &dyn Fn(&[&str]) -> Result<Value>) {
+    let pflag = format!("--project={project}");
+    let args = ["kms", "locations", "list", pflag.as_str(), "--format=json"];
+    let locations_v = match run(&args) {
+        Ok(v) => v,
+        Err(e) => {
+            d.notes.push(format!(
+                "gcloud kms locations list failed (Cloud KMS API disabled or missing permission): {e}"
+            ));
+            return;
+        }
+    };
+    let mut locations: Vec<String> = locations_v
+        .as_array()
+        .map(|a| a.iter().filter_map(kms_location_id).collect())
+        .unwrap_or_default();
+    locations.sort();
+    locations.dedup();
+    if locations.len() > MAX_KMS_LOCATIONS {
+        d.notes.push(format!(
+            "Cloud KMS enumeration stopped after {MAX_KMS_LOCATIONS} locations; include saved gcloud kms keys list JSON for the rest."
+        ));
+        locations.truncate(MAX_KMS_LOCATIONS);
+    }
+    let mut rings_seen = 0usize;
+    for loc in locations {
+        let lflag = format!("--location={loc}");
+        let args = [
+            "kms",
+            "keyrings",
+            "list",
+            lflag.as_str(),
+            pflag.as_str(),
+            "--format=json",
+        ];
+        crate::progress::step(format!("gcloud kms keyrings list --location={loc}"));
+        let rings_v = match run(&args) {
+            Ok(v) => v,
+            Err(e) => {
+                d.notes.push(format!(
+                    "gcloud kms keyrings list --location={loc} failed: {e}"
+                ));
+                continue;
+            }
+        };
+        let mut rings: Vec<String> = rings_v
+            .as_array()
+            .map(|a| a.iter().filter_map(kms_keyring_id).collect())
+            .unwrap_or_default();
+        rings.sort();
+        rings.dedup();
+        for ring in rings {
+            if rings_seen >= MAX_KMS_KEYRINGS {
+                d.notes.push(format!(
+                    "Cloud KMS enumeration stopped after {MAX_KMS_KEYRINGS} key rings; include saved gcloud kms keys list JSON for the rest."
+                ));
+                return;
+            }
+            rings_seen += 1;
+            let kflag = format!("--keyring={ring}");
+            let args = [
+                "kms",
+                "keys",
+                "list",
+                lflag.as_str(),
+                kflag.as_str(),
+                pflag.as_str(),
+                "--format=json",
+            ];
+            crate::progress::step(format!(
+                "gcloud kms keys list --location={loc} --keyring={ring}"
+            ));
+            match run(&args) {
+                Ok(v) => match d.ingest(&v) {
+                    Ok(()) => {}
+                    Err(e) => d.notes.push(format!(
+                        "gcloud kms keys list --location={loc} --keyring={ring}: {e}"
+                    )),
+                },
+                Err(e) => d.notes.push(format!(
+                    "gcloud kms keys list --location={loc} --keyring={ring} failed: {e}"
+                )),
+            }
+        }
+    }
+}
+
 /// Gather everything through gcloud. The first list failing (no
 /// credentials, no access) stops the run; later ones become notes (the
-/// Certificate Manager API may not be enabled).
+/// Certificate Manager or Cloud KMS API may not be enabled).
 pub fn fetch(project: &str) -> Result<Data> {
     super::record(
         API_HOSTS.iter().map(|h| h.to_string()),
@@ -711,6 +830,8 @@ pub fn fetch(project: &str) -> Result<Data> {
             Err(e) => d.notes.push(format!("gcloud {} failed: {e}", l.join(" "))),
         }
     }
+    crate::progress::step("gcloud kms locations list");
+    fetch_kms(&mut d, project, &|args| super::run("gcloud", args));
     d.project = Some(project.to_string());
     Ok(d)
 }
@@ -852,6 +973,82 @@ mod tests {
             .collect();
         // External rules only; the internal one isn't reachable from here.
         assert_eq!(targets, ["34.111.5.6:8883", "34.120.10.20:443"]);
+    }
+
+    #[test]
+    fn fetch_kms_enumerates_locations_keyrings_and_keys() {
+        let calls = std::cell::RefCell::new(Vec::<String>::new());
+        let run = |args: &[&str]| -> Result<Value> {
+            calls.borrow_mut().push(args.join(" "));
+            match (args.get(1), args.get(2)) {
+                (Some(&"locations"), _) => Ok(json!([
+                    {"name": "projects/p-1/locations/europe-west1", "locationId": "europe-west1"},
+                    {"name": "projects/p-1/locations/global"}
+                ])),
+                (Some(&"keyrings"), _) => {
+                    if args.contains(&"--location=global") {
+                        Ok(json!([]))
+                    } else {
+                        Ok(json!([
+                            {"name": "projects/p-1/locations/europe-west1/keyRings/shop"}
+                        ]))
+                    }
+                }
+                (Some(&"keys"), _) => Ok(json!([
+                    {
+                        "name": "projects/p-1/locations/europe-west1/keyRings/shop/cryptoKeys/data-key",
+                        "purpose": "ENCRYPT_DECRYPT",
+                        "versionTemplate": {"algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION"}
+                    },
+                    {
+                        "name": "projects/p-1/locations/europe-west1/keyRings/shop/cryptoKeys/sign-key",
+                        "purpose": "ASYMMETRIC_SIGN",
+                        "versionTemplate": {"algorithm": "RSA_SIGN_PKCS1_2048_SHA256"}
+                    }
+                ])),
+                _ => Err(anyhow::anyhow!("unexpected call")),
+            }
+        };
+        let mut d = Data::default();
+        fetch_kms(&mut d, "p-1", &run);
+        assert_eq!(d.kms_keys.len(), 2, "{:?}", d.notes);
+        assert!(d.notes.is_empty(), "{:?}", d.notes);
+        let calls = calls.into_inner();
+        assert_eq!(calls[0], "kms locations list --project=p-1 --format=json");
+        assert!(calls
+            .iter()
+            .any(|c| c == "kms keyrings list --location=europe-west1 --project=p-1 --format=json"));
+        assert!(calls.iter().any(|c| c
+            == "kms keys list --location=europe-west1 --keyring=shop --project=p-1 --format=json"));
+        assert!(!calls
+            .iter()
+            .any(|c| c.contains("kms keys") && c.contains("--location=global")));
+        let a = analyse(&d, NOV_2026);
+        let kms: Vec<_> = a
+            .rows
+            .iter()
+            .filter(|f| f.check == "gcp-kms-key")
+            .map(|f| (f.layer.clone(), f.status))
+            .collect();
+        assert_eq!(
+            kms,
+            [
+                ("Cloud KMS key data-key".to_string(), Status::Pq),
+                ("Cloud KMS key sign-key".to_string(), Status::NotPq)
+            ]
+        );
+    }
+
+    #[test]
+    fn fetch_kms_records_failures_as_notes() {
+        let run = |_args: &[&str]| -> Result<Value> { Err(anyhow::anyhow!("PERMISSION_DENIED")) };
+        let mut d = Data::default();
+        fetch_kms(&mut d, "p-1", &run);
+        assert!(d.kms_keys.is_empty());
+        assert!(d
+            .notes
+            .iter()
+            .any(|n| n.contains("gcloud kms locations list failed")));
     }
 
     #[test]
