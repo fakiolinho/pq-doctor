@@ -1461,7 +1461,7 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
-    /// Build a signed post-quantum readiness attestation (.zip): audit the project, this host (unless --no-host) and targets, and add attestation.json with explicit claims, subject binding, evidence hashes, validity and limitations. Requires -o FILE.zip, --sign-key and --sign-pq-key.
+    /// Build a signed post-quantum readiness attestation (.zip, format pq-doctor-attestation/2): audit the project, this host (unless --no-host) and targets, probe targets for signature readiness, scan the path for certificate/SSH public keys, and add attestation.json plus auth-evidence.json with explicit claims, subject binding, evidence hashes, validity and limitations. Requires -o FILE.zip, --sign-key and --sign-pq-key.
     #[command(display_order = 26)]
     Attest {
         /// Repository or source directory to audit
@@ -2788,6 +2788,11 @@ fn bundle_like(
     };
     let (mut findings, footer, root_asset) =
         collect_audit(cli, path, targets, no_host, timeout, purpose)?;
+    let mut auth_findings = if spec.is_some() {
+        Some(collect_auth_evidence(cli, path, targets, timeout)?)
+    } else {
+        None
+    };
     if no_host && cli.asset.is_none() {
         if let Some(name) = root_asset {
             cli.default_asset(Some(name));
@@ -2800,11 +2805,18 @@ fn bundle_like(
     let footer = match redact::active() {
         Some(r) => {
             r.findings(&mut findings);
+            if let Some((live, keys_findings, _)) = auth_findings.as_mut() {
+                r.findings(live);
+                r.findings(keys_findings);
+            }
             redacted_footer = r.text(&footer);
             redacted_footer.as_str()
         }
         None => footer.as_str(),
     };
+    let auth_evidence = auth_findings.map(|(live, keys_findings, files)| {
+        attestation::AuthEvidence::from_findings(&live, &keys_findings, files)
+    });
     let coverage = Coverage::of(&findings);
     let report = cli.report("audit", findings.clone(), coverage, None);
     let created_at = report.generated_at_unix;
@@ -2836,6 +2848,7 @@ fn bundle_like(
         sign_key: cli.sign_key.as_deref().expect("validated in resolve"),
         pq_key: cli.sign_pq_key.as_deref(),
         attestation: spec,
+        attestation_auth: auth_evidence.as_ref(),
         targets,
     })?;
     write_private(output, &built.bytes).with_context(|| format!("writing {}", output.display()))?;
@@ -2852,6 +2865,37 @@ fn bundle_like(
         if built.pq { " + ML-DSA-65" } else { "" }
     );
     Ok(exit_for(cli, &findings, &coverage))
+}
+
+/// Gather the evidence behind attestation v2's authentication-signatures
+/// claim: live signature probes of the same `--target` endpoints (no
+/// application data, no certificate validation) and the certificate/SSH
+/// public-key inventory under the audited path.
+fn collect_auth_evidence(
+    cli: &Cli,
+    path: &std::path::Path,
+    targets: &[String],
+    timeout: Duration,
+) -> Result<(Vec<Finding>, Vec<Finding>, u64)> {
+    let mut parsed = Vec::new();
+    let mut live = Vec::new();
+    for raw in targets {
+        match target::parse_target(raw) {
+            Ok(t) => parsed.push(t),
+            Err(e) => live.push(
+                Finding::new(raw.clone(), Status::Unknown, format!("{e:#}"))
+                    .with_check("tls-signature"),
+            ),
+        }
+    }
+    if !parsed.is_empty() {
+        // collect_audit already set the target purpose and checked the gate.
+        let spin = progress::start("Probing signatures", spin_color(cli.color));
+        live.extend(signatures::probe_all(&parsed, timeout, 8));
+        drop(spin);
+    }
+    let scan = keys::scan(&[path.to_path_buf()])?;
+    Ok((live, scan.findings, scan.files as u64))
 }
 
 /// Collect the rows and notes for `audit` and `bundle`: host audit unless

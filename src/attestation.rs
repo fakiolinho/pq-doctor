@@ -14,11 +14,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::cert::rfc3339;
-use crate::report::{Counts, Coverage, Report};
+use crate::report::{Counts, Coverage, Finding, Report, Status};
 
-pub const FORMAT: &str = "pq-doctor-attestation/1";
+pub const FORMAT: &str = "pq-doctor-attestation/2";
+pub const FORMAT_V1: &str = "pq-doctor-attestation/1";
 pub const FILE: &str = "attestation.json";
-pub const RULESET_ID: &str = "pq-doctor-readiness/1";
+pub const AUTH_EVIDENCE_FORMAT: &str = "pq-doctor-auth-evidence/1";
+pub const AUTH_EVIDENCE_FILE: &str = "auth-evidence.json";
+pub const RULESET_ID: &str = "pq-doctor-readiness/2";
+pub const RULESET_ID_V1: &str = "pq-doctor-readiness/1";
 pub const DEFAULT_VALID_DAYS: u16 = 90;
 /// Longest validity a single attestation may declare, in days (10 years).
 pub const MAX_VALID_DAYS: u16 = 3650;
@@ -39,13 +43,186 @@ const ALLOWED_STATUSES: [&str; 6] = [
     "reported",
 ];
 
-const LIMITATIONS: [&str; 5] = [
+const LIMITATIONS_V2: [&str; 5] = [
+    "This is operator evidence for the scanned scope, not a certification by an independent assessor.",
+    "Authentication signatures are graded only from the included live signature probes and certificate/SSH public-key inventory; certificate chains, trust validation, code-signing keys and client certificates are not assessed.",
+    "Source findings show pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime evidence.",
+    "Not assessed: clients outside scope, symmetric ciphers, data at rest, key custody, hardware modules and supply chain beyond the scanned source.",
+    "Trust comes from pinning the signer key out of band and, for independent assurance, an assessor countersignature.",
+];
+
+#[cfg(test)]
+const LIMITATIONS_V1: [&str; 5] = [
     "This is operator evidence for the scanned scope, not a certification by an independent assessor.",
     "Key exchange is graded; certificates, handshake signatures and code-signing keys are reported but not graded as PQ ready.",
     "Source findings show pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime evidence.",
     "Not assessed: clients outside scope, symmetric ciphers, data at rest, key custody, hardware modules and supply chain beyond the scanned source.",
     "Trust comes from pinning the signer key out of band and, for independent assurance, an assessor countersignature.",
 ];
+
+/// One live signature or certificate/SSH key finding recorded in
+/// `auth-evidence.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthRow {
+    pub label: String,
+    pub status: String,
+    pub check: String,
+    pub detail: String,
+}
+
+/// The evidence behind the v2 `authentication-signatures` claim: live
+/// signature probes of the `--target` endpoints and the certificate/SSH
+/// public-key inventory found under the audited path.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuthEvidence {
+    pub format: String,
+    #[serde(default)]
+    pub live_signatures: Vec<AuthRow>,
+    #[serde(default)]
+    pub key_inventory: Vec<AuthRow>,
+    #[serde(default)]
+    pub key_files_scanned: u64,
+}
+
+impl AuthEvidence {
+    pub fn empty() -> Self {
+        AuthEvidence {
+            format: AUTH_EVIDENCE_FORMAT.to_string(),
+            live_signatures: Vec::new(),
+            key_inventory: Vec::new(),
+            key_files_scanned: 0,
+        }
+    }
+
+    pub fn from_findings(live: &[Finding], keys: &[Finding], key_files_scanned: u64) -> Self {
+        fn rows(findings: &[Finding]) -> Vec<AuthRow> {
+            findings
+                .iter()
+                .filter(|f| f.status != Status::Info)
+                .map(|f| AuthRow {
+                    label: f.layer.clone(),
+                    status: f.status.id().to_string(),
+                    check: f.check.clone(),
+                    detail: f.detail.clone(),
+                })
+                .collect()
+        }
+        AuthEvidence {
+            format: AUTH_EVIDENCE_FORMAT.to_string(),
+            live_signatures: rows(live),
+            key_inventory: rows(keys),
+            key_files_scanned,
+        }
+    }
+
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        let mut out = serde_json::to_vec_pretty(self)?;
+        out.push(b'\n');
+        Ok(out)
+    }
+
+    fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
+        let ev: AuthEvidence = serde_json::from_slice(bytes)
+            .map_err(|e| format!("{AUTH_EVIDENCE_FILE} is not valid JSON: {e}"))?;
+        if ev.format != AUTH_EVIDENCE_FORMAT {
+            return Err(format!(
+                "{AUTH_EVIDENCE_FILE}: unsupported format {:?} (expected {AUTH_EVIDENCE_FORMAT})",
+                ev.format
+            ));
+        }
+        let check_rows = |kind: &str, rows: &[AuthRow], allowed: &[&str]| {
+            for (i, row) in rows.iter().enumerate() {
+                if row.label.trim().is_empty() {
+                    return Err(format!(
+                        "{AUTH_EVIDENCE_FILE}: {kind}[{i}] has an empty label"
+                    ));
+                }
+                if row.detail.trim().is_empty() {
+                    return Err(format!(
+                        "{AUTH_EVIDENCE_FILE}: {kind}[{i}] has an empty detail"
+                    ));
+                }
+                if !["pq", "partial", "not_pq", "unknown"].contains(&row.status.as_str()) {
+                    return Err(format!(
+                        "{AUTH_EVIDENCE_FILE}: {kind}[{i}] has unsupported status {:?}",
+                        row.status
+                    ));
+                }
+                if !allowed.contains(&row.check.as_str()) {
+                    return Err(format!(
+                        "{AUTH_EVIDENCE_FILE}: {kind}[{i}] has unexpected check {:?}",
+                        row.check
+                    ));
+                }
+            }
+            Ok(())
+        };
+        check_rows(
+            "live_signatures",
+            &ev.live_signatures,
+            &["tls-signature", "ssh-host-key", "ike"],
+        )?;
+        check_rows(
+            "key_inventory",
+            &ev.key_inventory,
+            &["x509-cert", "ssh-key"],
+        )?;
+        Ok(ev)
+    }
+
+    fn counts(&self) -> Counts {
+        let rows = self.live_signatures.iter().chain(self.key_inventory.iter());
+        let mut counts = Counts::default();
+        for row in rows {
+            match row.status.as_str() {
+                "pq" => counts.pq += 1,
+                "partial" => counts.partial += 1,
+                "not_pq" => counts.not_pq += 1,
+                "unknown" => counts.unknown += 1,
+                _ => {}
+            }
+            counts.total += 1;
+        }
+        counts
+    }
+
+    fn coverage(&self) -> Coverage {
+        let c = self.counts();
+        Coverage::new(c.pq, c.partial, c.not_pq, c.unknown)
+    }
+
+    fn status(&self) -> &'static str {
+        let c = self.counts();
+        if c.total == 0 {
+            "not_assessed"
+        } else if c.pq == c.total {
+            "pq"
+        } else if c.pq == 0 && c.partial == 0 && c.not_pq == 0 {
+            "unknown"
+        } else if c.pq == 0 && c.partial == 0 && c.unknown == 0 {
+            "not_pq"
+        } else {
+            "partial"
+        }
+    }
+
+    fn summary(&self) -> String {
+        let c = self.counts();
+        if c.total == 0 {
+            "No live signature probes or certificate/SSH public-key inventory rows were included in auth-evidence.json; signature readiness was not assessed.".to_string()
+        } else {
+            format!(
+                "{} live signature endpoint(s) and {} certificate/SSH public-key finding(s) were assessed: {} PQ ready, {} partly ready, {} not PQ ready, {} unknown.",
+                self.live_signatures.len(),
+                self.key_inventory.len(),
+                c.pq,
+                c.partial,
+                c.not_pq,
+                c.unknown
+            )
+        }
+    }
+}
 
 /// A challenge nonce for `--nonce`: non-empty, at most 256 characters, no
 /// control characters, surrounding whitespace trimmed.
@@ -111,8 +288,8 @@ fn transport_summary(counts: &Counts, coverage: &Coverage) -> String {
     }
 }
 
-/// Build the deterministic `attestation.json` bytes from the report and the
-/// other evidence files that will be in the pack.
+/// Build the deterministic `attestation.json` bytes (current v2 format) from
+/// the report and the other evidence files that will be in the pack.
 pub fn build(
     report: &Report,
     created_at_unix: u64,
@@ -121,7 +298,67 @@ pub fn build(
     files: &[(String, Vec<u8>)],
     targets: &[String],
 ) -> Result<Vec<u8>> {
+    build_version(
+        FORMAT,
+        RULESET_ID,
+        &LIMITATIONS_V2,
+        report,
+        created_at_unix,
+        valid_days,
+        nonce,
+        files,
+        targets,
+    )
+}
+
+/// Build a legacy `pq-doctor-attestation/1` document (tests and migration
+/// coverage only; new attestations always use v2).
+#[cfg(test)]
+pub(crate) fn build_v1(
+    report: &Report,
+    created_at_unix: u64,
+    valid_days: u16,
+    nonce: Option<&str>,
+    files: &[(String, Vec<u8>)],
+    targets: &[String],
+) -> Result<Vec<u8>> {
+    build_version(
+        FORMAT_V1,
+        RULESET_ID_V1,
+        &LIMITATIONS_V1,
+        report,
+        created_at_unix,
+        valid_days,
+        nonce,
+        files,
+        targets,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_version(
+    format: &str,
+    ruleset_id: &str,
+    limitations: &[&str],
+    report: &Report,
+    created_at_unix: u64,
+    valid_days: u16,
+    nonce: Option<&str>,
+    files: &[(String, Vec<u8>)],
+    targets: &[String],
+) -> Result<Vec<u8>> {
     let valid_until = valid_until_unix(created_at_unix, valid_days);
+    let v2 = format == FORMAT;
+    let auth_evidence = if v2 {
+        let bytes = files
+            .iter()
+            .find(|(path, _)| path == AUTH_EVIDENCE_FILE)
+            .map(|(_, bytes)| bytes.as_slice())
+            .ok_or_else(|| anyhow::anyhow!("{format} needs {AUTH_EVIDENCE_FILE} in the pack"))?;
+        Some(AuthEvidence::parse(bytes).map_err(anyhow::Error::msg)?)
+    } else {
+        None
+    };
     let label_map = serde_json::to_value(&report.identity.labels)?;
     let mut subject = json!({
         "asset": report.identity.asset,
@@ -161,7 +398,7 @@ pub fn build(
     }
 
     let mut ruleset = json!({
-        "id": RULESET_ID,
+        "id": ruleset_id,
         "tool": "pq-doctor",
         "tool_version": report.version,
         "profile": report.profile,
@@ -170,38 +407,68 @@ pub fn build(
     ruleset["sha256"] = json!(sha256_hex(&ruleset_core));
 
     let transport_status = transport_status(&report.counts, &report.coverage);
-    let claims = vec![
-        json!({
-            "id": "transport-key-exchange",
-            "title": "Post-quantum transport key exchange",
-            "status": transport_status,
-            "summary": transport_summary(&report.counts, &report.coverage),
-            "counts": report.counts,
-            "coverage": report.coverage,
-            "evidence": ["report.json"],
-        }),
-        json!({
-            "id": "authentication-signatures",
-            "title": "Post-quantum authentication and signatures",
-            "status": "not_assessed",
-            "summary": "Certificates, TLS handshake signatures, SSH host keys and code-signing keys are reported as evidence but not graded as PQ ready by this ruleset.",
-            "evidence": ["report.json", "cbom.json"],
-        }),
-        json!({
-            "id": "symmetric-and-data-at-rest",
-            "title": "Symmetric encryption and data at rest",
-            "status": "not_assessed",
-            "summary": "Symmetric ciphers, data at rest, key custody and hardware modules are outside this scan.",
-            "evidence": [],
-        }),
-        json!({
-            "id": "cryptographic-inventory",
-            "title": "Cryptographic inventory",
-            "status": "reported",
-            "summary": "The CycloneDX 1.6 CBOM and report findings list the cryptographic assets observed in the scanned scope.",
-            "evidence": ["cbom.json", "report.json"],
-        }),
-    ];
+    let transport_claim = json!({
+        "id": "transport-key-exchange",
+        "title": "Post-quantum transport key exchange",
+        "status": transport_status,
+        "summary": transport_summary(&report.counts, &report.coverage),
+        "counts": report.counts,
+        "coverage": report.coverage,
+        "evidence": ["report.json"],
+    });
+    let claims = if let Some(auth) = &auth_evidence {
+        vec![
+            transport_claim,
+            json!({
+                "id": "authentication-signatures",
+                "title": "Post-quantum authentication and signatures",
+                "status": auth.status(),
+                "summary": auth.summary(),
+                "counts": auth.counts(),
+                "coverage": auth.coverage(),
+                "evidence": [AUTH_EVIDENCE_FILE],
+            }),
+            json!({
+                "id": "symmetric-and-data-at-rest",
+                "title": "Symmetric encryption and data at rest",
+                "status": "not_assessed",
+                "summary": "Symmetric ciphers, data at rest, key custody and hardware modules are not assessed by this ruleset; no data-at-rest evidence is included.",
+                "evidence": [],
+            }),
+            json!({
+                "id": "cryptographic-inventory",
+                "title": "Cryptographic inventory",
+                "status": "reported",
+                "summary": "The CycloneDX 1.6 CBOM and report findings list the cryptographic assets observed in the scanned scope; auth-evidence.json lists the live signature and key inventory rows.",
+                "evidence": [AUTH_EVIDENCE_FILE, "cbom.json", "report.json"],
+            }),
+        ]
+    } else {
+        vec![
+            transport_claim,
+            json!({
+                "id": "authentication-signatures",
+                "title": "Post-quantum authentication and signatures",
+                "status": "not_assessed",
+                "summary": "Certificates, TLS handshake signatures, SSH host keys and code-signing keys are reported as evidence but not graded as PQ ready by this ruleset.",
+                "evidence": ["report.json", "cbom.json"],
+            }),
+            json!({
+                "id": "symmetric-and-data-at-rest",
+                "title": "Symmetric encryption and data at rest",
+                "status": "not_assessed",
+                "summary": "Symmetric ciphers, data at rest, key custody and hardware modules are outside this scan.",
+                "evidence": [],
+            }),
+            json!({
+                "id": "cryptographic-inventory",
+                "title": "Cryptographic inventory",
+                "status": "reported",
+                "summary": "The CycloneDX 1.6 CBOM and report findings list the cryptographic assets observed in the scanned scope.",
+                "evidence": ["cbom.json", "report.json"],
+            }),
+        ]
+    };
 
     let mut sorted: Vec<&(String, Vec<u8>)> = files.iter().collect();
     sorted.sort_by(|a, b| a.0.cmp(&b.0));
@@ -217,7 +484,7 @@ pub fn build(
         .collect();
 
     let mut doc = json!({
-        "format": FORMAT,
+        "format": format,
         "created_at": rfc3339(created_at_unix as i64),
         "created_at_unix": created_at_unix as i64,
         "valid_until": rfc3339(valid_until as i64),
@@ -226,7 +493,7 @@ pub fn build(
         "subject": subject,
         "claims": claims,
         "evidence": evidence,
-        "limitations": LIMITATIONS,
+        "limitations": limitations,
     });
     if let Some(nonce) = nonce {
         doc["nonce"] = json!(nonce);
@@ -340,6 +607,8 @@ pub struct Context<'a> {
     pub manifest_files: &'a BTreeMap<String, (String, u64)>,
     /// The report.json bytes from the pack, when readable.
     pub report_bytes: Option<&'a [u8]>,
+    /// The auth-evidence.json bytes from the pack, when readable (v2).
+    pub auth_evidence_bytes: Option<&'a [u8]>,
 }
 
 /// Validate `attestation.json` against the manifest, report and current time.
@@ -354,13 +623,22 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         }
     };
     let format = value.get("format").and_then(Value::as_str);
-    if format != Some(FORMAT) {
-        problems.push(match format {
-            Some(f) => format!("{FILE}: unsupported format {f:?} (expected {FORMAT})"),
-            None => format!("{FILE}: missing format (expected {FORMAT})"),
-        });
-        return (None, problems);
-    }
+    let v2 = match format {
+        Some(FORMAT) => true,
+        Some(FORMAT_V1) => false,
+        Some(f) => {
+            problems.push(format!(
+                "{FILE}: unsupported format {f:?} (expected {FORMAT} or {FORMAT_V1})"
+            ));
+            return (None, problems);
+        }
+        None => {
+            problems.push(format!(
+                "{FILE}: missing format (expected {FORMAT} or {FORMAT_V1})"
+            ));
+            return (None, problems);
+        }
+    };
     let doc: Doc = match serde_json::from_value(value) {
         Ok(d) => d,
         Err(e) => {
@@ -368,13 +646,6 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
             return (None, problems);
         }
     };
-
-    if doc.format != FORMAT {
-        problems.push(format!(
-            "{FILE}: unsupported format {:?} (expected {FORMAT})",
-            doc.format
-        ));
-    }
     if doc.created_at_unix != ctx.manifest_created_at_unix {
         problems.push(format!(
             "{FILE}: created_at_unix {} does not match the manifest's created_at_unix {}",
@@ -416,10 +687,12 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         }
     }
 
-    if doc.ruleset.id != RULESET_ID {
+    let expected_ruleset = if v2 { RULESET_ID } else { RULESET_ID_V1 };
+    if doc.ruleset.id != expected_ruleset {
         problems.push(format!(
-            "{FILE}: ruleset.id {:?} is not {RULESET_ID:?}",
-            doc.ruleset.id
+            "{FILE}: ruleset.id {:?} is not {expected_ruleset:?} for {}",
+            doc.ruleset.id,
+            if v2 { FORMAT } else { FORMAT_V1 }
         ));
     }
     if doc.ruleset.tool != "pq-doctor" {
@@ -571,9 +844,27 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
             ));
         }
     }
-    for required in ["report.json", "cbom.json"] {
-        if !evidence_paths.contains(required) {
+    let required_evidence: &[&str] = if v2 {
+        &["report.json", "cbom.json", AUTH_EVIDENCE_FILE]
+    } else {
+        &["report.json", "cbom.json"]
+    };
+    for required in required_evidence {
+        if !evidence_paths.contains(*required) {
             problems.push(format!("{FILE}: evidence must include {required:?}"));
+        }
+    }
+
+    let mut parsed_auth: Option<AuthEvidence> = None;
+    if v2 {
+        match ctx.auth_evidence_bytes {
+            Some(bytes) => match AuthEvidence::parse(bytes) {
+                Ok(ev) => parsed_auth = Some(ev),
+                Err(e) => problems.push(format!("{FILE}: {e}")),
+            },
+            None => problems.push(format!(
+                "{FILE}: {AUTH_EVIDENCE_FILE} is missing: cannot validate authentication-signatures"
+            )),
         }
     }
 
@@ -687,18 +978,58 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
                     "{FILE}: transport-key-exchange must include counts and coverage"
                 )),
             },
-            "authentication-signatures" | "symmetric-and-data-at-rest"
-                if claim.status != "not_assessed" =>
-            {
+            "authentication-signatures" => {
+                if v2 {
+                    if !claim.evidence.iter().any(|p| p == AUTH_EVIDENCE_FILE) {
+                        problems.push(format!(
+                            "{FILE}: authentication-signatures must reference {AUTH_EVIDENCE_FILE:?}"
+                        ));
+                    }
+                    if let Some(ev) = &parsed_auth {
+                        match (&claim.counts, &claim.coverage) {
+                            (Some(counts), Some(coverage)) => {
+                                if *counts != ev.counts() {
+                                    problems.push(format!(
+                                        "{FILE}: authentication-signatures counts do not match {AUTH_EVIDENCE_FILE}"
+                                    ));
+                                }
+                                if *coverage != ev.coverage() {
+                                    problems.push(format!(
+                                        "{FILE}: authentication-signatures coverage does not match {AUTH_EVIDENCE_FILE}"
+                                    ));
+                                }
+                            }
+                            _ => problems.push(format!(
+                                "{FILE}: authentication-signatures must include counts and coverage"
+                            )),
+                        }
+                        let expected = ev.status();
+                        if claim.status != expected {
+                            problems.push(format!(
+                                "{FILE}: authentication-signatures status {:?} does not match {AUTH_EVIDENCE_FILE} ({expected:?})",
+                                claim.status
+                            ));
+                        }
+                    }
+                } else if claim.status != "not_assessed" {
+                    problems.push(format!(
+                        "{FILE}: claim {:?} must have status \"not_assessed\" in {FORMAT_V1}",
+                        claim.id
+                    ));
+                }
+            }
+            "symmetric-and-data-at-rest" if claim.status != "not_assessed" => {
                 problems.push(format!(
-                    "{FILE}: claim {:?} must have status \"not_assessed\" in {FORMAT}",
-                    claim.id
+                    "{FILE}: claim {:?} must have status \"not_assessed\" in {}",
+                    claim.id,
+                    if v2 { FORMAT } else { FORMAT_V1 }
                 ));
             }
             "cryptographic-inventory" if claim.status != "reported" => {
                 problems.push(format!(
-                    "{FILE}: claim {:?} must have status \"reported\" in {FORMAT}",
-                    claim.id
+                    "{FILE}: claim {:?} must have status \"reported\" in {}",
+                    claim.id,
+                    if v2 { FORMAT } else { FORMAT_V1 }
                 ));
             }
             _ => {}

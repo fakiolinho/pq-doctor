@@ -47,7 +47,13 @@ pub struct Policy {
     #[serde(default)]
     pub allowed_profiles: Vec<String>,
     #[serde(default)]
+    pub allowed_attestation_formats: Vec<String>,
+    #[serde(default)]
     pub allowed_transport_status: Vec<String>,
+    #[serde(default)]
+    pub allowed_signature_status: Vec<String>,
+    #[serde(default)]
+    pub allowed_data_at_rest_status: Vec<String>,
     #[serde(default)]
     pub require_live: bool,
 }
@@ -86,9 +92,23 @@ pub fn load(bytes: &[u8]) -> Result<Policy> {
             bail!("policy allowed_profiles: unknown profile {p:?} (expected pq or cnsa2)");
         }
     }
-    for s in &policy.allowed_transport_status {
-        if !["pq", "partial", "not_pq", "unknown", "not_assessed"].contains(&s.as_str()) {
-            bail!("policy allowed_transport_status: unknown status {s:?}");
+    for (field, list) in [
+        ("allowed_transport_status", &policy.allowed_transport_status),
+        ("allowed_signature_status", &policy.allowed_signature_status),
+        (
+            "allowed_data_at_rest_status",
+            &policy.allowed_data_at_rest_status,
+        ),
+    ] {
+        for s in list {
+            if !["pq", "partial", "not_pq", "unknown", "not_assessed"].contains(&s.as_str()) {
+                bail!("policy {field}: unknown status {s:?}");
+            }
+        }
+    }
+    for f in &policy.allowed_attestation_formats {
+        if ![crate::attestation::FORMAT, crate::attestation::FORMAT_V1].contains(&f.as_str()) {
+            bail!("policy allowed_attestation_formats: unknown format {f:?}");
         }
     }
     Ok(policy)
@@ -221,16 +241,46 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     a.profile
                 ));
             }
-            if !policy.allowed_transport_status.is_empty() {
+            if !policy.allowed_attestation_formats.is_empty()
+                && !policy
+                    .allowed_attestation_formats
+                    .iter()
+                    .any(|f| f == &a.format)
+            {
+                problems.push(format!(
+                    "policy: attestation format {:?} is not in allowed_attestation_formats",
+                    a.format
+                ));
+            }
+            for (claim_id, allowed, field) in [
+                (
+                    "transport-key-exchange",
+                    &policy.allowed_transport_status,
+                    "allowed_transport_status",
+                ),
+                (
+                    "authentication-signatures",
+                    &policy.allowed_signature_status,
+                    "allowed_signature_status",
+                ),
+                (
+                    "symmetric-and-data-at-rest",
+                    &policy.allowed_data_at_rest_status,
+                    "allowed_data_at_rest_status",
+                ),
+            ] {
+                if allowed.is_empty() {
+                    continue;
+                }
                 let status = a
                     .claims
                     .iter()
-                    .find(|c| c.id == "transport-key-exchange")
+                    .find(|c| c.id == claim_id)
                     .map(|c| c.status.as_str())
                     .unwrap_or("<missing>");
-                if !policy.allowed_transport_status.iter().any(|s| s == status) {
+                if !allowed.iter().any(|s| s == status) {
                     problems.push(format!(
-                        "policy: transport-key-exchange status {status:?} is not in allowed_transport_status"
+                        "policy: {claim_id} status {status:?} is not in {field}"
                     ));
                 }
             }
@@ -248,8 +298,21 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
             if !policy.allowed_profiles.is_empty() {
                 problems.push("policy: allowed_profiles needs an attestation".into());
             }
-            if !policy.allowed_transport_status.is_empty() {
-                problems.push("policy: allowed_transport_status needs an attestation".into());
+            for (allowed, field) in [
+                (
+                    &policy.allowed_attestation_formats,
+                    "allowed_attestation_formats",
+                ),
+                (&policy.allowed_transport_status, "allowed_transport_status"),
+                (&policy.allowed_signature_status, "allowed_signature_status"),
+                (
+                    &policy.allowed_data_at_rest_status,
+                    "allowed_data_at_rest_status",
+                ),
+            ] {
+                if !allowed.is_empty() {
+                    problems.push(format!("policy: {field} needs an attestation"));
+                }
             }
             if policy.max_age_days.is_some() {
                 problems.push("policy: max_age_days needs an attestation".into());
