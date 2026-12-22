@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.31.0 - 2026-12-22
+
 ### Added
 
 - **`pq-doctor signatures`.** Grades live endpoint authentication/signature readiness for TLS and SSH targets: certificate public key, certificate signature and TLS handshake signature scheme, plus SSH host-key algorithms offered in `KEXINIT` (`pq`, `partial`, `not_pq`, `unknown`). Reuses the read-only probe handshakes without `probe`'s appliance `HEAD /` request or any application data, supports `--strict`/`--min-coverage`/`--cbom`/`--plan`/`--redact` and the normal report formats, and never validates the certificate chain or host identity. Exposed through MCP as `pq_doctor_signatures`.
