@@ -179,7 +179,7 @@
       "properties": {
         "family": { "enum": ["ECDH", "X25519", "X448", "FFDH", "RSA", "ECDSA", "EdDSA", "DSA"] },
         "algorithm": { "description": "The name as the evidence (and the CBOM) gives it.", "type": "string" },
-        "role": { "description": "Signatures only.", "enum": ["certificate key", "certificate signature", "handshake signature", "SSH host key"] },
+        "role": { "description": "Signatures only.", "enum": ["certificate key", "certificate signature", "handshake signature", "SSH host key", "client certificate signature"] },
         "count": { "description": "Rows using it.", "type": "integer", "minimum": 1 },
         "rows": { "description": "Their ids.", "type": "array", "items": { "type": "string" } }
       }
@@ -294,6 +294,8 @@
             "chain_valid": { "description": "TLS: whether the presented chain's validity periods, issuer links, signatures and CA constraints hold. No trust-anchor lookup or revocation check.", "type": "boolean" },
             "chain_issues": { "description": "TLS: problems found in the presented certificate chain.", "type": "array", "items": { "type": "string" } },
             "hostname_matches": { "description": "TLS: whether the checked hostname matches the leaf certificate's SAN/CN.", "type": "boolean" },
+            "client_auth_requested": { "description": "TLS: whether the server sent a CertificateRequest (mutual TLS); the probe sends no client certificate.", "type": "boolean" },
+            "client_auth_signatures": { "description": "TLS: signature schemes the server accepts for client certificates, from its CertificateRequest.", "type": "array", "items": { "type": "string" } },
             "ssh_kex": { "type": "array", "items": { "type": "string" } },
             "ssh_host_keys": { "type": "array", "items": { "type": "string" } },
             "cloud_cert": {

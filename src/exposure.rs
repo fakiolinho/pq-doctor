@@ -213,6 +213,11 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 sig.add(fam, h, "SSH host key", row);
             }
         }
+        for s in &e.client_auth_signatures {
+            if let Some(fam) = sig_family(s) {
+                sig.add(fam, s, "client certificate signature", row);
+            }
+        }
         if let Some(c) = &e.cert {
             let key = c.key_label();
             let Some(fam) = sig_family(&key).or_else(|| sig_family(&c.key_algorithm)) else {

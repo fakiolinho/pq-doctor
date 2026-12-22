@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **mTLS client-certificate request visibility.** `probe` and `signatures` now record whether a TLS server sends a `CertificateRequest` and which signature schemes it accepts for client certificates (`client_auth_requested`, `client_auth_signatures`; report schema `1.5`), without sending any client certificate. Details note the request and schemes; a classical-only client-certificate request downgrades an otherwise PQ `signatures` row to `partial`. Client-auth schemes feed the CBOM and classical exposure, and docs/schema/MCP scope/tests are updated.
+
 ### Fixed
 
 - **Attestation key inventory with JKS private-key rows.** `auth-evidence.json` now accepts `keystore-private-key` rows (JKS private-key entries graded from their leaf certificate's public-key algorithm), so `pq-doctor attest` over a path containing a JKS keystore with a private-key entry produces a pack that `pq-doctor verify` accepts; encrypted key material is still skipped and never decrypted or printed. Docs updated and an end-to-end JKS attest/verify test added.

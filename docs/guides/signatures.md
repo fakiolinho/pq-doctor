@@ -34,13 +34,14 @@ its `KEXINIT`: classical `rsa-sha2-*`, `ssh-ed25519`, `ecdsa-sha2-*` and PQ
 
 | `pq` | `partial` | `not_pq` | `unknown` |
 |---|---|---|---|
-| TLS: certificate key and certificate signature are PQ, the observed handshake signature is not classical, and every certificate in the presented chain is PQ ready. SSH: the server offers PQ host-key algorithms and no classical ones | Some of certificate key, certificate signature or handshake signature is PQ, the presented chain includes a certificate that is not PQ ready, or SSH offers PQ host keys alongside classical ones | Classical certificate key/signature and handshake signature, or SSH offers classical host keys only | The endpoint could not be reached, no certificate or signature was observed, or the algorithm is unrecognised |
+| TLS: certificate key and certificate signature are PQ, the observed handshake signature is not classical, every certificate in the presented chain is PQ ready, and if the server requests a client certificate it accepts only PQ client signature schemes. SSH: the server offers PQ host-key algorithms and no classical ones | Some of certificate key, certificate signature or handshake signature is PQ, the presented chain includes a not-PQ-ready certificate, a client-certificate request accepts classical signature schemes, or SSH offers PQ host keys alongside classical ones | Classical certificate key/signature and handshake signature, or SSH offers classical host keys only | The endpoint could not be reached, no certificate or signature was observed, or the algorithm is unrecognised |
 
 - **TLS certificate expiry** is shown in the row when the certificate is expired
   or expires within 30 days, but it does not change the verdict. Expired chain
   certificates, broken issuer links, failed or unsupported signatures, non-CA
   issuers and hostname mismatches are reported as chain notes/issues in the
-  detail and evidence; only non-PQ algorithms in the chain change the verdict.
+  detail and evidence; only non-PQ algorithms in the chain or a client-certificate
+  request accepting classical client signature schemes change the verdict.
 - **Plaintext services** (Redis without TLS, a port with SSL turned off) are
   `not_pq`: there is no authenticated handshake signature at all.
 - **QUIC** keeps its certificate and handshake signature inside the encrypted
@@ -84,7 +85,8 @@ Rows carry the same evidence shape as `probe` (`protocol`, `endpoint`,
 `version`, `signature`, `cert`, `ssh_host_keys`) plus the presented chain:
 `chain` (each certificate with `ca`, `self_signed`, `issuer_name_matches`,
 `signature_verified`, `expired` and `not_yet_valid`), `chain_valid`,
-`chain_issues` and `hostname_matches`. `--cbom` turns a TLS row into a protocol
+`chain_issues`, `hostname_matches`, and the client-certificate request:
+`client_auth_requested` and `client_auth_signatures`. `--cbom` turns a TLS row into a protocol
 asset that references the certificate's public-key and certificate-signature
 algorithms plus the handshake signature, and includes every presented chain
 certificate as a certificate component; an SSH row lists its offered host-key
@@ -101,6 +103,12 @@ endpoint when one target is given (like `probe`).
   enforce name constraints or policy OIDs, or build a chain beyond what the
   server presented. A server that omits its root (normal) still validates the
   links it sent.
+- **Client certificate request observed only.** A `CertificateRequest` is
+  recorded with the signature schemes the server accepts; no client
+  certificate is sent, and the client's own certificate/key is not inspected.
+  A server that requires a client certificate may fail the probe handshake
+  (`CertificateRequired`); its request schemes are only reported when the
+  handshake reaches that message.
 - **No application data or credentials.** No HTTP request body, database login,
   SSH authentication or client certificate is sent.
 - **No application-level keys or code-signing verification.** For certificate
