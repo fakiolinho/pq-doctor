@@ -92,6 +92,9 @@ its offered host-key algorithms. The report's `scope` is `signatures`, and its
   API use in source code use [`pq-doctor code`](code.md); for key exchange use
   [`pq-doctor probe`](probing.md). HSM/keystore keys, KMS, data at rest and
   code-signing stores remain explicit limitations.
-- **Not an attestation claim.** `pq-doctor-attestation/1` still grades
-  `transport-key-exchange` only; `authentication-signatures` stays
-  `not_assessed` there.
+- **Attestation v2 evidence.** `pq-doctor attest` folds live signature probes
+  of its `--target` endpoints (the same checks as this command) and the
+  certificate/SSH public-key inventory under the audited path into
+  `auth-evidence.json`, grading the `authentication-signatures` claim of
+  `pq-doctor-attestation/2`. Legacy `pq-doctor-attestation/1` packs still
+  report that claim as `not_assessed`.

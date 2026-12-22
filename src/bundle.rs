@@ -41,6 +41,9 @@ pub struct Inputs<'a> {
     pub pq_key: Option<&'a Path>,
     /// When set, add `attestation.json` and require a PQ co-signature.
     pub attestation: Option<AttestationSpec<'a>>,
+    /// The v2 signature/key evidence written as `auth-evidence.json` when
+    /// building an attestation. `None` writes an empty inventory.
+    pub attestation_auth: Option<&'a attestation::AuthEvidence>,
     /// The `--target` endpoints passed to the audit, recorded in the attestation.
     pub targets: &'a [String],
 }
@@ -131,6 +134,7 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     out.push_str("  report.md    Markdown summary and table\n");
     out.push_str("  cbom.json    CycloneDX 1.6 cryptography bill of materials (CBOM)\n");
     if inp.attestation.is_some() {
+        out.push_str("  auth-evidence.json  live signature probes and certificate/SSH public-key inventory behind the authentication-signatures claim\n");
         out.push_str("  attestation.json  signed post-quantum readiness attestation (claims, subject, validity, limitations)\n");
     }
     out.push_str("  README.txt   this file and methodology\n");
@@ -138,12 +142,13 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     out.push_str("- Read-only, offline audit; the scanned source, host and target endpoints are never changed.\n");
     out.push_str("- Source/config evidence: TLS protocol/group pins, deployment/server config pins and PQ crypto use in source and Infrastructure-as-Code.\n");
     out.push_str("- Runtime evidence: local host audit (unless --no-host was used) and probes of the explicitly named targets; handshake evidence records the negotiated key exchange.\n");
-    out.push_str("- Key exchange is the verdict: X25519MLKEM768/ML-KEM in TLS and mlkem768x25519-sha256 in SSH. Certificates and signatures are reported but are not graded as PQ ready.\n");
+    out.push_str("- Key exchange is the verdict: X25519MLKEM768/ML-KEM in TLS and mlkem768x25519-sha256 in SSH. Certificates and signatures are graded in the attestation from the included live signature probes and key inventory.\n");
     out.push_str("- Source findings are evidence of pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime scans/probes.\n");
     if inp.attestation.is_some() {
         out.push_str("\nAttestation\n-----------\n");
-        out.push_str("- Format: pq-doctor-attestation/1.\n");
+        out.push_str("- Format: pq-doctor-attestation/2.\n");
         out.push_str("- This is a self-declared, evidence-backed readiness statement for the asset above, signed by the bundle signer with Ed25519 and ML-DSA-65 (required for an attestation). It is not an independent certification.\n");
+        out.push_str("- authentication-signatures is graded from auth-evidence.json (live probes of --target endpoints and certificate/SSH public-key files under the audited path); symmetric-and-data-at-rest remains not_assessed.\n");
         out.push_str("- See attestation.json for the claims, evidence hashes, ruleset digest, validity window, optional nonce and limitations.\n");
     }
     if !inp.footer.trim().is_empty() {
@@ -194,6 +199,14 @@ pub fn build(inp: &Inputs) -> Result<Built> {
         if signer.pq_public_key().is_none() {
             anyhow::bail!("an attestation needs a post-quantum signature: pass --sign-pq-key FILE");
         }
+        let auth = inp
+            .attestation_auth
+            .cloned()
+            .unwrap_or_else(attestation::AuthEvidence::empty);
+        files.push((
+            attestation::AUTH_EVIDENCE_FILE.to_string(),
+            auth.to_bytes()?,
+        ));
         let att = attestation::build(
             inp.report,
             inp.created_at_unix,
@@ -317,6 +330,7 @@ mod tests {
             sign_key: &key,
             pq_key: None,
             attestation: None,
+            attestation_auth: None,
             targets: &[],
         })
         .unwrap();
@@ -374,6 +388,7 @@ mod tests {
             sign_key: &key,
             pq_key: Some(&pq_key),
             attestation: None,
+            attestation_auth: None,
             targets: &[],
         })
         .unwrap();

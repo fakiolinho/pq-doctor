@@ -170,14 +170,14 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
     );
 
     let att: Value = serde_json::from_slice(&read_bytes(&out, "attestation.json")).unwrap();
-    assert_eq!(att["format"], "pq-doctor-attestation/1");
+    assert_eq!(att["format"], "pq-doctor-attestation/2");
     assert_eq!(att["subject"]["asset"], "Acme Payments API");
     assert_eq!(att["subject"]["scope"], "audit");
     assert_eq!(att["subject"]["labels"]["supplier"], "Acme Payments");
     assert_eq!(att["subject"]["labels"]["owner"], "Platform Security");
     assert_eq!(att["subject"]["labels"]["environment"], "production");
     assert_eq!(att["nonce"], "bank-challenge-42");
-    assert_eq!(att["ruleset"]["id"], "pq-doctor-readiness/1");
+    assert_eq!(att["ruleset"]["id"], "pq-doctor-readiness/2");
     assert_eq!(att["ruleset"]["tool"], "pq-doctor");
     assert_eq!(att["ruleset"]["profile"], "pq");
 
@@ -209,7 +209,11 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
     assert_eq!(transport["counts"], report["counts"]);
     assert_eq!(transport["coverage"], report["coverage"]);
     assert!(transport["status"].as_str().unwrap() != "pq");
-    assert_eq!(claim("authentication-signatures")["status"], "not_assessed");
+    let auth = claim("authentication-signatures");
+    assert_eq!(auth["status"], "not_assessed");
+    assert_eq!(auth["counts"]["total"], 0);
+    assert_eq!(auth["coverage"]["total"], 0);
+    assert_eq!(auth["evidence"], serde_json::json!(["auth-evidence.json"]));
     assert_eq!(
         claim("symmetric-and-data-at-rest")["status"],
         "not_assessed"
@@ -224,6 +228,7 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
         .collect();
     for expected in [
         "README.txt",
+        "auth-evidence.json",
         "cbom.json",
         "report.html",
         "report.json",
@@ -235,7 +240,7 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
         );
     }
     assert!(!evidence.contains(&"attestation.json"));
-    assert_eq!(att["evidence"].as_array().unwrap().len(), 5);
+    assert_eq!(att["evidence"].as_array().unwrap().len(), 6);
 
     let fp = report["signature"]["fingerprint"]
         .as_str()
@@ -251,8 +256,8 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
     assert_eq!(v["verified"], true);
     assert_eq!(v["pq_cosignature"]["algorithm"], "ML-DSA-65");
     assert_eq!(v["pq_cosignature"]["verified"], true);
-    assert_eq!(v["files"].as_array().unwrap().len(), 6);
-    assert_eq!(v["attestation"]["format"], "pq-doctor-attestation/1");
+    assert_eq!(v["files"].as_array().unwrap().len(), 7);
+    assert_eq!(v["attestation"]["format"], "pq-doctor-attestation/2");
     assert_eq!(v["attestation"]["asset"], "Acme Payments API");
     assert_eq!(v["attestation"]["scope"], "audit");
     assert_eq!(v["attestation"]["nonce"], "bank-challenge-42");
@@ -761,6 +766,203 @@ fn countersign_and_transparency_plans_and_validation() {
 }
 
 #[test]
+fn attestation_v2_grades_signatures_and_policies_gate_them() {
+    let d = dir();
+    let project = project();
+    fs::write(
+        project.join("deploy.pub"),
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeFakeFakeFakeFakeFakeFakeFake ops@example\n",
+    )
+    .unwrap();
+    let (ed, pq) = keys(&d, "operator");
+    let out = d.join("v2-attestation.zip");
+    let o = run(&[
+        "attest",
+        project.to_str().unwrap(),
+        "--no-host",
+        "-o",
+        out.to_str().unwrap(),
+        "--sign-key",
+        ed.to_str().unwrap(),
+        "--sign-pq-key",
+        pq.to_str().unwrap(),
+        "--asset",
+        "Acme API",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+
+    let att: Value = serde_json::from_slice(&read_bytes(&out, "attestation.json")).unwrap();
+    assert_eq!(att["format"], "pq-doctor-attestation/2");
+    assert_eq!(att["ruleset"]["id"], "pq-doctor-readiness/2");
+    let claim = |id: &str| {
+        att["claims"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == id)
+            .unwrap_or_else(|| panic!("missing claim {id}"))
+            .clone()
+    };
+    let auth = claim("authentication-signatures");
+    assert_eq!(auth["status"], "not_pq", "{auth}");
+    assert_eq!(auth["counts"]["not_pq"], 1, "{auth}");
+    assert_eq!(auth["counts"]["total"], 1, "{auth}");
+    assert_eq!(auth["coverage"]["total"], 1, "{auth}");
+    assert_eq!(auth["evidence"], serde_json::json!(["auth-evidence.json"]));
+    assert!(
+        auth["summary"]
+            .as_str()
+            .unwrap()
+            .contains("certificate/SSH public-key finding"),
+        "{auth}"
+    );
+    assert_eq!(
+        claim("symmetric-and-data-at-rest")["status"],
+        "not_assessed"
+    );
+
+    let auth_ev: Value = serde_json::from_slice(&read_bytes(&out, "auth-evidence.json")).unwrap();
+    assert_eq!(auth_ev["format"], "pq-doctor-auth-evidence/1");
+    assert!(auth_ev["live_signatures"].as_array().unwrap().is_empty());
+    assert_eq!(auth_ev["key_inventory"].as_array().unwrap().len(), 1);
+    assert!(auth_ev["key_files_scanned"].as_u64().unwrap() >= 1);
+
+    let report: Value = serde_json::from_slice(&read_bytes(&out, "report.json")).unwrap();
+    let op_fp = report["signature"]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let write_policy = |name: &str, policy: Value| {
+        let path = d.join(name);
+        fs::write(&path, serde_json::to_vec_pretty(&policy).unwrap()).unwrap();
+        path
+    };
+
+    let good_policy = write_policy(
+        "good-policy.json",
+        serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "allowed_attestation_formats": ["pq-doctor-attestation/2"],
+            "allowed_signature_status": ["not_pq"],
+            "allowed_data_at_rest_status": ["not_assessed"]
+        }),
+    );
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--policy",
+        good_policy.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["verified"], true);
+    assert_eq!(v["policy"]["passed"], true);
+
+    let sig_policy = write_policy(
+        "sig-policy.json",
+        serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "allowed_signature_status": ["pq"]
+        }),
+    );
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--policy",
+        sig_policy.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    let problems = v["problems"].to_string();
+    assert!(
+        problems.contains("authentication-signatures status")
+            && problems.contains("not in allowed_signature_status"),
+        "{problems}"
+    );
+
+    let dar_policy = write_policy(
+        "dar-policy.json",
+        serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "allowed_data_at_rest_status": ["pq"]
+        }),
+    );
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--policy",
+        dar_policy.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    let problems = v["problems"].to_string();
+    assert!(
+        problems.contains("symmetric-and-data-at-rest status")
+            && problems.contains("not in allowed_data_at_rest_status"),
+        "{problems}"
+    );
+
+    let v1_policy = write_policy(
+        "v1-policy.json",
+        serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "allowed_attestation_formats": ["pq-doctor-attestation/1"]
+        }),
+    );
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        &op_fp,
+        "--policy",
+        v1_policy.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(
+        v["problems"]
+            .to_string()
+            .contains("is not in allowed_attestation_formats"),
+        "{}",
+        v["problems"]
+    );
+
+    let bad_policy = write_policy(
+        "bad-format-policy.json",
+        serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "allowed_attestation_formats": ["pq-doctor-attestation/9"]
+        }),
+    );
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--policy",
+        bad_policy.to_str().unwrap(),
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("allowed_attestation_formats: unknown format"),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+#[test]
 fn policy_gate_requires_trust_anchors_and_live() {
     let d = dir();
     let project = project();
@@ -1107,7 +1309,7 @@ fn verify_json_contract_is_stable_for_control_planes() {
     ] {
         assert!(a.contains_key(key), "attestation.{key} missing");
     }
-    assert_eq!(a["format"], "pq-doctor-attestation/1");
+    assert_eq!(a["format"], "pq-doctor-attestation/2");
     assert_eq!(a["asset"], "Acme Payments API");
     let claim = &a["claims"].as_array().unwrap()[0];
     for key in ["id", "title", "status", "summary", "counts", "coverage"] {

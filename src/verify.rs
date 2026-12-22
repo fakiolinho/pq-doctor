@@ -114,7 +114,7 @@ pub struct Verdict {
     /// `null` when the pack has no post-quantum co-signature.
     pub pq_cosignature: Option<PqCosignature>,
     /// Present when the pack carries `attestation.json` (a
-    /// `pq-doctor-attestation/1` readiness attestation).
+    /// `pq-doctor-attestation/1` or `/2` readiness attestation).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attestation: Option<crate::attestation::AttestationOut>,
     /// Present when the pack carries `ASSESSOR.json` (an independent
@@ -668,6 +668,9 @@ pub fn verify_with<R: Read + Seek>(
                     let report_bytes = index
                         .get("report.json")
                         .and_then(|&ri| read_small(&mut zip, ri, lim.report, &mut budget).ok());
+                    let auth_evidence_bytes = index
+                        .get(crate::attestation::AUTH_EVIDENCE_FILE)
+                        .and_then(|&ai| read_small(&mut zip, ai, lim.report, &mut budget).ok());
                     let manifest_files: BTreeMap<String, (String, u64)> = m
                         .files
                         .iter()
@@ -683,6 +686,7 @@ pub fn verify_with<R: Read + Seek>(
                         pq_verified: v.pq_cosignature.as_ref().is_some_and(|p| p.verified),
                         manifest_files: &manifest_files,
                         report_bytes: report_bytes.as_deref(),
+                        auth_evidence_bytes: auth_evidence_bytes.as_deref(),
                     };
                     let (att, problems) = crate::attestation::validate(&att_bytes, &ctx);
                     v.attestation = att;
@@ -1511,11 +1515,24 @@ mod tests {
         vec![
             ("README.txt".into(), b"evidence".to_vec()),
             (
+                crate::attestation::AUTH_EVIDENCE_FILE.into(),
+                crate::attestation::AuthEvidence::empty()
+                    .to_bytes()
+                    .unwrap(),
+            ),
+            (
                 "cbom.json".into(),
                 b"{\"bomFormat\":\"CycloneDX\"}".to_vec(),
             ),
             ("report.json".into(), report_json),
         ]
+    }
+
+    fn att_files_v1(report: &crate::report::Report) -> Vec<(String, Vec<u8>)> {
+        att_files(report)
+            .into_iter()
+            .filter(|(p, _)| p != crate::attestation::AUTH_EVIDENCE_FILE)
+            .collect()
     }
 
     fn att_doc(report: &crate::report::Report, days: u16) -> serde_json::Value {
@@ -1571,6 +1588,41 @@ mod tests {
     }
 
     #[test]
+    fn a_v1_attestation_still_verifies() {
+        let k = ed_key();
+        let pq = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
+        let report = att_report();
+        let fs = att_files_v1(&report);
+        let b = crate::attestation::build_v1(&report, 1_796_551_200, 90, Some("nonce-1"), &fs, &[])
+            .unwrap();
+        let att: serde_json::Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(att["format"], crate::attestation::FORMAT_V1);
+        let mut entries = fs;
+        entries.push((
+            crate::attestation::FILE.into(),
+            serde_json::to_vec_pretty(&att).unwrap(),
+        ));
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        let m = manifest(&entries, &k, Some(&pq));
+        let mut e = vec![
+            (MANIFEST.to_string(), m.clone()),
+            (SIGNATURE.to_string(), ed_sig(&k, &m)),
+            (PQ_SIGNATURE.to_string(), pq_sig(&pq, &m)),
+        ];
+        e.extend(entries);
+        let v = check(&e, None);
+        assert!(v.verified, "{:?}", v.problems);
+        let a = v.attestation.as_ref().unwrap();
+        assert_eq!(a.format, crate::attestation::FORMAT_V1);
+        assert_eq!(a.ruleset, crate::attestation::RULESET_ID_V1);
+        assert_eq!(a.claims.len(), 4);
+        assert!(a
+            .claims
+            .iter()
+            .any(|c| c.id == "authentication-signatures" && c.status == "not_assessed"));
+    }
+
+    #[test]
     fn an_attestation_requires_the_pq_cosignature() {
         let k = ed_key();
         let report = att_report();
@@ -1605,6 +1657,20 @@ mod tests {
         assert!(!v.verified);
         assert!(
             has(&v, "transport-key-exchange status \"pq\" does not match"),
+            "{:?}",
+            v.problems
+        );
+
+        let mut falsified_auth = att_doc(&report, 90);
+        for claim in falsified_auth["claims"].as_array_mut().unwrap() {
+            if claim["id"] == "authentication-signatures" {
+                claim["status"] = serde_json::json!("pq");
+            }
+        }
+        let v = check(&att_entries(&k, Some(&pq), &report, &falsified_auth), None);
+        assert!(!v.verified);
+        assert!(
+            has(&v, "authentication-signatures status \"pq\" does not match"),
             "{:?}",
             v.problems
         );
