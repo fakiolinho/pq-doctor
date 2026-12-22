@@ -24,12 +24,32 @@ pq-doctor code . --strict         # CI gate: exit 2 on a code-level blocker
 
 ### Safe fixes
 
-`--diff` prints a unified diff and `--write` applies the mechanical ones after checking the line still matches the scan:
+`--diff` prints a standard unified diff with three lines of context on
+**stdout** and an explanation plus prerequisites on **stderr**, so
+`pq-doctor code --diff | git apply` or `patch -p1` (or `-o fix.patch`) works
+directly. `--write` prints the same notes before applying
+the changes, checking each line still matches the scan:
 
 - `config/database.php`: change the PostgreSQL `sslmode` default from `disable` / `allow` / `prefer` to `verify-full`.
 - `openssl*.cnf`: put `X25519MLKEM768` first in a `Groups` or `Curves` line that omits ML-KEM.
 
 TLS pins across all supported stacks and runtime upgrades are left as printed fix steps; they need human judgment. `--write` changes only files under the scanned repository, never `.env`, and refuses if a line changed since the scan. `--diff` cannot be combined with `--json` or `--cbom`.
+
+For example, a Laravel PostgreSQL fix explains why `sslmode=prefer` falls back
+to plaintext, what to prepare before changing it to `verify-full`, and checks
+the file's `default` connection (`env('DB_CONNECTION', 'mysql')` here) so it can
+warn when the active driver may not be `pgsql`:
+
+```text
+Safe fix (1):
+  config/database.php:78 — set PostgreSQL sslmode default from prefer to verify-full
+    Why: sslmode=prefer tries TLS but silently falls back to plaintext ...
+    Before applying: The PostgreSQL server must have TLS enabled and the app must trust its CA certificate (sslrootcert or the system trust store) ...
+How to apply:
+  - In place, checking each line still matches first: pq-doctor code --write
+  - Or apply the diff from the repository root: pq-doctor code --diff | git apply
+  The diff on stdout is a plain unified diff; these notes are on stderr ...
+```
 
 In GitHub Actions:
 

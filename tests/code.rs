@@ -47,10 +47,13 @@ fn laravel_fixture() -> PathBuf {
         &root,
         "config/database.php",
         r#"<?php
-return ['connections' => ['pgsql' => [
-    'driver' => 'pgsql',
-    'sslmode' => env('DB_SSLMODE', 'prefer'),
-]]];
+return [
+    'default' => env('DB_CONNECTION', 'mysql'),
+    'connections' => ['pgsql' => [
+        'driver' => 'pgsql',
+        'sslmode' => env('DB_SSLMODE', 'prefer'),
+    ]],
+];
 "#,
     );
     write(
@@ -159,13 +162,66 @@ fn code_diff_prints_without_writing_and_write_applies_fix() {
     let diff = String::from_utf8_lossy(&out.stdout);
     assert!(diff.contains("--- a/config/database.php"), "{diff}");
     assert!(
-        diff.contains("-    'sslmode' => env('DB_SSLMODE', 'prefer'),"),
+        diff.contains("-        'sslmode' => env('DB_SSLMODE', 'prefer'),"),
         "{diff}"
     );
     assert!(
-        diff.contains("+    'sslmode' => env('DB_SSLMODE', 'verify-full'),"),
+        diff.contains("+        'sslmode' => env('DB_SSLMODE', 'verify-full'),"),
         "{diff}"
     );
+    // The explanation goes to stderr, so stdout stays a plain patch.
+    let notes = String::from_utf8_lossy(&out.stderr);
+    assert!(notes.contains("Safe fix (1):"), "{notes}");
+    assert!(notes.contains("Why:"), "{notes}");
+    assert!(notes.contains("falls back to plaintext"), "{notes}");
+    assert!(notes.contains("Before applying:"), "{notes}");
+    assert!(notes.contains("sslrootcert"), "{notes}");
+    assert!(notes.contains("default connection is 'mysql'"), "{notes}");
+    assert!(notes.contains("DB_CONNECTION=pgsql"), "{notes}");
+    assert!(notes.contains("git apply"), "{notes}");
+    assert!(
+        !diff.contains("Why:"),
+        "notes must not pollute stdout: {diff}"
+    );
+    assert!(
+        !diff.contains("Before applying:"),
+        "notes must not pollute stdout: {diff}"
+    );
+    assert!(
+        diff.contains(" 'driver' => 'pgsql',"),
+        "context lines make the patch apply with plain git apply: {diff}"
+    );
+    for line in diff.lines() {
+        assert!(
+            line.starts_with("--- ")
+                || line.starts_with("+++ ")
+                || line.starts_with("@@ ")
+                || line.starts_with(' ')
+                || line.starts_with('-')
+                || line.starts_with('+'),
+            "unexpected line in patch: {line:?}"
+        );
+    }
+    let patch = root.join("fix.patch");
+    let out = bin()
+        .args([
+            "code",
+            root.to_str().unwrap(),
+            "--diff",
+            "-o",
+            patch.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(fs::read_to_string(&patch).unwrap(), diff);
+    let saved_notes = String::from_utf8_lossy(&out.stderr);
+    assert!(saved_notes.contains("Before applying:"), "{saved_notes}");
+    assert!(saved_notes.contains("Wrote"), "{saved_notes}");
     assert_eq!(
         fs::read_to_string(&db).unwrap(),
         before,
@@ -176,11 +232,9 @@ fn code_diff_prints_without_writing_and_write_applies_fix() {
         .args(["code", root.to_str().unwrap(), "--write", "--json"])
         .output()
         .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    let write_notes = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{}", write_notes);
+    assert!(write_notes.contains("Before applying:"), "{write_notes}");
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let db_row = v["findings"]
         .as_array()

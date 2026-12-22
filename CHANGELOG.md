@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- **`pq-doctor code --diff` and `--write` explain safe fixes.** `--diff` now prints a standard unified diff with three lines of context on stdout (accepted directly by `git apply`/`patch`, or saveable with `-o`) and human notes on stderr for each fix: what changes, why it matters (for example `sslmode=prefer` falling back to plaintext without certificate verification) and what to prepare before applying (for example trusting the PostgreSQL CA/`sslrootcert` for `verify-full`, and checking Laravel's `default` connection/`DB_CONNECTION` when the edited `pgsql` block may not be the active driver). `--write` prints the same notes before applying, and both include how-to-apply steps and point to `--fix` for non-mechanical rows.
+
 ## 0.31.0 - 2026-12-22
 
 ### Added

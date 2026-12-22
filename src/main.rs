@@ -2584,6 +2584,19 @@ fn main() -> ExitCode {
     code
 }
 
+/// Explanation and prerequisites for `code --diff` / `--write`, on stderr so
+/// stdout remains a patch that can be piped to `git apply`.
+fn print_fix_notes(fixes: &[code::SafeFix]) {
+    let text = code::render_fix_notes(fixes);
+    if text.is_empty() {
+        return;
+    }
+    match redact::active() {
+        Some(r) => eprint!("{}", r.text(&text)),
+        None => eprint!("{text}"),
+    }
+}
+
 /// The outbound rows' note under the table.
 fn outbound_footer(online: bool) -> String {
     let g = net::gate();
@@ -4182,9 +4195,12 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 let out = if scan.fixes.is_empty() {
                     "No safe fixes found.\n".to_string()
                 } else {
-                    code::render_diff(&scan.fixes)
+                    code::render_diff(&scan.root, &scan.fixes)
                 };
                 cli.deliver(&out)?;
+                if !scan.fixes.is_empty() {
+                    print_fix_notes(&scan.fixes);
+                }
                 return Ok(ExitCode::SUCCESS);
             }
             let mut note = String::new();
@@ -4192,6 +4208,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 if scan.fixes.is_empty() {
                     note = "No safe fixes to apply.".into();
                 } else {
+                    print_fix_notes(&scan.fixes);
                     let n = scan.fixes.len();
                     let changed = code::apply_fixes(&scan.root, &scan.fixes)?;
                     note = format!(
