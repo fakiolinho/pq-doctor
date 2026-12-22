@@ -361,6 +361,10 @@ One row per S3 bucket from `list-buckets` and `get-bucket-encryption`. **PQ read
 
 One row per RDS DB instance from `describe-db-instances`. **PQ ready**: `StorageEncrypted=true` (AES-256 storage encryption with a symmetric KMS key). **not PQ ready**: `StorageEncrypted=false`. **info**: field missing from the input. **Fix**: encrypt a snapshot copy with a symmetric KMS key and restore a new encrypted instance, then cut over (`aws rds create-db-snapshot`, `copy-db-snapshot --encrypted --kms-key-id`, `restore-db-instance-from-db-snapshot`).
 
+### AWS EFS encryption {#aws-efs-encryption}
+
+One row per EFS file system from `describe-file-systems`. **PQ ready**: `Encrypted=true` (AES-256 with a symmetric KMS key; key id in detail). **not PQ ready**: `Encrypted=false`; encryption is set only at creation, so create an encrypted file system with a symmetric KMS key and migrate data. **info**: `Encrypted` missing. **Fix**: `aws efs create-file-system --encrypted --kms-key-id <key>` plus DataSync/controlled migration.
+
 ### AWS EBS default encryption {#aws-ebs-default-encryption}
 
 One row per region from `aws ec2 get-ebs-encryption-by-default`. **PQ ready**: enabled (new volumes and snapshots encrypted with AWS KMS symmetric keys, AES-256). **not PQ ready**: disabled. **Fix**: `aws ec2 enable-ebs-encryption-by-default --region <region>` (and optionally `aws ec2 modify-ebs-default-kms-key-id`); existing volumes need separate encryption.
@@ -381,6 +385,14 @@ One row per bucket from `gcloud storage buckets list`. **PQ ready**: Google Clou
 ### Google Cloud Compute disk encryption {#gcp-disk-encryption}
 
 One row per disk from `gcloud compute disks list`. **PQ ready**: Compute Engine encrypts disks at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `diskEncryptionKey.kmsKeyName`/`kms_key_name` when configured and asks you to verify the Cloud KMS key algorithm, custody and rotation. Inferred; snapshot encryption and key custody are not verified.
+
+### Google Cloud KMS key {#gcp-kms-key}
+
+One row per Cloud KMS key from saved `gcloud kms keys list` output (not collected live). **PQ ready**: `GOOGLE_SYMMETRIC_ENCRYPTION`, `AES_256`, `HMAC_SHA256`+ and `PQ_*`/`ML_DSA*`/`ML_KEM*`/`SLH_*` algorithms. **partly ready**: `AES_128`/`HMAC_224`. **not PQ ready**: `RSA_*`/`EC_SIGN_*`/`EC_DECRYPT_*` classical asymmetric algorithms. **info**: algorithm missing/unknown. Detail carries purpose, primary state and rotation period; no key material is read.
+
+### Google Cloud SQL instance encryption {#gcp-cloudsql-encryption}
+
+One row per Cloud SQL instance from `gcloud sql instances list`. **PQ ready**: Cloud SQL encrypts data at rest with AES-256 using Google-managed keys by default; CMEK key references (`diskEncryptionConfiguration.kmsKeyName`) are named for verification. Inferred; backups and key custody are not verified.
 
 ### Azure Front Door TLS key exchange {#azure-afd-tls}
 
@@ -413,6 +425,10 @@ One row per Key Vault key from `az keyvault key show` (metadata only: `kid`, `kt
 ### Azure Storage account encryption {#azure-storage-encryption}
 
 One row per Storage account from `az storage account list`. **PQ ready**: encryption enabled for the services with platform-managed `Microsoft.Storage` keys (AES-256). **info**: customer-managed Key Vault keys configured (verify the Key Vault key type/custody), missing encryption services or enabled flags. **not PQ ready**: an encryption service is disabled. **Fix**: enable AES-256 encryption for every service and verify key source/custody.
+
+### Azure managed disk encryption {#azure-disk-encryption}
+
+One row per managed disk from `az disk list`. **PQ ready**: `encryption.type` `EncryptionAtRestWithPlatformKey` (platform-managed keys, AES-256). **info**: customer-managed Key Vault key encryption (verify the Key Vault key type/custody), missing encryption metadata (platform-managed encryption is the default), or Azure Disk Encryption guest encryption.
 
 ### Cloud certificates {#cloud-cert}
 

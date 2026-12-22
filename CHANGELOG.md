@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Cloud data-at-rest/KMS depth.** `cloud aws` adds EFS storage encryption (`aws-efs-encryption`: `Encrypted` true `pq` / false `not_pq`, fix via encrypted file system and migration). `cloud gcp` adds Cloud SQL instance encryption (`gcp-cloudsql-encryption`: AES-256 Google-managed/CMEK `pq` inferred) and saved Cloud KMS key inventory (`gcp-kms-key`: symmetric/PQ algorithms `pq`, AES-128/HMAC-224 `partial`, RSA/EC `not_pq`, missing/unknown `info`; `gcloud kms keys list` output via `--from-json`, not collected live). `cloud azure` adds managed disk encryption (`azure-disk-encryption`: platform-managed `pq`, customer-managed Key Vault key/missing metadata `info`) and Key Vault rotation-policy metadata when readable. Adds CLI/plan entries, fixtures, docs/glossary/JSON references and tests.
+
 ## 0.37.0 - 2026-12-22
 
 ### Added

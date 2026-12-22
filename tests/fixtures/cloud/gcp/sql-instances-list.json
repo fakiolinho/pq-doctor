@@ -1,0 +1,20 @@
+[
+  {
+    "kind": "sql#instance",
+    "name": "shop-sql",
+    "databaseVersion": "POSTGRES_16",
+    "state": "RUNNABLE",
+    "settings": {
+      "diskEncryptionConfiguration": {
+        "kmsKeyName": "projects/shop-prod-4821/locations/europe-west1/keyRings/shop/cryptoKeys/sql-key"
+      }
+    }
+  },
+  {
+    "kind": "sql#instance",
+    "name": "shop-sql-gmek",
+    "databaseVersion": "MYSQL_8_0",
+    "state": "RUNNABLE",
+    "settings": {}
+  }
+]

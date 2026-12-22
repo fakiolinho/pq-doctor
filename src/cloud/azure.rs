@@ -50,6 +50,8 @@ pub struct Data {
     pub kv_keys: Vec<Value>,
     /// `az storage account list`.
     pub storage_accounts: Vec<Value>,
+    /// `az disk list`.
+    pub disks: Vec<Value>,
     /// `az account show` → `id`, or the resource ids' subscription.
     pub subscription: Option<String>,
     /// `az account show` → `environmentName` (`AzureCloud` is public Azure).
@@ -142,9 +144,10 @@ impl Data {
             "microsoft.cdn/profiles/afdendpoints" => &mut self.afd_endpoints,
             "microsoft.web/sites" => &mut self.sites,
             "microsoft.storage/storageaccounts" => &mut self.storage_accounts,
+            "microsoft.compute/disks" => &mut self.disks,
             // Vaults (`az keyvault list`) and other resources: nothing to judge.
             t if t.starts_with("microsoft.") => return Ok(()),
-            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
+            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
         };
         into.push(it.clone());
         if self.subscription.is_none() {
@@ -550,6 +553,20 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
                 )
             });
         }
+        if let Some(rp) = item.get("rotationPolicy") {
+            let enabled = rp.pointer("/attributes/enabled").and_then(Value::as_bool);
+            let has_actions = rp
+                .get("lifetimeActions")
+                .and_then(Value::as_array)
+                .is_some_and(|a| !a.is_empty());
+            parts.push(if enabled == Some(false) {
+                "rotation policy disabled".into()
+            } else if has_actions {
+                "rotation policy configured".into()
+            } else {
+                "rotation policy present without lifetime actions".into()
+            });
+        }
         let detail = format!(
             "Key Vault key {name}: {}: {verdict} (inferred from Key Vault metadata; private key material is never read, and rotation/custody are only as reported)",
             parts.join(", ")
@@ -643,6 +660,57 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         a.rows.push(
             Finding::new(format!("Storage account {name} encryption"), status, detail)
                 .with_check("azure-storage-encryption"),
+        );
+    }
+
+    let mut disks: Vec<&Value> = d.disks.iter().collect();
+    disks.sort_by_key(|x| s(x, "name").to_string());
+    for disk in disks {
+        let name = s(disk, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let id = s(disk, "id");
+        let rg = id_part(id, "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let enc_type = s(prop(disk, "encryption"), "type");
+        let ade_enabled = prop(disk, "encryptionSettingsCollection")
+            .get("enabled")
+            .and_then(Value::as_bool);
+        let (status, detail) = if enc_type.is_empty() {
+            if ade_enabled == Some(true) {
+                (
+                    Status::Info,
+                    format!("Managed disk {name}{where_rg}: Azure Disk Encryption (guest) is enabled; platform-managed encryption at rest is the default, verify key source/custody (inferred)"),
+                )
+            } else {
+                (
+                    Status::Info,
+                    format!("Managed disk {name}{where_rg}: encryption metadata is missing from the input; Azure managed disks are encrypted at rest with platform-managed keys by default, verify key source/custody (inferred)"),
+                )
+            }
+        } else if enc_type.to_ascii_lowercase().contains("customer") {
+            (
+                Status::Info,
+                format!("Managed disk {name}{where_rg}: encryption type {enc_type} uses a customer-managed Key Vault key; disk data is AES-256 encrypted, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation (inferred)"),
+            )
+        } else {
+            (
+                Status::Pq,
+                format!("Managed disk {name}{where_rg}: encryption type {enc_type} (platform-managed keys, AES-256); verify key custody/rotation and snapshots (inferred)"),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("Managed disk {name} encryption"), status, detail)
+                .with_check("azure-disk-encryption"),
         );
     }
 
@@ -844,8 +912,10 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
     crate::progress::step("Listing App Service apps");
     let v = call(&mut d, &["webapp", "list"]);
     add(&mut d, v);
-    crate::progress::step("Listing Storage accounts");
+    crate::progress::step("Listing Storage accounts and managed disks");
     let v = call(&mut d, &["storage", "account", "list"]);
+    add(&mut d, v);
+    let v = call(&mut d, &["disk", "list"]);
     add(&mut d, v);
     crate::progress::step("Listing Key Vault certificates and keys");
     let vaults = call(&mut d, &["keyvault", "list"]).unwrap_or_default();
@@ -902,7 +972,29 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
                         "az",
                         &["keyvault", "key", "show", "--id", kid, "-o", "json"],
                     ) {
-                        Ok(v) => add(&mut d, Some(v)),
+                        Ok(mut v) => {
+                            let key_name = last(kid);
+                            if let Ok(policy) = super::run(
+                                "az",
+                                &[
+                                    "keyvault",
+                                    "key",
+                                    "rotation-policy",
+                                    "show",
+                                    "--vault-name",
+                                    name,
+                                    "--name",
+                                    key_name,
+                                    "-o",
+                                    "json",
+                                ],
+                            ) {
+                                if let Some(obj) = v.as_object_mut() {
+                                    obj.insert("rotationPolicy".into(), policy);
+                                }
+                            }
+                            add(&mut d, Some(v));
+                        }
                         Err(e) => d.notes.push(format!(
                             "Key Vault {name}: key {kid} not readable ({e}); the Key Vault Reader role (RBAC vaults) or key list/get permission is needed."
                         )),
@@ -942,6 +1034,7 @@ mod tests {
             "keyvault-key-show.shop-kv.rsa.json",
             "keyvault-key-show.shop-kv.oct.json",
             "storage-account-list.json",
+            "disk-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -982,6 +1075,8 @@ mod tests {
                 ("Key Vault key shop-rsa", Status::NotPq),
                 ("Storage account shopkvstorage encryption", Status::Info),
                 ("Storage account shopstorage encryption", Status::Pq),
+                ("Managed disk shop-data encryption", Status::Pq),
+                ("Managed disk shop-keys encryption", Status::Info),
             ]
         );
         assert!(
@@ -1004,10 +1099,15 @@ mod tests {
         assert!(a.rows[11].detail.contains("symmetric key type"));
         assert!(a.rows[12].detail.contains("classical RSA/EC"));
         assert!(a.rows[12].detail.contains("kty RSA"));
+        assert!(a.rows[12].detail.contains("rotation policy configured"));
         assert!(a.rows[13].detail.contains("customer-managed Key Vault key"));
         assert!(a.rows[14]
             .detail
             .contains("platform-managed Microsoft.Storage"));
+        assert!(a.rows[15]
+            .detail
+            .contains("EncryptionAtRestWithPlatformKey"));
+        assert!(a.rows[16].detail.contains("customer-managed Key Vault key"));
         assert_eq!(
             a.account.as_deref(),
             Some("00000000-1111-2222-3333-444444444444")
