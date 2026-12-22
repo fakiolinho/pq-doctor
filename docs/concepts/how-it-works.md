@@ -103,7 +103,7 @@ Use coverage to track progress and to gate CI before you reach zero red rows (`-
 
 ## Known limits
 
-- **Key exchange by default.** `scan`, `probe` and the orchestrator/cloud commands grade key exchange; signatures are reported there, and graded separately by `pq-doctor keys` (certificate/SSH key files, `code-crypto-inventory` for source API use, and `pq-doctor signatures` for live endpoint certificate/handshake and SSH host-key algorithms). Certificate chains and trust validation, client certificates, code-signing keys and key custody are not graded.
+- **Key exchange by default.** `scan`, `probe` and the orchestrator/cloud commands grade key exchange; signatures are reported there, and graded separately by `pq-doctor keys` (certificate/SSH key files, `code-crypto-inventory` for source API use, and `pq-doctor signatures` for live endpoint certificate/handshake and SSH host-key algorithms). Certificate chains and trust validation, client certificates and code-signing keys are not graded; `pq-doctor code` inventories data-at-rest encryption and key-custody/KMS/HSM/keystore references as source/config evidence, while deployed storage encryption and key custody are not verified.
 - **TCP, plus IKEv2.** HTTP/3 (QUIC), DTLS (WebRTC media) and WireGuard are not probed; IKEv2 is, over UDP (`probe ike://`, [VPNs](../guides/vpn.md)). `pq-doctor pcap` does read QUIC handshakes from a capture.
 - **One vantage point.** A probe shows what *pq-doctor's* client gets. A path through a proxy, load balancer or mesh sidecar can differ. Run it from where the real clients are.
 - **NATS** uses a mid-protocol TLS upgrade that isn't implemented yet.

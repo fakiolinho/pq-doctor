@@ -1089,3 +1089,139 @@ fn code_deep_inspects_deployment_images_browser_tooling_and_crypto_maps() {
     assert!(details.contains("Debian 12 bookworm"), "{details}");
     assert!(details.contains("OpenSSL 3.0"), "{details}");
 }
+
+#[test]
+fn code_inventories_data_at_rest_and_key_custody() {
+    let root = tmp("data");
+    fs::create_dir_all(&root).unwrap();
+    write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &root,
+        "src/crypto.js",
+        "const a = crypto.createCipheriv('aes-256-gcm', key, iv);\nconst b = crypto.createCipheriv('aes-128-cbc', key, iv);\n",
+    );
+    write(
+        &root,
+        "infra/kms.tf",
+        "resource \"aws_kms_key\" \"pq\" {\n  key_spec = \"ML_DSA_65\"\n}\nresource \"aws_kms_key\" \"classic\" {\n  customer_master_key_spec = \"RSA_2048\"\n}\n",
+    );
+    write(
+        &root,
+        "infra/main.tf",
+        "resource \"aws_db_instance\" \"db\" {\n  storage_encrypted = true\n}\n",
+    );
+    fs::create_dir_all(root.join("certs")).unwrap();
+    fs::write(root.join("certs/app.p12"), b"fake-keystore\0bytes").unwrap();
+
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let find = |check: &str| {
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["check"] == check)
+            .unwrap_or_else(|| panic!("missing {check}"))
+    };
+    let data = find("code-data-at-rest");
+    assert_eq!(data["status"], "partial", "{data}");
+    let data_detail = data["detail"].as_str().unwrap();
+    assert!(data_detail.contains("AES-256-GCM"), "{data_detail}");
+    assert!(data_detail.contains("AES-128-CBC"), "{data_detail}");
+    assert!(data_detail.contains("not verified"), "{data_detail}");
+    let data_items = data["items"].as_array().unwrap();
+    assert!(
+        data_items
+            .iter()
+            .any(|i| i["detail"].as_str().unwrap().contains("AES-256-GCM") && i["status"] == "pq"),
+        "{data_items:?}"
+    );
+    assert!(
+        data_items
+            .iter()
+            .any(|i| i["detail"].as_str().unwrap().contains("AES-128-CBC")
+                && i["status"] == "partial"),
+        "{data_items:?}"
+    );
+    assert!(
+        data_items.iter().any(|i| i["detail"]
+            .as_str()
+            .unwrap()
+            .contains("at-rest encryption enabled")
+            && i["status"] == "info"),
+        "{data_items:?}"
+    );
+
+    let custody = find("code-key-custody");
+    assert_eq!(custody["status"], "partial", "{custody}");
+    let custody_detail = custody["detail"].as_str().unwrap();
+    assert!(
+        custody_detail.contains("ML-DSA/ML-KEM/SLH-DSA key spec"),
+        "{custody_detail}"
+    );
+    assert!(
+        custody_detail.contains("classical asymmetric key spec"),
+        "{custody_detail}"
+    );
+    assert!(
+        custody_detail.contains("keystore/truststore file(s) inventoried by path only"),
+        "{custody_detail}"
+    );
+    let custody_items = custody["items"].as_array().unwrap();
+    assert!(custody_items
+        .iter()
+        .any(|i| i["name"] == "certs/app.p12" && i["status"] == "info"));
+    assert!(custody_items
+        .iter()
+        .any(|i| i["name"] == "infra/kms.tf:2" && i["status"] == "pq"));
+    assert!(custody_items
+        .iter()
+        .any(|i| i["name"] == "infra/kms.tf:5" && i["status"] == "not_pq"));
+    assert!(v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["status"] != "unknown"));
+
+    // Weak mode and explicitly disabled storage encryption are not PQ ready
+    // and fail --strict.
+    let weak = tmp("data-weak");
+    fs::create_dir_all(&weak).unwrap();
+    write(&weak, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &weak,
+        "src/legacy.js",
+        "const a = crypto.createCipheriv('aes-256-ecb', key, iv);\n",
+    );
+    write(
+        &weak,
+        "infra/main.tf",
+        "resource \"aws_db_instance\" \"db\" {\n  storage_encrypted = false\n}\n",
+    );
+    let out = bin()
+        .args(["code", weak.to_str().unwrap(), "--strict", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let data = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-data-at-rest")
+        .unwrap();
+    assert_eq!(data["status"], "not_pq", "{data}");
+    assert!(data["detail"].as_str().unwrap().contains("AES-256-ECB"));
+    let data_items = data["items"].as_array().unwrap();
+    assert!(data_items
+        .iter()
+        .any(|i| i["detail"].as_str().unwrap().contains("ECB mode")));
+    assert!(data_items.iter().any(|i| i["detail"]
+        .as_str()
+        .unwrap()
+        .contains("at-rest encryption disabled")));
+}

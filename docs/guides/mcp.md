@@ -74,12 +74,13 @@ Grade the live certificate and SSH host-key signatures on those endpoints, and t
 `pq-doctor` grades the negotiated transport key exchange (hybrid ML-KEM) with
 `scan`/`probe`, live certificate/handshake signatures and SSH host keys with
 `signatures`, certificate and SSH key files with `keys`, and source-level
-classical public-key crypto API/JWT use with `code` (as source evidence).
-Certificate chain validation, client certificates, code-signing keys, key
-custody, hardware modules, application runtime keys and data at rest are
-**not graded** and remain explicit limitations. `pq_doctor_info` returns the
-same scope statement the CLI docs use, so an assistant can be explicit about
-the limits.
+classical public-key crypto API/JWT use, data-at-rest symmetric encryption and
+key-custody references with `code` (as source/config evidence).
+Certificate chain validation, client certificates, code-signing keys,
+keystore contents, deployed KMS/HSM key specs, hardware modules, application
+runtime keys and deployed data-at-rest settings are **not verified** and
+remain explicit limitations. `pq_doctor_info` returns the same scope statement
+the CLI docs use, so an assistant can be explicit about the limits.
 
 The MCP server is deliberately small: tools only, no resources, prompts or
 write operations. It runs one request at a time and closes when stdin closes.
