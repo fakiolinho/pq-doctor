@@ -84,6 +84,8 @@ pub struct Data {
     pub s3_encryption: BTreeMap<String, Option<Value>>,
     /// `aws rds describe-db-instances` → `DBInstances`.
     pub rds_instances: Vec<Value>,
+    /// `aws efs describe-file-systems` → `FileSystems`.
+    pub efs_filesystems: Vec<Value>,
     /// `aws ec2 get-ebs-encryption-by-default` per region (`""` when unknown).
     pub ebs_default: Vec<(String, bool)>,
     /// The regions scanned.
@@ -173,6 +175,10 @@ impl Data {
             self.rds_instances.extend(dbs);
             known = true;
         }
+        if let Some(filesystems) = arr("FileSystems") {
+            self.efs_filesystems.extend(filesystems);
+            known = true;
+        }
         if let Some(enabled) = v.get("EbsEncryptionByDefault").and_then(Value::as_bool) {
             let r = v
                 .get("Region")
@@ -197,7 +203,7 @@ impl Data {
             if v.get("ServerSideEncryptionConfiguration").is_some() {
                 bail!("this is `aws s3api get-bucket-encryption` output without a bucket name: add \"Bucket\": \"<name>\" (the live run does this itself)");
             }
-            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws efs describe-file-systems`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
         }
         if let Some(r) = region {
             self.regions.insert(r.to_string());
@@ -718,6 +724,67 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    // EFS file systems: encryption at rest and KMS key reference.
+    let mut efs_fs: Vec<&Value> = d.efs_filesystems.iter().collect();
+    efs_fs.sort_by_key(|x| s(x, "FileSystemId").to_string());
+    for fs_value in efs_fs {
+        let id = s(fs_value, "FileSystemId");
+        if id.is_empty() {
+            continue;
+        }
+        let name = s(fs_value, "Name");
+        let rg = s(fs_value, "OwnerId");
+        let arn = s(fs_value, "FileSystemArn");
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        a.names.insert(id.to_string());
+        if !name.is_empty() {
+            a.names.insert(name.to_string());
+        }
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let kms = s(fs_value, "KmsKeyId");
+        if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+        }
+        let encrypted = fs_value.get("Encrypted").and_then(Value::as_bool);
+        let (status, detail) = match encrypted {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "AWS-managed KMS key".to_string()
+                } else {
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!(
+                        "EFS file system {id}{}: Encrypted=true with {key_desc}; EFS encrypts data and metadata at rest with AES-256 using a symmetric KMS key; verify key spec/rotation/custody (inferred)",
+                        if name.is_empty() { String::new() } else { format!(" ({name})") }
+                    ),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!(
+                    "EFS file system {id}{}: Encrypted=false; data is stored unencrypted at rest. Create an encrypted EFS file system with a symmetric KMS key and migrate data (encryption is set at file-system creation)",
+                    if name.is_empty() { String::new() } else { format!(" ({name})") }
+                ),
+            ),
+            None => (
+                Status::Info,
+                format!(
+                    "EFS file system {id}: Encrypted is missing from the input; verify EFS encryption and key custody (inferred)"
+                ),
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("EFS file system {id} encryption"), status, detail)
+                .with_check("aws-efs-encryption"),
+        );
+    }
+
     // EBS account/region default encryption.
     let mut ebs = d.ebs_default.clone();
     ebs.sort_by(|x, y| x.0.cmp(&y.0));
@@ -825,6 +892,23 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
                 verify: Some("pq-doctor cloud aws --online".into()),
             })
         }
+        ("aws-efs-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("EFS file system ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("EFS file system {id} is not encrypted at rest. EFS encryption is set only at file-system creation: create an encrypted file system with a symmetric KMS key and migrate data, then remove the unencrypted one."),
+                steps: vec![
+                    code(
+                        "Create a new encrypted EFS file system with a symmetric KMS key:",
+                        "aws efs create-file-system --encrypted --kms-key-id <kms-key-arn> --creation-token <new-token>",
+                    ),
+                    step("Mount the new file system and copy data with AWS DataSync or a controlled copy; update mount targets/access points and applications, then delete the old unencrypted file system."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
         ("aws-ebs-default-encryption", Status::NotPq) => {
             let region = f
                 .layer
@@ -854,11 +938,12 @@ pub const ACM_KEY_TYPES: &str =
     "keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1";
 
 /// The regional services `fetch` calls in each region.
-pub const REGIONAL: [&str; 6] = [
+pub const REGIONAL: [&str; 7] = [
     "elasticloadbalancing",
     "apigateway",
     "acm",
     "ec2",
+    "efs",
     "kms",
     "rds",
 ];
@@ -1019,6 +1104,12 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
         try_call(
             &mut d,
             r,
+            &["efs", "describe-file-systems"],
+            "aws efs describe-file-systems",
+        );
+        try_call(
+            &mut d,
+            r,
             &["ec2", "get-ebs-encryption-by-default"],
             "aws ec2 get-ebs-encryption-by-default",
         );
@@ -1102,6 +1193,7 @@ mod tests {
             "s3-get-bucket-encryption.shop-assets.json",
             "s3-get-bucket-encryption.shop-legacy.json",
             "rds-describe-db-instances.eu-west-1.json",
+            "efs-describe-file-systems.eu-west-1.json",
         ] {
             d.ingest(&fixture(f), None).unwrap();
         }
@@ -1204,6 +1296,16 @@ mod tests {
                     "aws-rds-encryption"
                 ),
                 (
+                    "EFS file system fs-0123456789abcdef0 encryption",
+                    Status::Pq,
+                    "aws-efs-encryption"
+                ),
+                (
+                    "EFS file system fs-0fedcba9876543210 encryption",
+                    Status::NotPq,
+                    "aws-efs-encryption"
+                ),
+                (
                     "EBS default encryption (eu-west-1)",
                     Status::Pq,
                     "aws-ebs-default-encryption"
@@ -1246,7 +1348,8 @@ mod tests {
         assert!(detail(13).contains("SSE-S3 (AES-256) by default"));
         assert!(detail(14).contains("StorageEncrypted=false"));
         assert!(detail(15).contains("StorageEncrypted=true"));
-        assert!(detail(16).contains("enabled") && detail(17).contains("disabled"));
+        assert!(detail(16).contains("Encrypted=true") && detail(17).contains("Encrypted=false"));
+        assert!(detail(18).contains("enabled") && detail(19).contains("disabled"));
         assert_eq!(a.account.as_deref(), Some("123456789012"));
         assert_eq!(
             a.regions.iter().collect::<Vec<_>>(),
@@ -1297,7 +1400,13 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("copy-db-snapshot"));
-        let ebs = remedy(&a.rows[17]).unwrap();
+        let efs = remedy(&a.rows[17]).unwrap();
+        assert!(efs.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("create-file-system"));
+        let ebs = remedy(&a.rows[19]).unwrap();
         assert!(ebs.steps[0]
             .code
             .as_deref()
@@ -1408,12 +1517,14 @@ mod tests {
                 "elasticloadbalancing.eu-west-1.amazonaws.com",
                 "apigateway.eu-west-1.amazonaws.com",
                 "acm.eu-west-1.amazonaws.com",
+                "efs.eu-west-1.amazonaws.com",
                 "kms.eu-west-1.amazonaws.com",
                 "rds.eu-west-1.amazonaws.com",
                 "elasticloadbalancing.us-east-1.amazonaws.com",
                 "apigateway.us-east-1.amazonaws.com",
                 "acm.us-east-1.amazonaws.com",
                 "ec2.us-east-1.amazonaws.com",
+                "efs.us-east-1.amazonaws.com",
                 "kms.us-east-1.amazonaws.com",
                 "rds.us-east-1.amazonaws.com",
             ]

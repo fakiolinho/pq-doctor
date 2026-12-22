@@ -41,6 +41,10 @@ pub struct Data {
     pub buckets: Vec<Value>,
     /// `gcloud compute disks list`.
     pub disks: Vec<Value>,
+    /// `gcloud kms keys list` (saved output; optional live collection not yet requested).
+    pub kms_keys: Vec<Value>,
+    /// `gcloud sql instances list`.
+    pub sql_instances: Vec<Value>,
     /// `--project`, `gcloud config get-value project`, or the input's URLs.
     pub project: Option<String>,
     /// Calls that failed.
@@ -76,6 +80,21 @@ impl Data {
             anyhow::bail!("not gcloud JSON pq-doctor reads: expected the output of `gcloud compute target-https-proxies list`, `target-ssl-proxies list`, `ssl-policies list`, `forwarding-rules list`, `ssl-certificates list` or `gcloud certificate-manager certificates list`, with --format=json");
         };
         for it in items {
+            // Cloud KMS keys have no `kind`; identify them by their resource
+            // name and purpose/version fields. Only saved `gcloud kms keys
+            // list` output is ingested (live collection is not executed).
+            if s(it, "name").contains("/cryptoKeys/")
+                && (it.get("purpose").is_some()
+                    || it.get("versionTemplate").is_some()
+                    || it.get("primary").is_some()
+                    || it.get("createTime").is_some())
+            {
+                self.kms_keys.push(it.clone());
+                if self.project.is_none() {
+                    self.project = project_in(s(it, "name")).map(String::from);
+                }
+                continue;
+            }
             let kind = s(it, "kind");
             let into = match kind {
                 "compute#targetHttpsProxy" => &mut self.https_proxies,
@@ -85,7 +104,11 @@ impl Data {
                 "compute#sslCertificate" => &mut self.ssl_certs,
                 "compute#disk" => &mut self.disks,
                 "storage#bucket" => &mut self.buckets,
+                "sql#instance" => &mut self.sql_instances,
                 "" if s(it, "name").contains("/certificates/") => &mut self.cm_certs,
+                "" if it.get("databaseVersion").is_some() && it.get("settings").is_some() => {
+                    &mut self.sql_instances
+                }
                 "" if it.get("storageClass").is_some()
                     || it.get("storage_class").is_some()
                     || it.get("timeCreated").is_some()
@@ -146,6 +169,60 @@ pub fn pq_setting(value: &str, now: i64) -> (Status, String) {
             Status::Unknown,
             format!("post-quantum key exchange {other}: a value pq-doctor doesn't know"),
         ),
+    }
+}
+
+/// Grade a Cloud KMS algorithm for key-custody/PQ readiness.
+fn gcp_kms_algorithm(alg: &str) -> (Status, &'static str) {
+    let u = alg.to_ascii_uppercase();
+    if u.contains("ML_DSA")
+        || u.contains("ML-DSA")
+        || u.contains("ML_KEM")
+        || u.contains("ML-KEM")
+        || u.contains("SLH")
+        || u.starts_with("PQ_")
+    {
+        (
+            Status::Pq,
+            "post-quantum key algorithm; verify usage and custody",
+        )
+    } else if u.contains("GOOGLE_SYMMETRIC_ENCRYPTION")
+        || u.contains("AES_256")
+        || u.contains("AES256")
+        || u.contains("HMAC_SHA256")
+        || u.contains("HMAC_256")
+        || u.contains("HMAC_384")
+        || u.contains("HMAC_512")
+    {
+        (
+            Status::Pq,
+            "symmetric 256-bit key; PQ-ready against Grover for encryption/MAC use (not an asymmetric signature or key-exchange key)",
+        )
+    } else if u.contains("AES_128") || u.contains("AES128") || u.contains("HMAC_224") {
+        (
+            Status::Partial,
+            "symmetric key below 256-bit; prefer a 256-bit key for quantum margin",
+        )
+    } else if u.starts_with("RSA_")
+        || u.starts_with("EC_SIGN")
+        || u.starts_with("EC_DECRYPT")
+        || u.contains("RSA_DECRYPT")
+        || u.contains("RSA_SIGN")
+    {
+        (
+            Status::NotPq,
+            "classical asymmetric key; migrate signing to ML-DSA and key establishment/wrapping to ML-KEM where supported, or use a symmetric AES-256 key for encryption at rest",
+        )
+    } else if alg.is_empty() {
+        (
+            Status::Info,
+            "key algorithm is missing from the input; verify the Cloud KMS key version algorithm",
+        )
+    } else {
+        (
+            Status::Info,
+            "key algorithm is not classified; verify its quantum readiness",
+        )
     }
 }
 
@@ -413,6 +490,97 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    let mut kms_keys: Vec<&Value> = d.kms_keys.iter().collect();
+    kms_keys.sort_by_key(|k| s(k, "name").to_string());
+    for item in kms_keys {
+        let full = s(item, "name");
+        let name = last(full);
+        if name.is_empty() {
+            continue;
+        }
+        a.names.insert(name.to_string());
+        let algorithm = item
+            .pointer("/versionTemplate/algorithm")
+            .or_else(|| item.pointer("/primary/algorithm"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let purpose = s(item, "purpose");
+        let state = item
+            .pointer("/primary/state")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let rotation = s(item, "rotationPeriod");
+        let next_rotation = item.get("nextRotationTime").and_then(parse_time);
+        let (status, verdict) = gcp_kms_algorithm(algorithm);
+        let mut parts = Vec::new();
+        parts.push(format!(
+            "algorithm {}",
+            if algorithm.is_empty() {
+                "missing"
+            } else {
+                algorithm
+            }
+        ));
+        if !purpose.is_empty() {
+            parts.push(format!("purpose {purpose}"));
+        }
+        if !state.is_empty() {
+            parts.push(format!("primary state {state}"));
+        }
+        if !rotation.is_empty() {
+            parts.push(format!("rotation period {rotation}"));
+        }
+        if let Some(t) = next_rotation {
+            let days = (t - now).div_euclid(86_400);
+            parts.push(format!(
+                "next rotation {} ({days} days)",
+                crate::cert::rfc3339(t).get(..10).unwrap_or("")
+            ));
+        }
+        let detail = format!(
+            "Cloud KMS key {name}: {}: {verdict} (inferred from Cloud KMS metadata; no key material is read and rotation/custody are only as reported)",
+            parts.join(", ")
+        );
+        a.rows.push(
+            Finding::new(format!("Cloud KMS key {name}"), status, detail).with_check("gcp-kms-key"),
+        );
+    }
+
+    let mut sql_instances: Vec<&Value> = d.sql_instances.iter().collect();
+    sql_instances.sort_by_key(|x| s(x, "name").to_string());
+    for item in sql_instances {
+        let name = s(item, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let name = last(name).to_string();
+        a.names.insert(name.clone());
+        let version = s(item, "databaseVersion");
+        let kms = item
+            .pointer("/diskEncryptionConfiguration/kmsKeyName")
+            .or_else(|| item.pointer("/settings/diskEncryptionConfiguration/kmsKeyName"))
+            .and_then(Value::as_str)
+            .filter(|k| !k.is_empty());
+        let detail = match kms {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                format!(
+                    "Cloud SQL instance {name}{}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                    if version.is_empty() { String::new() } else { format!(" ({version})") },
+                    last(k)
+                )
+            }
+            None => format!(
+                "Cloud SQL instance {name}{}: Google Cloud SQL encrypts data at rest with AES-256 using Google-managed keys by default; verify backups, key custody and CMEK if required (inferred)",
+                if version.is_empty() { String::new() } else { format!(" ({version})") }
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("Cloud SQL instance {name}"), Status::Pq, detail)
+                .with_check("gcp-cloudsql-encryption"),
+        );
+    }
+
     if let Some(p) = &d.project {
         a.names.insert(p.clone());
     }
@@ -477,10 +645,11 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
 }
 
 /// The hosts gcloud contacts.
-pub const API_HOSTS: [&str; 3] = [
+pub const API_HOSTS: [&str; 4] = [
     "compute.googleapis.com",
     "certificatemanager.googleapis.com",
     "storage.googleapis.com",
+    "sqladmin.googleapis.com",
 ];
 
 /// The project gcloud will use: `--project`, else
@@ -507,7 +676,7 @@ pub fn project(flag: Option<&str>) -> Result<String> {
 }
 
 /// The read-only gcloud lists `fetch` runs, without the project and format flags.
-pub const LISTS: [&[&str]; 8] = [
+pub const LISTS: [&[&str]; 9] = [
     &["compute", "target-https-proxies", "list"],
     &["compute", "target-ssl-proxies", "list"],
     &["compute", "ssl-policies", "list"],
@@ -516,6 +685,7 @@ pub const LISTS: [&[&str]; 8] = [
     &["certificate-manager", "certificates", "list"],
     &["storage", "buckets", "list"],
     &["compute", "disks", "list"],
+    &["sql", "instances", "list"],
 ];
 
 /// Gather everything through gcloud. The first list failing (no
@@ -568,6 +738,8 @@ mod tests {
             "certificate-manager-certificates-list.json",
             "storage-buckets-list.json",
             "compute-disks-list.json",
+            "kms-keys-list.json",
+            "sql-instances-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -620,6 +792,11 @@ mod tests {
                 ("Cloud Storage bucket shop-cmek", Status::Pq),
                 ("Compute Engine disk shop-cmek", Status::Pq),
                 ("Compute Engine disk shop-data", Status::Pq),
+                ("Cloud KMS key data-key", Status::Pq),
+                ("Cloud KMS key pq-key", Status::Pq),
+                ("Cloud KMS key signing-key", Status::NotPq),
+                ("Cloud SQL instance shop-sql", Status::Pq),
+                ("Cloud SQL instance shop-sql-gmek", Status::Pq),
             ]
         );
         assert!(a.rows[0].detail.starts_with("SSL policy pq-strict in europe-west1 (RESTRICTED, TLS 1.2 minimum): post-quantum key exchange ENABLED"), "{}", a.rows[0].detail);
@@ -650,6 +827,24 @@ mod tests {
         assert!(a.rows[7].detail.contains("CMEK") && a.rows[7].detail.contains("disk-key"));
         assert!(a.rows[8].detail.contains("Google-managed keys"));
         assert!(a.names.contains("shop-assets") && a.names.contains("shop-cmek"));
+        assert!(a.rows[9].detail.contains("GOOGLE_SYMMETRIC_ENCRYPTION"));
+        assert!(a.rows[10].detail.contains("PQ_SIGN_ML_DSA_65"));
+        assert!(a.rows[11].detail.contains("RSA_SIGN_PKCS1_2048_SHA256"));
+        assert!(a.rows[12].detail.contains("CMEK") && a.rows[12].detail.contains("sql-key"));
+        assert!(a.rows[13].detail.contains("Google-managed keys"));
+        assert_eq!(
+            gcp_kms_algorithm("GOOGLE_SYMMETRIC_ENCRYPTION").0,
+            Status::Pq
+        );
+        assert_eq!(
+            gcp_kms_algorithm("RSA_SIGN_PKCS1_2048_SHA256").0,
+            Status::NotPq
+        );
+        assert_eq!(gcp_kms_algorithm("EC_SIGN_P256_SHA256").0, Status::NotPq);
+        assert_eq!(gcp_kms_algorithm("UNKNOWN_ALGORITHM").0, Status::Info);
+        assert_eq!(gcp_kms_algorithm("PQ_SIGN_ML_DSA_65").0, Status::Pq);
+        assert_eq!(gcp_kms_algorithm("AES_128_GCM").0, Status::Partial);
+        assert_eq!(gcp_kms_algorithm("").0, Status::Info);
         let targets: Vec<String> = a
             .targets
             .iter()

@@ -1,6 +1,6 @@
 # Cloud accounts
 
-`pq-doctor cloud aws|gcp|azure` lists every TLS-terminating resource in an AWS account, a Google Cloud project or an Azure subscription, judges each one's TLS settings against what the provider documents about post-quantum key exchange, and lists the managed certificates for the [CBOM](../reference/cbom.md). It also inventories data-at-rest settings and key custody: AWS KMS keys, S3 bucket encryption, RDS storage encryption and EBS default encryption; GCP Cloud Storage buckets and Compute disks; Azure Key Vault keys and Storage account encryption.
+`pq-doctor cloud aws|gcp|azure` lists every TLS-terminating resource in an AWS account, a Google Cloud project or an Azure subscription, judges each one's TLS settings against what the provider documents about post-quantum key exchange, and lists the managed certificates for the [CBOM](../reference/cbom.md). It also inventories data-at-rest settings and key custody: AWS KMS keys, S3 bucket encryption, RDS/EFS storage encryption and EBS default encryption; GCP Cloud Storage buckets, Compute disks, Cloud SQL instances and saved Cloud KMS key output; Azure Key Vault keys, Storage account encryption and managed disks.
 
 ```bash
 pq-doctor cloud aws --online --all-regions
@@ -10,9 +10,9 @@ pq-doctor cloud azure --online --subscription "Shop Production" --fix
 
 | Cloud | Resources judged | Certificates listed |
 |---|---|---|
-| AWS | ALB and NLB listeners (every load balancer, not only ECS ones), CloudFront distributions, API Gateway custom domains; KMS keys, S3 bucket encryption, RDS storage encryption, EBS default encryption | ACM |
-| Google Cloud | Target HTTPS and SSL proxies (Application Load Balancers, proxy Network Load Balancers) and their SSL policies; Cloud Storage bucket and Compute disk encryption | Certificate Manager, Compute Engine SSL certificates |
-| Azure | Front Door (Standard and Premium) endpoints and custom domains, Application Gateway TLS policies, App Service and Function apps; Key Vault keys, Storage account encryption | Key Vault |
+| AWS | ALB and NLB listeners (every load balancer, not only ECS ones), CloudFront distributions, API Gateway custom domains; KMS keys, S3 bucket encryption, RDS/EFS storage encryption, EBS default encryption | ACM |
+| Google Cloud | Target HTTPS and SSL proxies (Application Load Balancers, proxy Network Load Balancers) and their SSL policies; Cloud Storage bucket, Compute disk and Cloud SQL encryption, Cloud KMS key algorithm inventory from saved CLI JSON | Certificate Manager, Compute Engine SSL certificates |
+| Azure | Front Door (Standard and Premium) endpoints and custom domains, Application Gateway TLS policies, App Service and Function apps; Key Vault keys, Storage account encryption, managed disk encryption | Key Vault |
 
 The verdicts need no connection to the resources: they come from each resource's TLS policy and the provider's documentation (sources below), and are marked inferred. `--probe` also connects to the public endpoints it found (load balancer DNS names and IPs, CloudFront, API, Front Door and App Service host names) for a TLS handshake each, as [`probe`](probing.md) does, with `--parallel` and `--rate`. Probing is off by default.
 
@@ -44,7 +44,7 @@ pq-doctor cloud aws --from-json ./aws-out/ --json -o aws.json
 | `asset` (unless `--asset`) | the account id | the project id | the subscription id |
 | `labels` (under any `--asset-label`) | `cloud=aws`, `regions=<the regions scanned or seen>` | `cloud=gcp` | `cloud=azure` |
 
-Rows: one per listener, distribution, domain, proxy, gateway policy or app, then one `info` row per certificate (check `cloud-cert`), then data-at-rest/key-custody rows: AWS KMS keys, S3 buckets, RDS instances and EBS default-encryption regions; GCP Cloud Storage buckets and Compute disks; Azure Key Vault keys and Storage accounts (`aws-kms-key`, `aws-s3-encryption`, `aws-rds-encryption`, `aws-ebs-default-encryption`, `gcp-bucket-encryption`, `gcp-disk-encryption`, `azure-keyvault-key`, `azure-storage-encryption`). Certificate rows are not verdicts: every certificate there is classical today, and key exchange is what protects recorded traffic. Their metadata (key algorithm and size, expiry, domains, state) is in the row's `evidence.cloud_cert` and becomes a certificate in `--cbom`; nothing private is read. Data-at-rest/KMS rows are inferred from metadata only; they do not verify deployed encryption or key custody beyond what the API reports. Each check is in the [findings glossary](../reference/findings.md#cloud-accounts).
+Rows: one per listener, distribution, domain, proxy, gateway policy or app, then one `info` row per certificate (check `cloud-cert`), then data-at-rest/key-custody rows: AWS KMS keys, S3 buckets, RDS instances, EFS file systems and EBS default-encryption regions; GCP Cloud Storage buckets, Compute disks, Cloud KMS keys and Cloud SQL instances; Azure Key Vault keys, Storage accounts and managed disks (`aws-kms-key`, `aws-s3-encryption`, `aws-rds-encryption`, `aws-efs-encryption`, `aws-ebs-default-encryption`, `gcp-bucket-encryption`, `gcp-disk-encryption`, `gcp-kms-key`, `gcp-cloudsql-encryption`, `azure-keyvault-key`, `azure-storage-encryption`, `azure-disk-encryption`). Certificate rows are not verdicts: every certificate there is classical today, and key exchange is what protects recorded traffic. Their metadata (key algorithm and size, expiry, domains, state) is in the row's `evidence.cloud_cert` and becomes a certificate in `--cbom`; nothing private is read. Data-at-rest/KMS rows are inferred from metadata only; they do not verify deployed encryption or key custody beyond what the API reports. Each check is in the [findings glossary](../reference/findings.md#cloud-accounts).
 
 `--redact` replaces account, project and subscription ids, resource group and resource names (also inside ARNs and resource ids), host names and addresses with pseudonyms, in every format and in the CBOM. `--strict` and `--min-coverage` work as for every command; with only certificates (info rows) there is nothing to judge (exit 3).
 
@@ -76,9 +76,10 @@ CloudFront's ML-KEM covers viewer (client to edge) connections; CloudFront to yo
 | KMS key (`aws-kms-key`) | `SYMMETRIC_DEFAULT`, `AES_256`, `HMAC_256`/`384`/`512`; `ML_DSA_*`, `ML_KEM_*`, `SLH_DSA_*` key specs | `RSA_*`, `ECC_*`, `SM2` key specs *(partly ready: `AES_128`, `HMAC_224`)* | key spec missing or not classified; rotation/state appear in the detail |
 | S3 bucket (`aws-s3-encryption`) | default `SSEAlgorithm` `AES256` (SSE-S3) or `aws:kms` (SSE-KMS; AES-256 data encryption with a symmetric KMS key) | | no explicit bucket encryption configuration (S3 still applies SSE-S3 by default to new objects since January 2023); configuration not in the input; unrecognised algorithm |
 | RDS instance (`aws-rds-encryption`) | `StorageEncrypted=true` (AES-256 with a symmetric KMS key) | `StorageEncrypted=false` | `StorageEncrypted` missing from the input |
+| EFS file system (`aws-efs-encryption`) | `Encrypted=true` (AES-256 with a symmetric KMS key) | `Encrypted=false` | `Encrypted` missing from the input |
 | EBS default (`aws-ebs-default-encryption`) | `EbsEncryptionByDefault=true` in the region | `EbsEncryptionByDefault=false` | |
 
-Key specs and encryption settings are inferred from API metadata; KMS key custody, rotation status (reported when fetched), existing unencrypted volumes and deployed encryption are only as reliable as the input. `--fix` gives the replacement-key, S3 bucket-encryption, RDS encrypted-snapshot restore and EBS-default commands.
+Key specs and encryption settings are inferred from API metadata; KMS key custody, rotation status (reported when fetched), existing unencrypted volumes and deployed encryption are only as reliable as the input. `--fix` gives the replacement-key, S3 bucket-encryption, RDS encrypted-snapshot restore, EFS encrypted-file-system migration and EBS-default commands.
 
 **What it runs** (read-only, `--output json`):
 
@@ -94,13 +95,14 @@ aws elbv2 describe-listeners --load-balancer-arn <arn>    # per ALB and NLB
 aws apigateway get-domain-names
 aws acm list-certificates --includes keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1
 aws rds describe-db-instances
+aws efs describe-file-systems
 aws ec2 get-ebs-encryption-by-default
 aws kms list-keys
 aws kms describe-key --key-id <key-id>                    # per key
 aws kms get-key-rotation-status --key-id <key-id>         # per key (best effort)
 ```
 
-`acm list-certificates` lists only RSA 1024/2048 certificates unless `--includes keyTypes=...` names the others. Contacted: `sts.<home region>.amazonaws.com`, `ec2.<home region>.amazonaws.com` (with `--all-regions` or in each region), `s3.<home region>.amazonaws.com`, `cloudfront.amazonaws.com`, and `elasticloadbalancing.`, `apigateway.`, `acm.`, `kms.` and `rds.<region>.amazonaws.com` per region.
+`acm list-certificates` lists only RSA 1024/2048 certificates unless `--includes keyTypes=...` names the others. Contacted: `sts.<home region>.amazonaws.com`, `ec2.<home region>.amazonaws.com` (with `--all-regions` or in each region), `s3.<home region>.amazonaws.com`, `cloudfront.amazonaws.com`, and `elasticloadbalancing.`, `apigateway.`, `acm.`, `efs.`, `kms.` and `rds.<region>.amazonaws.com` per region.
 
 **Offline:** run the same commands, one file per command and region (`> elbv2-lbs.eu-west-1.json`, ...), and give the directory. The account id comes from `sts get-caller-identity` or, without it, from the ARNs; regions from the ARNs and host names. `get-bucket-encryption` output has no bucket name: add `"Bucket": "<bucket>"` (the live run does this itself), for example `aws s3api get-bucket-encryption --bucket B | jq '. + {Bucket: "B"}' > s3-enc-B.json`. EBS default-encryption output has no region: add `"Region": "<region>"` (the live run passes it) for each region's file. KMS rotation is merged from `get-key-rotation-status` by the live run; saved `describe-key` output still grades the key spec/usage without it.
 
@@ -123,6 +125,7 @@ aws kms get-key-rotation-status --key-id <key-id>         # per key (best effort
         "s3:ListAllMyBuckets",
         "s3:GetEncryptionConfiguration",
         "rds:DescribeDBInstances",
+        "elasticfilesystem:DescribeFileSystems",
         "kms:ListKeys",
         "kms:DescribeKey",
         "kms:GetKeyRotationStatus"
@@ -170,15 +173,19 @@ gcloud compute ssl-certificates list
 gcloud certificate-manager certificates list
 gcloud storage buckets list
 gcloud compute disks list
+gcloud sql instances list
+gcloud kms keys list --location <location> --keyring <keyring>   # saved output only; never called live
 ```
 
 The `compute` lists cover global and regional resources together. `gcloud certificate-manager certificates list` lists the global location; for regional Certificate Manager certificates, save `gcloud certificate-manager certificates list --location=<region> --format=json` too and give it with `--from-json`. Certificates whose public PEM is in the output get their key algorithm, size and SHA-256 from it. Contacted: `compute.googleapis.com` and `certificatemanager.googleapis.com` (gcloud may also refresh its token at `oauth2.googleapis.com`).
 
-**Data at rest.** `gcloud storage buckets list` and `gcloud compute disks list` add one `pq` row per Cloud Storage bucket (`gcp-bucket-encryption`) and Compute Engine disk (`gcp-disk-encryption`). Google encrypts both with AES-256 at rest by default using Google-managed keys; the row's detail names the CMEK key when `encryption.defaultKmsKeyName` or `diskEncryptionKey.kmsKeyName` is configured and asks you to verify that Cloud KMS key's algorithm (symmetric AES-256 verifies with `GOOGLE_SYMMETRIC_ENCRYPTION`), custody and rotation. The `pq` verdict is an inferred default-encryption fact, not proof that a bucket policy or CMEK configuration is complete; Cloud KMS key inventory is not yet collected live.
+**Data at rest.** `gcloud storage buckets list`, `gcloud compute disks list` and `gcloud sql instances list` add one `pq` row per Cloud Storage bucket (`gcp-bucket-encryption`), Compute Engine disk (`gcp-disk-encryption`) and Cloud SQL instance (`gcp-cloudsql-encryption`). Google encrypts all three with AES-256 at rest by default using Google-managed keys; the row's detail names the CMEK key when `encryption.defaultKmsKeyName`, `diskEncryptionKey.kmsKeyName` or `diskEncryptionConfiguration.kmsKeyName` is configured and asks you to verify that Cloud KMS key's algorithm (symmetric AES-256 verifies with `GOOGLE_SYMMETRIC_ENCRYPTION`), custody and rotation. The `pq` verdict is an inferred default-encryption fact, not proof that a bucket policy or CMEK configuration is complete.
+
+**Cloud KMS keys (saved output).** `gcloud kms keys list --location <location> --keyring <keyring> --project=<id> --format=json` output can be included in `--from-json` (it is not collected live because it requires enumerating locations and key rings): one `gcp-kms-key` row per key, with algorithm from `versionTemplate.algorithm`/`primary.algorithm` (`GOOGLE_SYMMETRIC_ENCRYPTION`, `AES_256`, `HMAC_SHA256+`, `PQ_*`/`ML_DSA*`/`ML_KEM*` `pq`; `AES_128`/`HMAC_224` `partial`; `RSA_*`/`EC_SIGN_*`/`EC_DECRYPT_*` `not_pq`; missing/unknown `info`), plus purpose, primary state and rotation period when present.
 
 **Offline:** the same commands with `--format=json`, one file each. The project comes from the resources' URLs, or from `gcloud config list --format=json`.
 
-**Permissions.** The predefined roles `roles/compute.viewer`, `roles/certificatemanager.viewer` and `roles/storage.buckets.list` (e.g. `roles/storage.objectViewer`/bucket viewer) on the project, or a custom role with only: `compute.targetHttpsProxies.list`, `compute.regionTargetHttpsProxies.list`, `compute.targetSslProxies.list`, `compute.sslPolicies.list`, `compute.regionSslPolicies.list`, `compute.globalForwardingRules.list`, `compute.forwardingRules.list`, `compute.sslCertificates.list`, `compute.regionSslCertificates.list`, `compute.disks.list`, `storage.buckets.list`, `certificatemanager.certs.list`.
+**Permissions.** The predefined roles `roles/compute.viewer`, `roles/certificatemanager.viewer`, `roles/cloudsql.viewer` and `roles/storage.buckets.list` (e.g. `roles/storage.objectViewer`/bucket viewer) on the project, or a custom role with only: `compute.targetHttpsProxies.list`, `compute.regionTargetHttpsProxies.list`, `compute.targetSslProxies.list`, `compute.sslPolicies.list`, `compute.regionSslPolicies.list`, `compute.globalForwardingRules.list`, `compute.forwardingRules.list`, `compute.sslCertificates.list`, `compute.regionSslCertificates.list`, `compute.disks.list`, `cloudsql.instances.list`, `storage.buckets.list`, `certificatemanager.certs.list`. Cloud KMS keys arrive only via saved output (give the `gcloud kms keys list` JSON with `--from-json`).
 
 ## Azure
 
@@ -210,17 +217,19 @@ az afd endpoint list --profile-name <profile> --resource-group <rg>        # per
 az afd custom-domain list --profile-name <profile> --resource-group <rg>   # per Front Door profile
 az webapp list
 az storage account list
+az disk list
 az keyvault list
 az keyvault certificate list --vault-name <vault>                          # per vault
 az keyvault certificate show --id <certificate id>                         # per certificate
 az keyvault key list --vault-name <vault>                                  # per vault
 az keyvault key show --id <key id>                                         # per key
+az keyvault key rotation-policy show --vault-name <vault> --name <key>     # per key (best effort)
 ```
 
 `az keyvault certificate show` returns the certificate's metadata and policy (key type and size, subject, names, expiry); pq-doctor never calls `az keyvault secret show`, which would return the private key. Contacted: `management.azure.com` and `<vault>.vault.azure.net` per Key Vault (az may also refresh its token at `login.microsoftonline.com`).
 
-**Data at rest and Key Vault keys.** `az keyvault key list` + `az keyvault key show` add one `azure-keyvault-key` row per key: `ML-DSA`/`ML-KEM`/`SLH` key types `pq`; `RSA`/`RSA-HSM`/`EC`/`EC-HSM` `not_pq` (classical asymmetric); `oct` or missing/unknown `info`. Only metadata (`kid`, `kty`, `key_ops`, attributes) is read — never private key material or secrets. `az storage account list` adds one `azure-storage-encryption` row per account: platform-managed `Microsoft.Storage` encryption `pq` (AES-256), customer-managed Key Vault keys `info` (verify the Key Vault key type/custody), disabled services `not_pq`, missing metadata `info`. `--fix` gives the key-rotation and storage-encryption steps.
+**Data at rest and Key Vault keys.** `az keyvault key list` + `az keyvault key show` add one `azure-keyvault-key` row per key: `ML-DSA`/`ML-KEM`/`SLH` key types `pq`; `RSA`/`RSA-HSM`/`EC`/`EC-HSM` `not_pq` (classical asymmetric); `oct` or missing/unknown `info`. Only metadata (`kid`, `kty`, `key_ops`, attributes) and rotation-policy metadata when readable are read — never private key material or secrets. `az storage account list` adds one `azure-storage-encryption` row per account: platform-managed `Microsoft.Storage` encryption `pq` (AES-256), customer-managed Key Vault keys `info` (verify the Key Vault key type/custody), disabled services `not_pq`, missing metadata `info`. `az disk list` adds one `azure-disk-encryption` row per managed disk: `EncryptionAtRestWithPlatformKey` `pq` (platform-managed keys, AES-256), customer-managed Key Vault key encryption `info` (verify key type/custody), missing metadata `info`. `--fix` gives the key-rotation and storage-encryption steps.
 
-**Offline:** the same commands, one file each (`az keyvault key show` outputs work directly; `az keyvault key list` alone has no `kty`, so include `show` output for key types). The subscription comes from `az account show`, or from the resource ids.
+**Offline:** the same commands, one file each (`az keyvault key show` outputs work directly; `az keyvault key list` alone has no `kty`, so include `show` output for key types; rotation-policy output can be attached as a `rotationPolicy` field to a key-show object). The subscription comes from `az account show`, or from the resource ids.
 
 **Permissions.** The built-in **Reader** role on the subscription covers everything including Storage accounts, but not Key Vault certificates/keys. For those: **Key Vault Reader** on each vault that uses Azure RBAC ("read metadata of key vaults and its certificates, keys, and secrets", without secret values or key material: [built-in roles](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/security#key-vault-reader)), or the `list` and `get` certificate/key permissions in a vault's access policy. Without them the vault is a note under the table.

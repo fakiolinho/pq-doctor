@@ -116,6 +116,19 @@ fn aws_from_saved_output() {
         ]
     );
     assert_eq!(
+        by_check(&v, "aws-efs-encryption"),
+        [
+            (
+                "EFS file system fs-0123456789abcdef0 encryption".into(),
+                "pq".into()
+            ),
+            (
+                "EFS file system fs-0fedcba9876543210 encryption".into(),
+                "not_pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
         by_check(&v, "aws-ebs-default-encryption"),
         [
             ("EBS default encryption (eu-west-1)".into(), "pq".into()),
@@ -212,6 +225,21 @@ fn gcp_and_azure_from_saved_output() {
             ("Compute Engine disk shop-data".into(), "pq".into()),
         ]
     );
+    assert_eq!(
+        by_check(&v, "gcp-kms-key"),
+        [
+            ("Cloud KMS key data-key".into(), "pq".into()),
+            ("Cloud KMS key pq-key".into(), "pq".into()),
+            ("Cloud KMS key signing-key".into(), "not_pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "gcp-cloudsql-encryption"),
+        [
+            ("Cloud SQL instance shop-sql".into(), "pq".into()),
+            ("Cloud SQL instance shop-sql-gmek".into(), "pq".into()),
+        ]
+    );
     let v = report(&[
         "cloud",
         "azure",
@@ -240,6 +268,13 @@ fn gcp_and_azure_from_saved_output() {
                 "info".into()
             ),
             ("Storage account shopstorage encryption".into(), "pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "azure-disk-encryption"),
+        [
+            ("Managed disk shop-data encryption".into(), "pq".into()),
+            ("Managed disk shop-keys encryption".into(), "info".into()),
         ]
     );
     // One file works as well as a directory.
@@ -284,6 +319,10 @@ fn redact_hides_accounts_and_names() {
                 "shop-db",
                 "11111111-2222-3333-4444-555555555555",
                 "66666666-7777-8888-9999-000000000000",
+                "fs-0123456789abcdef0",
+                "fs-0fedcba9876543210",
+                "shop-shared",
+                "legacy-shared",
             ][..],
         ),
         (
@@ -298,6 +337,12 @@ fn redact_hides_accounts_and_names() {
                 "shop-data",
                 "bucket-key",
                 "disk-key",
+                "data-key",
+                "pq-key",
+                "signing-key",
+                "sql-key",
+                "shop-sql",
+                "shop-sql-gmek",
             ][..],
         ),
         (
@@ -314,6 +359,8 @@ fn redact_hides_accounts_and_names() {
                 "shopstorage",
                 "shop-rsa",
                 "shop-aes",
+                "shop-data",
+                "shop-keys",
             ][..],
         ),
     ] {
@@ -432,13 +479,16 @@ fn plans() {
         "REFUSED (needs --online): aws sts get-caller-identity (--region eu-west-1)",
         "in eu-west-1, us-east-1: aws elbv2 describe-load-balancers",
         "aws rds describe-db-instances",
+        "aws efs describe-file-systems",
         "aws kms list-keys and per key describe-key and get-key-rotation-status",
         "aws s3api list-buckets and per bucket aws s3api get-bucket-encryption",
         "acm.us-east-1.amazonaws.com:443/tcp",
+        "efs.us-east-1.amazonaws.com:443/tcp",
         "kms.us-east-1.amazonaws.com:443/tcp",
         "rds.us-east-1.amazonaws.com:443/tcp",
         "cloudfront:ListDistributions",
         "s3:GetEncryptionConfiguration",
+        "elasticfilesystem:DescribeFileSystems",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
     }
@@ -468,6 +518,11 @@ fn plans() {
         .unwrap()
         .iter()
         .any(|r| r == "gcloud compute disks list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud sql instances list --project=p-1 --format=json"));
     // From files with --probe: the endpoints it would contact.
     let o = run(&[
         "cloud",
@@ -488,8 +543,10 @@ fn plans() {
     let plan = String::from_utf8_lossy(&o.stdout);
     for want in [
         "az storage account list",
+        "az disk list",
         "az keyvault key list",
         "az keyvault key show",
+        "az keyvault key rotation-policy show",
         "Key Vault Reader",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");

@@ -961,7 +961,7 @@ pub fn cloud(
                 }
                 runs.push(format!("{gate}aws cloudfront list-distributions"));
                 runs.push(format!(
-                    "{gate}in {}: aws elbv2 describe-load-balancers, describe-listeners (per ALB/NLB); aws apigateway get-domain-names; aws acm list-certificates --includes {}; aws rds describe-db-instances; aws ec2 get-ebs-encryption-by-default; aws kms list-keys and per key describe-key and get-key-rotation-status (read-only, --output json)",
+                    "{gate}in {}: aws elbv2 describe-load-balancers, describe-listeners (per ALB/NLB); aws apigateway get-domain-names; aws acm list-certificates --includes {}; aws rds describe-db-instances; aws efs describe-file-systems; aws ec2 get-ebs-encryption-by-default; aws kms list-keys and per key describe-key and get-key-rotation-status (read-only, --output json)",
                     regions.join(", "),
                     crate::cloud::aws::ACM_KEY_TYPES
                 ));
@@ -973,7 +973,7 @@ pub fn cloud(
                     crate::cloud::aws::api_hosts(&home, &regions, scope.all_regions)
                         .join(":443/tcp, ")
                 ));
-                privileges.push(s("AWS credentials allowed (read-only): sts:GetCallerIdentity, ec2:DescribeRegions (--all-regions), ec2:GetEbsEncryptionByDefault, elasticloadbalancing:DescribeLoadBalancers, elasticloadbalancing:DescribeListeners, cloudfront:ListDistributions, apigateway:GET on /domainnames, acm:ListCertificates, s3:ListAllMyBuckets, s3:GetEncryptionConfiguration, rds:DescribeDBInstances, kms:ListKeys, kms:DescribeKey, kms:GetKeyRotationStatus"));
+                privileges.push(s("AWS credentials allowed (read-only): sts:GetCallerIdentity, ec2:DescribeRegions (--all-regions), ec2:GetEbsEncryptionByDefault, elasticloadbalancing:DescribeLoadBalancers, elasticloadbalancing:DescribeListeners, cloudfront:ListDistributions, apigateway:GET on /domainnames, acm:ListCertificates, s3:ListAllMyBuckets, s3:GetEncryptionConfiguration, rds:DescribeDBInstances, elasticfilesystem:DescribeFileSystems, kms:ListKeys, kms:DescribeKey, kms:GetKeyRotationStatus"));
             }
             Provider::Gcp => {
                 let project = scope.project.unwrap_or("<gcloud config get-value project>");
@@ -988,7 +988,7 @@ pub fn cloud(
                     "{gate}{}:443/tcp: the Google Cloud APIs, HTTPS, {via} (gcloud may also refresh its token at oauth2.googleapis.com)",
                     crate::cloud::gcp::API_HOSTS.join(":443/tcp, ")
                 ));
-                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer, roles/certificatemanager.viewer and roles/storage.objectViewer/bucket viewer as needed on the project (or the list permissions in the cloud guide); Cloud Storage buckets and Compute disks are listed with the same viewer roles"));
+                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer, roles/certificatemanager.viewer, roles/storage.objectViewer/bucket viewer and roles/cloudsql.viewer as needed on the project (or the list permissions in the cloud guide); Cloud KMS keys are accepted from saved gcloud JSON only"));
             }
             Provider::Azure => {
                 let sub = scope
@@ -997,10 +997,10 @@ pub fn cloud(
                     .unwrap_or_default();
                 runs.push(format!("{gate}az account show{sub}"));
                 runs.push(format!(
-                    "{gate}az network application-gateway list; az afd profile list, and per Front Door profile az afd endpoint list, az afd custom-domain list; az webapp list; az storage account list; az keyvault list (read-only, -o json){sub}"
+                    "{gate}az network application-gateway list; az afd profile list, and per Front Door profile az afd endpoint list, az afd custom-domain list; az webapp list; az storage account list; az disk list; az keyvault list (read-only, -o json){sub}"
                 ));
                 runs.push(format!(
-                    "{gate}per vault: az keyvault certificate list, az keyvault certificate show, az keyvault key list, az keyvault key show (metadata and policy; never secrets or private keys)"
+                    "{gate}per vault: az keyvault certificate list, az keyvault certificate show, az keyvault key list, az keyvault key show, az keyvault key rotation-policy show (metadata and policy; never secrets or private keys)"
                 ));
                 outbound.push(format!(
                     "{gate}{}:443/tcp and <vault>.vault.azure.net:443/tcp per Key Vault: the Azure APIs, HTTPS, {via} (az may also refresh its token at login.microsoftonline.com)",
