@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.32.1 - 2026-12-22
+
 ### Changed
 
 - **Deployment runtime list.** `code-deploy-runtime` now renders its Dockerfile stages and Compose services as an inline list under the row (final runtime stage first, then build stages, then Compose services) with a short summary line above, instead of one long semicolon-separated paragraph; `--brief` keeps the compact summary.
