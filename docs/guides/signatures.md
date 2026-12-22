@@ -96,5 +96,5 @@ its offered host-key algorithms. The report's `scope` is `signatures`, and its
   of its `--target` endpoints (the same checks as this command) and the
   certificate/SSH public-key inventory under the audited path into
   `auth-evidence.json`, grading the `authentication-signatures` claim of
-  `pq-doctor-attestation/3` (and `/2`). Legacy `pq-doctor-attestation/1` packs
+  `pq-doctor-attestation/4` (and `/3`/`/2`). Legacy `pq-doctor-attestation/1` packs
   still report that claim as `not_assessed`.

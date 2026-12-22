@@ -34,7 +34,7 @@ A call that fails for lack of permission (one service, one vault) becomes a note
 pq-doctor cloud aws --from-json ./aws-out/ --json -o aws.json
 ```
 
-`--from-json` takes files and directories (their `*.json` files, not recursive), and is repeatable.
+`--from-json` takes files and directories (their `*.json` files, not recursive), and is repeatable. The same saved JSON can be attached to an attestation with `pq-doctor attest ... --cloud aws|gcp|azure --cloud-json DIR`, which adds its cloud/KMS data-at-rest rows to `cloud-evidence.json`.
 
 ## The report
 

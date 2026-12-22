@@ -1462,7 +1462,7 @@ enum Cmd {
         #[command(flatten)]
         wait: Wait,
     },
-    /// Build a signed post-quantum readiness attestation (.zip, format pq-doctor-attestation/3): audit the project, this host (unless --no-host) and targets, probe targets for signature readiness, scan the path for certificate/SSH public keys, record source/config data-at-rest and key-custody inventory, and add attestation.json plus auth-evidence.json and data-evidence.json with explicit claims, subject binding, evidence hashes, validity and limitations. Requires -o FILE.zip, --sign-key and --sign-pq-key.
+    /// Build a signed post-quantum readiness attestation (.zip, format pq-doctor-attestation/4): audit the project, this host (unless --no-host) and targets, probe targets for signature readiness, scan the path for certificate/SSH public keys and keystore metadata, record source/config data-at-rest and key-custody inventory, and optionally include cloud/KMS data-at-rest rows from saved cloud CLI JSON as cloud-evidence.json. Adds attestation.json plus auth-evidence.json, data-evidence.json and cloud-evidence.json with explicit claims, subject binding, evidence hashes, validity and limitations. Requires -o FILE.zip, --sign-key and --sign-pq-key.
     #[command(display_order = 26)]
     Attest {
         /// Repository or source directory to audit
@@ -1480,6 +1480,12 @@ enum Cmd {
         /// Optional verifier challenge nonce to bind this attestation to a request
         #[arg(long, value_name = "NONCE", value_parser = attestation::parse_nonce)]
         nonce: Option<String>,
+        /// Include cloud/KMS data-at-rest rows from saved cloud CLI JSON (aws, gcp or azure); requires --cloud-json
+        #[arg(long, value_enum, requires = "cloud_json")]
+        cloud: Option<cloud::Provider>,
+        /// Saved cloud CLI JSON files or directories to include in cloud-evidence.json (repeatable); requires --cloud
+        #[arg(long = "cloud-json", value_name = "FILE|DIR", requires = "cloud")]
+        cloud_json: Vec<PathBuf>,
         #[command(flatten)]
         judge: Judge,
         #[command(flatten)]
@@ -2296,6 +2302,23 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 p
             };
             p.command = name.into();
+            if let Some(Cmd::Attest {
+                cloud: Some(provider),
+                cloud_json,
+                ..
+            }) = &cli.command
+            {
+                p.reads.push(format!(
+                    "cloud {}: saved {} CLI JSON files ({})",
+                    provider.word(),
+                    provider.cli(),
+                    cloud_json
+                        .iter()
+                        .map(|f| f.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
             if *no_host {
                 p.reads = vec![format!(
                     "{}: source files (all supported stacks)",
@@ -2497,7 +2520,10 @@ fn cloud_flags(
 
 /// `cloud --from-json`: the saved CLI output, judged.
 fn cloud_from_files(p: cloud::Provider, files: &[PathBuf]) -> Result<cloud::Analysis> {
-    let now = now() as i64;
+    cloud_from_files_at(p, files, now() as i64)
+}
+
+fn cloud_from_files_at(p: cloud::Provider, files: &[PathBuf], now: i64) -> Result<cloud::Analysis> {
     let inputs = cloud::read_inputs(files)?;
     Ok(match p {
         cloud::Provider::Aws => {
@@ -2788,6 +2814,7 @@ fn bundle_like(
     no_host: bool,
     timeout: Duration,
     spec: Option<bundle::AttestationSpec<'_>>,
+    cloud_inputs: Option<(cloud::Provider, &[PathBuf])>,
 ) -> Result<ExitCode> {
     let purpose = if spec.is_some() {
         "attest target"
@@ -2837,6 +2864,20 @@ fn bundle_like(
     let coverage = Coverage::of(&findings);
     let report = cli.report("audit", findings.clone(), coverage, None);
     let created_at = report.generated_at_unix;
+    let mut cloud_evidence = if let Some((provider, files)) = cloud_inputs {
+        let analysis = cloud_from_files_at(provider, files, created_at as i64)?;
+        Some(attestation::CloudEvidence::from_analysis(
+            provider.word(),
+            &analysis.rows,
+        ))
+    } else {
+        None
+    };
+    if let Some(r) = redact::active() {
+        if let Some(ev) = cloud_evidence.as_mut() {
+            ev.redact(r);
+        }
+    }
     let mut report_value = serde_json::to_value(&report)?;
     cli.sign_value(&mut report_value)?;
     let meta = html::Meta {
@@ -2867,6 +2908,7 @@ fn bundle_like(
         attestation: spec,
         attestation_auth: auth_evidence.as_ref(),
         attestation_data: data_evidence.as_ref(),
+        attestation_cloud: cloud_evidence.as_ref(),
         targets,
     })?;
     write_private(output, &built.bytes).with_context(|| format!("writing {}", output.display()))?;
@@ -4384,13 +4426,15 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             targets,
             no_host,
             ..
-        }) => bundle_like(&cli, path, targets, *no_host, timeout, None),
+        }) => bundle_like(&cli, path, targets, *no_host, timeout, None, None),
         Some(Cmd::Attest {
             path,
             targets,
             no_host,
             valid_days,
             nonce,
+            cloud,
+            cloud_json,
             ..
         }) => bundle_like(
             &cli,
@@ -4402,6 +4446,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 valid_days: *valid_days,
                 nonce: nonce.as_deref(),
             }),
+            (*cloud).map(|p| (p, cloud_json.as_slice())),
         ),
         Some(Cmd::Countersign {
             pack,

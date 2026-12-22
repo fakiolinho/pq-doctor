@@ -170,14 +170,14 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
     );
 
     let att: Value = serde_json::from_slice(&read_bytes(&out, "attestation.json")).unwrap();
-    assert_eq!(att["format"], "pq-doctor-attestation/3");
+    assert_eq!(att["format"], "pq-doctor-attestation/4");
     assert_eq!(att["subject"]["asset"], "Acme Payments API");
     assert_eq!(att["subject"]["scope"], "audit");
     assert_eq!(att["subject"]["labels"]["supplier"], "Acme Payments");
     assert_eq!(att["subject"]["labels"]["owner"], "Platform Security");
     assert_eq!(att["subject"]["labels"]["environment"], "production");
     assert_eq!(att["nonce"], "bank-challenge-42");
-    assert_eq!(att["ruleset"]["id"], "pq-doctor-readiness/3");
+    assert_eq!(att["ruleset"]["id"], "pq-doctor-readiness/4");
     assert_eq!(att["ruleset"]["tool"], "pq-doctor");
     assert_eq!(att["ruleset"]["profile"], "pq");
 
@@ -220,7 +220,7 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
     assert_eq!(data_claim["coverage"]["total"], 0);
     assert_eq!(
         data_claim["evidence"],
-        serde_json::json!(["data-evidence.json"])
+        serde_json::json!(["data-evidence.json", "cloud-evidence.json"])
     );
     assert_eq!(claim("cryptographic-inventory")["status"], "reported");
     assert!(!att["limitations"].as_array().unwrap().is_empty());
@@ -234,6 +234,7 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
         "README.txt",
         "auth-evidence.json",
         "data-evidence.json",
+        "cloud-evidence.json",
         "cbom.json",
         "report.html",
         "report.json",
@@ -245,7 +246,11 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
         );
     }
     assert!(!evidence.contains(&"attestation.json"));
-    assert_eq!(att["evidence"].as_array().unwrap().len(), 7);
+    assert_eq!(att["evidence"].as_array().unwrap().len(), 8);
+    let cloud_ev: Value = serde_json::from_slice(&read_bytes(&out, "cloud-evidence.json")).unwrap();
+    assert_eq!(cloud_ev["format"], "pq-doctor-cloud-evidence/1");
+    assert_eq!(cloud_ev["provider"], "");
+    assert!(cloud_ev["rows"].as_array().unwrap().is_empty());
 
     let fp = report["signature"]["fingerprint"]
         .as_str()
@@ -261,8 +266,8 @@ fn attestation_verifies_with_pq_signature_claims_and_subject() {
     assert_eq!(v["verified"], true);
     assert_eq!(v["pq_cosignature"]["algorithm"], "ML-DSA-65");
     assert_eq!(v["pq_cosignature"]["verified"], true);
-    assert_eq!(v["files"].as_array().unwrap().len(), 8);
-    assert_eq!(v["attestation"]["format"], "pq-doctor-attestation/3");
+    assert_eq!(v["files"].as_array().unwrap().len(), 9);
+    assert_eq!(v["attestation"]["format"], "pq-doctor-attestation/4");
     assert_eq!(v["attestation"]["asset"], "Acme Payments API");
     assert_eq!(v["attestation"]["scope"], "audit");
     assert_eq!(v["attestation"]["nonce"], "bank-challenge-42");
@@ -809,8 +814,8 @@ fn attestation_v3_grades_signatures_and_data_at_rest_with_policy_gates() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
 
     let att: Value = serde_json::from_slice(&read_bytes(&out, "attestation.json")).unwrap();
-    assert_eq!(att["format"], "pq-doctor-attestation/3");
-    assert_eq!(att["ruleset"]["id"], "pq-doctor-readiness/3");
+    assert_eq!(att["format"], "pq-doctor-attestation/4");
+    assert_eq!(att["ruleset"]["id"], "pq-doctor-readiness/4");
     let claim = |id: &str| {
         att["claims"]
             .as_array()
@@ -840,7 +845,10 @@ fn attestation_v3_grades_signatures_and_data_at_rest_with_policy_gates() {
     assert_eq!(data["counts"]["total"], 2, "{data}");
     assert_eq!(data["coverage"]["total"], 2, "{data}");
     assert_eq!(data["coverage"]["percent"], 50, "{data}");
-    assert_eq!(data["evidence"], serde_json::json!(["data-evidence.json"]));
+    assert_eq!(
+        data["evidence"],
+        serde_json::json!(["data-evidence.json", "cloud-evidence.json"])
+    );
 
     let auth_ev: Value = serde_json::from_slice(&read_bytes(&out, "auth-evidence.json")).unwrap();
     assert_eq!(auth_ev["format"], "pq-doctor-auth-evidence/1");
@@ -878,7 +886,7 @@ fn attestation_v3_grades_signatures_and_data_at_rest_with_policy_gates() {
         serde_json::json!({
             "format": "pq-doctor-policy/1",
             "require_attestation": true,
-            "allowed_attestation_formats": ["pq-doctor-attestation/3"],
+            "allowed_attestation_formats": ["pq-doctor-attestation/4"],
             "allowed_signature_status": ["not_pq"],
             "allowed_data_at_rest_status": ["partial"]
         }),
@@ -1041,8 +1049,91 @@ fn attestation_v3_grades_aes256_data_at_rest_as_pq() {
         serde_json::to_vec_pretty(&serde_json::json!({
             "format": "pq-doctor-policy/1",
             "require_attestation": true,
-            "allowed_attestation_formats": ["pq-doctor-attestation/3"],
+            "allowed_attestation_formats": ["pq-doctor-attestation/4"],
             "allowed_data_at_rest_status": ["pq"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        policy.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["verified"], true);
+    assert_eq!(v["policy"]["passed"], true);
+}
+
+#[test]
+fn attestation_v4_includes_cloud_data_at_rest_evidence() {
+    let d = dir();
+    let project = project();
+    let (ed, pq) = keys(&d, "operator");
+    let out = d.join("cloud-evidence-attestation.zip");
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cloud/aws");
+    let o = run(&[
+        "attest",
+        project.to_str().unwrap(),
+        "--no-host",
+        "--cloud",
+        "aws",
+        "--cloud-json",
+        fixtures.to_str().unwrap(),
+        "-o",
+        out.to_str().unwrap(),
+        "--sign-key",
+        ed.to_str().unwrap(),
+        "--sign-pq-key",
+        pq.to_str().unwrap(),
+        "--asset",
+        "Acme Cloud API",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+
+    let cloud_ev: Value = serde_json::from_slice(&read_bytes(&out, "cloud-evidence.json")).unwrap();
+    assert_eq!(cloud_ev["format"], "pq-doctor-cloud-evidence/1");
+    assert_eq!(cloud_ev["provider"], "aws");
+    assert_eq!(cloud_ev["rows"].as_array().unwrap().len(), 8, "{cloud_ev}");
+    assert!(cloud_ev["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["check"] == "aws-kms-key"));
+
+    let att: Value = serde_json::from_slice(&read_bytes(&out, "attestation.json")).unwrap();
+    let data = att["claims"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "symmetric-and-data-at-rest")
+        .unwrap();
+    assert_eq!(data["status"], "partial", "{data}");
+    assert_eq!(data["counts"]["pq"], 4, "{data}");
+    assert_eq!(data["counts"]["not_pq"], 3, "{data}");
+    assert_eq!(data["counts"]["info"], 1, "{data}");
+    assert_eq!(data["counts"]["total"], 8, "{data}");
+    assert_eq!(data["coverage"]["total"], 7, "{data}");
+    assert_eq!(
+        data["evidence"],
+        serde_json::json!(["data-evidence.json", "cloud-evidence.json"])
+    );
+
+    let report: Value = serde_json::from_slice(&read_bytes(&out, "report.json")).unwrap();
+    let fp = report["signature"]["fingerprint"].as_str().unwrap();
+    let policy = d.join("cloud-policy.json");
+    fs::write(
+        &policy,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "allowed_attestation_formats": ["pq-doctor-attestation/4"],
+            "allowed_data_at_rest_status": ["partial"]
         }))
         .unwrap(),
     )
@@ -1409,7 +1500,7 @@ fn verify_json_contract_is_stable_for_control_planes() {
     ] {
         assert!(a.contains_key(key), "attestation.{key} missing");
     }
-    assert_eq!(a["format"], "pq-doctor-attestation/3");
+    assert_eq!(a["format"], "pq-doctor-attestation/4");
     assert_eq!(a["asset"], "Acme Payments API");
     let claim = &a["claims"].as_array().unwrap()[0];
     for key in ["id", "title", "status", "summary", "counts", "coverage"] {

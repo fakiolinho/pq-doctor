@@ -48,6 +48,10 @@ pub struct Inputs<'a> {
     /// `data-evidence.json` when building an attestation. `None` writes an
     /// empty inventory.
     pub attestation_data: Option<&'a attestation::DataEvidence>,
+    /// The v4 cloud/KMS data-at-rest evidence written as
+    /// `cloud-evidence.json` when building an attestation. `None` writes an
+    /// empty inventory.
+    pub attestation_cloud: Option<&'a attestation::CloudEvidence>,
     /// The `--target` endpoints passed to the audit, recorded in the attestation.
     pub targets: &'a [String],
 }
@@ -140,6 +144,7 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     if inp.attestation.is_some() {
         out.push_str("  auth-evidence.json  live signature probes and certificate/SSH public-key inventory behind the authentication-signatures claim\n");
         out.push_str("  data-evidence.json  symmetric/at-rest encryption and key-custody source references behind the symmetric-and-data-at-rest claim\n");
+        out.push_str("  cloud-evidence.json  cloud/KMS data-at-rest rows included from saved cloud CLI JSON\n");
         out.push_str("  attestation.json  signed post-quantum readiness attestation (claims, subject, validity, limitations)\n");
     }
     out.push_str("  README.txt   this file and methodology\n");
@@ -151,9 +156,9 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     out.push_str("- Source findings are evidence of pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime scans/probes.\n");
     if inp.attestation.is_some() {
         out.push_str("\nAttestation\n-----------\n");
-        out.push_str("- Format: pq-doctor-attestation/3.\n");
+        out.push_str("- Format: pq-doctor-attestation/4.\n");
         out.push_str("- This is a self-declared, evidence-backed readiness statement for the asset above, signed by the bundle signer with Ed25519 and ML-DSA-65 (required for an attestation). It is not an independent certification.\n");
-        out.push_str("- authentication-signatures is graded from auth-evidence.json (live probes of --target endpoints and certificate/SSH public-key files); symmetric-and-data-at-rest is graded from data-evidence.json (source/config symmetric encryption and key-custody references).\n");
+        out.push_str("- authentication-signatures is graded from auth-evidence.json (live probes of --target endpoints and certificate/SSH public-key files); symmetric-and-data-at-rest is graded from data-evidence.json (source/config symmetric encryption and key-custody references) plus cloud-evidence.json (cloud/KMS data-at-rest rows from --cloud/--cloud-json).\n");
         out.push_str("- See attestation.json for the claims, evidence hashes, ruleset digest, validity window, optional nonce and limitations.\n");
     }
     if !inp.footer.trim().is_empty() {
@@ -219,6 +224,14 @@ pub fn build(inp: &Inputs) -> Result<Built> {
         files.push((
             attestation::DATA_EVIDENCE_FILE.to_string(),
             data.to_bytes()?,
+        ));
+        let cloud = inp
+            .attestation_cloud
+            .cloned()
+            .unwrap_or_else(attestation::CloudEvidence::empty);
+        files.push((
+            attestation::CLOUD_EVIDENCE_FILE.to_string(),
+            cloud.to_bytes()?,
         ));
         let att = attestation::build(
             inp.report,
@@ -345,6 +358,7 @@ mod tests {
             attestation: None,
             attestation_auth: None,
             attestation_data: None,
+            attestation_cloud: None,
             targets: &[],
         })
         .unwrap();
@@ -404,6 +418,7 @@ mod tests {
             attestation: None,
             attestation_auth: None,
             attestation_data: None,
+            attestation_cloud: None,
             targets: &[],
         })
         .unwrap();
