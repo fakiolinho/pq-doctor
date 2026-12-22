@@ -1,5 +1,7 @@
 //! `pq-doctor cloud aws`: ALB/NLB listeners, CloudFront distributions,
-//! API Gateway custom domains, and ACM certificates for the CBOM.
+//! API Gateway custom domains, ACM certificates for the CBOM, and
+//! data-at-rest/KMS inventory (KMS keys, S3 bucket encryption, RDS storage
+//! encryption and EBS default encryption).
 //!
 //! Verdicts, from the resources' TLS settings (no connection):
 //! - ALB/NLB listeners: the SSL policy name, as `ecs` judges it (AWS's PQ
@@ -16,17 +18,46 @@
 //!   the list, and AWS doesn't say whether their CloudFront edge's ML-KEM
 //!   applies: unknown.
 //!   https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies-list.html
+//!
+//! Data-at-rest/KMS verdicts, from the resources' metadata (no connection):
+//! - KMS keys: `SYMMETRIC_DEFAULT`/AES-256/HMAC-256+ are PQ-ready symmetric
+//!   keys; RSA, ECC and SM2 key specs are classical asymmetric keys; ML-DSA,
+//!   ML-KEM and SLH-DSA specs are PQ-ready; unknown specs are info.
+//! - S3 buckets: default `AES256` (SSE-S3) or `aws:kms` (SSE-KMS, AES-256
+//!   data encryption with a symmetric KMS key) is PQ ready; no explicit
+//!   configuration is info (S3 still applies SSE-S3 by default since 2023).
+//! - RDS instances: `StorageEncrypted=true` is PQ ready (AES-256 storage
+//!   encryption with a symmetric KMS key); `false` is not PQ ready.
+//! - EBS default encryption (`get-ebs-encryption-by-default`): enabled is PQ
+//!   ready, disabled is not PQ ready.
+//!
+//! Data-at-rest verdicts are inferred from metadata and do not verify deployed
+//! encryption or KMS key custody/rotation beyond what the API reports.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{bail, Result};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::{last, parse_time, s, Analysis, CloudCert};
 use crate::heal::{Remedy, Step};
 use crate::report::{Finding, Status};
 use crate::target::{Kind, Target};
 use crate::tls::StartTls;
+
+fn step(text: impl Into<String>) -> Step {
+    Step {
+        text: text.into(),
+        code: None,
+    }
+}
+
+fn code(text: impl Into<String>, code: impl Into<String>) -> Step {
+    Step {
+        text: text.into(),
+        code: Some(code.into()),
+    }
+}
 
 /// The aws CLI's JSON, gathered from files or calls.
 #[derive(Debug, Default)]
@@ -43,6 +74,18 @@ pub struct Data {
     pub certs: Vec<Value>,
     /// `aws sts get-caller-identity` → `Account`.
     pub account: Option<String>,
+    /// `aws kms describe-key` → `KeyMetadata` objects (`KeyRotationEnabled`
+    /// merged in when the fetch could read it).
+    pub kms_keys: Vec<Value>,
+    /// `aws s3api list-buckets` → bucket names.
+    pub s3_buckets: Vec<String>,
+    /// `aws s3api get-bucket-encryption` configs by bucket, with `None` for
+    /// buckets with no explicit encryption configuration.
+    pub s3_encryption: BTreeMap<String, Option<Value>>,
+    /// `aws rds describe-db-instances` → `DBInstances`.
+    pub rds_instances: Vec<Value>,
+    /// `aws ec2 get-ebs-encryption-by-default` per region (`""` when unknown).
+    pub ebs_default: Vec<(String, bool)>,
     /// The regions scanned.
     pub regions: BTreeSet<String>,
     /// Calls that failed (no permission, service not in the region).
@@ -103,6 +146,43 @@ impl Data {
             self.certs.extend(c);
             known = true;
         }
+        if let Some(meta) = v.get("KeyMetadata").filter(|m| m.is_object()) {
+            if meta.get("KeyId").is_some() || meta.get("Arn").is_some() {
+                self.kms_keys.push(meta.clone());
+                known = true;
+            }
+        }
+        if let Some(bs) = arr("Buckets") {
+            for b in bs {
+                let name = s(&b, "Name");
+                if !name.is_empty() && !self.s3_buckets.iter().any(|x| x == name) {
+                    self.s3_buckets.push(name.to_string());
+                }
+            }
+            known = true;
+        }
+        if let Some(bucket) = v.get("Bucket").and_then(Value::as_str) {
+            let cfg = v
+                .get("ServerSideEncryptionConfiguration")
+                .filter(|x| !x.is_null())
+                .cloned();
+            self.s3_encryption.insert(bucket.to_string(), cfg);
+            known = true;
+        }
+        if let Some(dbs) = arr("DBInstances") {
+            self.rds_instances.extend(dbs);
+            known = true;
+        }
+        if let Some(enabled) = v.get("EbsEncryptionByDefault").and_then(Value::as_bool) {
+            let r = v
+                .get("Region")
+                .and_then(Value::as_str)
+                .filter(|x| !x.is_empty())
+                .or(region)
+                .unwrap_or("");
+            self.ebs_default.push((r.to_string(), enabled));
+            known = true;
+        }
         if v.get("Account").is_some() && v.get("Arn").is_some() {
             self.account = Some(s(v, "Account").to_string());
             known = true;
@@ -114,7 +194,10 @@ impl Data {
             if v.get("Certificate").is_some() {
                 bail!("this is `aws acm describe-certificate` output: give `aws acm list-certificates --includes keyTypes=...` output");
             }
-            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates` or `aws sts get-caller-identity` output");
+            if v.get("ServerSideEncryptionConfiguration").is_some() {
+                bail!("this is `aws s3api get-bucket-encryption` output without a bucket name: add \"Bucket\": \"<name>\" (the live run does this itself)");
+            }
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
         }
         if let Some(r) = region {
             self.regions.insert(r.to_string());
@@ -161,6 +244,54 @@ fn acm_key(k: &str) -> (String, Option<u32>, Option<String>) {
         );
     }
     (k, None, None)
+}
+
+/// Grade an AWS KMS key spec for data-at-rest/key-custody readiness.
+fn kms_key_assessment(spec: &str) -> (Status, &'static str) {
+    let u = spec.to_ascii_uppercase();
+    if u.starts_with("ML_DSA")
+        || u.starts_with("ML-DSA")
+        || u.starts_with("ML_KEM")
+        || u.starts_with("ML-KEM")
+        || u.starts_with("SLH_DSA")
+        || u.starts_with("SLH-DSA")
+    {
+        (
+            Status::Pq,
+            "post-quantum key spec; source/API metadata only; verify usage and custody",
+        )
+    } else if u == "SYMMETRIC_DEFAULT"
+        || u == "AES_256"
+        || u == "AES256"
+        || u == "HMAC_256"
+        || u == "HMAC_384"
+        || u == "HMAC_512"
+    {
+        (
+            Status::Pq,
+            "symmetric 256-bit key; PQ-ready against Grover for encryption/MAC use (not an asymmetric signature or key-exchange key)",
+        )
+    } else if u == "AES_128" || u == "AES128" || u == "HMAC_224" || u == "HMAC_128" {
+        (
+            Status::Partial,
+            "symmetric key below 256-bit; prefer a 256-bit key for quantum margin",
+        )
+    } else if u.starts_with("RSA_") || u.starts_with("ECC_") || u == "SM2" {
+        (
+            Status::NotPq,
+            "classical asymmetric key; migrate signing to ML-DSA and key establishment/wrapping to ML-KEM where supported, or use a symmetric AES-256 key for encryption at rest",
+        )
+    } else if spec.is_empty() {
+        (
+            Status::Info,
+            "key spec is missing from the input; verify the KMS key spec",
+        )
+    } else {
+        (
+            Status::Info,
+            "key spec is not classified; verify its algorithm and quantum readiness",
+        )
+    }
 }
 
 const CLOUDFRONT_PQ: &str = "CloudFront offers X25519MLKEM768 and SecP256r1MLKEM768 on TLS 1.3 to viewers under every security policy, on by default since September 2025 (TLS 1.2 clients get a classical group)";
@@ -369,6 +500,253 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         cert_rows.push(cert.finding("ACM", now));
     }
     a.rows.extend(cert_rows);
+
+    // KMS keys: key spec, usage, state and automatic rotation (when fetched).
+    let mut keys: Vec<&Value> = d.kms_keys.iter().collect();
+    keys.sort_by(|x, y| {
+        s(x, "KeyId")
+            .cmp(s(y, "KeyId"))
+            .then(s(x, "Arn").cmp(s(y, "Arn")))
+    });
+    for meta in keys {
+        let arn = s(meta, "Arn");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let id = match (s(meta, "KeyId"), last(arn)) {
+            ("", "") => continue,
+            ("", l) => l.to_string(),
+            (i, _) => i.to_string(),
+        };
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        a.names.insert(id.clone());
+        let raw_spec = match (s(meta, "KeySpec"), s(meta, "CustomerMasterKeySpec")) {
+            ("", c) => c,
+            (k, _) => k,
+        };
+        let spec = if raw_spec.is_empty() {
+            "missing".to_string()
+        } else {
+            raw_spec.to_string()
+        };
+        let (status, verdict) = kms_key_assessment(raw_spec);
+        let mut parts = vec![format!("spec {spec}")];
+        let usage = s(meta, "KeyUsage");
+        if !usage.is_empty() {
+            parts.push(format!("usage {usage}"));
+        }
+        let state = s(meta, "KeyState");
+        if !state.is_empty() {
+            parts.push(format!("state {state}"));
+        }
+        let manager = s(meta, "KeyManager");
+        if !manager.is_empty() {
+            parts.push(format!("{manager} key"));
+        }
+        if meta.get("Enabled") == Some(&Value::Bool(false)) {
+            parts.push("disabled".into());
+        }
+        if let Some(rot) = meta.get("KeyRotationEnabled").and_then(Value::as_bool) {
+            parts.push(if rot {
+                "automatic rotation enabled".into()
+            } else {
+                "automatic rotation disabled".into()
+            });
+        }
+        let detail = format!(
+            "KMS key {id}: {}: {verdict} (inferred from KMS metadata; key custody and rotation are only as reported by the API)",
+            parts.join(", ")
+        );
+        a.rows
+            .push(Finding::new(format!("KMS key {id}"), status, detail).with_check("aws-kms-key"));
+    }
+
+    // S3 buckets: default encryption configuration or S3's SSE-S3 default.
+    let mut bucket_names: BTreeSet<String> = d.s3_buckets.iter().cloned().collect();
+    bucket_names.extend(d.s3_encryption.keys().cloned());
+    for name in bucket_names {
+        a.names.insert(name.clone());
+        let layer = format!("S3 bucket {name} encryption");
+        let Some(entry) = d.s3_encryption.get(&name) else {
+            a.rows.push(
+                Finding::new(
+                    layer,
+                    Status::Info,
+                    format!("S3 bucket {name}: encryption configuration was not inspected (no `aws s3api get-bucket-encryption` output for this bucket); verify explicit encryption and key custody"),
+                )
+                .with_check("aws-s3-encryption"),
+            );
+            continue;
+        };
+        let Some(cfg) = entry else {
+            a.rows.push(
+                Finding::new(
+                    layer,
+                    Status::Info,
+                    format!("S3 bucket {name}: no explicit bucket encryption configuration; S3 applies SSE-S3 (AES-256) by default to new objects since January 2023; verify legacy objects, bucket policy and key custody (inferred)"),
+                )
+                .with_check("aws-s3-encryption"),
+            );
+            continue;
+        };
+        let rules = cfg
+            .get("Rules")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut algorithms: Vec<String> = Vec::new();
+        let mut kms_ids: Vec<String> = Vec::new();
+        for rule in &rules {
+            let dflt = rule
+                .get("ApplyServerSideEncryptionByDefault")
+                .cloned()
+                .unwrap_or_default();
+            let alg = s(&dflt, "SSEAlgorithm");
+            if !alg.is_empty() && !algorithms.iter().any(|x| x == alg) {
+                algorithms.push(alg.to_string());
+            }
+            let kid = match (s(&dflt, "KMSMasterKeyID"), s(&dflt, "KMSMasterKeyId")) {
+                ("", b) => b,
+                (a, _) => a,
+            };
+            if !kid.is_empty() {
+                a.names.insert(kid.to_string());
+                if !kms_ids.iter().any(|x| x == kid) {
+                    kms_ids.push(kid.to_string());
+                }
+            }
+        }
+        let alg_l = algorithms.join(",").to_ascii_lowercase();
+        let (status, detail) = if algorithms.is_empty() {
+            (
+                Status::Info,
+                format!("S3 bucket {name}: encryption rules have no SSEAlgorithm; verify bucket encryption (inferred)"),
+            )
+        } else if alg_l.contains("aes256") && !alg_l.contains("kms") {
+            (
+                Status::Pq,
+                format!("S3 bucket {name}: default encryption is AES256 (SSE-S3, AES-256); key custody and rotation are not verified (inferred)"),
+            )
+        } else if alg_l.contains("aws:kms") {
+            let key_desc = if kms_ids.is_empty() {
+                "the default AWS KMS key".to_string()
+            } else {
+                format!("KMS key {}", kms_ids.join(", "))
+            };
+            (
+                Status::Pq,
+                format!(
+                    "S3 bucket {name}: default encryption is {} with {key_desc}; SSE-KMS encrypts objects with AES-256 and requires a symmetric KMS key, verify its spec, rotation and custody (inferred)",
+                    algorithms.join(", ")
+                ),
+            )
+        } else {
+            (
+                Status::Info,
+                format!(
+                    "S3 bucket {name}: encryption algorithm {} is not classified; verify it uses AES-256 and key custody (inferred)",
+                    algorithms.join(", ")
+                ),
+            )
+        };
+        a.rows
+            .push(Finding::new(layer, status, detail).with_check("aws-s3-encryption"));
+    }
+
+    // RDS instances: storage encryption and KMS key reference.
+    let mut dbs: Vec<&Value> = d.rds_instances.iter().collect();
+    dbs.sort_by(|x, y| s(x, "DBInstanceIdentifier").cmp(s(y, "DBInstanceIdentifier")));
+    for db in dbs {
+        let arn = s(db, "DBInstanceArn");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let id = match (s(db, "DBInstanceIdentifier"), last(arn)) {
+            ("", "") => continue,
+            ("", l) => l.to_string(),
+            (i, _) => i.to_string(),
+        };
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        a.names.insert(id.clone());
+        let engine = s(db, "Engine");
+        let engine_s = if engine.is_empty() {
+            String::new()
+        } else {
+            format!(" ({engine})")
+        };
+        let kms = s(db, "KmsKeyId");
+        let encrypted = db.get("StorageEncrypted").and_then(Value::as_bool);
+        let (status, detail) = match encrypted {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "the default AWS KMS key".to_string()
+                } else {
+                    a.names.insert(kms.to_string());
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!("RDS instance {id}{engine_s}: StorageEncrypted=true with {key_desc}; RDS encrypts storage with AES-256 using a symmetric KMS key; verify key spec, rotation and custody (inferred)"),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!("RDS instance {id}{engine_s}: StorageEncrypted=false; storage is not encrypted. Take an encrypted snapshot/restore with a symmetric KMS key (AES-256)"),
+            ),
+            None => (
+                Status::Info,
+                format!("RDS instance {id}{engine_s}: StorageEncrypted is missing from the input; verify storage encryption (inferred)"),
+            ),
+        };
+        a.rows.push(
+            Finding::new(
+                format!("RDS instance {id} storage encryption"),
+                status,
+                detail,
+            )
+            .with_check("aws-rds-encryption"),
+        );
+    }
+
+    // EBS account/region default encryption.
+    let mut ebs = d.ebs_default.clone();
+    ebs.sort_by(|x, y| x.0.cmp(&y.0));
+    for (region, enabled) in ebs {
+        let where_ = if region.is_empty() {
+            String::new()
+        } else {
+            format!(" in {region}")
+        };
+        let layer = if region.is_empty() {
+            "EBS default encryption".to_string()
+        } else {
+            format!("EBS default encryption ({region})")
+        };
+        let (status, detail) = if enabled {
+            (
+                Status::Pq,
+                format!("EBS encryption by default is enabled{where_}: new volumes and snapshots are encrypted with AWS KMS symmetric keys (AES-256); verify key spec/rotation and existing volumes (inferred)"),
+            )
+        } else {
+            (
+                Status::NotPq,
+                format!("EBS encryption by default is disabled{where_}: new EBS volumes and snapshots are not encrypted unless launched with encryption; enable it with a symmetric KMS key (AES-256) (inferred)"),
+            )
+        };
+        a.rows
+            .push(Finding::new(layer, status, detail).with_check("aws-ebs-default-encryption"));
+    }
+
     if let Some(acct) = &account {
         a.names.insert(acct.clone());
     }
@@ -413,6 +791,59 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
             }],
             verify: Some("pq-doctor cloud aws --online".into()),
         }),
+        ("aws-kms-key", Status::NotPq | Status::Partial) => {
+            let key = f.layer.strip_prefix("KMS key ")?;
+            Some(Remedy {
+                summary: format!("KMS key {key} is classical asymmetric or below 256-bit: create a replacement key (post-quantum ML-DSA/ML-KEM where supported, or a symmetric AES-256 key for encryption), update aliases/applications, re-encrypt or re-wrap data with it, then retire the old key."),
+                steps: vec![
+                    step("Choose the replacement spec: ML-DSA for signing, ML-KEM for key establishment/wrapping where KMS supports it, or SYMMETRIC_DEFAULT (AES-256) for encryption at rest."),
+                    code(
+                        "Create the replacement key, enable rotation, and update aliases or application key ids:",
+                        "aws kms create-key --key-spec SYMMETRIC_DEFAULT --key-usage ENCRYPT_DECRYPT\naws kms enable-key-rotation --key-id <new-key-id>",
+                    ),
+                    step("Re-encrypt data or re-wrap data keys with the new key (for asymmetric signing keys, dual-sign and rotate verification keys) before scheduling deletion of the old key."),
+                    step("Re-run the cloud audit to confirm the old classical/partial key is no longer in use."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-rds-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("RDS instance ")?
+                .strip_suffix(" storage encryption")?;
+            Some(Remedy {
+                summary: format!("RDS instance {id} storage is not encrypted at rest. Enable storage encryption with a symmetric KMS key (AES-256); existing unencrypted instances are migrated by restoring from an encrypted snapshot/copy."),
+                steps: vec![
+                    step("Take a snapshot, copy it with encryption using a symmetric KMS key, and restore a new encrypted DB instance; cut over during a maintenance window."),
+                    code(
+                        "Encrypt a snapshot copy and restore it as a new instance (replace names/region):",
+                        "aws rds create-db-snapshot --db-instance-identifier <db> --db-snapshot-identifier <db>-pre-encrypt\naws rds copy-db-snapshot --source-db-snapshot-identifier <db>-pre-encrypt --target-db-snapshot-identifier <db>-encrypted --kms-key-id <kms-key-arn> --encrypted\naws rds restore-db-instance-from-db-snapshot --db-instance-identifier <new-db> --db-snapshot-identifier <db>-encrypted --kms-key-id <kms-key-arn>",
+                    ),
+                    step("Update the application endpoint/DNS and connection secrets, verify the restored instance, then delete the unencrypted instance after cutover."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-ebs-default-encryption", Status::NotPq) => {
+            let region = f
+                .layer
+                .strip_prefix("EBS default encryption (")
+                .and_then(|x| x.strip_suffix(')'));
+            let region_flag = region.map(|r| format!(" --region {r}")).unwrap_or_default();
+            Some(Remedy {
+                summary: "EBS encryption by default is disabled in this region: new EBS volumes and snapshots are unencrypted unless each one opts in.".into(),
+                steps: vec![
+                    code(
+                        "Enable EBS encryption by default in the region (uses the AWS-managed EBS KMS key unless a customer-managed symmetric key is set):",
+                        format!("aws ec2 enable-ebs-encryption-by-default{region_flag}"),
+                    ),
+                    step("Optionally set a customer-managed symmetric KMS key as the default with `aws ec2 modify-ebs-default-kms-key-id` and verify rotation."),
+                    step("Encrypt existing unencrypted volumes/snapshots separately; default encryption only applies to new resources."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
         _ => None,
     }
 }
@@ -423,22 +854,38 @@ pub const ACM_KEY_TYPES: &str =
     "keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1";
 
 /// The regional services `fetch` calls in each region.
-pub const REGIONAL: [&str; 3] = ["elasticloadbalancing", "apigateway", "acm"];
+pub const REGIONAL: [&str; 6] = [
+    "elasticloadbalancing",
+    "apigateway",
+    "acm",
+    "ec2",
+    "kms",
+    "rds",
+];
 
 /// The API hosts the aws CLI contacts for these regions (`home`: where the
 /// account and the region list are asked).
 pub fn api_hosts(home: &str, regions: &[String], all_regions: bool) -> Vec<String> {
-    let mut h = vec![crate::ecs::api_host("sts", home)];
+    let mut h: Vec<String> = Vec::new();
+    let mut add = |host: String| {
+        if !h.contains(&host) {
+            h.push(host);
+        }
+    };
+    add(crate::ecs::api_host("sts", home));
     if all_regions {
-        h.push(crate::ecs::api_host("ec2", home));
+        add(crate::ecs::api_host("ec2", home));
     }
-    h.push(if home.starts_with("cn-") {
+    add(crate::ecs::api_host("s3", home));
+    add(if home.starts_with("cn-") {
         "cloudfront.cn-northwest-1.amazonaws.com.cn".into()
     } else {
         "cloudfront.amazonaws.com".into()
     });
     for r in regions {
-        h.extend(REGIONAL.iter().map(|svc| crate::ecs::api_host(svc, r)));
+        for svc in REGIONAL {
+            add(crate::ecs::api_host(svc, r));
+        }
     }
     h
 }
@@ -489,6 +936,42 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
         &["cloudfront", "list-distributions"],
         "aws cloudfront list-distributions",
     );
+    crate::progress::step("Listing S3 buckets and encryption settings");
+    match crate::ecs::aws(home, &["s3api", "list-buckets"]) {
+        Ok(v) => {
+            if let Err(e) = d.ingest(&v, Some(home)) {
+                d.notes.push(format!("aws s3api list-buckets: {e}"));
+            }
+            let buckets: Vec<String> = d.s3_buckets.clone();
+            for b in buckets {
+                match crate::ecs::aws(home, &["s3api", "get-bucket-encryption", "--bucket", &b]) {
+                    Ok(mut enc) => {
+                        if let Some(obj) = enc.as_object_mut() {
+                            obj.insert("Bucket".into(), Value::String(b.clone()));
+                        }
+                        if let Err(e) = d.ingest(&enc, Some(home)) {
+                            d.notes
+                                .push(format!("aws s3api get-bucket-encryption {b}: {e}"));
+                        }
+                    }
+                    Err(e) => {
+                        let msg = e.to_string();
+                        if msg.contains("ServerSideEncryptionConfigurationNotFoundError")
+                            || msg
+                                .to_ascii_lowercase()
+                                .contains("server side encryption configuration was not found")
+                        {
+                            let _ = d.ingest(&json!({"Bucket": b}), Some(home));
+                        } else {
+                            d.notes
+                                .push(format!("aws s3api get-bucket-encryption {b} failed: {e}"));
+                        }
+                    }
+                }
+            }
+        }
+        Err(e) => d.notes.push(format!("aws s3api list-buckets failed: {e}")),
+    }
     for (i, r) in regions.iter().enumerate() {
         crate::progress::step(format!(
             "Listing load balancers, API domains and certificates in {r} ({} of {})",
@@ -527,6 +1010,66 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
             &["acm", "list-certificates", "--includes", ACM_KEY_TYPES],
             "aws acm list-certificates",
         );
+        try_call(
+            &mut d,
+            r,
+            &["rds", "describe-db-instances"],
+            "aws rds describe-db-instances",
+        );
+        try_call(
+            &mut d,
+            r,
+            &["ec2", "get-ebs-encryption-by-default"],
+            "aws ec2 get-ebs-encryption-by-default",
+        );
+        match crate::ecs::aws(r, &["kms", "list-keys"]) {
+            Ok(v) => {
+                let keys: Vec<String> = v
+                    .get("Keys")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .map(|k| {
+                                let id = s(k, "KeyId");
+                                if id.is_empty() {
+                                    s(k, "KeyArn").to_string()
+                                } else {
+                                    id.to_string()
+                                }
+                            })
+                            .filter(|k| !k.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                for key in keys {
+                    match crate::ecs::aws(r, &["kms", "describe-key", "--key-id", &key]) {
+                        Ok(desc) => {
+                            let mut meta = desc.get("KeyMetadata").cloned().unwrap_or(Value::Null);
+                            if meta.is_object() {
+                                if let Ok(rot) = crate::ecs::aws(
+                                    r,
+                                    &["kms", "get-key-rotation-status", "--key-id", &key],
+                                ) {
+                                    if let Some(enabled) = rot.get("KeyRotationEnabled") {
+                                        meta["KeyRotationEnabled"] = enabled.clone();
+                                    }
+                                }
+                                let wrapped = json!({"KeyMetadata": meta});
+                                if let Err(e) = d.ingest(&wrapped, Some(r)) {
+                                    d.notes.push(format!("aws kms describe-key {key}: {e}"));
+                                }
+                            }
+                        }
+                        Err(e) => d
+                            .notes
+                            .push(format!("aws kms describe-key {key} in {r} failed: {e}")),
+                    }
+                }
+            }
+            Err(e) => d
+                .notes
+                .push(format!("aws kms list-keys in {r} failed: {e}")),
+        }
         d.regions.insert(r.clone());
     }
     Ok(d)
@@ -553,9 +1096,25 @@ mod tests {
             "cloudfront-list-distributions.json",
             "apigateway-get-domain-names.eu-west-1.json",
             "acm-list-certificates.json",
+            "kms-describe-key.symmetric.json",
+            "kms-describe-key.rsa.json",
+            "s3-list-buckets.json",
+            "s3-get-bucket-encryption.shop-assets.json",
+            "s3-get-bucket-encryption.shop-legacy.json",
+            "rds-describe-db-instances.eu-west-1.json",
         ] {
             d.ingest(&fixture(f), None).unwrap();
         }
+        d.ingest(
+            &fixture("ec2-get-ebs-encryption-by-default.eu-west-1.json"),
+            Some("eu-west-1"),
+        )
+        .unwrap();
+        d.ingest(
+            &fixture("ec2-get-ebs-encryption-by-default.us-east-1.json"),
+            Some("us-east-1"),
+        )
+        .unwrap();
         d
     }
 
@@ -614,6 +1173,46 @@ mod tests {
                     Status::Info,
                     "cloud-cert"
                 ),
+                (
+                    "KMS key 11111111-2222-3333-4444-555555555555",
+                    Status::Pq,
+                    "aws-kms-key"
+                ),
+                (
+                    "KMS key 66666666-7777-8888-9999-000000000000",
+                    Status::NotPq,
+                    "aws-kms-key"
+                ),
+                (
+                    "S3 bucket shop-assets encryption",
+                    Status::Pq,
+                    "aws-s3-encryption"
+                ),
+                (
+                    "S3 bucket shop-legacy encryption",
+                    Status::Info,
+                    "aws-s3-encryption"
+                ),
+                (
+                    "RDS instance legacy-db storage encryption",
+                    Status::NotPq,
+                    "aws-rds-encryption"
+                ),
+                (
+                    "RDS instance shop-db storage encryption",
+                    Status::Pq,
+                    "aws-rds-encryption"
+                ),
+                (
+                    "EBS default encryption (eu-west-1)",
+                    Status::Pq,
+                    "aws-ebs-default-encryption"
+                ),
+                (
+                    "EBS default encryption (us-east-1)",
+                    Status::NotPq,
+                    "aws-ebs-default-encryption"
+                ),
             ]
         );
         let detail = |i: usize| a.rows[i].detail.as_str();
@@ -630,6 +1229,24 @@ mod tests {
             detail(8)
         );
         assert!(detail(9).starts_with("EC P-256"), "{}", detail(9));
+        assert!(
+            detail(10).contains("SYMMETRIC_DEFAULT")
+                && detail(10).contains("automatic rotation enabled"),
+            "{}",
+            detail(10)
+        );
+        assert!(
+            detail(11).contains("RSA_2048")
+                && detail(11).contains("classical asymmetric")
+                && detail(11).contains("automatic rotation disabled"),
+            "{}",
+            detail(11)
+        );
+        assert!(detail(12).contains("SSE-S3") && a.rows[12].inferred());
+        assert!(detail(13).contains("SSE-S3 (AES-256) by default"));
+        assert!(detail(14).contains("StorageEncrypted=false"));
+        assert!(detail(15).contains("StorageEncrypted=true"));
+        assert!(detail(16).contains("enabled") && detail(17).contains("disabled"));
         assert_eq!(a.account.as_deref(), Some("123456789012"));
         assert_eq!(
             a.regions.iter().collect::<Vec<_>>(),
@@ -668,6 +1285,24 @@ mod tests {
         assert!(remedy(&a.rows[3]).is_none() && remedy(&a.rows[6]).is_none());
         // ELB rows keep ecs's fix.
         assert!(crate::ecs::remedy(&a.rows[0]).is_some());
+        // Data-at-rest/KMS rows carry their fixes.
+        let kms = remedy(&a.rows[11]).unwrap();
+        assert!(kms.summary.contains("66666666-7777-8888-9999-000000000000"));
+        assert!(remedy(&a.rows[10]).is_none());
+        assert!(remedy(&a.rows[12]).is_none() && remedy(&a.rows[13]).is_none());
+        let rds = remedy(&a.rows[14]).unwrap();
+        assert!(rds.summary.contains("legacy-db"));
+        assert!(rds.steps[1]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("copy-db-snapshot"));
+        let ebs = remedy(&a.rows[17]).unwrap();
+        assert!(ebs.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("--region us-east-1"));
     }
 
     #[test]
@@ -712,6 +1347,19 @@ mod tests {
             acm_key("EC_secp384r1"),
             ("EC".into(), Some(384), Some("P-384".into()))
         );
+        assert_eq!(kms_key_assessment("SYMMETRIC_DEFAULT").0, Status::Pq);
+        assert_eq!(kms_key_assessment("AES_256").0, Status::Pq);
+        assert_eq!(kms_key_assessment("HMAC_256").0, Status::Pq);
+        assert_eq!(kms_key_assessment("AES_128").0, Status::Partial);
+        assert_eq!(kms_key_assessment("HMAC_224").0, Status::Partial);
+        assert_eq!(kms_key_assessment("RSA_2048").0, Status::NotPq);
+        assert_eq!(kms_key_assessment("ECC_NIST_P256").0, Status::NotPq);
+        assert_eq!(kms_key_assessment("SM2").0, Status::NotPq);
+        assert_eq!(kms_key_assessment("ML_DSA_65").0, Status::Pq);
+        assert_eq!(kms_key_assessment("ML_KEM_768").0, Status::Pq);
+        assert_eq!(kms_key_assessment("SLH_DSA_SHA2_128S").0, Status::Pq);
+        assert_eq!(kms_key_assessment("").0, Status::Info);
+        assert_eq!(kms_key_assessment("FUTURE_SPEC").0, Status::Info);
     }
 
     #[test]
@@ -727,6 +1375,24 @@ mod tests {
         d.ingest(&json!({"DistributionList": {"Quantity": 0}}), None)
             .unwrap();
         assert!(d.distributions.is_empty());
+        // Raw get-bucket-encryption output needs the bucket name attached.
+        let e = d
+            .ingest(
+                &json!({"ServerSideEncryptionConfiguration": {"Rules": []}}),
+                None,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("Bucket"), "{e}");
+        d.ingest(
+            &json!({"Bucket": "b", "ServerSideEncryptionConfiguration": null}),
+            None,
+        )
+        .unwrap();
+        assert_eq!(d.s3_encryption.get("b"), Some(&None));
+        d.ingest(&json!({"EbsEncryptionByDefault": true}), Some("eu-west-1"))
+            .unwrap();
+        assert_eq!(d.ebs_default, [("eu-west-1".into(), true)]);
     }
 
     #[test]
@@ -737,13 +1403,19 @@ mod tests {
             [
                 "sts.eu-west-1.amazonaws.com",
                 "ec2.eu-west-1.amazonaws.com",
+                "s3.eu-west-1.amazonaws.com",
                 "cloudfront.amazonaws.com",
                 "elasticloadbalancing.eu-west-1.amazonaws.com",
                 "apigateway.eu-west-1.amazonaws.com",
                 "acm.eu-west-1.amazonaws.com",
+                "kms.eu-west-1.amazonaws.com",
+                "rds.eu-west-1.amazonaws.com",
                 "elasticloadbalancing.us-east-1.amazonaws.com",
                 "apigateway.us-east-1.amazonaws.com",
                 "acm.us-east-1.amazonaws.com",
+                "ec2.us-east-1.amazonaws.com",
+                "kms.us-east-1.amazonaws.com",
+                "rds.us-east-1.amazonaws.com",
             ]
         );
     }

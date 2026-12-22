@@ -326,7 +326,7 @@ Rows from `pq-doctor mesh` (checks `mesh-istio`, `mesh-linkerd`, `mesh-consul`):
 
 ## Cloud accounts
 
-Rows from [`pq-doctor cloud aws|gcp|azure`](../guides/cloud.md), judged from each resource's TLS settings and the provider's documentation, without a connection (marked inferred). `--probe` adds a [TLS endpoint](#tls) row per public endpoint. ALB and NLB listeners are [AWS load balancer TLS policy](#aws-elb-policy) rows, as for `ecs`.
+Rows from [`pq-doctor cloud aws|gcp|azure`](../guides/cloud.md), judged from each resource's TLS settings and, on AWS, KMS/data-at-rest metadata and the provider's documentation, without a connection (marked inferred). `--probe` adds a [TLS endpoint](#tls) row per public endpoint. ALB and NLB listeners are [AWS load balancer TLS policy](#aws-elb-policy) rows, as for `ecs`.
 
 ### CloudFront distribution {#aws-cloudfront}
 
@@ -340,6 +340,22 @@ Rows from [`pq-doctor cloud aws|gcp|azure`](../guides/cloud.md), judged from eac
 - **not PQ ready**: any other policy (`TLS_1_0`, `TLS_1_2`, `SecurityPolicy_TLS13_1_3_2025_09`, ...).
 - **unknown**: edge-optimized domains (no PQ policy is listed for them, and AWS doesn't say whether their CloudFront edge negotiates ML-KEM), or no policy in the input.
 - **Fix**: `aws apigateway update-domain-name` with the PQ policy and `endpointAccessMode` `STRICT`; `heal` names the policy (FIPS if it was FIPS). Enhanced policies can't be combined with mutual TLS or HTTP API mappings.
+
+### AWS KMS key {#aws-kms-key}
+
+One row per KMS key, from `aws kms describe-key` (and rotation status when fetched). **PQ ready**: `SYMMETRIC_DEFAULT`/AES-256/HMAC-256+ (PQ-ready symmetric key against Grover; not an asymmetric signature/key-exchange key) and `ML_DSA_*`/`ML_KEM_*`/`SLH_DSA_*` key specs. **partly ready**: `AES_128`/`HMAC_224`. **not PQ ready**: `RSA_*`, `ECC_*`, `SM2` classical asymmetric key specs. **info**: key spec missing or not classified; rotation/state are in the detail. Metadata only; key custody and rotation are only as reported by the API. **Fix**: create a replacement key (symmetric AES-256 for encryption at rest, ML-DSA/ML-KEM where supported), enable rotation and re-encrypt/re-wrap data before retiring the old key.
+
+### AWS S3 bucket encryption {#aws-s3-encryption}
+
+One row per S3 bucket from `list-buckets` and `get-bucket-encryption`. **PQ ready**: explicit `AES256` (SSE-S3) or `aws:kms` (SSE-KMS, AES-256 data encryption with a symmetric KMS key). **info**: no explicit bucket encryption configuration (S3 applies SSE-S3 AES-256 by default to new objects since January 2023), not inspected, or an unrecognised algorithm. **Fix**: set default bucket encryption with `aws s3api put-bucket-encryption` (AES256 or a symmetric KMS key).
+
+### AWS RDS storage encryption {#aws-rds-encryption}
+
+One row per RDS DB instance from `describe-db-instances`. **PQ ready**: `StorageEncrypted=true` (AES-256 storage encryption with a symmetric KMS key). **not PQ ready**: `StorageEncrypted=false`. **info**: field missing from the input. **Fix**: encrypt a snapshot copy with a symmetric KMS key and restore a new encrypted instance, then cut over (`aws rds create-db-snapshot`, `copy-db-snapshot --encrypted --kms-key-id`, `restore-db-instance-from-db-snapshot`).
+
+### AWS EBS default encryption {#aws-ebs-default-encryption}
+
+One row per region from `aws ec2 get-ebs-encryption-by-default`. **PQ ready**: enabled (new volumes and snapshots encrypted with AWS KMS symmetric keys, AES-256). **not PQ ready**: disabled. **Fix**: `aws ec2 enable-ebs-encryption-by-default --region <region>` (and optionally `aws ec2 modify-ebs-default-kms-key-id`); existing volumes need separate encryption.
 
 ### Google Cloud load balancer SSL policy {#gcp-ssl-policy}
 

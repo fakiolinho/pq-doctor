@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **AWS data-at-rest and KMS verification in `pq-doctor cloud aws`.** The AWS cloud audit now also inventories KMS keys (`aws-kms-key`: symmetric AES-256 and ML-DSA/ML-KEM/SLH-DSA key specs `pq`; AES-128/HMAC-224 `partial`; RSA/ECC/SM2 `not_pq`; missing/unknown specs `info`; rotation/state in detail), S3 bucket encryption (`aws-s3-encryption`: explicit `AES256`/`aws:kms` `pq`, no explicit config `info`), RDS storage encryption (`aws-rds-encryption`: encrypted `pq`, `StorageEncrypted=false` `not_pq`) and EBS default encryption per region (`aws-ebs-default-encryption`). Adds the corresponding read-only CLI calls, `--from-json` fixtures, `--plan` entries/privileges, fix steps, docs and tests. Data-at-rest/KMS rows are inferred from API metadata; deployed encryption and key custody are only as reported.
+
 ## 0.34.0 - 2026-12-22
 
 ### Added

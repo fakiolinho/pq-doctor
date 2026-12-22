@@ -82,6 +82,46 @@ fn aws_from_saved_output() {
     assert_eq!(by_check(&v, "aws-elb-policy").len(), 3);
     assert_eq!(by_check(&v, "aws-apigw-policy").len(), 3);
     assert_eq!(by_check(&v, "cloud-cert").len(), 2);
+    assert_eq!(
+        by_check(&v, "aws-kms-key"),
+        [
+            (
+                "KMS key 11111111-2222-3333-4444-555555555555".into(),
+                "pq".into()
+            ),
+            (
+                "KMS key 66666666-7777-8888-9999-000000000000".into(),
+                "not_pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-s3-encryption"),
+        [
+            ("S3 bucket shop-assets encryption".into(), "pq".into()),
+            ("S3 bucket shop-legacy encryption".into(), "info".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-rds-encryption"),
+        [
+            (
+                "RDS instance legacy-db storage encryption".into(),
+                "not_pq".into()
+            ),
+            (
+                "RDS instance shop-db storage encryption".into(),
+                "pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-ebs-default-encryption"),
+        [
+            ("EBS default encryption (eu-west-1)".into(), "pq".into()),
+            ("EBS default encryption (us-east-1)".into(), "not_pq".into()),
+        ]
+    );
     let cert = v["findings"]
         .as_array()
         .unwrap()
@@ -102,6 +142,26 @@ fn aws_from_saved_output() {
         .as_str()
         .unwrap()
         .contains("update-domain-name"));
+    let rds = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["layer"] == "RDS instance legacy-db storage encryption")
+        .unwrap();
+    assert!(rds["fix"]["steps"][1]["code"]
+        .as_str()
+        .unwrap()
+        .contains("copy-db-snapshot"));
+    let ebs = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["layer"] == "EBS default encryption (us-east-1)")
+        .unwrap();
+    assert!(ebs["fix"]["steps"][0]["code"]
+        .as_str()
+        .unwrap()
+        .contains("--region us-east-1"));
     // Nothing was contacted: verdicts need no connection.
     assert!(v.get("contacted").is_none());
     // --asset and --asset-label still win.
@@ -187,6 +247,12 @@ fn redact_hides_accounts_and_names() {
                 "shop-alb",
                 "shop.example.com",
                 "api.example.com",
+                "shop-assets",
+                "shop-legacy",
+                "legacy-db",
+                "shop-db",
+                "11111111-2222-3333-4444-555555555555",
+                "66666666-7777-8888-9999-000000000000",
             ][..],
         ),
         (
@@ -324,8 +390,14 @@ fn plans() {
     for want in [
         "REFUSED (needs --online): aws sts get-caller-identity (--region eu-west-1)",
         "in eu-west-1, us-east-1: aws elbv2 describe-load-balancers",
+        "aws rds describe-db-instances",
+        "aws kms list-keys and per key describe-key and get-key-rotation-status",
+        "aws s3api list-buckets and per bucket aws s3api get-bucket-encryption",
         "acm.us-east-1.amazonaws.com:443/tcp",
+        "kms.us-east-1.amazonaws.com:443/tcp",
+        "rds.us-east-1.amazonaws.com:443/tcp",
         "cloudfront:ListDistributions",
+        "s3:GetEncryptionConfiguration",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
     }
