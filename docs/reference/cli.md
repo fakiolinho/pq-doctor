@@ -250,7 +250,7 @@ Audit source code, IaC and deployment configs for post-quantum gaps across PHP/L
 | `--diff` | off | Print a unified diff of safe fixes on stdout without writing (table output only), with the why and prerequisites for each fix on stderr so stdout stays pipeable to `git apply` or `-o` |
 | `--write` | off | Apply the safe fixes, checking each line still matches the scan, then re-scan |
 
-It reports `code-pq-crypto` (info), `code-crypto-inventory` (not PQ ready / partly ready), `code-<stack>-tls` / `code-deploy-tls` (not PQ ready), `code-openssl-conf` (not PQ ready), `code-laravel-db` (unknown/not PQ ready), and `code-<stack>-runtime` / `code-deploy-runtime` (unknown) for PHP, Node, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation and deployment configs. SARIF locations point at the real files and lines from the report's items. It takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`; `--profile` is not accepted. The report's `scope` is `code`.
+It reports `code-pq-crypto` (info), `code-crypto-inventory` (not PQ ready / partly ready), `code-<stack>-tls` / `code-deploy-tls` (not PQ ready), `code-openssl-conf` (not PQ ready), `code-laravel-db` (not PQ ready / info), and `code-<stack>-runtime` / `code-deploy-runtime` (info notes pointing to the runtime checks) for PHP, Node, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation and deployment configs. SARIF locations point at the real files and lines from the report's items. It takes `--strict`, `--min-coverage`, `--fix`, `--brief` and `--cbom`; `--profile` is not accepted. The report's `scope` is `code`.
 
 ## `keys`
 

@@ -1665,11 +1665,37 @@ struct Summary {
 fn emit_with(
     cli: &Cli,
     scope: &str,
+    findings: Vec<Finding>,
+    footer: &str,
+    os: &heal::Os,
+    summary: Option<Summary>,
+    coverage: Option<Coverage>,
+) -> Result<ExitCode> {
+    emit_with_opts(cli, scope, findings, footer, os, summary, coverage, true)
+}
+
+/// `code --write` prints the logo header on stderr before its notes, then
+/// emits the table without repeating the header on stdout.
+fn emit_no_header(
+    cli: &Cli,
+    scope: &str,
+    findings: Vec<Finding>,
+    footer: &str,
+    os: &heal::Os,
+) -> Result<ExitCode> {
+    emit_with_opts(cli, scope, findings, footer, os, None, None, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_with_opts(
+    cli: &Cli,
+    scope: &str,
     mut findings: Vec<Finding>,
     footer: &str,
     os: &heal::Os,
     summary: Option<Summary>,
     coverage: Option<Coverage>,
+    show_header: bool,
 ) -> Result<ExitCode> {
     profile::apply(&mut findings, cli.profile, os);
     heal::attach(&mut findings, os);
@@ -1718,7 +1744,15 @@ fn emit_with(
                     false,
                 )?
             }
-            Format::Table => table(cli, scope, &findings, footer, os, summary.as_ref()),
+            Format::Table => table(
+                cli,
+                scope,
+                &findings,
+                footer,
+                os,
+                summary.as_ref(),
+                show_header,
+            ),
         }
     };
     cli.deliver(&out)?;
@@ -1803,6 +1837,7 @@ fn table(
     footer: &str,
     os: &heal::Os,
     summary: Option<&Summary>,
+    show_header: bool,
 ) -> String {
     let mut out = String::new();
     let mut st = ui::Style::detect(cli.color(), cli.style);
@@ -1810,7 +1845,11 @@ fn table(
     if findings.is_empty() {
         out.push_str("Nothing to report: no known services, ports or runtimes found.\n");
     } else {
-        let table = ui::render(findings, scope, !cli.brief, &st);
+        let table = if show_header {
+            ui::render(findings, scope, !cli.brief, &st)
+        } else {
+            ui::render_without_header(findings, scope, !cli.brief, &st)
+        };
         match summary.filter(|s| !s.lines.is_empty()) {
             // The summary goes under the title, above the rows.
             Some(s) => {
@@ -2586,14 +2625,11 @@ fn main() -> ExitCode {
 
 /// Explanation and prerequisites for `code --diff` / `--write`, on stderr so
 /// stdout remains a patch that can be piped to `git apply`.
-fn print_fix_notes(fixes: &[code::SafeFix]) {
-    let text = code::render_fix_notes(fixes);
-    if text.is_empty() {
-        return;
-    }
-    match redact::active() {
-        Some(r) => eprint!("{}", r.text(&text)),
-        None => eprint!("{text}"),
+fn print_fix_notes(cli: &Cli, fixes: &[code::SafeFix]) {
+    let st = ui::Style::detect_stderr(cli.color(), cli.style);
+    let text = code::render_fix_notes(fixes, &st);
+    if !text.is_empty() {
+        eprint!("{text}");
     }
 }
 
@@ -4192,23 +4228,39 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             drop(spin);
             let mut scan = scan?;
             if *diff {
+                let st_err = ui::Style::detect_stderr(cli.color(), cli.style);
+                eprint!(
+                    "{}",
+                    ui::header(&ui::subtitle("code", scan.findings.len()), &st_err)
+                );
                 let out = if scan.fixes.is_empty() {
                     "No safe fixes found.\n".to_string()
                 } else {
-                    code::render_diff(&scan.root, &scan.fixes)
+                    let raw = code::render_diff(&scan.root, &scan.fixes);
+                    let st = ui::Style::detect(cli.color(), cli.style);
+                    code::colorize_diff(&raw, &st)
                 };
                 cli.deliver(&out)?;
                 if !scan.fixes.is_empty() {
-                    print_fix_notes(&scan.fixes);
+                    print_fix_notes(&cli, &scan.fixes);
                 }
                 return Ok(ExitCode::SUCCESS);
             }
             let mut note = String::new();
+            let mut header_printed = false;
             if *write {
                 if scan.fixes.is_empty() {
                     note = "No safe fixes to apply.".into();
                 } else {
-                    print_fix_notes(&scan.fixes);
+                    if cli.format() == Format::Table && !cli.cbom {
+                        let st_err = ui::Style::detect_stderr(cli.color(), cli.style);
+                        eprint!(
+                            "{}",
+                            ui::header(&ui::subtitle("code", scan.findings.len()), &st_err)
+                        );
+                        header_printed = true;
+                    }
+                    print_fix_notes(&cli, &scan.fixes);
                     let n = scan.fixes.len();
                     let changed = code::apply_fixes(&scan.root, &scan.fixes)?;
                     note = format!(
@@ -4232,7 +4284,11 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 footer.push('\n');
                 footer.push_str(&note);
             }
-            emit(&cli, "code", scan.findings, &footer, &heal::Os::Remote)
+            if header_printed {
+                emit_no_header(&cli, "code", scan.findings, &footer, &heal::Os::Remote)
+            } else {
+                emit(&cli, "code", scan.findings, &footer, &heal::Os::Remote)
+            }
         }
         Some(Cmd::Audit {
             path,
