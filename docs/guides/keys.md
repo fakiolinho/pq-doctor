@@ -13,15 +13,23 @@ pq-doctor keys ./certs --cbom
 
 ## What it reads
 
-- **PEM certificates** (`-----BEGIN CERTIFICATE-----`, one or more per file)
+- **PEM certificates** (`-----BEGIN CERTIFICATE-----`, one or more per file).
+  A multi-certificate PEM bundle that links into one chain (given leaf-first or
+  any order) is ordered leaf-first and checked for issuer/subject links,
+  signatures, expiry, CA constraints and hostname-free chain evidence on the
+  leaf row (`chain`, `chain_valid`, `chain_issues`; no trust-anchor lookup).
+  Bundles with multiple unrelated leaves (for example a CA bundle) stay
+  individual certificate rows.
 - **DER certificates** (single certificate per file)
 - **SSH public keys**: `known_hosts`, `authorized_keys`, `*.pub` lines with
   `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa`, `slh-dsa`/`slhdsa` types
 - **JKS keystores/truststores** (magic `0xFEEDFEED`): trusted certificate
   entries and the certificate chains of private-key entries are parsed without
   a password; private-key entries are graded from their leaf certificate's
-  public-key algorithm, while the encrypted private-key bytes are skipped and
-  never decrypted or printed. Certificates found in a JKS are reported as
+  public-key algorithm (a PQ leaf with a non-PQ chain becomes `partial`), and
+  multi-certificate chains also carry link/signature/expiry chain evidence,
+  while the encrypted private-key bytes are skipped and never decrypted or
+  printed. Certificates found in a JKS are reported as
   `x509-cert` rows (with the keystore path and alias) and feed `--cbom`.
 - **Other keystores by header/extension**: PKCS#12 (`.p12`, `.pfx`), JCEKS,
   BCFKS (`.bcfks`) and Java `.keystore`/`.truststore` files are recognized and
@@ -48,7 +56,8 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 
 Each row carries its evidence: certificates (including those inside JKS files)
 include the parsed key label, signature algorithm, Extended Key Usage, issuer
-and expiry; SSH rows include the key type. Certificate evidence feeds the CycloneDX 1.6 CBOM with
+and expiry; linked bundle/JKS chains also include `chain`, `chain_valid`,
+`chain_issues` and a chain note in the detail; SSH rows include the key type. Certificate evidence feeds the CycloneDX 1.6 CBOM with
 `--cbom`, so the same inventory can be exported to a security register.
 
 ## Use it as a gate
@@ -71,10 +80,12 @@ does not prove what TLS or SSH endpoints negotiate or present (use
 `pq-doctor signatures` for live certificate/signature algorithms and
 `probe`/`scan` for key exchange), does not inspect application code (use
 `code`), does not decrypt private keys or PKCS#12/JCEKS/BCFKS contents, and
-does not cover certificate chain/trust validation of local files, code-signing
-signature/trust-store verification, HSM/key custody, KMS keys, or data at
-rest. Code-signing certificate files are still graded by their key/signature
-algorithms and labelled by EKU; source/config signing commands are inventoried
-by `pq-doctor code`'s `code-signing` row. (Live TLS presented chains are
-checked by `pq-doctor signatures` and recorded by `probe`.) Those remain
-explicit limitations.
+does not validate local chains against a system trust anchor or revocation
+list (presented bundle/JKS links, signatures, validity and CA constraints are
+checked), does not cover code-signing signature/trust-store verification,
+HSM/key custody, KMS keys, or data at rest. Code-signing certificate files are
+still graded by their key/signature algorithms and labelled by EKU;
+source/config signing commands are inventoried by `pq-doctor code`'s
+`code-signing` row. (Live TLS presented chains are checked by
+`pq-doctor signatures` and recorded by `probe`.) Those remain explicit
+limitations.

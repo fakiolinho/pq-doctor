@@ -100,7 +100,7 @@ Rows from `pq-doctor signatures` for an SSH endpoint: it reads the server's `KEX
 
 ### Certificate file {#x509-cert}
 
-Rows from `pq-doctor keys` for a PEM/DER certificate file (and certs inside JKS). Grades the certificate public key and the certificate signature algorithm; `partial` when only one is post-quantum; `unknown` when the algorithm OID is unrecognised. Evidence includes the parsed key, signature algorithm, Extended Key Usage (`eku`), issuer, expiry and SHA-256 fingerprint; the certificate feeds `--cbom`. Certificates carrying the EKU `codeSigning` are labelled `code-signing EKU codeSigning` in the detail. **Fix**: reissue with ML-DSA/SLH-DSA keys and CA signatures, and check the live endpoint with `pq-doctor signatures` (or the signing artifact/tool for a code-signing certificate).
+Rows from `pq-doctor keys` for a PEM/DER certificate file (and certs inside JKS). Grades the certificate public key and the certificate signature algorithm; `partial` when only one is post-quantum; `unknown` when the algorithm OID is unrecognised. Evidence includes the parsed key, signature algorithm, Extended Key Usage (`eku`), issuer, expiry and SHA-256 fingerprint; the certificate feeds `--cbom`. Certificates carrying the EKU `codeSigning` are labelled `code-signing EKU codeSigning` in the detail. A linked multi-certificate PEM bundle attaches chain validation evidence (`chain`, `chain_valid`, `chain_issues`; issuer links, signatures, expiry, CA constraints; no trust-anchor lookup) and a chain note to the leaf row. **Fix**: reissue with ML-DSA/SLH-DSA keys and CA signatures, and check the live endpoint with `pq-doctor signatures` (or the signing artifact/tool for a code-signing certificate).
 
 ### SSH public key file {#ssh-key}
 
@@ -112,7 +112,7 @@ Rows from `pq-doctor keys` for SSH public-key lines (`known_hosts`, `authorized_
 
 ### JKS private-key entry {#keystore-private-key}
 
-Rows from `pq-doctor keys` for a private-key entry in a JKS keystore, graded from the public-key algorithm of its certificate chain's leaf certificate: `pq` for ML-DSA/SLH-DSA, `not_pq` for classical RSA/ECDSA/Ed25519 keys, `unknown` when the certificate algorithm is unknown, `info` when no parsable chain is present. The encrypted private-key bytes are skipped and **never decrypted or printed**. **Fix**: re-key with ML-DSA/SLH-DSA in the keystore and migrate trust/verification to the new certificates.
+Rows from `pq-doctor keys` for a private-key entry in a JKS keystore, graded from the public-key algorithm of its certificate chain's leaf certificate: `pq` for ML-DSA/SLH-DSA, `not_pq` for classical RSA/ECDSA/Ed25519 keys, `unknown` when the certificate algorithm is unknown, `info` when no parsable chain is present. A PQ leaf with a non-PQ chain (RSA/ECDSA-signed certificate or classical intermediate) is `partial`. Multi-certificate chains carry chain validation evidence (`chain`, `chain_valid`, `chain_issues`) and a chain note. The encrypted private-key bytes are skipped and **never decrypted or printed**. **Fix**: re-key with ML-DSA/SLH-DSA in the keystore and migrate trust/verification to the new certificates.
 
 ### Ingress {#ingress}
 

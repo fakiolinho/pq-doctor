@@ -123,7 +123,9 @@ impl Scanner {
         let text = String::from_utf8_lossy(&bytes);
         let mut found = false;
 
-        // PEM certificates. A bundle can contain several blocks.
+        // PEM certificates. A bundle can contain several blocks; a linked
+        // leaf->issuer bundle gets chain validation evidence on the leaf row.
+        let mut pem_certs: Vec<(Vec<u8>, CertInfo)> = Vec::new();
         let mut rest = text.as_ref();
         while let Some(start) = rest.find(BEGIN_CERT) {
             let after = &rest[start + BEGIN_CERT.len()..];
@@ -136,11 +138,27 @@ impl Scanner {
                 .collect();
             if let Ok(der) = BASE64.decode(b64) {
                 if let Some(info) = cert::parse(&der) {
-                    self.out.findings.push(cert_finding(&rel, &info));
                     found = true;
+                    pem_certs.push((der, info));
                 }
             }
             rest = &after[end + END_CERT.len()..];
+        }
+        if !pem_certs.is_empty() {
+            let ders: Vec<Vec<u8>> = pem_certs.iter().map(|(d, _)| d.clone()).collect();
+            let chain = chain_for_bundle(&ders);
+            let leaf_sha = chain
+                .as_ref()
+                .and_then(|c| c.chain.first().map(|x| x.info.sha256.clone()));
+            for (_, info) in pem_certs {
+                let mut f = cert_finding(&rel, &info);
+                if let Some(c) = &chain {
+                    if leaf_sha.as_deref() == Some(info.sha256.as_str()) {
+                        f = attach_chain(f, c);
+                    }
+                }
+                self.out.findings.push(f);
+            }
         }
 
         // A single DER certificate.
@@ -273,26 +291,36 @@ impl Scanner {
             let alias_path = format!("{rel} (JKS alias {})", entry.alias);
             match entry.kind {
                 JksKind::Private(certs) => {
-                    if let Some(leaf) = certs.first() {
-                        let status = private_key_status(&leaf.key_algorithm);
-                        let verdict = match status {
+                    let ders: Vec<Vec<u8>> = certs.iter().map(|(_, d)| d.clone()).collect();
+                    let chain = chain_for_bundle(&ders);
+                    if let Some((leaf, _)) = certs.first() {
+                        let mut status = private_key_status(&leaf.key_algorithm);
+                        let mut verdict = match status {
                             Status::Pq => "post-quantum key; PQ ready",
                             Status::NotPq => "classical key; not PQ ready",
                             _ => "algorithm unknown; cannot judge PQ readiness",
                         };
-                        self.out.findings.push(
-                            Finding::new(
-                                format!("keystore private key {}", entry.alias),
-                                status,
-                                format!(
-                                    "private key entry {} in JKS keystore at {rel}: certificate chain public key is {} ({}); {verdict}; private key material was not decrypted or printed",
-                                    entry.alias,
-                                    leaf.key_label(),
-                                    leaf.key_label(),
-                                ),
-                            )
-                            .with_check("keystore-private-key"),
-                        );
+                        if status == Status::Pq
+                            && chain.as_ref().is_some_and(|c| c.has_non_pq_cert())
+                        {
+                            status = Status::Partial;
+                            verdict = "post-quantum leaf certificate key, but the certificate chain is not fully PQ ready; not fully PQ ready";
+                        }
+                        let mut f = Finding::new(
+                            format!("keystore private key {}", entry.alias),
+                            status,
+                            format!(
+                                "private key entry {} in JKS keystore at {rel}: certificate chain public key is {} ({}); {verdict}; private key material was not decrypted or printed",
+                                entry.alias,
+                                leaf.key_label(),
+                                leaf.key_label(),
+                            ),
+                        )
+                        .with_check("keystore-private-key");
+                        if let Some(c) = &chain {
+                            f = attach_chain(f, c);
+                        }
+                        self.out.findings.push(f);
                     } else {
                         self.out.findings.push(
                             Finding::new(
@@ -306,7 +334,7 @@ impl Scanner {
                             .with_check("keystore-private-key"),
                         );
                     }
-                    for cert in certs {
+                    for (cert, _) in certs {
                         self.out.findings.push(cert_finding(&alias_path, &cert));
                     }
                 }
@@ -349,7 +377,7 @@ struct JksEntry {
 }
 
 enum JksKind {
-    Private(Vec<CertInfo>),
+    Private(Vec<(CertInfo, Vec<u8>)>),
     Trusted(Option<CertInfo>),
 }
 
@@ -433,7 +461,7 @@ fn parse_jks(bytes: &[u8]) -> std::result::Result<ParsedJks, String> {
                     let cert_len = r.u32()? as usize;
                     let der = r.take(cert_len)?;
                     match cert::parse(der) {
-                        Some(c) => certs.push(c),
+                        Some(c) => certs.push((c, der.to_vec())),
                         None => invalid_certs += 1,
                     }
                 }
@@ -462,6 +490,32 @@ fn parse_jks(bytes: &[u8]) -> std::result::Result<ParsedJks, String> {
         entries,
         invalid_certs,
     })
+}
+
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Validate a local bundle/chain (expiry, links, signatures, CA constraints;
+/// no trust-anchor lookup) when it has at least two linked certificates.
+fn chain_for_bundle(ders: &[Vec<u8>]) -> Option<cert::ChainReport> {
+    let ordered = cert::order_chain(ders)?;
+    Some(cert::chain_report(&ordered, None, now_unix()))
+}
+
+fn attach_chain(mut f: Finding, chain: &cert::ChainReport) -> Finding {
+    let e = f.evidence.take().unwrap_or_else(|| Evidence {
+        protocol: "x509".into(),
+        ..Default::default()
+    });
+    f.evidence = Some(e.with_chain(chain.clone()));
+    if let Some(note) = chain.note() {
+        f.detail = format!("{}; {note}", f.detail);
+    }
+    f
 }
 
 fn cert_finding(path: &str, info: &CertInfo) -> Finding {
@@ -576,7 +630,7 @@ fn ssh_finding(path: &str, kind: &str) -> Finding {
 
 pub fn footer(scan: &Scan) -> String {
     let mut s = format!(
-        "Scanned {} file(s) ({} bytes) for certificates, SSH public keys and keystore/truststore metadata. Certificates, SSH keys and JKS private-key entries are graded by their key/certificate algorithms; JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
+        "Scanned {} file(s) ({} bytes) for certificates, SSH public keys and keystore/truststore metadata. Certificates, SSH keys and JKS private-key entries are graded by their key/certificate algorithms; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
         scan.files, scan.bytes_read
     );
     if scan.skipped_large > 0 {

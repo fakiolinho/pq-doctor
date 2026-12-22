@@ -235,3 +235,123 @@ fn keys_reports_code_signing_eku() {
     assert_eq!(row["evidence"]["cert"]["eku"][0], "codeSigning");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_validates_pem_bundle_and_jks_chain() {
+    use rcgen::{
+        BasicConstraints, CertificateParams, DistinguishedName, DnType, IsCa, Issuer, KeyPair,
+        KeyUsagePurpose,
+    };
+    fn dn(cn: &str) -> DistinguishedName {
+        let mut d = DistinguishedName::new();
+        d.push(DnType::CommonName, cn);
+        d
+    }
+    let root_key = KeyPair::generate().unwrap();
+    let mut root_params = CertificateParams::new(Vec::new()).unwrap();
+    root_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    root_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+    root_params.distinguished_name = dn("Test Root CA");
+    let root = root_params.self_signed(&root_key).unwrap();
+
+    let inter_key = KeyPair::generate().unwrap();
+    let mut inter_params = CertificateParams::new(Vec::new()).unwrap();
+    inter_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    inter_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+    inter_params.distinguished_name = dn("Test Intermediate CA");
+    let inter = inter_params
+        .signed_by(&inter_key, &Issuer::from_params(&root_params, &root_key))
+        .unwrap();
+
+    let leaf_key = KeyPair::generate().unwrap();
+    let mut leaf_params = CertificateParams::new(vec!["leaf.internal".into()]).unwrap();
+    leaf_params.distinguished_name = dn("Test Leaf");
+    let leaf = leaf_params
+        .signed_by(&leaf_key, &Issuer::from_params(&inter_params, &inter_key))
+        .unwrap();
+
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-chain-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    // A bundle whose certificates are given root-first still resolves leaf-first.
+    fs::write(
+        dir.join("fullchain.pem"),
+        format!("{}{}{}", root.pem(), inter.pem(), leaf.pem()),
+    )
+    .unwrap();
+
+    // JKS private-key entry whose chain is leaf + intermediate.
+    let mut jks = Vec::new();
+    push_u32(&mut jks, 0xFEED_FEED);
+    push_u32(&mut jks, 2);
+    push_u32(&mut jks, 1);
+    push_u32(&mut jks, 1);
+    push_utf(&mut jks, "signing");
+    push_u64(&mut jks, 0);
+    let key = b"SECRETKEYBYTES";
+    push_u32(&mut jks, key.len() as u32);
+    jks.extend_from_slice(key);
+    push_u32(&mut jks, 2);
+    push_utf(&mut jks, "X.509");
+    push_u32(&mut jks, leaf.der().len() as u32);
+    jks.extend_from_slice(leaf.der());
+    push_utf(&mut jks, "X.509");
+    push_u32(&mut jks, inter.der().len() as u32);
+    jks.extend_from_slice(inter.der());
+    fs::write(dir.join("chain.jks"), jks).unwrap();
+
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("SECRETKEYBYTES"));
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let findings = v["findings"].as_array().unwrap();
+    let leaf_row = findings
+        .iter()
+        .find(|f| {
+            f["check"] == "x509-cert"
+                && f["evidence"]["cert"]["subject"] == "Test Leaf"
+                && f["detail"]
+                    .as_str()
+                    .is_some_and(|d| d.contains("fullchain.pem"))
+        })
+        .unwrap();
+    assert_eq!(leaf_row["evidence"]["chain"].as_array().unwrap().len(), 3);
+    assert_eq!(leaf_row["evidence"]["chain_valid"], true);
+    assert!(leaf_row["evidence"].get("hostname_matches").is_none());
+    assert!(leaf_row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("chain: 3 certificates, links verified"));
+    assert!(
+        findings
+            .iter()
+            .filter(|f| f["check"] == "x509-cert"
+                && f["detail"]
+                    .as_str()
+                    .is_some_and(|d| d.contains("fullchain.pem")))
+            .filter(|f| f["evidence"].get("chain").is_none())
+            .count()
+            == 2
+    );
+
+    let priv_row = findings
+        .iter()
+        .find(|f| f["check"] == "keystore-private-key")
+        .unwrap();
+    assert_eq!(priv_row["evidence"]["chain"].as_array().unwrap().len(), 2);
+    assert_eq!(priv_row["evidence"]["chain_valid"], true);
+    assert!(priv_row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("chain: 2 certificates, links verified"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
