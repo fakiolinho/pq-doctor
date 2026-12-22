@@ -77,8 +77,11 @@ jobs:
         include:
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, run: true }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, run: true }
-          - { os: macos-latest, target: aarch64-apple-darwin, run: true }
-          - { os: macos-latest, target: x86_64-apple-darwin, run: false }
+          # macos-latest is arm64 and its queue has repeatedly cancelled the
+          # macOS binary jobs before they start. Build on the Intel runner;
+          # x86_64 runs natively as the smoke test, aarch64 cross-compiles.
+          - { os: macos-15-intel, target: aarch64-apple-darwin, run: false }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, run: true }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, run: true }
           - { os: windows-11-arm, target: aarch64-pc-windows-msvc, run: true }
     runs-on: ${{ matrix.os }}
