@@ -1,0 +1,76 @@
+# Re-publish an existing release's Helm chart to GHCR with retries and
+# keyless signing. Used when the release workflow's Helm push hits a transient
+# registry error after the rest of the release succeeded.
+name: Publish Helm chart
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release / chart version (for example 0.31.2, without the v)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+        with:
+          version: v4.3.2
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package and push with retries
+        id: push
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          chart=charts/pq-doctor/Chart.yaml
+          grep -qx "version: $VERSION" "$chart"
+          grep -Eqx "appVersion: \"?$VERSION\"?" "$chart"
+          helm lint --strict charts/pq-doctor
+          helm package charts/pq-doctor --version "$VERSION" --app-version "$VERSION"
+          ok=0
+          for attempt in 1 2 3 4 5; do
+            : > push.log
+            if helm push "pq-doctor-$VERSION.tgz" "oci://ghcr.io/fakiolinho/charts" 2>&1 | tee push.log && grep -q '^Digest: sha256:' push.log; then
+              ok=1
+              break
+            fi
+            echo "helm push attempt $attempt failed; retrying"
+            sleep $((attempt * 10))
+          done
+          test "$ok" = 1
+          digest=$(sed -n 's/^Digest: *//p' push.log)
+          echo "ref=ghcr.io/fakiolinho/charts/pq-doctor" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Sign the chart (cosign, keyless)
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$REF@$DIGEST"
+      - name: Verify
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ inputs.version }}
+          IDENTITY: ^https://github.com/${{ github.repository }}/\.github/workflows/release\.yml@refs/tags/v
+        run: |
+          cosign verify "$REF:$VERSION" \
+            --certificate-identity-regexp "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          helm show chart "oci://$REF" --version "$VERSION" | grep -x "appVersion: $VERSION"
+          helm template pq-doctor "oci://$REF" --version "$VERSION" | grep -q "image: ghcr.io/.*/pq-doctor:$VERSION"
+          echo "verified $REF:$VERSION ($DIGEST)"
