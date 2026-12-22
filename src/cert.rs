@@ -367,6 +367,65 @@ fn hostname_matches(host: &str, cert: &X509Certificate<'_>) -> bool {
         })
 }
 
+/// Order a local certificate bundle into a single chain, leaf first. Returns
+/// `None` when the bundle is not one linked chain (for example a CA bundle
+/// with several unrelated roots, or a single certificate).
+pub fn order_chain(ders: &[Vec<u8>]) -> Option<Vec<Vec<u8>>> {
+    if ders.len() < 2 {
+        return None;
+    }
+    struct Meta<'a> {
+        der: &'a [u8],
+        subject: &'a [u8],
+        issuer: &'a [u8],
+        self_issued: bool,
+    }
+    let mut meta = Vec::with_capacity(ders.len());
+    for der in ders {
+        let (_, cert) = X509Certificate::from_der(der).ok()?;
+        let subject = cert.tbs_certificate.subject.as_raw();
+        let issuer = cert.tbs_certificate.issuer.as_raw();
+        meta.push(Meta {
+            der,
+            subject,
+            issuer,
+            self_issued: subject == issuer,
+        });
+    }
+    // A certificate that issues another one (other than itself) is a CA, not
+    // the leaf. One leaf means the bundle can describe a single chain.
+    let leaves: Vec<usize> = (0..meta.len())
+        .filter(|&i| {
+            !meta
+                .iter()
+                .enumerate()
+                .any(|(j, m)| j != i && m.issuer == meta[i].subject)
+        })
+        .collect();
+    if leaves.len() != 1 {
+        return None;
+    }
+    let mut order = Vec::with_capacity(meta.len());
+    let mut used = vec![false; meta.len()];
+    let mut cur = leaves[0];
+    loop {
+        if used[cur] {
+            return None;
+        }
+        used[cur] = true;
+        order.push(meta[cur].der.to_vec());
+        if meta[cur].self_issued || order.len() == meta.len() {
+            break;
+        }
+        cur = meta
+            .iter()
+            .enumerate()
+            .find(|(j, m)| !used[*j] && m.subject == meta[cur].issuer)
+            .map(|(j, _)| j)?;
+    }
+    (order.len() == meta.len()).then_some(order)
+}
+
 /// Validate the certificate chain a TLS server presented (leaf first):
 /// expiry, issuer/subject links, signatures under the next certificate's
 /// key, CA constraints and hostname match. No trust-anchor lookup or
@@ -695,6 +754,20 @@ mod tests {
             chain_report(&[der], Some("other.example"), 1_800_000_000).hostname_matches,
             Some(false)
         );
+    }
+
+    #[test]
+    fn orders_local_bundles_into_one_chain() {
+        let chain = chain_for_leaf("localhost");
+        let mut reversed = chain.clone();
+        reversed.reverse();
+        let ordered = order_chain(&reversed).unwrap();
+        assert_eq!(ordered, chain);
+        assert!(order_chain(&chain[..1]).is_none());
+        let mut with_unrelated = chain.clone();
+        let other = rcgen::generate_simple_self_signed(vec!["other.example".into()]).unwrap();
+        with_unrelated.push(other.cert.der().to_vec());
+        assert!(order_chain(&with_unrelated).is_none());
     }
 
     #[test]

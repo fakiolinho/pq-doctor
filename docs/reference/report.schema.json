@@ -265,7 +265,7 @@
               }
             },
             "chain": {
-              "description": "TLS: the presented certificate chain, leaf first. Checked for expiry, issuer/subject links, signatures under the next certificate's key, CA constraints and hostname; no trust-anchor lookup or revocation check.",
+              "description": "The presented certificate chain, leaf first (TLS handshake, or local PEM bundle/JKS chain from keys). Checked for expiry, issuer/subject links, signatures under the next certificate's key and CA constraints; TLS also checks hostname. No trust-anchor lookup or revocation check.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -291,7 +291,7 @@
                 }
               }
             },
-            "chain_valid": { "description": "TLS: whether the presented chain's validity periods, issuer links, signatures and CA constraints hold. No trust-anchor lookup or revocation check.", "type": "boolean" },
+            "chain_valid": { "description": "Whether the chain's validity periods, issuer links, signatures and CA constraints hold (TLS presented chains or local keys bundles/JKS chains). No trust-anchor lookup or revocation check.", "type": "boolean" },
             "chain_issues": { "description": "TLS: problems found in the presented certificate chain.", "type": "array", "items": { "type": "string" } },
             "hostname_matches": { "description": "TLS: whether the checked hostname matches the leaf certificate's SAN/CN.", "type": "boolean" },
             "client_auth_requested": { "description": "TLS: whether the server sent a CertificateRequest (mutual TLS); the probe sends no client certificate.", "type": "boolean" },

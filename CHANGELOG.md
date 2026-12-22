@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Local certificate chain validation in `pq-doctor keys`.** Linked multi-certificate PEM bundles (any order) are resolved leaf-first and checked for issuer/subject links, signatures, expiry and CA constraints; JKS private-key certificate chains get the same checks with chain evidence (`chain`, `chain_valid`, `chain_issues`) and a chain note on the leaf/private-key row. A PQ JKS leaf with a non-PQ chain becomes `partial`. Both use present-chain validation only (no trust-anchor lookup or revocation check). Docs and tests updated.
+
 ## 0.42.0 - 2026-12-23
 
 ### Added
