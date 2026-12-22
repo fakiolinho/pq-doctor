@@ -312,7 +312,7 @@ A proxy that inspects TLS terminates the client's handshake itself, so the outbo
 | File paths (`/etc/...`, `~/...`, `C:\...`), including the ones in fix steps | `localhost`, `127.0.0.1` and `::1` |
 | User names (the current user, `user@` in URLs and SSH key comments) | The OS name and version, and `--asset-label` labels (you chose them) |
 | Kubernetes namespace and Service names in `svc ns/name` labels; container names in `docker` rows | Ports |
-| Certificate fingerprints (they find the certificate, and its names, in CT logs); names in certificate subjects | Certificate issuers, key types and validity dates |
+| Certificate fingerprints (they find the certificate, and its names, in CT logs); names in certificate subjects (leaf and presented chain) | Certificate issuers (domain-like names are pseudonymized like any other), key types and validity dates |
 
 `machine_id` is left out. The HTML report's command line (which names targets and files) is withheld, and the contact line at the end of the run is redacted too; other progress messages and warnings on stderr aren't.
 
@@ -342,4 +342,4 @@ What pq-doctor's defaults do for each question. It covers only what the tool its
 | **SEC08** How do you protect your data at rest? | Don't create data you don't need; protect what you keep | Writes no files unless asked: `-o` files are created with mode 0600 on unix, and `docker`'s temporary binary copies are deleted after use. Never opens private keys except signing keys you pass with `--sign-key`/`--sign-pq-key` (read in memory to sign, never printed); SSH reads only `~/.ssh/*.pub`. Saved reports are yours to protect (see [Saving reports](#saving-reports)) |
 | **SEC09** How do you protect your data in transit? | Authenticate and encrypt; send no more than needed | The Kubernetes API connection verifies the cluster CA before sending its token. Probes complete or abort a handshake and send no credentials or application data. With `--online`, each client sends one plain GET to Cloudflare's trace endpoint and nothing about your host |
 
-The probes don't validate certificates, by design: they have to work on `127.0.0.1`, self-signed origins and internal CAs, and they send nothing that a certificate would protect.
+The probes don't require certificate validation, by design: they have to work on `127.0.0.1`, self-signed origins and internal CAs, and they send nothing that a certificate would protect. `probe` records the presented certificate chain; `signatures` checks its links, signatures, validity and hostname without validating it against a trust anchor or revocation list.
