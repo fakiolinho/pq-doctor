@@ -4905,58 +4905,52 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
     }
 
     let mut status = Status::Info;
-    let mut items_out: Vec<Item> = Vec::new();
-    let mut final_parts: Vec<String> = Vec::new();
-    let mut build_parts: Vec<String> = Vec::new();
-    for stage in &src.docker_stages {
+    let mut final_items: Vec<Item> = Vec::new();
+    let mut build_items: Vec<Item> = Vec::new();
+    let mut compose_items: Vec<Item> = Vec::new();
+    let mut stages: Vec<&crate::code_deploy::DockerStage> = src.docker_stages.iter().collect();
+    // Final runtime stage(s) first, then build stages.
+    stages.sort_by_key(|s| !s.final_stage);
+    for stage in stages {
         let assessment = crate::code_deploy::assess_image(&stage.image, !stage.final_stage);
-        let role = if stage.final_stage {
-            "final runtime stage"
-        } else {
-            "build stage"
-        };
         let alias = stage
             .stage
             .as_deref()
             .map(|s| format!(" AS {s}"))
             .unwrap_or_default();
-        items_out.push(Item {
-            name: format!("{}:{}", stage.path, stage.line),
-            status: Some(assessment.status),
-            detail: format!("FROM {}{alias} ({role}) — {}", stage.image, assessment.note),
-        });
+        let item_status = (assessment.status != Status::Info).then_some(assessment.status);
         if stage.final_stage {
             status = combine_image_status(status, assessment.status);
-            final_parts.push(format!(
-                "{} {role} FROM {}{alias} — {}",
-                stage.path, stage.image, assessment.note
-            ));
+            final_items.push(Item {
+                name: format!("{}:{}", stage.path, stage.line),
+                status: item_status,
+                detail: format!(
+                    "final runtime stage FROM {}{alias} — {}",
+                    stage.image, assessment.note
+                ),
+            });
         } else {
-            build_parts.push(format!("{}{alias} ({})", stage.image, stage.path));
+            build_items.push(Item {
+                name: format!("{}:{}", stage.path, stage.line),
+                status: item_status,
+                detail: format!(
+                    "build stage FROM {}{alias} — {}",
+                    stage.image, assessment.note
+                ),
+            });
         }
     }
-    let mut compose_parts = Vec::new();
     for image in &src.compose_images {
         let assessment = crate::code_deploy::assess_image(&image.image, false);
-        items_out.push(Item {
+        let item_status = (assessment.status != Status::Info).then_some(assessment.status);
+        compose_items.push(Item {
             name: format!("{}:{}", image.path, image.line),
-            status: Some(assessment.status),
+            status: item_status,
             detail: format!(
                 "compose service '{}' image {} — {}",
                 image.service, image.image, assessment.note
             ),
         });
-        if assessment.status != Status::Info
-            || matches!(
-                image.service.as_str(),
-                "db" | "postgres" | "mysql" | "redis"
-            )
-        {
-            compose_parts.push(format!(
-                "{}={} — {}",
-                image.service, image.image, assessment.note
-            ));
-        }
     }
     if src.docker_stages.iter().all(|s| !s.final_stage) && !src.compose_images.is_empty() {
         for image in &src.compose_images {
@@ -4964,35 +4958,31 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
             status = combine_image_status(status, a.status);
         }
     }
-    let mut lead = String::new();
-    if !final_parts.is_empty() {
-        lead.push_str(&final_parts.join("; "));
-    }
-    if !build_parts.is_empty() {
-        if !lead.is_empty() {
-            lead.push_str("; ");
-        }
-        lead.push_str(&format!("build stages: {}", build_parts.join("; ")));
-    }
-    if !compose_parts.is_empty() {
-        if !lead.is_empty() {
-            lead.push_str("; ");
-        }
-        lead.push_str(&format!("compose services: {}", compose_parts.join("; ")));
-    }
-    if src.ignored_deploy_files > 0 {
-        lead.push_str(&format!(
-            "; {} legacy/tooling deployment file(s) ignored (not production runtime)",
-            src.ignored_deploy_files
-        ));
-    }
+    let mut items_out = final_items;
+    items_out.extend(build_items);
+    items_out.extend(compose_items);
     let pins = if src.deploy.tls_pins.is_empty() && src.openssl_pins.is_empty() {
-        "No TLS protocol or group pin was found in code. "
+        "No TLS protocol or group pin was found in code."
     } else {
-        "TLS protocol/group pins were also found in code (see Deployment TLS configuration). "
+        "TLS protocol/group pins were also found in code (see Deployment TLS configuration)."
+    };
+    let ignored = if src.ignored_deploy_files > 0 {
+        format!(
+            "{} legacy/tooling deployment file(s) ignored (not production runtime). ",
+            src.ignored_deploy_files
+        )
+    } else {
+        String::new()
+    };
+    let ignored = ignored.trim_end();
+    let ignored_text = if ignored.is_empty() {
+        String::new()
+    } else {
+        format!(" {ignored}")
     };
     let detail = format!(
-        "{lead}. {pins}Inferred from deployment image tags; verify with `pq-doctor image` on the built image and `pq-doctor scan`/`probe` in the deployed runtime."
+        "{} image(s) from Dockerfile/Compose assessed (inferred; list below).{ignored_text} {pins} Verify the built image with `pq-doctor image` and the runtime with `pq-doctor scan`/`probe`.",
+        src.docker_stages.len() + src.compose_images.len()
     );
     Some(
         Finding::new("Deployment runtime TLS", status, detail)
