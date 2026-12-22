@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::client::ResolvesClientCert;
 use rustls::crypto::aws_lc_rs::{self, kx_group};
 use rustls::crypto::{
     ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SharedSecret, SupportedKxGroup,
@@ -58,6 +59,10 @@ pub struct TlsProbe {
     /// The presented certificate chain's linkage, signatures, validity and
     /// hostname check (leaf first; no trust-anchor lookup).
     pub chain: crate::cert::ChainReport,
+    /// The signature schemes the server accepts for client certificates when
+    /// it sends a TLS `CertificateRequest`. `None` when the server did not
+    /// request a client certificate; the probe sends no client certificate.
+    pub client_auth_schemes: Option<Vec<String>>,
     /// The PQ group the server accepted when offered only PQ groups, or why
     /// the handshake failed.
     pub pq_only: Result<String, String>,
@@ -91,6 +96,41 @@ impl TlsProbe {
         self.auth_scheme
             .as_deref()
             .is_some_and(crate::signatures::is_pq_auth_scheme)
+    }
+
+    /// Whether the server sent a `CertificateRequest` and which signature
+    /// schemes it accepts for client certificates.
+    pub fn client_auth_note(&self) -> Option<String> {
+        let schemes = self.client_auth_schemes.as_ref()?;
+        if schemes.is_empty() {
+            return Some(
+                "server requested a client certificate (no signature schemes listed)".into(),
+            );
+        }
+        let shown: Vec<String> = schemes
+            .iter()
+            .take(4)
+            .map(|s| {
+                format!(
+                    "{s} ({})",
+                    if crate::signatures::is_pq_auth_scheme(s) {
+                        "PQ"
+                    } else {
+                        "classical"
+                    }
+                )
+            })
+            .collect();
+        let more = schemes.len().saturating_sub(shown.len());
+        Some(format!(
+            "server requested a client certificate (acceptable signatures: {}{})",
+            shown.join(", "),
+            if more > 0 {
+                format!(", +{more} more")
+            } else {
+                String::new()
+            }
+        ))
     }
 }
 
@@ -185,6 +225,34 @@ fn registered_group(code: u16) -> Option<&'static str> {
     })
 }
 
+/// Records a TLS `CertificateRequest` from the server (mutual TLS) without
+/// sending any client certificate: client authentication is being observed,
+/// not performed. `has_certs` is false so no certificate is sent.
+#[derive(Debug, Default)]
+struct RecordingClientAuth {
+    schemes: Mutex<Option<Vec<String>>>,
+}
+
+impl ResolvesClientCert for RecordingClientAuth {
+    fn resolve(
+        &self,
+        _root_hint_subjects: &[&[u8]],
+        sigschemes: &[SignatureScheme],
+    ) -> Option<Arc<rustls::sign::CertifiedKey>> {
+        *self.schemes.lock().unwrap() = Some(
+            sigschemes
+                .iter()
+                .map(|s| format!("{s:?}"))
+                .collect::<Vec<_>>(),
+        );
+        None
+    }
+
+    fn has_certs(&self) -> bool {
+        false
+    }
+}
+
 #[derive(Debug)]
 struct RecordingVerifier {
     provider: Arc<CryptoProvider>,
@@ -259,7 +327,11 @@ fn config(
     groups: Vec<&'static dyn SupportedKxGroup>,
     tls13_only: bool,
     alpn: Option<&[u8]>,
-) -> Result<(Arc<ClientConfig>, Arc<RecordingVerifier>)> {
+) -> Result<(
+    Arc<ClientConfig>,
+    Arc<RecordingVerifier>,
+    Arc<RecordingClientAuth>,
+)> {
     let mut provider = aws_lc_rs::default_provider();
     provider.kx_groups = groups;
     let provider = Arc::new(provider);
@@ -269,6 +341,7 @@ fn config(
         leaf: Mutex::new(None),
         intermediates: Mutex::new(Vec::new()),
     });
+    let client_auth = Arc::new(RecordingClientAuth::default());
     let versions: &[&'static rustls::SupportedProtocolVersion] = if tls13_only {
         &[&rustls::version::TLS13]
     } else {
@@ -279,11 +352,11 @@ fn config(
         .context("building TLS config")?
         .dangerous()
         .with_custom_certificate_verifier(verifier.clone())
-        .with_no_client_auth();
+        .with_client_cert_resolver(client_auth.clone());
     if let Some(p) = alpn {
         cfg.alpn_protocols = vec![p.to_vec()];
     }
-    Ok((Arc::new(cfg), verifier))
+    Ok((Arc::new(cfg), verifier, client_auth))
 }
 
 /// The TLS configuration for a QUIC ClientHello (`probe quic://`). QUIC needs
@@ -948,6 +1021,7 @@ struct Handshake {
     auth_scheme: Option<String>,
     cert: Option<crate::cert::CertInfo>,
     chain: crate::cert::ChainReport,
+    client_auth_schemes: Option<Vec<String>>,
     server: Option<String>,
     headers: Vec<(String, String)>,
 }
@@ -987,7 +1061,7 @@ fn handshake_capture(
     capture_http: bool,
 ) -> Result<Handshake> {
     let alpn = (path == Path::TdsStrict).then_some(TDS8_ALPN);
-    let (cfg, verifier) = config(groups, tls13_only, alpn)?;
+    let (cfg, verifier, client_auth) = config(groups, tls13_only, alpn)?;
     let name = ServerName::try_from(sni.unwrap_or(host).to_string())
         .map_err(|e| anyhow!("invalid server name: {e}"))?;
     let mut sock = connect(host, port, timeout)?;
@@ -1039,6 +1113,7 @@ fn handshake_capture(
     let auth_scheme = verifier.scheme.lock().unwrap().map(|s| format!("{s:?}"));
     let leaf = verifier.leaf.lock().unwrap().clone();
     let intermediates = verifier.intermediates.lock().unwrap().clone();
+    let client_auth_schemes = client_auth.schemes.lock().unwrap().clone();
     let cert = leaf.as_deref().and_then(crate::cert::parse);
     let chain = match &leaf {
         Some(l) => {
@@ -1059,6 +1134,7 @@ fn handshake_capture(
         auth_scheme,
         cert,
         chain,
+        client_auth_schemes,
         server,
         headers,
     })
@@ -1389,25 +1465,34 @@ fn probe_impl(
         }
     }
 
-    let (default_group, mut protocol, mut auth_scheme, mut cert, mut chain, mut server) =
-        match &mixed {
-            Ok(h) => (
-                h.group.clone(),
-                h.protocol.clone(),
-                h.auth_scheme.clone(),
-                h.cert.clone(),
-                h.chain.clone(),
-                h.server.clone(),
-            ),
-            Err(_) => (
-                None,
-                None,
-                None,
-                None,
-                crate::cert::ChainReport::default(),
-                None,
-            ),
-        };
+    let (
+        default_group,
+        mut protocol,
+        mut auth_scheme,
+        mut cert,
+        mut chain,
+        mut client_auth,
+        mut server,
+    ) = match &mixed {
+        Ok(h) => (
+            h.group.clone(),
+            h.protocol.clone(),
+            h.auth_scheme.clone(),
+            h.cert.clone(),
+            h.chain.clone(),
+            h.client_auth_schemes.clone(),
+            h.server.clone(),
+        ),
+        Err(_) => (
+            None,
+            None,
+            None,
+            None,
+            crate::cert::ChainReport::default(),
+            None,
+            None,
+        ),
+    };
     // `--profile cnsa2`: does it take ML-KEM-1024? Only asked of a server
     // that answered at all.
     // Asked even when both default handshakes failed: a CNSA 2.0 server
@@ -1437,6 +1522,7 @@ fn probe_impl(
                         if cert.is_none() {
                             cert = h.cert.clone();
                             chain = h.chain.clone();
+                            client_auth = h.client_auth_schemes.clone();
                         }
                         server = server.or(h.server.clone());
                     }
@@ -1473,6 +1559,7 @@ fn probe_impl(
             if cert.is_none() {
                 cert = h.cert.clone();
                 chain = h.chain.clone();
+                client_auth = h.client_auth_schemes.clone();
             }
             if server.is_none() {
                 server = h.server.clone();
@@ -1506,6 +1593,7 @@ fn probe_impl(
         endpoint: format!("{host}:{port}"),
         cert,
         chain,
+        client_auth_schemes: client_auth,
         pq_only,
         default_group,
         protocol,
@@ -1610,7 +1698,7 @@ mod tests {
         } else {
             mixed_groups()
         };
-        let (cfg, _) = config(groups, pq_only, alpn).unwrap();
+        let (cfg, _, _) = config(groups, pq_only, alpn).unwrap();
         let name = ServerName::try_from(server.to_string()).unwrap();
         let mut conn = ClientConnection::new(cfg, name).unwrap();
         let mut out = Vec::new();

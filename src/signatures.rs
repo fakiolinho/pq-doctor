@@ -138,7 +138,8 @@ fn tls_hit(layer: &str, r: Result<TlsProbe>) -> Finding {
         cert: p.cert.clone(),
         ..Default::default()
     }
-    .with_chain(p.chain.clone());
+    .with_chain(p.chain.clone())
+    .with_client_auth((!p.quic).then_some(p.client_auth_schemes.as_deref()));
     if p.quic {
         return Finding::new(
             layer,
@@ -148,7 +149,12 @@ fn tls_hit(layer: &str, r: Result<TlsProbe>) -> Finding {
         .with_check("tls-signature")
         .with_evidence(evidence);
     }
-    let (status, verdict) = tls_verdict(p.cert.as_ref(), p.auth_scheme.as_deref(), &p.chain);
+    let (status, verdict) = tls_verdict(
+        p.cert.as_ref(),
+        p.auth_scheme.as_deref(),
+        &p.chain,
+        p.client_auth_schemes.as_deref(),
+    );
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -181,6 +187,9 @@ fn tls_hit(layer: &str, r: Result<TlsProbe>) -> Finding {
         ));
     }
     if let Some(note) = p.chain.note() {
+        parts.push(note);
+    }
+    if let Some(note) = p.client_auth_note() {
         parts.push(note);
     }
     if parts.is_empty() {
@@ -223,11 +232,19 @@ fn tls_verdict(
     cert: Option<&CertInfo>,
     scheme: Option<&str>,
     chain: &cert::ChainReport,
+    client_auth: Option<&[String]>,
 ) -> (Status, &'static str) {
     let (mut status, mut verdict) = auth_verdict(cert, scheme);
     if status == Status::Pq && chain.has_non_pq_cert() {
         status = Status::Partial;
         verdict = "post-quantum leaf key, certificate signature and handshake signature, but the presented chain includes a certificate that is not PQ ready; not fully PQ ready";
+    } else if status == Status::Pq
+        && client_auth.is_some_and(|schemes| {
+            !schemes.is_empty() && schemes.iter().any(|s| !is_pq_auth_scheme(s))
+        })
+    {
+        status = Status::Partial;
+        verdict = "post-quantum server authentication, but the server's client-certificate request accepts classical signature algorithms; mTLS client authentication is not fully PQ ready";
     }
     (status, verdict)
 }
@@ -442,13 +459,28 @@ mod tests {
             chain_issues: Vec::new(),
             hostname_matches: Some(true),
         };
-        let (status, verdict) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &chain(pq.clone()));
+        let (status, verdict) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &chain(pq.clone()), None);
         assert_eq!(status, Status::Pq, "{verdict}");
-        let (status, verdict) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &chain(classical));
+        let (status, verdict) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &chain(classical), None);
         assert_eq!(status, Status::Partial);
         assert!(verdict.contains("presented chain"));
         // No chain report (e.g. QUIC) leaves the leaf verdict alone.
-        let (status, _) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &ChainReport::default());
+        let (status, _) = tls_verdict(Some(&pq), Some("ML_DSA_65"), &ChainReport::default(), None);
+        assert_eq!(status, Status::Pq);
+        let (status, verdict) = tls_verdict(
+            Some(&pq),
+            Some("ML_DSA_65"),
+            &chain(pq.clone()),
+            Some(&["RSA_PSS_SHA256".to_string(), "ML_DSA_65".to_string()]),
+        );
+        assert_eq!(status, Status::Partial);
+        assert!(verdict.contains("client-certificate"), "{verdict}");
+        let (status, _) = tls_verdict(
+            Some(&pq),
+            Some("ML_DSA_65"),
+            &chain(pq.clone()),
+            Some(&["ML_DSA_65".to_string()]),
+        );
         assert_eq!(status, Status::Pq);
     }
 

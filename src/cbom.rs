@@ -253,6 +253,9 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
         for alg in e.ssh_kex.iter().chain(e.ssh_host_keys.iter()) {
             refs.push(b.algorithm(alg));
         }
+        for alg in &e.client_auth_signatures {
+            refs.push(b.algorithm(alg));
+        }
         if let Some(c) = &e.cert {
             refs.push(b.certificate(c));
         }

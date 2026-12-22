@@ -1155,6 +1155,7 @@ pub(crate) fn probe(
         endpoint: format!("{host}:{port}"),
         cert: None,
         chain: Default::default(),
+        client_auth_schemes: None,
         pq_only: match pq {
             Ok(g) => Ok(g),
             Err(e) => Err(format!("{e:#}")),

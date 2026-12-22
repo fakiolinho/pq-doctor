@@ -491,7 +491,7 @@ fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "pq_doctor_signatures",
-            "description": "Grade live TLS certificate keys, certificate signatures and handshake signatures, presented certificate-chain links/validity/hostname (no trust-anchor or revocation validation), and SSH host-key algorithms for post-quantum readiness. Completes read-only handshakes with no application data; contacts only the targets listed in the call. Returns the pq-doctor JSON report.",
+            "description": "Grade live TLS certificate keys, certificate signatures and handshake signatures, presented certificate-chain links/validity/hostname, client-certificate request signature schemes (no trust-anchor or revocation validation; no client certificate sent), and SSH host-key algorithms for post-quantum readiness. Completes read-only handshakes with no application data; contacts only the targets listed in the call. Returns the pq-doctor JSON report.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

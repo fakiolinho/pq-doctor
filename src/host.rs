@@ -229,13 +229,18 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         cert: p.cert.clone(),
         ..Default::default()
     }
-    .with_chain(p.chain.clone());
+    .with_chain(p.chain.clone())
+    .with_client_auth((!p.quic).then_some(p.client_auth_schemes.as_deref()));
     // MySQL/MariaDB announce their version before TLS starts.
     let auth = match &p.server {
         Some(v) => format!("{auth}; server {v}"),
         None => auth,
     };
     let auth = match p.chain.note() {
+        Some(note) => format!("{auth}; {note}"),
+        None => auth,
+    };
+    let auth = match p.client_auth_note() {
         Some(note) => format!("{auth}; {note}"),
         None => auth,
     };

@@ -144,6 +144,14 @@ pub struct Evidence {
     /// Whether the checked hostname matches the leaf certificate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hostname_matches: Option<bool>,
+    /// TLS: whether the server sent a `CertificateRequest` (mutual TLS).
+    /// No client certificate is sent by the probe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_auth_requested: Option<bool>,
+    /// TLS: signature schemes the server accepts for client certificates
+    /// (from the `CertificateRequest`), when it requested one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub client_auth_signatures: Vec<String>,
     /// SSH: key exchanges offered by the server.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ssh_kex: Vec<String>,
@@ -162,6 +170,17 @@ impl Evidence {
         self.chain_valid = chain.chain_valid;
         self.chain_issues = chain.chain_issues;
         self.hostname_matches = chain.hostname_matches;
+        self
+    }
+
+    /// Copy client-certificate request (mTLS) evidence: `None` when the probe
+    /// could not observe it (e.g. QUIC), `Some(None)` when no client
+    /// certificate was requested, `Some(Some(schemes))` when one was.
+    pub fn with_client_auth(mut self, schemes: Option<Option<&[String]>>) -> Self {
+        if let Some(s) = schemes {
+            self.client_auth_requested = Some(s.is_some());
+            self.client_auth_signatures = s.map(|v| v.to_vec()).unwrap_or_default();
+        }
         self
     }
 }
@@ -596,7 +615,7 @@ impl Coverage {
 
 /// The version of the report's JSON shape (`docs/reference/report.schema.json`).
 /// Additive changes bump the minor, breaking ones the major.
-pub const SCHEMA_VERSION: &str = "1.4";
+pub const SCHEMA_VERSION: &str = "1.5";
 
 /// Rows by status: every row, info included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -960,7 +979,7 @@ mod id_tests {
             }
         );
         assert!(r.findings.iter().all(|f| !f.id.is_empty()));
-        assert_eq!(r.schema_version, "1.4");
+        assert_eq!(r.schema_version, "1.5");
     }
 }
 

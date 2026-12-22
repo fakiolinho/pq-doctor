@@ -150,6 +150,8 @@ fn grades_live_tls_and_ssh_signatures() {
     assert!(detail.contains("handshake signature"), "{detail}");
     assert_eq!(tls_row["evidence"]["protocol"], "tls");
     assert_eq!(tls_row["evidence"]["cert"]["key_algorithm"], "EC");
+    assert_eq!(tls_row["evidence"]["client_auth_requested"], false);
+    assert!(tls_row["evidence"].get("client_auth_signatures").is_none());
 
     let mixed = &findings[1];
     assert_eq!(mixed["check"], "ssh-host-key");
@@ -344,4 +346,108 @@ fn grades_presented_certificate_chains_and_hostnames() {
         2
     );
     assert_eq!(v["findings"][0]["evidence"]["hostname_matches"], true);
+}
+
+/// A TLS server that sends a TLS CertificateRequest (optional client
+/// authentication, no client certificate required).
+fn mtls_tls_server() -> String {
+    use rcgen::{
+        BasicConstraints, CertificateParams, DistinguishedName, DnType, IsCa, KeyPair,
+        KeyUsagePurpose,
+    };
+    let ca_key = KeyPair::generate().unwrap();
+    let mut ca_params = CertificateParams::new(Vec::new()).unwrap();
+    ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    ca_params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "Client CA");
+    ca_params.distinguished_name = dn;
+    let ca = ca_params.self_signed(&ca_key).unwrap();
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(CertificateDer::from(ca.der().to_vec())).unwrap();
+    let provider = Arc::new(default_provider());
+    let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
+        Arc::new(roots),
+        provider.clone(),
+    )
+    .allow_unauthenticated()
+    .build()
+    .unwrap();
+    let made = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let cfg = Arc::new(
+        rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_client_cert_verifier(verifier)
+            .with_single_cert(
+                vec![CertificateDer::from(made.cert.der().to_vec())],
+                PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(made.signing_key.serialize_der())),
+            )
+            .unwrap(),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in listener.incoming() {
+            let Ok(mut sock) = s else { return };
+            let cfg = cfg.clone();
+            std::thread::spawn(move || {
+                let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
+                let mut conn = rustls::ServerConnection::new(cfg).unwrap();
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut sock).is_err() {
+                        return;
+                    }
+                }
+                conn.send_close_notify();
+                let _ = conn.complete_io(&mut sock);
+            });
+        }
+    });
+    format!("127.0.0.1:{port}")
+}
+
+#[test]
+fn reports_client_certificate_requests() {
+    let tls = mtls_tls_server();
+    let v = json(&[
+        "signatures",
+        "--json",
+        "--timeout",
+        "5",
+        "--sni",
+        "localhost",
+        tls.as_str(),
+    ]);
+    let row = &v["findings"][0];
+    assert_eq!(row["evidence"]["client_auth_requested"], true);
+    let schemes = row["evidence"]["client_auth_signatures"]
+        .as_array()
+        .unwrap();
+    assert!(!schemes.is_empty(), "{row}");
+    let detail = row["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("server requested a client certificate"),
+        "{detail}"
+    );
+    assert!(detail.contains("acceptable signatures:"), "{detail}");
+    assert!(
+        detail.contains("(classical)") || detail.contains("(PQ)"),
+        "{detail}"
+    );
+    // probe carries the same mTLS evidence.
+    let v = json(&[
+        "probe",
+        "--json",
+        "--timeout",
+        "5",
+        "--sni",
+        "localhost",
+        tls.as_str(),
+    ]);
+    assert_eq!(v["findings"][0]["evidence"]["client_auth_requested"], true);
+    assert!(!v["findings"][0]["evidence"]["client_auth_signatures"]
+        .as_array()
+        .unwrap()
+        .is_empty());
 }
