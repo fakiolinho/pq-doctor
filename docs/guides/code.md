@@ -81,13 +81,13 @@ In GitHub Actions:
 | `code-ruby-tls` | not PQ ready | Ruby TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `max_version` / `ssl_version` below TLS 1.3 or `OP_NO_TLSv1_3`. |
 | `code-rust-tls` | not PQ ready | Rust TLS pins that prevent TLS 1.3 or hybrid ML-KEM: rustls `with_protocol_versions` restricted below TLS 1.3, `max_protocol_version` / `max_proto_version` below TLS 1.3, or `NO_TLSV1_3`. |
 | `code-openssl-conf` | not PQ ready | An `openssl*.cnf` in the source tree whose `Groups`/`Curves` override leaves ML-KEM out. |
-| `code-laravel-db` | not PQ ready / info | Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is not PQ ready because it permits plaintext fallback and skips certificate/hostname verification; `require`/`verify-*` is info because TLS is required but the negotiated group still depends on the runtime — probe the real endpoint. |
+| `code-laravel-db` | not PQ ready / info | Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is not PQ ready because it permits plaintext fallback and skips certificate/hostname verification; `require`/`verify-*` is info because TLS is required but the negotiated group still depends on the runtime — probe the real endpoint. Also cross-checks the Dockerfile's `pdo_pgsql`/`pdo_mysql` extensions against the config fallback (for example warning that a `mysql` fallback + `pdo_pgsql` build points to PostgreSQL). |
 | `code-php-runtime` | info | PHP/Laravel version constraints and outbound HTTP call sites (`Http::`, Guzzle, `curl_init`). PHP's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
-| `code-node-runtime` | info | Node version constraints (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch()`, `axios`, `http(s).request/get`). Node's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade Node to a build with OpenSSL 3.5+ and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-node-runtime` | info | Server-side Node/TypeScript version constraints (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch()`, `axios`, `http(s).request/get`). Browser/frontend files (`resources/`, `public/`, `.tsx/.jsx`, React/Vue/Svelte, `document`/`window`) and build-tooling files (`vite.config.*`, `eslint.config.*`, `scripts/`, `docs/`, etc.) are not counted as Node runtime; browser TLS depends on the visitor/CDN. Upgrade server Node to a build with OpenSSL 3.5+ and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-go-runtime` | info | The `go.mod` Go/toolchain version and outbound HTTP/gRPC/TLS call sites (`net/http`, gRPC, `crypto/tls`). Go's `crypto/tls` decides outbound TLS (Go 1.24+ enables X25519MLKEM768 by default), but the deployed build and runtime still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-java-runtime` | info | The `pom.xml` / Gradle Java version and outbound HTTP call sites (`java.net.http`, `HttpURLConnection`, RestTemplate, WebClient, OkHttp, Apache HttpClient, Feign). JSSE decides outbound TLS; JDK 27+ enables X25519MLKEM768 by default (JEP 527), but the deployed JVM/JRE and provider still need confirming with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-bash-tls` | not PQ ready | Bash TLS pins that prevent TLS 1.3 or hybrid ML-KEM: curl `--tlsv1.x` / `--tls-max` below 1.3 / `--curves` without ML-KEM, wget `--secure-protocol` below 1.3, `openssl s_client -tls1_x` below 1.3, or `GODEBUG=tlsmlkem=0` / `tlskyber=0`. |
-| `code-bash-runtime` | info | Bash scripts that invoke external TLS clients (`curl`, `wget`, `openssl s_client`); their linked OpenSSL/libcurl decides ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
+| `code-bash-runtime` | info | Bash scripts that invoke external TLS clients (`curl`, `wget`, `openssl s_client`); their linked OpenSSL/libcurl decides ML-KEM. Tooling scripts under `scripts/`, `docker/`, `tools/` and `ci/` are excluded from the app runtime row. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-c-tls` | not PQ ready | C TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `CURLOPT_SSLVERSION` below 1.3, `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`, `set_max_proto_version` below 1.3, `set1_groups` / `set1_curves` without ML-KEM, or `SSL_OP_NO_TLSv1_3`. |
 | `code-c-runtime` | info | C source outbound TLS call sites (`libcurl`, OpenSSL, GnuTLS, mbedTLS); the linked library and its version decide ML-KEM. Confirm with `pq-doctor scan` and `pq-doctor probe`. |
 | `code-swift-tls` | not PQ ready | Swift TLS pins that prevent TLS 1.3: `TLSMaximumSupportedProtocol` / `tlsMaximumSupportedProtocolVersion` / `maximumTLSVersion` below 1.3, or `sec_protocol_options_set_max_tls_protocol_version` below 1.3. |
@@ -101,10 +101,35 @@ In GitHub Actions:
 | `code-cloudformation-tls` | not PQ ready | CloudFormation templates with the same IaC pins: legacy ELB `SslPolicy` values without TLS 1.3, max protocol below 1.3, `ssl_protocols` without TLS 1.3, SSL group lists without `X25519MLKEM768`, or embedded curl/wget/openssl pins. |
 | `code-cloudformation-runtime` | info | CloudFormation templates: TLS is enforced by each AWS resource's service policy or the deployed workload. Verify with `pq-doctor cloud aws` or `pq-doctor probe`. |
 | `code-deploy-tls` | not PQ ready | Dockerfile, Compose, Kubernetes manifest, Helm values or nginx/Apache/HAProxy config pin TLS below 1.3 or groups without ML-KEM via env vars/commands/embedded configs: `NODE_OPTIONS` `--tls-max`/`--tlsv1.x`, `GODEBUG=tlsmlkem=0`, `JAVA_TOOL_OPTIONS` `-Djdk.tls.*`, `ssl_protocols`/`sslProtocols`/`ssl-protocols`/`ssl_groups`/`sslEcdhCurve`/`ssl-ecdh-curve`/`maxProtocolVersion`, Apache `SSLProtocol`/`SSLOpenSSLConfCmd Curves`, HAProxy `ssl-max-ver`/`force-tlsv12`, legacy `ssl_policy`, or curl/wget/openssl flags. |
-| `code-deploy-runtime` | info | Dockerfile/Compose/Kubernetes/Helm and nginx/Apache/HAProxy config files; deployed containers, pods or proxies use their runtime TLS stack/service policy. Verify with `pq-doctor docker`, `pq-doctor k8s` or `pq-doctor probe`. |
-| `code-python-runtime` | info | The `pyproject.toml` `requires-python` / `.python-version` constraint and outbound HTTP call sites (`requests`, `httpx`, `urllib`, `aiohttp`, `pycurl`). Python's `ssl`/OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
+| `code-deploy-runtime` | info / not PQ ready | Reads `FROM` stages in the active Dockerfile(s) and `image:` entries in Compose: the final runtime stage and services are assessed from their image tags (PHP/Debian/Ubuntu/Node/PostgreSQL), build stages are listed separately, and legacy Sail `docker/8.x/Dockerfile` or `scripts/`/`docs/` scaffolding is ignored and counted. Inferred verdicts are labelled `(inferred)`: e.g. `php:8.3-fpm-trixie`/Debian 13 (OpenSSL 3.5+) is `pq`, `bookworm` (OpenSSL 3.0) is `not PQ ready`, unpinned `php:8.3-fpm` is `info` (current official default is trixie but can move), and PostgreSQL before 18 (`pg16`) is `not PQ ready` because only PG18 adds multi-group `ssl_groups`. Verify the built image with `pq-doctor image` and the runtime with `pq-doctor scan`/`probe`. |
+| `code-python-runtime` | info | The `pyproject.toml` `requires-python` / `.python-version` constraint and outbound HTTP call sites (`requests`, `httpx`, `urllib`, `aiohttp`, `pycurl`). Tooling scripts under `scripts/`, `tools/`, `docker/` and `ci/` are excluded from the app runtime row. Python's `ssl`/OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-ruby-runtime` | info | The Gemfile/`.ruby-version` Ruby version and outbound HTTP call sites (`Net::HTTP`, Faraday, HTTParty, RestClient, Excon). Ruby's OpenSSL decides outbound TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-rust-runtime` | info | The Cargo `rust-version`/toolchain file and outbound HTTP call sites (`reqwest`, `hyper`, `ureq`, `surf`, `isahc`, `curl`). Rust TLS comes from crates such as rustls, native-tls or openssl, so source code alone cannot prove ML-KEM; check `Cargo.lock`/the deployed binary (rustls 0.23+ with aws-lc-rs, or OpenSSL 3.5+) and confirm with `pq-doctor scan` and `pq-doctor probe`. |
+
+### Deeper inference (base images, browser vs server, tooling)
+
+The source scan deliberately separates **production runtime code** from
+frontend assets and developer tooling:
+
+- Browser/frontend JS/TS (for example `resources/**`, `.tsx/.jsx`, React/Vue/
+  Svelte imports, `window`/`document`) is not counted as Node server TLS; its
+  network calls use the visitor's browser or CDN.
+- Scripts under `scripts/`, `tools/`, `docker/`, `docs/` and `ci/` are
+  tooling, not the deployed runtime, so they do not create `python`/`bash`
+  runtime rows (unless the app itself lives there).
+- Active deployment images are read from Dockerfiles and Compose; legacy Sail
+  `docker/8.x/Dockerfile` scaffolding and Playwright Dockerfiles are ignored.
+  Known base tags get an inferred verdict: `php:8.3-fpm-trixie` / Debian 13 /
+  Ubuntu 26.04 (OpenSSL 3.5+), `php:8.3-fpm-bookworm` / Ubuntu 24.04 (OpenSSL
+  3.0, no ML-KEM), PostgreSQL 18+ vs older `<18` (no multi-group `ssl_groups`),
+  and Node patch-level caveats. Unpinned tags stay `info` with a concrete
+  warning to pin a digest and verify with `pq-doctor image`.
+- A Dockerfile's installed PDO extension (e.g. `pdo_pgsql`) is cross-checked
+  against Laravel's `default` connection fallback, so a `mysql` fallback with
+  a `pdo_pgsql` image warns that PostgreSQL is actually expected.
+- The crypto inventory ignores block comments/docblocks and description
+  strings, and detects algorithm maps such as `'P-256' => 'ES256'` and
+  `'Ed25519' => 'EdDSA'` in code (not just JWT configuration lines).
 
 ## Examples
 

@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Deeper source-code inference.** `pq-doctor code` now reads active Dockerfile `FROM` stages and Compose service images: final runtime stages get inferred verdicts from known bases (`php:8.3-fpm-bookworm`/Ubuntu 24.04/PostgreSQL <18 -> `not PQ ready`; trixie/Ubuntu 26.04/OpenSSL 3.5+ -> `pq`; unpinned tags -> `info` with concrete pin/verify guidance). Legacy Sail `docker/8.x` and `scripts/`/`docs/` Dockerfiles are ignored. Browser/frontend JS and tooling scripts are excluded from `code-node-runtime`/`code-python-runtime`/`code-bash-runtime`, and Dockerfile `pdo_pgsql`/`pdo_mysql` installs are cross-checked against Laravel's `default` connection fallback. The crypto inventory now skips block comments/docstrings/description strings and detects curve-to-algorithm maps (`P-256` -> `ES256`, `Ed25519` -> `EdDSA`).
+
 ## 0.31.2 - 2026-12-22
 
 ### Changed

@@ -37,13 +37,15 @@ pub(crate) fn scan_file(rel: &str, text: &str, lower_path: &str, out: &mut Vec<C
     let php = lower_path.ends_with(".php")
         || lower_path.ends_with(".phtml")
         || lower_path.ends_with(".inc");
+    let mut in_block = false;
     let lines: Vec<String> = text
         .lines()
         .map(|raw| {
+            let unblocked = strip_block_comments(raw, &mut in_block);
             let a = if hash_style {
-                strip_hash_comment(raw)
+                strip_hash_comment(&unblocked)
             } else {
-                strip_line_comment(raw)
+                strip_line_comment(&unblocked)
             };
             let b = if php { strip_hash_comment(a) } else { a };
             b.to_string()
@@ -90,6 +92,45 @@ pub(crate) fn scan_file(rel: &str, text: &str, lower_path: &str, out: &mut Vec<C
     }
 }
 
+fn strip_block_comments(line: &str, in_block: &mut bool) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    while let Some(c) = chars.next() {
+        if *in_block {
+            if c == '*' && chars.peek() == Some(&'/') {
+                chars.next();
+                *in_block = false;
+            }
+            continue;
+        }
+        if let Some(q) = quote {
+            out.push(c);
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        if matches!(c, '\'' | '"' | '`') {
+            quote = Some(c);
+            out.push(c);
+            continue;
+        }
+        if c == '/' && chars.peek() == Some(&'*') {
+            chars.next();
+            *in_block = true;
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
 fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
@@ -134,16 +175,25 @@ fn quoted(s: &str, w: &str) -> bool {
 }
 
 fn jwt_algorithm(l: &str) -> Option<&'static str> {
-    let context = l.contains("jwt")
-        || l.contains("jose")
-        || l.contains("token")
-        || l.contains("oauth")
-        || l.contains("oidc")
-        || l.contains("bearer")
-        || has_word(l, "alg")
-        || has_word(l, "sign")
-        || has_word(l, "signing")
-        || has_word(l, "signature");
+    let curve_context = l.contains("p-256")
+        || l.contains("p-384")
+        || l.contains("p-521")
+        || l.contains("ed25519")
+        || l.contains("ed448")
+        || l.contains("secp256r1")
+        || l.contains("secp384r1")
+        || l.contains("prime256v1")
+        || has_word(l, "crv")
+        || has_word(l, "jwk");
+    let context = has_word(l, "alg")
+        || has_word(l, "algorithm")
+        || has_word(l, "algorithms")
+        || l.contains("signingmethod")
+        || l.contains("signaturealgorithm")
+        || l.contains("jwts.sig")
+        || l.contains("jsonwebtoken::algorithm")
+        || l.contains("jwa.")
+        || curve_context;
     if !context {
         return None;
     }
@@ -579,6 +629,27 @@ mod tests {
         assert_eq!(out.len(), 1, "{out:?}");
         assert_eq!(out[0].algorithm, "RSA");
         assert_eq!(out[0].role, "JWT signing algorithm");
+    }
+
+    #[test]
+    fn skips_block_comments_descriptions_and_detects_curve_maps() {
+        let out = scan(
+            "config/oauth.php",
+            "<?php\n/*\n| Access tokens are RS256 JWTs.\n*/\nreturn ['note' => 'RS256'];\n",
+        );
+        assert!(out.is_empty(), "{out:?}");
+        let out = scan(
+            "GenerateOAuthKeys.php",
+            "<?php\nprotected $description = 'Generate the RS256 key pair for MCP OAuth access tokens';\n",
+        );
+        assert!(out.is_empty(), "{out:?}");
+        let out = scan(
+            "PlatformProfileValidator.php",
+            "<?php\n$ec = ['P-256' => 'ES256'];\n$ed = ['Ed25519' => 'EdDSA'];\n",
+        );
+        assert_eq!(out.len(), 2, "{out:?}");
+        assert_eq!(out[0].algorithm, "ECDSA");
+        assert_eq!(out[1].algorithm, "EdDSA");
     }
 
     #[test]
