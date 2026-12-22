@@ -1022,7 +1022,7 @@ pub(crate) fn key_custody_row(inv: &Inventory) -> Option<Finding> {
     } else {
         String::new()
     };
-    let caveat = "Static source/config inventory only: provider key specs, key custody, rotation and keystore contents are not verified; code signing/notarization is not covered.";
+    let caveat = "Static source/config inventory only: provider key specs, key custody, rotation and keystore contents are not verified; code-signing/notarization references are inventoried separately by code-signing.";
     let lead = format!(
         "{} key-custody reference(s): {}.{keystores}",
         uses.len(),

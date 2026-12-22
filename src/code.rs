@@ -158,6 +158,7 @@ struct Source {
     cloudformation: LangSource,
     deploy: LangSource,
     data: crate::code_data::Inventory,
+    signing: crate::code_sign::Inventory,
 }
 
 #[derive(Debug, Default)]
@@ -348,6 +349,10 @@ fn is_kotlin_file(lower: &str) -> bool {
     lower.ends_with(".kt") || lower.ends_with(".kts")
 }
 
+fn is_gradle_build_file(lower: &str) -> bool {
+    lower.ends_with(".gradle") || lower.ends_with(".gradle.kts")
+}
+
 fn is_objc_file(lower: &str) -> bool {
     lower.ends_with(".m") || lower.ends_with(".mm")
 }
@@ -460,6 +465,7 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
                 || is_c_file(&lower)
                 || is_swift_file(&lower)
                 || is_kotlin_file(&lower)
+                || is_gradle_build_file(&lower)
                 || is_objc_file(&lower)
                 || is_terraform_file(&lower)
                 || is_dockerfile(&lower)
@@ -3192,6 +3198,7 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
             continue;
         };
         crate::code_data::scan_file(&r, &text, &lower, &mut src.data);
+        crate::code_sign::scan_file(&r, &text, &lower, &mut src.signing);
         if is_crypto_source(&lower, &text) {
             crate::code_crypto::scan_file(&r, &text, &lower, &mut src.crypto_uses);
         }
@@ -5134,6 +5141,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = crate::code_data::key_custody_row(&src.data) {
+        findings.push(f);
+    }
+    if let Some(f) = crate::code_sign::code_signing_row(&src.signing) {
         findings.push(f);
     }
     if let Some(f) = php_pins_row(&src) {

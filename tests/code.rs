@@ -1225,3 +1225,103 @@ fn code_inventories_data_at_rest_and_key_custody() {
         .unwrap()
         .contains("at-rest encryption disabled")));
 }
+
+#[test]
+fn code_signing_and_notarization_are_inventoried() {
+    let root = tmp("signing");
+    fs::create_dir_all(&root).unwrap();
+    write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &root,
+        "scripts/release.sh",
+        "#!/bin/sh
+codesign --force --deep --sign \"$IDENTITY\" App.app
+xcrun notarytool submit App.zip
+signtool sign /fd sha256 /f cert.pfx App.exe
+",
+    );
+    write(
+        &root,
+        "build.gradle.kts",
+        "android {\n  signingConfigs {\n    create(\"release\") {\n      storeFile = file(\"release.jks\")\n      keyAlias = \"release\"\n      keyAlgorithm = \"RSA\"\n    }\n  }\n}\n",
+    );
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-signing")
+        .unwrap();
+    assert_eq!(row["status"], "not_pq", "{row}");
+    let detail = row["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("code-signing/notarization reference(s)"),
+        "{detail}"
+    );
+    assert!(detail.contains("classical signing key"), "{detail}");
+    let items = row["items"].as_array().unwrap();
+    assert!(items
+        .iter()
+        .any(|i| i["name"] == "scripts/release.sh:2" && i["status"] == "info"));
+    assert!(items
+        .iter()
+        .any(|i| i["name"] == "scripts/release.sh:3" && i["status"] == "info"));
+    assert!(items
+        .iter()
+        .any(|i| i["name"] == "scripts/release.sh:4" && i["status"] == "info"));
+    assert!(items
+        .iter()
+        .any(|i| i["name"] == "build.gradle.kts:6" && i["status"] == "not_pq"));
+    assert!(row["fix"].as_object().is_some());
+    assert!(v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["status"] != "unknown"));
+
+    // A repo with only generic signing tooling is info, not a false blocker.
+    let info_root = tmp("signing-info");
+    fs::create_dir_all(&info_root).unwrap();
+    write(&info_root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &info_root,
+        "scripts/sign.sh",
+        "#!/bin/sh\njarsigner app.jar signing-key\n",
+    );
+    let out = bin()
+        .args(["code", info_root.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-signing")
+        .unwrap();
+    assert_eq!(row["status"], "info", "{row}");
+
+    // Explicit post-quantum signing config is judged pq; mixing with a
+    // classical path is partial.
+    let pq_root = tmp("signing-pq");
+    fs::create_dir_all(&pq_root).unwrap();
+    write(&pq_root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &pq_root,
+        "build.gradle",
+        "signingConfigs { keyAlgorithm = \"ML-DSA-65\" }\n",
+    );
+    let out = bin()
+        .args(["code", pq_root.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-signing")
+        .unwrap();
+    assert_eq!(row["status"], "pq", "{row}");
+}

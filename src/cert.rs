@@ -22,6 +22,10 @@ pub struct CertInfo {
     pub curve: Option<String>,
     /// Signature on the certificate, e.g. "sha256WithRSAEncryption".
     pub signature_algorithm: String,
+    /// Extended Key Usage purposes (e.g. `serverAuth`, `codeSigning`,
+    /// `emailProtection`); other OIDs are kept as strings. Empty when absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub eku: Vec<String>,
     pub not_before_unix: i64,
     pub not_after_unix: i64,
     /// SHA-256 fingerprint, lowercase hex.
@@ -207,6 +211,40 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
         }
     }
     let sig = signature_algorithm(&cert.signature_algorithm.algorithm.to_id_string());
+    let eku = cert
+        .extended_key_usage()
+        .ok()
+        .flatten()
+        .map(|ext| {
+            let e = ext.value;
+            let mut v = Vec::new();
+            if e.any {
+                v.push("any".to_string());
+            }
+            if e.server_auth {
+                v.push("serverAuth".to_string());
+            }
+            if e.client_auth {
+                v.push("clientAuth".to_string());
+            }
+            if e.code_signing {
+                v.push("codeSigning".to_string());
+            }
+            if e.email_protection {
+                v.push("emailProtection".to_string());
+            }
+            if e.time_stamping {
+                v.push("timeStamping".to_string());
+            }
+            if e.ocsp_signing {
+                v.push("ocspSigning".to_string());
+            }
+            for oid in &e.other {
+                v.push(oid.to_id_string());
+            }
+            v
+        })
+        .unwrap_or_default();
     let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, der);
     CertInfo {
         subject: name(cert.subject()),
@@ -216,6 +254,7 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
         curve: curve_name,
         pq: is_pq_signature(alg) && is_pq_signature(&sig),
         signature_algorithm: sig,
+        eku,
         not_before_unix: cert.validity().not_before.timestamp(),
         not_after_unix: cert.validity().not_after.timestamp(),
         sha256: hex(digest.as_ref()),

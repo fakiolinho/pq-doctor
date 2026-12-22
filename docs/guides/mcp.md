@@ -74,12 +74,13 @@ Grade the live certificate and SSH host-key signatures on those endpoints, and t
 `pq-doctor` grades the negotiated transport key exchange (hybrid ML-KEM) with
 `scan`/`probe`, live certificate/handshake signatures and SSH host keys with
 `signatures`, certificate and SSH key files with `keys`, and source-level
-classical public-key crypto API/JWT use, data-at-rest symmetric encryption and
-key-custody references with `code` (as source/config evidence).
-Certificate-chain trust-anchor and revocation validation, client certificates,
-code-signing keys, keystore contents, deployed KMS/HSM key specs, hardware
-modules, application runtime keys and deployed data-at-rest settings are
-**not verified** and remain explicit limitations. (`pq_doctor_signatures`
+classical public-key crypto API/JWT use, data-at-rest symmetric encryption,
+key-custody and code-signing/notarization references with `code` (as
+source/config evidence). Certificate-chain trust-anchor and revocation
+validation, client certificates, signing private keys and signed-artifact
+verification, keystore contents, deployed KMS/HSM key specs, hardware modules,
+application runtime keys and deployed data-at-rest settings are **not
+verified** and remain explicit limitations. (`pq_doctor_signatures`
 checks the presented chain's links, signatures, validity and hostname without
 a trust-anchor lookup.) `pq_doctor_info` returns the same scope statement
 the CLI docs use, so an assistant can be explicit about the limits.

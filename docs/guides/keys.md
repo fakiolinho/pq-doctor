@@ -33,6 +33,9 @@ It skips symlinks, known large directories (`.git`, `node_modules`, `target`,
 `vendor`, `dist`, `build`, virtual environments), files over 1 MiB, files after
 5,000 visited, and more than 64 MiB in total. It never decrypts private keys,
 PKCS#12/JCEKS/BCFKS contents, code-signing trust stores or data at rest.
+X.509 Extended Key Usage is parsed for certificate rows; a certificate with
+`codeSigning` EKU is labelled `code-signing EKU codeSigning` in the detail and
+`eku` in the JSON evidence.
 
 ## Verdicts
 
@@ -44,8 +47,8 @@ PKCS#12/JCEKS/BCFKS contents, code-signing trust stores or data at rest.
 | Keystore/truststore metadata (`keystore`) | — | — | — | Always `info` (never a verdict): JKS entry counts, or format-only notice for PKCS#12/JCEKS/BCFKS/unparsed files |
 
 Each row carries its evidence: certificates (including those inside JKS files)
-include the parsed key label, signature algorithm, issuer and expiry; SSH rows
-include the key type. Certificate evidence feeds the CycloneDX 1.6 CBOM with
+include the parsed key label, signature algorithm, Extended Key Usage, issuer
+and expiry; SSH rows include the key type. Certificate evidence feeds the CycloneDX 1.6 CBOM with
 `--cbom`, so the same inventory can be exported to a security register.
 
 ## Use it as a gate
@@ -68,7 +71,10 @@ does not prove what TLS or SSH endpoints negotiate or present (use
 `pq-doctor signatures` for live certificate/signature algorithms and
 `probe`/`scan` for key exchange), does not inspect application code (use
 `code`), does not decrypt private keys or PKCS#12/JCEKS/BCFKS contents, and
-does not cover certificate chain/trust validation of local files, code
-signing, HSM/key custody, KMS keys, or data at rest. (Live TLS presented
-chains are checked by `pq-doctor signatures` and recorded by `probe`.) Those
-remain explicit limitations.
+does not cover certificate chain/trust validation of local files, code-signing
+signature/trust-store verification, HSM/key custody, KMS keys, or data at
+rest. Code-signing certificate files are still graded by their key/signature
+algorithms and labelled by EKU; source/config signing commands are inventoried
+by `pq-doctor code`'s `code-signing` row. (Live TLS presented chains are
+checked by `pq-doctor signatures` and recorded by `probe`.) Those remain
+explicit limitations.
