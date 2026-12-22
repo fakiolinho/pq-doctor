@@ -1507,3 +1507,76 @@ fn verify_json_contract_is_stable_for_control_planes() {
         assert!(claim.get(key).is_some(), "claim.{key} missing");
     }
 }
+
+fn push_u16_t(out: &mut Vec<u8>, n: u16) {
+    out.extend_from_slice(&n.to_be_bytes());
+}
+fn push_u32_t(out: &mut Vec<u8>, n: u32) {
+    out.extend_from_slice(&n.to_be_bytes());
+}
+fn push_u64_t(out: &mut Vec<u8>, n: u64) {
+    out.extend_from_slice(&n.to_be_bytes());
+}
+fn push_utf_t(out: &mut Vec<u8>, s: &str) {
+    push_u16_t(out, s.len() as u16);
+    out.extend_from_slice(s.as_bytes());
+}
+fn make_jks_t(leaf: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    push_u32_t(&mut out, 0xFEED_FEED);
+    push_u32_t(&mut out, 2);
+    push_u32_t(&mut out, 1);
+    push_u32_t(&mut out, 1);
+    push_utf_t(&mut out, "signing");
+    push_u64_t(&mut out, 0);
+    let key = b"SECRETKEYBYTES";
+    push_u32_t(&mut out, key.len() as u32);
+    out.extend_from_slice(key);
+    push_u32_t(&mut out, 1);
+    push_utf_t(&mut out, "X.509");
+    push_u32_t(&mut out, leaf.len() as u32);
+    out.extend_from_slice(leaf);
+    out
+}
+
+#[test]
+fn attestation_accepts_jks_private_key_rows() {
+    let d = dir();
+    let project = project();
+    let leaf = rcgen::generate_simple_self_signed(vec!["signer.internal".into()]).unwrap();
+    fs::write(
+        project.join("app.jks"),
+        make_jks_t(leaf.cert.der().as_ref()),
+    )
+    .unwrap();
+    let (ed, pq) = keys(&d, "jks");
+    let out = d.join("jks-attestation.zip");
+    let o = run(&[
+        "attest",
+        project.to_str().unwrap(),
+        "--no-host",
+        "-o",
+        out.to_str().unwrap(),
+        "--sign-key",
+        ed.to_str().unwrap(),
+        "--sign-pq-key",
+        pq.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let auth_ev: Value = serde_json::from_slice(&read_bytes(&out, "auth-evidence.json")).unwrap();
+    let rows = auth_ev["key_inventory"].as_array().unwrap();
+    assert!(
+        rows.iter().any(|r| r["check"] == "keystore-private-key"),
+        "{rows:?}"
+    );
+    assert!(rows.iter().any(|r| r["check"] == "x509-cert"), "{rows:?}");
+    let verify = run(&["verify", out.to_str().unwrap(), "--json"]);
+    assert!(
+        verify.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    let v: Value = serde_json::from_slice(&verify.stdout).unwrap();
+    assert_eq!(v["verified"], true, "{v}");
+    assert_eq!(v["pq_cosignature"]["verified"], true);
+}
