@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.40.0 - 2026-12-22
+
 ### Added
 
 - **Code-signing and notarization inventory.** `pq-doctor code` adds a `code-signing` row for source/config references to code-signing and notarization: Apple `codesign`/`notarytool`/`stapler`/Xcode settings, Windows Authenticode `signtool`/`osslsigncode`/`pesign`, Android `apksigner`/Gradle `signingConfigs`, Java `jarsigner`, GPG/OpenPGP, `ssh-keygen -Y sign`, `cosign`/`notation`, OpenSSL detached signing, package signing, Electron Builder/Tauri configs, and explicit signing-key/signature algorithms (`keyAlgorithm`, `sigalg`, `--default-new-key-algo`/`Key-Type`, `key-type`). Explicit ML-DSA/SLH-DSA is `pq`, explicit RSA/EC/ECDSA/EdDSA/Ed25519/DSA is `not PQ ready`, mixed config is `partly ready`, and tooling/config without a visible key algorithm is `info`. Gradle `.gradle` build files are now scanned too. `pq-doctor keys` parses X.509 Extended Key Usage (`eku` in certificate/chain evidence, report schema `1.4`) and labels `codeSigning` certificates. Docs, findings glossary, JSON schema/check list, MCP scope and tests updated.
