@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.41.0 - 2026-12-23
+
 ### Added
 
 - **GCP Cloud KMS live enumeration.** `cloud gcp --online` now enumerates Cloud KMS keys live: `gcloud kms locations list`, then `gcloud kms keyrings list --location=<location>` per location and `gcloud kms keys list --location=<location> --keyring=<keyring>` per key ring (capped at 100 locations / 500 key rings; disabled API or missing permission becomes a note and the rest of the report continues). Adds `cloudkms.googleapis.com` to contacted hosts, `roles/cloudkms.viewer`/list permissions to the plan, and keeps saved `gcloud kms keys list` output working with `--from-json`. Docs and tests updated.
