@@ -543,6 +543,56 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
 
     let check = f.check.as_str();
     let r = match check {
+        "tls-signature" => {
+            let endpoint = f
+                .evidence
+                .as_ref()
+                .and_then(|e| e.endpoint.as_deref())
+                .map(str::to_string)
+                .unwrap_or_else(|| f.layer.clone());
+            Remedy {
+                summary: "This endpoint presents a classical certificate key, certificate signature or TLS handshake signature.".into(),
+                steps: vec![
+                    step("Issue certificates with ML-DSA/SLH-DSA keys and have the CA sign them with a PQ signature algorithm; a PQ leaf key signed classically is only partly ready."),
+                    step("Enable PQ signature schemes in the TLS stack (for example OpenSSL 3.5+ with ML-DSA, rustls with the aws-lc-rs ML-DSA provider, or a PQ-capable TLS library) while keeping classical schemes for clients that cannot verify them yet."),
+                    step("Confirm the live handshake again; certificate chains and trust validation are not checked by this command."),
+                ],
+                verify: Some(format!("pq-doctor signatures {endpoint}")),
+            }
+        }
+        "ssh-host-key" => {
+            let endpoint = f
+                .evidence
+                .as_ref()
+                .and_then(|e| e.endpoint.as_deref())
+                .map(str::to_string)
+                .unwrap_or_else(|| f.layer.clone());
+            Remedy {
+                summary: "This SSH server offers classical host-key algorithms only, or mixes them with post-quantum ones.".into(),
+                steps: vec![
+                    step("Generate a post-quantum SSH host key with an algorithm supported by both the server and its clients (for example ssh-mldsa* or xmss* when available), configure HostKey and HostKeyAlgorithms, and reload sshd."),
+                    step("During migration, keep a classical host key only for clients that cannot verify PQ host keys; a server offering both is partly ready because the client's preference decides."),
+                    step("Re-run `pq-doctor signatures` on the SSH endpoint; key exchange is graded separately by `pq-doctor probe`."),
+                ],
+                verify: Some(format!("pq-doctor signatures {endpoint}")),
+            }
+        }
+        "x509-cert" => Remedy {
+            summary: "This certificate file uses a classical public key or certificate signature.".into(),
+            steps: vec![
+                step("Reissue the certificate with an ML-DSA/SLH-DSA public key and a CA that signs with a PQ signature algorithm; both the key and the certificate signature count."),
+                step("Replace the file in its trust store or service configuration and confirm with `pq-doctor keys`."),
+            ],
+            verify: Some("pq-doctor keys .".into()),
+        },
+        "ssh-key" => Remedy {
+            summary: "This SSH public key is a classical key type.".into(),
+            steps: vec![
+                step("Replace it with a post-quantum SSH key type where your client and server support one (for example ssh-mldsa* or slh-dsa*); OpenSSH classical keys such as ssh-ed25519 and rsa-sha2 remain classical."),
+                step("Update authorized_keys/known_hosts or the deployment configuration and re-run `pq-doctor keys`."),
+            ],
+            verify: Some("pq-doctor keys .".into()),
+        },
         "schannel" | "rdp" => Remedy {
             summary: if check == "rdp" {
                 "Remote Desktop's TLS is Windows Schannel, which keeps ML-KEM off by default.".into()
@@ -2141,9 +2191,9 @@ pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
         // macOS's LibreSSL: no server links it, only local tools do.
         "system-openssl" if f.detail.contains("LibreSSL") => Then,
         "system-openssl" | "crypto-policy" | "https-local" | "nginx" | "apache" | "ssh-server"
-        | "ssh" | "tls" | "ldap" | "ldaps" | "ingress" | "smtp" | "schannel" | "rdp"
-        | "inside-outside" | "asterisk-sip" | "asterisk-media" | "freeswitch-sip"
-        | "freeswitch-media" | "kamailio-sip" => First,
+        | "ssh" | "tls" | "tls-signature" | "ssh-host-key" | "ldap" | "ldaps" | "ingress"
+        | "smtp" | "schannel" | "rdp" | "inside-outside" | "asterisk-sip" | "asterisk-media"
+        | "freeswitch-sip" | "freeswitch-media" | "kamailio-sip" => First,
         // VPN gateways carry long-lived traffic for whole networks.
         "ike" | "strongswan" | "libreswan" | "wireguard" => First,
         _ if database => {
@@ -2157,7 +2207,8 @@ pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
         "services" if f.items.is_empty() && !f.detail.contains("loopback only") => First,
         "services" => Optional,
         _ if c.starts_with("versions-") => Optional,
-        "browser" | "go-cli" | "ssh-keys" | "docker-hint" | "tailscale" => Optional,
+        "browser" | "go-cli" | "ssh-keys" | "ssh-key" | "x509-cert" | "docker-hint"
+        | "tailscale" => Optional,
         // outbound-*, homebrew-openssl, ssh-client, java, cloudflared, vpn,
         // macos-tls, app, pcap.
         _ => Then,

@@ -22,6 +22,7 @@ network gate, air-gap policy, limits, redaction and report formats apply.
 | `pq_doctor_probe` | Probe explicitly named targets (`probe`). Contacts only the `targets` in the call; optional `timeout`, `profile`, `asset`, `redact` |
 | `pq_doctor_code` | Audit source code and deployment/IaC configs (`code`). Read-only; never applies `--write` |
 | `pq_doctor_keys` | Inventory certificate and SSH public-key files (`keys`), grading key/signature algorithms. Read-only; optional `paths`, `redact` |
+| `pq_doctor_signatures` | Grade live TLS certificate/handshake signatures and SSH host-key algorithms (`signatures`). Contacts only the `targets` in the call; optional `sni`, `timeout`, `asset`, `redact` |
 | `pq_doctor_verify` | Verify a signed evidence or attestation pack offline (`verify --json`). Optional `key`, `assessor_key`, `transparency`, `transparency_key`, `policy`, and opt-in `live: true` network re-check |
 | `pq_doctor_verify_report` | Verify a signed `--json` report (`verify-report --json`) and optional signer `key` |
 
@@ -65,15 +66,20 @@ Audit this machine for post-quantum readiness and tell me what to fix first.
 Audit the repository in ./app for TLS pins and database TLS gaps.
 Verify ./acme-attestation.zip against policy.json and tell me every problem.
 Probe https://api.example.com:443 and ssh://git.example.com for ML-KEM support.
+Grade the live certificate and SSH host-key signatures on those endpoints, and tell me what is still classical.
 ```
 
 ## Scope
 
-`pq-doctor` grades the negotiated transport key exchange (hybrid ML-KEM) and
-reports certificate, runtime and configuration evidence. Certificates,
-signatures, key custody, hardware modules and data at rest are **not graded**
-as PQ ready. `pq_doctor_info` returns the same scope statement the CLI docs
-use, so an assistant can be explicit about the limits.
+`pq-doctor` grades the negotiated transport key exchange (hybrid ML-KEM) with
+`scan`/`probe`, live certificate/handshake signatures and SSH host keys with
+`signatures`, certificate and SSH key files with `keys`, and source-level
+classical public-key crypto API/JWT use with `code` (as source evidence).
+Certificate chain validation, client certificates, code-signing keys, key
+custody, hardware modules, application runtime keys and data at rest are
+**not graded** and remain explicit limitations. `pq_doctor_info` returns the
+same scope statement the CLI docs use, so an assistant can be explicit about
+the limits.
 
 The MCP server is deliberately small: tools only, no resources, prompts or
 write operations. It runs one request at a time and closes when stdin closes.

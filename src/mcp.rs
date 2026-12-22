@@ -213,6 +213,30 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
             }
             Ok(run_tool(args, &[0]))
         }
+        "pq_doctor_signatures" => {
+            let targets = string_array(&arguments, "targets", true).map_err(invalid)?;
+            let mut args = vec![
+                "signatures".to_string(),
+                "--json".to_string(),
+                "--color".to_string(),
+                "never".to_string(),
+            ];
+            if let Some(timeout) = int_arg(&arguments, "timeout", 1, 300).map_err(invalid)? {
+                args.extend(["--timeout".to_string(), timeout.to_string()]);
+            }
+            if let Some(sni) = opt_string(&arguments, "sni").map_err(invalid)? {
+                args.extend(["--sni".to_string(), sni]);
+            }
+            if let Some(asset) = opt_string(&arguments, "asset").map_err(invalid)? {
+                args.extend(["--asset".to_string(), asset]);
+            }
+            if bool_arg(&arguments, "redact", false).map_err(invalid)? {
+                args.push("--redact".to_string());
+            }
+            args.push("--".to_string());
+            args.extend(targets);
+            Ok(run_tool(args, &[0]))
+        }
         "pq_doctor_verify" => {
             let pack = required_string(&arguments, "pack").map_err(invalid)?;
             let mut args = vec![
@@ -381,8 +405,8 @@ fn info() -> Value {
         "docs": DOCS_URL,
         "source": "https://github.com/fakiolinho/pq-doctor",
         "scope": {
-            "measured": "Transport key exchange (hybrid ML-KEM / X25519MLKEM768 and SSH mlkem768x25519-sha256), plus reported certificate, runtime and config evidence.",
-            "not_graded": "Certificate/handshake signatures, SSH host/user key migration, data at rest, key custody and hardware modules are reported or left explicitly out of scope."
+            "measured": "Transport key exchange (hybrid ML-KEM / X25519MLKEM768 and SSH mlkem768x25519-sha256) by scan/probe; live certificate and handshake signature readiness with pq_doctor_signatures, certificate/SSH key files with pq_doctor_keys, and source-level crypto API use with pq_doctor_code.",
+            "not_graded": "Certificate chain/trust validation, client certificates, code-signing keys, key custody and hardware modules, data at rest and application runtime keys are reported or left explicitly out of scope."
         },
         "tools": tools().iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect::<Vec<_>>()
     })
@@ -466,6 +490,27 @@ fn tools() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "pq_doctor_signatures",
+            "description": "Grade live TLS certificate keys, certificate signatures and handshake signatures, and SSH host-key algorithms for post-quantum readiness. Completes read-only handshakes with no application data and no certificate validation; contacts only the targets listed in the call. Returns the pq-doctor JSON report.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "targets": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "minItems": 1,
+                        "description": "Targets like https://example.com, host:5432, ssh://host."
+                    },
+                    "sni": { "type": "string", "description": "SNI to send instead of the target host name." },
+                    "timeout": { "type": "integer", "minimum": 1, "maximum": 300, "default": 5, "description": "Per-connection timeout in seconds." },
+                    "asset": { "type": "string" },
+                    "redact": { "type": "boolean", "default": false }
+                },
+                "required": ["targets"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
             "name": "pq_doctor_verify",
             "description": "Verify a signed pq-doctor evidence/attestation pack offline and return the locked verify --json verdict (verified, signer, pq_cosignature, attestation, assessor, transparency, live, policy, format, window, files, problems). A verified:false verdict is a normal result; unreadable input/usage failure is an error.",
             "inputSchema": {
@@ -531,6 +576,7 @@ mod tests {
                 "pq_doctor_probe",
                 "pq_doctor_code",
                 "pq_doctor_keys",
+                "pq_doctor_signatures",
                 "pq_doctor_verify",
                 "pq_doctor_verify_report"
             ]

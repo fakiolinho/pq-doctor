@@ -249,7 +249,10 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 /// is a thing to fix (not `logs`, `pcap` or `app`, which describe traffic or
 /// a package).
 fn has_verdict(scope: &str) -> bool {
-    matches!(scope, "host" | "probe" | "k8s" | "docker" | "audit")
+    matches!(
+        scope,
+        "host" | "probe" | "signatures" | "k8s" | "docker" | "audit"
+    )
 }
 
 /// The mark after an inferred verdict, explained under the table.

@@ -4,6 +4,11 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **`pq-doctor signatures`.** Grades live endpoint authentication/signature readiness for TLS and SSH targets: certificate public key, certificate signature and TLS handshake signature scheme, plus SSH host-key algorithms offered in `KEXINIT` (`pq`, `partial`, `not_pq`, `unknown`). Reuses the read-only probe handshakes without `probe`'s appliance `HEAD /` request or any application data, supports `--strict`/`--min-coverage`/`--cbom`/`--plan`/`--redact` and the normal report formats, and never validates the certificate chain or host identity. Exposed through MCP as `pq_doctor_signatures`.
+- **Application crypto inventory in `pq-doctor code`.** New `code-crypto-inventory` row finds classical public-key key generation, signing and verification APIs across PHP, Node/TypeScript/WebCrypto, Go, Java/Kotlin, Python, Ruby, Rust, Bash, C, Swift/Objective-C, Terraform `tls_private_key` resources and classical JWT/JOSE signing algorithms (`RS*`, `PS*`, `ES*`, `EdDSA`), with file/line items and a migration fix plan. It is `not_pq` when no PQ use is present and `partial` when PQ calls/packages coexist; source evidence only, with no runtime keys, keystores or HSM/KMS inspection.
+
 ## 0.30.0 - 2026-12-22
 
 ### Added

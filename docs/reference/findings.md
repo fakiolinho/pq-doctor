@@ -19,6 +19,7 @@ The first five are the statuses. The table, the HTML report and the Markdown exp
 | `(inferred)` | Judged from a version number or a build record, not a handshake. It's usually right, but check it with a probe if it matters. |
 | `auth RSA_PSS_SHA256 (classical)` | The certificate's signature. Certificates are classical almost everywhere today, and that's expected: it doesn't make the row red. |
 | `host key ... (classical)` | The same for SSH host keys. OpenSSH has no PQ host keys yet. |
+| For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert) and [SSH public key file](#ssh-key). |
 | `server refused every PQ group (closed the connection)` | pq-doctor offered only PQ groups and the server hung up. It has no ML-KEM, or it's configured to refuse it. |
 | `classical only: secp256r1` | The server answered, but only with the classical groups listed. |
 | `connecting to ...` / `timed out` | No verdict: the port is closed, filtered or unreachable from where pq-doctor ran. |
@@ -76,6 +77,34 @@ The generic row for a TLS port that pq-doctor probed: from `pq-doctor probe`, a 
 ### QUIC / HTTP/3 endpoint {#quic}
 
 `probe quic://host[:port]` sends QUIC v1 (falling back to v2 after a Version Negotiation) Initial packets containing a TLS 1.3 ClientHello, offers PQ-only groups first and then the usual PQ-first mix, decrypts the server's Initial ServerHello with the published Initial keys, and reports the selected key-exchange group. The certificate and TLS authentication signature are encrypted in the handshake, so the row shows the group, protocol and PQ verdict; the certificate is listed as hidden. **PQ ready** when the PQ-only offer selected an ML-KEM group, **partly ready** when it accepts ML-KEM but picks a classical group when both are offered, and **not PQ ready** when only a classical group is selected. Unreachable endpoints, timeouts and servers that never answer with a ServerHello are **unknown**, never a false PQ verdict. **Fix**: the same TLS stack and group settings as [TLS endpoint](#tls); for CDN/HTTP/3 providers ask for their PQ TLS timeline. Evidence goes into the CBOM as a TLS protocol asset.
+
+### TLS signature {#tls-signature}
+
+Rows from `pq-doctor signatures` for a TLS endpoint: it completes the same read-only handshake as `probe` (no `HEAD /` request, no application data) and grades the certificate public key, the signature on the certificate and the TLS handshake signature. It does not validate the certificate chain or hostname.
+
+- **PQ ready**: certificate public key and certificate signature are ML-DSA/SLH-DSA and the observed handshake signature is not classical.
+- **partly ready**: one of the certificate key, certificate signature or handshake signature is post-quantum (for example a PQ leaf key signed by a classical CA).
+- **not PQ ready**: classical certificate and handshake signature (RSA, ECDSA, Ed25519, ...), or plaintext/SSL off.
+- **unknown**: unreachable, no certificate or signature observed, an unrecognised algorithm, or QUIC (its certificate is hidden in the encrypted handshake).
+- **Fix**: issue certificates with ML-DSA/SLH-DSA keys, have the CA sign with a PQ signature algorithm, and enable PQ signature schemes in the TLS stack; keep classical certificates for clients that cannot verify PQ signatures during migration. For key exchange use [TLS endpoint](#tls) / `probe`.
+
+### SSH host key {#ssh-host-key}
+
+Rows from `pq-doctor signatures` for an SSH endpoint: it reads the server's `KEXINIT` (no authentication) and grades the host-key algorithms it offers.
+
+- **PQ ready**: offers PQ host-key algorithms (`ssh-mldsa*`, `slh-dsa*`, `xmss*`) and no classical ones.
+- **partly ready**: offers PQ host keys alongside classical ones; the client's preference decides which is used.
+- **not PQ ready**: offers classical host keys only (`rsa-sha2-*`, `ssh-ed25519`, `ecdsa-sha2-*`, ...).
+- **unknown**: unreachable or no recognised host-key algorithm.
+- **Fix**: migrate sshd host keys to a PQ host-key algorithm supported by the server and all clients; keep a classical host key during migration only where old clients need it. For key exchange use [SSH endpoint](#ssh).
+
+### Certificate file {#x509-cert}
+
+Rows from `pq-doctor keys` for a PEM/DER certificate file. Grades the certificate public key and the certificate signature algorithm; `partial` when only one is post-quantum; `unknown` when the algorithm OID is unrecognised. Evidence includes the parsed key, signature algorithm, issuer, expiry and SHA-256 fingerprint; the certificate feeds `--cbom`. **Fix**: reissue with ML-DSA/SLH-DSA keys and CA signatures, and check the live endpoint with `pq-doctor signatures`.
+
+### SSH public key file {#ssh-key}
+
+Rows from `pq-doctor keys` for SSH public-key lines (`known_hosts`, `authorized_keys`, `*.pub`). Grades the key type: PQ for `ssh-mldsa*`, `slh-dsa*` and similar; classical for `ssh-rsa`, `ssh-ed25519`, `ecdsa-*` and `sk-*`. Private keys are never read or printed.
 
 ### Ingress {#ingress}
 
@@ -390,6 +419,7 @@ Rows from `pq-doctor app`: a summary row (`app <id> (Android)` or `(iOS)`, `(mac
 
 Rows from `pq-doctor code`: a read-only, offline audit of source, infrastructure-as-code and deployment configs across PHP/Laravel, Node.js/JavaScript/TypeScript, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfiles, Compose, Kubernetes manifests/Ingress annotations, Helm values and nginx/Apache/HAProxy configs. It reads source files, manifests (`composer.json`/`composer.lock`, `package.json`, `.nvmrc`/`.node-version`, `go.mod`, `pom.xml`, `build.gradle`, `Package.swift`, `.swift-version`, `Podfile`, `pyproject.toml`, `.python-version`, `Gemfile`, `.ruby-version`, `Cargo.toml`), Java `.properties`/`java.security`, Terraform `.tf`, CloudFormation YAML/JSON templates, deployment configs and `openssl*.cnf` files; it skips `vendor/`, `node_modules/`, virtualenvs, `Pods`, `Carthage`, `target/`, build output, test directories, `_test`/`_spec` test files and Go `_test.go` files, never reads `.env` or `.tfvars`, and changes nothing. A code report shows source evidence and does not prove a negotiated handshake.
 
+- **`code-crypto-inventory` (not PQ ready / partly ready)**: classical public-key crypto call sites in application code across PHP, Node/TypeScript, Go, Java, Kotlin, Python, Ruby, Rust, Bash, C, Swift, Objective-C and Terraform: RSA/ECDSA/EC/EdDSA/DSA/ECDH key generation or signing APIs, `tls_private_key` algorithms, and classical JWT/JOSE signing algorithms (`RS*`, `PS*`, `ES*`, `EdDSA`). Not PQ ready when no PQ calls or packages are present; partly ready when PQ calls/packages and classical uses coexist. It is source inventory only (keys and runtime algorithms are not verified), ignores comments and skips dependencies/tests. **Fix**: migrate signatures to ML-DSA and key establishment to ML-KEM where supported, dual-sign during migration, then verify key files with `pq-doctor keys` and live endpoints with `pq-doctor signatures`.
 - **`code-pq-crypto` (info)**: post-quantum crypto calls or packages found in code: PHP `ML-DSA-65` (`mldsa65_sign`/`mldsa65_verify`/`mldsa65_seed_keypair`), ML-KEM calls and `paragonie/pqcrypto_compat`; Node/TypeScript `ml-kem-768`/`ml-kem-1024`/`ml-dsa-65`, `@noble/post-quantum`, `crystals-kyber`; Go `crypto/mlkem`, `crypto/mldsa`, `crypto/hpke` or Cloudflare CIRCL; Java `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, Kyber, Dilithium, SPHINCS, Bouncy Castle PQC, `liboqs`/`pqcrypto`; Python `pqcrypto`, `oqs`/`liboqs`, `kyber_py`, `dilithium_py`, `ml_kem`/`ml_dsa`; Ruby `oqs`/`liboqs`, `pqcrypto`, `ml_kem`/`ml_dsa`; Rust `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, `pqcrypto`, `oqs`, `fips203`/`fips204`, CIRCL; Bash/C/Swift/Kotlin/Objective-C/Terraform/CloudFormation/deployment configs `ml-kem`/`ml_kem`, `ml-dsa`/`ml_dsa`, Kyber, Dilithium, SPHINCS, liboqs, pqcrypto. This is not a key-exchange verdict; key exchange is checked by the runtime commands.
 - **`code-php-tls` (not PQ ready)**: PHP hard-codes a TLS protocol below 1.3 (`STREAM_CRYPTO_METHOD_TLSv1_2_*`, `CURLOPT_SSLVERSION`), or `CURLOPT_SSL_EC_CURVES` without `X25519MLKEM768`. **Fix**: remove the pin and let PHP/curl use the runtime defaults (or include TLS 1.3 and `X25519MLKEM768`), then upgrade the runtime's OpenSSL to 3.5+.
 - **`code-node-tls` (not PQ ready)**: Node/TypeScript sets `maxVersion` below TLS 1.3, `secureProtocol` to a legacy TLS method, or `ecdhCurve`/`DEFAULT_ECDH_CURVE` to classical curves without `X25519MLKEM768`. **Fix**: remove the pin (or include TLS 1.3 and `X25519MLKEM768`), then upgrade Node to a build with OpenSSL 3.5+.

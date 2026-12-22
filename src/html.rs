@@ -352,6 +352,8 @@ fn scope_title(scope: &str) -> &str {
     match scope {
         "host" => "Host audit",
         "probe" => "Endpoint probe",
+        "signatures" => "Live signatures",
+        "keys" => "Key inventory",
         "k8s" => "Kubernetes cluster",
         "docker" => "Docker containers",
         "pcap" => "Packet capture",
