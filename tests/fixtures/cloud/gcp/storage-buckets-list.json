@@ -1,0 +1,17 @@
+[
+  {
+    "kind": "storage#bucket",
+    "name": "shop-assets",
+    "location": "EU",
+    "storageClass": "STANDARD"
+  },
+  {
+    "kind": "storage#bucket",
+    "name": "shop-cmek",
+    "location": "EU",
+    "storageClass": "STANDARD",
+    "encryption": {
+      "defaultKmsKeyName": "projects/shop-prod-4821/locations/eu/keyRings/shop/cryptoKeys/bucket-key"
+    }
+  }
+]

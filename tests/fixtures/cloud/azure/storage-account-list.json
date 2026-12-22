@@ -1,0 +1,28 @@
+[
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Storage/storageAccounts/shopstorage",
+    "name": "shopstorage",
+    "type": "Microsoft.Storage/storageAccounts",
+    "location": "westeurope",
+    "encryption": {
+      "keySource": "Microsoft.Storage",
+      "services": {
+        "blob": {"enabled": true, "keyType": "Microsoft.Storage"},
+        "file": {"enabled": true, "keyType": "Microsoft.Storage"}
+      }
+    }
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Storage/storageAccounts/shopkvstorage",
+    "name": "shopkvstorage",
+    "type": "Microsoft.Storage/storageAccounts",
+    "location": "westeurope",
+    "encryption": {
+      "keySource": "Microsoft.Keyvault",
+      "services": {
+        "blob": {"enabled": true, "keyType": "Microsoft.Keyvault"},
+        "file": {"enabled": true, "keyType": "Microsoft.Keyvault"}
+      }
+    }
+  }
+]

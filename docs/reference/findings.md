@@ -326,7 +326,7 @@ Rows from `pq-doctor mesh` (checks `mesh-istio`, `mesh-linkerd`, `mesh-consul`):
 
 ## Cloud accounts
 
-Rows from [`pq-doctor cloud aws|gcp|azure`](../guides/cloud.md), judged from each resource's TLS settings and, on AWS, KMS/data-at-rest metadata and the provider's documentation, without a connection (marked inferred). `--probe` adds a [TLS endpoint](#tls) row per public endpoint. ALB and NLB listeners are [AWS load balancer TLS policy](#aws-elb-policy) rows, as for `ecs`.
+Rows from [`pq-doctor cloud aws|gcp|azure`](../guides/cloud.md), judged from each resource's TLS settings, data-at-rest/key-custody metadata and the provider's documentation, without a connection (marked inferred). `--probe` adds a [TLS endpoint](#tls) row per public endpoint. ALB and NLB listeners are [AWS load balancer TLS policy](#aws-elb-policy) rows, as for `ecs`.
 
 ### CloudFront distribution {#aws-cloudfront}
 
@@ -366,6 +366,14 @@ One row per target HTTPS or SSL proxy, from its SSL policy's `postQuantumKeyExch
 - **unknown**: `DEFAULT` during October 2026; a policy missing from the input; a value pq-doctor doesn't know.
 - **Fix**: `gcloud compute ssl-policies update <policy> --post-quantum-key-exchange=ENABLED`.
 
+### Google Cloud Storage bucket encryption {#gcp-bucket-encryption}
+
+One row per bucket from `gcloud storage buckets list`. **PQ ready**: Google Cloud Storage encrypts bucket data at rest with AES-256 (Google-managed keys by default); the detail names the CMEK key when `encryption.defaultKmsKeyName`/`default_kms_key` is set and asks you to verify its algorithm, custody and rotation. Inferred default-encryption fact; bucket permissions and CMEK configuration are not verified.
+
+### Google Cloud Compute disk encryption {#gcp-disk-encryption}
+
+One row per disk from `gcloud compute disks list`. **PQ ready**: Compute Engine encrypts disks at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `diskEncryptionKey.kmsKeyName`/`kms_key_name` when configured and asks you to verify the Cloud KMS key algorithm, custody and rotation. Inferred; snapshot encryption and key custody are not verified.
+
 ### Azure Front Door TLS key exchange {#azure-afd-tls}
 
 Front Door Standard and Premium endpoints and custom domains ([Microsoft](https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy)).
@@ -389,6 +397,14 @@ App Service and Function apps ([Microsoft](https://learn.microsoft.com/en-us/azu
 - **PQ ready**: in public Azure, App Service's front end negotiates `X25519MLKEM768` with TLS 1.3 clients, platform-managed, with no setting.
 - **partly ready**: `httpsOnly` is off, so plain HTTP is served too. **Fix**: `az webapp update --https-only true`.
 - **unknown**: Functions on Azure Container Apps (not covered), an App Service Environment (not named), a sovereign cloud.
+
+### Azure Key Vault key {#azure-keyvault-key}
+
+One row per Key Vault key from `az keyvault key show` (metadata only: `kid`, `kty`, `key_ops`, attributes; never private key material or secrets). **PQ ready**: `ML-DSA`, `ML-KEM`, `SLH` key types. **not PQ ready**: `RSA`, `RSA-HSM`, `EC`, `EC-HSM` classical asymmetric keys. **info**: `oct` symmetric keys (verify 256-bit AES), missing or unclassified key type. **Fix**: create/import a post-quantum or symmetric replacement key, rotate references and re-encrypt/re-wrap data.
+
+### Azure Storage account encryption {#azure-storage-encryption}
+
+One row per Storage account from `az storage account list`. **PQ ready**: encryption enabled for the services with platform-managed `Microsoft.Storage` keys (AES-256). **info**: customer-managed Key Vault keys configured (verify the Key Vault key type/custody), missing encryption services or enabled flags. **not PQ ready**: an encryption service is disabled. **Fix**: enable AES-256 encryption for every service and verify key source/custody.
 
 ### Cloud certificates {#cloud-cert}
 

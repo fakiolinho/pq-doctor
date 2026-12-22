@@ -988,7 +988,7 @@ pub fn cloud(
                     "{gate}{}:443/tcp: the Google Cloud APIs, HTTPS, {via} (gcloud may also refresh its token at oauth2.googleapis.com)",
                     crate::cloud::gcp::API_HOSTS.join(":443/tcp, ")
                 ));
-                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer and roles/certificatemanager.viewer on the project, or the list permissions in the cloud guide"));
+                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer, roles/certificatemanager.viewer and roles/storage.objectViewer/bucket viewer as needed on the project (or the list permissions in the cloud guide); Cloud Storage buckets and Compute disks are listed with the same viewer roles"));
             }
             Provider::Azure => {
                 let sub = scope
@@ -997,16 +997,16 @@ pub fn cloud(
                     .unwrap_or_default();
                 runs.push(format!("{gate}az account show{sub}"));
                 runs.push(format!(
-                    "{gate}az network application-gateway list; az afd profile list, and per Front Door profile az afd endpoint list, az afd custom-domain list; az webapp list; az keyvault list (read-only, -o json){sub}"
+                    "{gate}az network application-gateway list; az afd profile list, and per Front Door profile az afd endpoint list, az afd custom-domain list; az webapp list; az storage account list; az keyvault list (read-only, -o json){sub}"
                 ));
                 runs.push(format!(
-                    "{gate}per vault: az keyvault certificate list, az keyvault certificate show (metadata and policy; never secrets or private keys)"
+                    "{gate}per vault: az keyvault certificate list, az keyvault certificate show, az keyvault key list, az keyvault key show (metadata and policy; never secrets or private keys)"
                 ));
                 outbound.push(format!(
                     "{gate}{}:443/tcp and <vault>.vault.azure.net:443/tcp per Key Vault: the Azure APIs, HTTPS, {via} (az may also refresh its token at login.microsoftonline.com)",
                     crate::cloud::azure::ARM_HOST
                 ));
-                privileges.push(s("Azure: the Reader role on the subscription; for Key Vault certificates, Key Vault Reader (RBAC vaults) or list/get on certificates (access-policy vaults)"));
+                privileges.push(s("Azure: the Reader role on the subscription (including storage accounts); for Key Vault certificates and keys, Key Vault Reader (RBAC vaults) or list/get on certificates/keys (access-policy vaults)"));
             }
         }
         if probe {

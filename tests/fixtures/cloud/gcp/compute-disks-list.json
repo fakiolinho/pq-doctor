@@ -1,0 +1,17 @@
+[
+  {
+    "kind": "compute#disk",
+    "name": "shop-data",
+    "zone": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/zones/europe-west1-b",
+    "sizeGb": "100"
+  },
+  {
+    "kind": "compute#disk",
+    "name": "shop-cmek",
+    "zone": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/zones/europe-west1-b",
+    "sizeGb": "50",
+    "diskEncryptionKey": {
+      "kmsKeyName": "projects/shop-prod-4821/locations/europe-west1/keyRings/shop/cryptoKeys/disk-key"
+    }
+  }
+]

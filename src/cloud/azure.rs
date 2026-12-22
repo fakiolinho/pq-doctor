@@ -1,5 +1,7 @@
 //! `pq-doctor cloud azure`: Application Gateway, Front Door (Standard and
-//! Premium) and App Service, and Key Vault certificates for the CBOM.
+//! Premium) and App Service, Key Vault certificates for the CBOM, and
+//! Key Vault key / Storage account encryption inventory (inferred from
+//! metadata; private key material and secrets are never read).
 //!
 //! Verdicts, from Microsoft's own documentation (no connection):
 //! - Front Door: a TLS key exchange policy per domain. `Standard` (the
@@ -44,6 +46,10 @@ pub struct Data {
     /// `az keyvault certificate show` (or `list`), by certificate URL
     /// without its version.
     pub kv_certs: BTreeMap<String, Value>,
+    /// `az keyvault key show` (or list items with `kid`/`attributes`).
+    pub kv_keys: Vec<Value>,
+    /// `az storage account list`.
+    pub storage_accounts: Vec<Value>,
     /// `az account show` → `id`, or the resource ids' subscription.
     pub subscription: Option<String>,
     /// `az account show` → `environmentName` (`AzureCloud` is public Azure).
@@ -119,6 +125,15 @@ impl Data {
             }
             return Ok(());
         }
+        // Key Vault keys (`az keyvault key show` has a `key` object with
+        // kid/kty; a list item has kid/attributes). No private material.
+        if it.pointer("/key/kid").is_some()
+            || it.pointer("/key/kty").is_some()
+            || (it.get("kid").is_some() && it.get("attributes").is_some())
+        {
+            self.kv_keys.push(it.clone());
+            return Ok(());
+        }
         let ty = s(it, "type").to_ascii_lowercase();
         let into = match ty.as_str() {
             "microsoft.network/applicationgateways" => &mut self.app_gateways,
@@ -126,9 +141,10 @@ impl Data {
             "microsoft.cdn/profiles/customdomains" => &mut self.afd_domains,
             "microsoft.cdn/profiles/afdendpoints" => &mut self.afd_endpoints,
             "microsoft.web/sites" => &mut self.sites,
+            "microsoft.storage/storageaccounts" => &mut self.storage_accounts,
             // Vaults (`az keyvault list`) and other resources: nothing to judge.
             t if t.starts_with("microsoft.") => return Ok(()),
-            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az keyvault certificate show` or `az account show` output"),
+            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
         };
         into.push(it.clone());
         if self.subscription.is_none() {
@@ -171,6 +187,43 @@ fn appgw_policy(policy: &Value, default: &str) -> (String, bool) {
 }
 
 const AFD_STANDARD: &str = "SecP256r1MLKEM768 and X25519MLKEM768";
+
+/// Grade a Key Vault key type (`kty`) for key-custody/PQ readiness.
+fn key_vault_key_assessment(kty: &str) -> (Status, &'static str) {
+    let u = kty.to_ascii_uppercase();
+    if u.contains("ML-DSA")
+        || u.contains("ML_DSA")
+        || u.contains("MLDSA")
+        || u.contains("ML-KEM")
+        || u.contains("ML_KEM")
+        || u.contains("SLH")
+    {
+        (
+            Status::Pq,
+            "post-quantum key type; verify its use and custody",
+        )
+    } else if u.starts_with("RSA") || u.starts_with("EC") {
+        (
+            Status::NotPq,
+            "classical RSA/EC asymmetric key; migrate signing to ML-DSA and key establishment/wrapping to ML-KEM where supported, or use symmetric AES-256 for encryption at rest",
+        )
+    } else if u == "OCT" || u == "OCT-HSM" {
+        (
+            Status::Info,
+            "symmetric key type; verify the key uses 256-bit AES and check custody/rotation",
+        )
+    } else if kty.is_empty() {
+        (
+            Status::Info,
+            "key type is missing from the input; verify the Key Vault key type",
+        )
+    } else {
+        (
+            Status::Info,
+            "key type is not classified; verify its algorithm and quantum readiness",
+        )
+    }
+}
 
 /// Judge everything; list the Key Vault certificates.
 pub fn analyse(d: &Data, now: i64) -> Analysis {
@@ -427,6 +480,172 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         };
         a.rows.push(cert.finding("Key Vault", now));
     }
+
+    let mut keys: Vec<&Value> = d.kv_keys.iter().collect();
+    keys.sort_by_key(|item| {
+        let obj = item.get("key").unwrap_or(item);
+        let kid = match (s(obj, "kid"), s(item, "kid")) {
+            ("", b) => b,
+            (a, _) => a,
+        };
+        kid.to_string()
+    });
+    for item in keys {
+        let obj = item.get("key").unwrap_or(item);
+        let kid = match (s(obj, "kid"), s(item, "kid")) {
+            ("", b) => b,
+            (a, _) => a,
+        };
+        let name = if kid.is_empty() {
+            "<unnamed>".to_string()
+        } else {
+            last(kid).to_string()
+        };
+        a.names.insert(name.clone());
+        if let Some(vault) = kid
+            .strip_prefix("https://")
+            .and_then(|h| h.split('.').next())
+        {
+            a.names.insert(vault.to_string());
+        }
+        let kty = match (s(obj, "kty"), s(item, "kty")) {
+            ("", b) => b,
+            (a, _) => a,
+        };
+        let ops: Vec<&str> = obj
+            .get("key_ops")
+            .or_else(|| item.get("key_ops"))
+            .and_then(Value::as_array)
+            .map(|v| v.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        let attrs = item.get("attributes").cloned().unwrap_or_default();
+        let enabled = attrs.get("enabled").and_then(Value::as_bool);
+        let exp = attrs.get("exp").and_then(parse_time);
+        let (status, verdict) = key_vault_key_assessment(kty);
+        let mut parts = vec![format!(
+            "kty {}",
+            if kty.is_empty() { "missing" } else { kty }
+        )];
+        if !ops.is_empty() {
+            parts.push(format!("ops {}", ops.join(", ")));
+        }
+        if let Some(e) = enabled {
+            parts.push(if e {
+                "enabled".into()
+            } else {
+                "disabled".into()
+            });
+        }
+        if let Some(t) = exp {
+            let days = (t - now).div_euclid(86_400);
+            parts.push(if days < 0 {
+                format!(
+                    "expired {}",
+                    crate::cert::rfc3339(t).get(..10).unwrap_or("")
+                )
+            } else {
+                format!(
+                    "expires {} ({days} days)",
+                    crate::cert::rfc3339(t).get(..10).unwrap_or("")
+                )
+            });
+        }
+        let detail = format!(
+            "Key Vault key {name}: {}: {verdict} (inferred from Key Vault metadata; private key material is never read, and rotation/custody are only as reported)",
+            parts.join(", ")
+        );
+        a.rows.push(
+            Finding::new(format!("Key Vault key {name}"), status, detail)
+                .with_check("azure-keyvault-key"),
+        );
+    }
+
+    let mut accounts: Vec<&Value> = d.storage_accounts.iter().collect();
+    accounts.sort_by_key(|x| s(x, "name").to_string());
+    for acct in accounts {
+        let name = s(acct, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let id = s(acct, "id");
+        let rg = id_part(id, "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let enc = prop(acct, "encryption");
+        let key_source = s(enc, "keySource");
+        let services = enc.get("services").and_then(Value::as_object);
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let (status, detail) = if let Some(svcs) = services {
+            let mut enabled = Vec::new();
+            let mut disabled = Vec::new();
+            let mut key_types: Vec<String> = Vec::new();
+            for (svc, val) in svcs {
+                let e = val.get("enabled").and_then(Value::as_bool);
+                let kt = s(val, "keyType");
+                if !kt.is_empty() && !key_types.iter().any(|x| x == kt) {
+                    key_types.push(kt.to_string());
+                }
+                if e == Some(false) {
+                    disabled.push(svc.clone());
+                } else if e == Some(true) {
+                    enabled.push(svc.clone());
+                }
+            }
+            if !disabled.is_empty() {
+                (
+                    Status::NotPq,
+                    format!("Storage account {name}{where_rg}: encryption is disabled for {}; enable AES-256 encryption for every storage service and verify key custody (inferred)", disabled.join(", ")),
+                )
+            } else if enabled.is_empty() && key_types.is_empty() {
+                (
+                    Status::Info,
+                    format!("Storage account {name}{where_rg}: encryption services have no enabled flag in the input; verify encryption/key source (inferred)"),
+                )
+            } else {
+                let all = if enabled.is_empty() {
+                    "configured services".to_string()
+                } else {
+                    enabled.join(", ")
+                };
+                let kt = if key_types.is_empty() {
+                    "unknown".to_string()
+                } else {
+                    key_types.join(", ")
+                };
+                let cmk = key_source.to_ascii_lowercase().contains("keyvault")
+                    || key_types
+                        .iter()
+                        .any(|k| k.to_ascii_lowercase().contains("keyvault"));
+                if cmk {
+                    (
+                        Status::Info,
+                        format!("Storage account {name}{where_rg}: encryption enabled for {all} with key source {} / key type {kt} (customer-managed Key Vault key); Azure Storage encrypts data with AES-256, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation (inferred)", if key_source.is_empty() { "<missing>" } else { key_source }),
+                    )
+                } else {
+                    (
+                        Status::Pq,
+                        format!("Storage account {name}{where_rg}: encryption enabled for {all} with platform-managed Microsoft.Storage keys (AES-256); verify key custody/rotation and any customer-managed migration (inferred)"),
+                    )
+                }
+            }
+        } else {
+            (
+                Status::Info,
+                format!("Storage account {name}{where_rg}: encryption services are missing from the input; Azure Storage encrypts data at rest with AES-256 by default, verify key source/custody (inferred)"),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("Storage account {name} encryption"), status, detail)
+                .with_check("azure-storage-encryption"),
+        );
+    }
+
     if let Some(sub) = &d.subscription {
         a.names.insert(sub.clone());
     }
@@ -506,6 +725,41 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
                         "az webapp update --resource-group {} --name {name} --https-only true",
                         rg(&f.detail)
                     )),
+                }],
+                verify: Some("pq-doctor cloud azure --online".into()),
+            })
+        }
+        ("azure-keyvault-key", Status::NotPq | Status::Partial) => {
+            let key = f.layer.strip_prefix("Key Vault key ")?;
+            Some(Remedy {
+                summary: format!("Key Vault key {key} uses a classical asymmetric key type: create a post-quantum key (ML-DSA for signing, ML-KEM for key establishment where the vault/HSM supports it) or use a symmetric AES-256 key for encryption at rest, rotate application references and re-encrypt/re-wrap data before retiring the old key."),
+                steps: vec![
+                    Step {
+                        text: "Create or import the replacement key in the vault (or managed HSM), with the key type matching its use.".into(),
+                        code: None,
+                    },
+                    Step {
+                        text: "Rotate signing/encryption references and re-encrypt or re-wrap data; keep the old key enabled until old signatures/ciphertexts are migrated.".into(),
+                        code: None,
+                    },
+                    Step {
+                        text: "Verify the new key's type, key operations, rotation policy and access policy/role assignments.".into(),
+                        code: None,
+                    },
+                ],
+                verify: Some("pq-doctor cloud azure --online".into()),
+            })
+        }
+        ("azure-storage-encryption", Status::NotPq) => {
+            let name = f
+                .layer
+                .strip_prefix("Storage account ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("Storage account {name} has an encryption service disabled: enable Azure Storage encryption (AES-256) for every service and verify the key source/custody."),
+                steps: vec![Step {
+                    text: "Enable encryption for all storage services (blob, file, table, queue) in the storage account's Encryption settings (portal, ARM template or Terraform), using platform-managed keys or a customer-managed Key Vault key; then re-check the audit.".into(),
+                    code: None,
                 }],
                 verify: Some("pq-doctor cloud azure --online".into()),
             })
@@ -590,7 +844,10 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
     crate::progress::step("Listing App Service apps");
     let v = call(&mut d, &["webapp", "list"]);
     add(&mut d, v);
-    crate::progress::step("Listing Key Vault certificates");
+    crate::progress::step("Listing Storage accounts");
+    let v = call(&mut d, &["storage", "account", "list"]);
+    add(&mut d, v);
+    crate::progress::step("Listing Key Vault certificates and keys");
     let vaults = call(&mut d, &["keyvault", "list"]).unwrap_or_default();
     for vault in vaults.as_array().map(Vec::as_slice).unwrap_or(&[]) {
         let name = s(vault, "name");
@@ -600,7 +857,7 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
             .map(|h| h.trim_end_matches('/').to_string())
             .unwrap_or_else(|| format!("{name}.vault.azure.net"));
         super::record([host], WHY);
-        let list = match super::run(
+        match super::run(
             "az",
             &[
                 "keyvault",
@@ -612,23 +869,49 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
                 "json",
             ],
         ) {
-            Ok(v) => v,
-            Err(e) => {
-                d.notes.push(format!(
-                    "Key Vault {name}: certificates not readable ({e}); the Key Vault Reader role (RBAC vaults) or list/get on certificates (access policies) is needed."
-                ));
-                continue;
+            Ok(list) => {
+                for c in list.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                    // `show` (metadata and policy, never the private key).
+                    let id = s(c, "id");
+                    let v = super::run(
+                        "az",
+                        &["keyvault", "certificate", "show", "--id", id, "-o", "json"],
+                    )
+                    .unwrap_or_else(|_| c.clone());
+                    add(&mut d, Some(v));
+                }
             }
-        };
-        for c in list.as_array().map(Vec::as_slice).unwrap_or(&[]) {
-            // `show` (metadata and policy, never the private key).
-            let id = s(c, "id");
-            let v = super::run(
-                "az",
-                &["keyvault", "certificate", "show", "--id", id, "-o", "json"],
-            )
-            .unwrap_or_else(|_| c.clone());
-            add(&mut d, Some(v));
+            Err(e) => d.notes.push(format!(
+                "Key Vault {name}: certificates not readable ({e}); the Key Vault Reader role (RBAC vaults) or list/get on certificates (access policies) is needed."
+            )),
+        }
+        match super::run(
+            "az",
+            &["keyvault", "key", "list", "--vault-name", name, "-o", "json"],
+        ) {
+            Ok(keys) => {
+                for k in keys.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                    let kid = match (s(k, "kid"), s(k, "id")) {
+                        ("", id) => id,
+                        (kid, _) => kid,
+                    };
+                    if kid.is_empty() {
+                        continue;
+                    }
+                    match super::run(
+                        "az",
+                        &["keyvault", "key", "show", "--id", kid, "-o", "json"],
+                    ) {
+                        Ok(v) => add(&mut d, Some(v)),
+                        Err(e) => d.notes.push(format!(
+                            "Key Vault {name}: key {kid} not readable ({e}); the Key Vault Reader role (RBAC vaults) or key list/get permission is needed."
+                        )),
+                    }
+                }
+            }
+            Err(e) => d.notes.push(format!(
+                "Key Vault {name}: keys not readable ({e}); the Key Vault Reader role (RBAC vaults) or key list permission is needed."
+            )),
         }
     }
     Ok(d)
@@ -656,6 +939,9 @@ mod tests {
             "afd-custom-domain-list.shop-fd.json",
             "webapp-list.json",
             "keyvault-certificate-show.shop-kv.json",
+            "keyvault-key-show.shop-kv.rsa.json",
+            "keyvault-key-show.shop-kv.oct.json",
+            "storage-account-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -692,6 +978,10 @@ mod tests {
                 ("App Service shop-web", Status::Partial),
                 ("App Service shop-web-ase", Status::Unknown),
                 ("Key Vault certificate shop.example.com", Status::Info),
+                ("Key Vault key shop-aes", Status::Info),
+                ("Key Vault key shop-rsa", Status::NotPq),
+                ("Storage account shopkvstorage encryption", Status::Info),
+                ("Storage account shopstorage encryption", Status::Pq),
             ]
         );
         assert!(
@@ -711,6 +1001,13 @@ mod tests {
             "{}",
             a.rows[10].detail
         );
+        assert!(a.rows[11].detail.contains("symmetric key type"));
+        assert!(a.rows[12].detail.contains("classical RSA/EC"));
+        assert!(a.rows[12].detail.contains("kty RSA"));
+        assert!(a.rows[13].detail.contains("customer-managed Key Vault key"));
+        assert!(a.rows[14]
+            .detail
+            .contains("platform-managed Microsoft.Storage"));
         assert_eq!(
             a.account.as_deref(),
             Some("00000000-1111-2222-3333-444444444444")
@@ -754,6 +1051,10 @@ mod tests {
             .unwrap()
             .contains("--name shop-web --https-only true"));
         assert!(remedy(&a.rows[0]).is_none() && remedy(&a.rows[5]).is_none());
+        let key = remedy(&a.rows[12]).unwrap();
+        assert!(key.summary.contains("shop-rsa"));
+        assert!(remedy(&a.rows[11]).is_none());
+        assert!(remedy(&a.rows[13]).is_none() && remedy(&a.rows[14]).is_none());
     }
 
     #[test]
@@ -801,6 +1102,15 @@ mod tests {
         );
         assert!(!appgw_policy(&Value::Null, "").1);
         assert!(appgw_policy(&Value::Null, "AppGwSslPolicy20220101").1);
+        assert_eq!(key_vault_key_assessment("RSA").0, Status::NotPq);
+        assert_eq!(key_vault_key_assessment("RSA-HSM").0, Status::NotPq);
+        assert_eq!(key_vault_key_assessment("EC").0, Status::NotPq);
+        assert_eq!(key_vault_key_assessment("EC-HSM").0, Status::NotPq);
+        assert_eq!(key_vault_key_assessment("oct").0, Status::Info);
+        assert_eq!(key_vault_key_assessment("ML-DSA").0, Status::Pq);
+        assert_eq!(key_vault_key_assessment("ML-KEM").0, Status::Pq);
+        assert_eq!(key_vault_key_assessment("").0, Status::Info);
+        assert_eq!(key_vault_key_assessment("something").0, Status::Info);
     }
 
     #[test]
@@ -819,5 +1129,11 @@ mod tests {
         assert!(d.kv_certs["https://kv1.vault.azure.net/certificates/c"]
             .get("policy")
             .is_some());
+        d.ingest(&json!({"key": {"kid": "https://kv1.vault.azure.net/keys/k", "kty": "RSA"}, "attributes": {"enabled": true}}))
+            .unwrap();
+        assert_eq!(d.kv_keys.len(), 1);
+        d.ingest(&json!([{"type": "Microsoft.Storage/storageAccounts", "name": "sa", "id": "/subscriptions/s/resourceGroups/r/providers/Microsoft.Storage/storageAccounts/sa"}]))
+            .unwrap();
+        assert_eq!(d.storage_accounts.len(), 1);
     }
 }

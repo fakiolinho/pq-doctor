@@ -198,6 +198,20 @@ fn gcp_and_azure_from_saved_output() {
             ("HTTPS proxy shop-proxy TLS policy".into(), "pq".into()),
         ]
     );
+    assert_eq!(
+        by_check(&v, "gcp-bucket-encryption"),
+        [
+            ("Cloud Storage bucket shop-assets".into(), "pq".into()),
+            ("Cloud Storage bucket shop-cmek".into(), "pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "gcp-disk-encryption"),
+        [
+            ("Compute Engine disk shop-cmek".into(), "pq".into()),
+            ("Compute Engine disk shop-data".into(), "pq".into()),
+        ]
+    );
     let v = report(&[
         "cloud",
         "azure",
@@ -211,6 +225,23 @@ fn gcp_and_azure_from_saved_output() {
     assert_eq!(by_check(&v, "azure-appgw-policy").len(), 3);
     assert_eq!(by_check(&v, "azure-appservice-tls").len(), 3);
     assert_eq!(by_check(&v, "cloud-cert").len(), 1);
+    assert_eq!(
+        by_check(&v, "azure-keyvault-key"),
+        [
+            ("Key Vault key shop-aes".into(), "info".into()),
+            ("Key Vault key shop-rsa".into(), "not_pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "azure-storage-encryption"),
+        [
+            (
+                "Storage account shopkvstorage encryption".into(),
+                "info".into()
+            ),
+            ("Storage account shopstorage encryption".into(), "pq".into()),
+        ]
+    );
     // One file works as well as a directory.
     let one = format!("{}/afd-custom-domain-list.shop-fd.json", fixtures("azure"));
     let v = report(&["cloud", "azure", "--from-json", &one, "--json"]);
@@ -262,6 +293,11 @@ fn redact_hides_accounts_and_names() {
                 "shop-proxy",
                 "legacy-compat",
                 "34.120.10.20",
+                "shop-assets",
+                "shop-cmek",
+                "shop-data",
+                "bucket-key",
+                "disk-key",
             ][..],
         ),
         (
@@ -273,6 +309,11 @@ fn redact_hides_accounts_and_names() {
                 "shop-kv",
                 "legacy-cdn",
                 "shop-web",
+                "shop-storage",
+                "shopkvstorage",
+                "shopstorage",
+                "shop-rsa",
+                "shop-aes",
             ][..],
         ),
     ] {
@@ -417,6 +458,16 @@ fn plans() {
         .unwrap()
         .iter()
         .any(|r| r == "gcloud compute ssl-policies list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud storage buckets list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud compute disks list --project=p-1 --format=json"));
     // From files with --probe: the endpoints it would contact.
     let o = run(&[
         "cloud",
@@ -432,4 +483,15 @@ fn plans() {
         "{plan}"
     );
     assert!(plan.contains("Runs\n  - nothing"), "{plan}");
+    let o = run(&["cloud", "azure", "--plan", "--online"]);
+    assert_eq!(o.status.code(), Some(0));
+    let plan = String::from_utf8_lossy(&o.stdout);
+    for want in [
+        "az storage account list",
+        "az keyvault key list",
+        "az keyvault key show",
+        "Key Vault Reader",
+    ] {
+        assert!(plan.contains(want), "{want} not in {plan}");
+    }
 }

@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **GCP and Azure data-at-rest / Key Vault parity in `cloud`.** `pq-doctor cloud gcp` now lists Cloud Storage buckets (`gcp-bucket-encryption`) and Compute Engine disks (`gcp-disk-encryption`), reporting AES-256 defaults and CMEK key references as `pq` inferred rows. `pq-doctor cloud azure` now inventories Key Vault keys (`azure-keyvault-key`: ML-DSA/ML-KEM/SLH `pq`; RSA/EC types `not_pq`; `oct`/missing/unknown `info`; metadata only, no private material) and Storage account encryption (`azure-storage-encryption`: platform-managed AES-256 `pq`, customer-managed Key Vault key `info`, disabled services `not_pq`). Adds CLI calls, `--from-json` fixtures, `--plan` entries/permissions, fixes for Azure keys/storage, docs, glossary/JSON entries and tests.
+
 ## 0.35.0 - 2026-12-22
 
 ### Added

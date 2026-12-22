@@ -1,7 +1,10 @@
 //! `pq-doctor cloud gcp`: the Application and proxy Network Load
 //! Balancers' target HTTPS and SSL proxies, judged from their SSL policy's
-//! `postQuantumKeyExchange`, and Certificate Manager and Compute Engine SSL
-//! certificates for the CBOM.
+//! `postQuantumKeyExchange`, Certificate Manager and Compute Engine SSL
+//! certificates for the CBOM, and Cloud Storage bucket / Compute Engine disk
+//! encryption inventory (both AWS-style data-at-rest rows are inferred: GCP
+//! encrypts data at rest with AES-256 by default, and CMEK references are
+//! reported for verification).
 //!
 //! `postQuantumKeyExchange` is `DEFAULT`, `ENABLED` or `DEFERRED`. With
 //! `DEFAULT`, or no SSL policy on the proxy, the load balancer negotiates
@@ -34,6 +37,10 @@ pub struct Data {
     pub ssl_certs: Vec<Value>,
     /// `gcloud certificate-manager certificates list`.
     pub cm_certs: Vec<Value>,
+    /// `gcloud storage buckets list`.
+    pub buckets: Vec<Value>,
+    /// `gcloud compute disks list`.
+    pub disks: Vec<Value>,
     /// `--project`, `gcloud config get-value project`, or the input's URLs.
     pub project: Option<String>,
     /// Calls that failed.
@@ -69,14 +76,25 @@ impl Data {
             anyhow::bail!("not gcloud JSON pq-doctor reads: expected the output of `gcloud compute target-https-proxies list`, `target-ssl-proxies list`, `ssl-policies list`, `forwarding-rules list`, `ssl-certificates list` or `gcloud certificate-manager certificates list`, with --format=json");
         };
         for it in items {
-            let into = match s(it, "kind") {
+            let kind = s(it, "kind");
+            let into = match kind {
                 "compute#targetHttpsProxy" => &mut self.https_proxies,
                 "compute#targetSslProxy" => &mut self.ssl_proxies,
                 "compute#sslPolicy" => &mut self.policies,
                 "compute#forwardingRule" => &mut self.rules,
                 "compute#sslCertificate" => &mut self.ssl_certs,
+                "compute#disk" => &mut self.disks,
+                "storage#bucket" => &mut self.buckets,
                 "" if s(it, "name").contains("/certificates/") => &mut self.cm_certs,
-                // Other gcloud lists (target HTTP proxies, URL maps): nothing to judge.
+                "" if it.get("storageClass").is_some()
+                    || it.get("storage_class").is_some()
+                    || it.get("timeCreated").is_some()
+                    || it.get("time_created").is_some()
+                    || s(it, "name").contains("/buckets/") =>
+                {
+                    &mut self.buckets
+                }
+                // Other gcloud lists (target HTTP proxies, URL maps, etc.): nothing to judge.
                 k if k.starts_with("compute#") => continue,
                 _ => anyhow::bail!("not a gcloud list pq-doctor reads (item without a known kind)"),
             };
@@ -307,6 +325,94 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         cert.fill_from_pem(s(c, "pemCertificate"));
         a.rows.push(cert.finding("Certificate Manager", now));
     }
+    let mut buckets: Vec<&Value> = d.buckets.iter().collect();
+    buckets.sort_by_key(|b| {
+        let n = s(b, "name");
+        last(n).to_string()
+    });
+    for b in buckets {
+        let raw_name = s(b, "name");
+        let name = if raw_name.is_empty() {
+            s(b, "bucket").to_string()
+        } else {
+            last(raw_name).to_string()
+        };
+        if name.is_empty() {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let cmek = [
+            "/encryption/defaultKmsKeyName",
+            "/encryption/defaultKmsKey",
+            "/encryption/default_kms_key_name",
+            "/encryption/default_kms_key",
+        ]
+        .iter()
+        .find_map(|p| b.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        let location = s(b, "location");
+        let at = if location.is_empty() {
+            String::new()
+        } else {
+            format!(" in {location}")
+        };
+        let detail = match cmek {
+            Some(k) => format!(
+                "Cloud Storage bucket {name}{at}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                last(k)
+            ),
+            None => format!(
+                "Cloud Storage bucket {name}{at}: Google Cloud Storage encrypts data at rest with AES-256 using Google-managed keys by default; verify bucket permissions, retention and key custody (inferred)"
+            ),
+        };
+        if let Some(k) = cmek {
+            a.names.insert(last(k).to_string());
+        }
+        a.rows.push(
+            Finding::new(format!("Cloud Storage bucket {name}"), Status::Pq, detail)
+                .with_check("gcp-bucket-encryption"),
+        );
+    }
+
+    let mut disks: Vec<&Value> = d.disks.iter().collect();
+    disks.sort_by_key(|x| s(x, "name").to_string());
+    for disk in disks {
+        let name = s(disk, "name");
+        if name.is_empty() {
+            continue;
+        }
+        a.names.insert(name.to_string());
+        let zone = s(disk, "zone");
+        let z = if zone.is_empty() {
+            String::new()
+        } else {
+            format!(" in {}", last(zone))
+        };
+        let key = [
+            "/diskEncryptionKey/kmsKeyName",
+            "/disk_encryption_key/kms_key_name",
+        ]
+        .iter()
+        .find_map(|p| disk.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        let detail = match key {
+            Some(k) => format!(
+                "Compute Engine disk {name}{z}: encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                last(k)
+            ),
+            None => format!(
+                "Compute Engine disk {name}{z}: encrypted at rest with AES-256 using Google-managed keys by default; verify snapshot encryption and key custody (inferred)"
+            ),
+        };
+        if let Some(k) = key {
+            a.names.insert(last(k).to_string());
+        }
+        a.rows.push(
+            Finding::new(format!("Compute Engine disk {name}"), Status::Pq, detail)
+                .with_check("gcp-disk-encryption"),
+        );
+    }
+
     if let Some(p) = &d.project {
         a.names.insert(p.clone());
     }
@@ -371,9 +477,10 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
 }
 
 /// The hosts gcloud contacts.
-pub const API_HOSTS: [&str; 2] = [
+pub const API_HOSTS: [&str; 3] = [
     "compute.googleapis.com",
     "certificatemanager.googleapis.com",
+    "storage.googleapis.com",
 ];
 
 /// The project gcloud will use: `--project`, else
@@ -400,13 +507,15 @@ pub fn project(flag: Option<&str>) -> Result<String> {
 }
 
 /// The read-only gcloud lists `fetch` runs, without the project and format flags.
-pub const LISTS: [&[&str]; 6] = [
+pub const LISTS: [&[&str]; 8] = [
     &["compute", "target-https-proxies", "list"],
     &["compute", "target-ssl-proxies", "list"],
     &["compute", "ssl-policies", "list"],
     &["compute", "forwarding-rules", "list"],
     &["compute", "ssl-certificates", "list"],
     &["certificate-manager", "certificates", "list"],
+    &["storage", "buckets", "list"],
+    &["compute", "disks", "list"],
 ];
 
 /// Gather everything through gcloud. The first list failing (no
@@ -457,6 +566,8 @@ mod tests {
             "compute-forwarding-rules-list.json",
             "compute-ssl-certificates-list.json",
             "certificate-manager-certificates-list.json",
+            "storage-buckets-list.json",
+            "compute-disks-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -505,6 +616,10 @@ mod tests {
                     "Certificate Manager certificate api.example.com",
                     Status::Info
                 ),
+                ("Cloud Storage bucket shop-assets", Status::Pq),
+                ("Cloud Storage bucket shop-cmek", Status::Pq),
+                ("Compute Engine disk shop-cmek", Status::Pq),
+                ("Compute Engine disk shop-data", Status::Pq),
             ]
         );
         assert!(a.rows[0].detail.starts_with("SSL policy pq-strict in europe-west1 (RESTRICTED, TLS 1.2 minimum): post-quantum key exchange ENABLED"), "{}", a.rows[0].detail);
@@ -530,6 +645,11 @@ mod tests {
             "{}",
             a.rows[4].detail
         );
+        assert!(a.rows[5].detail.contains("Google-managed keys"));
+        assert!(a.rows[6].detail.contains("CMEK") && a.rows[6].detail.contains("bucket-key"));
+        assert!(a.rows[7].detail.contains("CMEK") && a.rows[7].detail.contains("disk-key"));
+        assert!(a.rows[8].detail.contains("Google-managed keys"));
+        assert!(a.names.contains("shop-assets") && a.names.contains("shop-cmek"));
         let targets: Vec<String> = a
             .targets
             .iter()
@@ -568,5 +688,11 @@ mod tests {
         assert!(d.ingest(&json!([{"name": "x"}])).is_err());
         d.ingest(&json!([{"kind": "compute#urlMap", "name": "m"}]))
             .unwrap();
+        d.ingest(&json!([{"kind": "storage#bucket", "name": "b"}]))
+            .unwrap();
+        assert_eq!(d.buckets.len(), 1);
+        d.ingest(&json!([{"kind": "compute#disk", "name": "d"}]))
+            .unwrap();
+        assert_eq!(d.disks.len(), 1);
     }
 }
