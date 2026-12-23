@@ -59,6 +59,8 @@ pub struct Policy {
     #[serde(default)]
     pub allowed_cloud_providers: Vec<String>,
     #[serde(default)]
+    pub required_cloud_checks: Vec<String>,
+    #[serde(default)]
     pub require_live: bool,
 }
 
@@ -113,6 +115,11 @@ pub fn load(bytes: &[u8]) -> Result<Policy> {
     for p in &policy.allowed_cloud_providers {
         if !["aws", "gcp", "azure"].contains(&p.as_str()) {
             bail!("policy allowed_cloud_providers: unknown provider {p:?} (expected aws, gcp or azure)");
+        }
+    }
+    for c in &policy.required_cloud_checks {
+        if !crate::attestation::CLOUD_AT_REST_CHECKS.contains(&c.as_str()) {
+            bail!("policy required_cloud_checks: unknown cloud check {c:?}");
         }
     }
     for f in &policy.allowed_attestation_formats {
@@ -329,6 +336,22 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     }
                 }
             }
+            if !policy.required_cloud_checks.is_empty() {
+                match &a.cloud_evidence {
+                    Some(ce) => {
+                        for name in &policy.required_cloud_checks {
+                            if !ce.checks.iter().any(|c| c == name) {
+                                problems.push(format!(
+                                    "policy: required cloud check {name:?} is missing from cloud evidence"
+                                ));
+                            }
+                        }
+                    }
+                    None => problems.push(
+                        "policy: required_cloud_checks needs v4 cloud evidence (v4 cloud-evidence.json is missing)".into(),
+                    ),
+                }
+            }
             if let Some(days) = policy.max_age_days {
                 let max = days_in_secs(days);
                 let age = now_unix.saturating_sub(a.created_at_unix);
@@ -365,6 +388,9 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
             if !policy.allowed_cloud_providers.is_empty() {
                 problems.push("policy: allowed_cloud_providers needs an attestation".into());
             }
+            if !policy.required_cloud_checks.is_empty() {
+                problems.push("policy: required_cloud_checks needs an attestation".into());
+            }
             if policy.max_age_days.is_some() {
                 problems.push("policy: max_age_days needs an attestation".into());
             }
@@ -382,6 +408,16 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_unknown_required_cloud_check() {
+        let bad = br#"{"format":"pq-doctor-policy/1","required_cloud_checks":["aws-not-a-check"]}"#;
+        let e = load(bad).unwrap_err().to_string();
+        assert!(
+            e.contains("required_cloud_checks: unknown cloud check"),
+            "{e}"
+        );
+    }
 
     #[test]
     fn rejects_unknown_cloud_provider() {
