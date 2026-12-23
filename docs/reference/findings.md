@@ -19,7 +19,7 @@ The first five are the statuses. The table, the HTML report and the Markdown exp
 | `(inferred)` | Judged from a version number or a build record, not a handshake. It's usually right, but check it with a probe if it matters. |
 | `auth RSA_PSS_SHA256 (classical)` | The certificate's signature. Certificates are classical almost everywhere today, and that's expected: it doesn't make the row red. |
 | `host key ... (classical)` | The same for SSH host keys. OpenSSH has no PQ host keys yet. |
-| For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert), [SSH public key file](#ssh-key), [SSH certificate](#ssh-cert), [PEM public key](#pem-key), [JSON Web Key](#jwk-key), [JKS private-key entry](#keystore-private-key) and [keystore metadata](#keystore). |
+| For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert), [SSH public key file](#ssh-key), [SSH certificate](#ssh-cert), [PEM public key](#pem-key), [JSON Web Key](#jwk-key), [private-key header](#private-key), [JKS private-key entry](#keystore-private-key) and [keystore metadata](#keystore). |
 | `server refused every PQ group (closed the connection)` | pq-doctor offered only PQ groups and the server hung up. It has no ML-KEM, or it's configured to refuse it. |
 | `classical only: secp256r1` | The server answered, but only with the classical groups listed. |
 | `connecting to ...` / `timed out` | No verdict: the port is closed, filtered or unreachable from where pq-doctor ran. |
@@ -117,6 +117,10 @@ Rows from `pq-doctor keys` for PEM or DER public keys (`BEGIN PUBLIC KEY` Subjec
 ### JSON Web Key {#jwk-key}
 
 Rows from `pq-doctor keys` for JSON Web Keys found in `*.json`, `*.jwks` or `*.jwk` files (a `keys` array or a single JWK object). Public metadata only: `kid`, `kty`, `alg`, `crv`, `use` and `key_ops`; key material (`n`, `e`, `x`, `y`, `k`, `d`, ...) is never read into the report or printed. **PQ ready**: AKP keys with `ML-DSA*`/`ML-KEM*`/`SLH-DSA` algorithms. **not PQ ready**: RSA, EC, OKP (Ed25519/Ed448/X25519/X448) and DSA keys. **info**: symmetric `oct` keys (HMAC/encryption; key length/use not graded). **unknown**: unrecognized `kty`/algorithm. Evidence is `protocol: jwk` with `jwk` metadata and feeds the CBOM/exposure; JWK trust and intended use are not verified. **Fix**: migrate asymmetric signing/encryption JWKs to ML-DSA/ML-KEM where supported, rotate keys, and keep private JWK material out of files and reports.
+
+### Private-key header {#private-key}
+
+`info` rows from `pq-doctor keys` when a PEM or OpenSSH private-key header is present (`ENCRYPTED PRIVATE KEY`, `PRIVATE KEY`, `RSA PRIVATE KEY`, `EC PRIVATE KEY`, `DSA PRIVATE KEY`, `OPENSSH PRIVATE KEY`). Detection is by header only: the body is never decoded, decrypted, parsed or printed. Encrypted keys are reported as metadata; unencrypted private-key blocks are flagged for encrypted storage/HSM/KMS and rotation if exposed. This is not a key-algorithm grade.
 
 ### Keystore metadata {#keystore}
 
