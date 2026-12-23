@@ -311,6 +311,17 @@
                 "key_ops": { "type": "array", "items": { "type": "string" } }
               }
             },
+            "public_key": {
+              "description": "keys only: PEM public-key metadata (SubjectPublicKeyInfo or PKCS#1 RSA). Never private material.",
+              "type": "object",
+              "required": ["key_algorithm", "pq"],
+              "properties": {
+                "key_algorithm": { "type": "string" },
+                "key_size": { "type": "integer" },
+                "curve": { "type": "string" },
+                "pq": { "type": "boolean" }
+              }
+            },
             "cloud_cert": {
               "description": "cloud only (protocol x509): a managed certificate's metadata as the cloud lists it. Never a private key or secret.",
               "type": "object",

@@ -142,6 +142,9 @@ fn key_algorithm(oid: &str) -> &'static str {
         "2.16.840.1.101.3.4.3.18" => "ML-DSA-65",
         "2.16.840.1.101.3.4.3.19" => "ML-DSA-87",
         o if o.starts_with("2.16.840.1.101.3.4.3.") => "SLH-DSA",
+        "2.16.840.1.101.3.4.4.1" => "ML-KEM-512",
+        "2.16.840.1.101.3.4.4.2" => "ML-KEM-768",
+        "2.16.840.1.101.3.4.4.3" => "ML-KEM-1024",
         _ => "unknown",
     }
 }
@@ -179,6 +182,17 @@ pub fn signature_algorithm(oid: &str) -> String {
 pub fn is_pq_signature(name: &str) -> bool {
     let n = name.to_ascii_uppercase();
     n.contains("ML-DSA") || n.contains("SLH-DSA") || n.contains("ML_DSA")
+}
+
+/// Whether a public-key algorithm name is post-quantum (ML-DSA, SLH-DSA or
+/// ML-KEM). Unlike `is_pq_signature`, this includes key-encapsulation keys.
+pub fn is_pq_public_key(name: &str) -> bool {
+    let n = name.to_ascii_uppercase();
+    is_pq_signature(name)
+        || n.contains("ML-KEM")
+        || n.contains("ML_KEM")
+        || n.contains("MLKEM")
+        || n.contains("SLH_DSA")
 }
 
 fn name(n: &X509Name<'_>) -> String {
@@ -265,6 +279,67 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
 pub fn parse(der: &[u8]) -> Option<CertInfo> {
     let (_, cert) = X509Certificate::from_der(der).ok()?;
     Some(cert_info(&cert, der))
+}
+
+/// Public-key algorithm, size, curve and PQ flag for an X.509
+/// SubjectPublicKeyInfo or PKCS#1 RSA public key.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicKeyInfo {
+    pub key_algorithm: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_size: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curve: Option<String>,
+    pub pq: bool,
+}
+
+impl PublicKeyInfo {
+    pub fn key_label(&self) -> String {
+        match (self.key_algorithm.as_str(), &self.curve, self.key_size) {
+            ("EC", Some(c), _) => format!("EC {c}"),
+            ("RSA", _, Some(n)) => format!("RSA-{n}"),
+            (alg, _, _) => alg.to_string(),
+        }
+    }
+}
+
+/// Parse a DER SubjectPublicKeyInfo (`BEGIN PUBLIC KEY`). `None` if it isn't one.
+pub fn parse_public_key_der(der: &[u8]) -> Option<PublicKeyInfo> {
+    let (_, spki) = x509_parser::x509::SubjectPublicKeyInfo::from_der(der).ok()?;
+    let key_oid = spki.algorithm.algorithm.to_id_string();
+    let alg = key_algorithm(&key_oid);
+    let mut key_size = None;
+    let mut curve_name = None;
+    match spki.parsed() {
+        Ok(x509_parser::public_key::PublicKey::RSA(rsa)) => key_size = Some(rsa.key_size() as u32),
+        Ok(x509_parser::public_key::PublicKey::EC(ec)) => key_size = Some(ec.key_size() as u32),
+        _ => {}
+    }
+    if alg == "EC" {
+        if let Some(params) = &spki.algorithm.parameters {
+            if let Ok(oid) = params.as_oid() {
+                curve_name = curve(&oid.to_id_string()).map(str::to_string);
+            }
+        }
+    }
+    Some(PublicKeyInfo {
+        key_algorithm: alg.to_string(),
+        key_size,
+        curve: curve_name,
+        pq: is_pq_public_key(alg),
+    })
+}
+
+/// Parse a DER PKCS#1 RSA public key (`BEGIN RSA PUBLIC KEY`).
+pub fn parse_rsa_public_key_der(der: &[u8]) -> Option<PublicKeyInfo> {
+    let (_, rsa) = x509_parser::public_key::RSAPublicKey::from_der(der).ok()?;
+    let size = rsa.key_size();
+    Some(PublicKeyInfo {
+        key_algorithm: "RSA".into(),
+        key_size: (size > 0).then_some(size as u32),
+        curve: None,
+        pq: false,
+    })
 }
 
 /// Verify one certificate's signature with the given issuer public key

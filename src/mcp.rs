@@ -405,7 +405,7 @@ fn info() -> Value {
         "docs": DOCS_URL,
         "source": "https://github.com/fakiolinho/pq-doctor",
         "scope": {
-            "measured": "Transport key exchange (hybrid ML-KEM / X25519MLKEM768 and SSH mlkem768x25519-sha256) by scan/probe; live certificate, presented certificate-chain and handshake signature readiness with pq_doctor_signatures (also folded into v2-v4 attestations), certificate/SSH/JWK key files with pq_doctor_keys, and source-level crypto API use, data-at-rest symmetric encryption and key-custody references with pq_doctor_code.",
+            "measured": "Transport key exchange (hybrid ML-KEM / X25519MLKEM768 and SSH mlkem768x25519-sha256) by scan/probe; live certificate, presented certificate-chain and handshake signature readiness with pq_doctor_signatures (also folded into v2-v4 attestations), certificate/SSH/JWK/PEM public-key files with pq_doctor_keys, and source-level crypto API use, data-at-rest symmetric encryption and key-custody references with pq_doctor_code.",
             "not_graded": "Trust-anchor and revocation validation of certificate chains, client certificates, signing private keys and signed-artifact verification, PKCS#12/JCEKS/BCFKS keystore contents, deployed KMS/HSM key specs, hardware modules, application runtime keys and deployed data-at-rest settings are reported or left explicitly out of scope."
         },
         "tools": tools().iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect::<Vec<_>>()
@@ -475,7 +475,7 @@ fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "pq_doctor_keys",
-            "description": "Inventory PEM/DER certificate files, SSH public keys/certificates, JWK/JWKS metadata and keystore/truststore metadata for post-quantum signature readiness: grades certificate key/signature algorithms, SSH key/certificate leaf and CA algorithms, JWK kty/alg metadata and JKS private-key chains (JKS parsed without passwords; PKCS#12/JCEKS/BCFKS metadata-only; JWK key material is never printed); read-only, offline, never decrypts private keys. Returns the pq-doctor JSON report.",
+            "description": "Inventory PEM/DER certificate files, PEM public keys, SSH public keys/certificates, JWK/JWKS metadata and keystore/truststore metadata for post-quantum signature readiness: grades certificate key/signature algorithms, SSH key/certificate leaf and CA algorithms, JWK kty/alg metadata and JKS private-key chains (JKS parsed without passwords; PKCS#12/JCEKS/BCFKS metadata-only; JWK key material is never printed); read-only, offline, never decrypts private keys. Returns the pq-doctor JSON report.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

@@ -170,6 +170,43 @@ impl Scanner {
             }
         }
 
+        // PEM public keys (SubjectPublicKeyInfo or PKCS#1 RSA).
+        for (begin, end, pkcs1) in [
+            (
+                "-----BEGIN PUBLIC KEY-----",
+                "-----END PUBLIC KEY-----",
+                false,
+            ),
+            (
+                "-----BEGIN RSA PUBLIC KEY-----",
+                "-----END RSA PUBLIC KEY-----",
+                true,
+            ),
+        ] {
+            let mut rest = text.as_ref();
+            while let Some(start) = rest.find(begin) {
+                let after = &rest[start + begin.len()..];
+                let Some(end_pos) = after.find(end) else {
+                    break;
+                };
+                let b64: String = after[..end_pos]
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                if let Ok(der) = BASE64.decode(b64) {
+                    let info = if pkcs1 {
+                        cert::parse_rsa_public_key_der(&der)
+                    } else {
+                        cert::parse_public_key_der(&der)
+                    };
+                    if let Some(info) = info {
+                        self.out.findings.push(pem_key_finding(&rel, &info));
+                    }
+                }
+                rest = &after[end_pos + end.len()..];
+            }
+        }
+
         // JWK/JWKS JSON files: public metadata only, never key material.
         if lower.ends_with(".json") || lower.ends_with(".jwks") || lower.ends_with(".jwk") {
             for jwk in parse_jwks(&text) {
@@ -571,6 +608,35 @@ fn cert_finding(path: &str, info: &CertInfo) -> Finding {
             cert: Some(info.clone()),
             ..Default::default()
         })
+}
+
+fn pem_key_finding(path: &str, info: &cert::PublicKeyInfo) -> Finding {
+    let status = if info.key_algorithm == "unknown" {
+        Status::Unknown
+    } else if info.pq {
+        Status::Pq
+    } else {
+        Status::NotPq
+    };
+    let verdict = match status {
+        Status::Pq => "post-quantum public key",
+        Status::NotPq => "classical public key; not PQ ready",
+        _ => "public-key algorithm unknown; cannot judge PQ readiness",
+    };
+    Finding::new(
+        format!("pem public key {}", info.key_label()),
+        status,
+        format!(
+            "PEM public key at {path}: key {}; {verdict}; public key only (no private material or usage/trust verification)",
+            info.key_label(),
+        ),
+    )
+    .with_check("pem-key")
+    .with_evidence(Evidence {
+        protocol: "pem".into(),
+        public_key: Some(info.clone()),
+        ..Default::default()
+    })
 }
 
 fn jwk_from_value(v: &serde_json::Value) -> Option<JwkInfo> {
@@ -1071,7 +1137,7 @@ fn ssh_finding(path: &str, kind: &str) -> Finding {
 
 pub fn footer(scan: &Scan) -> String {
     let mut s = format!(
-        "Scanned {} file(s) ({} bytes) for certificates, SSH public keys/certificates and keystore/truststore metadata. Certificates, SSH keys/certificate leaf+CA keys and JKS private-key entries are graded by their key/certificate algorithms; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
+        "Scanned {} file(s) ({} bytes) for certificates, PEM public keys, SSH public keys/certificates, JWK/JWKS metadata and keystore/truststore metadata. Certificates, PEM public keys, SSH keys/certificate leaf+CA keys, JWK metadata and JKS private-key entries are graded by their key/certificate algorithms; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
         scan.files, scan.bytes_read
     );
     if scan.skipped_large > 0 {

@@ -21,6 +21,10 @@ pq-doctor keys ./certs --cbom
   Bundles with multiple unrelated leaves (for example a CA bundle) stay
   individual certificate rows.
 - **DER certificates** (single certificate per file)
+- **PEM public keys** (`-----BEGIN PUBLIC KEY-----` SubjectPublicKeyInfo or
+  `-----BEGIN RSA PUBLIC KEY-----` PKCS#1): graded by key algorithm (`pem-key`
+  rows; public key only, no private material, usage or trust verification).
+  EC, RSA and EdDSA are classical; ML-DSA/ML-KEM/SLH-DSA are PQ.
 - **SSH public keys**: `known_hosts`, `authorized_keys`, `*.pub` lines with
   `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa`, `slh-dsa`/`slhdsa` types.
   OpenSSH certificates (`*-cert-v01@openssh.com`) are parsed for the leaf key
@@ -61,6 +65,7 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 |---|---|---|---|---|
 | Certificate | Public key and certificate signature both ML-DSA/SLH-DSA | One of key or signature is PQ | Both classical (RSA, ECDSA, Ed25519, ...) | Unrecognised OID/algorithm |
 | SSH public key | PQ key type (`ssh-mldsa65`, `slh-dsa`, ...) | — | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
+| PEM public key (`pem-key`) | ML-DSA/ML-KEM/SLH-DSA key | — | RSA, EC, Ed25519/Ed448 key | Unrecognised SPKI algorithm |
 | SSH certificate (`ssh-cert`) | Leaf key and signing CA key are PQ | One of leaf key or CA key is PQ | Leaf and CA keys are classical | Leaf or CA key algorithm unrecognised |
 
 SSH certificate rows also show `CA signature verified` / `CA signature does not verify` / `CA signature not verified (algorithm unsupported)` and expired or not-yet-valid dates; validity/signature findings are informational and do not change the algorithm verdict.
@@ -74,7 +79,7 @@ and expiry; linked bundle/JKS chains also include `chain`, `chain_valid`,
 `chain_issues` and a chain note in the detail; SSH rows include the key type,
 and SSH certificate rows include the leaf and CA key types in
 `ssh_host_keys`; JWK rows carry public metadata in `evidence.jwk` only
-(never key material). Certificate evidence feeds the CycloneDX 1.6 CBOM with
+(never key material), and PEM public-key rows carry `evidence.public_key`. Certificate evidence feeds the CycloneDX 1.6 CBOM with
 `--cbom`, so the same inventory can be exported to a security register.
 
 ## Use it as a gate

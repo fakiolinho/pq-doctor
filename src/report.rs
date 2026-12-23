@@ -164,6 +164,9 @@ pub struct Evidence {
     /// `keys`: public JSON Web Key metadata (never key material or private fields).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jwk: Option<JwkInfo>,
+    /// `keys`: a PEM public key's algorithm, size, curve and PQ flag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_key: Option<crate::cert::PublicKeyInfo>,
 }
 
 /// Public metadata of a JSON Web Key (RFC 7517), never key material (`n`,
@@ -537,6 +540,7 @@ pub const GLOSSARY: &[&str] = &[
     "ssh-key",
     "ssh-cert",
     "jwk-key",
+    "pem-key",
     "keystore",
     "keystore-private-key",
     "code",
@@ -693,7 +697,7 @@ impl Coverage {
 
 /// The version of the report's JSON shape (`docs/reference/report.schema.json`).
 /// Additive changes bump the minor, breaking ones the major.
-pub const SCHEMA_VERSION: &str = "1.6";
+pub const SCHEMA_VERSION: &str = "1.7";
 
 /// Rows by status: every row, info included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1057,7 +1061,7 @@ mod id_tests {
             }
         );
         assert!(r.findings.iter().all(|f| !f.id.is_empty()));
-        assert_eq!(r.schema_version, "1.6");
+        assert_eq!(r.schema_version, "1.7");
     }
 }
 
