@@ -757,3 +757,33 @@ fn keys_reports_private_key_headers_without_material() {
         .contains("unencrypted private-key block")));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_certificate_basic_constraints_and_key_ids() {
+    use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair, KeyUsagePurpose};
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-ca-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let key = KeyPair::generate().unwrap();
+    let mut params = CertificateParams::new(vec!["ca.internal".into()]).unwrap();
+    params.is_ca = IsCa::Ca(BasicConstraints::Constrained(1));
+    params.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+    let ca = params.self_signed(&key).unwrap();
+    fs::write(dir.join("ca.pem"), ca.pem()).unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let cert = &v["findings"][0]["evidence"]["cert"];
+    assert_eq!(cert["is_ca"], true);
+    assert_eq!(cert["path_len"], 1);
+    assert!(cert["ski"].as_str().is_some_and(|s| !s.is_empty()));
+    let _ = fs::remove_dir_all(&dir);
+}

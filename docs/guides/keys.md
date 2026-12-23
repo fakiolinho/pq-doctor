@@ -82,8 +82,9 @@ SSH certificate rows also show `CA signature verified` / `CA signature does not 
 
 Each row carries its evidence: certificates (including those inside JKS files)
 include the parsed key label, signature algorithm, Extended Key Usage,
-Subject Alternative Names, Key Usage, issuer and expiry (detail notes
-expired/not-yet-valid/near-expiry and non-code-signing EKU purposes); linked bundle/JKS chains also include `chain`, `chain_valid`,
+Subject Alternative Names, Key Usage, Basic Constraints, Subject/Authority Key
+Identifier, issuer and expiry (detail notes expired/not-yet-valid/near-expiry
+and non-code-signing EKU purposes); linked bundle/JKS chains also include `chain`, `chain_valid`,
 `chain_issues` and a chain note in the detail; SSH rows include the key type,
 and SSH certificate rows include the leaf and CA key types in
 `ssh_host_keys`; JWK rows carry public metadata in `evidence.jwk` only
