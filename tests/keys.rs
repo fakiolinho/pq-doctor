@@ -384,7 +384,12 @@ fn ssh_cert_blob(kind: &str, base: &str, cert_type: u32, key_id: &str, ca_type: 
     ssh_string(&mut b, b"");
     let mut ca = Vec::new();
     ssh_string(&mut ca, ca_type.as_bytes());
-    ssh_string(&mut ca, &[3u8; 32]);
+    if ca_type == "ssh-rsa" {
+        ssh_string(&mut ca, &[1, 0, 1]);
+        ssh_string(&mut ca, &[3u8; 256]);
+    } else {
+        ssh_string(&mut ca, &[3u8; 32]);
+    }
     ssh_string(&mut b, &ca);
     let mut sig = Vec::new();
     ssh_string(&mut sig, ca_type.as_bytes());
@@ -442,6 +447,7 @@ fn keys_reports_ssh_certificates_and_issuer_algorithms() {
         "{detail}"
     );
     assert!(detail.contains("CA key ssh-rsa (classical)"), "{detail}");
+    assert!(detail.contains("CA signature does not verify"), "{detail}");
     assert!(detail.contains("no expiry"), "{detail}");
     assert_eq!(host["evidence"]["ssh_host_keys"][0], "ssh-ed25519");
     assert_eq!(host["evidence"]["ssh_host_keys"][1], "ssh-rsa");
@@ -454,5 +460,79 @@ fn keys_reports_ssh_certificates_and_issuer_algorithms() {
         .as_str()
         .unwrap()
         .contains("CA key ssh-mldsa65 (PQ)"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn keys_verifies_ssh_certificate_ca_signature() {
+    use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair as _};
+    use base64::Engine as _;
+    let ca = Ed25519KeyPair::generate().unwrap();
+    let ca_pub = ca.public_key().as_ref().to_vec();
+    let mut ca_blob = Vec::new();
+    ssh_string(&mut ca_blob, b"ssh-ed25519");
+    ssh_string(&mut ca_blob, &ca_pub);
+
+    let mut signed = Vec::new();
+    ssh_string(&mut signed, b"ssh-ed25519-cert-v01@openssh.com");
+    ssh_string(&mut signed, b"nonce");
+    ssh_string(&mut signed, &[7u8; 32]);
+    push_u64(&mut signed, 1);
+    push_u32(&mut signed, 2);
+    ssh_string(&mut signed, b"host.internal");
+    let mut principals = Vec::new();
+    ssh_string(&mut principals, b"host.internal");
+    ssh_string(&mut signed, &principals);
+    push_u64(&mut signed, 0);
+    push_u64(&mut signed, u64::MAX);
+    ssh_string(&mut signed, b"");
+    ssh_string(&mut signed, b"");
+    ssh_string(&mut signed, b"");
+    ssh_string(&mut signed, &ca_blob);
+
+    let sig = ca.sign(&signed);
+    let mut sig_blob = Vec::new();
+    ssh_string(&mut sig_blob, b"ssh-ed25519");
+    ssh_string(&mut sig_blob, sig.as_ref());
+    let mut blob = signed;
+    ssh_string(&mut blob, &sig_blob);
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&blob);
+
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-sshc-ok-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("host-cert.pub"),
+        format!("ssh-ed25519-cert-v01@openssh.com {b64} host certificate\n"),
+    )
+    .unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "ssh-cert")
+        .unwrap();
+    assert_eq!(row["status"], "not_pq");
+    let detail = row["detail"].as_str().unwrap();
+    assert!(detail.contains("CA signature verified"), "{detail}");
+    assert!(
+        detail.contains("leaf key ssh-ed25519 (classical)"),
+        "{detail}"
+    );
+    assert!(
+        detail.contains("CA key ssh-ed25519 (classical)"),
+        "{detail}"
+    );
     let _ = fs::remove_dir_all(&dir);
 }

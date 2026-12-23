@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use aws_lc_rs::signature::{self, RsaPublicKeyComponents, UnparsedPublicKey};
 use base64::Engine as _;
 use serde::Serialize;
 
@@ -614,6 +615,107 @@ struct SshCert {
     valid_after: u64,
     valid_before: u64,
     ca_key_type: String,
+    signature_algorithm: String,
+    signature_verified: Option<bool>,
+}
+
+fn mpint_bytes(b: &[u8]) -> &[u8] {
+    let mut b = b;
+    while b.len() > 1 && b[0] == 0 {
+        b = &b[1..];
+    }
+    b
+}
+
+fn der_len(n: usize) -> Vec<u8> {
+    if n < 128 {
+        vec![n as u8]
+    } else if n < 256 {
+        vec![0x81, n as u8]
+    } else {
+        vec![0x82, (n >> 8) as u8, (n & 0xff) as u8]
+    }
+}
+
+fn der_integer(bytes: &[u8]) -> Vec<u8> {
+    let b = mpint_bytes(bytes);
+    let needs_zero = b.first().is_some_and(|x| x & 0x80 != 0);
+    let mut content = Vec::with_capacity(b.len() + 1);
+    if needs_zero {
+        content.push(0);
+    }
+    content.extend_from_slice(b);
+    let mut out = vec![0x02];
+    out.extend(der_len(content.len()));
+    out.extend(content);
+    out
+}
+
+/// Convert an OpenSSH ECDSA signature (two mpints r, s) to DER for aws-lc-rs.
+fn ecdsa_signature_der(sig: &[u8]) -> Option<Vec<u8>> {
+    let mut r = SshCertReader { b: sig, pos: 0 };
+    let r_bytes = mpint_bytes(r.string()?);
+    let s_bytes = mpint_bytes(r.string()?);
+    let mut content = der_integer(r_bytes);
+    content.extend(der_integer(s_bytes));
+    let mut out = vec![0x30];
+    out.extend(der_len(content.len()));
+    out.extend(content);
+    Some(out)
+}
+
+/// Verify an OpenSSH certificate's CA signature for the supported algorithms.
+/// `None` when the CA key or signature algorithm is not supported.
+fn verify_ssh_cert_signature(
+    ca_blob: &[u8],
+    sig_alg: &str,
+    sig: &[u8],
+    signed: &[u8],
+) -> Option<bool> {
+    let mut ca = SshCertReader { b: ca_blob, pos: 0 };
+    let key_type = std::str::from_utf8(ca.string()?).ok()?.to_ascii_lowercase();
+    match key_type.as_str() {
+        "ssh-ed25519" => {
+            if !sig_alg.eq_ignore_ascii_case("ssh-ed25519") {
+                return None;
+            }
+            let pk = ca.string()?;
+            Some(
+                UnparsedPublicKey::new(&signature::ED25519, pk)
+                    .verify(signed, sig)
+                    .is_ok(),
+            )
+        }
+        "ssh-rsa" => {
+            let e = mpint_bytes(ca.string()?);
+            let n = mpint_bytes(ca.string()?);
+            let params = match sig_alg {
+                "rsa-sha2-256" => &signature::RSA_PKCS1_2048_8192_SHA256,
+                "rsa-sha2-512" => &signature::RSA_PKCS1_2048_8192_SHA512,
+                "ssh-rsa" => &signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY,
+                _ => return None,
+            };
+            let components = RsaPublicKeyComponents { n, e };
+            let parsed = components.to_parsed_public_key(params).ok()?;
+            Some(parsed.verify_sig(signed, sig).is_ok())
+        }
+        k if k.starts_with("ecdsa-sha2-") => {
+            if !sig_alg.eq_ignore_ascii_case(k) {
+                return None;
+            }
+            let curve = std::str::from_utf8(ca.string()?).ok()?.to_ascii_lowercase();
+            let q = ca.string()?;
+            let alg: &'static dyn signature::VerificationAlgorithm = match curve.as_str() {
+                "nistp256" => &signature::ECDSA_P256_SHA256_ASN1,
+                "nistp384" => &signature::ECDSA_P384_SHA384_ASN1,
+                "nistp521" => &signature::ECDSA_P521_SHA512_ASN1,
+                _ => return None,
+            };
+            let der = ecdsa_signature_der(sig)?;
+            Some(UnparsedPublicKey::new(alg, q).verify(signed, &der).is_ok())
+        }
+        _ => None,
+    }
 }
 
 /// Parse an OpenSSH certificate public-key blob (`*-cert-v01@openssh.com`):
@@ -693,6 +795,20 @@ fn parse_ssh_certificate(kind: &str, b64: &str) -> Option<SshCert> {
     if ca_key_type.is_empty() {
         return None;
     }
+    let sig_start = r.pos;
+    let signature_blob = r.string()?;
+    let mut sr = SshCertReader {
+        b: signature_blob,
+        pos: 0,
+    };
+    let signature_algorithm = String::from_utf8_lossy(sr.string()?).into_owned();
+    let signature_bytes = sr.string()?;
+    let signature_verified = verify_ssh_cert_signature(
+        ca_blob,
+        &signature_algorithm,
+        signature_bytes,
+        &blob[..sig_start],
+    );
     Some(SshCert {
         key_type: base.to_string(),
         cert_type,
@@ -701,6 +817,8 @@ fn parse_ssh_certificate(kind: &str, b64: &str) -> Option<SshCert> {
         valid_after,
         valid_before,
         ca_key_type,
+        signature_algorithm,
+        signature_verified,
     })
 }
 
@@ -773,8 +891,27 @@ fn ssh_cert_finding(path: &str, cert: &SshCert) -> Finding {
     } else {
         format!("{} principal(s)", cert.principals.len())
     };
+    let now = now_unix() as u64;
+    let validity_note = if cert.valid_before != u64::MAX && now > cert.valid_before {
+        format!(", EXPIRED {}", cert::date(cert.valid_before as i64))
+    } else if now < cert.valid_after {
+        format!(
+            ", not yet valid until {}",
+            cert::date(cert.valid_after as i64)
+        )
+    } else {
+        String::new()
+    };
+    let sig_note = match cert.signature_verified {
+        Some(true) => "CA signature verified".to_string(),
+        Some(false) => "CA signature does not verify".to_string(),
+        None => format!(
+            "CA signature not verified ({} unsupported)",
+            cert.signature_algorithm
+        ),
+    };
     let detail = format!(
-        "SSH {} certificate {} at {path}: leaf key {} ({}) signed by CA key {} ({}); {validity}, {principals}; CA signature and certificate use are not verified",
+        "SSH {} certificate {} at {path}: leaf key {} ({}) signed by CA key {} ({}); {validity}{validity_note}, {principals}; {sig_note}; CA trust and certificate use are not verified",
         cert.cert_type,
         cert.key_id,
         cert.key_type,
