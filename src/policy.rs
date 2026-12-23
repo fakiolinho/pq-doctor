@@ -365,6 +365,11 @@ mod tests {
             let p = load(text.as_bytes()).unwrap_or_else(|e| panic!("{name}: {e:#}"));
             assert_eq!(p.allowed_profiles, [profile.to_string()], "{name}");
             assert_eq!(p.require_live, live, "{name}");
+            assert_eq!(
+                p.allowed_attestation_formats,
+                [crate::attestation::FORMAT.to_string()],
+                "{name}"
+            );
         }
     }
 }
