@@ -161,6 +161,81 @@ pub struct Evidence {
     /// `cloud`: a managed certificate's metadata (protocol `x509`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud_cert: Option<crate::cloud::CloudCert>,
+    /// `keys`: public JSON Web Key metadata (never key material or private fields).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jwk: Option<JwkInfo>,
+}
+
+/// Public metadata of a JSON Web Key (RFC 7517), never key material (`n`,
+/// `e`, `x`, `y`, `k`, `d`, ...) and never a private key.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JwkInfo {
+    /// `kty`: RSA, EC, OKP, oct, AKP, ...
+    pub kty: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alg: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crv: Option<String>,
+    #[serde(default, rename = "use", skip_serializing_if = "Option::is_none")]
+    pub key_use: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub key_ops: Vec<String>,
+}
+
+impl JwkInfo {
+    /// A human algorithm label from `kty`/`crv`/`alg` ("RSA", "EC P-256",
+    /// "Ed25519", "ML-DSA-65", "oct").
+    pub fn algorithm_label(&self) -> String {
+        let alg = self.alg.as_deref().unwrap_or("");
+        let alg_l = alg.to_ascii_lowercase();
+        if alg_l.contains("ml-dsa")
+            || alg_l.contains("ml_dsa")
+            || alg_l.contains("mldsa")
+            || alg_l.contains("ml-kem")
+            || alg_l.contains("ml_kem")
+            || alg_l.contains("slh")
+        {
+            return alg.to_string();
+        }
+        match self.kty.to_ascii_uppercase().as_str() {
+            "RSA" => "RSA".into(),
+            "EC" => self
+                .crv
+                .as_deref()
+                .filter(|c| !c.is_empty())
+                .map(|c| format!("EC {c}"))
+                .unwrap_or_else(|| "EC".into()),
+            "OKP" => self
+                .crv
+                .as_deref()
+                .filter(|c| !c.is_empty())
+                .unwrap_or("OKP")
+                .to_string(),
+            "OCT" => {
+                if alg.is_empty() {
+                    "oct".into()
+                } else {
+                    alg.to_string()
+                }
+            }
+            "AKP" => {
+                if alg.is_empty() {
+                    "AKP".into()
+                } else {
+                    alg.to_string()
+                }
+            }
+            _ => {
+                if alg.is_empty() {
+                    self.kty.clone()
+                } else {
+                    alg.to_string()
+                }
+            }
+        }
+    }
 }
 
 impl Evidence {
@@ -461,6 +536,7 @@ pub const GLOSSARY: &[&str] = &[
     "x509-cert",
     "ssh-key",
     "ssh-cert",
+    "jwk-key",
     "keystore",
     "keystore-private-key",
     "code",
@@ -617,7 +693,7 @@ impl Coverage {
 
 /// The version of the report's JSON shape (`docs/reference/report.schema.json`).
 /// Additive changes bump the minor, breaking ones the major.
-pub const SCHEMA_VERSION: &str = "1.5";
+pub const SCHEMA_VERSION: &str = "1.6";
 
 /// Rows by status: every row, info included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -981,7 +1057,7 @@ mod id_tests {
             }
         );
         assert!(r.findings.iter().all(|f| !f.id.is_empty()));
-        assert_eq!(r.schema_version, "1.5");
+        assert_eq!(r.schema_version, "1.6");
     }
 }
 

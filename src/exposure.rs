@@ -267,6 +267,12 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 entry.rows.push(row.to_string());
             }
         }
+        if let Some(j) = &e.jwk {
+            let key = j.algorithm_label();
+            if let Some(fam) = sig_family(&key) {
+                sig.add(fam, &key, "JWK key", row);
+            }
+        }
         if let Some(c) = &e.cloud_cert {
             if c.key_algorithm.is_empty() {
                 continue;
