@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.49.0 - 2026-12-23
+
 ### Added
 
 - **JWK/JWKS public-key metadata inventory in `pq-doctor keys`.** `*.json`/`*.jwks`/`*.jwk` files with a JWK or `keys` array become `jwk-key` rows with `kty`, `kid`, `alg`, `crv`, `use` and `key_ops` only (key material `n`/`e`/`x`/`y`/`k`/`d` is never serialized or printed). AKP `ML-DSA*`/`ML-KEM*`/`SLH-DSA` keys are `pq`, RSA/EC/OKP/DSA `not_pq`, symmetric `oct` `info`, unknown `unknown`. Adds `evidence.jwk` (report schema `1.6`), CBOM/exposure integration, attestation auth-evidence allow-list, docs/glossary/JSON references and tests.
