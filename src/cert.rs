@@ -33,6 +33,18 @@ pub struct CertInfo {
     /// `keyCertSign`, ...). Empty when absent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub key_usage: Vec<String>,
+    /// Basic Constraints `CA` flag; `None` when the extension is absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_ca: Option<bool>,
+    /// Basic Constraints `pathLenConstraint`, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path_len: Option<u32>,
+    /// Subject Key Identifier (hex), when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ski: Option<String>,
+    /// Authority Key Identifier keyIdentifier (hex), when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aki: Option<String>,
     pub not_before_unix: i64,
     pub not_after_unix: i64,
     /// SHA-256 fingerprint, lowercase hex.
@@ -329,6 +341,25 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
             v
         })
         .unwrap_or_default();
+    let mut is_ca = None;
+    let mut path_len = None;
+    let mut ski = None;
+    let mut aki = None;
+    for ext in cert.extensions() {
+        match ext.parsed_extension() {
+            ParsedExtension::BasicConstraints(bc) => {
+                is_ca = Some(bc.ca);
+                path_len = bc.path_len_constraint;
+            }
+            ParsedExtension::SubjectKeyIdentifier(ki) => ski = Some(hex(ki.0)),
+            ParsedExtension::AuthorityKeyIdentifier(a) => {
+                if let Some(ki) = &a.key_identifier {
+                    aki = Some(hex(ki.0));
+                }
+            }
+            _ => {}
+        }
+    }
     let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, der);
     CertInfo {
         subject: name(cert.subject()),
@@ -341,6 +372,10 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
         eku,
         sans,
         key_usage,
+        is_ca,
+        path_len,
+        ski,
+        aki,
         not_before_unix: cert.validity().not_before.timestamp(),
         not_after_unix: cert.validity().not_after.timestamp(),
         sha256: hex(digest.as_ref()),

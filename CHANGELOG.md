@@ -6,6 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Certificate Basic Constraints and key identifiers in `pq-doctor keys`.** `x509-cert` evidence now includes `is_ca`/`path_len` (Basic Constraints) and `ski`/`aki` (Subject/Authority Key Identifier, hex; report schema `1.9`). Docs/schema/tests updated.
 - **Policy cloud-check coverage gate.** `pq-doctor verify --policy` adds `required_cloud_checks` requiring each named cloud/KMS check (e.g. `aws-kms-key`, `gcp-kms-key`) to be present in v4 `cloud-evidence.json`; unknown names fail policy loading and v1-v3 packs fail closed. `verify --json` exposes the unique `checks` present in `attestation.cloud_evidence`. Docs and tests updated.
 - **Certificate SAN and Key Usage evidence in `pq-doctor keys`.** `x509-cert` evidence now includes `sans` (DNS, IP, URI, email Subject Alternative Names, redacted with the certificate) and `key_usage` (`digitalSignature`, `keyEncipherment`, `keyCertSign`, ...; report schema `1.8`). Docs/schema/tests updated.
 - **Policy cloud-evidence gates.** `pq-doctor verify --policy` adds `require_cloud_evidence` (v4 `cloud-evidence.json` must contain at least one cloud/KMS row from a provider) and `allowed_cloud_providers` (`aws`/`gcp`/`azure`, failing closed on v1-v3 or mismatched/empty providers). `verify --json` exposes `attestation.cloud_evidence` (`format`, `provider`, `rows`) for v4 packs. Docs and tests updated.
