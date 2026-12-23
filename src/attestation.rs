@@ -437,11 +437,12 @@ pub struct CloudEvidence {
     pub rows: Vec<AuthRow>,
 }
 
-const CLOUD_AT_REST_CHECKS: [&str; 12] = [
+const CLOUD_AT_REST_CHECKS: [&str; 13] = [
     "aws-kms-key",
     "aws-s3-encryption",
     "aws-rds-encryption",
     "aws-efs-encryption",
+    "aws-ebs-volume-encryption",
     "aws-ebs-default-encryption",
     "gcp-bucket-encryption",
     "gcp-disk-encryption",

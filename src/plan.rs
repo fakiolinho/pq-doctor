@@ -961,7 +961,7 @@ pub fn cloud(
                 }
                 runs.push(format!("{gate}aws cloudfront list-distributions"));
                 runs.push(format!(
-                    "{gate}in {}: aws elbv2 describe-load-balancers, describe-listeners (per ALB/NLB); aws apigateway get-domain-names; aws acm list-certificates --includes {}; aws rds describe-db-instances; aws efs describe-file-systems; aws ec2 get-ebs-encryption-by-default; aws kms list-keys and per key describe-key and get-key-rotation-status (read-only, --output json)",
+                    "{gate}in {}: aws elbv2 describe-load-balancers, describe-listeners (per ALB/NLB); aws apigateway get-domain-names; aws acm list-certificates --includes {}; aws rds describe-db-instances; aws efs describe-file-systems; aws ec2 describe-volumes; aws ec2 get-ebs-encryption-by-default; aws kms list-keys and per key describe-key and get-key-rotation-status (read-only, --output json)",
                     regions.join(", "),
                     crate::cloud::aws::ACM_KEY_TYPES
                 ));
@@ -973,7 +973,7 @@ pub fn cloud(
                     crate::cloud::aws::api_hosts(&home, &regions, scope.all_regions)
                         .join(":443/tcp, ")
                 ));
-                privileges.push(s("AWS credentials allowed (read-only): sts:GetCallerIdentity, ec2:DescribeRegions (--all-regions), ec2:GetEbsEncryptionByDefault, elasticloadbalancing:DescribeLoadBalancers, elasticloadbalancing:DescribeListeners, cloudfront:ListDistributions, apigateway:GET on /domainnames, acm:ListCertificates, s3:ListAllMyBuckets, s3:GetEncryptionConfiguration, rds:DescribeDBInstances, elasticfilesystem:DescribeFileSystems, kms:ListKeys, kms:DescribeKey, kms:GetKeyRotationStatus"));
+                privileges.push(s("AWS credentials allowed (read-only): sts:GetCallerIdentity, ec2:DescribeRegions (--all-regions), ec2:GetEbsEncryptionByDefault, ec2:DescribeVolumes, elasticloadbalancing:DescribeLoadBalancers, elasticloadbalancing:DescribeListeners, cloudfront:ListDistributions, apigateway:GET on /domainnames, acm:ListCertificates, s3:ListAllMyBuckets, s3:GetEncryptionConfiguration, rds:DescribeDBInstances, elasticfilesystem:DescribeFileSystems, kms:ListKeys, kms:DescribeKey, kms:GetKeyRotationStatus"));
             }
             Provider::Gcp => {
                 let project = scope.project.unwrap_or("<gcloud config get-value project>");
