@@ -81,9 +81,9 @@ SSH certificate rows also show `CA signature verified` / `CA signature does not 
 | JWK key (`jwk-key`) | AKP `ML-DSA*`/`ML-KEM*`/`SLH-DSA` | `partial` is not produced (v1) | RSA, EC, OKP (Ed25519/Ed448/X25519/X448), DSA | Unknown `kty`/algorithm; `oct` symmetric is `info` |
 
 Each row carries its evidence: certificates (including those inside JKS files)
-include the parsed key label, signature algorithm, Extended Key Usage, issuer
-and expiry (detail notes expired/not-yet-valid/near-expiry and non-code-signing
-EKU purposes); linked bundle/JKS chains also include `chain`, `chain_valid`,
+include the parsed key label, signature algorithm, Extended Key Usage,
+Subject Alternative Names, Key Usage, issuer and expiry (detail notes
+expired/not-yet-valid/near-expiry and non-code-signing EKU purposes); linked bundle/JKS chains also include `chain`, `chain_valid`,
 `chain_issues` and a chain note in the detail; SSH rows include the key type,
 and SSH certificate rows include the leaf and CA key types in
 `ssh_host_keys`; JWK rows carry public metadata in `evidence.jwk` only

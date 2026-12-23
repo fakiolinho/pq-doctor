@@ -666,6 +666,10 @@ fn keys_reports_der_public_key_and_certificate_validity() {
 
     let old_key = KeyPair::generate().unwrap();
     let mut old_params = CertificateParams::new(vec!["old.internal".into()]).unwrap();
+    old_params.key_usages = vec![
+        rcgen::KeyUsagePurpose::DigitalSignature,
+        rcgen::KeyUsagePurpose::KeyEncipherment,
+    ];
     old_params.not_before = date_time_ymd(2020, 1, 1);
     old_params.not_after = date_time_ymd(2021, 1, 1);
     let old = old_params.self_signed(&old_key).unwrap();
@@ -694,6 +698,14 @@ fn keys_reports_der_public_key_and_certificate_validity() {
         .as_str()
         .unwrap()
         .contains("EXPIRED 2021-01-01"));
+    assert_eq!(
+        cert["evidence"]["cert"]["sans"],
+        serde_json::json!(["old.internal"])
+    );
+    assert_eq!(
+        cert["evidence"]["cert"]["key_usage"],
+        serde_json::json!(["digitalSignature", "keyEncipherment"])
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

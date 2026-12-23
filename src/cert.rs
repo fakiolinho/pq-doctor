@@ -26,6 +26,13 @@ pub struct CertInfo {
     /// `emailProtection`); other OIDs are kept as strings. Empty when absent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub eku: Vec<String>,
+    /// Subject Alternative Names (DNS names, IP addresses, URIs, email).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sans: Vec<String>,
+    /// Key Usage purposes (`digitalSignature`, `keyEncipherment`,
+    /// `keyCertSign`, ...). Empty when absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub key_usage: Vec<String>,
     pub not_before_unix: i64,
     pub not_after_unix: i64,
     /// SHA-256 fingerprint, lowercase hex.
@@ -259,6 +266,69 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
             v
         })
         .unwrap_or_default();
+    let sans = cert
+        .subject_alternative_name()
+        .ok()
+        .flatten()
+        .map(|ext| {
+            let mut v = Vec::new();
+            for gn in &ext.value.general_names {
+                match gn {
+                    GeneralName::DNSName(d) => v.push((*d).to_string()),
+                    GeneralName::RFC822Name(e) => v.push((*e).to_string()),
+                    GeneralName::URI(u) => v.push((*u).to_string()),
+                    GeneralName::IPAddress(b) => match b.len() {
+                        4 => v.push(std::net::Ipv4Addr::new(b[0], b[1], b[2], b[3]).to_string()),
+                        16 => {
+                            let mut a = [0u8; 16];
+                            a.copy_from_slice(b);
+                            v.push(std::net::Ipv6Addr::from(a).to_string());
+                        }
+                        _ => {}
+                    },
+                    _ => {}
+                }
+            }
+            v
+        })
+        .unwrap_or_default();
+    let key_usage = cert
+        .key_usage()
+        .ok()
+        .flatten()
+        .map(|ext| {
+            let k = ext.value;
+            let mut v = Vec::new();
+            if k.digital_signature() {
+                v.push("digitalSignature".to_string());
+            }
+            if k.non_repudiation() {
+                v.push("contentCommitment".to_string());
+            }
+            if k.key_encipherment() {
+                v.push("keyEncipherment".to_string());
+            }
+            if k.data_encipherment() {
+                v.push("dataEncipherment".to_string());
+            }
+            if k.key_agreement() {
+                v.push("keyAgreement".to_string());
+            }
+            if k.key_cert_sign() {
+                v.push("keyCertSign".to_string());
+            }
+            if k.crl_sign() {
+                v.push("cRLSign".to_string());
+            }
+            if k.encipher_only() {
+                v.push("encipherOnly".to_string());
+            }
+            if k.decipher_only() {
+                v.push("decipherOnly".to_string());
+            }
+            v
+        })
+        .unwrap_or_default();
     let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, der);
     CertInfo {
         subject: name(cert.subject()),
@@ -269,6 +339,8 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
         pq: is_pq_signature(alg) && is_pq_signature(&sig),
         signature_algorithm: sig,
         eku,
+        sans,
+        key_usage,
         not_before_unix: cert.validity().not_before.timestamp(),
         not_after_unix: cert.validity().not_after.timestamp(),
         sha256: hex(digest.as_ref()),

@@ -488,12 +488,14 @@ impl Redactor {
         if let Some(c) = &mut e.cert {
             c.subject = self.text(&c.subject);
             c.issuer = self.text(&c.issuer);
+            c.sans = c.sans.iter().map(|n| self.text(n)).collect();
             // A fingerprint finds the certificate (and its names) in CT logs.
             c.sha256 = self.pseudonym("cert", &c.sha256);
         }
         for c in &mut e.chain {
             c.info.subject = self.text(&c.info.subject);
             c.info.issuer = self.text(&c.info.issuer);
+            c.info.sans = c.info.sans.iter().map(|n| self.text(n)).collect();
             c.info.sha256 = self.pseudonym("cert", &c.info.sha256);
         }
         for issue in &mut e.chain_issues {
@@ -798,6 +800,8 @@ mod tests {
             curve: Some("P-256".into()),
             signature_algorithm: "ecdsa-with-SHA256".into(),
             eku: Vec::new(),
+            sans: Vec::new(),
+            key_usage: Vec::new(),
             not_before_unix: 0,
             not_after_unix: 1_900_000_000,
             sha256: "ab".repeat(32),
