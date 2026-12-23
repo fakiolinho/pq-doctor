@@ -130,6 +130,19 @@ fn aws_from_saved_output() {
         ]
     );
     assert_eq!(
+        by_check(&v, "aws-ebs-volume-encryption"),
+        [
+            (
+                "EBS volume vol-0123456789abcdef0 encryption".into(),
+                "pq".into()
+            ),
+            (
+                "EBS volume vol-0fedcba9876543210 encryption".into(),
+                "not_pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
         by_check(&v, "aws-ebs-default-encryption"),
         [
             ("EBS default encryption (eu-west-1)".into(), "pq".into()),
@@ -324,6 +337,9 @@ fn redact_hides_accounts_and_names() {
                 "fs-0fedcba9876543210",
                 "shop-shared",
                 "legacy-shared",
+                "vol-0123456789abcdef0",
+                "vol-0fedcba9876543210",
+                "legacy-data",
             ][..],
         ),
         (
@@ -481,6 +497,7 @@ fn plans() {
         "in eu-west-1, us-east-1: aws elbv2 describe-load-balancers",
         "aws rds describe-db-instances",
         "aws efs describe-file-systems",
+        "aws ec2 describe-volumes",
         "aws kms list-keys and per key describe-key and get-key-rotation-status",
         "aws s3api list-buckets and per bucket aws s3api get-bucket-encryption",
         "acm.us-east-1.amazonaws.com:443/tcp",
@@ -490,6 +507,7 @@ fn plans() {
         "cloudfront:ListDistributions",
         "s3:GetEncryptionConfiguration",
         "elasticfilesystem:DescribeFileSystems",
+        "ec2:DescribeVolumes",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
     }

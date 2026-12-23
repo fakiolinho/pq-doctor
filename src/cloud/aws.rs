@@ -29,6 +29,7 @@
 //! - RDS instances: `StorageEncrypted=true` is PQ ready (AES-256 storage
 //!   encryption with a symmetric KMS key); `false` is not PQ ready.
 //! - EBS default encryption (`get-ebs-encryption-by-default`): enabled is PQ
+//! - EBS volume encryption (`describe-volumes`): encrypted is PQ
 //!   ready, disabled is not PQ ready.
 //!
 //! Data-at-rest verdicts are inferred from metadata and do not verify deployed
@@ -88,6 +89,8 @@ pub struct Data {
     pub efs_filesystems: Vec<Value>,
     /// `aws ec2 get-ebs-encryption-by-default` per region (`""` when unknown).
     pub ebs_default: Vec<(String, bool)>,
+    /// `aws ec2 describe-volumes` → `Volumes`.
+    pub ebs_volumes: Vec<Value>,
     /// The regions scanned.
     pub regions: BTreeSet<String>,
     /// Calls that failed (no permission, service not in the region).
@@ -179,6 +182,10 @@ impl Data {
             self.efs_filesystems.extend(filesystems);
             known = true;
         }
+        if let Some(volumes) = arr("Volumes") {
+            self.ebs_volumes.extend(volumes);
+            known = true;
+        }
         if let Some(enabled) = v.get("EbsEncryptionByDefault").and_then(Value::as_bool) {
             let r = v
                 .get("Region")
@@ -203,7 +210,7 @@ impl Data {
             if v.get("ServerSideEncryptionConfiguration").is_some() {
                 bail!("this is `aws s3api get-bucket-encryption` output without a bucket name: add \"Bucket\": \"<name>\" (the live run does this itself)");
             }
-            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws efs describe-file-systems`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
         }
         if let Some(r) = region {
             self.regions.insert(r.to_string());
@@ -785,6 +792,72 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    // Existing EBS volumes: encryption at rest and KMS key reference.
+    let mut ebs_volumes: Vec<&Value> = d.ebs_volumes.iter().collect();
+    ebs_volumes.sort_by_key(|v| s(v, "VolumeId").to_string());
+    for vol in ebs_volumes {
+        let id = s(vol, "VolumeId");
+        if id.is_empty() {
+            continue;
+        }
+        let tag_name = vol
+            .get("Tags")
+            .and_then(Value::as_array)
+            .and_then(|tags| tags.iter().find(|t| s(t, "Key") == "Name"))
+            .map(|t| s(t, "Value").to_string())
+            .filter(|n| !n.is_empty());
+        let az = s(vol, "AvailabilityZone");
+        let kms = s(vol, "KmsKeyId");
+        a.names.insert(id.to_string());
+        if let Some(n) = &tag_name {
+            a.names.insert(n.clone());
+        }
+        if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+        }
+        let label = match &tag_name {
+            Some(n) => format!("{id} ({n})"),
+            None => id.to_string(),
+        };
+        let where_ = if az.is_empty() {
+            String::new()
+        } else {
+            format!(" in {az}")
+        };
+        let encrypted = vol.get("Encrypted").and_then(Value::as_bool);
+        let (status, detail) = match encrypted {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "AWS-managed KMS key".to_string()
+                } else {
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!(
+                        "EBS volume {label}{where_}: Encrypted=true with {key_desc}; EBS encrypts volume data and snapshots at rest with AES-256 using a symmetric KMS key; verify key spec/rotation/custody (inferred)"
+                    ),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!(
+                    "EBS volume {label}{where_}: Encrypted=false; volume data and snapshots are unencrypted at rest. Snapshot the volume, copy the snapshot with encryption using a symmetric KMS key, and create/attach the encrypted volume"
+                ),
+            ),
+            None => (
+                Status::Info,
+                format!(
+                    "EBS volume {label}{where_}: Encrypted is missing from the input; verify EBS volume encryption and key custody (inferred)"
+                ),
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("EBS volume {id} encryption"), status, detail)
+                .with_check("aws-ebs-volume-encryption"),
+        );
+    }
+
     // EBS account/region default encryption.
     let mut ebs = d.ebs_default.clone();
     ebs.sort_by(|x, y| x.0.cmp(&y.0));
@@ -905,6 +978,26 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
                         "aws efs create-file-system --encrypted --kms-key-id <kms-key-arn> --creation-token <new-token>",
                     ),
                     step("Mount the new file system and copy data with AWS DataSync or a controlled copy; update mount targets/access points and applications, then delete the old unencrypted file system."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-ebs-volume-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("EBS volume ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("EBS volume {id} is not encrypted at rest. Encrypt existing volumes by snapshotting, copying the snapshot with encryption using a symmetric KMS key, and replacing the volume with an encrypted copy; snapshots inherit the volume encryption."),
+                steps: vec![
+                    code(
+                        "Snapshot the volume, copy the snapshot with encryption, and create an encrypted volume in the same availability zone:",
+                        "aws ec2 create-snapshot --volume-id <volume-id> --description <before-encryption>
+aws ec2 copy-snapshot --source-snapshot-id <snapshot-id> --encrypted --kms-key-id <kms-key-arn> --description <encrypted-copy>
+aws ec2 create-volume --availability-zone <az> --snapshot-id <encrypted-snapshot-id>",
+                    ),
+                    step("Detach the old volume, attach the new encrypted volume, update fstab/launch templates/autoscaling groups as needed, verify data and snapshots, then delete the old volume and unencrypted snapshots."),
+                    step("Enable EBS encryption by default with a symmetric KMS key so future volumes and snapshots are encrypted."),
                 ],
                 verify: Some("pq-doctor cloud aws --online".into()),
             })
@@ -1113,6 +1206,12 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
             &["ec2", "get-ebs-encryption-by-default"],
             "aws ec2 get-ebs-encryption-by-default",
         );
+        try_call(
+            &mut d,
+            r,
+            &["ec2", "describe-volumes"],
+            "aws ec2 describe-volumes",
+        );
         match crate::ecs::aws(r, &["kms", "list-keys"]) {
             Ok(v) => {
                 let keys: Vec<String> = v
@@ -1194,6 +1293,7 @@ mod tests {
             "s3-get-bucket-encryption.shop-legacy.json",
             "rds-describe-db-instances.eu-west-1.json",
             "efs-describe-file-systems.eu-west-1.json",
+            "ec2-describe-volumes.eu-west-1.json",
         ] {
             d.ingest(&fixture(f), None).unwrap();
         }
@@ -1306,6 +1406,16 @@ mod tests {
                     "aws-efs-encryption"
                 ),
                 (
+                    "EBS volume vol-0123456789abcdef0 encryption",
+                    Status::Pq,
+                    "aws-ebs-volume-encryption"
+                ),
+                (
+                    "EBS volume vol-0fedcba9876543210 encryption",
+                    Status::NotPq,
+                    "aws-ebs-volume-encryption"
+                ),
+                (
                     "EBS default encryption (eu-west-1)",
                     Status::Pq,
                     "aws-ebs-default-encryption"
@@ -1349,7 +1459,8 @@ mod tests {
         assert!(detail(14).contains("StorageEncrypted=false"));
         assert!(detail(15).contains("StorageEncrypted=true"));
         assert!(detail(16).contains("Encrypted=true") && detail(17).contains("Encrypted=false"));
-        assert!(detail(18).contains("enabled") && detail(19).contains("disabled"));
+        assert!(detail(18).contains("Encrypted=true") && detail(19).contains("Encrypted=false"));
+        assert!(detail(20).contains("enabled") && detail(21).contains("disabled"));
         assert_eq!(a.account.as_deref(), Some("123456789012"));
         assert_eq!(
             a.regions.iter().collect::<Vec<_>>(),
@@ -1406,7 +1517,14 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("create-file-system"));
-        let ebs = remedy(&a.rows[19]).unwrap();
+        let vol = remedy(&a.rows[19]).unwrap();
+        assert!(vol.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("copy-snapshot"));
+        assert!(remedy(&a.rows[18]).is_none());
+        let ebs = remedy(&a.rows[21]).unwrap();
         assert!(ebs.steps[0]
             .code
             .as_deref()

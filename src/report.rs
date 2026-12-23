@@ -442,6 +442,7 @@ pub const GLOSSARY: &[&str] = &[
     "aws-s3-encryption",
     "aws-rds-encryption",
     "aws-efs-encryption",
+    "aws-ebs-volume-encryption",
     "aws-ebs-default-encryption",
     "gcp-ssl-policy",
     "gcp-bucket-encryption",

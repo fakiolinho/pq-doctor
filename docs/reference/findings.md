@@ -365,6 +365,10 @@ One row per RDS DB instance from `describe-db-instances`. **PQ ready**: `Storage
 
 One row per EFS file system from `describe-file-systems`. **PQ ready**: `Encrypted=true` (AES-256 with a symmetric KMS key; key id in detail). **not PQ ready**: `Encrypted=false`; encryption is set only at creation, so create an encrypted file system with a symmetric KMS key and migrate data. **info**: `Encrypted` missing. **Fix**: `aws efs create-file-system --encrypted --kms-key-id <key>` plus DataSync/controlled migration.
 
+### AWS EBS volume encryption {#aws-ebs-volume-encryption}
+
+One row per EBS volume from `aws ec2 describe-volumes`. **PQ ready**: `Encrypted=true` (AES-256 with a symmetric KMS key; key id in detail). **not PQ ready**: `Encrypted=false`; volume data and snapshots are unencrypted. **info**: `Encrypted` missing. **Fix**: snapshot the volume, copy the snapshot with `--encrypted --kms-key-id <key>`, create an encrypted volume in the same availability zone, attach/cut over, then delete the old volume and unencrypted snapshots.
+
 ### AWS EBS default encryption {#aws-ebs-default-encryption}
 
 One row per region from `aws ec2 get-ebs-encryption-by-default`. **PQ ready**: enabled (new volumes and snapshots encrypted with AWS KMS symmetric keys, AES-256). **not PQ ready**: disabled. **Fix**: `aws ec2 enable-ebs-encryption-by-default --region <region>` (and optionally `aws ec2 modify-ebs-default-kms-key-id`); existing volumes need separate encryption.
