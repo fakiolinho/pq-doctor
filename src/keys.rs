@@ -175,8 +175,12 @@ impl Scanner {
                 if line.is_empty() || line.starts_with('#') {
                     continue;
                 }
-                if let Some(kind) = ssh_key_type(line) {
-                    self.out.findings.push(ssh_finding(&rel, kind));
+                if let Some((kind, b64)) = ssh_key_entry(line) {
+                    if let Some(cert) = parse_ssh_certificate(kind, b64) {
+                        self.out.findings.push(ssh_cert_finding(&rel, &cert));
+                    } else {
+                        self.out.findings.push(ssh_finding(&rel, kind));
+                    }
                 }
             }
         }
@@ -560,15 +564,144 @@ fn cert_finding(path: &str, info: &CertInfo) -> Finding {
         })
 }
 
-fn ssh_key_type(line: &str) -> Option<&str> {
+fn ssh_key_entry(line: &str) -> Option<(&str, &str)> {
     let tokens: Vec<&str> = line.split_whitespace().collect();
     for i in 0..tokens.len().saturating_sub(1) {
         let kind = tokens[i].trim_matches(|c| c == '"' || c == '\'');
         if is_ssh_key_type(kind) && looks_like_base64(tokens[i + 1]) {
-            return Some(kind);
+            return Some((kind, tokens[i + 1]));
         }
     }
     None
+}
+
+struct SshCertReader<'a> {
+    b: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> SshCertReader<'a> {
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let end = self.pos.checked_add(n)?;
+        if end > self.b.len() {
+            return None;
+        }
+        let out = &self.b[self.pos..end];
+        self.pos = end;
+        Some(out)
+    }
+    fn u32(&mut self) -> Option<u32> {
+        let b = self.take(4)?;
+        Some(u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+    }
+    fn u64(&mut self) -> Option<u64> {
+        let b = self.take(8)?;
+        Some(u64::from_be_bytes([
+            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+        ]))
+    }
+    fn string(&mut self) -> Option<&'a [u8]> {
+        let n = self.u32()? as usize;
+        self.take(n)
+    }
+}
+
+struct SshCert {
+    key_type: String,
+    cert_type: &'static str,
+    key_id: String,
+    principals: Vec<String>,
+    valid_after: u64,
+    valid_before: u64,
+    ca_key_type: String,
+}
+
+/// Parse an OpenSSH certificate public-key blob (`*-cert-v01@openssh.com`):
+/// leaf key type, certificate type/key id/validity/principals and the signing
+/// CA public-key algorithm. The CA signature itself is not verified.
+fn parse_ssh_certificate(kind: &str, b64: &str) -> Option<SshCert> {
+    const SUFFIX: &str = "-cert-v01@openssh.com";
+    let lower = kind.to_ascii_lowercase();
+    if !lower.ends_with(SUFFIX) {
+        return None;
+    }
+    let base = &kind[..kind.len() - SUFFIX.len()];
+    let base_lower = base.to_ascii_lowercase();
+    let blob = BASE64.decode(b64).ok()?;
+    let mut r = SshCertReader { b: &blob, pos: 0 };
+    if r.string()? != kind.as_bytes() {
+        return None;
+    }
+    let _nonce = r.string()?;
+    match base_lower.as_str() {
+        "ssh-rsa" => {
+            r.string()?;
+            r.string()?;
+        }
+        "ssh-dss" => {
+            for _ in 0..4 {
+                r.string()?;
+            }
+        }
+        b if b.starts_with("sk-ecdsa-sha2-") => {
+            for _ in 0..3 {
+                r.string()?;
+            }
+        }
+        b if b.starts_with("ecdsa-sha2-") => {
+            for _ in 0..2 {
+                r.string()?;
+            }
+        }
+        "sk-ssh-ed25519@openssh.com" => {
+            r.string()?;
+            r.string()?;
+        }
+        b if b == "ssh-ed25519"
+            || b.starts_with("ssh-mldsa")
+            || b.starts_with("ssh-slh")
+            || b.starts_with("ssh-xmss") =>
+        {
+            r.string()?;
+        }
+        _ => return None,
+    }
+    let _serial = r.u64()?;
+    let cert_type = match r.u32()? {
+        1 => "user",
+        2 => "host",
+        _ => return None,
+    };
+    let key_id = String::from_utf8_lossy(r.string()?).into_owned();
+    let principals_blob = r.string()?;
+    let mut principals = Vec::new();
+    let mut pr = SshCertReader {
+        b: principals_blob,
+        pos: 0,
+    };
+    while pr.pos < pr.b.len() {
+        principals.push(String::from_utf8_lossy(pr.string()?).into_owned());
+    }
+    let valid_after = r.u64()?;
+    let valid_before = r.u64()?;
+    let _critical = r.string()?;
+    let _extensions = r.string()?;
+    let _reserved = r.string()?;
+    let ca_blob = r.string()?;
+    let mut ca = SshCertReader { b: ca_blob, pos: 0 };
+    let ca_key_type = String::from_utf8_lossy(ca.string()?).into_owned();
+    if ca_key_type.is_empty() {
+        return None;
+    }
+    Some(SshCert {
+        key_type: base.to_string(),
+        cert_type,
+        key_id,
+        principals,
+        valid_after,
+        valid_before,
+        ca_key_type,
+    })
 }
 
 fn looks_like_base64(s: &str) -> bool {
@@ -608,6 +741,60 @@ fn ssh_status(kind: &str) -> Status {
     }
 }
 
+fn ssh_cert_finding(path: &str, cert: &SshCert) -> Finding {
+    let leaf = ssh_status(&cert.key_type);
+    let ca = ssh_status(&cert.ca_key_type);
+    let status = match (leaf, ca) {
+        (Status::Pq, Status::Pq) => Status::Pq,
+        (Status::NotPq, Status::NotPq) => Status::NotPq,
+        (Status::Unknown, _) | (_, Status::Unknown) => Status::Unknown,
+        _ => Status::Partial,
+    };
+    let word = |s: Status| match s {
+        Status::Pq => "PQ",
+        Status::NotPq => "classical",
+        Status::Partial => "mixed",
+        _ => "unknown",
+    };
+    let validity = if cert.valid_before == u64::MAX {
+        format!(
+            "valid from {} (no expiry)",
+            cert::date(cert.valid_after as i64)
+        )
+    } else {
+        format!(
+            "valid {} to {}",
+            cert::date(cert.valid_after as i64),
+            cert::date(cert.valid_before as i64)
+        )
+    };
+    let principals = if cert.principals.is_empty() {
+        "any principal".to_string()
+    } else {
+        format!("{} principal(s)", cert.principals.len())
+    };
+    let detail = format!(
+        "SSH {} certificate {} at {path}: leaf key {} ({}) signed by CA key {} ({}); {validity}, {principals}; CA signature and certificate use are not verified",
+        cert.cert_type,
+        cert.key_id,
+        cert.key_type,
+        word(leaf),
+        cert.ca_key_type,
+        word(ca),
+    );
+    Finding::new(
+        format!("ssh {} certificate {}", cert.cert_type, cert.key_id),
+        status,
+        detail,
+    )
+    .with_check("ssh-cert")
+    .with_evidence(Evidence {
+        protocol: "ssh".into(),
+        ssh_host_keys: vec![cert.key_type.clone(), cert.ca_key_type.clone()],
+        ..Default::default()
+    })
+}
+
 fn ssh_finding(path: &str, kind: &str) -> Finding {
     let status = ssh_status(kind);
     let verdict = match status {
@@ -630,7 +817,7 @@ fn ssh_finding(path: &str, kind: &str) -> Finding {
 
 pub fn footer(scan: &Scan) -> String {
     let mut s = format!(
-        "Scanned {} file(s) ({} bytes) for certificates, SSH public keys and keystore/truststore metadata. Certificates, SSH keys and JKS private-key entries are graded by their key/certificate algorithms; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
+        "Scanned {} file(s) ({} bytes) for certificates, SSH public keys/certificates and keystore/truststore metadata. Certificates, SSH keys/certificate leaf+CA keys and JKS private-key entries are graded by their key/certificate algorithms; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
         scan.files, scan.bytes_read
     );
     if scan.skipped_large > 0 {
