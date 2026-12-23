@@ -4,9 +4,11 @@
 //! This is a file inventory: PEM certificates (`BEGIN CERTIFICATE`), DER
 //! certificates, SSH public-key lines (known_hosts, authorized_keys, `*.pub`),
 //! and metadata from Java JKS keystores (trusted certificates and private-key
-//! entry certificate chains). PKCS#12/JCEKS/BCFKS files are recognized by
-//! header/extension and reported as metadata-only. It never decrypts private
-//! keys, never prints key material, and contacts nothing.
+//! entry certificate chains), PEM public keys, JWK/JWKS metadata and
+//! OpenSSH certificates. Private-key PEM headers are reported as metadata-only
+//! `private-key` info rows (never parsed); PKCS#12/JCEKS/BCFKS files are
+//! recognized by header/extension and reported as metadata-only. It never
+//! decrypts private keys, never prints key material, and contacts nothing.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -210,6 +212,43 @@ impl Scanner {
                     }
                 }
                 rest = &after[end_pos + end.len()..];
+            }
+        }
+
+        // Private-key PEM headers: metadata only, never decode or print the body.
+        const PRIVATE_HEADERS: [(&str, &str, bool); 6] = [
+            (
+                "-----BEGIN ENCRYPTED PRIVATE KEY-----",
+                "PKCS#8 encrypted private key",
+                true,
+            ),
+            (
+                "-----BEGIN PRIVATE KEY-----",
+                "PKCS#8 unencrypted private key",
+                false,
+            ),
+            (
+                "-----BEGIN RSA PRIVATE KEY-----",
+                "PKCS#1 RSA private key",
+                false,
+            ),
+            (
+                "-----BEGIN EC PRIVATE KEY-----",
+                "SEC1 EC private key",
+                false,
+            ),
+            ("-----BEGIN DSA PRIVATE KEY-----", "DSA private key", false),
+            (
+                "-----BEGIN OPENSSH PRIVATE KEY-----",
+                "OpenSSH private key",
+                false,
+            ),
+        ];
+        for (header, kind, encrypted) in PRIVATE_HEADERS {
+            if text.matches(header).count() > 0 {
+                self.out
+                    .findings
+                    .push(private_key_finding(&rel, kind, encrypted));
             }
         }
 
@@ -627,6 +666,19 @@ fn cert_finding(path: &str, info: &CertInfo) -> Finding {
             cert: Some(info.clone()),
             ..Default::default()
         })
+}
+
+fn private_key_finding(path: &str, kind: &str, encrypted: bool) -> Finding {
+    let detail = if encrypted {
+        format!(
+            "{kind} at {path}: password-protected/encrypted private-key block detected; metadata only (contents are never decrypted, parsed or printed)"
+        )
+    } else {
+        format!(
+            "{kind} at {path}: unencrypted private-key block detected; metadata only (contents are not parsed or printed); prefer an encrypted store/HSM/KMS and rotate if exposed"
+        )
+    };
+    Finding::new(format!("private key {kind}"), Status::Info, detail).with_check("private-key")
 }
 
 fn public_key_finding(path: &str, info: &cert::PublicKeyInfo, format: &str) -> Finding {
@@ -1156,7 +1208,7 @@ fn ssh_finding(path: &str, kind: &str) -> Finding {
 
 pub fn footer(scan: &Scan) -> String {
     let mut s = format!(
-        "Scanned {} file(s) ({} bytes) for certificates, PEM public keys, SSH public keys/certificates, JWK/JWKS metadata and keystore/truststore metadata. Certificates, PEM public keys, SSH keys/certificate leaf+CA keys, JWK metadata and JKS private-key entries are graded by their key/certificate algorithms; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
+        "Scanned {} file(s) ({} bytes) for certificates, PEM public keys, SSH public keys/certificates, JWK/JWKS metadata, private-key headers and keystore/truststore metadata. Certificates, PEM public keys, SSH keys/certificate leaf+CA keys, JWK metadata and JKS private-key entries are graded by their key/certificate algorithms; private-key blocks are reported as metadata-only and never decrypted/parsed; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
         scan.files, scan.bytes_read
     );
     if scan.skipped_large > 0 {

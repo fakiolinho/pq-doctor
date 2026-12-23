@@ -46,6 +46,11 @@ pq-doctor keys ./certs --cbom
   `ML-DSA*`/`ML-KEM*`/`SLH-DSA` are `pq`, symmetric `oct` is `info`, and
   unknown types are `unknown`. Key material (`n`, `e`, `x`, `y`, `k`, `d`, ...)
   is never serialized or printed; JWK trust/use is not verified.
+- **Private-key PEM headers** (`ENCRYPTED PRIVATE KEY`, `PRIVATE KEY`,
+  `RSA PRIVATE KEY`, `EC PRIVATE KEY`, `DSA PRIVATE KEY`,
+  `OPENSSH PRIVATE KEY`): reported as `private-key` `info` rows by header only
+  (metadata-only, never decoded, decrypted, parsed or printed); unencrypted
+  private keys are flagged for encrypted/HSM storage and rotation.
 - **Other keystores by header/extension**: PKCS#12 (`.p12`, `.pfx`), JCEKS,
   BCFKS (`.bcfks`) and Java `.keystore`/`.truststore` files are recognized and
   reported as `keystore` `info` rows; their encrypted contents are not
@@ -72,6 +77,7 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 SSH certificate rows also show `CA signature verified` / `CA signature does not verify` / `CA signature not verified (algorithm unsupported)` and expired or not-yet-valid dates; validity/signature findings are informational and do not change the algorithm verdict.
 | JKS private-key entry (`keystore-private-key`) | Leaf certificate public key is ML-DSA/SLH-DSA | — | Leaf certificate public key is classical | Leaf certificate algorithm unknown; no chain present is `info` |
 | Keystore/truststore metadata (`keystore`) | — | — | — | Always `info` (never a verdict): JKS entry counts, or format-only notice for PKCS#12/JCEKS/BCFKS/unparsed files |
+| Private-key header (`private-key`) | — | — | — | Always `info`: PEM/OpenSSH private-key block detected by header only; body never decoded, decrypted, parsed or printed |
 | JWK key (`jwk-key`) | AKP `ML-DSA*`/`ML-KEM*`/`SLH-DSA` | `partial` is not produced (v1) | RSA, EC, OKP (Ed25519/Ed448/X25519/X448), DSA | Unknown `kty`/algorithm; `oct` symmetric is `info` |
 
 Each row carries its evidence: certificates (including those inside JKS files)

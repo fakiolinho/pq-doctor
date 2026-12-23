@@ -541,6 +541,7 @@ pub const GLOSSARY: &[&str] = &[
     "ssh-cert",
     "jwk-key",
     "pem-key",
+    "private-key",
     "keystore",
     "keystore-private-key",
     "code",

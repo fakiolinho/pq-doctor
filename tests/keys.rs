@@ -696,3 +696,52 @@ fn keys_reports_der_public_key_and_certificate_validity() {
         .contains("EXPIRED 2021-01-01"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_private_key_headers_without_material() {
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-priv-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let secret = "SECRETPRIVATEKEYBYTES";
+    fs::write(
+        dir.join("encrypted.pem"),
+        format!("-----BEGIN ENCRYPTED PRIVATE KEY-----\n{secret}\n-----END ENCRYPTED PRIVATE KEY-----\n"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("plain.pem"),
+        format!("-----BEGIN RSA PRIVATE KEY-----\n{secret}\n-----END RSA PRIVATE KEY-----\n"),
+    )
+    .unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains(secret), "{stdout}");
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rows: Vec<&Value> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["check"] == "private-key")
+        .collect();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(rows.iter().all(|r| r["status"] == "info"));
+    assert!(rows.iter().any(|r| r["detail"]
+        .as_str()
+        .unwrap()
+        .contains("ENCRYPTED PRIVATE KEY")
+        || r["detail"].as_str().unwrap().contains("password-protected")));
+    assert!(rows.iter().any(|r| r["detail"]
+        .as_str()
+        .unwrap()
+        .contains("unencrypted private-key block")));
+    let _ = fs::remove_dir_all(&dir);
+}
