@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- **Starter policies require attestation v4, and attestation limitations reflect chain checks.** `examples/policies/basic-attestation.json`, `supplier-assurance.json` and `fintech-cnsa2-live.json` now set `allowed_attestation_formats: ["pq-doctor-attestation/4"]`; docs explain further `allowed_signature_status` / `allowed_data_at_rest_status` gates. Attestation limitation text now says presented TLS/local certificate-chain checks are graded from the evidence while trust-anchor/revocation validation, code-signing private keys, keystore contents, provider key specs and deployed storage encryption remain out of scope.
+
 ## 0.43.0 - 2026-12-23
 
 ### Added

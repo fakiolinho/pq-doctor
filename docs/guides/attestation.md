@@ -181,15 +181,17 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
 
 Starter policy templates are in [`examples/policies/`](https://github.com/fakiolinho/pq-doctor/tree/main/examples/policies):
 
-- `basic-attestation.json`: signed attestation, PQ co-signature, pinned operator key, 90-day freshness, `pq` profile.
+- `basic-attestation.json`: signed v4 attestation, PQ co-signature, pinned operator key, 90-day freshness, `pq` profile.
 - `supplier-assurance.json`: adds assessor and transparency allow-lists; replace the placeholder fingerprints before use.
 - `fintech-cnsa2-live.json`: strict CNSA 2.0 profile, transparency, 30-day attestation / 14-day statement freshness, and live re-verification.
+
+All three starter policies include `allowed_attestation_formats: ["pq-doctor-attestation/4"]` so legacy packs fail closed; add `allowed_signature_status` / `allowed_data_at_rest_status` gates as your evidence policy requires.
 
 ### Versioning and migration
 
 - `pq-doctor attest` emits `pq-doctor-attestation/4` with ruleset `pq-doctor-readiness/4`: authentication signatures are graded from `auth-evidence.json` (v2), `symmetric-and-data-at-rest` is graded from `data-evidence.json` (source/config symmetric encryption and key custody, v3) plus `cloud-evidence.json` (cloud/KMS data-at-rest rows from `--cloud`/`--cloud-json`, v4). All three evidence files are part of the signed manifest and evidence coverage.
 - `pq-doctor-attestation/3` packs remain accepted with ruleset `pq-doctor-readiness/3` (signature claim from `auth-evidence.json`, data claim from `data-evidence.json` only). `pq-doctor-attestation/2` packs remain accepted with `pq-doctor-readiness/2` (`authentication-signatures` checked, `symmetric-and-data-at-rest` `not_assessed`). `pq-doctor-attestation/1` packs remain accepted with `pq-doctor-readiness/1` and both claims `not_assessed`. `countersign`, `transparency`, `verify --policy` and `push-attestation` work with all four formats.
-- Metadata is versioned by the `format` field and the ruleset digest, not by the tool version, so newer pq-doctor releases may still verify old packs. A verifier that must require v4 sets `allowed_attestation_formats` to `["pq-doctor-attestation/4"]`; the `basic-attestation.json` and `fintech-cnsa2-live.json` templates remain valid policies and can be tightened with these fields.
+- Metadata is versioned by the `format` field and the ruleset digest, not by the tool version, so newer pq-doctor releases may still verify old packs. A verifier that must require v4 sets `allowed_attestation_formats` to `["pq-doctor-attestation/4"]` (the three starter templates already do); legacy `/3`, `/2` and `/1` packs remain verifiable with a policy that allows them.
 - `symmetric-and-data-at-rest` is source/config and saved cloud API metadata evidence: v4 does not verify deployed database/disk/object-storage encryption, Cloud KMS/Key Vault/HSM private key custody, keystore contents, code-signing configuration/keys (inventoried by `pq-doctor code`'s `code-signing` row, not included in `data-evidence.json`) or hardware modules beyond what the included cloud evidence reports. A policy requiring `allowed_data_at_rest_status: ["pq"]` fails closed on older formats and on packs whose only data-at-rest references are info-only or not PQ ready.
 
 `--live --online` re-probes every endpoint recorded in `subject.targets` (from `attest --target ...`) and compares each live verdict with the status attested at signing time. A mismatch fails verification (exit 2). `--live` requires `--online`, so it is refused air-gapped and records its contacts like any other probe; `--plan` lists the policy read and the live-probe step. Pass `--json` to see `live` (`passed`, `checked`, `matched`, `targets[]`) and `policy` (`format`, `passed`) objects.

@@ -53,7 +53,7 @@ const ALLOWED_STATUSES: [&str; 6] = [
 
 const LIMITATIONS: [&str; 5] = [
     "This is operator evidence for the scanned scope, not a certification by an independent assessor.",
-    "Authentication signatures, data-at-rest encryption and key custody are graded only from the included signature probes, key/keystore inventory, cloud API metadata and source/config references; certificate chains, trust validation, code-signing keys, keystore contents, provider key specs and deployed storage encryption are not assessed beyond what the evidence reports.",
+    "Authentication signatures, presented TLS/local certificate-chain checks, data-at-rest encryption and key custody are graded only from the included signature probes, key/keystore inventory (including chain evidence), cloud API metadata and source/config references; trust-anchor and revocation validation, code-signing private keys, keystore contents, provider key specs and deployed storage encryption are not assessed beyond what the evidence reports.",
     "Source findings show pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime evidence.",
     "Not assessed: clients outside scope, hardware modules, application runtime keys and supply chain beyond the scanned source.",
     "Trust comes from pinning the signer key out of band and, for independent assurance, an assessor countersignature.",
@@ -62,7 +62,7 @@ const LIMITATIONS: [&str; 5] = [
 #[cfg(test)]
 const LIMITATIONS_V3: [&str; 5] = [
     "This is operator evidence for the scanned scope, not a certification by an independent assessor.",
-    "Authentication signatures, data-at-rest encryption and key custody are graded only from the included signature probes, key inventory and source/config references; certificate chains, trust validation, code-signing keys, keystore contents, provider key specs and deployed storage encryption are not assessed.",
+    "Authentication signatures, presented certificate-chain checks (TLS and local key/keystore chains), data-at-rest encryption and key custody are graded only from the included signature probes, key inventory and chain evidence, and source/config references; trust-anchor and revocation validation, code-signing private keys, keystore contents, provider key specs and deployed storage encryption are not assessed.",
     "Source findings show pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime evidence.",
     "Not assessed: clients outside scope, hardware modules, application runtime keys and supply chain beyond the scanned source.",
     "Trust comes from pinning the signer key out of band and, for independent assurance, an assessor countersignature.",
@@ -71,7 +71,7 @@ const LIMITATIONS_V3: [&str; 5] = [
 #[cfg(test)]
 const LIMITATIONS_V2: [&str; 5] = [
     "This is operator evidence for the scanned scope, not a certification by an independent assessor.",
-    "Authentication signatures are graded only from the included live signature probes and certificate/SSH public-key inventory; certificate chains, trust validation, code-signing keys and client certificates are not assessed.",
+    "Authentication signatures and presented certificate-chain checks are graded only from the included live signature probes and certificate/SSH/JKS public-key inventory; trust-anchor and revocation validation, code-signing keys and client certificates are not assessed.",
     "Source findings show pins and dependencies, not proof of what a deployed runtime negotiates; pair them with runtime evidence.",
     "Not assessed: clients outside scope, symmetric ciphers, data at rest, key custody, hardware modules and supply chain beyond the scanned source.",
     "Trust comes from pinning the signer key out of band and, for independent assurance, an assessor countersignature.",
