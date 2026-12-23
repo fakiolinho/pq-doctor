@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.46.0 - 2026-12-23
+
 ### Added
 
 - **AWS EBS volume encryption inventory.** `cloud aws` now lists EBS volumes with `aws ec2 describe-volumes` and adds one `aws-ebs-volume-encryption` row per volume: `Encrypted=true` (AES-256 with a symmetric KMS key, key id in detail) `pq`, `Encrypted=false` `not_pq` with snapshot/encrypted-copy/new-volume fix, missing metadata `info`. Adds IAM `ec2:DescribeVolumes`, plan command, attestation cloud-evidence allow-list, fixtures/docs/glossary/JSON references and tests.
