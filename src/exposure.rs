@@ -267,6 +267,12 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 entry.rows.push(row.to_string());
             }
         }
+        if let Some(pk) = &e.public_key {
+            let key = pk.key_label();
+            if let Some(fam) = sig_family(&key) {
+                sig.add(fam, &key, "public key", row);
+            }
+        }
         if let Some(j) = &e.jwk {
             let key = j.algorithm_label();
             if let Some(fam) = sig_family(&key) {

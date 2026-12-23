@@ -265,6 +265,9 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
         if let Some(j) = &e.jwk {
             refs.push(b.algorithm(&j.algorithm_label()));
         }
+        if let Some(pk) = &e.public_key {
+            refs.push(b.algorithm(&pk.key_label()));
+        }
         refs.sort();
         refs.dedup();
 

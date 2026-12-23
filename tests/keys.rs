@@ -604,3 +604,40 @@ fn keys_reports_jwks_public_metadata_without_key_material() {
         .contains("no key material printed"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_pem_public_keys() {
+    use rcgen::KeyPair;
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-pub-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let key = KeyPair::generate().unwrap();
+    fs::write(dir.join("public.pem"), key.public_key_pem()).unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "pem-key")
+        .unwrap();
+    assert_eq!(row["status"], "not_pq");
+    assert_eq!(row["evidence"]["protocol"], "pem");
+    assert_eq!(row["evidence"]["public_key"]["key_algorithm"], "EC");
+    assert_eq!(row["evidence"]["public_key"]["curve"], "P-384");
+    assert_eq!(row["evidence"]["public_key"]["pq"], false);
+    assert!(row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("PEM public key at"));
+    let _ = fs::remove_dir_all(&dir);
+}

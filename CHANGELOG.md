@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **PEM public-key inventory in `pq-doctor keys`.** `BEGIN PUBLIC KEY` (SubjectPublicKeyInfo) and `BEGIN RSA PUBLIC KEY` (PKCS#1) files become `pem-key` rows with key algorithm, size, curve and PQ flag (ML-DSA/ML-KEM/SLH-DSA `pq`, RSA/EC/EdDSA `not_pq`, unknown `unknown`); public-key-only evidence (`protocol: pem`, `public_key`, report schema `1.7`) feeds CBOM/exposure and attestation auth-evidence; no private material is read or printed. Docs/glossary/JSON references and tests updated.
+
 ## 0.49.0 - 2026-12-23
 
 ### Added

@@ -19,7 +19,7 @@ The first five are the statuses. The table, the HTML report and the Markdown exp
 | `(inferred)` | Judged from a version number or a build record, not a handshake. It's usually right, but check it with a probe if it matters. |
 | `auth RSA_PSS_SHA256 (classical)` | The certificate's signature. Certificates are classical almost everywhere today, and that's expected: it doesn't make the row red. |
 | `host key ... (classical)` | The same for SSH host keys. OpenSSH has no PQ host keys yet. |
-| For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert), [SSH public key file](#ssh-key), [SSH certificate](#ssh-cert), [JSON Web Key](#jwk-key), [JKS private-key entry](#keystore-private-key) and [keystore metadata](#keystore). |
+| For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert), [SSH public key file](#ssh-key), [SSH certificate](#ssh-cert), [PEM public key](#pem-key), [JSON Web Key](#jwk-key), [JKS private-key entry](#keystore-private-key) and [keystore metadata](#keystore). |
 | `server refused every PQ group (closed the connection)` | pq-doctor offered only PQ groups and the server hung up. It has no ML-KEM, or it's configured to refuse it. |
 | `classical only: secp256r1` | The server answered, but only with the classical groups listed. |
 | `connecting to ...` / `timed out` | No verdict: the port is closed, filtered or unreachable from where pq-doctor ran. |
@@ -109,6 +109,10 @@ Rows from `pq-doctor keys` for SSH public-key lines (`known_hosts`, `authorized_
 ### SSH certificate {#ssh-cert}
 
 Rows from `pq-doctor keys` for OpenSSH certificate public keys (`*-cert-v01@openssh.com`). The certificate blob is parsed for the leaf public-key type, user/host type, key id, validity, principal count and the signing CA public-key algorithm: leaf and CA both PQ (`ssh-mldsa*`, `slh-dsa*`) is `pq`; one of them PQ is `partial`; both classical (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, `sk-*`) is `not_pq`; an unrecognised key type is `unknown`. Evidence lists the leaf and CA key types under `ssh_host_keys` and feeds the CBOM. Ed25519, RSA (`rsa-sha2-256`/`rsa-sha2-512`/`ssh-rsa`) and ECDSA (nistp256/384/521) CA signatures are verified and reported in the detail (`CA signature verified` / `does not verify` / `not verified (algorithm unsupported)`), with expired/not-yet-valid dates noted; trust in the CA and certificate use (host/user) are not verified. **Fix**: migrate host/user keys and the issuing SSH CA to ML-DSA/ML-KEM where supported, and re-sign certificates.
+
+### PEM public key {#pem-key}
+
+Rows from `pq-doctor keys` for PEM public keys (`BEGIN PUBLIC KEY` SubjectPublicKeyInfo or `BEGIN RSA PUBLIC KEY` PKCS#1). Grades the key algorithm: **PQ ready** for ML-DSA/ML-KEM/SLH-DSA public keys; **not PQ ready** for RSA, EC, Ed25519/Ed448 and other classical keys; **unknown** for an unrecognised algorithm OID. Evidence carries `protocol: pem` and `public_key` (`key_algorithm`, `key_size`, `curve`, `pq`) and feeds the CBOM/exposure; no private material is read or printed and key usage/trust is not verified. **Fix**: replace as a signing/authentication key with an ML-DSA/SLH-DSA key, or as a key-establishment key with ML-KEM where supported, and rotate the corresponding private key.
 
 ### JSON Web Key {#jwk-key}
 
