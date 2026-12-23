@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **mTLS/client-certificate configuration inventory in `pq-doctor code`.** Adds a `code-mtls` row for server-side client-certificate configuration across nginx, Apache, HAProxy, Kubernetes ingress-nginx, Envoy/Istio, Node, Python, Go, Java, rustls and OpenSSL. Always `info`: references CA/client certificates for inspection with `pq-doctor keys`, points to `signatures`/`probe` for live `CertificateRequest` schemes, and lists a migration fix plan. Docs, glossary, JSON check list, README/MCP scope and tests updated.
+
 ## 0.44.0 - 2026-12-23
 
 ### Changed

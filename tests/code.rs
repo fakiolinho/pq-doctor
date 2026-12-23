@@ -1325,3 +1325,50 @@ signtool sign /fd sha256 /f cert.pfx App.exe
         .unwrap();
     assert_eq!(row["status"], "pq", "{row}");
 }
+
+#[test]
+fn code_inventories_mtls_configuration() {
+    let root = tmp("mtls");
+    fs::create_dir_all(&root).unwrap();
+    write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &root,
+        "deploy/nginx.conf",
+        "server {\n  ssl_verify_client on;\n  ssl_client_certificate /etc/ssl/client-ca.pem;\n}\n",
+    );
+    write(
+        &root,
+        "src/server.go",
+        "config := &tls.Config{ClientAuth: tls.RequireAndVerifyClientCert}\n",
+    );
+    write(&root, "src/app.py", "ctx.verify_mode = ssl.CERT_REQUIRED\n");
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-mtls")
+        .unwrap();
+    assert_eq!(row["status"], "info", "{row}");
+    assert!(row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("4 mTLS/client-certificate configuration reference(s)"));
+    let items = row["items"].as_array().unwrap();
+    assert_eq!(items.len(), 4);
+    assert!(items
+        .iter()
+        .any(|i| i["name"] == "deploy/nginx.conf:2" && i["status"] == "info"));
+    assert!(items
+        .iter()
+        .any(|i| i["name"] == "src/server.go:1" && i["status"] == "info"));
+    assert!(items
+        .iter()
+        .any(|i| i["name"] == "src/app.py:1" && i["status"] == "info"));
+    assert!(row["fix"].as_object().is_some());
+    assert!(v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["status"] != "unknown"));
+}

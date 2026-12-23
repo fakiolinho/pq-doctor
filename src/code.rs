@@ -159,6 +159,7 @@ struct Source {
     deploy: LangSource,
     data: crate::code_data::Inventory,
     signing: crate::code_sign::Inventory,
+    mtls: crate::code_mtls::Inventory,
 }
 
 #[derive(Debug, Default)]
@@ -3199,6 +3200,7 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         };
         crate::code_data::scan_file(&r, &text, &lower, &mut src.data);
         crate::code_sign::scan_file(&r, &text, &lower, &mut src.signing);
+        crate::code_mtls::scan_file(&r, &text, &lower, &mut src.mtls);
         if is_crypto_source(&lower, &text) {
             crate::code_crypto::scan_file(&r, &text, &lower, &mut src.crypto_uses);
         }
@@ -5144,6 +5146,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = crate::code_sign::code_signing_row(&src.signing) {
+        findings.push(f);
+    }
+    if let Some(f) = crate::code_mtls::code_mtls_row(&src.mtls) {
         findings.push(f);
     }
     if let Some(f) = php_pins_row(&src) {
