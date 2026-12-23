@@ -355,3 +355,104 @@ fn keys_validates_pem_bundle_and_jks_chain() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn ssh_string(out: &mut Vec<u8>, b: &[u8]) {
+    push_u32(out, b.len() as u32);
+    out.extend_from_slice(b);
+}
+
+fn ssh_cert_blob(kind: &str, base: &str, cert_type: u32, key_id: &str, ca_type: &str) -> String {
+    use base64::Engine as _;
+    let mut b = Vec::new();
+    ssh_string(&mut b, kind.as_bytes());
+    ssh_string(&mut b, b"nonce");
+    match base {
+        "ssh-ed25519" => ssh_string(&mut b, &[7u8; 32]),
+        "ssh-mldsa65" => ssh_string(&mut b, &[9u8; 32]),
+        _ => ssh_string(&mut b, &[1u8; 32]),
+    }
+    push_u64(&mut b, 1);
+    push_u32(&mut b, cert_type);
+    ssh_string(&mut b, key_id.as_bytes());
+    let mut principals = Vec::new();
+    ssh_string(&mut principals, b"host.internal");
+    ssh_string(&mut b, &principals);
+    push_u64(&mut b, 0);
+    push_u64(&mut b, u64::MAX);
+    ssh_string(&mut b, b"");
+    ssh_string(&mut b, b"");
+    ssh_string(&mut b, b"");
+    let mut ca = Vec::new();
+    ssh_string(&mut ca, ca_type.as_bytes());
+    ssh_string(&mut ca, &[3u8; 32]);
+    ssh_string(&mut b, &ca);
+    let mut sig = Vec::new();
+    ssh_string(&mut sig, ca_type.as_bytes());
+    ssh_string(&mut sig, &[4u8; 32]);
+    ssh_string(&mut b, &sig);
+    base64::engine::general_purpose::STANDARD.encode(b)
+}
+
+#[test]
+fn keys_reports_ssh_certificates_and_issuer_algorithms() {
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-sshc-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let classical = ssh_cert_blob(
+        "ssh-ed25519-cert-v01@openssh.com",
+        "ssh-ed25519",
+        2,
+        "host.internal",
+        "ssh-rsa",
+    );
+    let pq = ssh_cert_blob(
+        "ssh-mldsa65-cert-v01@openssh.com",
+        "ssh-mldsa65",
+        1,
+        "ops@example",
+        "ssh-mldsa65",
+    );
+    fs::write(
+        dir.join("id_ed25519-cert.pub"),
+        format!(
+            "ssh-ed25519-cert-v01@openssh.com {classical} host certificate\nssh-mldsa65-cert-v01@openssh.com {pq} user certificate\n"
+        ),
+    )
+    .unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let findings = v["findings"].as_array().unwrap();
+    let host = findings
+        .iter()
+        .find(|f| f["check"] == "ssh-cert" && f["layer"] == "ssh host certificate host.internal")
+        .unwrap();
+    assert_eq!(host["status"], "not_pq");
+    let detail = host["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("leaf key ssh-ed25519 (classical)"),
+        "{detail}"
+    );
+    assert!(detail.contains("CA key ssh-rsa (classical)"), "{detail}");
+    assert!(detail.contains("no expiry"), "{detail}");
+    assert_eq!(host["evidence"]["ssh_host_keys"][0], "ssh-ed25519");
+    assert_eq!(host["evidence"]["ssh_host_keys"][1], "ssh-rsa");
+    let user = findings
+        .iter()
+        .find(|f| f["check"] == "ssh-cert" && f["layer"] == "ssh user certificate ops@example")
+        .unwrap();
+    assert_eq!(user["status"], "pq");
+    assert!(user["detail"]
+        .as_str()
+        .unwrap()
+        .contains("CA key ssh-mldsa65 (PQ)"));
+    let _ = fs::remove_dir_all(&dir);
+}

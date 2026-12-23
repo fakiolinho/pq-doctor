@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **SSH certificate parsing in `pq-doctor keys`.** OpenSSH `*-cert-v01@openssh.com` public-key blobs are parsed for leaf key type, user/host type, key id, principals, validity and signing CA public-key algorithm (`ssh-cert` rows; leaf+CA PQ `pq`, one PQ `partial`, both classical `not_pq`, unknown `unknown`); leaf and CA key types feed `ssh_host_keys`/CBOM/exposure. CA signatures, CA trust and certificate use are not verified. Adds attestation auth-evidence allow-list entry, docs/glossary/JSON references and tests.
+
 ## 0.46.0 - 2026-12-23
 
 ### Added

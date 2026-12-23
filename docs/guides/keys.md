@@ -22,7 +22,10 @@ pq-doctor keys ./certs --cbom
   individual certificate rows.
 - **DER certificates** (single certificate per file)
 - **SSH public keys**: `known_hosts`, `authorized_keys`, `*.pub` lines with
-  `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa`, `slh-dsa`/`slhdsa` types
+  `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa`, `slh-dsa`/`slhdsa` types.
+  OpenSSH certificates (`*-cert-v01@openssh.com`) are parsed for the leaf key
+  type, user/host type, key id, principals, validity and signing CA public-key
+  algorithm (`ssh-cert` rows; the CA signature and trust are not verified).
 - **JKS keystores/truststores** (magic `0xFEEDFEED`): trusted certificate
   entries and the certificate chains of private-key entries are parsed without
   a password; private-key entries are graded from their leaf certificate's
@@ -51,13 +54,16 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 |---|---|---|---|---|
 | Certificate | Public key and certificate signature both ML-DSA/SLH-DSA | One of key or signature is PQ | Both classical (RSA, ECDSA, Ed25519, ...) | Unrecognised OID/algorithm |
 | SSH public key | PQ key type (`ssh-mldsa65`, `slh-dsa`, ...) | — | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
+| SSH certificate (`ssh-cert`) | Leaf key and signing CA key are PQ | One of leaf key or CA key is PQ | Leaf and CA keys are classical | Leaf or CA key algorithm unrecognised |
 | JKS private-key entry (`keystore-private-key`) | Leaf certificate public key is ML-DSA/SLH-DSA | — | Leaf certificate public key is classical | Leaf certificate algorithm unknown; no chain present is `info` |
 | Keystore/truststore metadata (`keystore`) | — | — | — | Always `info` (never a verdict): JKS entry counts, or format-only notice for PKCS#12/JCEKS/BCFKS/unparsed files |
 
 Each row carries its evidence: certificates (including those inside JKS files)
 include the parsed key label, signature algorithm, Extended Key Usage, issuer
 and expiry; linked bundle/JKS chains also include `chain`, `chain_valid`,
-`chain_issues` and a chain note in the detail; SSH rows include the key type. Certificate evidence feeds the CycloneDX 1.6 CBOM with
+`chain_issues` and a chain note in the detail; SSH rows include the key type,
+and SSH certificate rows include the leaf and CA key types in
+`ssh_host_keys`. Certificate evidence feeds the CycloneDX 1.6 CBOM with
 `--cbom`, so the same inventory can be exported to a security register.
 
 ## Use it as a gate
@@ -82,7 +88,8 @@ does not prove what TLS or SSH endpoints negotiate or present (use
 `code`), does not decrypt private keys or PKCS#12/JCEKS/BCFKS contents, and
 does not validate local chains against a system trust anchor or revocation
 list (presented bundle/JKS links, signatures, validity and CA constraints are
-checked), does not cover code-signing signature/trust-store verification,
+checked), does not verify SSH certificate CA signatures/trust or certificate
+use, does not cover code-signing signature/trust-store verification,
 HSM/key custody, KMS keys, or data at rest. Code-signing certificate files are
 still graded by their key/signature algorithms and labelled by EKU;
 source/config signing commands are inventoried by `pq-doctor code`'s
