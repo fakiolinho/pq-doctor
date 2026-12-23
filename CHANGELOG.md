@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.48.0 - 2026-12-23
+
 ### Added
 
 - **SSH certificate CA signature verification.** `pq-doctor keys` now verifies OpenSSH certificate CA signatures for Ed25519, RSA (`rsa-sha2-256`/`rsa-sha2-512`/`ssh-rsa`) and ECDSA (nistp256/384/521) CAs, reports `CA signature verified` / `does not verify` / `not verified (algorithm unsupported)`, and notes expired/not-yet-valid certificate dates in `ssh-cert` details. CA trust and certificate use remain unverified. Docs/tests updated.
