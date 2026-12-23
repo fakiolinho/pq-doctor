@@ -21,10 +21,11 @@ pq-doctor keys ./certs --cbom
   Bundles with multiple unrelated leaves (for example a CA bundle) stay
   individual certificate rows.
 - **DER certificates** (single certificate per file)
-- **PEM public keys** (`-----BEGIN PUBLIC KEY-----` SubjectPublicKeyInfo or
-  `-----BEGIN RSA PUBLIC KEY-----` PKCS#1): graded by key algorithm (`pem-key`
-  rows; public key only, no private material, usage or trust verification).
-  EC, RSA and EdDSA are classical; ML-DSA/ML-KEM/SLH-DSA are PQ.
+- **PEM/DER public keys** (`-----BEGIN PUBLIC KEY-----` SubjectPublicKeyInfo,
+  `-----BEGIN RSA PUBLIC KEY-----` PKCS#1, or a single DER SPKI/PKCS#1 key):
+  graded by key algorithm (`pem-key` rows; public key only, no private
+  material, usage or trust verification). EC, RSA and EdDSA are classical;
+  ML-DSA/ML-KEM/SLH-DSA are PQ.
 - **SSH public keys**: `known_hosts`, `authorized_keys`, `*.pub` lines with
   `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa`, `slh-dsa`/`slhdsa` types.
   OpenSSH certificates (`*-cert-v01@openssh.com`) are parsed for the leaf key
@@ -75,7 +76,8 @@ SSH certificate rows also show `CA signature verified` / `CA signature does not 
 
 Each row carries its evidence: certificates (including those inside JKS files)
 include the parsed key label, signature algorithm, Extended Key Usage, issuer
-and expiry; linked bundle/JKS chains also include `chain`, `chain_valid`,
+and expiry (detail notes expired/not-yet-valid/near-expiry and non-code-signing
+EKU purposes); linked bundle/JKS chains also include `chain`, `chain_valid`,
 `chain_issues` and a chain note in the detail; SSH rows include the key type,
 and SSH certificate rows include the leaf and CA key types in
 `ssh_host_keys`; JWK rows carry public metadata in `evidence.jwk` only

@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Certificate validity/EKU details and DER public-key scan in `pq-doctor keys`.** `x509-cert` details now note expired/not-yet-valid/near-expiry dates and non-code-signing EKU purposes; single DER SubjectPublicKeyInfo/RSA public-key files are inventoried as `pem-key` rows alongside PEM public keys. Docs and tests updated.
+
 ## 0.50.0 - 2026-12-23
 
 ### Added

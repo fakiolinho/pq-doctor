@@ -163,10 +163,14 @@ impl Scanner {
             }
         }
 
-        // A single DER certificate.
+        // A single DER certificate or public key (SPKI / PKCS#1 RSA).
         if !found && bytes.first() == Some(&0x30) {
             if let Some(info) = cert::parse(&bytes) {
                 self.out.findings.push(cert_finding(&rel, &info));
+            } else if let Some(pk) = cert::parse_public_key_der(&bytes)
+                .or_else(|| cert::parse_rsa_public_key_der(&bytes))
+            {
+                self.out.findings.push(public_key_finding(&rel, &pk, "DER"));
             }
         }
 
@@ -200,7 +204,9 @@ impl Scanner {
                         cert::parse_public_key_der(&der)
                     };
                     if let Some(info) = info {
-                        self.out.findings.push(pem_key_finding(&rel, &info));
+                        self.out
+                            .findings
+                            .push(public_key_finding(&rel, &info, "PEM"));
                     }
                 }
                 rest = &after[end_pos + end.len()..];
@@ -591,12 +597,25 @@ fn cert_finding(path: &str, info: &CertInfo) -> Finding {
     };
     let code_signing = info.eku.iter().any(|e| e == "codeSigning");
     let eku_note = if code_signing {
-        " (code-signing EKU codeSigning)"
+        " (code-signing EKU codeSigning)".to_string()
+    } else if !info.eku.is_empty() {
+        format!(" (EKU {})", info.eku.join(", "))
     } else {
-        ""
+        String::new()
+    };
+    let now = now_unix();
+    let days = info.days_left(now);
+    let validity = if info.not_before_unix > now {
+        format!(", not yet valid until {}", cert::date(info.not_before_unix))
+    } else if days < 0 {
+        format!(", EXPIRED {}", cert::date(info.not_after_unix))
+    } else if days < 30 {
+        format!(", expires in {days} days")
+    } else {
+        String::new()
     };
     let detail = format!(
-        "{} certificate at {path}{eku_note}: key {}, certificate signed with {}; {verdict}",
+        "{} certificate at {path}{eku_note}: key {}, certificate signed with {}{validity}; {verdict}",
         info.subject,
         info.key_label(),
         info.signature_algorithm,
@@ -610,7 +629,7 @@ fn cert_finding(path: &str, info: &CertInfo) -> Finding {
         })
 }
 
-fn pem_key_finding(path: &str, info: &cert::PublicKeyInfo) -> Finding {
+fn public_key_finding(path: &str, info: &cert::PublicKeyInfo, format: &str) -> Finding {
     let status = if info.key_algorithm == "unknown" {
         Status::Unknown
     } else if info.pq {
@@ -627,7 +646,7 @@ fn pem_key_finding(path: &str, info: &cert::PublicKeyInfo) -> Finding {
         format!("pem public key {}", info.key_label()),
         status,
         format!(
-            "PEM public key at {path}: key {}; {verdict}; public key only (no private material or usage/trust verification)",
+            "{format} public key at {path}: key {}; {verdict}; public key only (no private material or usage/trust verification)",
             info.key_label(),
         ),
     )
