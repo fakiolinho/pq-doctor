@@ -473,7 +473,7 @@ struct JksEntry {
 
 enum JksKind {
     Private(Vec<(CertInfo, Vec<u8>)>),
-    Trusted(Option<CertInfo>),
+    Trusted(Option<Box<CertInfo>>),
 }
 
 struct JksReader<'a> {
@@ -575,7 +575,7 @@ fn parse_jks(bytes: &[u8]) -> std::result::Result<ParsedJks, String> {
                 }
                 entries.push(JksEntry {
                     alias,
-                    kind: JksKind::Trusted(cert),
+                    kind: JksKind::Trusted(cert.map(Box::new)),
                 });
             }
             other => return Err(format!("unsupported JKS entry tag {other}")),

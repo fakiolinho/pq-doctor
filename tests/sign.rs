@@ -121,7 +121,7 @@ fn sign_and_verify_report_offline() {
     let d = dir();
     let (key, pubkey) = ed_key(&d, "ed.der");
     let signed = signed_log(&d, "logs.example", &key, None);
-    assert_eq!(signed["schema_version"], "1.7");
+    assert_eq!(signed["schema_version"], "1.8");
     assert_eq!(
         signed["signature"]["format"],
         "pq-doctor-report-signature/1"

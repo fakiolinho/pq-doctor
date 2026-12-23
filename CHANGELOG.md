@@ -6,6 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Certificate SAN and Key Usage evidence in `pq-doctor keys`.** `x509-cert` evidence now includes `sans` (DNS, IP, URI, email Subject Alternative Names, redacted with the certificate) and `key_usage` (`digitalSignature`, `keyEncipherment`, `keyCertSign`, ...; report schema `1.8`). Docs/schema/tests updated.
 - **Policy cloud-evidence gates.** `pq-doctor verify --policy` adds `require_cloud_evidence` (v4 `cloud-evidence.json` must contain at least one cloud/KMS row from a provider) and `allowed_cloud_providers` (`aws`/`gcp`/`azure`, failing closed on v1-v3 or mismatched/empty providers). `verify --json` exposes `attestation.cloud_evidence` (`format`, `provider`, `rows`) for v4 packs. Docs and tests updated.
 - **Private-key header detection in `pq-doctor keys`.** PEM/OpenSSH private-key headers (`ENCRYPTED PRIVATE KEY`, `PRIVATE KEY`, `RSA/EC/DSA PRIVATE KEY`, `OPENSSH PRIVATE KEY`) become metadata-only `private-key` `info` rows by header only; bodies are never decoded, decrypted, parsed or printed, and unencrypted keys are flagged for encrypted/HSM storage and rotation. Docs/glossary/JSON references and tests updated.
 

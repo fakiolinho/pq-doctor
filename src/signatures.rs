@@ -409,6 +409,8 @@ mod tests {
             curve: None,
             signature_algorithm: sig.into(),
             eku: Vec::new(),
+            sans: Vec::new(),
+            key_usage: Vec::new(),
             not_before_unix: 0,
             not_after_unix: 0,
             sha256: String::new(),
