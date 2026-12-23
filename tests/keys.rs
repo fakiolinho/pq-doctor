@@ -641,3 +641,58 @@ fn keys_reports_pem_public_keys() {
         .contains("PEM public key at"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_der_public_key_and_certificate_validity() {
+    use base64::Engine as _;
+    use rcgen::{date_time_ymd, CertificateParams, KeyPair};
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-detail-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let key = KeyPair::generate().unwrap();
+    let pem = key.public_key_pem();
+    let b64: String = pem
+        .lines()
+        .filter(|l| !l.starts_with("-----"))
+        .collect::<Vec<_>>()
+        .join("");
+    fs::write(
+        dir.join("public.der"),
+        base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .unwrap(),
+    )
+    .unwrap();
+
+    let old_key = KeyPair::generate().unwrap();
+    let mut old_params = CertificateParams::new(vec!["old.internal".into()]).unwrap();
+    old_params.not_before = date_time_ymd(2020, 1, 1);
+    old_params.not_after = date_time_ymd(2021, 1, 1);
+    let old = old_params.self_signed(&old_key).unwrap();
+    fs::write(dir.join("old.pem"), old.pem()).unwrap();
+
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let findings = v["findings"].as_array().unwrap();
+    let pubkey = findings.iter().find(|f| f["check"] == "pem-key").unwrap();
+    assert!(pubkey["detail"]
+        .as_str()
+        .unwrap()
+        .contains("DER public key at"));
+    assert_eq!(pubkey["evidence"]["public_key"]["curve"], "P-384");
+    let cert = findings.iter().find(|f| f["check"] == "x509-cert").unwrap();
+    assert!(cert["detail"]
+        .as_str()
+        .unwrap()
+        .contains("EXPIRED 2021-01-01"));
+    let _ = fs::remove_dir_all(&dir);
+}
