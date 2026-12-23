@@ -1151,6 +1151,59 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
     let v: Value = serde_json::from_slice(&o.stdout).unwrap();
     assert_eq!(v["verified"], true);
     assert_eq!(v["policy"]["passed"], true);
+    assert_eq!(v["attestation"]["cloud_evidence"]["provider"], "aws");
+    assert_eq!(v["attestation"]["cloud_evidence"]["rows"], 12);
+
+    let cloud_ok = d.join("cloud-policy-ok.json");
+    fs::write(
+        &cloud_ok,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "require_cloud_evidence": true,
+            "allowed_cloud_providers": ["aws"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        cloud_ok.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["policy"]["passed"], true, "{v}");
+
+    let cloud_bad = d.join("cloud-policy-bad.json");
+    fs::write(
+        &cloud_bad,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "allowed_cloud_providers": ["gcp"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        cloud_bad.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v["problems"]
+        .to_string()
+        .contains("not in allowed_cloud_providers"));
 }
 
 #[test]

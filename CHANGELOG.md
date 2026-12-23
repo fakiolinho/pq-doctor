@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Policy cloud-evidence gates.** `pq-doctor verify --policy` adds `require_cloud_evidence` (v4 `cloud-evidence.json` must contain at least one cloud/KMS row from a provider) and `allowed_cloud_providers` (`aws`/`gcp`/`azure`, failing closed on v1-v3 or mismatched/empty providers). `verify --json` exposes `attestation.cloud_evidence` (`format`, `provider`, `rows`) for v4 packs. Docs and tests updated.
+
 ## 0.51.0 - 2026-12-23
 
 ### Added

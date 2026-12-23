@@ -1085,6 +1085,17 @@ pub struct AttestationOut {
     pub evidence: Vec<Evidence>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<TargetClaim>,
+    /// v4 only: summary of the signed `cloud-evidence.json`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cloud_evidence: Option<CloudEvidenceOut>,
+}
+
+/// Summary of the v4 signed cloud evidence for `verify --json` and policies.
+#[derive(Debug, Serialize)]
+pub struct CloudEvidenceOut {
+    pub format: String,
+    pub provider: String,
+    pub rows: usize,
 }
 
 /// What the attestation is checked against, from the already-verified pack.
@@ -1656,6 +1667,11 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         limitations: doc.limitations,
         evidence: doc.evidence,
         targets: doc.subject.targets,
+        cloud_evidence: parsed_cloud.as_ref().map(|c| CloudEvidenceOut {
+            format: c.format.clone(),
+            provider: c.provider.clone(),
+            rows: c.rows.len(),
+        }),
     };
     (Some(out), problems)
 }
