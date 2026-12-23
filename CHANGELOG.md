@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.52.0 - 2026-12-23
+
 ### Added
 
 - **Certificate Basic Constraints and key identifiers in `pq-doctor keys`.** `x509-cert` evidence now includes `is_ca`/`path_len` (Basic Constraints) and `ski`/`aki` (Subject/Authority Key Identifier, hex; report schema `1.9`). Docs/schema/tests updated.
