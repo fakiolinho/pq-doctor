@@ -1153,6 +1153,11 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
     assert_eq!(v["policy"]["passed"], true);
     assert_eq!(v["attestation"]["cloud_evidence"]["provider"], "aws");
     assert_eq!(v["attestation"]["cloud_evidence"]["rows"], 12);
+    let checks = v["attestation"]["cloud_evidence"]["checks"]
+        .as_array()
+        .unwrap();
+    assert!(checks.iter().any(|c| c == "aws-kms-key"), "{checks:?}");
+    assert!(checks.iter().any(|c| c == "aws-ebs-volume-encryption"));
 
     let cloud_ok = d.join("cloud-policy-ok.json");
     fs::write(
@@ -1204,6 +1209,60 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
     assert!(v["problems"]
         .to_string()
         .contains("not in allowed_cloud_providers"));
+
+    let checks_ok = d.join("cloud-checks-ok.json");
+    fs::write(
+        &checks_ok,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "required_cloud_checks": ["aws-kms-key", "aws-ebs-volume-encryption"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        checks_ok.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["policy"]["passed"], true, "{v}");
+
+    let checks_missing = d.join("cloud-checks-missing.json");
+    fs::write(
+        &checks_missing,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "required_cloud_checks": ["gcp-kms-key"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        checks_missing.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(
+        v["problems"][0]
+            .as_str()
+            .unwrap()
+            .contains("required cloud check \"gcp-kms-key\" is missing"),
+        "{v}"
+    );
 }
 
 #[test]

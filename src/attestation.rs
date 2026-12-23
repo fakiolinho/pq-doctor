@@ -443,7 +443,7 @@ pub struct CloudEvidence {
     pub rows: Vec<AuthRow>,
 }
 
-const CLOUD_AT_REST_CHECKS: [&str; 13] = [
+pub const CLOUD_AT_REST_CHECKS: [&str; 13] = [
     "aws-kms-key",
     "aws-s3-encryption",
     "aws-rds-encryption",
@@ -1096,6 +1096,8 @@ pub struct CloudEvidenceOut {
     pub format: String,
     pub provider: String,
     pub rows: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<String>,
 }
 
 /// What the attestation is checked against, from the already-verified pack.
@@ -1667,10 +1669,19 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         limitations: doc.limitations,
         evidence: doc.evidence,
         targets: doc.subject.targets,
-        cloud_evidence: parsed_cloud.as_ref().map(|c| CloudEvidenceOut {
-            format: c.format.clone(),
-            provider: c.provider.clone(),
-            rows: c.rows.len(),
+        cloud_evidence: parsed_cloud.as_ref().map(|c| {
+            let mut checks: Vec<String> = Vec::new();
+            for row in &c.rows {
+                if !row.check.is_empty() && !checks.contains(&row.check) {
+                    checks.push(row.check.clone());
+                }
+            }
+            CloudEvidenceOut {
+                format: c.format.clone(),
+                provider: c.provider.clone(),
+                rows: c.rows.len(),
+                checks,
+            }
         }),
     };
     (Some(out), problems)
