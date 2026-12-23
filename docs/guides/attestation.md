@@ -27,6 +27,8 @@ An attestation answers a precise question: *what did this ruleset check, for whi
 | `symmetric-and-data-at-rest` | Graded from `data-evidence.json` plus `cloud-evidence.json`: source/config symmetric encryption and key custody (`code-data-at-rest`/`code-key-custody`) and cloud/KMS data-at-rest rows (`aws-kms-key`, `aws-s3-encryption`, `aws-rds-encryption`, `aws-efs-encryption`, `aws-ebs-volume-encryption`, `aws-ebs-default-encryption`, `gcp-bucket-encryption`, `gcp-disk-encryption`, `gcp-kms-key`, `gcp-cloudsql-encryption`, `azure-keyvault-key`, `azure-storage-encryption`, `azure-disk-encryption`). `pq` (all judged rows PQ ready), `partial` (mixed or partly ready), `not_pq` (all judged not PQ ready), `unknown` (all judged unknown), `not_assessed` (no judged rows: none or info-only). The claim carries combined `counts` (including info references), `coverage`, and both evidence references | v3 graded from `data-evidence.json` only; v2/v1 `not_assessed` |
 | `cryptographic-inventory` | `reported`: the CycloneDX 1.6 CBOM, report findings, `auth-evidence.json`, `data-evidence.json` and `cloud-evidence.json` list the cryptographic assets in scope | v3 includes `data-evidence.json`; v2 includes `auth-evidence.json`; v1 report/CBOM only |
 
+`verify --json` includes `attestation.cloud_evidence` for v4 packs (`format`, `provider`, `rows`), which is also what the policy cloud gates check.
+
 `auth-evidence.json` (`pq-doctor-auth-evidence/1`) records `live_signatures[]` and `key_inventory[]` rows with `label`, `status` (`pq`, `partial`, `not_pq`, `unknown`), `check` (`tls-signature`, `ssh-host-key`, `ike` for live probes; `x509-cert`, `pem-key`, `ssh-key`, `ssh-cert`, `jwk-key`, `keystore-private-key` for files/keystores) and `detail`, plus `key_files_scanned`. `keystore-private-key` rows come from JKS private-key entries graded from their leaf certificate's public-key algorithm; encrypted private-key bytes are skipped and never decrypted or printed. Metadata-only `keystore` info rows (PKCS#12/JCEKS/BCFKS/JKS summaries) are not graded and are not included in `auth-evidence.json`.
 
 `data-evidence.json` (`pq-doctor-data-evidence/1`) records `symmetric_and_data_at_rest[]` and `key_custody[]` rows with `label` (file path or `path:line`), `status` (`pq`, `partial`, `not_pq`, `info`), `check` (`code-data-at-rest` or `code-key-custody`) and `detail`, plus `files_scanned` and `keystore_files`. Keystore/truststore files are recorded by path only and never opened.
@@ -159,6 +161,8 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
   "allowed_transport_status": ["pq"],
   "allowed_signature_status": ["pq"],
   "allowed_data_at_rest_status": ["pq"],
+  "require_cloud_evidence": true,
+  "allowed_cloud_providers": ["aws", "gcp", "azure"],
   "require_live": true
 }
 ```
@@ -177,6 +181,8 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
 | `allowed_transport_status` | Allow only listed statuses for the `transport-key-exchange` claim |
 | `allowed_signature_status` | Allow only listed statuses for the `authentication-signatures` claim (`pq`, `partial`, `not_pq`, `unknown`, `not_assessed`); e.g. `["pq"]` requires assessed PQ signature readiness |
 | `allowed_data_at_rest_status` | Allow only listed statuses for the `symmetric-and-data-at-rest` claim (`pq`, `partial`, `not_pq`, `unknown`, `not_assessed`); in v4 it is graded from `data-evidence.json` + `cloud-evidence.json`, in v3 from `data-evidence.json` only; v2/v1 packs report `not_assessed`, so `["pq"]` fails closed on older formats |
+| `require_cloud_evidence` | Require v4 `cloud-evidence.json` with at least one cloud/KMS row from a provider (`aws`, `gcp` or `azure`); v1-v3 packs fail closed |
+| `allowed_cloud_providers` | Allow only listed cloud-evidence providers (`aws`, `gcp`, `azure`); requires v4 cloud evidence with a matching non-empty provider |
 | `require_live` | Require live re-verification to run and pass |
 
 Starter policy templates are in [`examples/policies/`](https://github.com/fakiolinho/pq-doctor/tree/main/examples/policies):

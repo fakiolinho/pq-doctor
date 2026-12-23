@@ -55,6 +55,10 @@ pub struct Policy {
     #[serde(default)]
     pub allowed_data_at_rest_status: Vec<String>,
     #[serde(default)]
+    pub require_cloud_evidence: bool,
+    #[serde(default)]
+    pub allowed_cloud_providers: Vec<String>,
+    #[serde(default)]
     pub require_live: bool,
 }
 
@@ -104,6 +108,11 @@ pub fn load(bytes: &[u8]) -> Result<Policy> {
             if !["pq", "partial", "not_pq", "unknown", "not_assessed"].contains(&s.as_str()) {
                 bail!("policy {field}: unknown status {s:?}");
             }
+        }
+    }
+    for p in &policy.allowed_cloud_providers {
+        if !["aws", "gcp", "azure"].contains(&p.as_str()) {
+            bail!("policy allowed_cloud_providers: unknown provider {p:?} (expected aws, gcp or azure)");
         }
     }
     for f in &policy.allowed_attestation_formats {
@@ -291,6 +300,35 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     ));
                 }
             }
+            if policy.require_cloud_evidence || !policy.allowed_cloud_providers.is_empty() {
+                match &a.cloud_evidence {
+                    Some(ce) => {
+                        if policy.require_cloud_evidence && (ce.rows == 0 || ce.provider.is_empty())
+                        {
+                            problems.push("policy: cloud evidence is required and must include at least one cloud/KMS row from a provider".into());
+                        }
+                        if !policy.allowed_cloud_providers.is_empty()
+                            && !policy
+                                .allowed_cloud_providers
+                                .iter()
+                                .any(|p| p == &ce.provider)
+                        {
+                            problems.push(format!(
+                                "policy: cloud evidence provider {:?} is not in allowed_cloud_providers",
+                                ce.provider
+                            ));
+                        }
+                    }
+                    None => {
+                        if policy.require_cloud_evidence {
+                            problems.push("policy: cloud evidence is required (v4 cloud-evidence.json is missing)".into());
+                        }
+                        if !policy.allowed_cloud_providers.is_empty() {
+                            problems.push("policy: allowed_cloud_providers needs v4 cloud evidence (v4 cloud-evidence.json is missing)".into());
+                        }
+                    }
+                }
+            }
             if let Some(days) = policy.max_age_days {
                 let max = days_in_secs(days);
                 let age = now_unix.saturating_sub(a.created_at_unix);
@@ -321,6 +359,12 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     problems.push(format!("policy: {field} needs an attestation"));
                 }
             }
+            if policy.require_cloud_evidence {
+                problems.push("policy: require_cloud_evidence needs an attestation".into());
+            }
+            if !policy.allowed_cloud_providers.is_empty() {
+                problems.push("policy: allowed_cloud_providers needs an attestation".into());
+            }
             if policy.max_age_days.is_some() {
                 problems.push("policy: max_age_days needs an attestation".into());
             }
@@ -338,6 +382,16 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_unknown_cloud_provider() {
+        let bad = br#"{"format":"pq-doctor-policy/1","allowed_cloud_providers":["oracle"]}"#;
+        let e = load(bad).unwrap_err().to_string();
+        assert!(
+            e.contains("allowed_cloud_providers: unknown provider"),
+            "{e}"
+        );
+    }
 
     #[test]
     fn example_policies_load() {
