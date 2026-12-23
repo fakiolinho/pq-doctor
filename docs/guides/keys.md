@@ -35,6 +35,12 @@ pq-doctor keys ./certs --cbom
   while the encrypted private-key bytes are skipped and never decrypted or
   printed. Certificates found in a JKS are reported as
   `x509-cert` rows (with the keystore path and alias) and feed `--cbom`.
+- **JSON Web Key sets** (`*.json`, `*.jwks`, `*.jwk`): objects with `kty`
+  (top-level JWK or `keys` array) become `jwk-key` rows with `kid`, `kty`,
+  `alg`, `crv`, `use` and `key_ops` metadata. RSA/EC/OKP are `not_pq`, AKP
+  `ML-DSA*`/`ML-KEM*`/`SLH-DSA` are `pq`, symmetric `oct` is `info`, and
+  unknown types are `unknown`. Key material (`n`, `e`, `x`, `y`, `k`, `d`, ...)
+  is never serialized or printed; JWK trust/use is not verified.
 - **Other keystores by header/extension**: PKCS#12 (`.p12`, `.pfx`), JCEKS,
   BCFKS (`.bcfks`) and Java `.keystore`/`.truststore` files are recognized and
   reported as `keystore` `info` rows; their encrypted contents are not
@@ -60,13 +66,15 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 SSH certificate rows also show `CA signature verified` / `CA signature does not verify` / `CA signature not verified (algorithm unsupported)` and expired or not-yet-valid dates; validity/signature findings are informational and do not change the algorithm verdict.
 | JKS private-key entry (`keystore-private-key`) | Leaf certificate public key is ML-DSA/SLH-DSA | — | Leaf certificate public key is classical | Leaf certificate algorithm unknown; no chain present is `info` |
 | Keystore/truststore metadata (`keystore`) | — | — | — | Always `info` (never a verdict): JKS entry counts, or format-only notice for PKCS#12/JCEKS/BCFKS/unparsed files |
+| JWK key (`jwk-key`) | AKP `ML-DSA*`/`ML-KEM*`/`SLH-DSA` | `partial` is not produced (v1) | RSA, EC, OKP (Ed25519/Ed448/X25519/X448), DSA | Unknown `kty`/algorithm; `oct` symmetric is `info` |
 
 Each row carries its evidence: certificates (including those inside JKS files)
 include the parsed key label, signature algorithm, Extended Key Usage, issuer
 and expiry; linked bundle/JKS chains also include `chain`, `chain_valid`,
 `chain_issues` and a chain note in the detail; SSH rows include the key type,
 and SSH certificate rows include the leaf and CA key types in
-`ssh_host_keys`. Certificate evidence feeds the CycloneDX 1.6 CBOM with
+`ssh_host_keys`; JWK rows carry public metadata in `evidence.jwk` only
+(never key material). Certificate evidence feeds the CycloneDX 1.6 CBOM with
 `--cbom`, so the same inventory can be exported to a security register.
 
 ## Use it as a gate

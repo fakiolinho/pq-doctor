@@ -536,3 +536,71 @@ fn keys_verifies_ssh_certificate_ca_signature() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_jwks_public_metadata_without_key_material() {
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-jwk-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let jwks = r#"{
+      "keys": [
+        {"kty":"RSA","kid":"rsa-1","alg":"RS256","use":"sig","n":"PRIVATE_MODULUS_SECRET","e":"AQAB"},
+        {"kty":"EC","kid":"ec-1","crv":"P-256","use":"sig","x":"PUBLIC_X_SECRET","y":"PUBLIC_Y_SECRET"},
+        {"kty":"AKP","kid":"ml-dsa-1","alg":"ML-DSA-65","use":"sig","pub":"PRIVATE_PQ_SECRET"},
+        {"kty":"OKP","kid":"ed-1","crv":"Ed25519","use":"sig","x":"PUBLIC_X_SECRET"},
+        {"kty":"oct","kid":"hmac-1","alg":"HS256","k":"SUPERSECRETHMAC"},
+        {"kty":"EC","kid":"p384","crv":"P-384","use":"sig"}
+      ]
+    }"#;
+    fs::write(dir.join("jwks.json"), jwks).unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    for leak in [
+        "PRIVATE_MODULUS_SECRET",
+        "PUBLIC_X_SECRET",
+        "PUBLIC_Y_SECRET",
+        "PRIVATE_PQ_SECRET",
+        "SUPERSECRETHMAC",
+    ] {
+        assert!(!stdout.contains(leak), "{leak} leaked in {stdout}");
+    }
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rows: Vec<&Value> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["check"] == "jwk-key")
+        .collect();
+    assert_eq!(rows.len(), 6, "{rows:?}");
+    let find = |kid: &str| {
+        rows.iter()
+            .find(|f| f["layer"] == format!("jwk key {kid}"))
+            .unwrap_or_else(|| panic!("jwk key {kid} not in {rows:?}"))
+    };
+    assert_eq!(find("rsa-1")["status"], "not_pq");
+    assert_eq!(find("ec-1")["status"], "not_pq");
+    assert_eq!(find("ml-dsa-1")["status"], "pq");
+    assert_eq!(find("ed-1")["status"], "not_pq");
+    assert_eq!(find("hmac-1")["status"], "info");
+    assert_eq!(find("p384")["status"], "not_pq");
+    let row = find("ec-1");
+    assert_eq!(row["evidence"]["protocol"], "jwk");
+    assert_eq!(row["evidence"]["jwk"]["kty"], "EC");
+    assert_eq!(row["evidence"]["jwk"]["crv"], "P-256");
+    assert_eq!(row["evidence"]["jwk"]["use"], "sig");
+    assert!(row["evidence"]["jwk"].get("x").is_none());
+    assert!(row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("no key material printed"));
+    let _ = fs::remove_dir_all(&dir);
+}

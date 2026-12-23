@@ -17,7 +17,7 @@ use base64::Engine as _;
 use serde::Serialize;
 
 use crate::cert::{self, CertInfo};
-use crate::report::{Evidence, Finding, Status};
+use crate::report::{Evidence, Finding, JwkInfo, Status};
 
 const MAX_FILE: u64 = 1 << 20;
 const MAX_FILES: usize = 5_000;
@@ -118,6 +118,7 @@ impl Scanner {
         self.out.bytes_read += bytes.len() as u64;
         self.out.files += 1;
         let rel = path.display().to_string();
+        let lower = rel.to_ascii_lowercase();
         if self.scan_keystore(&rel, &bytes) {
             return Ok(());
         }
@@ -166,6 +167,13 @@ impl Scanner {
         if !found && bytes.first() == Some(&0x30) {
             if let Some(info) = cert::parse(&bytes) {
                 self.out.findings.push(cert_finding(&rel, &info));
+            }
+        }
+
+        // JWK/JWKS JSON files: public metadata only, never key material.
+        if lower.ends_with(".json") || lower.ends_with(".jwks") || lower.ends_with(".jwk") {
+            for jwk in parse_jwks(&text) {
+                self.out.findings.push(jwk_finding(&rel, &jwk));
             }
         }
 
@@ -563,6 +571,115 @@ fn cert_finding(path: &str, info: &CertInfo) -> Finding {
             cert: Some(info.clone()),
             ..Default::default()
         })
+}
+
+fn jwk_from_value(v: &serde_json::Value) -> Option<JwkInfo> {
+    let kty = v.get("kty").and_then(serde_json::Value::as_str)?.trim();
+    if kty.is_empty() {
+        return None;
+    }
+    let opt = |key: &str| {
+        v.get(key)
+            .and_then(serde_json::Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+    };
+    let key_ops = v
+        .get("key_ops")
+        .and_then(serde_json::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(serde_json::Value::as_str)
+                .take(20)
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(JwkInfo {
+        kty: kty.to_string(),
+        kid: opt("kid"),
+        alg: opt("alg"),
+        crv: opt("crv"),
+        key_use: opt("use"),
+        key_ops,
+    })
+}
+
+fn parse_jwks(text: &str) -> Vec<JwkInfo> {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    if let Some(keys) = v.get("keys").and_then(serde_json::Value::as_array) {
+        for k in keys {
+            if let Some(j) = jwk_from_value(k) {
+                out.push(j);
+            }
+        }
+    } else if let Some(j) = jwk_from_value(&v) {
+        out.push(j);
+    }
+    out
+}
+
+fn jwk_status(j: &JwkInfo) -> Status {
+    let alg = j.alg.as_deref().unwrap_or("").to_ascii_lowercase();
+    let kty = j.kty.to_ascii_lowercase();
+    if alg.contains("ml-dsa")
+        || alg.contains("ml_dsa")
+        || alg.contains("mldsa")
+        || alg.contains("ml-kem")
+        || alg.contains("ml_kem")
+        || alg.contains("slh")
+    {
+        Status::Pq
+    } else if kty == "oct" {
+        Status::Info
+    } else if matches!(kty.as_str(), "rsa" | "ec" | "okp" | "dsa") {
+        Status::NotPq
+    } else {
+        Status::Unknown
+    }
+}
+
+fn jwk_finding(path: &str, j: &JwkInfo) -> Finding {
+    let status = jwk_status(j);
+    let id = j.kid.as_deref().unwrap_or(&j.kty);
+    let mut parts = vec![format!("kty {}", j.kty)];
+    if let Some(a) = &j.alg {
+        parts.push(format!("alg {a}"));
+    }
+    if let Some(c) = &j.crv {
+        parts.push(format!("crv {c}"));
+    }
+    if let Some(u) = &j.key_use {
+        parts.push(format!("use {u}"));
+    }
+    if !j.key_ops.is_empty() {
+        parts.push(format!("key_ops {}", j.key_ops.join(",")));
+    }
+    let verdict = match status {
+        Status::Pq => "post-quantum public key",
+        Status::NotPq => "classical public key; not PQ ready",
+        Status::Info => {
+            "symmetric JWK; HMAC/encryption key readiness depends on key length and use (not graded as an asymmetric signature key)"
+        }
+        _ => "key type/algorithm not classified; cannot judge PQ readiness",
+    };
+    Finding::new(
+        format!("jwk key {id}"),
+        status,
+        format!(
+            "JWK key {id} at {path}: {}; {verdict}; public metadata only (no key material printed)",
+            parts.join(", ")
+        ),
+    )
+    .with_check("jwk-key")
+    .with_evidence(Evidence {
+        protocol: "jwk".into(),
+        jwk: Some(j.clone()),
+        ..Default::default()
+    })
 }
 
 fn ssh_key_entry(line: &str) -> Option<(&str, &str)> {

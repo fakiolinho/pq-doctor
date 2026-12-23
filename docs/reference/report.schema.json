@@ -298,6 +298,19 @@
             "client_auth_signatures": { "description": "TLS: signature schemes the server accepts for client certificates, from its CertificateRequest.", "type": "array", "items": { "type": "string" } },
             "ssh_kex": { "type": "array", "items": { "type": "string" } },
             "ssh_host_keys": { "type": "array", "items": { "type": "string" } },
+            "jwk": {
+              "description": "keys only: public JSON Web Key metadata from a JWK/JWKS file (kty, kid, alg, crv, use, key_ops). Never key material or private fields.",
+              "type": "object",
+              "required": ["kty"],
+              "properties": {
+                "kty": { "type": "string" },
+                "kid": { "type": "string" },
+                "alg": { "type": "string" },
+                "crv": { "type": "string" },
+                "use": { "type": "string" },
+                "key_ops": { "type": "array", "items": { "type": "string" } }
+              }
+            },
             "cloud_cert": {
               "description": "cloud only (protocol x509): a managed certificate's metadata as the cloud lists it. Never a private key or secret.",
               "type": "object",

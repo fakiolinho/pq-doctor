@@ -262,6 +262,9 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
         for c in &e.chain {
             refs.push(b.certificate(&c.info));
         }
+        if let Some(j) = &e.jwk {
+            refs.push(b.algorithm(&j.algorithm_label()));
+        }
         refs.sort();
         refs.dedup();
 
