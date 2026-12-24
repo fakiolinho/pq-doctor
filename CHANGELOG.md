@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.57.0 - 2026-12-25
+
 ### Added
 
 - **Cloud data-at-rest expansion.** `pq-doctor cloud` now also inventories AWS RDS cluster storage encryption (`aws-rds-cluster-encryption`) and DynamoDB table encryption (`aws-dynamodb-encryption`), GCP BigQuery dataset (`gcp-bigquery-encryption`) and Cloud Spanner instance (`gcp-spanner-encryption`) encryption, and Azure SQL database TDE (`azure-sql-encryption`) and Cosmos DB account (`azure-cosmosdb-encryption`) encryption, including live read-only CLI calls, offline JSON ingestion, redaction, attestation cloud-evidence classification, `--plan` commands/IAM permissions, fixes where applicable and docs/fixtures/tests.
