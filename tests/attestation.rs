@@ -1692,3 +1692,68 @@ fn attestation_accepts_jks_private_key_rows() {
     assert_eq!(v["verified"], true, "{v}");
     assert_eq!(v["pq_cosignature"]["verified"], true);
 }
+
+#[test]
+fn attestation_and_verify_redact_targets_and_pack_paths() {
+    let d = dir();
+    let project = project();
+    let (ed, pq) = keys(&d, "operator");
+    let out = d.join("redacted-attestation.zip");
+    let o = run(&[
+        "attest",
+        project.to_str().unwrap(),
+        "--no-host",
+        "--target",
+        "https://api.internal.example",
+        "--timeout",
+        "1",
+        "--redact",
+        "--redact-key",
+        "test-key",
+        "-o",
+        out.to_str().unwrap(),
+        "--sign-key",
+        ed.to_str().unwrap(),
+        "--sign-pq-key",
+        pq.to_str().unwrap(),
+        "--asset",
+        "Secret Asset",
+    ]);
+    assert!(
+        matches!(o.status.code(), Some(0 | 2)),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    for name in ["attestation.json", "report.json", "auth-evidence.json"] {
+        let text = String::from_utf8_lossy(&read_bytes(&out, name)).into_owned();
+        assert!(!text.contains("api.internal.example"), "{name}: {text}");
+        assert!(!text.contains("Secret Asset"), "{name}: {text}");
+    }
+    let att: Value = serde_json::from_slice(&read_bytes(&out, "attestation.json")).unwrap();
+    if let Some(targets) = att["subject"].get("targets").and_then(Value::as_array) {
+        for t in targets {
+            assert!(!t.to_string().contains("api.internal.example"), "{t}");
+        }
+    }
+    let report: Value = serde_json::from_slice(&read_bytes(&out, "report.json")).unwrap();
+    let fp = report["signature"]["fingerprint"].as_str().unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--redact",
+        "--redact-key",
+        "test-key",
+        "--json",
+    ]);
+    assert!(
+        matches!(o.status.code(), Some(0 | 2)),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let text = String::from_utf8_lossy(&o.stdout);
+    assert!(!text.contains("api.internal.example"), "{text}");
+    assert!(!text.contains("redacted-attestation.zip"), "{text}");
+    assert!(!text.contains("Secret Asset"), "{text}");
+}

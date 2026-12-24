@@ -413,3 +413,44 @@ fn merge_reports_signature_status_and_can_sign_its_output() {
     );
     assert!(json_of(&o)["verified"].as_bool().unwrap());
 }
+
+#[test]
+fn verify_report_redaction_hides_path_and_asset() {
+    let d = dir();
+    let (key, pubkey) = ed_key(&d, "ed.der");
+    let signed = signed_log(&d, "secret-asset.example", &key, None);
+    let path = d.join("secret-report.json");
+    std::fs::write(&path, serde_json::to_vec_pretty(&signed).unwrap()).unwrap();
+    let o = run(&[
+        "verify-report",
+        path.to_str().unwrap(),
+        "--key",
+        &pubkey,
+        "--redact",
+        "--redact-key",
+        "test-key",
+        "--json",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let text = String::from_utf8_lossy(&o.stdout);
+    assert!(!text.contains("secret-report.json"), "{text}");
+    assert!(!text.contains("secret-asset.example"), "{text}");
+    assert!(!text.contains(&d.display().to_string()), "{text}");
+    let o = run(&[
+        "verify-report",
+        path.to_str().unwrap(),
+        "--key",
+        &pubkey,
+        "--redact",
+        "--redact-key",
+        "test-key",
+    ]);
+    let text = String::from_utf8_lossy(&o.stdout);
+    assert!(!text.contains("secret-report.json"), "{text}");
+    assert!(!text.contains("secret-asset.example"), "{text}");
+}

@@ -2640,7 +2640,12 @@ fn main() -> ExitCode {
     let code = match real_main() {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("pq-doctor: {e:#}");
+            let msg = format!("{e:#}");
+            let msg = match redact::active() {
+                Some(r) => r.text(&msg),
+                None => msg,
+            };
+            eprintln!("pq-doctor: {msg}");
             ExitCode::from(1)
         }
     };
@@ -2846,8 +2851,14 @@ fn bundle_like(
     profile::apply(&mut findings, cli.profile, &os);
     heal::attach(&mut findings, &os);
     let redacted_footer;
+    let mut redacted_targets: Option<Vec<String>> = None;
     let footer = match redact::active() {
         Some(r) => {
+            for t in targets {
+                if let Ok(parsed) = target::parse_target(t) {
+                    r.learn_host(&parsed.host);
+                }
+            }
             r.findings(&mut findings);
             if let Some((live, keys_findings, _)) = auth_findings.as_mut() {
                 r.findings(live);
@@ -2856,6 +2867,7 @@ fn bundle_like(
             if let Some(ev) = data_evidence.as_mut() {
                 ev.redact(r);
             }
+            redacted_targets = Some(targets.iter().map(|t| r.text(t)).collect());
             redacted_footer = r.text(&footer);
             redacted_footer.as_str()
         }
@@ -2867,20 +2879,19 @@ fn bundle_like(
     let coverage = Coverage::of(&findings);
     let report = cli.report("audit", findings.clone(), coverage, None);
     let created_at = report.generated_at_unix;
-    let mut cloud_evidence = if let Some((provider, files)) = cloud_inputs {
+    let cloud_evidence = if let Some((provider, files)) = cloud_inputs {
         let analysis = cloud_from_files_at(provider, files, created_at as i64)?;
-        Some(attestation::CloudEvidence::from_analysis(
-            provider.word(),
-            &analysis.rows,
-        ))
+        if let Some(r) = redact::active() {
+            r.learn_cloud_names(analysis.account.as_deref(), &analysis.names);
+        }
+        let mut ev = attestation::CloudEvidence::from_analysis(provider.word(), &analysis.rows);
+        if let Some(r) = redact::active() {
+            ev.redact(r);
+        }
+        Some(ev)
     } else {
         None
     };
-    if let Some(r) = redact::active() {
-        if let Some(ev) = cloud_evidence.as_mut() {
-            ev.redact(r);
-        }
-    }
     let mut report_value = serde_json::to_value(&report)?;
     cli.sign_value(&mut report_value)?;
     let meta = html::Meta {
@@ -2912,7 +2923,7 @@ fn bundle_like(
         attestation_auth: auth_evidence.as_ref(),
         attestation_data: data_evidence.as_ref(),
         attestation_cloud: cloud_evidence.as_ref(),
-        targets,
+        targets: redacted_targets.as_deref().unwrap_or(targets),
     })?;
     write_private(output, &built.bytes).with_context(|| format!("writing {}", output.display()))?;
     let kind = if spec.is_some() {
@@ -3246,12 +3257,20 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         pack: pack.display().to_string(),
                         verdict: &v,
                     };
-                    format!("{}\n", serde_json::to_string_pretty(&o)?)
+                    let mut value = serde_json::to_value(&o)?;
+                    if let Some(r) = redact::active() {
+                        r.json(&mut value);
+                    }
+                    format!("{}\n", serde_json::to_string_pretty(&value)?)
                 }
                 _ => {
                     let mut st = ui::Style::detect(cli.color(), cli.style);
                     st.verbose = cli.verbose;
-                    verify::render(&v, &pack.display().to_string(), &st)
+                    let mut text = verify::render(&v, &pack.display().to_string(), &st);
+                    if let Some(r) = redact::active() {
+                        text = r.text(&text);
+                    }
+                    text
                 }
             };
             cli.deliver(&out)?;
@@ -3275,12 +3294,20 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         file: file.display().to_string(),
                         verdict: &v,
                     };
-                    format!("{}\n", serde_json::to_string_pretty(&o)?)
+                    let mut value = serde_json::to_value(&o)?;
+                    if let Some(r) = redact::active() {
+                        r.json(&mut value);
+                    }
+                    format!("{}\n", serde_json::to_string_pretty(&value)?)
                 }
                 _ => {
                     let mut st = ui::Style::detect(cli.color(), cli.style);
                     st.verbose = cli.verbose;
-                    sign::render(&v, &file.display().to_string(), &st)
+                    let mut text = sign::render(&v, &file.display().to_string(), &st);
+                    if let Some(r) = redact::active() {
+                        text = r.text(&text);
+                    }
+                    text
                 }
             };
             cli.deliver(&out)?;
