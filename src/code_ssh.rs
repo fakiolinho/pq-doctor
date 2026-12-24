@@ -35,13 +35,14 @@ pub(crate) struct Inventory {
 }
 
 pub(crate) fn is_config_file(lower_path: &str) -> bool {
-    let name = lower_path.rsplit('/').next().unwrap_or(lower_path);
+    let p = lower_path.replace('\\', "/");
+    let name = p.rsplit('/').next().unwrap_or(&p);
     name == "sshd_config"
         || name == "ssh_config"
         || name.starts_with("sshd_config.")
         || name.starts_with("ssh_config.")
-        || lower_path.contains("/sshd_config.d/")
-        || lower_path.contains("/ssh_config.d/")
+        || p.contains("/sshd_config.d/")
+        || p.contains("/ssh_config.d/")
 }
 
 fn is_pq_kex(algo: &str) -> bool {
