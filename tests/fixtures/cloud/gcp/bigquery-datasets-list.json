@@ -1,0 +1,21 @@
+[
+  {
+    "kind": "bigquery#dataset",
+    "datasetReference": {
+      "datasetId": "shop_analytics",
+      "projectId": "shop-prod-4821"
+    },
+    "location": "EU"
+  },
+  {
+    "kind": "bigquery#dataset",
+    "datasetReference": {
+      "datasetId": "shop_cmek",
+      "projectId": "shop-prod-4821"
+    },
+    "location": "europe-west1",
+    "defaultEncryptionConfiguration": {
+      "kmsKeyName": "projects/shop-prod-4821/locations/europe-west1/keyRings/shop/cryptoKeys/bq-key"
+    }
+  }
+]

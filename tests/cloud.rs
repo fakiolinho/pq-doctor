@@ -104,6 +104,14 @@ fn aws_from_saved_output() {
         ]
     );
     assert_eq!(
+        by_check(&v, "aws-dynamodb-encryption"),
+        [
+            ("DynamoDB table legacy-events".into(), "pq".into()),
+            ("DynamoDB table shop-orders".into(), "pq".into()),
+            ("DynamoDB table uninspected-table".into(), "info".into()),
+        ]
+    );
+    assert_eq!(
         by_check(&v, "aws-rds-encryption"),
         [
             (
@@ -112,6 +120,19 @@ fn aws_from_saved_output() {
             ),
             (
                 "RDS instance shop-db storage encryption".into(),
+                "pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-rds-cluster-encryption"),
+        [
+            (
+                "RDS cluster legacy-aurora storage encryption".into(),
+                "not_pq".into()
+            ),
+            (
+                "RDS cluster shop-aurora storage encryption".into(),
                 "pq".into()
             ),
         ]
@@ -179,6 +200,16 @@ fn aws_from_saved_output() {
         .as_str()
         .unwrap()
         .contains("copy-db-snapshot"));
+    let cluster = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["layer"] == "RDS cluster legacy-aurora storage encryption")
+        .unwrap();
+    assert!(cluster["fix"]["steps"][1]["code"]
+        .as_str()
+        .unwrap()
+        .contains("restore-db-cluster-from-snapshot"));
     let ebs = v["findings"]
         .as_array()
         .unwrap()
@@ -254,6 +285,23 @@ fn gcp_and_azure_from_saved_output() {
             ("Cloud SQL instance shop-sql-gmek".into(), "pq".into()),
         ]
     );
+    assert_eq!(
+        by_check(&v, "gcp-bigquery-encryption"),
+        [
+            ("BigQuery dataset shop_analytics".into(), "pq".into()),
+            ("BigQuery dataset shop_cmek".into(), "pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "gcp-spanner-encryption"),
+        [
+            ("Cloud Spanner instance shop-spanner".into(), "pq".into()),
+            (
+                "Cloud Spanner instance shop-spanner-cmek".into(),
+                "pq".into()
+            ),
+        ]
+    );
     let v = report(&[
         "cloud",
         "azure",
@@ -289,6 +337,32 @@ fn gcp_and_azure_from_saved_output() {
         [
             ("Managed disk shop-data encryption".into(), "pq".into()),
             ("Managed disk shop-keys encryption".into(), "info".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "azure-sql-encryption"),
+        [
+            (
+                "SQL database shop-sql/legacy-sql-db encryption".into(),
+                "not_pq".into()
+            ),
+            (
+                "SQL database shop-sql/shop-db encryption".into(),
+                "pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "azure-cosmosdb-encryption"),
+        [
+            (
+                "Cosmos DB account shop-cosmos encryption".into(),
+                "pq".into()
+            ),
+            (
+                "Cosmos DB account shop-cosmos-cmk encryption".into(),
+                "info".into()
+            ),
         ]
     );
     // One file works as well as a directory.
@@ -331,6 +405,11 @@ fn redact_hides_accounts_and_names() {
                 "shop-legacy",
                 "legacy-db",
                 "shop-db",
+                "legacy-aurora",
+                "shop-aurora",
+                "legacy-events",
+                "shop-orders",
+                "uninspected-table",
                 "11111111-2222-3333-4444-555555555555",
                 "66666666-7777-8888-9999-000000000000",
                 "fs-0123456789abcdef0",
@@ -360,6 +439,12 @@ fn redact_hides_accounts_and_names() {
                 "sql-key",
                 "shop-sql",
                 "shop-sql-gmek",
+                "shop_analytics",
+                "shop_cmek",
+                "bq-key",
+                "shop-spanner",
+                "shop-spanner-cmek",
+                "spanner-key",
             ][..],
         ),
         (
@@ -378,6 +463,12 @@ fn redact_hides_accounts_and_names() {
                 "shop-aes",
                 "shop-data",
                 "shop-keys",
+                "shop-sql",
+                "shop-db",
+                "legacy-sql-db",
+                "cosmos-key",
+                "shop-cosmos",
+                "shop-cosmos-cmk",
             ][..],
         ),
     ] {
@@ -495,19 +586,24 @@ fn plans() {
     for want in [
         "REFUSED (needs --online): aws sts get-caller-identity (--region eu-west-1)",
         "in eu-west-1, us-east-1: aws elbv2 describe-load-balancers",
-        "aws rds describe-db-instances",
+        "aws rds describe-db-instances, describe-db-clusters",
+        "aws dynamodb list-tables and per table describe-table",
         "aws efs describe-file-systems",
         "aws ec2 describe-volumes",
         "aws kms list-keys and per key describe-key and get-key-rotation-status",
         "aws s3api list-buckets and per bucket aws s3api get-bucket-encryption",
         "acm.us-east-1.amazonaws.com:443/tcp",
         "efs.us-east-1.amazonaws.com:443/tcp",
+        "dynamodb.us-east-1.amazonaws.com:443/tcp",
         "kms.us-east-1.amazonaws.com:443/tcp",
         "rds.us-east-1.amazonaws.com:443/tcp",
         "cloudfront:ListDistributions",
         "s3:GetEncryptionConfiguration",
         "elasticfilesystem:DescribeFileSystems",
         "ec2:DescribeVolumes",
+        "rds:DescribeDBClusters",
+        "dynamodb:ListTables",
+        "dynamodb:DescribeTable",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
     }
@@ -542,6 +638,16 @@ fn plans() {
         .unwrap()
         .iter()
         .any(|r| r == "gcloud sql instances list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud bigquery datasets list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud spanner instances list --project=p-1 --format=json"));
     for want in [
         "gcloud kms locations list --project=p-1 --format=json",
         "gcloud kms keyrings list --location=<location> --project=p-1 --format=json",
@@ -557,11 +663,22 @@ fn plans() {
         .as_str()
         .unwrap()
         .contains("cloudkms.googleapis.com:443/tcp")));
-    assert!(p["privileges"]
-        .as_array()
+    assert!(p["outbound"].as_array().unwrap().iter().any(|h| h
+        .as_str()
         .unwrap()
-        .iter()
-        .any(|h| h.as_str().unwrap().contains("roles/cloudkms.viewer")));
+        .contains("bigquery.googleapis.com:443/tcp")));
+    assert!(p["outbound"].as_array().unwrap().iter().any(|h| h
+        .as_str()
+        .unwrap()
+        .contains("spanner.googleapis.com:443/tcp")));
+    assert!(p["privileges"].as_array().unwrap().iter().any(|h| h
+        .as_str()
+        .unwrap()
+        .contains("roles/cloudkms.viewer")
+        && h.as_str()
+            .unwrap()
+            .contains("roles/bigquery.metadataViewer")
+        && h.as_str().unwrap().contains("roles/spanner.viewer")));
     // From files with --probe: the endpoints it would contact.
     let o = run(&[
         "cloud",
@@ -583,6 +700,9 @@ fn plans() {
     for want in [
         "az storage account list",
         "az disk list",
+        "az cosmosdb list",
+        "az sql server list",
+        "az sql db tde show",
         "az keyvault key list",
         "az keyvault key show",
         "az keyvault key rotation-policy show",
@@ -658,10 +778,179 @@ esac
         ),
         "{calls}"
     );
+    assert!(
+        calls.contains("bigquery datasets list --project=p-1 --format=json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("spanner instances list --project=p-1 --format=json"),
+        "{calls}"
+    );
     assert!(v["contacted"]
         .as_array()
         .unwrap()
         .iter()
         .any(|c| c["host"] == "cloudkms.googleapis.com"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn aws_live_fetch_includes_dynamodb_and_rds_clusters() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("pq-doctor-aws-live-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let aws = dir.join("aws");
+    std::fs::write(
+        &aws,
+        r#"#!/bin/sh
+echo "$*" >> "$AWS_LOG"
+case "$*" in
+  "sts get-caller-identity"*)
+    echo '{"Account":"123456789012","Arn":"arn:aws:iam::123456789012:user/test"}'
+    ;;
+  "s3api list-buckets"*)
+    echo '{"Buckets":[]}'
+    ;;
+  "rds describe-db-clusters"*)
+    echo '{"DBClusters":[{"DBClusterIdentifier":"shop-aurora","DBClusterArn":"arn:aws:rds:eu-west-1:123456789012:cluster:shop-aurora","Engine":"aurora-postgresql","StorageEncrypted":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}]}'
+    ;;
+  "dynamodb list-tables"*)
+    echo '{"TableNames":["shop-orders"]}'
+    ;;
+  "dynamodb describe-table"*)
+    echo '{"Table":{"TableName":"shop-orders","TableArn":"arn:aws:dynamodb:eu-west-1:123456789012:table/shop-orders","SSEDescription":{"Status":"ENABLED","SSEType":"KMS","KMSMasterKeyArn":"arn:aws:kms:eu-west-1:123456789012:key/abc"}}}'
+    ;;
+  *)
+    echo '{}'
+    ;;
+esac
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&aws, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let log = dir.join("calls.log");
+    let out = bin()
+        .env("PATH", &dir)
+        .env("AWS_LOG", &log)
+        .args([
+            "cloud",
+            "aws",
+            "--online",
+            "--region",
+            "eu-west-1",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        matches!(out.status.code(), Some(0 | 2)),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        by_check(&v, "aws-dynamodb-encryption"),
+        [("DynamoDB table shop-orders".into(), "pq".into())]
+    );
+    assert_eq!(
+        by_check(&v, "aws-rds-cluster-encryption"),
+        [(
+            "RDS cluster shop-aurora storage encryption".into(),
+            "pq".into()
+        )]
+    );
+    let calls = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        calls.contains("dynamodb list-tables --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains(
+            "dynamodb describe-table --table-name shop-orders --region eu-west-1 --output json"
+        ),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("rds describe-db-clusters --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn azure_live_fetch_includes_sql_tde_and_cosmosdb() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("pq-doctor-az-live-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let az = dir.join("az");
+    std::fs::write(
+        &az,
+        r#"#!/bin/sh
+echo "$*" >> "$AZ_LOG"
+case "$*" in
+  "account show"*)
+    echo '{"id":"00000000-1111-2222-3333-444444444444","tenantId":"t","environmentName":"AzureCloud"}'
+    ;;
+  "sql server list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Sql/servers/shop-sql","name":"shop-sql","type":"Microsoft.Sql/servers"}]'
+    ;;
+  "sql db list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Sql/servers/shop-sql/databases/shop-db","name":"shop-db","type":"Microsoft.Sql/servers/databases"},{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Sql/servers/shop-sql/databases/master","name":"master","type":"Microsoft.Sql/servers/databases"}]'
+    ;;
+  "sql db tde show"*)
+    echo '{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Sql/servers/shop-sql/databases/shop-db/transparentDataEncryption/current","name":"current","type":"Microsoft.Sql/servers/databases/transparentDataEncryption","status":"Enabled"}'
+    ;;
+  "cosmosdb list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DocumentDB/databaseAccounts/shop-cosmos","name":"shop-cosmos","type":"Microsoft.DocumentDB/databaseAccounts","properties":{"documentEndpoint":"https://shop-cosmos.documents.azure.com:443/"}}]'
+    ;;
+  *)
+    echo '[]'
+    ;;
+esac
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&az, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let log = dir.join("calls.log");
+    let out = bin()
+        .env("PATH", &dir)
+        .env("AZ_LOG", &log)
+        .args(["cloud", "azure", "--online", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        matches!(out.status.code(), Some(0 | 2)),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        by_check(&v, "azure-sql-encryption"),
+        [(
+            "SQL database shop-sql/shop-db encryption".into(),
+            "pq".into()
+        )]
+    );
+    assert_eq!(
+        by_check(&v, "azure-cosmosdb-encryption"),
+        [(
+            "Cosmos DB account shop-cosmos encryption".into(),
+            "pq".into()
+        )]
+    );
+    let calls = std::fs::read_to_string(&log).unwrap();
+    assert!(calls.contains("cosmosdb list"), "{calls}");
+    assert!(calls.contains("sql server list"), "{calls}");
+    assert!(
+        calls.contains(
+            "sql db tde show --server shop-sql --resource-group shop-rg --database shop-db"
+        ),
+        "{calls}"
+    );
+    assert!(!calls.contains("--database master"), "{calls}");
     let _ = std::fs::remove_dir_all(&dir);
 }

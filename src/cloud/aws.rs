@@ -1,7 +1,7 @@
 //! `pq-doctor cloud aws`: ALB/NLB listeners, CloudFront distributions,
 //! API Gateway custom domains, ACM certificates for the CBOM, and
-//! data-at-rest/KMS inventory (KMS keys, S3 bucket encryption, RDS storage
-//! encryption and EBS default encryption).
+//! data-at-rest/KMS inventory (KMS keys, S3 bucket encryption, RDS instance
+//! and cluster storage encryption, DynamoDB tables and EBS default encryption).
 //!
 //! Verdicts, from the resources' TLS settings (no connection):
 //! - ALB/NLB listeners: the SSL policy name, as `ecs` judges it (AWS's PQ
@@ -26,8 +26,10 @@
 //! - S3 buckets: default `AES256` (SSE-S3) or `aws:kms` (SSE-KMS, AES-256
 //!   data encryption with a symmetric KMS key) is PQ ready; no explicit
 //!   configuration is info (S3 still applies SSE-S3 by default since 2023).
-//! - RDS instances: `StorageEncrypted=true` is PQ ready (AES-256 storage
-//!   encryption with a symmetric KMS key); `false` is not PQ ready.
+//! - RDS instances and clusters: `StorageEncrypted=true` is PQ ready (AES-256
+//!   storage encryption with a symmetric KMS key); `false` is not PQ ready.
+//! - DynamoDB tables: AES-256 at rest (AWS owned key by default, SSE-KMS when
+//!   configured); a reported disabled/failed encryption state is not PQ ready.
 //! - EBS default encryption (`get-ebs-encryption-by-default`): enabled is PQ
 //! - EBS volume encryption (`describe-volumes`): encrypted is PQ
 //!   ready, disabled is not PQ ready.
@@ -85,6 +87,12 @@ pub struct Data {
     pub s3_encryption: BTreeMap<String, Option<Value>>,
     /// `aws rds describe-db-instances` → `DBInstances`.
     pub rds_instances: Vec<Value>,
+    /// `aws rds describe-db-clusters` → `DBClusters`.
+    pub rds_clusters: Vec<Value>,
+    /// `aws dynamodb list-tables` → table names, with the region.
+    pub dynamodb_listed: Vec<(String, String)>,
+    /// `aws dynamodb describe-table` → `Table` objects.
+    pub dynamodb_tables: Vec<Value>,
     /// `aws efs describe-file-systems` → `FileSystems`.
     pub efs_filesystems: Vec<Value>,
     /// `aws ec2 get-ebs-encryption-by-default` per region (`""` when unknown).
@@ -178,6 +186,31 @@ impl Data {
             self.rds_instances.extend(dbs);
             known = true;
         }
+        if let Some(clusters) = arr("DBClusters") {
+            self.rds_clusters.extend(clusters);
+            known = true;
+        }
+        if let Some(names) = arr("TableNames") {
+            let r = region.unwrap_or("");
+            for n in names {
+                if let Some(n) = n.as_str().filter(|n| !n.is_empty()) {
+                    if !self
+                        .dynamodb_listed
+                        .iter()
+                        .any(|(rr, nn)| rr == r && nn == n)
+                    {
+                        self.dynamodb_listed.push((r.to_string(), n.to_string()));
+                    }
+                }
+            }
+            known = true;
+        }
+        if let Some(t) = v.get("Table").filter(|t| t.is_object()) {
+            if !s(t, "TableName").is_empty() || !s(t, "TableArn").is_empty() {
+                self.dynamodb_tables.push(t.clone());
+                known = true;
+            }
+        }
         if let Some(filesystems) = arr("FileSystems") {
             self.efs_filesystems.extend(filesystems);
             known = true;
@@ -210,7 +243,7 @@ impl Data {
             if v.get("ServerSideEncryptionConfiguration").is_some() {
                 bail!("this is `aws s3api get-bucket-encryption` output without a bucket name: add \"Bucket\": \"<name>\" (the live run does this itself)");
             }
-            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws dynamodb list-tables`, `aws dynamodb describe-table`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
         }
         if let Some(r) = region {
             self.regions.insert(r.to_string());
@@ -671,6 +704,102 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
             .push(Finding::new(layer, status, detail).with_check("aws-s3-encryption"));
     }
 
+    // DynamoDB tables: SSE metadata or DynamoDB's default AWS-owned AES-256.
+    let mut tables: Vec<&Value> = d.dynamodb_tables.iter().collect();
+    tables.sort_by(|x, y| {
+        s(x, "TableName")
+            .cmp(s(y, "TableName"))
+            .then(s(x, "TableArn").cmp(s(y, "TableArn")))
+    });
+    let mut described: BTreeSet<String> = BTreeSet::new();
+    for table in tables {
+        let arn = s(table, "TableArn");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let id = match (s(table, "TableName"), last(arn)) {
+            ("", "") => continue,
+            ("", l) => l.to_string(),
+            (i, _) => i.to_string(),
+        };
+        described.insert(id.clone());
+        a.names.insert(id.clone());
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        let sse = table.get("SSEDescription").filter(|v| v.is_object());
+        let sse_status = sse.map(|x| s(x, "Status")).unwrap_or("");
+        let sse_type = sse.map(|x| s(x, "SSEType")).unwrap_or("");
+        let kms = sse.map(|x| s(x, "KMSMasterKeyArn")).unwrap_or("");
+        if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+        }
+        let up = sse_status.to_ascii_uppercase();
+        let stype = sse_type.to_ascii_uppercase();
+        let empty_sse =
+            sse.is_none() || (sse_status.is_empty() && sse_type.is_empty() && kms.is_empty());
+        let (status, detail) = if up == "DISABLED" || up == "FAILED" {
+            (
+                Status::NotPq,
+                format!("DynamoDB table {id}: SSEDescription status {sse_status}; enable server-side encryption with a symmetric KMS key (AES-256) or the AWS-owned key"),
+            )
+        } else if empty_sse {
+            (
+                Status::Pq,
+                format!("DynamoDB table {id}: DynamoDB encrypts table data at rest with AES-256 using AWS owned keys by default; explicit KMS encryption and key custody are not verified (inferred)"),
+            )
+        } else if stype.contains("KMS") || !kms.is_empty() {
+            let key_desc = if kms.is_empty() {
+                "an AWS-managed KMS key".to_string()
+            } else {
+                format!("KMS key {kms}")
+            };
+            (
+                Status::Pq,
+                format!("DynamoDB table {id}: SSEDescription status {}, SSEType {}; DynamoDB encrypts table data at rest with AES-256 using {key_desc}; verify key spec, rotation and custody (inferred)", if sse_status.is_empty() { "missing" } else { sse_status }, if sse_type.is_empty() { "missing" } else { sse_type }),
+            )
+        } else if stype.contains("AES") {
+            (
+                Status::Pq,
+                format!("DynamoDB table {id}: SSEDescription SSEType {sse_type}, AES-256 at rest; verify key custody and rotation (inferred)"),
+            )
+        } else {
+            (
+                Status::Info,
+                format!("DynamoDB table {id}: SSEDescription status {}, SSEType {} are not classified; verify server-side encryption and key custody (inferred)", if sse_status.is_empty() { "missing" } else { sse_status }, if sse_type.is_empty() { "missing" } else { sse_type }),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("DynamoDB table {id}"), status, detail)
+                .with_check("aws-dynamodb-encryption"),
+        );
+    }
+    let mut listed = d.dynamodb_listed.clone();
+    listed.sort();
+    listed.dedup();
+    for (region, name) in listed {
+        if described.contains(&name) {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let where_ = if region.is_empty() {
+            String::new()
+        } else {
+            format!(" in {region}")
+        };
+        a.rows.push(
+            Finding::new(
+                format!("DynamoDB table {name}"),
+                Status::Info,
+                format!("DynamoDB table {name}{where_}: encryption metadata was not inspected (no `aws dynamodb describe-table` output for this table); DynamoDB encrypts tables at rest with AES-256 by default, verify explicit KMS encryption and key custody (inferred)"),
+            )
+            .with_check("aws-dynamodb-encryption"),
+        );
+    }
+
     // RDS instances: storage encryption and KMS key reference.
     let mut dbs: Vec<&Value> = d.rds_instances.iter().collect();
     dbs.sort_by(|x, y| s(x, "DBInstanceIdentifier").cmp(s(y, "DBInstanceIdentifier")));
@@ -728,6 +857,66 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
                 detail,
             )
             .with_check("aws-rds-encryption"),
+        );
+    }
+
+    // RDS clusters: storage encryption and KMS key reference.
+    let mut clusters: Vec<&Value> = d.rds_clusters.iter().collect();
+    clusters.sort_by(|x, y| s(x, "DBClusterIdentifier").cmp(s(y, "DBClusterIdentifier")));
+    for cluster in clusters {
+        let arn = s(cluster, "DBClusterArn");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let id = match (s(cluster, "DBClusterIdentifier"), last(arn)) {
+            ("", "") => continue,
+            ("", l) => l.to_string(),
+            (i, _) => i.to_string(),
+        };
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        a.names.insert(id.clone());
+        let engine = s(cluster, "Engine");
+        let engine_s = if engine.is_empty() {
+            String::new()
+        } else {
+            format!(" ({engine})")
+        };
+        let kms = s(cluster, "KmsKeyId");
+        let encrypted = cluster.get("StorageEncrypted").and_then(Value::as_bool);
+        let (status, detail) = match encrypted {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "the default AWS KMS key".to_string()
+                } else {
+                    a.names.insert(kms.to_string());
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!("RDS cluster {id}{engine_s}: StorageEncrypted=true with {key_desc}; RDS encrypts cluster storage with AES-256 using a symmetric KMS key; verify key spec, rotation and custody (inferred)"),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!("RDS cluster {id}{engine_s}: StorageEncrypted=false; storage is not encrypted. Snapshot the cluster and restore a new encrypted cluster with a symmetric KMS key (AES-256)"),
+            ),
+            None => (
+                Status::Info,
+                format!("RDS cluster {id}{engine_s}: StorageEncrypted is missing from the input; verify storage encryption (inferred)"),
+            ),
+        };
+        a.rows.push(
+            Finding::new(
+                format!("RDS cluster {id} storage encryption"),
+                status,
+                detail,
+            )
+            .with_check("aws-rds-cluster-encryption"),
         );
     }
 
@@ -965,6 +1154,39 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
                 verify: Some("pq-doctor cloud aws --online".into()),
             })
         }
+        ("aws-rds-cluster-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("RDS cluster ")?
+                .strip_suffix(" storage encryption")?;
+            Some(Remedy {
+                summary: format!("RDS cluster {id} storage is not encrypted at rest. Enable storage encryption with a symmetric KMS key (AES-256); migrate by restoring from an encrypted cluster snapshot/copy."),
+                steps: vec![
+                    step("Take a cluster snapshot, restore a new cluster from it with encryption using a symmetric KMS key, and cut over during a maintenance window."),
+                    code(
+                        "Snapshot the cluster and restore an encrypted cluster (replace names/engine/region):",
+                        "aws rds create-db-cluster-snapshot --db-cluster-identifier <cluster> --db-cluster-snapshot-identifier <cluster>-pre-encrypt
+aws rds restore-db-cluster-from-snapshot --db-cluster-identifier <new-cluster> --snapshot-identifier <cluster>-pre-encrypt --engine <engine> --kms-key-id <kms-key-arn>",
+                    ),
+                    step("Update the application endpoint/DNS and secrets, verify the restored cluster, then delete the unencrypted cluster after cutover."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-dynamodb-encryption", Status::NotPq) => {
+            let id = f.layer.strip_prefix("DynamoDB table ")?;
+            Some(Remedy {
+                summary: format!("DynamoDB table {id} reports server-side encryption disabled or failed: enable encryption with a symmetric KMS key (AES-256)."),
+                steps: vec![
+                    code(
+                        "Enable DynamoDB server-side encryption with a KMS key:",
+                        "aws dynamodb update-table --table-name <table> --sse-specification Enabled=true,SSEType=KMS",
+                    ),
+                    step("Verify the table's SSEDescription status is ENABLED, the KMS key is symmetric AES-256 with rotation enabled, and key policies/custody are correct."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
         ("aws-efs-encryption", Status::NotPq) => {
             let id = f
                 .layer
@@ -1031,10 +1253,11 @@ pub const ACM_KEY_TYPES: &str =
     "keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1";
 
 /// The regional services `fetch` calls in each region.
-pub const REGIONAL: [&str; 7] = [
+pub const REGIONAL: [&str; 8] = [
     "elasticloadbalancing",
     "apigateway",
     "acm",
+    "dynamodb",
     "ec2",
     "efs",
     "kms",
@@ -1197,6 +1420,51 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
         try_call(
             &mut d,
             r,
+            &["rds", "describe-db-clusters"],
+            "aws rds describe-db-clusters",
+        );
+        match crate::ecs::aws(r, &["dynamodb", "list-tables"]) {
+            Ok(v) => {
+                let names: Vec<String> = v
+                    .get("TableNames")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .filter(|n| !n.is_empty())
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if let Err(e) = d.ingest(&v, Some(r)) {
+                    d.notes
+                        .push(format!("aws dynamodb list-tables in {r}: {e}"));
+                }
+                for table in names {
+                    match crate::ecs::aws(
+                        r,
+                        &["dynamodb", "describe-table", "--table-name", &table],
+                    ) {
+                        Ok(desc) => {
+                            if let Err(e) = d.ingest(&desc, Some(r)) {
+                                d.notes.push(format!(
+                                    "aws dynamodb describe-table {table} in {r}: {e}"
+                                ));
+                            }
+                        }
+                        Err(e) => d.notes.push(format!(
+                            "aws dynamodb describe-table {table} in {r} failed: {e}"
+                        )),
+                    }
+                }
+            }
+            Err(e) => d
+                .notes
+                .push(format!("aws dynamodb list-tables in {r} failed: {e}")),
+        }
+        try_call(
+            &mut d,
+            r,
             &["efs", "describe-file-systems"],
             "aws efs describe-file-systems",
         );
@@ -1292,6 +1560,10 @@ mod tests {
             "s3-get-bucket-encryption.shop-assets.json",
             "s3-get-bucket-encryption.shop-legacy.json",
             "rds-describe-db-instances.eu-west-1.json",
+            "rds-describe-db-clusters.eu-west-1.json",
+            "dynamodb-list-tables.eu-west-1.json",
+            "dynamodb-describe-table.legacy-events.json",
+            "dynamodb-describe-table.shop-orders.json",
             "efs-describe-file-systems.eu-west-1.json",
             "ec2-describe-volumes.eu-west-1.json",
         ] {
@@ -1386,6 +1658,21 @@ mod tests {
                     "aws-s3-encryption"
                 ),
                 (
+                    "DynamoDB table legacy-events",
+                    Status::Pq,
+                    "aws-dynamodb-encryption"
+                ),
+                (
+                    "DynamoDB table shop-orders",
+                    Status::Pq,
+                    "aws-dynamodb-encryption"
+                ),
+                (
+                    "DynamoDB table uninspected-table",
+                    Status::Info,
+                    "aws-dynamodb-encryption"
+                ),
+                (
                     "RDS instance legacy-db storage encryption",
                     Status::NotPq,
                     "aws-rds-encryption"
@@ -1394,6 +1681,16 @@ mod tests {
                     "RDS instance shop-db storage encryption",
                     Status::Pq,
                     "aws-rds-encryption"
+                ),
+                (
+                    "RDS cluster legacy-aurora storage encryption",
+                    Status::NotPq,
+                    "aws-rds-cluster-encryption"
+                ),
+                (
+                    "RDS cluster shop-aurora storage encryption",
+                    Status::Pq,
+                    "aws-rds-cluster-encryption"
                 ),
                 (
                     "EFS file system fs-0123456789abcdef0 encryption",
@@ -1456,11 +1753,19 @@ mod tests {
         );
         assert!(detail(12).contains("SSE-S3") && a.rows[12].inferred());
         assert!(detail(13).contains("SSE-S3 (AES-256) by default"));
-        assert!(detail(14).contains("StorageEncrypted=false"));
-        assert!(detail(15).contains("StorageEncrypted=true"));
-        assert!(detail(16).contains("Encrypted=true") && detail(17).contains("Encrypted=false"));
-        assert!(detail(18).contains("Encrypted=true") && detail(19).contains("Encrypted=false"));
-        assert!(detail(20).contains("enabled") && detail(21).contains("disabled"));
+        assert!(
+            detail(14).contains("AWS owned keys")
+                && detail(15).contains("SSEType KMS")
+                && detail(15).contains("KMS key")
+        );
+        assert!(detail(16).contains("not inspected"));
+        assert!(detail(17).contains("StorageEncrypted=false"));
+        assert!(detail(18).contains("StorageEncrypted=true"));
+        assert!(detail(19).contains("StorageEncrypted=false"));
+        assert!(detail(20).contains("StorageEncrypted=true"));
+        assert!(detail(21).contains("Encrypted=true") && detail(22).contains("Encrypted=false"));
+        assert!(detail(23).contains("Encrypted=true") && detail(24).contains("Encrypted=false"));
+        assert!(detail(25).contains("enabled") && detail(26).contains("disabled"));
         assert_eq!(a.account.as_deref(), Some("123456789012"));
         assert_eq!(
             a.regions.iter().collect::<Vec<_>>(),
@@ -1504,27 +1809,36 @@ mod tests {
         assert!(kms.summary.contains("66666666-7777-8888-9999-000000000000"));
         assert!(remedy(&a.rows[10]).is_none());
         assert!(remedy(&a.rows[12]).is_none() && remedy(&a.rows[13]).is_none());
-        let rds = remedy(&a.rows[14]).unwrap();
+        let rds = remedy(&a.rows[17]).unwrap();
         assert!(rds.summary.contains("legacy-db"));
         assert!(rds.steps[1]
             .code
             .as_deref()
             .unwrap()
             .contains("copy-db-snapshot"));
-        let efs = remedy(&a.rows[17]).unwrap();
+        assert!(remedy(&a.rows[14]).is_none() && remedy(&a.rows[15]).is_none());
+        let cluster = remedy(&a.rows[19]).unwrap();
+        assert!(cluster.summary.contains("legacy-aurora"));
+        assert!(cluster.steps[1]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("restore-db-cluster-from-snapshot"));
+        assert!(remedy(&a.rows[21]).is_none());
+        let efs = remedy(&a.rows[22]).unwrap();
         assert!(efs.steps[0]
             .code
             .as_deref()
             .unwrap()
             .contains("create-file-system"));
-        let vol = remedy(&a.rows[19]).unwrap();
+        assert!(remedy(&a.rows[23]).is_none());
+        let vol = remedy(&a.rows[24]).unwrap();
         assert!(vol.steps[0]
             .code
             .as_deref()
             .unwrap()
             .contains("copy-snapshot"));
-        assert!(remedy(&a.rows[18]).is_none());
-        let ebs = remedy(&a.rows[21]).unwrap();
+        let ebs = remedy(&a.rows[26]).unwrap();
         assert!(ebs.steps[0]
             .code
             .as_deref()
@@ -1635,12 +1949,14 @@ mod tests {
                 "elasticloadbalancing.eu-west-1.amazonaws.com",
                 "apigateway.eu-west-1.amazonaws.com",
                 "acm.eu-west-1.amazonaws.com",
+                "dynamodb.eu-west-1.amazonaws.com",
                 "efs.eu-west-1.amazonaws.com",
                 "kms.eu-west-1.amazonaws.com",
                 "rds.eu-west-1.amazonaws.com",
                 "elasticloadbalancing.us-east-1.amazonaws.com",
                 "apigateway.us-east-1.amazonaws.com",
                 "acm.us-east-1.amazonaws.com",
+                "dynamodb.us-east-1.amazonaws.com",
                 "ec2.us-east-1.amazonaws.com",
                 "efs.us-east-1.amazonaws.com",
                 "kms.us-east-1.amazonaws.com",
