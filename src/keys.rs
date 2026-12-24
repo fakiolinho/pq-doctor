@@ -4,8 +4,8 @@
 //! This is a file inventory: PEM certificates (`BEGIN CERTIFICATE`), DER
 //! certificates, SSH public-key lines (known_hosts, authorized_keys, `*.pub`),
 //! and metadata from Java JKS keystores (trusted certificates and private-key
-//! entry certificate chains), PEM public keys, JWK/JWKS metadata and
-//! OpenSSH certificates. Private-key PEM headers are reported as metadata-only
+//! entry certificate chains), PKCS#7/CMS certificate bundles (PEM or DER),
+//! PEM public keys, JWK/JWKS metadata and OpenSSH certificates. Private-key PEM headers are reported as metadata-only
 //! `private-key` info rows (never parsed); PKCS#12/JCEKS/BCFKS files are
 //! recognized by header/extension and reported as metadata-only. It never
 //! decrypts private keys, never prints key material, and contacts nothing.
@@ -149,23 +149,44 @@ impl Scanner {
             rest = &after[end + END_CERT.len()..];
         }
         if !pem_certs.is_empty() {
-            let ders: Vec<Vec<u8>> = pem_certs.iter().map(|(d, _)| d.clone()).collect();
-            let chain = chain_for_bundle(&ders);
-            let leaf_sha = chain
-                .as_ref()
-                .and_then(|c| c.chain.first().map(|x| x.info.sha256.clone()));
-            for (_, info) in pem_certs {
-                let mut f = cert_finding(&rel, &info);
-                if let Some(c) = &chain {
-                    if leaf_sha.as_deref() == Some(info.sha256.as_str()) {
-                        f = attach_chain(f, c);
-                    }
-                }
-                self.out.findings.push(f);
-            }
+            found = true;
+            self.out.findings.extend(bundle_findings(&rel, pem_certs));
         }
 
-        // A single DER certificate or public key (SPKI / PKCS#1 RSA).
+        // PEM PKCS#7/CMS certificate bundles (e.g. .p7b exported as PEM).
+        let mut pkcs7_certs: Vec<(Vec<u8>, CertInfo)> = Vec::new();
+        for (begin, end) in [
+            ("-----BEGIN PKCS7-----", "-----END PKCS7-----"),
+            ("-----BEGIN CMS-----", "-----END CMS-----"),
+        ] {
+            let mut rest = text.as_ref();
+            while let Some(start) = rest.find(begin) {
+                let after = &rest[start + begin.len()..];
+                let Some(end_pos) = after.find(end) else {
+                    break;
+                };
+                let b64: String = after[..end_pos]
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                if let Ok(der) = BASE64.decode(b64) {
+                    for cert_der in parse_pkcs7_der(&der) {
+                        if let Some(info) = cert::parse(&cert_der) {
+                            pkcs7_certs.push((cert_der, info));
+                        }
+                    }
+                }
+                rest = &after[end_pos + end.len()..];
+            }
+        }
+        if !pkcs7_certs.is_empty() {
+            found = true;
+            self.out
+                .findings
+                .extend(bundle_findings(&format!("{rel} (PKCS#7)"), pkcs7_certs));
+        }
+
+        // A single DER certificate, PKCS#7 bundle or public key (SPKI / PKCS#1 RSA).
         if !found && bytes.first() == Some(&0x30) {
             if let Some(info) = cert::parse(&bytes) {
                 self.out.findings.push(cert_finding(&rel, &info));
@@ -173,6 +194,16 @@ impl Scanner {
                 .or_else(|| cert::parse_rsa_public_key_der(&bytes))
             {
                 self.out.findings.push(public_key_finding(&rel, &pk, "DER"));
+            } else {
+                let certs: Vec<(Vec<u8>, CertInfo)> = parse_pkcs7_der(&bytes)
+                    .into_iter()
+                    .filter_map(|der| cert::parse(&der).map(|info| (der, info)))
+                    .collect();
+                if !certs.is_empty() {
+                    self.out
+                        .findings
+                        .extend(bundle_findings(&format!("{rel} (PKCS#7)"), certs));
+                }
             }
         }
 
@@ -518,6 +549,91 @@ impl<'a> JksReader<'a> {
     }
 }
 
+struct DerTlv<'a> {
+    tag: u8,
+    content: &'a [u8],
+    full: &'a [u8],
+}
+
+fn der_tlv(input: &[u8]) -> Option<DerTlv<'_>> {
+    let (&tag, rest) = input.split_first()?;
+    let (&first, rest) = rest.split_first()?;
+    let (len, hdr) = if first & 0x80 == 0 {
+        (first as usize, 2usize)
+    } else {
+        let n = (first & 0x7f) as usize;
+        if n == 0 || n > 4 || rest.len() < n {
+            return None;
+        }
+        let mut len = 0usize;
+        for b in &rest[..n] {
+            len = (len << 8) | *b as usize;
+        }
+        (len, 2 + n)
+    };
+    let end = hdr.checked_add(len)?;
+    if end > input.len() {
+        return None;
+    }
+    Some(DerTlv {
+        tag,
+        content: &input[hdr..end],
+        full: &input[..end],
+    })
+}
+
+fn der_children(input: &[u8]) -> Vec<DerTlv<'_>> {
+    let mut out = Vec::new();
+    let mut rest = input;
+    while !rest.is_empty() {
+        let Some(tlv) = der_tlv(rest) else { break };
+        let full_len = tlv.full.len();
+        out.push(tlv);
+        rest = &rest[full_len..];
+    }
+    out
+}
+
+/// Extract certificate DER blobs from a PKCS#7/CMS SignedData (`ContentInfo`
+/// with OID 1.2.840.113549.1.7.2). Minimal DER reader: definite lengths only,
+/// no signature/content verification, no private material. Returns empty when
+/// the input is not a SignedData content info.
+fn parse_pkcs7_der(bytes: &[u8]) -> Vec<Vec<u8>> {
+    const SIGNED_DATA_OID: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02];
+    let Some(top) = der_tlv(bytes) else {
+        return Vec::new();
+    };
+    if top.tag != 0x30 {
+        return Vec::new();
+    }
+    let content_info = der_children(top.content);
+    if content_info.len() < 3 {
+        return Vec::new();
+    }
+    if content_info[1].tag != 0x06 || content_info[1].content != SIGNED_DATA_OID {
+        return Vec::new();
+    }
+    let wrapper = &content_info[2];
+    if wrapper.tag != 0xa0 {
+        return Vec::new();
+    }
+    let Some(signed_data) = der_tlv(wrapper.content) else {
+        return Vec::new();
+    };
+    if signed_data.tag != 0x30 {
+        return Vec::new();
+    }
+    let fields = der_children(signed_data.content);
+    let Some(certs_field) = fields.iter().skip(3).find(|f| f.tag == 0xa0) else {
+        return Vec::new();
+    };
+    der_children(certs_field.content)
+        .into_iter()
+        .filter(|c| c.tag == 0x30)
+        .map(|c| c.full.to_vec())
+        .collect()
+}
+
 fn parse_jks(bytes: &[u8]) -> std::result::Result<ParsedJks, String> {
     let mut r = JksReader { bytes, pos: 0 };
     let magic = r.u32()?;
@@ -592,6 +708,28 @@ fn now_unix() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+/// Certificate rows for a multi-certificate bundle, attaching chain validation
+/// evidence to the leaf when the certificates link into a chain.
+fn bundle_findings(path: &str, certs: Vec<(Vec<u8>, CertInfo)>) -> Vec<Finding> {
+    let ders: Vec<Vec<u8>> = certs.iter().map(|(d, _)| d.clone()).collect();
+    let chain = chain_for_bundle(&ders);
+    let leaf_sha = chain
+        .as_ref()
+        .and_then(|c| c.chain.first().map(|x| x.info.sha256.clone()));
+    certs
+        .into_iter()
+        .map(|(_, info)| {
+            let mut f = cert_finding(path, &info);
+            if let Some(c) = &chain {
+                if leaf_sha.as_deref() == Some(info.sha256.as_str()) {
+                    f = attach_chain(f, c);
+                }
+            }
+            f
+        })
+        .collect()
 }
 
 /// Validate a local bundle/chain (expiry, links, signatures, CA constraints;
@@ -1208,7 +1346,7 @@ fn ssh_finding(path: &str, kind: &str) -> Finding {
 
 pub fn footer(scan: &Scan) -> String {
     let mut s = format!(
-        "Scanned {} file(s) ({} bytes) for certificates, PEM public keys, SSH public keys/certificates, JWK/JWKS metadata, private-key headers and keystore/truststore metadata. Certificates, PEM public keys, SSH keys/certificate leaf+CA keys, JWK metadata and JKS private-key entries are graded by their key/certificate algorithms; private-key blocks are reported as metadata-only and never decrypted/parsed; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
+        "Scanned {} file(s) ({} bytes) for certificates (including PKCS#7/CMS bundles), PEM public keys, SSH public keys/certificates, JWK/JWKS metadata, private-key headers and keystore/truststore metadata. Certificates, PEM public keys, SSH keys/certificate leaf+CA keys, JWK metadata and JKS private-key entries are graded by their key/certificate algorithms; private-key blocks are reported as metadata-only and never decrypted/parsed; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
         scan.files, scan.bytes_read
     );
     if scan.skipped_large > 0 {
