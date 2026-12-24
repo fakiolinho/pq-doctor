@@ -5,7 +5,7 @@ A post-quantum host can run classical containers. Each image brings its own Open
 | You want to | Run | Guide |
 |---|---|---|
 | Audit every running container from the host | `pq-doctor docker` | [Docker](../../guides/docker.md#audit-running-containers-from-the-host) |
-| Use pq-doctor in Docker Desktop | `docker extension install fakiolinho/pq-doctor-extension:0.53.0` | [Docker Desktop extension](../../guides/docker.md#docker-desktop-extension) |
+| Use pq-doctor in Docker Desktop | `docker extension install fakiolinho/pq-doctor-extension:0.54.0` | [Docker Desktop extension](../../guides/docker.md#docker-desktop-extension) |
 | The same, without exec'ing into containers | `pq-doctor docker --no-exec` | [Docker](../../guides/docker.md#without-exec-docker-no-exec) |
 | Check an image without running it (CI, before deploy) | `docker save myimg \| pq-doctor image - --strict` | [Container images](../../guides/images.md) |
 | Check what services offer on a Docker network | `docker run --network ... ghcr.io/fakiolinho/pq-doctor probe ...` | [Docker](../../guides/docker.md#probe-services-on-a-docker-network) |

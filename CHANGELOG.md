@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.54.0 - 2026-12-24
+
 ### Added
 
 - **Certificate Policies, CRL/OCSP/AIA metadata and OpenSSL `TRUSTED CERTIFICATE` PEM support in `pq-doctor keys`.** `x509-cert` evidence gains `policies`, `crl_urls`, `ocsp_urls` and `ca_issuer_urls` (URLs redacted; reported only, never fetched or queried; report schema `1.10`); PEM `TRUSTED CERTIFICATE` blocks are parsed as certificates. Docs/schema/tests updated.
