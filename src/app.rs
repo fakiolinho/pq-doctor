@@ -1186,6 +1186,9 @@ impl BPlist<'_> {
                 }
                 let mut v = Vec::new();
                 for k in 0..n {
+                    if self.budget.get() == 0 {
+                        break;
+                    }
                     let r = pos + k * self.ref_size;
                     let i = be_uint(self.b.get(r..r + self.ref_size)?);
                     v.push(self.obj(i, depth + 1).unwrap_or(PVal::Other));
@@ -1199,6 +1202,9 @@ impl BPlist<'_> {
                 }
                 let mut d = Vec::new();
                 for k in 0..n {
+                    if self.budget.get() == 0 {
+                        break;
+                    }
                     let kr = pos + k * self.ref_size;
                     let vr = pos + (n + k) * self.ref_size;
                     let ki = be_uint(self.b.get(kr..kr + self.ref_size)?);

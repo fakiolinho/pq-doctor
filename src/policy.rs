@@ -37,11 +37,15 @@ pub struct Policy {
     #[serde(default)]
     pub assessor_keys: Vec<String>,
     #[serde(default)]
+    pub assessor_pq_keys: Vec<String>,
+    #[serde(default)]
     pub require_transparency: bool,
     #[serde(default)]
     pub require_transparency_pin: bool,
     #[serde(default)]
     pub transparency_keys: Vec<String>,
+    #[serde(default)]
+    pub transparency_pq_keys: Vec<String>,
     #[serde(default)]
     pub max_age_days: Option<u64>,
     #[serde(default)]
@@ -95,9 +99,15 @@ pub fn load(bytes: &[u8]) -> Result<Policy> {
             }
         }
     }
-    for key in &policy.operator_pq_keys {
-        if let Err(e) = verify::parse_pq_key(key) {
-            bail!("policy operator_pq_keys: {e}");
+    for (field, list) in [
+        ("operator_pq_keys", &policy.operator_pq_keys),
+        ("assessor_pq_keys", &policy.assessor_pq_keys),
+        ("transparency_pq_keys", &policy.transparency_pq_keys),
+    ] {
+        for key in list {
+            if let Err(e) = verify::parse_pq_key(key) {
+                bail!("policy {field}: {e}");
+            }
         }
     }
     for p in &policy.allowed_profiles {
@@ -230,6 +240,16 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     a.fingerprint
                 ));
             }
+            if !policy.assessor_pq_keys.is_empty() {
+                let pk = a.pq_public_key.as_deref().unwrap_or("");
+                let fp = a.pq_fingerprint.as_deref().unwrap_or("");
+                if pk.is_empty() || !key_in_list(&policy.assessor_pq_keys, pk, fp) {
+                    problems.push(format!(
+                        "policy: assessor PQ signer {} is not in assessor_pq_keys",
+                        if fp.is_empty() { "<missing>" } else { fp }
+                    ));
+                }
+            }
         }
         None if need_assessor => {
             problems.push(
@@ -260,6 +280,16 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     "policy: transparency signer {} is not in transparency_keys",
                     t.fingerprint
                 ));
+            }
+            if !policy.transparency_pq_keys.is_empty() {
+                let pk = t.pq_public_key.as_deref().unwrap_or("");
+                let fp = t.pq_fingerprint.as_deref().unwrap_or("");
+                if pk.is_empty() || !key_in_list(&policy.transparency_pq_keys, pk, fp) {
+                    problems.push(format!(
+                        "policy: transparency PQ signer {} is not in transparency_pq_keys",
+                        if fp.is_empty() { "<missing>" } else { fp }
+                    ));
+                }
             }
             if t.status != "logged" {
                 problems.push(format!(

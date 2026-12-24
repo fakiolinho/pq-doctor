@@ -677,7 +677,20 @@ fn go_clis(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
         .iter()
         .filter_map(|name| {
             let p = which(name)?;
-            let bytes = std::fs::read(&p).ok()?;
+            let meta = std::fs::metadata(&p).ok()?;
+            if !meta.is_file() || meta.len() > 256 << 20 {
+                return None;
+            }
+            use std::io::Read as _;
+            let mut bytes = Vec::new();
+            std::fs::File::open(&p)
+                .ok()?
+                .take((256 << 20) + 1)
+                .read_to_end(&mut bytes)
+                .ok()?;
+            if bytes.len() as u64 > 256 << 20 {
+                return None;
+            }
             let (maj, min) = go_version(&bytes)?;
             let layer = format!("{name} (Go CLI)");
             if mlkem_off && (maj, min) >= (1, 24) {
@@ -720,7 +733,21 @@ pub fn go_finding(layer: String, (maj, min): (u32, u32)) -> Finding {
 }
 
 fn plist_version(app: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(app.join("Contents/Info.plist")).ok()?;
+    use std::io::Read as _;
+    let path = app.join("Contents/Info.plist");
+    let meta = std::fs::metadata(&path).ok()?;
+    if !meta.is_file() || meta.len() > 4 << 20 {
+        return None;
+    }
+    let mut text = String::new();
+    std::fs::File::open(&path)
+        .ok()?
+        .take((4 << 20) + 1)
+        .read_to_string(&mut text)
+        .ok()?;
+    if text.len() > 4 << 20 {
+        return None;
+    }
     let i = text.find("<key>CFBundleShortVersionString</key>")?;
     let rest = &text[i..];
     let s = rest.find("<string>")? + 8;
@@ -1059,9 +1086,20 @@ fn ssh_keys() -> Option<Finding> {
             if !file.ends_with(".pub") {
                 continue;
             }
-            let Ok(text) = std::fs::read_to_string(e.path()) else {
-                continue;
+            use std::io::Read as _;
+            let meta = match std::fs::metadata(e.path()) {
+                Ok(m) if m.is_file() && m.len() <= 64 << 10 => m,
+                _ => continue,
             };
+            let _ = meta;
+            let mut text = String::new();
+            if std::fs::File::open(e.path())
+                .and_then(|f| f.take((64 << 10) + 1).read_to_string(&mut text))
+                .is_err()
+                || text.len() > 64 << 10
+            {
+                continue;
+            }
             // Keys from another home (under sudo) by their full path.
             let name = if home.as_deref() == Some(h.as_path()) {
                 file

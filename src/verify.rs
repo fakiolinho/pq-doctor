@@ -381,8 +381,9 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// Check a pack. `key` pins the signer (a base64 public key or its
 /// fingerprint). An error means the input isn't a readable zip at all;
 /// anything wrong inside a zip is a problem in the verdict.
+#[allow(dead_code)]
 pub fn verify<R: Read + Seek>(r: R, key: Option<&str>, lim: &Limits) -> Result<Verdict> {
-    verify_with(r, key, None, None, None, lim)
+    verify_with(r, key, None, None, None, None, lim)
 }
 
 /// Like [`verify`], with optional independent trust anchors: the assessor
@@ -392,7 +393,8 @@ pub fn verify_with<R: Read + Seek>(
     key: Option<&str>,
     pq_key: Option<&str>,
     assessor_key: Option<&str>,
-    transparency: Option<(&[u8], Option<&str>)>,
+    assessor_pq_key: Option<&str>,
+    transparency: Option<(&[u8], Option<&str>, Option<&str>)>,
     lim: &Limits,
 ) -> Result<Verdict> {
     let mut v = Verdict::default();
@@ -709,6 +711,7 @@ pub fn verify_with<R: Read + Seek>(
                     &manifest_bytes,
                     m.created_at_unix,
                     assessor_key,
+                    assessor_pq_key,
                 );
                 v.assessor = assessor;
                 v.problems.extend(problems);
@@ -723,13 +726,14 @@ pub fn verify_with<R: Read + Seek>(
     }
 
     // 8. Detached transparency/revocation statement, when supplied.
-    if let Some((bytes, pin)) = transparency {
+    if let Some((bytes, pin, pq_pin)) = transparency {
         let (statement, problems) = crate::transparency::validate(
             bytes,
             &manifest_bytes,
             attestation_bytes_for_trust.as_deref(),
             m.created_at_unix,
             pin,
+            pq_pin,
         );
         v.transparency = statement;
         v.problems.extend(problems);

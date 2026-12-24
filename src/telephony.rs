@@ -63,15 +63,32 @@ fn includes(text: &str) -> Vec<String> {
 }
 
 fn read(path: &Path) -> Option<String> {
-    match std::fs::read_to_string(path) {
-        Ok(t) => Some(t),
+    use std::io::Read as _;
+    match std::fs::metadata(path) {
+        Ok(m) if !m.is_file() || m.len() > 2 << 20 => return None,
+        Ok(_) => {}
         Err(e) => {
             if e.kind() == std::io::ErrorKind::PermissionDenied {
                 crate::privs::limited(crate::privs::Need::Config, path.display().to_string());
             }
-            None
+            return None;
         }
     }
+    let file = match std::fs::File::open(path) {
+        Ok(f) => f,
+        Err(e) => {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                crate::privs::limited(crate::privs::Need::Config, path.display().to_string());
+            }
+            return None;
+        }
+    };
+    let mut s = String::new();
+    file.take((2 << 20) + 1).read_to_string(&mut s).ok()?;
+    if s.len() > 2 << 20 {
+        return None;
+    }
+    Some(s)
 }
 
 /// An info row for a PBX whose config exists but this user can't read: the

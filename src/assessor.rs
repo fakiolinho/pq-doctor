@@ -119,6 +119,8 @@ pub struct AssessorOut {
     pub pq_algorithm: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pq_fingerprint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pq_public_key: Option<String>,
     pub pq_signature_verified: bool,
     pub pinned: bool,
 }
@@ -130,6 +132,7 @@ pub fn validate(
     manifest_bytes: &[u8],
     manifest_created_at_unix: i64,
     pin: Option<&str>,
+    pq_pin: Option<&str>,
 ) -> (Option<AssessorOut>, Vec<String>) {
     let mut problems = Vec::new();
     let value: Value = match serde_json::from_slice(bytes) {
@@ -225,6 +228,27 @@ pub fn validate(
         }
     }
 
+    if let Some(expected) = pq_pin {
+        match &check.pq_public_key {
+            Some(pq_pk) => {
+                let pk = base64::Engine::decode(
+                    &base64::engine::general_purpose::STANDARD,
+                    pq_pk.as_bytes(),
+                )
+                .unwrap_or_default();
+                let fp = verify::fingerprint(&pk);
+                if !verify::key_matches(expected, &pk, &fp) {
+                    problems.push(format!(
+                        "assessor: the endorsement's ML-DSA-65 key is {fp}, not the expected PQ key {}",
+                        expected.trim()
+                    ));
+                }
+            }
+            None => problems.push(
+                "assessor: --assessor-pq-key was given but the endorsement has no ML-DSA-65 signature".into(),
+            ),
+        }
+    }
     let out = AssessorOut {
         format: doc.format,
         assessor: doc.assessor,
@@ -238,6 +262,7 @@ pub fn validate(
         signature_verified: check.signature_verified,
         pq_algorithm: check.pq_algorithm,
         pq_fingerprint: check.pq_fingerprint,
+        pq_public_key: check.pq_public_key,
         pq_signature_verified: check.pq_signature_verified,
         pinned,
     };
@@ -262,14 +287,23 @@ fn now_unix() -> u64 {
 pub fn countersign_pack(
     input: &Path,
     expected_key: Option<&str>,
+    expected_pq_key: Option<&str>,
     sign_key: &Path,
     pq_key: &Path,
     name: Option<&str>,
     statement: Option<&str>,
 ) -> Result<Countersigned> {
     let mut f = File::open(input).with_context(|| format!("reading {}", input.display()))?;
-    let verdict = verify::verify(BufReader::new(&mut f), expected_key, &verify::LIMITS)
-        .with_context(|| format!("{} is not an evidence pack", input.display()))?;
+    let verdict = verify::verify_with(
+        BufReader::new(&mut f),
+        expected_key,
+        expected_pq_key,
+        None,
+        None,
+        None,
+        &verify::LIMITS,
+    )
+    .with_context(|| format!("{} is not an evidence pack", input.display()))?;
     if !verdict.verified {
         bail!(
             "{} did not verify: {}",

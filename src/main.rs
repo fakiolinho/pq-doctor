@@ -1320,12 +1320,18 @@ enum Cmd {
         /// Pin the independent assessor's Ed25519 key or fingerprint (requires an ASSESSOR.json endorsement)
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         assessor_key: Option<String>,
+        /// Pin the independent assessor's ML-DSA-65 key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        assessor_pq_key: Option<String>,
         /// A signed transparency/revocation statement (JSON) to check against the pack
         #[arg(long, value_name = "FILE")]
         transparency: Option<PathBuf>,
         /// Pin the transparency signer's Ed25519 key or fingerprint
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key, requires = "transparency")]
         transparency_key: Option<String>,
+        /// Pin the transparency signer's ML-DSA-65 key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key, requires = "transparency")]
+        transparency_pq_key: Option<String>,
         /// Enforce a local verification policy (JSON, pq-doctor-policy/1)
         #[arg(long, value_name = "FILE")]
         policy: Option<PathBuf>,
@@ -1508,6 +1514,9 @@ enum Cmd {
         /// Pin the pack's signer: base64 Ed25519 public key or its fingerprint
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the pack's ML-DSA-65 co-signer key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
         /// Assessor or organisation name recorded in ASSESSOR.json
         #[arg(long, value_name = "NAME", value_parser = assessor::parse_name)]
         assessor: Option<String>,
@@ -1523,6 +1532,9 @@ enum Cmd {
         /// Pin the pack's signer: base64 Ed25519 public key or its fingerprint
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the pack's ML-DSA-65 co-signer key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
         /// Statement status: logged (default) or revoked
         #[arg(long, default_value = "logged", value_parser = ["logged", "revoked"])]
         status: String,
@@ -2467,7 +2479,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
 
 /// A JSON file given on the command line.
 fn read_json(p: &std::path::Path) -> Result<serde_json::Value> {
-    let raw = std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
+    let raw = read_limited(p, 64 << 20)?;
     serde_json::from_slice(&raw).with_context(|| format!("{} is not JSON", p.display()))
 }
 
@@ -3192,8 +3204,10 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             key,
             pq_key,
             assessor_key,
+            assessor_pq_key,
             transparency,
             transparency_key,
+            transparency_pq_key,
             policy,
             live,
         }) => {
@@ -3212,9 +3226,14 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 key.as_deref(),
                 pq_key.as_deref(),
                 assessor_key.as_deref(),
-                transparency_bytes
-                    .as_deref()
-                    .map(|b| (b, transparency_key.as_deref())),
+                assessor_pq_key.as_deref(),
+                transparency_bytes.as_deref().map(|b| {
+                    (
+                        b,
+                        transparency_key.as_deref(),
+                        transparency_pq_key.as_deref(),
+                    )
+                }),
                 &verify::LIMITS,
             )
             .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
@@ -4510,6 +4529,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Countersign {
             pack,
             key,
+            pq_key,
             assessor,
             statement,
         }) => {
@@ -4517,6 +4537,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let res = assessor::countersign_pack(
                 pack,
                 key.as_deref(),
+                pq_key.as_deref(),
                 cli.sign_key.as_deref().expect("validated in resolve"),
                 cli.sign_pq_key.as_deref().expect("validated in resolve"),
                 assessor.as_deref(),
@@ -4540,6 +4561,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Transparency {
             pack,
             key,
+            pq_key,
             status,
             log,
             reason,
@@ -4548,6 +4570,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let res = transparency::issue_pack(
                 pack,
                 key.as_deref(),
+                pq_key.as_deref(),
                 status,
                 log.as_deref(),
                 reason.as_deref(),

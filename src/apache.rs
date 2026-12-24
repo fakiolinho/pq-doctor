@@ -100,8 +100,33 @@ fn read_file(
         return;
     }
     seen.push(path.to_path_buf());
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
+    let canon_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let canon_path = match std::fs::canonicalize(path) {
+        Ok(p) if p.starts_with(&canon_root) => p,
+        _ => return,
+    };
+    let text = match std::fs::File::open(&canon_path) {
+        Ok(f) => {
+            if !f
+                .metadata()
+                .map(|m| m.is_file() && m.len() <= 2 << 20)
+                .unwrap_or(false)
+            {
+                let shown = path.strip_prefix(root).unwrap_or(path);
+                cfg.unreadable.push(format!("/{}", shown.display()));
+                return;
+            }
+            use std::io::Read as _;
+            let mut s = String::new();
+            match f.take((2 << 20) + 1).read_to_string(&mut s) {
+                Ok(_) if s.len() <= 2 << 20 => s,
+                _ => {
+                    let shown = path.strip_prefix(root).unwrap_or(path);
+                    cfg.unreadable.push(format!("/{}", shown.display()));
+                    return;
+                }
+            }
+        }
         Err(_) => {
             let shown = path.strip_prefix(root).unwrap_or(path);
             cfg.unreadable.push(format!("/{}", shown.display()));

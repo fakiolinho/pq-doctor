@@ -174,6 +174,8 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
 | `require_pq_signature` | Require a verified ML-DSA-65 co-signature |
 | `require_operator_pin`, `operator_keys` | Require `--key` and/or an allow-list match for the pack signer |
 | `operator_pq_keys` | Allow only listed ML-DSA-65 co-signer keys/fingerprints (base64 public key or its fingerprint); a missing or mismatched PQ co-signature fails closed |
+| `assessor_pq_keys` | Allow only listed ML-DSA-65 keys/fingerprints for `ASSESSOR.json`; missing/mismatched PQ signature fails closed |
+| `transparency_pq_keys` | Allow only listed ML-DSA-65 keys/fingerprints for transparency statements; missing/mismatched PQ signature fails closed |
 | `require_assessor`, `require_assessor_pin`, `assessor_keys` | Require `ASSESSOR.json`, `--assessor-key` and/or an allow-list match |
 | `require_transparency`, `require_transparency_pin`, `transparency_keys` | Require `--transparency`, `--transparency-key` and/or an allow-list match; status must be `logged` |
 | `max_age_days` | Fail when the attestation is older than this at verification time |

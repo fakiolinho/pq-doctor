@@ -91,19 +91,54 @@ struct ReportIn {
 
 /// Run the engine's CLI; its trimmed stdout.
 fn run(engine: Engine, args: &[&str]) -> Result<String> {
+    use std::io::Read as _;
+    use std::process::Stdio;
+    const CAP: usize = 64 << 20;
     let cli = engine.cli();
-    let out = Command::new(cli)
+    let mut child = Command::new(cli)
         .args(args)
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .with_context(|| format!("running `{cli}` (is it installed and on PATH?)"))?;
-    if !out.status.success() {
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let out_thread = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(p) = stdout {
+            let _ = p.take(CAP as u64 + 1).read_to_end(&mut v);
+        }
+        let truncated = v.len() > CAP;
+        v.truncate(CAP);
+        (v, truncated)
+    });
+    let err_thread = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(p) = stderr {
+            let _ = p.take(CAP as u64 + 1).read_to_end(&mut v);
+        }
+        let truncated = v.len() > CAP;
+        v.truncate(CAP);
+        (v, truncated)
+    });
+    let status = child.wait()?;
+    let (out, out_trunc) = out_thread.join().unwrap_or_default();
+    let (err, err_trunc) = err_thread.join().unwrap_or_default();
+    if !status.success() {
+        let mut msg = String::from_utf8_lossy(&err).trim().to_string();
+        if err_trunc {
+            msg.push_str(" [stderr truncated]");
+        }
+        bail!("{cli} {}: {msg}", args.first().unwrap_or(&""));
+    }
+    if out_trunc {
         bail!(
-            "{cli} {}: {}",
-            args.first().unwrap_or(&""),
-            String::from_utf8_lossy(&out.stderr).trim()
+            "{cli} {}: output over the 64 MiB limit",
+            args.first().unwrap_or(&"")
         );
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Ok(String::from_utf8_lossy(&out).trim().to_string())
 }
 
 fn docker(args: &[&str]) -> Result<String> {

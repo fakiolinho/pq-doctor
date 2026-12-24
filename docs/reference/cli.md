@@ -320,7 +320,7 @@ It also takes `--asset`, the label flags, `--strict`, `--min-coverage`, `--profi
 ## `countersign`
 
 ```
-pq-doctor countersign <PACK> -o <FILE.zip> --sign-key <FILE> --sign-pq-key <FILE> [--key <KEY>] [--assessor <NAME>] [--statement <TEXT>]
+pq-doctor countersign <PACK> -o <FILE.zip> --sign-key <FILE> --sign-pq-key <FILE> [--key <KEY>] [--pq-key <KEY>] [--assessor <NAME>] [--statement <TEXT>]
 ```
 
 Verify an attestation pack and add an independent assessor's countersignature. The original `MANIFEST.json`, signatures and evidence files are unchanged; the output zip adds `ASSESSOR.json` (`pq-doctor-assessor-endorsement/1`) containing the assessor name, statement, review timestamp and the SHA-256 of the pack's exact manifest, signed with Ed25519 and ML-DSA-65. `verify` checks this sidecar when present.
@@ -339,7 +339,7 @@ A pack already carrying `ASSESSOR.json` is refused; one endorsement per pack. `-
 ## `transparency`
 
 ```
-pq-doctor transparency <PACK> -o <FILE.json> --sign-key <FILE> --sign-pq-key <FILE> [--key <KEY>] [--status logged|revoked] [--log <NAME>] [--reason <TEXT>]
+pq-doctor transparency <PACK> -o <FILE.json> --sign-key <FILE> --sign-pq-key <FILE> [--key <KEY>] [--pq-key <KEY>] [--status logged|revoked] [--log <NAME>] [--reason <TEXT>]
 ```
 
 Verify an attestation pack and issue a detached `pq-doctor-transparency/1` statement recording the exact `MANIFEST.json` and `attestation.json` SHA-256 hashes and a status, signed with Ed25519 and ML-DSA-65 by the log or registry operator. `pq-doctor verify <PACK> --transparency <FILE>` checks it offline; a `revoked` statement makes verification fail.
@@ -373,6 +373,8 @@ Verify an attestation pack and issue a detached `pq-doctor-transparency/1` state
 | `--transparency-key <KEY>` | Pin the transparency signer's Ed25519 key or fingerprint (requires `--transparency`) |
 | `--policy <FILE>` | Enforce a local `pq-doctor-policy/1` JSON policy: required attestation/PQ signature, pinned or allow-listed operator/assessor/transparency keys, profile/transport status allow-lists, maximum ages and live requirement |
 | `--pq-key <KEY>` | Pin the ML-DSA-65 co-signer key or fingerprint (base64 public key or 32 hex digits); fails if the pack has no PQ co-signature or uses another key |
+| `--assessor-pq-key <KEY>` | Pin the assessor's ML-DSA-65 key or fingerprint (base64 public key or 32 hex digits) |
+| `--transparency-pq-key <KEY>` | Pin the transparency signer's ML-DSA-65 key or fingerprint (requires `--transparency`) |
 | `--live` | Re-probe the `subject.targets` endpoints recorded in the attestation and compare each live verdict with the attested status; requires `--online`, contacts the targets only after the pack verifies, and fails on mismatch. `--plan` lists it |
 
 Checks, in order, and reports every problem: the format is known; the Ed25519 signature over the manifest's exact bytes verifies (and the ML-DSA-65 co-signature, when the pack has one); the signer matches `--key`; every listed file is present with its size and SHA-256; no file is unlisted. If the pack lists `attestation.json`, it also validates the `pq-doctor-attestation/4` (or legacy `/3` / `/2` / `/1`) document: required ML-DSA-65 co-signature, timestamps and expiry, subject match with `report.json`, ruleset digest, claims against the report's counts/coverage and `auth-evidence.json`/`data-evidence.json`/`cloud-evidence.json`, evidence coverage and limitations. If the pack has `ASSESSOR.json`, it validates the assessor's Ed25519 + ML-DSA-65 endorsement over the exact manifest hash and checks `--assessor-key` when given. If `--transparency` is given, it validates the statement's Ed25519 + ML-DSA-65 signatures, hashes, timestamp, status and optional pin; a revoked status fails verification. With `--policy FILE`, it enforces the policy JSON (`pq-doctor-policy/1`): `require_attestation`, `require_pq_signature`, `require_operator_pin`, `require_assessor`, `require_assessor_pin`, `require_transparency`, `require_transparency_pin`, allow-lists `operator_keys`/`assessor_keys`/`transparency_keys`, `max_age_days`, `max_transparency_age_days`, `allowed_profiles`, `allowed_attestation_formats`, `allowed_transport_status`, `allowed_signature_status`, `allowed_data_at_rest_status` and `require_live`. With `--live --online`, it re-probes the endpoints in `attestation.subject.targets` and fails if a live verdict differs from the attested one. Exits 0 when the pack verifies, 2 when it doesn't, 1 when the file isn't a readable zip, a policy is malformed, or on a usage error. Table or `--json` (`--format html` and `--format prometheus` are usage errors); `-v` lists every file. Reads the zip in memory only (at most 512 MiB per file, 1 GiB in all, 100,000 entries), extracts nothing, never opens an entry name as a path, and contacts nothing unless `--live --online` is given (which probes the attestation's `subject.targets`; refused air-gapped). See [Verify an evidence pack offline](../guides/verify.md) and [Post-quantum readiness attestations](../guides/attestation.md).
