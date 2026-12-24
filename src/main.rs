@@ -1961,8 +1961,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             // The target lists are read to say what would be contacted.
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             let (mut ok, mut bad) = (Vec::new(), Vec::new());
@@ -2034,11 +2033,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                     all_ports: *all_ports,
                 };
                 let mut d = k8s::Discovery::default();
-                let read = |p: &PathBuf| -> Result<serde_json::Value> {
-                    let raw =
-                        std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
-                    Ok(serde_json::from_slice(&raw)?)
-                };
+                let read = |p: &PathBuf| -> Result<serde_json::Value> { read_json(p) };
                 if let Some(p) = services_json {
                     k8s::services(&read(p)?, &filter, &mut d);
                 }
@@ -2241,8 +2236,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         }) => {
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             let (mut ok, mut bad) = (Vec::new(), Vec::new());
@@ -2482,6 +2476,11 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
 fn read_json(p: &std::path::Path) -> Result<serde_json::Value> {
     let raw = read_limited(p, 64 << 20)?;
     crate::jsoncheck::parse(&raw).with_context(|| format!("{} is not JSON", p.display()))
+}
+
+fn read_text_limited(p: &std::path::Path, max: u64) -> Result<String> {
+    let raw = read_limited(p, max)?;
+    String::from_utf8(raw).with_context(|| format!("{} is not UTF-8 text", p.display()))
 }
 
 /// Read a small file up to `max` bytes.
@@ -3379,8 +3378,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let mut parsed = Vec::new();
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             if all.is_empty() {
@@ -3646,8 +3644,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let mut parsed = Vec::new();
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             if all.is_empty() {
@@ -3750,10 +3747,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 exclude_namespaces: exclude_namespaces.clone(),
                 all_ports: *all_ports,
             };
-            let read = |p: &PathBuf| -> Result<serde_json::Value> {
-                let raw = std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
-                Ok(serde_json::from_slice(&raw)?)
-            };
+            let read = |p: &PathBuf| -> Result<serde_json::Value> { read_json(p) };
             let mut d = k8s::Discovery::default();
             let mut scoped: Option<Vec<String>> = None;
             if !from_files {
@@ -4186,8 +4180,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Heal { from, .. }) => {
             let (mut findings, os) = match from {
                 Some(p) => {
-                    let raw =
-                        std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
+                    let raw = read_limited(p, 64 << 20)?;
                     let report: ReportIn =
                         crate::jsoncheck::from_slice(&raw).with_context(|| {
                             format!("{} is not a pq-doctor --json report", p.display())
