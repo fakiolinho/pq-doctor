@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **X.509 CRL inventory in `pq-doctor keys`.** PEM (`BEGIN X509 CRL`) and DER CRLs become `x509-crl` rows graded by CRL signature algorithm, with issuer, revoked count, CRL number, this/next update and SHA-256 evidence (`evidence.crl`, report schema `1.11`); CRL signatures and revocation status are not verified. Docs/glossary/schema/tests updated.
+
 ## 0.54.0 - 2026-12-24
 
 ### Added

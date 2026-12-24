@@ -980,3 +980,80 @@ fn keys_reports_certificate_policies_revocation_and_trusted_pem() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_x509_crls() {
+    use rcgen::{
+        date_time_ymd, BasicConstraints, CertificateParams, CertificateRevocationListParams,
+        DistinguishedName, DnType, IsCa, Issuer, KeyIdMethod, KeyPair, KeyUsagePurpose,
+        RevocationReason, RevokedCertParams, SerialNumber,
+    };
+    let key = KeyPair::generate().unwrap();
+    let mut ca_params = CertificateParams::new(Vec::new()).unwrap();
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "CRL Test CA");
+    ca_params.distinguished_name = dn;
+    ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    ca_params.key_usages = vec![
+        KeyUsagePurpose::KeyCertSign,
+        KeyUsagePurpose::DigitalSignature,
+        KeyUsagePurpose::CrlSign,
+    ];
+    let issuer = Issuer::new(ca_params, key);
+    let crl = CertificateRevocationListParams {
+        this_update: date_time_ymd(2026, 1, 1),
+        next_update: date_time_ymd(2027, 1, 1),
+        crl_number: SerialNumber::from(42u64),
+        issuing_distribution_point: None,
+        revoked_certs: vec![RevokedCertParams {
+            serial_number: SerialNumber::from(7u64),
+            revocation_time: date_time_ymd(2026, 1, 2),
+            reason_code: Some(RevocationReason::KeyCompromise),
+            invalidity_date: None,
+        }],
+        key_identifier_method: KeyIdMethod::Sha256,
+    }
+    .signed_by(&issuer)
+    .unwrap();
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-crl-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("ca.crl"), crl.der().as_ref()).unwrap();
+    fs::write(dir.join("ca.crl.pem"), crl.pem().unwrap()).unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rows: Vec<&Value> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["check"] == "x509-crl")
+        .collect();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    for row in rows {
+        assert!(row["layer"].as_str().unwrap().contains("CRL Test CA"));
+        assert_eq!(row["status"], "not_pq");
+        assert!(row["detail"]
+            .as_str()
+            .unwrap()
+            .contains("1 revoked certificate(s)"));
+        assert!(row["detail"].as_str().unwrap().contains("CRL number 42"));
+        assert!(row["detail"].as_str().unwrap().contains("not verified"));
+        let crl = &row["evidence"]["crl"];
+        assert_eq!(crl["issuer"], "CRL Test CA");
+        assert_eq!(crl["revoked_count"], 1);
+        assert_eq!(crl["crl_number"], "42");
+        assert_eq!(crl["pq"], false);
+        assert!(crl["signature_algorithm"].as_str().is_some());
+        assert!(crl["next_update_unix"].as_i64().is_some());
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

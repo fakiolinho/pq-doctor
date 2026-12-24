@@ -507,6 +507,10 @@ impl Redactor {
         for issue in &mut e.chain_issues {
             *issue = self.text(issue);
         }
+        if let Some(c) = &mut e.crl {
+            c.issuer = self.text(&c.issuer);
+            c.sha256 = self.pseudonym("crl", &c.sha256);
+        }
         if let Some(c) = &mut e.cloud_cert {
             c.id = self.text(&c.id);
             c.domain = self.text(&c.domain);

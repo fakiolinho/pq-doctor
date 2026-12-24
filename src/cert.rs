@@ -463,6 +463,41 @@ pub fn parse(der: &[u8]) -> Option<CertInfo> {
     Some(cert_info(&cert, der))
 }
 
+/// Parsed X.509 certificate revocation list metadata (signature algorithm,
+/// issuer, update times and revoked count). The CRL signature is not verified.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CrlInfo {
+    pub issuer: String,
+    pub signature_algorithm: String,
+    #[serde(default)]
+    pub revoked_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crl_number: Option<String>,
+    pub this_update_unix: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_update_unix: Option<i64>,
+    pub sha256: String,
+    pub pq: bool,
+}
+
+/// Parse a DER X.509 CRL. `None` if it isn't one.
+pub fn parse_crl(der: &[u8]) -> Option<CrlInfo> {
+    use x509_parser::revocation_list::CertificateRevocationList;
+    let (_, crl) = CertificateRevocationList::from_der(der).ok()?;
+    let sig = signature_algorithm(&crl.signature_algorithm.algorithm.to_id_string());
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, der);
+    Some(CrlInfo {
+        issuer: name(crl.issuer()),
+        signature_algorithm: sig.clone(),
+        revoked_count: crl.iter_revoked_certificates().count(),
+        crl_number: crl.crl_number().map(|n| n.to_string()),
+        this_update_unix: crl.last_update().timestamp(),
+        next_update_unix: crl.next_update().map(|t| t.timestamp()),
+        sha256: hex(digest.as_ref()),
+        pq: is_pq_signature(&sig),
+    })
+}
+
 /// Public-key algorithm, size, curve and PQ flag for an X.509
 /// SubjectPublicKeyInfo or PKCS#1 RSA public key.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
