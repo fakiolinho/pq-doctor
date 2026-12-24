@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **OpenSSH algorithm configuration inventory in `pq-doctor code`.** Scans `sshd_config`/`ssh_config` (and `.d` drop-ins) for explicit `KexAlgorithms`, `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`/`PubkeyAcceptedKeyTypes` and `HostKey` directives; grades hybrid ML-KEM/sntrup key exchange and ML-DSA/SLH-DSA signature lists (`pq`/`partial`/`not_pq`/`unknown`) as `code-ssh` source/config evidence, with per-line items and fix guidance. Docs and tests updated.
+
 ## 0.55.0 - 2026-12-24
 
 ### Added

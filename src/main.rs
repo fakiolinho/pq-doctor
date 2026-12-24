@@ -15,6 +15,7 @@ mod code_data;
 mod code_deploy;
 mod code_mtls;
 mod code_sign;
+mod code_ssh;
 mod diff;
 mod docker;
 mod ecs;

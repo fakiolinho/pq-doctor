@@ -160,6 +160,7 @@ struct Source {
     data: crate::code_data::Inventory,
     signing: crate::code_sign::Inventory,
     mtls: crate::code_mtls::Inventory,
+    ssh: crate::code_ssh::Inventory,
 }
 
 #[derive(Debug, Default)]
@@ -454,6 +455,7 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
             walk(&path, files)?;
         } else if file_type.is_file() {
             let lower = name.to_ascii_lowercase();
+            let lower_path = path.to_string_lossy().to_ascii_lowercase();
             if is_php_file(&lower)
                 || is_js_file(&lower)
                 || is_go_file(&lower)
@@ -474,6 +476,7 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
                 || is_server_config_file(&lower)
                 || is_iac_candidate(&lower)
                 || is_openssl_cnf(&lower)
+                || crate::code_ssh::is_config_file(&lower_path)
                 || crate::code_data::is_keystore_file(&lower)
             {
                 files.push(path);
@@ -3201,6 +3204,7 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
         crate::code_data::scan_file(&r, &text, &lower, &mut src.data);
         crate::code_sign::scan_file(&r, &text, &lower, &mut src.signing);
         crate::code_mtls::scan_file(&r, &text, &lower, &mut src.mtls);
+        crate::code_ssh::scan_file(&r, &text, &lower, &mut src.ssh);
         if is_crypto_source(&lower, &text) {
             crate::code_crypto::scan_file(&r, &text, &lower, &mut src.crypto_uses);
         }
@@ -5149,6 +5153,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = crate::code_mtls::code_mtls_row(&src.mtls) {
+        findings.push(f);
+    }
+    if let Some(f) = crate::code_ssh::code_ssh_row(&src.ssh) {
         findings.push(f);
     }
     if let Some(f) = php_pins_row(&src) {
