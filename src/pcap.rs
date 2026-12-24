@@ -34,6 +34,7 @@ use crate::tls;
 const DIR_CAP: usize = 64 * 1024;
 /// Bytes kept across all connections at once.
 const TOTAL_CAP: usize = 256 * 1024 * 1024;
+const MAX_FLOWS: usize = 200_000;
 /// Largest packet record accepted in a capture file.
 const MAX_PACKET: usize = 1 << 20;
 /// Largest pcapng block accepted.
@@ -735,6 +736,12 @@ impl Analyzer {
             }
         }
         if !syn && payload.is_empty() && !self.flows.contains_key(&key) {
+            return;
+        }
+        if !self.flows.contains_key(&key)
+            && self.flows.len().saturating_add(self.finished.len()) >= MAX_FLOWS
+        {
+            self.budget_hit = true;
             return;
         }
         let id = self.next_id;

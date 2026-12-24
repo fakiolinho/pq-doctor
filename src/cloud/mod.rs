@@ -147,7 +147,23 @@ pub fn read_inputs(paths: &[PathBuf]) -> Result<Vec<(PathBuf, Value)>> {
     files
         .into_iter()
         .map(|f| {
-            let raw = std::fs::read(&f).with_context(|| format!("reading {}", f.display()))?;
+            use std::io::Read as _;
+            let file =
+                std::fs::File::open(&f).with_context(|| format!("reading {}", f.display()))?;
+            let meta = file.metadata()?;
+            if !meta.is_file() {
+                bail!("{} is not a regular file", f.display());
+            }
+            if meta.len() > 64 << 20 {
+                bail!("{} is over the 64 MiB JSON file limit", f.display());
+            }
+            let mut raw = Vec::new();
+            file.take((64 << 20) + 1)
+                .read_to_end(&mut raw)
+                .with_context(|| format!("reading {}", f.display()))?;
+            if raw.len() as u64 > 64 << 20 {
+                bail!("{} is over the 64 MiB JSON file limit", f.display());
+            }
             let v = serde_json::from_slice(&raw)
                 .with_context(|| format!("{} is not JSON", f.display()))?;
             Ok((f, v))

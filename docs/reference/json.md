@@ -209,7 +209,7 @@ With the global `--sign-key <FILE>` (and optionally `--sign-pq-key <FILE>`), JSO
 
 ```json
 "signature": {
-  "format": "pq-doctor-report-signature/1",
+  "format": "pq-doctor-report-signature/2",
   "algorithm": "Ed25519",
   "public_key": "<base64 32-byte key>",
   "fingerprint": "7b9e:be78:122e:18e6:03b4:88fe:37dd:fda5",

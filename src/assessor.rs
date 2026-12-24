@@ -7,7 +7,7 @@
 //! Ed25519 and ML-DSA-65 are both required.
 
 use std::fs::File;
-use std::io::{BufReader, Cursor, Read, Write};
+use std::io::{BufReader, Cursor, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -119,6 +119,8 @@ pub struct AssessorOut {
     pub pq_algorithm: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pq_fingerprint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pq_public_key: Option<String>,
     pub pq_signature_verified: bool,
     pub pinned: bool,
 }
@@ -130,9 +132,10 @@ pub fn validate(
     manifest_bytes: &[u8],
     manifest_created_at_unix: i64,
     pin: Option<&str>,
+    pq_pin: Option<&str>,
 ) -> (Option<AssessorOut>, Vec<String>) {
     let mut problems = Vec::new();
-    let value: Value = match serde_json::from_slice(bytes) {
+    let value: Value = match crate::jsoncheck::parse(bytes) {
         Ok(v) => v,
         Err(e) => {
             problems.push(format!("{FILE} is not valid JSON: {e}"));
@@ -178,6 +181,12 @@ pub fn validate(
             doc.reviewed_at_unix, manifest_created_at_unix
         ));
     }
+    if doc.reviewed_at_unix > now_unix() as i64 {
+        problems.push(format!(
+            "{FILE}: reviewed_at_unix {} is in the future",
+            doc.reviewed_at_unix
+        ));
+    }
     if let Some(name) = &doc.assessor {
         match parse_name(name) {
             Ok(clean) if clean == *name => {}
@@ -219,6 +228,27 @@ pub fn validate(
         }
     }
 
+    if let Some(expected) = pq_pin {
+        match &check.pq_public_key {
+            Some(pq_pk) => {
+                let pk = base64::Engine::decode(
+                    &base64::engine::general_purpose::STANDARD,
+                    pq_pk.as_bytes(),
+                )
+                .unwrap_or_default();
+                let fp = verify::fingerprint(&pk);
+                if !verify::key_matches(expected, &pk, &fp) {
+                    problems.push(format!(
+                        "assessor: the endorsement's ML-DSA-65 key is {fp}, not the expected PQ key {}",
+                        expected.trim()
+                    ));
+                }
+            }
+            None => problems.push(
+                "assessor: --assessor-pq-key was given but the endorsement has no ML-DSA-65 signature".into(),
+            ),
+        }
+    }
     let out = AssessorOut {
         format: doc.format,
         assessor: doc.assessor,
@@ -232,6 +262,7 @@ pub fn validate(
         signature_verified: check.signature_verified,
         pq_algorithm: check.pq_algorithm,
         pq_fingerprint: check.pq_fingerprint,
+        pq_public_key: check.pq_public_key,
         pq_signature_verified: check.pq_signature_verified,
         pinned,
     };
@@ -256,14 +287,23 @@ fn now_unix() -> u64 {
 pub fn countersign_pack(
     input: &Path,
     expected_key: Option<&str>,
+    expected_pq_key: Option<&str>,
     sign_key: &Path,
     pq_key: &Path,
     name: Option<&str>,
     statement: Option<&str>,
 ) -> Result<Countersigned> {
-    let f = File::open(input).with_context(|| format!("reading {}", input.display()))?;
-    let verdict = verify::verify(BufReader::new(f), expected_key, &verify::LIMITS)
-        .with_context(|| format!("{} is not an evidence pack", input.display()))?;
+    let mut f = File::open(input).with_context(|| format!("reading {}", input.display()))?;
+    let verdict = verify::verify_with(
+        BufReader::new(&mut f),
+        expected_key,
+        expected_pq_key,
+        None,
+        None,
+        None,
+        &verify::LIMITS,
+    )
+    .with_context(|| format!("{} is not an evidence pack", input.display()))?;
     if !verdict.verified {
         bail!(
             "{} did not verify: {}",
@@ -278,8 +318,8 @@ pub fn countersign_pack(
         );
     }
 
-    let file = File::open(input).with_context(|| format!("reading {}", input.display()))?;
-    let mut zip = zip::ZipArchive::new(BufReader::new(file))
+    f.seek(SeekFrom::Start(0))?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(&mut f))
         .with_context(|| format!("{} is not a zip", input.display()))?;
     let mut has_assessor = false;
     let mut manifest = Vec::new();
@@ -318,7 +358,8 @@ pub fn countersign_pack(
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let opts = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
-        .unix_permissions(0o644);
+        .unix_permissions(0o600);
+    let mut total = 0u64;
     for i in 0..zip.len() {
         let mut entry = zip
             .by_index(i)
@@ -335,6 +376,10 @@ pub fn countersign_pack(
         limited.read_to_end(&mut data)?;
         if data.len() as u64 > verify::LIMITS.entry {
             bail!("entry {entry_name:?} is over the size limit");
+        }
+        total = total.saturating_add(data.len() as u64);
+        if total > verify::LIMITS.total {
+            bail!("the pack is over the total decompressed size limit");
         }
         drop(entry);
         writer.start_file(entry_name.as_str(), opts)?;

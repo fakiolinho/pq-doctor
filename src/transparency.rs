@@ -7,7 +7,7 @@
 //! it when passed `--transparency FILE`.
 
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -148,6 +148,8 @@ pub struct TransparencyOut {
     pub pq_algorithm: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pq_fingerprint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pq_public_key: Option<String>,
     pub pq_signature_verified: bool,
     pub pinned: bool,
 }
@@ -159,9 +161,10 @@ pub fn validate(
     attestation_bytes: Option<&[u8]>,
     manifest_created_at_unix: i64,
     pin: Option<&str>,
+    pq_pin: Option<&str>,
 ) -> (Option<TransparencyOut>, Vec<String>) {
     let mut problems = Vec::new();
-    let value: Value = match serde_json::from_slice(bytes) {
+    let value: Value = match crate::jsoncheck::parse(bytes) {
         Ok(v) => v,
         Err(e) => {
             problems.push(format!("transparency: not valid JSON: {e}"));
@@ -224,6 +227,12 @@ pub fn validate(
             doc.recorded_at_unix, manifest_created_at_unix
         ));
     }
+    if doc.recorded_at_unix > now_unix() as i64 {
+        problems.push(format!(
+            "transparency: recorded_at_unix {} is in the future",
+            doc.recorded_at_unix
+        ));
+    }
     if let Some(log) = &doc.log {
         match parse_log(log) {
             Ok(clean) if clean == *log => {}
@@ -273,6 +282,26 @@ pub fn validate(
             ));
         }
     }
+    if let Some(expected) = pq_pin {
+        match &check.pq_public_key {
+            Some(pq_pk) => {
+                use base64::Engine as _;
+                let pk = base64::engine::general_purpose::STANDARD
+                    .decode(pq_pk.as_bytes())
+                    .unwrap_or_default();
+                let fp = verify::fingerprint(&pk);
+                if !verify::key_matches(expected, &pk, &fp) {
+                    problems.push(format!(
+                        "transparency: the statement's ML-DSA-65 key is {fp}, not the expected PQ key {}",
+                        expected.trim()
+                    ));
+                }
+            }
+            None => problems.push(
+                "transparency: --transparency-pq-key was given but the statement has no ML-DSA-65 signature".into(),
+            ),
+        }
+    }
     if doc.status == "revoked" {
         let at = if doc.recorded_at.is_empty() {
             format!("unix {}", doc.recorded_at_unix)
@@ -304,6 +333,7 @@ pub fn validate(
         signature_verified: check.signature_verified,
         pq_algorithm: check.pq_algorithm,
         pq_fingerprint: check.pq_fingerprint,
+        pq_public_key: check.pq_public_key,
         pq_signature_verified: check.pq_signature_verified,
         pinned,
     };
@@ -325,18 +355,28 @@ fn now_unix() -> u64 {
 
 /// Verify an attestation pack and issue a signed transparency/revocation
 /// statement for it.
+#[allow(clippy::too_many_arguments)]
 pub fn issue_pack(
     pack: &Path,
     expected_key: Option<&str>,
+    expected_pq_key: Option<&str>,
     status: &str,
     log: Option<&str>,
     reason: Option<&str>,
     sign_key: &Path,
     pq_key: &Path,
 ) -> Result<Issued> {
-    let f = File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
-    let verdict = verify::verify(BufReader::new(f), expected_key, &verify::LIMITS)
-        .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
+    let mut f = File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
+    let verdict = verify::verify_with(
+        BufReader::new(&mut f),
+        expected_key,
+        expected_pq_key,
+        None,
+        None,
+        None,
+        &verify::LIMITS,
+    )
+    .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
     if !verdict.verified {
         bail!(
             "{} did not verify: {}",
@@ -350,8 +390,8 @@ pub fn issue_pack(
             pack.display()
         );
     }
-    let file = File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
-    let mut zip = zip::ZipArchive::new(BufReader::new(file))
+    f.seek(SeekFrom::Start(0))?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(&mut f))
         .with_context(|| format!("{} is not a zip", pack.display()))?;
     let mut manifest = Vec::new();
     let mut att = Vec::new();

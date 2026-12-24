@@ -1,6 +1,6 @@
 # OTLP metrics export
 
-`--otel-endpoint <URL>` sends a snapshot of a report's metrics to an OTLP/HTTP JSON collector (for example an OpenTelemetry Collector, or any OTLP/HTTP-compatible backend). It is **off by default**: without an endpoint, pq-doctor contacts nothing extra. It uses the same metric model as [`--format prometheus`](prometheus.md), pushes the payload once after the command's normal output, and links no OpenTelemetry SDK.
+`--otel-endpoint <URL>` sends a snapshot of a report's metrics to an OTLP/HTTP JSON collector (for example an OpenTelemetry Collector, or any OTLP/HTTP-compatible backend). It is **off by default**: without an endpoint (flag or `OTEL_EXPORTER_OTLP_ENDPOINT` environment variable), pq-doctor contacts nothing extra. It uses the same metric model as [`--format prometheus`](prometheus.md), pushes the payload once after the command's normal output, and links no OpenTelemetry SDK.
 
 ```bash
 pq-doctor scan --otel-endpoint http://localhost:4318
@@ -18,6 +18,8 @@ The endpoint is resolved in this order:
 1. `--otel-endpoint <URL>`: a base URL; `/v1/metrics` is appended (unless it already ends in `/v1/metrics`).
 2. `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`: a full metrics endpoint URL.
 3. `OTEL_EXPORTER_OTLP_ENDPOINT`: a base URL; `/v1/metrics` is appended.
+
+When the endpoint comes only from one of these environment variables, pq-doctor prints a one-line notice to stderr before exporting so an inherited OpenTelemetry setup is never silently contacted; pass `--otel-endpoint` explicitly or unset the variable to make the choice clear.
 
 `https://` is used for remote collectors. Plain `http://` is accepted only for a collector on this machine (`localhost`, `127.0.0.1`, or this host's own address), for testing. Redirects are not followed and certificates are verified against the Mozilla roots.
 

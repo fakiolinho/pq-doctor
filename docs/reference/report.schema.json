@@ -137,11 +137,11 @@
       }
     },
     "signature": {
-      "description": "Added by --sign-key: an Ed25519 signature over the canonical report JSON without this field (keys sorted, no whitespace), with an optional ML-DSA-65 co-signature in pq.",
+      "description": "Added by --sign-key: an Ed25519 signature over the canonical report JSON without this field followed by its canonical signature metadata (excluding signature values), with an optional ML-DSA-65 co-signature over the same bytes.",
       "type": "object",
       "required": ["format", "algorithm", "public_key", "fingerprint", "value"],
       "properties": {
-        "format": { "const": "pq-doctor-report-signature/1" },
+        "format": { "const": "pq-doctor-report-signature/2" },
         "algorithm": { "const": "Ed25519" },
         "public_key": { "description": "Base64 Ed25519 public key (32 bytes).", "type": "string" },
         "fingerprint": { "description": "First 32 hex digits of the SHA-256 of the public key, in groups of 4 separated by :.", "type": "string" },

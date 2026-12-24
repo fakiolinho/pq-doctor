@@ -185,6 +185,17 @@ impl Redactor {
         }
     }
 
+    /// Learn the account/project/subscription and resource names from a
+    /// cloud analysis so every command that redacts cloud evidence hides them.
+    pub fn learn_cloud_names(&self, account: Option<&str>, names: &BTreeSet<String>) {
+        if let Some(a) = account {
+            self.learn_name(a);
+        }
+        for n in names {
+            self.learn_name(n);
+        }
+    }
+
     fn is_name(&self, w: &str) -> bool {
         self.names
             .lock()
@@ -239,6 +250,125 @@ impl Redactor {
             .unwrap_or(false)
     }
 
+    fn learn_dn(&self, dn: &str) {
+        for part in dn.split(',') {
+            let part = part.trim();
+            if let Some((k, v)) = part.split_once('=') {
+                if k.trim().eq_ignore_ascii_case("CN") {
+                    let v = v.trim();
+                    if !v.contains(' ') {
+                        self.learn_host(v);
+                    }
+                }
+            } else if !part.contains(' ') && !part.contains('=') {
+                self.learn_host(part);
+            }
+        }
+    }
+
+    fn learn_cert_names(&self, c: &crate::cert::CertInfo) {
+        self.learn_dn(&c.subject);
+        self.learn_dn(&c.issuer);
+        for n in &c.sans {
+            if let Some((u, h)) = n.split_once('@') {
+                self.learn_user(u);
+                self.learn_host(h);
+            } else {
+                self.learn_host(n);
+            }
+        }
+    }
+
+    fn learn_identifier_tokens(&self, text: &str) {
+        for raw in text.split(|c: char| c.is_whitespace() || "()<>{},;\"'`|=*!?".contains(c)) {
+            let t = raw.trim_end_matches(['.', '!', '?']);
+            if (t.len() == 12 && t.bytes().all(|b| b.is_ascii_digit())) || is_uuid(t) {
+                self.learn_name(t);
+            } else if t.starts_with("arn:")
+                || t.starts_with("projects/")
+                || t.contains("/subscriptions/")
+            {
+                self.learn_name(t);
+                if let Some(last) = t.rsplit(['/', ':']).next() {
+                    if last.len() >= 3 && last != t {
+                        self.learn_name(last);
+                    }
+                }
+            }
+        }
+    }
+
+    fn learn_cloud_finding(&self, f: &Finding) {
+        if !(f.check.starts_with("aws-")
+            || f.check.starts_with("gcp-")
+            || f.check.starts_with("azure-"))
+        {
+            return;
+        }
+        const PREFIXES: &[&str] = &[
+            "KMS key ",
+            "Cloud KMS key ",
+            "S3 bucket ",
+            "Cloud Storage bucket ",
+            "RDS instance ",
+            "Cloud SQL instance ",
+            "EFS file system ",
+            "Compute Engine disk ",
+            "EBS volume ",
+            "Storage account ",
+            "Managed disk ",
+            "Key Vault key ",
+            "Application Gateway ",
+            "Front Door endpoint ",
+            "Front Door domain ",
+            "API Gateway domain ",
+            "CloudFront ",
+            "API Gateway ",
+        ];
+        for prefix in PREFIXES {
+            if let Some(rest) = f.layer.strip_prefix(prefix) {
+                if let Some(name) = rest.split_whitespace().next() {
+                    self.learn_name(name);
+                }
+            }
+        }
+        for text in [Some(f.layer.as_str()), Some(f.detail.as_str())]
+            .into_iter()
+            .flatten()
+            .chain(f.fix.as_ref().map(|x| x.summary.as_str()))
+            .chain(
+                f.fix
+                    .as_ref()
+                    .into_iter()
+                    .flat_map(|x| x.steps.iter().map(|s| s.text.as_str())),
+            )
+        {
+            for marker in [
+                "resource group ",
+                "resourceGroup ",
+                "project ",
+                "subscription ",
+            ] {
+                if let Some((_, rest)) = text.split_once(marker) {
+                    let name = rest
+                        .trim_start_matches([':', ' ', '(', '"', '\''])
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .trim_end_matches([')', ',', '.', ';']);
+                    if !name.is_empty() && name.len() >= 3 {
+                        self.learn_name(name);
+                    }
+                }
+            }
+            self.learn_identifier_tokens(text);
+        }
+        for i in &f.items {
+            self.learn_identifier_tokens(&i.name);
+            self.learn_identifier_tokens(&i.detail);
+        }
+    }
+
     /// Learn the names in rows before rewriting any of them, so a host seen
     /// in one row is hidden in every other.
     pub fn learn(&self, findings: &[Finding]) {
@@ -273,6 +403,27 @@ impl Redactor {
                     self.learn_user(u);
                 }
             }
+            if let Some(e) = &f.evidence {
+                if let Some(c) = &e.cert {
+                    self.learn_cert_names(c);
+                }
+                for c in &e.chain {
+                    self.learn_cert_names(&c.info);
+                }
+                if let Some(c) = &e.cloud_cert {
+                    self.learn_host(&c.domain);
+                    for s in &c.sans {
+                        self.learn_host(s);
+                    }
+                    if let Some(i) = &c.issuer {
+                        self.learn_dn(i);
+                    }
+                }
+                if let Some(c) = &e.crl {
+                    self.learn_dn(&c.issuer);
+                }
+            }
+            self.learn_cloud_finding(f);
         }
     }
 
@@ -511,6 +662,16 @@ impl Redactor {
             c.issuer = self.text(&c.issuer);
             c.sha256 = self.pseudonym("crl", &c.sha256);
         }
+        if let Some(j) = &mut e.jwk {
+            if let Some(kid) = &j.kid {
+                let rewritten = self.text(kid);
+                j.kid = Some(if rewritten == *kid {
+                    self.pseudonym("kid", kid)
+                } else {
+                    rewritten
+                });
+            }
+        }
         if let Some(c) = &mut e.cloud_cert {
             c.id = self.text(&c.id);
             c.domain = self.text(&c.domain);
@@ -614,7 +775,66 @@ fn is_path(t: &str) -> bool {
         || (t.len() > 2
             && t.as_bytes()[1] == b':'
             && t.as_bytes()[0].is_ascii_alphabetic()
-            && t.as_bytes()[2] == b'\\')
+            && matches!(t.as_bytes()[2], b'\\' | b'/'))
+        || is_relative_path(t)
+}
+
+fn is_uuid(t: &str) -> bool {
+    let b = t.as_bytes();
+    b.len() == 36
+        && b.iter().enumerate().all(|(i, c)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                *c == b'-'
+            } else {
+                c.is_ascii_hexdigit()
+            }
+        })
+}
+
+fn is_relative_path(t: &str) -> bool {
+    if t.is_empty()
+        || t.starts_with('/')
+        || t.starts_with('~')
+        || t.contains("://")
+        || t.contains(' ')
+    {
+        return false;
+    }
+    let parts: Vec<&str> = t.split('/').collect();
+    if parts.len() < 2 || parts.iter().any(|p| p.is_empty()) {
+        return false;
+    }
+    let last = parts[parts.len() - 1];
+    let last = match last.rsplit_once(':') {
+        Some((name, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => name,
+        _ => last,
+    };
+    let has_ext = last.rsplit_once('.').is_some_and(|(stem, ext)| {
+        !stem.is_empty()
+            && (2..=16).contains(&ext.len())
+            && ext.chars().any(|c| c.is_ascii_alphabetic())
+            && ext.chars().all(|c| c.is_ascii_alphanumeric())
+    });
+    let known_dir = matches!(
+        parts[0],
+        "." | ".."
+            | "src"
+            | "certs"
+            | "config"
+            | "deploy"
+            | "scripts"
+            | "docs"
+            | "etc"
+            | "home"
+            | "users"
+            | "tmp"
+            | "var"
+            | "opt"
+            | "usr"
+            | "app"
+            | "lib"
+    );
+    has_ext || known_dir || t.starts_with("./") || t.starts_with("../")
 }
 
 /// Letters, digits, `-`, `_` and `.`: could be a host name.
@@ -883,5 +1103,92 @@ mod tests {
         }
         assert!(f[0].layer.starts_with("svc ns-"), "{}", f[0].layer);
         assert!(f[0].layer.ends_with(":5432"));
+    }
+    #[test]
+    fn redacts_relative_and_forward_slash_windows_paths() {
+        let r = r();
+        let t = |s: &str| r.text(s);
+        for p in [
+            "certs/server.pem",
+            "src/app.php:12",
+            "C:/Users/alice/secret.txt",
+            "deploy/nginx.conf",
+        ] {
+            let out = t(p);
+            assert!(out.starts_with("path-"), "{p} -> {out}");
+        }
+        // Version strings and non-path tokens stay.
+        assert_eq!(
+            t("libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3"),
+            "libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3"
+        );
+        assert_eq!(t("TLS/SSH"), "TLS/SSH");
+    }
+
+    #[test]
+    fn redacts_cloud_findings_and_single_label_cert_names_and_jwk_kid() {
+        let r = r();
+        let info = crate::cert::CertInfo {
+            subject: "CN=web01".into(),
+            issuer: "CN=ca".into(),
+            key_algorithm: "RSA".into(),
+            key_size: Some(2048),
+            curve: None,
+            signature_algorithm: "sha256WithRSAEncryption".into(),
+            eku: Vec::new(),
+            sans: vec!["web01".into(), "db.internal".into()],
+            key_usage: Vec::new(),
+            is_ca: None,
+            path_len: None,
+            ski: None,
+            aki: None,
+            policies: Vec::new(),
+            crl_urls: Vec::new(),
+            ocsp_urls: Vec::new(),
+            ca_issuer_urls: Vec::new(),
+            not_before_unix: 0,
+            not_after_unix: 1_900_000_000,
+            sha256: "cd".repeat(32),
+            pq: false,
+        };
+        let mut fs = vec![
+            Finding::new(
+                "S3 bucket secret-bucket encryption",
+                Status::NotPq,
+                "S3 bucket secret-bucket: KMS key arn:aws:kms:eu-west-1:123456789012:key/abcd-1234; resource group secret-rg; subscription 11111111-2222-3333-4444-555555555555",
+            )
+            .with_check("aws-s3-encryption"),
+            Finding::new("certificate CN=web01", Status::NotPq, "cert web01")
+                .with_check("x509-cert")
+                .with_evidence(Evidence {
+                    protocol: "x509".into(),
+                    cert: Some(info),
+                    ..Default::default()
+                }),
+            Finding::new("jwk RSA-2048", Status::NotPq, "jwk key")
+                .with_check("jwk-key")
+                .with_evidence(Evidence {
+                    protocol: "jwk".into(),
+                    jwk: Some(crate::report::JwkInfo {
+                        kty: "RSA".into(),
+                        kid: Some("tenant.example.com/prod-key".into()),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }),
+        ];
+        r.findings(&mut fs);
+        let all = serde_json::to_string(&fs).unwrap();
+        for leak in [
+            "secret-bucket",
+            "123456789012",
+            "abcd-1234",
+            "secret-rg",
+            "11111111-2222-3333-4444-555555555555",
+            "web01",
+            "tenant.example.com/prod-key",
+        ] {
+            assert!(!all.contains(leak), "{leak} in {all}");
+        }
     }
 }

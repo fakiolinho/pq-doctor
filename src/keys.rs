@@ -13,6 +13,7 @@
 //! decrypts private keys, never prints key material, and contacts nothing.
 
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -74,6 +75,50 @@ pub fn scan(paths: &[PathBuf]) -> Result<Scan> {
     Ok(out)
 }
 
+/// Open a regular file without following symlinks or blocking on FIFOs
+/// (unix), re-check the open handle, and read at most `cap + 1` bytes.
+fn read_regular_bounded(path: &Path, cap: u64) -> std::io::Result<Option<Vec<u8>>> {
+    let mut opts = fs::OpenOptions::new();
+    opts.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        #[cfg(target_os = "linux")]
+        const NOFOLLOW: i32 = 0o400000;
+        #[cfg(target_os = "linux")]
+        const NONBLOCK: i32 = 0o4000;
+        #[cfg(all(unix, not(target_os = "linux")))]
+        const NOFOLLOW: i32 = 0x0100;
+        #[cfg(all(unix, not(target_os = "linux")))]
+        const NONBLOCK: i32 = 0x0004;
+        opts.custom_flags(NOFOLLOW | NONBLOCK);
+    }
+    let file = match opts.open(path) {
+        Ok(f) => f,
+        Err(e) => {
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+            ) || matches!(e.raw_os_error(), Some(40) | Some(62))
+            {
+                // ELOOP on Linux (40) and macOS/FreeBSD (62): symlink raced in.
+                return Ok(None);
+            }
+            return Err(e);
+        }
+    };
+    let meta = file.metadata()?;
+    if !meta.is_file() || meta.len() > cap {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    file.take(cap + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > cap {
+        return Ok(None);
+    }
+    Ok(Some(bytes))
+}
+
 #[derive(Default)]
 struct Scanner {
     out: Scan,
@@ -122,7 +167,9 @@ impl Scanner {
             return Ok(());
         }
         self.seen_files += 1;
-        let bytes = fs::read(path)?;
+        let Some(bytes) = read_regular_bounded(path, MAX_FILE)? else {
+            return Ok(());
+        };
         self.out.bytes_read += bytes.len() as u64;
         self.out.files += 1;
         let rel = path.display().to_string();

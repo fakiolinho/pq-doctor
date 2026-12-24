@@ -233,15 +233,19 @@ impl<R: Read> Tar<R> {
         if size > cap {
             bail!("refused: a {what} of {size} bytes in a tar entry (at most {cap})");
         }
-        let mut v = vec![0u8; size as usize];
+        let len = usize::try_from(size).context("tar entry too large for this platform")?;
+        let mut v = vec![0u8; len];
         self.r.read_exact(&mut v).context("truncated tar entry")?;
         self.left = 0;
         Ok(v)
     }
 
     fn next(&mut self) -> Result<Option<Header>> {
-        self.skip(self.left + self.pad)
-            .context("truncated tar entry")?;
+        let skip = self
+            .left
+            .checked_add(self.pad)
+            .context("tar entry size overflow")?;
+        self.skip(skip).context("truncated tar entry")?;
         self.left = 0;
         self.pad = 0;
         let mut long_name: Option<String> = None;
@@ -291,7 +295,8 @@ impl<R: Read> Tar<R> {
                     continue;
                 }
                 b'g' => {
-                    self.skip(size + pad)?;
+                    let skip = size.checked_add(pad).context("tar header size overflow")?;
+                    self.skip(skip)?;
                     continue;
                 }
                 _ => {}
@@ -1122,14 +1127,20 @@ pub fn read_archive<R: Read>(r: R, limits: Limits) -> Result<Image> {
     let br = BufReader::with_capacity(64 << 10, br);
     // `docker save | gzip`: the whole archive compressed.
     let gz = head.starts_with(&[0x1f, 0x8b]);
+    let decompressed = Budget::new(limits.archive, "decompressed archive");
     let r: Box<dyn Read + '_> = if gz {
-        Box::new(flate2::read::MultiGzDecoder::new(br))
+        Box::new(Capped {
+            inner: flate2::read::MultiGzDecoder::new(br),
+            budget: &decompressed,
+        })
     } else {
         Box::new(br)
     };
     let mut tar = Tar::new(r, limits);
     let mut stats = Stats::default();
     let mut json: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut json_bytes = 0u64;
+    const MAX_JSON_TOTAL: u64 = 64 << 20;
     let mut layers: HashMap<String, Layer> = HashMap::new();
     let mut entries = 0u64;
     while let Some(h) = tar.next().context("reading the image archive")? {
@@ -1159,8 +1170,15 @@ pub fn read_archive<R: Read>(r: R, limits: Limits) -> Result<Image> {
             std::io::copy(&mut e, &mut std::io::sink())?;
             layers.insert(path, layer);
         } else if h.size <= limits.json {
+            if json_bytes + h.size > MAX_JSON_TOTAL {
+                bail!(
+                    "refused: more than {} of JSON metadata in the archive",
+                    bytes(MAX_JSON_TOTAL)
+                );
+            }
             let mut v = Vec::with_capacity(h.size as usize);
             e.read_to_end(&mut v)?;
+            json_bytes += v.len() as u64;
             json.insert(path, v);
         }
     }
@@ -1187,16 +1205,44 @@ pub fn read_archive<R: Read>(r: R, limits: Limits) -> Result<Image> {
 /// files the manifest names are read, and only inside `dir`.
 pub fn read_dir(dir: &Path, limits: Limits) -> Result<Image> {
     let layer_budget = Budget::new(limits.layers, "decompressed layers");
-    let mut json = HashMap::new();
-    let read_small = |rel: &str| -> Result<Option<Vec<u8>>> {
+    let canon_dir = std::fs::canonicalize(dir).context("reading the image directory")?;
+    let safe_path = |rel: &str| -> Result<Option<PathBuf>> {
         let p = dir.join(rel);
-        match std::fs::metadata(&p) {
-            Ok(m) if m.is_file() && m.len() <= limits.json => Ok(Some(std::fs::read(&p)?)),
-            Ok(_) => Ok(None),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(e.into()),
+        let canon = match std::fs::canonicalize(&p) {
+            Ok(c) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        if !canon.starts_with(&canon_dir) {
+            bail!("{rel}: path escapes the image directory");
         }
+        let meta = std::fs::metadata(&canon)?;
+        if !meta.is_file() {
+            return Ok(None);
+        }
+        Ok(Some(canon))
     };
+    let read_small = |rel: &str| -> Result<Option<Vec<u8>>> {
+        let Some(canon) = safe_path(rel)? else {
+            return Ok(None);
+        };
+        let meta = std::fs::metadata(&canon)?;
+        if meta.len() > limits.json {
+            return Ok(None);
+        }
+        let file = std::fs::File::open(&canon)?;
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.len() > limits.json {
+            return Ok(None);
+        }
+        let mut v = Vec::new();
+        file.take(limits.json + 1).read_to_end(&mut v)?;
+        if v.len() as u64 > limits.json {
+            return Ok(None);
+        }
+        Ok(Some(v))
+    };
+    let mut json = HashMap::new();
     for name in ["manifest.json", "index.json"] {
         if let Some(v) = read_small(name)? {
             json.insert(name.to_string(), v);
@@ -1240,8 +1286,17 @@ pub fn read_dir(dir: &Path, limits: Limits) -> Result<Image> {
     let mut stats = Stats::default();
     let mut layers = Vec::new();
     for p in &order {
-        let f = std::fs::File::open(dir.join(p))
+        let canon = safe_path(p)?.ok_or_else(|| {
+            anyhow::anyhow!(
+                "layer {p} is listed but can't be read as a regular file inside the layout"
+            )
+        })?;
+        let f = std::fs::File::open(&canon)
             .with_context(|| format!("layer {p} is listed but can't be read"))?;
+        let meta = f.metadata()?;
+        if !meta.is_file() {
+            bail!("layer {p} is not a regular file");
+        }
         layers.push(
             read_layer(f, limits, &layer_budget, &mut stats)
                 .with_context(|| format!("reading layer {p}"))?,

@@ -15,7 +15,7 @@
 //! checks and depth and size limits; nothing panics on garbage.
 
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -140,8 +140,12 @@ impl Src {
             }
             #[cfg(test)]
             Src::Mem(b) => {
-                let start = (off as usize).min(b.len());
-                let end = start.saturating_add(len as usize).min(b.len());
+                let start = usize::try_from(off).unwrap_or(usize::MAX).min(b.len());
+                let end = usize::try_from(len)
+                    .ok()
+                    .and_then(|n| start.checked_add(n))
+                    .unwrap_or(b.len())
+                    .min(b.len());
                 Box::new(&b[start..end])
             }
         })
@@ -240,6 +244,7 @@ impl Package {
         let cd = src.read_at(cd_off, cd_size as usize)?;
         let mut entries = Vec::new();
         let mut skipped = 0;
+        let mut seen_paths = HashSet::new();
         let mut p = 0usize;
         while entries.len() < MAX_ENTRIES && le32(&cd, p) == Some(0x0201_4b50) {
             let (
@@ -264,13 +269,17 @@ impl Package {
             else {
                 break;
             };
-            let name_end = p + 46 + nlen as usize;
+            let Some(name_end) = p.checked_add(46).and_then(|v| v.checked_add(nlen as usize))
+            else {
+                break;
+            };
             let Some(name) = cd.get(p + 46..name_end) else {
                 break;
             };
-            let extra = cd
-                .get(name_end..name_end + xlen as usize)
-                .unwrap_or_default();
+            let Some(extra_end) = name_end.checked_add(xlen as usize) else {
+                break;
+            };
+            let extra = cd.get(name_end..extra_end).unwrap_or_default();
             let (mut comp, mut size, mut hdr) = (comp as u64, size as u64, hdr as u64);
             if size == 0xffff_ffff || comp == 0xffff_ffff || hdr == 0xffff_ffff {
                 // ZIP64 extra field: the 64-bit values, in this order, for
@@ -289,17 +298,28 @@ impl Package {
                             }
                         }
                     }
-                    x += 4 + n as usize;
+                    let Some(nx) = x.checked_add(4 + n as usize) else {
+                        break;
+                    };
+                    x = nx;
                 }
             }
-            p = name_end + xlen as usize + clen as usize;
-            let path = String::from_utf8_lossy(name)
-                .trim_start_matches(['/', '.'])
-                .to_string();
-            if path.ends_with('/') || path.is_empty() {
+            let Some(next_p) = extra_end.checked_add(clen as usize) else {
+                break;
+            };
+            p = next_p;
+            let raw_path = String::from_utf8_lossy(name);
+            if raw_path.ends_with('/') {
                 continue;
             }
-            if flags & 1 != 0 || !matches!(method, 0 | 8) {
+            let Some(path) = crate::image::clean_path(&raw_path) else {
+                skipped += 1;
+                continue;
+            };
+            if path.is_empty() || raw_path.contains('\\') {
+                continue;
+            }
+            if !seen_paths.insert(path.clone()) || flags & 1 != 0 || !matches!(method, 0 | 8) {
                 skipped += 1;
                 continue;
             }
@@ -382,9 +402,16 @@ impl Package {
                     bail!("{}: damaged ZIP entry", e.path);
                 }
                 let start = header
-                    + 30
-                    + le16(&h, 26).unwrap_or(0) as u64
-                    + le16(&h, 28).unwrap_or(0) as u64;
+                    .checked_add(30)
+                    .and_then(|v| v.checked_add(le16(&h, 26).unwrap_or(0) as u64))
+                    .and_then(|v| v.checked_add(le16(&h, 28).unwrap_or(0) as u64))
+                    .context("ZIP entry offset overflow")?;
+                let end = start
+                    .checked_add(*comp)
+                    .context("ZIP entry size overflow")?;
+                if end > src.len()? {
+                    bail!("{}: ZIP entry data is out of range", e.path);
+                }
                 let body = src.range(start, *comp)?;
                 if *method == 8 {
                     Box::new(Inflater::new(body))
@@ -1112,7 +1139,7 @@ fn bplist(b: &[u8]) -> Option<PVal> {
     if !(1..=8).contains(&off_size) || !(1..=8).contains(&ref_size) || count > 1_000_000 {
         return None;
     }
-    if table.checked_add(count as usize * off_size)? > body {
+    if table.checked_add(usize::try_from(count).ok()?.checked_mul(off_size)?)? > body {
         return None;
     }
     let p = BPlist {
@@ -1132,11 +1159,14 @@ impl BPlist<'_> {
             return None;
         }
         self.budget.set(self.budget.get() - 1);
-        let at = self.table + idx as usize * self.off_size;
-        let off = usize::try_from(be_uint(self.b.get(at..at + self.off_size)?)).ok()?;
+        let at = self
+            .table
+            .checked_add(usize::try_from(idx).ok()?.checked_mul(self.off_size)?)?;
+        let off_end = at.checked_add(self.off_size)?;
+        let off = usize::try_from(be_uint(self.b.get(at..off_end)?)).ok()?;
         let marker = *self.b.get(off)?;
         let (hi, lo) = (marker >> 4, marker & 0x0f);
-        let mut pos = off + 1;
+        let mut pos = off.checked_add(1)?;
         let mut len = || -> Option<usize> {
             if lo != 0x0f {
                 return Some(lo as usize);
@@ -1181,22 +1211,37 @@ impl BPlist<'_> {
             }
             0xA => {
                 let n = len()?;
+                if n > 100_000 {
+                    return None;
+                }
                 let mut v = Vec::new();
                 for k in 0..n {
-                    let r = pos + k * self.ref_size;
-                    let i = be_uint(self.b.get(r..r + self.ref_size)?);
+                    if self.budget.get() == 0 {
+                        break;
+                    }
+                    let r = pos.checked_add(k.checked_mul(self.ref_size)?)?;
+                    let re = r.checked_add(self.ref_size)?;
+                    let i = be_uint(self.b.get(r..re)?);
                     v.push(self.obj(i, depth + 1).unwrap_or(PVal::Other));
                 }
                 PVal::Array(v)
             }
             0xD => {
                 let n = len()?;
+                if n > 100_000 {
+                    return None;
+                }
                 let mut d = Vec::new();
                 for k in 0..n {
-                    let kr = pos + k * self.ref_size;
-                    let vr = pos + (n + k) * self.ref_size;
-                    let ki = be_uint(self.b.get(kr..kr + self.ref_size)?);
-                    let vi = be_uint(self.b.get(vr..vr + self.ref_size)?);
+                    if self.budget.get() == 0 {
+                        break;
+                    }
+                    let kr = pos.checked_add(k.checked_mul(self.ref_size)?)?;
+                    let vr = pos.checked_add(n.checked_add(k)?.checked_mul(self.ref_size)?)?;
+                    let kre = kr.checked_add(self.ref_size)?;
+                    let vre = vr.checked_add(self.ref_size)?;
+                    let ki = be_uint(self.b.get(kr..kre)?);
+                    let vi = be_uint(self.b.get(vr..vre)?);
                     let Some(PVal::Str(key)) = self.obj(ki, depth + 1) else {
                         continue;
                     };

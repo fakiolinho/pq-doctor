@@ -29,6 +29,7 @@ mod identity;
 mod ike;
 mod image;
 mod java;
+mod jsoncheck;
 mod k8s;
 mod keys;
 mod live;
@@ -1314,15 +1315,24 @@ enum Cmd {
         /// Without it the key inside the pack is used, and the output says so.
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the ML-DSA-65 co-signer key or fingerprint (base64 public key or 32 hex digits)
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
         /// Pin the independent assessor's Ed25519 key or fingerprint (requires an ASSESSOR.json endorsement)
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         assessor_key: Option<String>,
+        /// Pin the independent assessor's ML-DSA-65 key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        assessor_pq_key: Option<String>,
         /// A signed transparency/revocation statement (JSON) to check against the pack
         #[arg(long, value_name = "FILE")]
         transparency: Option<PathBuf>,
         /// Pin the transparency signer's Ed25519 key or fingerprint
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key, requires = "transparency")]
         transparency_key: Option<String>,
+        /// Pin the transparency signer's ML-DSA-65 key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key, requires = "transparency")]
+        transparency_pq_key: Option<String>,
         /// Enforce a local verification policy (JSON, pq-doctor-policy/1)
         #[arg(long, value_name = "FILE")]
         policy: Option<PathBuf>,
@@ -1340,6 +1350,9 @@ enum Cmd {
         /// Without it the key inside the report is used, and the output says so.
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the ML-DSA-65 co-signer key or fingerprint (base64 public key or 32 hex digits)
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
     },
     /// Send this host's scan (or a saved --json report) to a fleet server that accepts pq-doctor JSON. Contacts only that URL (--online adds the scan's outbound checks); the token comes from PQ_DOCTOR_TOKEN.
     #[command(display_order = 16)]
@@ -1502,6 +1515,9 @@ enum Cmd {
         /// Pin the pack's signer: base64 Ed25519 public key or its fingerprint
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the pack's ML-DSA-65 co-signer key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
         /// Assessor or organisation name recorded in ASSESSOR.json
         #[arg(long, value_name = "NAME", value_parser = assessor::parse_name)]
         assessor: Option<String>,
@@ -1517,6 +1533,9 @@ enum Cmd {
         /// Pin the pack's signer: base64 Ed25519 public key or its fingerprint
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the pack's ML-DSA-65 co-signer key or fingerprint
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
         /// Statement status: logged (default) or revoked
         #[arg(long, default_value = "logged", value_parser = ["logged", "revoked"])]
         status: String,
@@ -1942,8 +1961,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             // The target lists are read to say what would be contacted.
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             let (mut ok, mut bad) = (Vec::new(), Vec::new());
@@ -2015,11 +2033,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                     all_ports: *all_ports,
                 };
                 let mut d = k8s::Discovery::default();
-                let read = |p: &PathBuf| -> Result<serde_json::Value> {
-                    let raw =
-                        std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
-                    Ok(serde_json::from_slice(&raw)?)
-                };
+                let read = |p: &PathBuf| -> Result<serde_json::Value> { read_json(p) };
                 if let Some(p) = services_json {
                     k8s::services(&read(p)?, &filter, &mut d);
                 }
@@ -2222,8 +2236,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         }) => {
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             let (mut ok, mut bad) = (Vec::new(), Vec::new());
@@ -2461,8 +2474,13 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
 
 /// A JSON file given on the command line.
 fn read_json(p: &std::path::Path) -> Result<serde_json::Value> {
-    let raw = std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
-    serde_json::from_slice(&raw).with_context(|| format!("{} is not JSON", p.display()))
+    let raw = read_limited(p, 64 << 20)?;
+    crate::jsoncheck::parse(&raw).with_context(|| format!("{} is not JSON", p.display()))
+}
+
+fn read_text_limited(p: &std::path::Path, max: u64) -> Result<String> {
+    let raw = read_limited(p, max)?;
+    String::from_utf8(raw).with_context(|| format!("{} is not UTF-8 text", p.display()))
 }
 
 /// Read a small file up to `max` bytes.
@@ -2640,7 +2658,12 @@ fn main() -> ExitCode {
     let code = match real_main() {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("pq-doctor: {e:#}");
+            let msg = format!("{e:#}");
+            let msg = match redact::active() {
+                Some(r) => r.text(&msg),
+                None => msg,
+            };
+            eprintln!("pq-doctor: {msg}");
             ExitCode::from(1)
         }
     };
@@ -2846,8 +2869,14 @@ fn bundle_like(
     profile::apply(&mut findings, cli.profile, &os);
     heal::attach(&mut findings, &os);
     let redacted_footer;
+    let mut redacted_targets: Option<Vec<String>> = None;
     let footer = match redact::active() {
         Some(r) => {
+            for t in targets {
+                if let Ok(parsed) = target::parse_target(t) {
+                    r.learn_host(&parsed.host);
+                }
+            }
             r.findings(&mut findings);
             if let Some((live, keys_findings, _)) = auth_findings.as_mut() {
                 r.findings(live);
@@ -2856,6 +2885,7 @@ fn bundle_like(
             if let Some(ev) = data_evidence.as_mut() {
                 ev.redact(r);
             }
+            redacted_targets = Some(targets.iter().map(|t| r.text(t)).collect());
             redacted_footer = r.text(&footer);
             redacted_footer.as_str()
         }
@@ -2867,20 +2897,19 @@ fn bundle_like(
     let coverage = Coverage::of(&findings);
     let report = cli.report("audit", findings.clone(), coverage, None);
     let created_at = report.generated_at_unix;
-    let mut cloud_evidence = if let Some((provider, files)) = cloud_inputs {
+    let cloud_evidence = if let Some((provider, files)) = cloud_inputs {
         let analysis = cloud_from_files_at(provider, files, created_at as i64)?;
-        Some(attestation::CloudEvidence::from_analysis(
-            provider.word(),
-            &analysis.rows,
-        ))
+        if let Some(r) = redact::active() {
+            r.learn_cloud_names(analysis.account.as_deref(), &analysis.names);
+        }
+        let mut ev = attestation::CloudEvidence::from_analysis(provider.word(), &analysis.rows);
+        if let Some(r) = redact::active() {
+            ev.redact(r);
+        }
+        Some(ev)
     } else {
         None
     };
-    if let Some(r) = redact::active() {
-        if let Some(ev) = cloud_evidence.as_mut() {
-            ev.redact(r);
-        }
-    }
     let mut report_value = serde_json::to_value(&report)?;
     cli.sign_value(&mut report_value)?;
     let meta = html::Meta {
@@ -2912,7 +2941,7 @@ fn bundle_like(
         attestation_auth: auth_evidence.as_ref(),
         attestation_data: data_evidence.as_ref(),
         attestation_cloud: cloud_evidence.as_ref(),
-        targets,
+        targets: redacted_targets.as_deref().unwrap_or(targets),
     })?;
     write_private(output, &built.bytes).with_context(|| format!("writing {}", output.display()))?;
     let kind = if spec.is_some() {
@@ -3173,9 +3202,12 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Verify {
             pack,
             key,
+            pq_key,
             assessor_key,
+            assessor_pq_key,
             transparency,
             transparency_key,
+            transparency_pq_key,
             policy,
             live,
         }) => {
@@ -3192,37 +3224,64 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let mut v = verify::verify_with(
                 std::io::BufReader::new(f),
                 key.as_deref(),
+                pq_key.as_deref(),
                 assessor_key.as_deref(),
-                transparency_bytes
-                    .as_deref()
-                    .map(|b| (b, transparency_key.as_deref())),
+                assessor_pq_key.as_deref(),
+                transparency_bytes.as_deref().map(|b| {
+                    (
+                        b,
+                        transparency_key.as_deref(),
+                        transparency_pq_key.as_deref(),
+                    )
+                }),
                 &verify::LIMITS,
             )
             .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
             if *live {
-                CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
-                match &v.attestation {
-                    Some(att) => {
-                        let (out, problems) = live::reverify(&att.targets, Duration::from_secs(5))?;
-                        v.live = Some(out);
-                        v.problems.extend(problems);
-                    }
-                    None => {
-                        v.live = Some(live::LiveOut {
-                            passed: false,
-                            checked: 0,
-                            matched: 0,
-                            targets: Vec::new(),
-                        });
-                        v.problems.push(
-                            "live: --live needs an attestation.json with subject.targets".into(),
-                        );
+                if !v.verified {
+                    v.live = Some(live::LiveOut {
+                        passed: false,
+                        checked: 0,
+                        matched: 0,
+                        targets: Vec::new(),
+                    });
+                    v.problems
+                        .push("live: refusing to probe targets in an unverified pack".into());
+                } else if !cli.online {
+                    v.live = Some(live::LiveOut {
+                        passed: false,
+                        checked: 0,
+                        matched: 0,
+                        targets: Vec::new(),
+                    });
+                    v.problems.push("live: --live requires --online".into());
+                } else {
+                    CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
+                    match &v.attestation {
+                        Some(att) => {
+                            let (out, problems) =
+                                live::reverify(&att.targets, Duration::from_secs(5))?;
+                            v.live = Some(out);
+                            v.problems.extend(problems);
+                        }
+                        None => {
+                            v.live = Some(live::LiveOut {
+                                passed: false,
+                                checked: 0,
+                                matched: 0,
+                                targets: Vec::new(),
+                            });
+                            v.problems.push(
+                                "live: --live needs an attestation.json with subject.targets"
+                                    .into(),
+                            );
+                        }
                     }
                 }
             }
             if let Some(p) = &policy_doc {
                 let problems = policy::evaluate(p, &v, now() as i64);
-                let passed = problems.is_empty();
+                let passed = problems.is_empty() && v.verified && v.problems.is_empty();
                 v.problems.extend(problems);
                 v.policy = Some(policy::PolicyOut {
                     format: p.format.clone(),
@@ -3246,19 +3305,27 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         pack: pack.display().to_string(),
                         verdict: &v,
                     };
-                    format!("{}\n", serde_json::to_string_pretty(&o)?)
+                    let mut value = serde_json::to_value(&o)?;
+                    if let Some(r) = redact::active() {
+                        r.json(&mut value);
+                    }
+                    format!("{}\n", serde_json::to_string_pretty(&value)?)
                 }
                 _ => {
                     let mut st = ui::Style::detect(cli.color(), cli.style);
                     st.verbose = cli.verbose;
-                    verify::render(&v, &pack.display().to_string(), &st)
+                    let mut text = verify::render(&v, &pack.display().to_string(), &st);
+                    if let Some(r) = redact::active() {
+                        text = r.text(&text);
+                    }
+                    text
                 }
             };
             cli.deliver(&out)?;
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
         }
-        Some(Cmd::VerifyReport { file, key }) => {
-            let v = sign::verify_file(file, key.as_deref())?;
+        Some(Cmd::VerifyReport { file, key, pq_key }) => {
+            let v = sign::verify_file(file, key.as_deref(), pq_key.as_deref())?;
             let out = match cli.format() {
                 Format::Json => {
                     #[derive(serde::Serialize)]
@@ -3275,12 +3342,20 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         file: file.display().to_string(),
                         verdict: &v,
                     };
-                    format!("{}\n", serde_json::to_string_pretty(&o)?)
+                    let mut value = serde_json::to_value(&o)?;
+                    if let Some(r) = redact::active() {
+                        r.json(&mut value);
+                    }
+                    format!("{}\n", serde_json::to_string_pretty(&value)?)
                 }
                 _ => {
                     let mut st = ui::Style::detect(cli.color(), cli.style);
                     st.verbose = cli.verbose;
-                    sign::render(&v, &file.display().to_string(), &st)
+                    let mut text = sign::render(&v, &file.display().to_string(), &st);
+                    if let Some(r) = redact::active() {
+                        text = r.text(&text);
+                    }
+                    text
                 }
             };
             cli.deliver(&out)?;
@@ -3303,8 +3378,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let mut parsed = Vec::new();
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             if all.is_empty() {
@@ -3416,7 +3490,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                     }
                     let mut report = push::read_file(f)?;
                     if cli.sign_key.is_some() {
-                        let mut v: serde_json::Value = serde_json::from_slice(&report.json)
+                        let mut v: serde_json::Value = crate::jsoncheck::parse(&report.json)
                             .with_context(|| format!("{} is not JSON", f.display()))?;
                         cli.sign_value(&mut v)?;
                         report.json = serde_json::to_vec(&v)?;
@@ -3570,8 +3644,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let mut parsed = Vec::new();
             let mut all = targets.clone();
             for f in files {
-                let text = std::fs::read_to_string(f)
-                    .with_context(|| format!("reading {}", f.display()))?;
+                let text = read_text_limited(f, 64 << 20)?;
                 all.extend(target::targets_from_list(&text));
             }
             if all.is_empty() {
@@ -3674,10 +3747,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 exclude_namespaces: exclude_namespaces.clone(),
                 all_ports: *all_ports,
             };
-            let read = |p: &PathBuf| -> Result<serde_json::Value> {
-                let raw = std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
-                Ok(serde_json::from_slice(&raw)?)
-            };
+            let read = |p: &PathBuf| -> Result<serde_json::Value> { read_json(p) };
             let mut d = k8s::Discovery::default();
             let mut scoped: Option<Vec<String>> = None;
             if !from_files {
@@ -4110,11 +4180,11 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Heal { from, .. }) => {
             let (mut findings, os) = match from {
                 Some(p) => {
-                    let raw =
-                        std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
-                    let report: ReportIn = serde_json::from_slice(&raw).with_context(|| {
-                        format!("{} is not a pq-doctor --json report", p.display())
-                    })?;
+                    let raw = read_limited(p, 64 << 20)?;
+                    let report: ReportIn =
+                        crate::jsoncheck::from_slice(&raw).with_context(|| {
+                            format!("{} is not a pq-doctor --json report", p.display())
+                        })?;
                     let mut fs = report.findings;
                     for f in &mut fs {
                         if f.check.is_empty() {
@@ -4454,6 +4524,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Countersign {
             pack,
             key,
+            pq_key,
             assessor,
             statement,
         }) => {
@@ -4461,6 +4532,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let res = assessor::countersign_pack(
                 pack,
                 key.as_deref(),
+                pq_key.as_deref(),
                 cli.sign_key.as_deref().expect("validated in resolve"),
                 cli.sign_pq_key.as_deref().expect("validated in resolve"),
                 assessor.as_deref(),
@@ -4484,6 +4556,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Transparency {
             pack,
             key,
+            pq_key,
             status,
             log,
             reason,
@@ -4492,6 +4565,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let res = transparency::issue_pack(
                 pack,
                 key.as_deref(),
+                pq_key.as_deref(),
                 status,
                 log.as_deref(),
                 reason.as_deref(),

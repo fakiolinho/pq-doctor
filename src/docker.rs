@@ -91,19 +91,54 @@ struct ReportIn {
 
 /// Run the engine's CLI; its trimmed stdout.
 fn run(engine: Engine, args: &[&str]) -> Result<String> {
+    use std::io::Read as _;
+    use std::process::Stdio;
+    const CAP: usize = 64 << 20;
     let cli = engine.cli();
-    let out = Command::new(cli)
+    let mut child = Command::new(cli)
         .args(args)
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .with_context(|| format!("running `{cli}` (is it installed and on PATH?)"))?;
-    if !out.status.success() {
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let out_thread = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(p) = stdout {
+            let _ = p.take(CAP as u64 + 1).read_to_end(&mut v);
+        }
+        let truncated = v.len() > CAP;
+        v.truncate(CAP);
+        (v, truncated)
+    });
+    let err_thread = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(p) = stderr {
+            let _ = p.take(CAP as u64 + 1).read_to_end(&mut v);
+        }
+        let truncated = v.len() > CAP;
+        v.truncate(CAP);
+        (v, truncated)
+    });
+    let status = child.wait()?;
+    let (out, out_trunc) = out_thread.join().unwrap_or_default();
+    let (err, err_trunc) = err_thread.join().unwrap_or_default();
+    if !status.success() {
+        let mut msg = String::from_utf8_lossy(&err).trim().to_string();
+        if err_trunc {
+            msg.push_str(" [stderr truncated]");
+        }
+        bail!("{cli} {}: {msg}", args.first().unwrap_or(&""));
+    }
+    if out_trunc {
         bail!(
-            "{cli} {}: {}",
-            args.first().unwrap_or(&""),
-            String::from_utf8_lossy(&out.stderr).trim()
+            "{cli} {}: output over the 64 MiB limit",
+            args.first().unwrap_or(&"")
         );
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Ok(String::from_utf8_lossy(&out).trim().to_string())
 }
 
 fn docker(args: &[&str]) -> Result<String> {
@@ -488,6 +523,14 @@ fn containers(engine: Engine, named: &[String]) -> Result<(Vec<String>, Option<S
         v.sort();
         v
     };
+    for name in &containers {
+        if name.is_empty()
+            || name.starts_with('-')
+            || name.chars().any(|c| c.is_control() || c.is_whitespace())
+        {
+            bail!("invalid container name {name:?} (names cannot start with '-' or contain whitespace/control characters)");
+        }
+    }
     if containers.is_empty() {
         bail!("no running containers (name some, or start them first)");
     }
@@ -557,8 +600,7 @@ pub fn audit(opts: &Options) -> Result<(Vec<Finding>, Option<String>)> {
     reach(engine)?;
     let (containers, note) = containers(engine, &opts.containers)?;
 
-    let tmp = std::env::temp_dir().join(format!("pq-doctor-docker-{}", std::process::id()));
-    std::fs::create_dir_all(&tmp)?;
+    let tmp = private_temp_dir("pq-doctor-docker")?;
     let mut binaries: HashMap<String, Result<PathBuf, String>> = HashMap::new();
     let mut findings = Vec::new();
     for (i, c) in containers.iter().enumerate() {
@@ -607,6 +649,49 @@ pub fn audit(opts: &Options) -> Result<(Vec<Finding>, Option<String>)> {
     }
     let _ = std::fs::remove_dir_all(&tmp);
     Ok((findings, note))
+}
+
+/// Create a fresh private temp directory (0700 on unix), never reusing a
+/// predictable path or following a pre-planted symlink.
+fn private_temp_dir(tag: &str) -> Result<PathBuf> {
+    let base = std::env::temp_dir();
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0)
+        ^ (u64::from(std::process::id()) << 32);
+    for i in 0u64..100 {
+        let p = base.join(format!(
+            "{tag}-{}-{:x}",
+            std::process::id(),
+            seed.wrapping_add(i)
+        ));
+        let created = {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                let mut b = std::fs::DirBuilder::new();
+                b.mode(0o700);
+                b.create(&p)
+            }
+            #[cfg(not(unix))]
+            {
+                std::fs::create_dir(&p)
+            }
+        };
+        match created {
+            Ok(()) => {
+                let meta = std::fs::symlink_metadata(&p)?;
+                if meta.file_type().is_dir() && !meta.file_type().is_symlink() {
+                    return Ok(p);
+                }
+                anyhow::bail!("{}: not a private directory", p.display());
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    anyhow::bail!("could not create a private temp directory")
 }
 
 /// Inside a container, after an audit: delete our own copy.

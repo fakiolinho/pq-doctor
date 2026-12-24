@@ -769,6 +769,49 @@ pub fn chain_report(chain_der: &[Vec<u8>], host: Option<&str>, now: i64) -> Chai
                 date(info.not_before_unix)
             ));
         }
+        if matches!(
+            info.signature_algorithm.as_str(),
+            "md5WithRSAEncryption" | "sha1WithRSAEncryption" | "ecdsa-with-SHA1" | "dsa-with-sha1"
+        ) {
+            issues.push(format!(
+                "{} ({}) uses legacy signature algorithm {}",
+                role(i),
+                info.subject,
+                info.signature_algorithm
+            ));
+        }
+        if i == 0 && cert.is_ca() {
+            issues.push(format!(
+                "leaf certificate ({}) has CA:TRUE; servers should present a non-CA end-entity certificate",
+                info.subject
+            ));
+        }
+        if i == 0
+            && host.is_some()
+            && !info.eku.is_empty()
+            && !info.eku.iter().any(|e| e == "serverAuth" || e == "any")
+        {
+            issues.push(format!(
+                "leaf certificate ({}) EKU does not include serverAuth",
+                info.subject
+            ));
+        }
+        for ext in cert.extensions() {
+            if ext.critical
+                && matches!(
+                    ext.parsed_extension(),
+                    ParsedExtension::UnsupportedExtension { .. }
+                        | ParsedExtension::ParseError { .. }
+                )
+            {
+                issues.push(format!(
+                    "{} ({}) has an unsupported critical extension {}",
+                    role(i),
+                    info.subject,
+                    ext.oid
+                ));
+            }
+        }
         let self_issued = cert.subject().as_raw() == cert.issuer().as_raw();
         let (issuer_name_matches, signature_verified, self_signed) = if i + 1 < n {
             let (next, next_info) = &parsed[i + 1];
@@ -804,6 +847,28 @@ pub fn chain_report(chain_der: &[Vec<u8>], host: Option<&str>, now: i64) -> Chai
                     role(i),
                     info.subject
                 ));
+            }
+            if !next_info.key_usage.is_empty()
+                && !next_info.key_usage.iter().any(|u| u == "keyCertSign")
+            {
+                issues.push(format!(
+                    "{} ({}) has a Key Usage extension without keyCertSign but signs {} ({})",
+                    role(i + 1),
+                    next_info.subject,
+                    role(i),
+                    info.subject
+                ));
+            }
+            if let Some(limit) = next_info.path_len {
+                if i as u32 > limit {
+                    issues.push(format!(
+                        "{} ({}) pathLenConstraint {} is exceeded by {} intermediate CA(s) below it",
+                        role(i + 1),
+                        next_info.subject,
+                        limit,
+                        i
+                    ));
+                }
             }
             (Some(name_match), sig, false)
         } else if self_issued {

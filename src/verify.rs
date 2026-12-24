@@ -19,7 +19,7 @@
 //! `..`, a leading `/` or `\`, a backslash or a drive letter is a problem.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{Read, Seek};
 
 use anyhow::{Context, Result};
 use aws_lc_rs::digest;
@@ -153,6 +153,10 @@ pub struct Signer {
 #[derive(Debug, Serialize)]
 pub struct PqCosignature {
     pub algorithm: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fingerprint: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub public_key: String,
     pub verified: bool,
 }
 
@@ -198,6 +202,20 @@ fn normal_fp(s: &str) -> String {
     s.trim().replace(':', "").to_ascii_lowercase()
 }
 
+/// `--pq-key`: a base64 ML-DSA-65 public key (or any non-empty base64 public
+/// key) or its fingerprint (32 hex digits, colons optional, any case).
+pub fn parse_pq_key(s: &str) -> Result<String, String> {
+    let t = s.trim();
+    let fp = normal_fp(t);
+    if fp.len() == 32 && fp.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(t.to_string());
+    }
+    if B64.decode(t).is_ok_and(|k| !k.is_empty()) {
+        return Ok(t.to_string());
+    }
+    Err("expected the signer's base64 ML-DSA-65 public key or its fingerprint (32 hex digits, colons optional)".into())
+}
+
 /// `--key`: a base64 Ed25519 public key (32 bytes) or its fingerprint (32
 /// hex digits, colons optional, any case).
 pub fn parse_key(s: &str) -> Result<String, String> {
@@ -236,50 +254,6 @@ fn unsafe_name(n: &str) -> Option<&'static str> {
     }
 }
 
-/// The number of entries the central directory declares, from the end of
-/// central directory record (zip64 too). The zip reader keeps one entry per
-/// name, so this is how repeated names show up. `None`: no such record.
-fn declared_entries<R: Read + Seek>(r: &mut R) -> io::Result<Option<u64>> {
-    let len = r.seek(SeekFrom::End(0))?;
-    let tail_len = len.min(22 + 65_535);
-    r.seek(SeekFrom::Start(len - tail_len))?;
-    let mut tail = vec![0u8; tail_len as usize];
-    r.read_exact(&mut tail)?;
-    r.seek(SeekFrom::Start(0))?;
-    if tail.len() < 22 {
-        return Ok(None);
-    }
-    let Some(at) = (0..=tail.len() - 22)
-        .rev()
-        .find(|&i| tail[i..i + 4] == [0x50, 0x4b, 0x05, 0x06])
-    else {
-        return Ok(None);
-    };
-    let n = u16::from_le_bytes([tail[at + 10], tail[at + 11]]);
-    if n != 0xffff {
-        return Ok(Some(u64::from(n)));
-    }
-    // Zip64: the locator sits just before the record and points at the
-    // zip64 end of central directory, whose entry count is at offset 32.
-    if at < 20 || tail[at - 20..at - 16] != [0x50, 0x4b, 0x06, 0x07] {
-        return Ok(None);
-    }
-    let off = u64::from_le_bytes(tail[at - 12..at - 4].try_into().unwrap_or_default());
-    if off.checked_add(56).is_none_or(|end| end > len) {
-        return Ok(None);
-    }
-    let mut rec = [0u8; 56];
-    r.seek(SeekFrom::Start(off))?;
-    r.read_exact(&mut rec)?;
-    r.seek(SeekFrom::Start(0))?;
-    if rec[..4] != [0x50, 0x4b, 0x06, 0x06] {
-        return Ok(None);
-    }
-    Ok(Some(u64::from_le_bytes(
-        rec[32..40].try_into().unwrap_or_default(),
-    )))
-}
-
 /// Why an entry couldn't be checked.
 enum Unread {
     /// Over the per-entry limit, or not readable: a problem for this file.
@@ -307,14 +281,12 @@ fn read_small<R: Read + Seek>(
         ));
     }
     let mut v = Vec::new();
-    (&mut f)
-        .take(cap + 1)
-        .read_to_end(&mut v)
-        .map_err(|e| format!("can't be read: {e}"))?;
+    let read = (&mut f).take(cap + 1).read_to_end(&mut v);
+    *budget = budget.saturating_sub(v.len() as u64);
+    read.map_err(|e| format!("can't be read: {e}"))?;
     if v.len() as u64 > cap {
         return Err(format!("is over the {} limit: not read", size_text(cap)));
     }
-    *budget -= v.len() as u64;
     Ok(v)
 }
 
@@ -362,14 +334,19 @@ fn hash_entry<R: Read + Seek>(
     let mut buf = vec![0u8; 64 << 10];
     let mut n = 0u64;
     loop {
-        let k = f
-            .read(&mut buf)
-            .map_err(|e| Unread::Entry(format!("can't be read: {e}")))?;
+        let k = match f.read(&mut buf) {
+            Ok(k) => k,
+            Err(e) => {
+                *budget = budget.saturating_sub(n);
+                return Err(Unread::Entry(format!("can't be read: {e}")));
+            }
+        };
         if k == 0 {
             break;
         }
         n += k as u64;
         if n > cap {
+            *budget = budget.saturating_sub(n);
             return Err(if cap == lim.entry {
                 Unread::Entry(format!(
                     "is over the {} limit per file: not read",
@@ -381,7 +358,7 @@ fn hash_entry<R: Read + Seek>(
         }
         ctx.update(&buf[..k]);
     }
-    *budget -= n;
+    *budget = budget.saturating_sub(n);
     Ok((n, hex(ctx.finish().as_ref())))
 }
 
@@ -404,34 +381,43 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// Check a pack. `key` pins the signer (a base64 public key or its
 /// fingerprint). An error means the input isn't a readable zip at all;
 /// anything wrong inside a zip is a problem in the verdict.
+#[allow(dead_code)]
 pub fn verify<R: Read + Seek>(r: R, key: Option<&str>, lim: &Limits) -> Result<Verdict> {
-    verify_with(r, key, None, None, lim)
+    verify_with(r, key, None, None, None, None, lim)
 }
 
 /// Like [`verify`], with optional independent trust anchors: the assessor
 /// key pin and a signed transparency/revocation statement.
 pub fn verify_with<R: Read + Seek>(
-    mut r: R,
+    r: R,
     key: Option<&str>,
+    pq_key: Option<&str>,
     assessor_key: Option<&str>,
-    transparency: Option<(&[u8], Option<&str>)>,
+    assessor_pq_key: Option<&str>,
+    transparency: Option<(&[u8], Option<&str>, Option<&str>)>,
     lim: &Limits,
 ) -> Result<Verdict> {
     let mut v = Verdict::default();
-    let declared = declared_entries(&mut r).context("not a readable file")?;
-    if let Some(n) = declared.filter(|n| *n > lim.entries) {
+    let mut zip = zip::ZipArchive::new(r).context("not a zip file")?;
+    if zip.len() as u64 > lim.entries {
         v.problems.push(format!(
-            "the zip declares {n} entries, over the limit of {}: not read",
+            "the zip has {} entries, over the limit of {}: not read",
+            zip.len(),
             lim.entries
         ));
         return Ok(v);
     }
-    let mut zip = zip::ZipArchive::new(r).context("not a zip file")?;
-    if let Some(n) = declared.filter(|n| *n > zip.len() as u64) {
+    if zip.has_duplicate_names() {
         v.problems.push(format!(
-            "the zip has {n} entries but only {} distinct names: a repeated name could make an extractor show a different file than the one checked",
+            "the zip has {} entries but fewer distinct names: a repeated name could make an extractor show a different file than the one checked",
             zip.len()
         ));
+    }
+    if let Err(e) = zip.validate_header_consistency() {
+        v.problems.push(format!(
+            "the zip header consistency check failed ({e}): local and central directory names or sizes disagree, or entries overlap"
+        ));
+        return Ok(v);
     }
 
     // Every entry by name; unsafe names are reported and never read.
@@ -484,7 +470,7 @@ pub fn verify_with<R: Read + Seek>(
         &mut v.problems,
     );
 
-    let value: serde_json::Value = match serde_json::from_slice(&manifest_bytes) {
+    let value: serde_json::Value = match crate::jsoncheck::parse(&manifest_bytes) {
         Ok(x) => x,
         Err(e) => {
             v.problems
@@ -509,6 +495,14 @@ pub fn verify_with<R: Read + Seek>(
             return Ok(v);
         }
     };
+    if m.files.len() as u64 > lim.entries {
+        v.problems.push(format!(
+            "{MANIFEST} lists {} files, over the limit of {}",
+            m.files.len(),
+            lim.entries
+        ));
+        return Ok(v);
+    }
     v.created_at = Some(m.created_at.clone());
     v.created_at_unix = Some(m.created_at_unix);
     v.window = Some(WindowOut {
@@ -539,8 +533,10 @@ pub fn verify_with<R: Read + Seek>(
             ));
         }
         match &sig_text {
-            None => {}                    // already a problem
-            Some(t) if t.is_empty() => {} // unreadable: already a problem
+            None => {} // already a problem
+            Some(t) if t.is_empty() => v.problems.push(format!(
+                "{SIGNATURE} is empty: the signature is missing or unreadable"
+            )),
             Some(t) => {
                 let sig = B64
                     .decode(String::from_utf8_lossy(t).trim())
@@ -563,6 +559,7 @@ pub fn verify_with<R: Read + Seek>(
         m.signing.pq.as_ref(),
         pq_sig_text.as_deref(),
         &manifest_bytes,
+        pq_key.filter(|k| !k.trim().is_empty()),
         &mut v.problems,
     );
 
@@ -714,6 +711,7 @@ pub fn verify_with<R: Read + Seek>(
                     &manifest_bytes,
                     m.created_at_unix,
                     assessor_key,
+                    assessor_pq_key,
                 );
                 v.assessor = assessor;
                 v.problems.extend(problems);
@@ -728,13 +726,14 @@ pub fn verify_with<R: Read + Seek>(
     }
 
     // 8. Detached transparency/revocation statement, when supplied.
-    if let Some((bytes, pin)) = transparency {
+    if let Some((bytes, pin, pq_pin)) = transparency {
         let (statement, problems) = crate::transparency::validate(
             bytes,
             &manifest_bytes,
             attestation_bytes_for_trust.as_deref(),
             m.created_at_unix,
             pin,
+            pq_pin,
         );
         v.transparency = statement;
         v.problems.extend(problems);
@@ -750,16 +749,27 @@ fn pq_check(
     pq: Option<&PqSigning>,
     sig: Option<&[u8]>,
     manifest: &[u8],
+    pq_key_pin: Option<&str>,
     problems: &mut Vec<String>,
 ) -> Option<PqCosignature> {
     let (pq, sig) = match (pq, sig) {
-        (None, None) => return None,
+        (None, None) => {
+            if let Some(pin) = pq_key_pin {
+                problems.push(format!(
+                    "signer: --pq-key {} was given but the pack has no ML-DSA-65 co-signature",
+                    pin.trim()
+                ));
+            }
+            return None;
+        }
         (Some(p), None) => {
             problems.push(format!(
                 "{MANIFEST} names a post-quantum key (signing.pq) but {PQ_SIGNATURE} is missing: the co-signature was removed"
             ));
             return Some(PqCosignature {
                 algorithm: p.algorithm.clone(),
+                fingerprint: String::new(),
+                public_key: String::new(),
                 verified: false,
             });
         }
@@ -769,6 +779,8 @@ fn pq_check(
             ));
             return Some(PqCosignature {
                 algorithm: ML_DSA_65_NAME.into(),
+                fingerprint: String::new(),
+                public_key: String::new(),
                 verified: false,
             });
         }
@@ -776,6 +788,8 @@ fn pq_check(
     };
     let mut out = PqCosignature {
         algorithm: pq.algorithm.clone(),
+        fingerprint: pq.public_key.trim().to_string(),
+        public_key: pq.public_key.clone(),
         verified: false,
     };
     if pq.algorithm != ML_DSA_65_NAME {
@@ -786,12 +800,26 @@ fn pq_check(
         return Some(out);
     }
     if sig.is_empty() {
-        return Some(out); // unreadable: already a problem
+        problems.push(format!(
+            "{PQ_SIGNATURE} is empty: the co-signature is missing, truncated or unreadable"
+        ));
+        return Some(out);
     }
     let Ok(pk) = B64.decode(pq.public_key.trim()) else {
         problems.push(format!("{MANIFEST}: signing.pq.public_key is not base64"));
         return Some(out);
     };
+    let fp = fingerprint(&pk);
+    out.fingerprint = fp.clone();
+    out.public_key = B64.encode(&pk);
+    if let Some(pin) = pq_key_pin {
+        if !key_matches(pin, &pk, &fp) {
+            problems.push(format!(
+                "signer: the pack's ML-DSA-65 key is {fp}, not the expected PQ key {}",
+                pin.trim()
+            ));
+        }
+    }
     let sig = B64
         .decode(String::from_utf8_lossy(sig).trim())
         .unwrap_or_default();
@@ -1362,7 +1390,7 @@ mod tests {
         };
         let v = verify(Cursor::new(&z), None, &lim).unwrap();
         assert_eq!(v.problems.len(), 1);
-        assert!(has(&v, "declares 6 entries, over the limit of 3"));
+        assert!(has(&v, "the zip has 6 entries, over the limit of 3"));
     }
 
     /// A stored zip written by hand, to make what a zip library won't:
@@ -1450,11 +1478,7 @@ mod tests {
         let z = raw_zip(&files);
         let v = verify(Cursor::new(&z), None, &LIMITS).unwrap();
         assert!(!v.verified);
-        assert!(
-            has(&v, "7 entries but only 6 distinct names"),
-            "{:?}",
-            v.problems
-        );
+        assert!(has(&v, "fewer distinct names"), "{:?}", v.problems);
     }
 
     #[test]
@@ -1489,6 +1513,21 @@ mod tests {
         let mut gone = e.clone();
         gone.retain(|(n, _)| n != PQ_SIGNATURE);
         assert!(has(&check(&gone, None), "the co-signature was removed"));
+
+        // A present but zero-byte PQ signature must not silently downgrade.
+        let mut empty = e.clone();
+        set(&mut empty, PQ_SIGNATURE, Vec::new());
+        let v = check(&empty, None);
+        assert!(!v.verified, "empty PQ signature must fail");
+        assert!(has(&v, "MANIFEST.json.mldsa65.sig is empty"));
+        assert!(!v.pq_cosignature.as_ref().unwrap().verified);
+
+        // Same for a zero-byte Ed25519 signature: problems must name it.
+        let mut empty_ed = entries(&k, None);
+        set(&mut empty_ed, SIGNATURE, Vec::new());
+        let v = check(&empty_ed, None);
+        assert!(!v.verified);
+        assert!(has(&v, "MANIFEST.json.sig is empty"));
 
         // A signature file without a key in the manifest.
         let mut stray = entries(&k, None);

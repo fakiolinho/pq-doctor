@@ -195,7 +195,7 @@ pub fn read_file(path: &Path) -> Result<Report> {
 
 /// Is this a pq-doctor JSON report? It is sent as it is, byte for byte.
 pub fn check_report(bytes: Vec<u8>, from: &str) -> Result<Report> {
-    let v: serde_json::Value = serde_json::from_slice(&bytes)
+    let v: serde_json::Value = crate::jsoncheck::parse(&bytes)
         .with_context(|| format!("{from} is not JSON (push sends `--json` reports)"))?;
     if v.get("tool").and_then(|t| t.as_str()) != Some("pq-doctor") {
         bail!(
@@ -509,10 +509,13 @@ fn dechunk(mut raw: &[u8]) -> Vec<u8> {
         }
         let data = &raw[i + 2..];
         out.extend_from_slice(&data[..n.min(data.len())]);
-        if data.len() < n + 2 {
+        let Some(step) = n.checked_add(2) else {
+            break;
+        };
+        if data.len() < step {
             break;
         }
-        raw = &data[n + 2..];
+        raw = &data[step..];
     }
     out
 }
@@ -576,7 +579,10 @@ pub fn judge(resp: &Response, token: &str, now: SystemTime) -> Verdict {
         ),
         300..=399 => Verdict::Failed(format!(
             "the server redirected (HTTP {code}) to {}; redirects aren't followed, so the token only goes where you point it: push to that URL instead",
-            resp.header("location").map(|l| clean(l, 200)).unwrap_or_else(|| "nowhere".into())
+            resp
+                .header("location")
+                .map(|l| clean(&l.replace(token, "[token]"), 200))
+                .unwrap_or_else(|| "nowhere".into())
         )),
         401 => Verdict::Failed("token rejected (bad or revoked) (HTTP 401)".into()),
         403 => Verdict::Failed("outside this token's label scope (HTTP 403)".into()),
@@ -765,7 +771,7 @@ pub fn judge_attestation(resp: &Response, token: &str, now: SystemTime) -> Verdi
         300..=399 => Verdict::Failed(format!(
             "the server redirected (HTTP {code}) to {}; redirects aren't followed, so the token only goes where you point it: push to that URL instead",
             resp.header("location")
-                .map(|l| clean(l, 200))
+                .map(|l| clean(&l.replace(token, "[token]"), 200))
                 .unwrap_or_else(|| "nowhere".into())
         )),
         401 => Verdict::Failed("token rejected (bad or revoked) (HTTP 401)".into()),

@@ -108,7 +108,7 @@ Rows from `pq-doctor keys` for PEM (`BEGIN X509 CRL`) or DER X.509 CRLs. Grades 
 
 ### SSH public key file {#ssh-key}
 
-Rows from `pq-doctor keys` for SSH public-key lines (`known_hosts`, `authorized_keys`, `*.pub`). Grades the key type: PQ for `ssh-mldsa*`, `slh-dsa*` and similar; classical for `ssh-rsa`, `ssh-ed25519`, `ecdsa-*` and `sk-*`. Private keys are never read or printed.
+Rows from `pq-doctor keys` for SSH public-key lines (`known_hosts`, `authorized_keys`, `*.pub`). Grades the key type: PQ for `ssh-mldsa*`, `slh-dsa*` and similar; classical for `ssh-rsa`, `ssh-ed25519`, `ecdsa-*` and `sk-*`. Private-key files may be opened to detect PEM headers, but private-key bodies are never decoded, decrypted or printed.
 
 ### SSH certificate {#ssh-cert}
 

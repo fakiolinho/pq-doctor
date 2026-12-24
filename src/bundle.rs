@@ -266,7 +266,7 @@ pub fn build(inp: &Inputs) -> Result<Built> {
     let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let opts = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
-        .unix_permissions(0o644);
+        .unix_permissions(0o600);
     z.start_file(verify::MANIFEST, opts)
         .context("writing bundle manifest")?;
     z.write_all(&manifest_bytes)?;

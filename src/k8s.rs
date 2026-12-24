@@ -578,7 +578,8 @@ impl InCluster {
             self.token
         )?;
         let mut buf = Vec::new();
-        match stream.read_to_end(&mut buf) {
+        match (&mut stream).take(64 << 20).read_to_end(&mut buf) {
+            Ok(n) if n == 64 << 20 => bail!("GET {path}: response over the 64 MiB limit"),
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {}
             Err(e) => return Err(e.into()),
@@ -601,7 +602,15 @@ impl InCluster {
 pub fn list_with(get: &dyn Fn(&str) -> Result<Value>, path: &str) -> Result<Value> {
     let mut all = Vec::new();
     let mut cont = String::new();
+    let mut pages = 0u32;
     loop {
+        pages += 1;
+        if pages > 200 {
+            bail!("{path}: too many paginated API responses (over 200 pages)");
+        }
+        if all.len() > 1_000_000 {
+            bail!("{path}: too many items returned (over 1000000)");
+        }
         let mut p = format!("{path}?limit=500");
         if !cont.is_empty() {
             p.push_str("&continue=");
