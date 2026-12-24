@@ -48,7 +48,7 @@ impl LogStats {
     }
 
     pub fn pq_percent(&self) -> Option<f64> {
-        (self.with_group > 0).then(|| self.pq as f64 * 100.0 / self.with_group as f64)
+        (self.with_group > 0).then_some(self.pq as f64 * 100.0 / self.with_group as f64)
     }
 
     pub fn add_line(&mut self, line: &str) {
