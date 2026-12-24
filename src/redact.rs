@@ -489,6 +489,9 @@ impl Redactor {
             c.subject = self.text(&c.subject);
             c.issuer = self.text(&c.issuer);
             c.sans = c.sans.iter().map(|n| self.text(n)).collect();
+            c.crl_urls = c.crl_urls.iter().map(|n| self.text(n)).collect();
+            c.ocsp_urls = c.ocsp_urls.iter().map(|n| self.text(n)).collect();
+            c.ca_issuer_urls = c.ca_issuer_urls.iter().map(|n| self.text(n)).collect();
             // A fingerprint finds the certificate (and its names) in CT logs.
             c.sha256 = self.pseudonym("cert", &c.sha256);
         }
@@ -496,6 +499,9 @@ impl Redactor {
             c.info.subject = self.text(&c.info.subject);
             c.info.issuer = self.text(&c.info.issuer);
             c.info.sans = c.info.sans.iter().map(|n| self.text(n)).collect();
+            c.info.crl_urls = c.info.crl_urls.iter().map(|n| self.text(n)).collect();
+            c.info.ocsp_urls = c.info.ocsp_urls.iter().map(|n| self.text(n)).collect();
+            c.info.ca_issuer_urls = c.info.ca_issuer_urls.iter().map(|n| self.text(n)).collect();
             c.info.sha256 = self.pseudonym("cert", &c.info.sha256);
         }
         for issue in &mut e.chain_issues {
@@ -806,6 +812,10 @@ mod tests {
             path_len: None,
             ski: None,
             aki: None,
+            policies: Vec::new(),
+            crl_urls: Vec::new(),
+            ocsp_urls: Vec::new(),
+            ca_issuer_urls: Vec::new(),
             not_before_unix: 0,
             not_after_unix: 1_900_000_000,
             sha256: "ab".repeat(32),

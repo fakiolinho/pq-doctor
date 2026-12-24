@@ -1,8 +1,9 @@
 //! `pq-doctor keys`: audit certificate and SSH public-key files, and
 //! keystore metadata, for post-quantum authentication/signature readiness.
 //!
-//! This is a file inventory: PEM certificates (`BEGIN CERTIFICATE`), DER
-//! certificates, SSH public-key lines (known_hosts, authorized_keys, `*.pub`),
+//! This is a file inventory: PEM certificates (`BEGIN CERTIFICATE`),
+//! OpenSSL `TRUSTED CERTIFICATE` PEM blocks, DER certificates, SSH public-key
+//! lines (known_hosts, authorized_keys, `*.pub`),
 //! and metadata from Java JKS keystores (trusted certificates and private-key
 //! entry certificate chains), PKCS#7/CMS certificate bundles (PEM or DER),
 //! PEM public keys, JWK/JWKS metadata and OpenSSH certificates. Private-key PEM headers are reported as metadata-only
@@ -27,6 +28,8 @@ const MAX_TOTAL_BYTES: u64 = 64 << 20;
 const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
 const BEGIN_CERT: &str = "-----BEGIN CERTIFICATE-----";
 const END_CERT: &str = "-----END CERTIFICATE-----";
+const BEGIN_TRUSTED_CERT: &str = "-----BEGIN TRUSTED CERTIFICATE-----";
+const END_TRUSTED_CERT: &str = "-----END TRUSTED CERTIFICATE-----";
 const JKS_MAGIC: u32 = 0xFEED_FEED;
 const JCEKS_MAGIC: u32 = 0xCECE_CECE;
 const SKIP_DIRS: &[&str] = &[
@@ -130,23 +133,28 @@ impl Scanner {
         // PEM certificates. A bundle can contain several blocks; a linked
         // leaf->issuer bundle gets chain validation evidence on the leaf row.
         let mut pem_certs: Vec<(Vec<u8>, CertInfo)> = Vec::new();
-        let mut rest = text.as_ref();
-        while let Some(start) = rest.find(BEGIN_CERT) {
-            let after = &rest[start + BEGIN_CERT.len()..];
-            let Some(end) = after.find(END_CERT) else {
-                break;
-            };
-            let b64: String = after[..end]
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .collect();
-            if let Ok(der) = BASE64.decode(b64) {
-                if let Some(info) = cert::parse(&der) {
-                    found = true;
-                    pem_certs.push((der, info));
+        for (begin, end_marker) in [
+            (BEGIN_CERT, END_CERT),
+            (BEGIN_TRUSTED_CERT, END_TRUSTED_CERT),
+        ] {
+            let mut rest = text.as_ref();
+            while let Some(start) = rest.find(begin) {
+                let after = &rest[start + begin.len()..];
+                let Some(end) = after.find(end_marker) else {
+                    break;
+                };
+                let b64: String = after[..end]
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                if let Ok(der) = BASE64.decode(b64) {
+                    if let Some(info) = cert::parse(&der) {
+                        found = true;
+                        pem_certs.push((der, info));
+                    }
                 }
+                rest = &after[end + end_marker.len()..];
             }
-            rest = &after[end + END_CERT.len()..];
         }
         if !pem_certs.is_empty() {
             found = true;

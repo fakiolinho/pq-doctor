@@ -13,7 +13,9 @@ pq-doctor keys ./certs --cbom
 
 ## What it reads
 
-- **PEM certificates** (`-----BEGIN CERTIFICATE-----`, one or more per file).
+- **PEM certificates** (`-----BEGIN CERTIFICATE-----` or OpenSSL
+  `-----BEGIN TRUSTED CERTIFICATE-----`, one or more per file; trailing trust
+  aux data in trusted blocks is ignored).
   A multi-certificate PEM bundle that links into one chain (given leaf-first or
   any order) is ordered leaf-first and checked for issuer/subject links,
   signatures, expiry, CA constraints and hostname-free chain evidence on the
@@ -88,8 +90,9 @@ SSH certificate rows also show `CA signature verified` / `CA signature does not 
 Each row carries its evidence: certificates (including those inside JKS files)
 include the parsed key label, signature algorithm, Extended Key Usage,
 Subject Alternative Names, Key Usage, Basic Constraints, Subject/Authority Key
-Identifier, issuer and expiry (detail notes expired/not-yet-valid/near-expiry
-and non-code-signing EKU purposes); linked bundle/JKS chains also include `chain`, `chain_valid`,
+Identifier, Certificate Policies, CRL distribution points, OCSP/AIA URLs
+(reported metadata only; not fetched or queried), issuer and expiry (detail
+notes expired/not-yet-valid/near-expiry and non-code-signing EKU purposes); linked bundle/JKS chains also include `chain`, `chain_valid`,
 `chain_issues` and a chain note in the detail; SSH rows include the key type,
 and SSH certificate rows include the leaf and CA key types in
 `ssh_host_keys`; JWK rows carry public metadata in `evidence.jwk` only
