@@ -786,6 +786,32 @@ pub fn chain_report(chain_der: &[Vec<u8>], host: Option<&str>, now: i64) -> Chai
                 info.subject
             ));
         }
+        if i == 0
+            && host.is_some()
+            && !info.eku.is_empty()
+            && !info.eku.iter().any(|e| e == "serverAuth" || e == "any")
+        {
+            issues.push(format!(
+                "leaf certificate ({}) EKU does not include serverAuth",
+                info.subject
+            ));
+        }
+        for ext in cert.extensions() {
+            if ext.critical
+                && matches!(
+                    ext.parsed_extension(),
+                    ParsedExtension::UnsupportedExtension { .. }
+                        | ParsedExtension::ParseError { .. }
+                )
+            {
+                issues.push(format!(
+                    "{} ({}) has an unsupported critical extension {}",
+                    role(i),
+                    info.subject,
+                    ext.oid
+                ));
+            }
+        }
         let self_issued = cert.subject().as_raw() == cert.issuer().as_raw();
         let (issuer_name_matches, signature_verified, self_signed) = if i + 1 < n {
             let (next, next_info) = &parsed[i + 1];
