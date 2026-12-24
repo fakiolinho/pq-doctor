@@ -21,6 +21,11 @@ pq-doctor keys ./certs --cbom
   Bundles with multiple unrelated leaves (for example a CA bundle) stay
   individual certificate rows.
 - **DER certificates** (single certificate per file)
+- **PKCS#7/CMS certificate bundles** (`.p7b`/`.p7c` DER or PEM
+  `-----BEGIN PKCS7-----` / `-----BEGIN CMS-----`): certificates are extracted
+  and graded as `x509-cert` rows (with `(PKCS#7)` in the path and chain
+  evidence when they link); the CMS signature and encapsulated content are not
+  verified.
 - **PEM/DER public keys** (`-----BEGIN PUBLIC KEY-----` SubjectPublicKeyInfo,
   `-----BEGIN RSA PUBLIC KEY-----` PKCS#1, or a single DER SPKI/PKCS#1 key):
   graded by key algorithm (`pem-key` rows; public key only, no private
@@ -112,8 +117,9 @@ does not prove what TLS or SSH endpoints negotiate or present (use
 `probe`/`scan` for key exchange), does not inspect application code (use
 `code`), does not decrypt private keys or PKCS#12/JCEKS/BCFKS contents, and
 does not validate local chains against a system trust anchor or revocation
-list (presented bundle/JKS links, signatures, validity and CA constraints are
-checked), does not verify SSH certificate CA trust or certificate use (supported
+list (presented bundle/JKS/PKCS#7 links, signatures, validity and CA
+constraints are checked), does not verify PKCS#7/CMS signatures or encapsulated
+content, does not verify SSH certificate CA trust or certificate use (supported
 Ed25519/RSA/ECDSA CA signatures are verified), does not cover code-signing
 signature/trust-store verification,
 HSM/key custody, KMS keys, or data at rest. Code-signing certificate files are

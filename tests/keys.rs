@@ -787,3 +787,85 @@ fn keys_reports_certificate_basic_constraints_and_key_ids() {
     assert!(cert["ski"].as_str().is_some_and(|s| !s.is_empty()));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_extracts_pkcs7_cms_certificate_bundles() {
+    use base64::Engine as _;
+    use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair};
+    fn der(tag: u8, content: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        if content.len() < 128 {
+            out.push(content.len() as u8);
+        } else if content.len() < 256 {
+            out.push(0x81);
+            out.push(content.len() as u8);
+        } else {
+            out.push(0x82);
+            out.push((content.len() >> 8) as u8);
+            out.push(content.len() as u8);
+        }
+        out.extend_from_slice(content);
+        out
+    }
+    let key = KeyPair::generate().unwrap();
+    let mut params = CertificateParams::new(vec!["p7b.internal".into()]).unwrap();
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "P7B Leaf");
+    params.distinguished_name = dn;
+    let cert = params.self_signed(&key).unwrap();
+    let oid = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02];
+    let signed_data = der(
+        0x30,
+        &[
+            der(0x02, &[1]),
+            der(0x31, &[]),
+            der(0x30, &[]),
+            der(0xa0, cert.der().as_ref()),
+            der(0x31, &[]),
+        ]
+        .concat(),
+    );
+    let content_info = der(
+        0x30,
+        &[der(0x02, &[1]), der(0x06, &oid), der(0xa0, &signed_data)].concat(),
+    );
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-p7-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("bundle.p7b"), &content_info).unwrap();
+    let pem = format!(
+        "-----BEGIN PKCS7-----\n{}\n-----END PKCS7-----\n",
+        base64::engine::general_purpose::STANDARD.encode(&content_info)
+    );
+    fs::write(dir.join("bundle.pem"), pem).unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rows: Vec<&Value> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["check"] == "x509-cert")
+        .collect();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    for row in rows {
+        assert!(
+            row["detail"].as_str().unwrap().contains("certificate at")
+                && row["detail"].as_str().unwrap().contains("(PKCS#7)")
+        );
+        assert!(row["detail"].as_str().unwrap().contains("P7B Leaf"));
+        assert_eq!(
+            row["evidence"]["cert"]["sans"],
+            serde_json::json!(["p7b.internal"])
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

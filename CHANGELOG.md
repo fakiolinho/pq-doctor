@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **PKCS#7/CMS certificate bundle inventory in `pq-doctor keys`.** `.p7b`/DER and PEM `PKCS7`/`CMS` bundles have their X.509 certificates extracted and graded as `x509-cert` rows (chain evidence attached when linked); CMS signatures and encapsulated content are not verified. Docs/tests updated.
+
 ## 0.52.0 - 2026-12-23
 
 ### Added
