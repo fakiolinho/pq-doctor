@@ -85,13 +85,29 @@ fn is_classical_sig(algo: &str) -> bool {
 }
 
 fn classify_list(value: &str, kex: bool) -> (Status, String) {
-    let algos: Vec<String> = value
+    let trimmed = value.trim();
+    let (modifier, body) = match trimmed.chars().next() {
+        Some('+') => (Some('+'), &trimmed[1..]),
+        Some('-') => (Some('-'), &trimmed[1..]),
+        Some('^') => (Some('^'), &trimmed[1..]),
+        _ => (None, trimmed),
+    };
+    if let Some(m) = modifier {
+        let kind = match m {
+            '+' => "appends to",
+            '-' => "removes from",
+            _ => "prepends to",
+        };
+        return (
+            Status::Info,
+            format!(
+                "starts with `{m}` so it {kind} the OpenSSH runtime default algorithm list; the effective list depends on the deployed OpenSSH version and defaults, verify with `pq-doctor scan` or `probe`"
+            ),
+        );
+    }
+    let algos: Vec<String> = body
         .split(',')
-        .map(|a| {
-            let a = a.trim();
-            let a = a.strip_prefix(['+', '-', '^']).unwrap_or(a);
-            a.to_ascii_lowercase()
-        })
+        .map(|a| a.trim().to_ascii_lowercase())
         .filter(|a| !a.is_empty())
         .collect();
     if algos.is_empty() {
@@ -391,6 +407,21 @@ mod tests {
 
         let i = inv("src/ssh.go", "KexAlgorithms curve25519-sha256\n");
         assert!(code_ssh_row(&i).is_none());
+    }
+
+    #[test]
+    fn treats_openssh_list_modifiers_as_runtime_default_modifications() {
+        let i = inv(
+            "sshd_config",
+            "KexAlgorithms -diffie-hellman-group14-sha1\nHostKeyAlgorithms +ssh-mldsa65\n",
+        );
+        assert_eq!(i.uses.len(), 2, "{:?}", i.uses);
+        assert_eq!(i.uses[0].status, Status::Info);
+        assert!(i.uses[0].note.contains("removes from"));
+        assert_eq!(i.uses[1].status, Status::Info);
+        assert!(i.uses[1].note.contains("appends to"));
+        let row = code_ssh_row(&i).unwrap();
+        assert_eq!(row.status, Status::Info);
     }
 
     #[test]
