@@ -1,0 +1,19 @@
+[
+  {
+    "name": "projects/shop-prod-4821/instances/shop-spanner",
+    "displayName": "shop-spanner",
+    "config": "projects/shop-prod-4821/instanceConfigs/regional-europe-west1",
+    "nodeCount": 1,
+    "state": "READY"
+  },
+  {
+    "name": "projects/shop-prod-4821/instances/shop-spanner-cmek",
+    "displayName": "shop-spanner-cmek",
+    "config": "projects/shop-prod-4821/instanceConfigs/regional-europe-west1",
+    "processingUnits": 1000,
+    "state": "READY",
+    "encryptionConfig": {
+      "kmsKeyName": "projects/shop-prod-4821/locations/europe-west1/keyRings/shop/cryptoKeys/spanner-key"
+    }
+  }
+]

@@ -1,7 +1,8 @@
 //! `pq-doctor cloud azure`: Application Gateway, Front Door (Standard and
 //! Premium) and App Service, Key Vault certificates for the CBOM, and
-//! Key Vault key / Storage account encryption inventory (inferred from
-//! metadata; private key material and secrets are never read).
+//! Key Vault key / Storage account / managed disk / Azure SQL TDE / Cosmos DB
+//! encryption inventory (inferred from metadata; private key material and
+//! secrets are never read).
 //!
 //! Verdicts, from Microsoft's own documentation (no connection):
 //! - Front Door: a TLS key exchange policy per domain. `Standard` (the
@@ -52,6 +53,10 @@ pub struct Data {
     pub storage_accounts: Vec<Value>,
     /// `az disk list`.
     pub disks: Vec<Value>,
+    /// `az sql db tde show` (Transparent Data Encryption status per database).
+    pub sql_tde: Vec<Value>,
+    /// `az cosmosdb list` (account encryption metadata).
+    pub cosmos_accounts: Vec<Value>,
     /// `az account show` → `id`, or the resource ids' subscription.
     pub subscription: Option<String>,
     /// `az account show` → `environmentName` (`AzureCloud` is public Azure).
@@ -137,6 +142,16 @@ impl Data {
             return Ok(());
         }
         let ty = s(it, "type").to_ascii_lowercase();
+        if it.get("type").is_none()
+            && it.get("databaseName").is_some()
+            && it.get("status").is_some()
+        {
+            if self.subscription.is_none() {
+                self.subscription = id_part(id, "subscriptions").map(String::from);
+            }
+            self.sql_tde.push(it.clone());
+            return Ok(());
+        }
         let into = match ty.as_str() {
             "microsoft.network/applicationgateways" => &mut self.app_gateways,
             "microsoft.cdn/profiles" => &mut self.afd_profiles,
@@ -145,9 +160,11 @@ impl Data {
             "microsoft.web/sites" => &mut self.sites,
             "microsoft.storage/storageaccounts" => &mut self.storage_accounts,
             "microsoft.compute/disks" => &mut self.disks,
+            "microsoft.sql/servers/databases/transparentdataencryption" => &mut self.sql_tde,
+            "microsoft.documentdb/databaseaccounts" => &mut self.cosmos_accounts,
             // Vaults (`az keyvault list`) and other resources: nothing to judge.
             t if t.starts_with("microsoft.") => return Ok(()),
-            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
+            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az sql db tde show`, `az cosmosdb list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
         };
         into.push(it.clone());
         if self.subscription.is_none() {
@@ -714,6 +731,146 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    let mut tde_rows: Vec<&Value> = d.sql_tde.iter().collect();
+    tde_rows.sort_by_key(|x| {
+        let id = s(x, "id");
+        let server = match (s(x, "serverName"), id_part(id, "servers")) {
+            ("", Some(v)) => v,
+            (v, _) if !v.is_empty() => v,
+            _ => "",
+        };
+        let db = match (s(x, "databaseName"), id_part(id, "databases")) {
+            ("", Some(v)) => v,
+            (v, _) if !v.is_empty() => v,
+            _ => "",
+        };
+        (server.to_string(), db.to_string(), id.to_string())
+    });
+    for item in tde_rows {
+        let id = s(item, "id");
+        let server = match (s(item, "serverName"), id_part(id, "servers")) {
+            ("", Some(v)) => v,
+            (v, _) if !v.is_empty() => v,
+            _ => "",
+        };
+        let db = match (s(item, "databaseName"), id_part(id, "databases")) {
+            ("", Some(v)) => v,
+            (v, _) if !v.is_empty() => v,
+            _ => "",
+        };
+        if db.is_empty() {
+            continue;
+        }
+        let rg = match (s(item, "resourceGroup"), id_part(id, "resourceGroups")) {
+            ("", Some(v)) => v,
+            (v, _) if !v.is_empty() => v,
+            _ => "",
+        };
+        a.names.insert(db.to_string());
+        if !server.is_empty() {
+            a.names.insert(server.to_string());
+        }
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let where_s = if server.is_empty() {
+            String::new()
+        } else {
+            format!(" on server {server}")
+        };
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let raw = ps(item, "status");
+        let lower = raw.to_ascii_lowercase();
+        let (status, detail) = match lower.as_str() {
+            "enabled" => (
+                Status::Pq,
+                format!(
+                    "SQL database {db}{where_s}{where_rg}: TDE status Enabled; Azure SQL Database encrypts data at rest with AES-256 via Transparent Data Encryption; the key protector (service-managed or customer-managed Key Vault key) is not reported by this TDE metadata call, verify key custody and rotation (inferred)"
+                ),
+            ),
+            "disabled" => (
+                Status::NotPq,
+                format!(
+                    "SQL database {db}{where_s}{where_rg}: TDE status Disabled; enable Transparent Data Encryption with AES-256 (service-managed key or customer-managed Key Vault key)"
+                ),
+            ),
+            other => (
+                Status::Info,
+                format!(
+                    "SQL database {db}{where_s}{where_rg}: TDE status {}; verify Transparent Data Encryption is enabled and check the key protector (inferred)",
+                    if other.is_empty() {
+                        "missing from the input".to_string()
+                    } else {
+                        raw.to_string()
+                    }
+                ),
+            ),
+        };
+        let layer = if server.is_empty() {
+            format!("SQL database {db} encryption")
+        } else {
+            format!("SQL database {server}/{db} encryption")
+        };
+        a.rows
+            .push(Finding::new(layer, status, detail).with_check("azure-sql-encryption"));
+    }
+
+    let mut cosmos: Vec<&Value> = d.cosmos_accounts.iter().collect();
+    cosmos.sort_by_key(|x| s(x, "name").to_string());
+    for acct in cosmos {
+        let name = s(acct, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let id = s(acct, "id");
+        let rg = id_part(id, "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let mut cmk = ps(acct, "keyVaultKeyUri");
+        if cmk.is_empty() {
+            cmk = acct
+                .pointer("/encryption/keyVaultKeyUri")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+        }
+        let (status, detail) = if !cmk.is_empty() {
+            a.names.insert(last(cmk).to_string());
+            (
+                Status::Info,
+                format!(
+                    "Cosmos DB account {name}{where_rg}: customer-managed key {} is configured; Cosmos DB encrypts data at rest with AES-256, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation (inferred)",
+                    last(cmk)
+                ),
+            )
+        } else {
+            (
+                Status::Pq,
+                format!(
+                    "Cosmos DB account {name}{where_rg}: Cosmos DB encrypts data at rest with AES-256 using Microsoft-managed keys by default; verify key custody/rotation and any customer-managed key migration (inferred)"
+                ),
+            )
+        };
+        a.rows.push(
+            Finding::new(
+                format!("Cosmos DB account {name} encryption"),
+                status,
+                detail,
+            )
+            .with_check("azure-cosmosdb-encryption"),
+        );
+    }
+
     if let Some(sub) = &d.subscription {
         a.names.insert(sub.clone());
     }
@@ -812,6 +969,30 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
                     },
                     Step {
                         text: "Verify the new key's type, key operations, rotation policy and access policy/role assignments.".into(),
+                        code: None,
+                    },
+                ],
+                verify: Some("pq-doctor cloud azure --online".into()),
+            })
+        }
+        ("azure-sql-encryption", Status::NotPq) => {
+            let rest = f.layer.strip_prefix("SQL database ")?;
+            let (server, db) = rest
+                .split_once('/')
+                .map(|(s, d)| (s.trim(), d.strip_suffix(" encryption").unwrap_or(d).trim()))
+                .unwrap_or(("<server>", rest.strip_suffix(" encryption").unwrap_or(rest)));
+            Some(Remedy {
+                summary: format!("SQL database {db} has Transparent Data Encryption disabled: enable TDE with AES-256 and verify the key protector."),
+                steps: vec![
+                    Step {
+                        text: "Enable Transparent Data Encryption on the database:".into(),
+                        code: Some(format!(
+                            "az sql db tde set --resource-group {} --server {server} --database {db} --status Enabled",
+                            rg(&f.detail)
+                        )),
+                    },
+                    Step {
+                        text: "Verify the TDE protector is a service-managed key or a customer-managed Key Vault key with rotation and correct custody; review backups/geo-replicas for encryption.".into(),
                         code: None,
                     },
                 ],
@@ -917,6 +1098,80 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
     add(&mut d, v);
     let v = call(&mut d, &["disk", "list"]);
     add(&mut d, v);
+    crate::progress::step("Listing Cosmos DB accounts");
+    let v = call(&mut d, &["cosmosdb", "list"]);
+    add(&mut d, v);
+    crate::progress::step("Listing Azure SQL servers, databases and TDE status");
+    if let Some(servers) = call(&mut d, &["sql", "server", "list"]) {
+        for server in servers.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            let name = s(server, "name");
+            let rg = id_part(s(server, "id"), "resourceGroups").unwrap_or("");
+            if name.is_empty() || rg.is_empty() {
+                continue;
+            }
+            let dbs = match super::run(
+                "az",
+                &[
+                    "sql",
+                    "db",
+                    "list",
+                    "--server",
+                    name,
+                    "--resource-group",
+                    rg,
+                    "--subscription",
+                    &sub,
+                    "-o",
+                    "json",
+                ],
+            ) {
+                Ok(v) => v,
+                Err(e) => {
+                    d.notes
+                        .push(format!("az sql db list --server {name} failed: {e}"));
+                    continue;
+                }
+            };
+            for db in dbs.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                let dbname = s(db, "name");
+                if dbname.is_empty() || dbname.eq_ignore_ascii_case("master") {
+                    continue;
+                }
+                let args = [
+                    "sql",
+                    "db",
+                    "tde",
+                    "show",
+                    "--server",
+                    name,
+                    "--resource-group",
+                    rg,
+                    "--database",
+                    dbname,
+                    "--subscription",
+                    &sub,
+                    "-o",
+                    "json",
+                ];
+                match super::run("az", &args) {
+                    Ok(mut tde) => {
+                        if let Some(obj) = tde.as_object_mut() {
+                            obj.entry("serverName")
+                                .or_insert_with(|| Value::String(name.to_string()));
+                            obj.entry("resourceGroup")
+                                .or_insert_with(|| Value::String(rg.to_string()));
+                            obj.entry("databaseName")
+                                .or_insert_with(|| Value::String(dbname.to_string()));
+                        }
+                        add(&mut d, Some(tde));
+                    }
+                    Err(e) => d.notes.push(format!(
+                        "az sql db tde show --server {name} --database {dbname} failed: {e}"
+                    )),
+                }
+            }
+        }
+    }
     crate::progress::step("Listing Key Vault certificates and keys");
     let vaults = call(&mut d, &["keyvault", "list"]).unwrap_or_default();
     for vault in vaults.as_array().map(Vec::as_slice).unwrap_or(&[]) {
@@ -1035,6 +1290,11 @@ mod tests {
             "keyvault-key-show.shop-kv.oct.json",
             "storage-account-list.json",
             "disk-list.json",
+            "sql-server-list.json",
+            "sql-database-list.shop-sql.json",
+            "sql-tde-show.shop-sql.shop-db.json",
+            "sql-tde-show.shop-sql.legacy-sql-db.json",
+            "cosmosdb-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -1077,6 +1337,13 @@ mod tests {
                 ("Storage account shopstorage encryption", Status::Pq),
                 ("Managed disk shop-data encryption", Status::Pq),
                 ("Managed disk shop-keys encryption", Status::Info),
+                (
+                    "SQL database shop-sql/legacy-sql-db encryption",
+                    Status::NotPq
+                ),
+                ("SQL database shop-sql/shop-db encryption", Status::Pq),
+                ("Cosmos DB account shop-cosmos encryption", Status::Pq),
+                ("Cosmos DB account shop-cosmos-cmk encryption", Status::Info),
             ]
         );
         assert!(

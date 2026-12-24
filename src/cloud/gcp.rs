@@ -2,9 +2,10 @@
 //! Balancers' target HTTPS and SSL proxies, judged from their SSL policy's
 //! `postQuantumKeyExchange`, Certificate Manager and Compute Engine SSL
 //! certificates for the CBOM, and Cloud Storage bucket / Compute Engine disk /
-//! Cloud SQL / Cloud KMS data-at-rest and key-custody inventory (data-at-rest
-//! rows are inferred: GCP encrypts data at rest with AES-256 by default, and
-//! CMEK references are reported for verification).
+//! Cloud SQL / Cloud KMS / BigQuery dataset / Cloud Spanner data-at-rest and
+//! key-custody inventory (data-at-rest rows are inferred: GCP encrypts data at
+//! rest with AES-256 by default, and CMEK references are reported for
+//! verification).
 //!
 //! `postQuantumKeyExchange` is `DEFAULT`, `ENABLED` or `DEFERRED`. With
 //! `DEFAULT`, or no SSL policy on the proxy, the load balancer negotiates
@@ -45,6 +46,10 @@ pub struct Data {
     pub kms_keys: Vec<Value>,
     /// `gcloud sql instances list`.
     pub sql_instances: Vec<Value>,
+    /// `gcloud bigquery datasets list`.
+    pub datasets: Vec<Value>,
+    /// `gcloud spanner instances list`.
+    pub spanner_instances: Vec<Value>,
     /// `--project`, `gcloud config get-value project`, or the input's URLs.
     pub project: Option<String>,
     /// Calls that failed.
@@ -93,6 +98,33 @@ impl Data {
                 if self.project.is_none() {
                     self.project = project_in(s(it, "name")).map(String::from);
                 }
+                continue;
+            }
+            if s(it, "kind") == "bigquery#dataset"
+                || it.get("datasetReference").is_some()
+                || it.get("defaultEncryptionConfiguration").is_some()
+                || it.get("default_encryption_configuration").is_some()
+            {
+                if self.project.is_none() {
+                    self.project = it
+                        .pointer("/datasetReference/projectId")
+                        .and_then(Value::as_str)
+                        .map(String::from);
+                }
+                self.datasets.push(it.clone());
+                continue;
+            }
+            if s(it, "kind") == "spanner#instance"
+                || (s(it, "name").contains("/instances/")
+                    && (it.get("config").is_some()
+                        || it.get("nodeCount").is_some()
+                        || it.get("processingUnits").is_some()
+                        || it.get("displayName").is_some()))
+            {
+                if self.project.is_none() {
+                    self.project = project_in(s(it, "name")).map(String::from);
+                }
+                self.spanner_instances.push(it.clone());
                 continue;
             }
             let kind = s(it, "kind");
@@ -581,6 +613,122 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    let mut datasets: Vec<&Value> = d.datasets.iter().collect();
+    datasets.sort_by_key(|x| {
+        let id = x
+            .pointer("/datasetReference/datasetId")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if id.is_empty() {
+            s(x, "name").rsplit('/').next().unwrap_or("").to_string()
+        } else {
+            id.to_string()
+        }
+    });
+    for item in datasets {
+        let ref_id = item
+            .pointer("/datasetReference/datasetId")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let name = if ref_id.is_empty() {
+            s(item, "name").rsplit('/').next().unwrap_or("").to_string()
+        } else {
+            ref_id.to_string()
+        };
+        if name.is_empty() {
+            continue;
+        }
+        let location = s(item, "location");
+        let at = if location.is_empty() {
+            String::new()
+        } else {
+            format!(" in {location}")
+        };
+        let cmek = [
+            "/defaultEncryptionConfiguration/kmsKeyName",
+            "/defaultEncryptionConfiguration/kms_key_name",
+            "/default_encryption_configuration/kms_key_name",
+            "/defaultEncryptionConfiguration/kmsKey",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        a.names.insert(name.clone());
+        let detail = match cmek {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                format!(
+                    "BigQuery dataset {name}{at}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                    last(k)
+                )
+            }
+            None => format!(
+                "BigQuery dataset {name}{at}: BigQuery encrypts data at rest with AES-256 using Google-managed keys by default; verify shared dataset permissions, retention and key custody (inferred)"
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("BigQuery dataset {name}"), Status::Pq, detail)
+                .with_check("gcp-bigquery-encryption"),
+        );
+    }
+
+    let mut spanner: Vec<&Value> = d.spanner_instances.iter().collect();
+    spanner.sort_by_key(|x| s(x, "name").to_string());
+    for item in spanner {
+        let full = s(item, "name");
+        let mut name = last(full).to_string();
+        if name.is_empty() {
+            let display = s(item, "displayName");
+            if display.is_empty() {
+                continue;
+            }
+            name = display.to_string();
+        }
+        let display = s(item, "displayName");
+        let config = last(s(item, "config"));
+        let where_ = if config.is_empty() {
+            String::new()
+        } else {
+            format!(" in {config}")
+        };
+        let state = s(item, "state");
+        let state_s = if state.is_empty() {
+            String::new()
+        } else {
+            format!(", state {state}")
+        };
+        let cmek = [
+            "/encryptionConfig/kmsKeyName",
+            "/encryptionConfig/kms_key_name",
+            "/encryptionConfigs/0/kmsKeyName",
+            "/encryptionConfigs/0/kms_key_name",
+            "/encryption_config/kms_key_name",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        a.names.insert(name.clone());
+        if !display.is_empty() {
+            a.names.insert(display.to_string());
+        }
+        let detail = match cmek {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                format!(
+                    "Cloud Spanner instance {name}{where_}{state_s}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                    last(k)
+                )
+            }
+            None => format!(
+                "Cloud Spanner instance {name}{where_}{state_s}: Spanner encrypts data at rest with AES-256 using Google-managed keys by default; verify backups, key custody and CMEK if required (inferred)"
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("Cloud Spanner instance {name}"), Status::Pq, detail)
+                .with_check("gcp-spanner-encryption"),
+        );
+    }
+
     if let Some(p) = &d.project {
         a.names.insert(p.clone());
     }
@@ -645,12 +793,14 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
 }
 
 /// The hosts gcloud contacts.
-pub const API_HOSTS: [&str; 5] = [
+pub const API_HOSTS: [&str; 7] = [
     "compute.googleapis.com",
     "certificatemanager.googleapis.com",
     "storage.googleapis.com",
     "sqladmin.googleapis.com",
     "cloudkms.googleapis.com",
+    "bigquery.googleapis.com",
+    "spanner.googleapis.com",
 ];
 
 /// The project gcloud will use: `--project`, else
@@ -677,7 +827,7 @@ pub fn project(flag: Option<&str>) -> Result<String> {
 }
 
 /// The read-only gcloud lists `fetch` runs, without the project and format flags.
-pub const LISTS: [&[&str]; 9] = [
+pub const LISTS: [&[&str]; 11] = [
     &["compute", "target-https-proxies", "list"],
     &["compute", "target-ssl-proxies", "list"],
     &["compute", "ssl-policies", "list"],
@@ -687,6 +837,8 @@ pub const LISTS: [&[&str]; 9] = [
     &["storage", "buckets", "list"],
     &["compute", "disks", "list"],
     &["sql", "instances", "list"],
+    &["bigquery", "datasets", "list"],
+    &["spanner", "instances", "list"],
 ];
 
 /// Most Cloud KMS locations/key rings enumerated live in one run.
@@ -861,6 +1013,8 @@ mod tests {
             "compute-disks-list.json",
             "kms-keys-list.json",
             "sql-instances-list.json",
+            "bigquery-datasets-list.json",
+            "spanner-instances-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -918,6 +1072,10 @@ mod tests {
                 ("Cloud KMS key signing-key", Status::NotPq),
                 ("Cloud SQL instance shop-sql", Status::Pq),
                 ("Cloud SQL instance shop-sql-gmek", Status::Pq),
+                ("BigQuery dataset shop_analytics", Status::Pq),
+                ("BigQuery dataset shop_cmek", Status::Pq),
+                ("Cloud Spanner instance shop-spanner", Status::Pq),
+                ("Cloud Spanner instance shop-spanner-cmek", Status::Pq),
             ]
         );
         assert!(a.rows[0].detail.starts_with("SSL policy pq-strict in europe-west1 (RESTRICTED, TLS 1.2 minimum): post-quantum key exchange ENABLED"), "{}", a.rows[0].detail);
@@ -1086,5 +1244,11 @@ mod tests {
         d.ingest(&json!([{"kind": "compute#disk", "name": "d"}]))
             .unwrap();
         assert_eq!(d.disks.len(), 1);
+        d.ingest(&json!([{"kind": "bigquery#dataset", "datasetReference": {"datasetId": "x", "projectId": "p-1"}}]))
+            .unwrap();
+        assert_eq!(d.datasets.len(), 1);
+        d.ingest(&json!([{"name": "projects/p-1/instances/sp", "config": "projects/p-1/instanceConfigs/regional-x"}]))
+            .unwrap();
+        assert_eq!(d.spanner_instances.len(), 1);
     }
 }

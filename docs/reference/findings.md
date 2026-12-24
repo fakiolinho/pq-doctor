@@ -381,6 +381,14 @@ One row per S3 bucket from `list-buckets` and `get-bucket-encryption`. **PQ read
 
 One row per RDS DB instance from `describe-db-instances`. **PQ ready**: `StorageEncrypted=true` (AES-256 storage encryption with a symmetric KMS key). **not PQ ready**: `StorageEncrypted=false`. **info**: field missing from the input. **Fix**: encrypt a snapshot copy with a symmetric KMS key and restore a new encrypted instance, then cut over (`aws rds create-db-snapshot`, `copy-db-snapshot --encrypted --kms-key-id`, `restore-db-instance-from-db-snapshot`).
 
+### AWS RDS cluster storage encryption {#aws-rds-cluster-encryption}
+
+One row per RDS DB cluster (including Aurora) from `describe-db-clusters`. **PQ ready**: `StorageEncrypted=true` (AES-256 storage encryption with a symmetric KMS key). **not PQ ready**: `StorageEncrypted=false`. **info**: field missing from the input. **Fix**: encrypt a cluster snapshot/restore with a symmetric KMS key (`aws rds create-db-cluster-snapshot`, `aws rds restore-db-cluster-from-snapshot --kms-key-id <kms-key-arn>`), then cut over.
+
+### AWS DynamoDB table encryption {#aws-dynamodb-encryption}
+
+One row per DynamoDB table from `aws dynamodb list-tables` and `describe-table`. **PQ ready**: DynamoDB encrypts table data at rest with AES-256 using AWS owned keys by default (no `SSEDescription`), or with a symmetric KMS key when `SSEDescription` reports `SSEType=KMS` (the key ARN is in the detail). **not PQ ready**: `SSEDescription` reports encryption disabled or failed. **info**: a listed table has no `describe-table` output, or its SSE type is unclassified. **Fix**: enable server-side encryption with `aws dynamodb update-table --sse-specification Enabled=true,SSEType=KMS` and verify the symmetric KMS key, rotation and custody. Metadata only; key custody is not verified.
+
 ### AWS EFS encryption {#aws-efs-encryption}
 
 One row per EFS file system from `describe-file-systems`. **PQ ready**: `Encrypted=true` (AES-256 with a symmetric KMS key; key id in detail). **not PQ ready**: `Encrypted=false`; encryption is set only at creation, so create an encrypted file system with a symmetric KMS key and migrate data. **info**: `Encrypted` missing. **Fix**: `aws efs create-file-system --encrypted --kms-key-id <key>` plus DataSync/controlled migration.
@@ -418,6 +426,14 @@ One row per Cloud KMS key from live `gcloud kms locations list` / `keyrings list
 
 One row per Cloud SQL instance from `gcloud sql instances list`. **PQ ready**: Cloud SQL encrypts data at rest with AES-256 using Google-managed keys by default; CMEK key references (`diskEncryptionConfiguration.kmsKeyName`) are named for verification. Inferred; backups and key custody are not verified.
 
+### Google Cloud BigQuery dataset encryption {#gcp-bigquery-encryption}
+
+One row per dataset from `gcloud bigquery datasets list`. **PQ ready**: BigQuery encrypts dataset data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key when `defaultEncryptionConfiguration.kmsKeyName` is set and asks you to verify its algorithm, custody and rotation. Inferred; dataset permissions and CMEK configuration are not verified.
+
+### Google Cloud Spanner instance encryption {#gcp-spanner-encryption}
+
+One row per instance from `gcloud spanner instances list`. **PQ ready**: Spanner encrypts instance data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `encryptionConfig.kmsKeyName` when configured and asks you to verify its algorithm, custody and rotation. Inferred; backups and key custody are not verified.
+
 ### Azure Front Door TLS key exchange {#azure-afd-tls}
 
 Front Door Standard and Premium endpoints and custom domains ([Microsoft](https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy)).
@@ -453,6 +469,14 @@ One row per Storage account from `az storage account list`. **PQ ready**: encryp
 ### Azure managed disk encryption {#azure-disk-encryption}
 
 One row per managed disk from `az disk list`. **PQ ready**: `encryption.type` `EncryptionAtRestWithPlatformKey` (platform-managed keys, AES-256). **info**: customer-managed Key Vault key encryption (verify the Key Vault key type/custody), missing encryption metadata (platform-managed encryption is the default), or Azure Disk Encryption guest encryption.
+
+### Azure SQL database TDE {#azure-sql-encryption}
+
+One row per user database from `az sql db tde show`. **PQ ready**: TDE `status` is `Enabled` (Azure SQL Database encrypts data at rest with AES-256 via Transparent Data Encryption; the key protector, service-managed or customer-managed Key Vault key, is not reported by this metadata call and should be verified). **not PQ ready**: `status` is `Disabled`. **info**: status missing or unrecognised. **Fix**: `az sql db tde set --resource-group <rg> --server <server> --database <db> --status Enabled`, then verify the key protector's custody and rotation.
+
+### Azure Cosmos DB account encryption {#azure-cosmosdb-encryption}
+
+One row per account from `az cosmosdb list`. **PQ ready**: Cosmos DB encrypts data at rest with AES-256 using Microsoft-managed keys by default; the detail asks you to verify key custody and any customer-managed migration. **info**: `keyVaultKeyUri` configures a customer-managed Key Vault key; verify that key's type, custody and rotation. Inferred from account metadata; data and key material are not read.
 
 ### Cloud certificates {#cloud-cert}
 
