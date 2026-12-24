@@ -1372,3 +1372,66 @@ fn code_inventories_mtls_configuration() {
         .iter()
         .all(|f| f["status"] != "unknown"));
 }
+
+#[test]
+fn code_inventories_ssh_configuration() {
+    let root = tmp("ssh-config");
+    fs::create_dir_all(&root).unwrap();
+    write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &root,
+        "deploy/sshd_config",
+        "KexAlgorithms mlkem768x25519-sha256,curve25519-sha256\nHostKeyAlgorithms ssh-ed25519\nHostKey /etc/ssh/ssh_host_ed25519_key\n",
+    );
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-ssh")
+        .unwrap();
+    assert_eq!(row["status"], "partial", "{row}");
+    assert!(row["detail"].as_str().unwrap().contains("KexAlgorithms"));
+    let items = row["items"].as_array().unwrap();
+    assert_eq!(items.len(), 3);
+    assert!(items.iter().any(|i| i["name"] == "deploy/sshd_config:1"));
+    assert!(row["fix"].as_object().is_some());
+
+    let pq_root = tmp("ssh-config-pq");
+    fs::create_dir_all(&pq_root).unwrap();
+    write(&pq_root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &pq_root,
+        "etc/ssh/sshd_config.d/pq.conf",
+        "KexAlgorithms mlkem768x25519-sha256\nHostKeyAlgorithms ssh-mldsa65\nPubkeyAcceptedAlgorithms ssh-mldsa65\n",
+    );
+    let v = validate(&["code", pq_root.to_str().unwrap(), "--json"]);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-ssh")
+        .unwrap();
+    assert_eq!(row["status"], "pq", "{row}");
+
+    let default_root = tmp("ssh-config-default");
+    fs::create_dir_all(&default_root).unwrap();
+    write(
+        &default_root,
+        "package.json",
+        r#"{"engines":{"node":">=22"}}"#,
+    );
+    write(&default_root, "sshd_config", "PermitRootLogin no\n");
+    let v = validate(&["code", default_root.to_str().unwrap(), "--json"]);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["check"] == "code-ssh")
+        .unwrap();
+    assert_eq!(row["status"], "info", "{row}");
+    assert!(row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("no explicit KexAlgorithms"));
+}
