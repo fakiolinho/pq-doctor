@@ -1314,6 +1314,9 @@ enum Cmd {
         /// Without it the key inside the pack is used, and the output says so.
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the ML-DSA-65 co-signer key or fingerprint (base64 public key or 32 hex digits)
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
         /// Pin the independent assessor's Ed25519 key or fingerprint (requires an ASSESSOR.json endorsement)
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         assessor_key: Option<String>,
@@ -1340,6 +1343,9 @@ enum Cmd {
         /// Without it the key inside the report is used, and the output says so.
         #[arg(long, value_name = "KEY", value_parser = verify::parse_key)]
         key: Option<String>,
+        /// Pin the ML-DSA-65 co-signer key or fingerprint (base64 public key or 32 hex digits)
+        #[arg(long, value_name = "KEY", value_parser = verify::parse_pq_key)]
+        pq_key: Option<String>,
     },
     /// Send this host's scan (or a saved --json report) to a fleet server that accepts pq-doctor JSON. Contacts only that URL (--online adds the scan's outbound checks); the token comes from PQ_DOCTOR_TOKEN.
     #[command(display_order = 16)]
@@ -3184,6 +3190,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Verify {
             pack,
             key,
+            pq_key,
             assessor_key,
             transparency,
             transparency_key,
@@ -3203,6 +3210,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let mut v = verify::verify_with(
                 std::io::BufReader::new(f),
                 key.as_deref(),
+                pq_key.as_deref(),
                 assessor_key.as_deref(),
                 transparency_bytes
                     .as_deref()
@@ -3211,29 +3219,50 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             )
             .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
             if *live {
-                CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
-                match &v.attestation {
-                    Some(att) => {
-                        let (out, problems) = live::reverify(&att.targets, Duration::from_secs(5))?;
-                        v.live = Some(out);
-                        v.problems.extend(problems);
-                    }
-                    None => {
-                        v.live = Some(live::LiveOut {
-                            passed: false,
-                            checked: 0,
-                            matched: 0,
-                            targets: Vec::new(),
-                        });
-                        v.problems.push(
-                            "live: --live needs an attestation.json with subject.targets".into(),
-                        );
+                if !v.verified {
+                    v.live = Some(live::LiveOut {
+                        passed: false,
+                        checked: 0,
+                        matched: 0,
+                        targets: Vec::new(),
+                    });
+                    v.problems
+                        .push("live: refusing to probe targets in an unverified pack".into());
+                } else if !cli.online {
+                    v.live = Some(live::LiveOut {
+                        passed: false,
+                        checked: 0,
+                        matched: 0,
+                        targets: Vec::new(),
+                    });
+                    v.problems.push("live: --live requires --online".into());
+                } else {
+                    CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
+                    match &v.attestation {
+                        Some(att) => {
+                            let (out, problems) =
+                                live::reverify(&att.targets, Duration::from_secs(5))?;
+                            v.live = Some(out);
+                            v.problems.extend(problems);
+                        }
+                        None => {
+                            v.live = Some(live::LiveOut {
+                                passed: false,
+                                checked: 0,
+                                matched: 0,
+                                targets: Vec::new(),
+                            });
+                            v.problems.push(
+                                "live: --live needs an attestation.json with subject.targets"
+                                    .into(),
+                            );
+                        }
                     }
                 }
             }
             if let Some(p) = &policy_doc {
                 let problems = policy::evaluate(p, &v, now() as i64);
-                let passed = problems.is_empty();
+                let passed = problems.is_empty() && v.verified && v.problems.is_empty();
                 v.problems.extend(problems);
                 v.policy = Some(policy::PolicyOut {
                     format: p.format.clone(),
@@ -3276,8 +3305,8 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             cli.deliver(&out)?;
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
         }
-        Some(Cmd::VerifyReport { file, key }) => {
-            let v = sign::verify_file(file, key.as_deref())?;
+        Some(Cmd::VerifyReport { file, key, pq_key }) => {
+            let v = sign::verify_file(file, key.as_deref(), pq_key.as_deref())?;
             let out = match cli.format() {
                 Format::Json => {
                     #[derive(serde::Serialize)]

@@ -29,6 +29,8 @@ pub struct Policy {
     #[serde(default)]
     pub operator_keys: Vec<String>,
     #[serde(default)]
+    pub operator_pq_keys: Vec<String>,
+    #[serde(default)]
     pub require_assessor: bool,
     #[serde(default)]
     pub require_assessor_pin: bool,
@@ -91,6 +93,11 @@ pub fn load(bytes: &[u8]) -> Result<Policy> {
             if let Err(e) = verify::parse_key(key) {
                 bail!("policy {field}: {e}");
             }
+        }
+    }
+    for key in &policy.operator_pq_keys {
+        if let Err(e) = verify::parse_pq_key(key) {
+            bail!("policy operator_pq_keys: {e}");
         }
     }
     for p in &policy.allowed_profiles {
@@ -165,6 +172,9 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
 
     match &v.signer {
         Some(s) => {
+            if !s.signature_verified {
+                problems.push("policy: the operator signature is not verified".into());
+            }
             if policy.require_operator_pin && !s.pinned {
                 problems.push("policy: the operator signer must be pinned (--key)".into());
             }
@@ -175,6 +185,22 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     "policy: operator signer {} is not in operator_keys",
                     s.fingerprint
                 ));
+            }
+            if !policy.operator_pq_keys.is_empty() {
+                match &v.pq_cosignature {
+                    Some(pq)
+                        if key_in_list(
+                            &policy.operator_pq_keys,
+                            &pq.public_key,
+                            &pq.fingerprint,
+                        ) => {}
+                    Some(pq) => problems.push(format!(
+                        "policy: operator PQ signer {} is not in operator_pq_keys",
+                        pq.fingerprint
+                    )),
+                    None => problems
+                        .push("policy: operator_pq_keys needs an ML-DSA-65 co-signature".into()),
+                }
             }
         }
         None if policy.require_operator_pin || !policy.operator_keys.is_empty() => {
@@ -187,6 +213,10 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
         policy.require_assessor || policy.require_assessor_pin || !policy.assessor_keys.is_empty();
     match &v.assessor {
         Some(a) => {
+            if !a.signature_verified || !a.pq_signature_verified {
+                problems
+                    .push("policy: the assessor endorsement signatures are not verified".into());
+            }
             if policy.require_assessor_pin && !a.pinned {
                 problems.push(
                     "policy: the assessor endorsement must be pinned (--assessor-key)".into(),
@@ -214,6 +244,10 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
         || !policy.transparency_keys.is_empty();
     match &v.transparency {
         Some(t) => {
+            if !t.signature_verified || !t.pq_signature_verified {
+                problems
+                    .push("policy: the transparency statement signatures are not verified".into());
+            }
             if policy.require_transparency_pin && !t.pinned {
                 problems.push(
                     "policy: the transparency statement must be pinned (--transparency-key)".into(),
@@ -232,6 +266,9 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     "policy: transparency status is {:?}, expected \"logged\"",
                     t.status
                 ));
+            }
+            if t.recorded_at_unix > now_unix {
+                problems.push("policy: transparency statement is future-dated".into());
             }
             if let Some(days) = policy.max_transparency_age_days {
                 let max = days_in_secs(days);
@@ -351,6 +388,9 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                         "policy: required_cloud_checks needs v4 cloud evidence (v4 cloud-evidence.json is missing)".into(),
                     ),
                 }
+            }
+            if a.created_at_unix > now_unix {
+                problems.push("policy: attestation is future-dated".into());
             }
             if let Some(days) = policy.max_age_days {
                 let max = days_in_secs(days);

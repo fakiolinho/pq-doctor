@@ -1175,10 +1175,22 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
             doc.created_at
         ));
     }
+    if doc.created_at_unix > ctx.now_unix {
+        problems.push(format!(
+            "{FILE}: created_at_unix {} is in the future (now {})",
+            doc.created_at_unix, ctx.now_unix
+        ));
+    }
     if doc.valid_until_unix <= doc.created_at_unix {
         problems.push(format!(
             "{FILE}: valid_until_unix {} is not after created_at_unix {}",
             doc.valid_until_unix, doc.created_at_unix
+        ));
+    }
+    if doc.valid_until_unix.saturating_sub(doc.created_at_unix) > i64::from(MAX_VALID_DAYS) * 86_400
+    {
+        problems.push(format!(
+            "{FILE}: validity window exceeds the maximum of {MAX_VALID_DAYS} days"
         ));
     }
     if doc.valid_until != rfc3339(doc.valid_until_unix) {

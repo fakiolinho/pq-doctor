@@ -1101,11 +1101,15 @@ fn inspect_jar_bytes(
     }
     if let (Some(text), Some(parent)) = (manifest, path.parent()) {
         for entry in manifest_classpath(&text) {
-            let target = if Path::new(&entry).is_absolute() {
-                PathBuf::from(entry)
-            } else {
-                parent.join(entry)
-            };
+            let rel = Path::new(&entry);
+            if rel.is_absolute()
+                || rel
+                    .components()
+                    .any(|c| matches!(c, std::path::Component::ParentDir))
+            {
+                continue;
+            }
+            let target = parent.join(rel);
             if let Some(provider) = inspect_jar(&target, read_bytes, list_dir, depth + 1, seen)? {
                 return Ok(Some(provider));
             }

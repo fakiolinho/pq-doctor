@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Security
+
+- **Security hardening from the deep audit.** `--redact` now covers signed attestation targets, cloud account/resource names across `heal --from`/`merge`/`diff`/`attest --cloud`, `verify`/`verify-report`, relative and Windows drive paths, single-label certificate CN/SANs, JWK `kid`s and fatal error messages. Report signatures move to `pq-doctor-report-signature/2`, binding the Ed25519 and ML-DSA-65 signatures to the signature metadata so PQ blocks cannot be swapped or stripped; legacy `/1` signatures are rejected. Empty or truncated `MANIFEST.json.mldsa65.sig`/`MANIFEST.json.sig` now fail verification. Verify rejects duplicate names, header-inconsistent/overlapping zips, over-limit manifests and zip-bomb budget error bypasses; `verify --live` refuses unverified packs and requires `--online`. Policy gates fail closed on invalid signatures, future-dated statements and `policy.passed` follows full verification. MCP path arguments are protected with `--`, request/child output are bounded, OTLP custom header values are redacted and framing headers rejected, private-key reads are size/file bounded, OCI layouts reject symlink/FIFO escapes and decompression bombs, and Docker temp directories use private randomized paths. Added `--pq-key` and policy `operator_pq_keys` to pin ML-DSA-65 keys.
+
 ### Added
 
 - **OpenSSH algorithm configuration inventory in `pq-doctor code`.** Scans `sshd_config`/`ssh_config` (and `.d` drop-ins) for explicit `KexAlgorithms`, `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`/`PubkeyAcceptedKeyTypes` and `HostKey` directives; grades hybrid ML-KEM/sntrup key exchange and ML-DSA/SLH-DSA signature lists (`pq`/`partial`/`not_pq`/`unknown`) as `code-ssh` source/config evidence, with per-line items and fix guidance. Docs and tests updated.

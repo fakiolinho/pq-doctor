@@ -270,14 +270,17 @@ impl Api {
                 let mut conn = ClientConnection::new(cfg.clone(), name.clone())?;
                 let mut stream = rustls::Stream::new(&mut conn, &mut sock);
                 stream.write_all(req.as_bytes())?;
-                stream.read_to_end(&mut buf)
+                stream.take(64 << 20).read_to_end(&mut buf)
             }
             None => {
                 sock.write_all(req.as_bytes())?;
-                sock.read_to_end(&mut buf)
+                sock.take(64 << 20).read_to_end(&mut buf)
             }
         };
         match read {
+            Ok(n) if n == 64 << 20 => {
+                anyhow::bail!("GET {path}: response over the 64 MiB limit")
+            }
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {}
             Err(e) => return Err(e.into()),
@@ -308,6 +311,9 @@ pub fn discover(
 ) -> Result<usize> {
     let list = get(&format!("/v1/services?namespace={}", urlencode(namespace)))?;
     let names = service_names(&list);
+    if names.len() > 10_000 {
+        anyhow::bail!("too many services returned (over 10000)");
+    }
     for (ns, name) in &names {
         let regs = get(&format!(
             "/v1/service/{}?namespace={}",

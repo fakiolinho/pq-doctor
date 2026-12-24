@@ -5,7 +5,7 @@
 //! same binary for each tool call, so every tool inherits pq-doctor's network
 //! gate, air-gap policy, limits and output formats.
 
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read as _, Write};
 use std::process::{Command, Stdio};
 
 use anyhow::Result;
@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 const SERVER_NAME: &str = "pq-doctor";
 const DEFAULT_PROTOCOL: &str = "2024-11-05";
 const DOCS_URL: &str = "https://fakiolinho.github.io/pq-doctor/";
+const MAX_REQUEST_LINE: usize = 4 << 20;
+const MAX_CHILD_OUTPUT: usize = 4 << 20;
 
 /// Serve MCP over stdin/stdout until stdin closes.
 pub fn serve() -> Result<()> {
@@ -23,14 +25,46 @@ pub fn serve() -> Result<()> {
 }
 
 /// Serve MCP over arbitrary readers/writers (used by tests).
-pub fn serve_io<R: BufRead, W: Write>(mut input: R, mut output: W) -> Result<()> {
-    let mut line = String::new();
+fn read_limited_line<R: BufRead>(input: &mut R, out: &mut Vec<u8>) -> io::Result<bool> {
+    out.clear();
+    let mut too_long = false;
     loop {
-        line.clear();
-        let n = input.read_line(&mut line)?;
-        if n == 0 {
+        let buf = input.fill_buf()?;
+        if buf.is_empty() {
             break;
         }
+        let (take, done) = match buf.iter().position(|&b| b == b'\n') {
+            Some(i) => (i + 1, true),
+            None => (buf.len(), false),
+        };
+        if out.len() + take > MAX_REQUEST_LINE {
+            too_long = true;
+        } else {
+            out.extend_from_slice(&buf[..take]);
+        }
+        input.consume(take);
+        if done {
+            break;
+        }
+    }
+    Ok(too_long)
+}
+
+pub fn serve_io<R: BufRead, W: Write>(mut input: R, mut output: W) -> Result<()> {
+    let mut raw = Vec::new();
+    loop {
+        let too_long = read_limited_line(&mut input, &mut raw)?;
+        if raw.is_empty() && !too_long {
+            break;
+        }
+        if too_long {
+            let response = rpc_error(Value::Null, -32600, "request line too large");
+            serde_json::to_writer(&mut output, &response)?;
+            output.write_all(b"\n")?;
+            output.flush()?;
+            continue;
+        }
+        let line = String::from_utf8_lossy(&raw);
         if line.trim().is_empty() {
             continue;
         }
@@ -193,6 +227,7 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
             if bool_arg(&arguments, "redact", false).map_err(invalid)? {
                 args.push("--redact".to_string());
             }
+            args.push("--".to_string());
             args.push(path);
             Ok(run_tool(args, &[0]))
         }
@@ -263,6 +298,7 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
             if bool_arg(&arguments, "live", false).map_err(invalid)? {
                 args.extend(["--live".to_string(), "--online".to_string()]);
             }
+            args.push("--".to_string());
             args.push(pack);
             Ok(run_tool(args, &[0, 2]))
         }
@@ -277,6 +313,7 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
             if let Some(key) = opt_string(&arguments, "key").map_err(invalid)? {
                 args.extend(["--key".to_string(), key]);
             }
+            args.push("--".to_string());
             args.push(file);
             Ok(run_tool(args, &[0, 2]))
         }
@@ -366,22 +403,52 @@ fn run_tool(args: Vec<String>, ok_exit_codes: &[i32]) -> Value {
         Ok(p) => p,
         Err(e) => return tool_text(format!("failed to locate pq-doctor binary: {e}"), true),
     };
-    let output = match Command::new(exe)
+    let mut child = match Command::new(exe)
         .args(&args)
         .env("NO_COLOR", "1")
         .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
     {
-        Ok(o) => o,
+        Ok(c) => c,
         Err(e) => return tool_text(format!("failed to run pq-doctor: {e}"), true),
     };
-    let code = output.status.code().unwrap_or(1);
-    let stdout = String::from_utf8_lossy(&output.stdout)
-        .trim_end()
-        .to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr)
-        .trim_end()
-        .to_string();
+    let out_pipe = child.stdout.take();
+    let err_pipe = child.stderr.take();
+    let out_thread = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(p) = out_pipe {
+            let _ = p.take(MAX_CHILD_OUTPUT as u64 + 1).read_to_end(&mut v);
+        }
+        let truncated = v.len() > MAX_CHILD_OUTPUT;
+        v.truncate(MAX_CHILD_OUTPUT);
+        (v, truncated)
+    });
+    let err_thread = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(p) = err_pipe {
+            let _ = p.take(MAX_CHILD_OUTPUT as u64 + 1).read_to_end(&mut v);
+        }
+        let truncated = v.len() > MAX_CHILD_OUTPUT;
+        v.truncate(MAX_CHILD_OUTPUT);
+        (v, truncated)
+    });
+    let status = match child.wait() {
+        Ok(s) => s,
+        Err(e) => return tool_text(format!("failed to wait for pq-doctor: {e}"), true),
+    };
+    let (out_bytes, out_truncated) = out_thread.join().unwrap_or_default();
+    let (err_bytes, err_truncated) = err_thread.join().unwrap_or_default();
+    let code = status.code().unwrap_or(1);
+    let mut stdout = String::from_utf8_lossy(&out_bytes).trim_end().to_string();
+    let mut stderr = String::from_utf8_lossy(&err_bytes).trim_end().to_string();
+    if out_truncated {
+        stdout.push_str("\n[stdout truncated]");
+    }
+    if err_truncated {
+        stderr.push_str("\n[stderr truncated]");
+    }
     if ok_exit_codes.contains(&code) && !stdout.is_empty() {
         return tool_text(stdout, false);
     }
@@ -611,5 +678,13 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("at least one"));
+    }
+    #[test]
+    fn code_tool_cannot_inject_write_flag_through_path() {
+        let response = handle_line(
+            r#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"pq_doctor_code","arguments":{"path":"--write"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(response["result"]["isError"], true, "{response}");
     }
 }

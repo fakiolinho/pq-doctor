@@ -193,7 +193,6 @@ pub fn load(sources: &[PathBuf]) -> Result<Loaded> {
 /// `kubectl logs` mixes into a pod's output, is passed over. After text
 /// that isn't JSON, reading resumes at the next line that starts with `{`.
 pub fn parse(bytes: &[u8], name: &str, l: &mut Loaded) {
-    let line_of = |at: usize| 1 + bytes[..at].iter().filter(|b| **b == b'\n').count();
     let next_line = |at: usize| {
         bytes[at..]
             .iter()
@@ -203,6 +202,8 @@ pub fn parse(bytes: &[u8], name: &str, l: &mut Loaded) {
     let mut found: Vec<(usize, Result<Value, String>)> = Vec::new();
     let mut pos = 0;
     let mut resync = false;
+    let mut scanned = 0usize;
+    let mut line_no = 1usize;
     while pos < bytes.len() {
         let ws = bytes[pos..]
             .iter()
@@ -220,14 +221,25 @@ pub fn parse(bytes: &[u8], name: &str, l: &mut Loaded) {
             continue;
         }
         resync = false;
+        if found.len() >= 10_000 {
+            l.skipped.push(format!(
+                "{name}: over 10000 JSON documents; remaining skipped"
+            ));
+            break;
+        }
+        line_no += bytes[scanned..start]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count();
+        scanned = start;
         let mut it = serde_json::Deserializer::from_slice(&bytes[start..]).into_iter::<Value>();
         match it.next() {
             Some(Ok(v)) => {
-                found.push((line_of(start), Ok(v)));
+                found.push((line_no, Ok(v)));
                 pos = start + it.byte_offset();
             }
             Some(Err(e)) => {
-                found.push((line_of(start), Err(e.to_string())));
+                found.push((line_no, Err(e.to_string())));
                 pos = next_line(start);
                 resync = true;
             }

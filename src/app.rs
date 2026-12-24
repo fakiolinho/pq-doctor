@@ -1181,6 +1181,9 @@ impl BPlist<'_> {
             }
             0xA => {
                 let n = len()?;
+                if n > 100_000 {
+                    return None;
+                }
                 let mut v = Vec::new();
                 for k in 0..n {
                     let r = pos + k * self.ref_size;
@@ -1191,6 +1194,9 @@ impl BPlist<'_> {
             }
             0xD => {
                 let n = len()?;
+                if n > 100_000 {
+                    return None;
+                }
                 let mut d = Vec::new();
                 for k in 0..n {
                     let kr = pos + k * self.ref_size;

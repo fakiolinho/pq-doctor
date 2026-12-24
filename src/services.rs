@@ -92,7 +92,15 @@ impl Proc {
             let cwd = std::fs::read_link(format!("/proc/{}/cwd", self.pid)).ok()?;
             self.read_path(&cwd.join(path).to_string_lossy())
         };
-        let file = std::fs::File::open(resolved).ok()?;
+        let meta = std::fs::metadata(&resolved).ok()?;
+        if !meta.is_file() || meta.len() > (64 << 20) {
+            return None;
+        }
+        let file = std::fs::File::open(&resolved).ok()?;
+        let meta = file.metadata().ok()?;
+        if !meta.is_file() || meta.len() > (64 << 20) {
+            return None;
+        }
         let mut out = Vec::new();
         file.take(64 << 20).read_to_end(&mut out).ok()?;
         Some(out)

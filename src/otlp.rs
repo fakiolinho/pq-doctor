@@ -551,6 +551,19 @@ fn parse_header_var(var: &str, headers: &mut Vec<(String, String)>) -> Result<()
             // Authorization is handled by PQ_DOCTOR_OTEL_TOKEN; Host is set by us.
             continue;
         }
+        if matches!(
+            k.to_ascii_lowercase().as_str(),
+            "content-length"
+                | "transfer-encoding"
+                | "connection"
+                | "trailer"
+                | "te"
+                | "upgrade"
+                | "keep-alive"
+                | "proxy-connection"
+        ) {
+            bail!("{var}: header {k} is not allowed (message framing is controlled by pq-doctor)");
+        }
         let value = decode_percent(v.trim()).with_context(|| format!("{var}: header {k}"))?;
         if value.len() > MAX_HEADER_VALUE || value.bytes().any(|b| b < 0x20 || b == 0x7f) {
             bail!("{var}: header {k} has a control character or is too long");
@@ -586,12 +599,18 @@ fn request_headers() -> Result<(Vec<(String, String)>, String)> {
 trait Conn: Read + Write {}
 impl<T: Read + Write> Conn for T {}
 
-fn redact(s: &str, token: &str) -> String {
-    if token.is_empty() {
+fn redact(s: &str, token: &str, headers: &[(String, String)]) -> String {
+    let mut out = if token.is_empty() {
         s.to_string()
     } else {
         s.replace(token, "[token]")
+    };
+    for (name, value) in headers {
+        if value.len() >= 3 && !name.eq_ignore_ascii_case("authorization") {
+            out = out.replace(value, &format!("[{name}]"));
+        }
     }
+    out
 }
 
 fn clean(s: &str, max: usize) -> String {
@@ -625,6 +644,7 @@ fn head(ep: &Endpoint, headers: &[(String, String)], len: usize, gzip: bool) -> 
 
 fn send(ep: &Endpoint, payload: &[u8], timeout: Duration) -> Result<()> {
     let (headers, token) = request_headers()?;
+    let redact_msg = |s: &str| redact(s, &token, &headers);
     let (body, gzip) = push::encode(payload)?;
     let cfg: Arc<ClientConfig> = push::tls_config(None)?;
     let sock = {
@@ -633,7 +653,7 @@ fn send(ep: &Endpoint, payload: &[u8], timeout: Duration) -> Result<()> {
             anyhow!(
                 "OTLP export to {}: {}",
                 ep.uri(),
-                redact(&format!("{e:#}"), &token)
+                redact_msg(&format!("{e:#}"))
             )
         })?
     };
@@ -651,7 +671,7 @@ fn send(ep: &Endpoint, payload: &[u8], timeout: Duration) -> Result<()> {
                     anyhow!(
                         "OTLP export to {}: TLS handshake: {}",
                         ep.uri(),
-                        redact(&format!("{e:#}"), &token)
+                        redact_msg(&format!("{e:#}"))
                     )
                 })?;
         }
@@ -667,11 +687,11 @@ fn send(ep: &Endpoint, payload: &[u8], timeout: Duration) -> Result<()> {
         anyhow!(
             "OTLP export to {}: {}",
             ep.uri(),
-            redact(&format!("{e:#}"), &token)
+            redact_msg(&format!("{e:#}"))
         )
     })?;
     let resp_body = String::from_utf8_lossy(&resp.body);
-    let clean_body = clean(&redact(&resp_body, &token), 300);
+    let clean_body = clean(&redact_msg(&resp_body), 300);
     if !(200..300).contains(&resp.status) {
         bail!(
             "OTLP export to {}: collector answered HTTP {}{}",

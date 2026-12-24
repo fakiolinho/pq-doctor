@@ -219,6 +219,49 @@ fn headers_token_and_failure_redaction() {
 }
 
 #[test]
+fn custom_header_values_are_redacted_and_framing_headers_rejected() {
+    let d = dir();
+    let log = log_file(&d);
+    let (port, rx) = collector(
+        b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 31\r\nConnection: close\r\n\r\n{\"error\":\"echo secret-x-api-key\"}\n",
+    );
+    let endpoint = format!("http://127.0.0.1:{port}");
+    let o = bin()
+        .env("OTEL_EXPORTER_OTLP_HEADERS", "X-Api-Key=secret-x-api-key")
+        .args([
+            "logs",
+            log.to_str().unwrap(),
+            "--json",
+            "--otel-endpoint",
+            &endpoint,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    let _ = rx.recv().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!err.contains("secret-x-api-key"), "{err}");
+    assert!(
+        err.contains("[X-Api-Key]") || err.contains("[token]"),
+        "{err}"
+    );
+
+    let o = bin()
+        .env("OTEL_EXPORTER_OTLP_HEADERS", "Content-Length=999")
+        .args([
+            "logs",
+            log.to_str().unwrap(),
+            "--json",
+            "--otel-endpoint",
+            &endpoint,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("not allowed"));
+}
+
+#[test]
 fn env_endpoint_and_plan() {
     let d = dir();
     let log = log_file(&d);

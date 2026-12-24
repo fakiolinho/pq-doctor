@@ -557,8 +557,7 @@ pub fn audit(opts: &Options) -> Result<(Vec<Finding>, Option<String>)> {
     reach(engine)?;
     let (containers, note) = containers(engine, &opts.containers)?;
 
-    let tmp = std::env::temp_dir().join(format!("pq-doctor-docker-{}", std::process::id()));
-    std::fs::create_dir_all(&tmp)?;
+    let tmp = private_temp_dir("pq-doctor-docker")?;
     let mut binaries: HashMap<String, Result<PathBuf, String>> = HashMap::new();
     let mut findings = Vec::new();
     for (i, c) in containers.iter().enumerate() {
@@ -607,6 +606,49 @@ pub fn audit(opts: &Options) -> Result<(Vec<Finding>, Option<String>)> {
     }
     let _ = std::fs::remove_dir_all(&tmp);
     Ok((findings, note))
+}
+
+/// Create a fresh private temp directory (0700 on unix), never reusing a
+/// predictable path or following a pre-planted symlink.
+fn private_temp_dir(tag: &str) -> Result<PathBuf> {
+    let base = std::env::temp_dir();
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0)
+        ^ (u64::from(std::process::id()) << 32);
+    for i in 0u64..100 {
+        let p = base.join(format!(
+            "{tag}-{}-{:x}",
+            std::process::id(),
+            seed.wrapping_add(i)
+        ));
+        let created = {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                let mut b = std::fs::DirBuilder::new();
+                b.mode(0o700);
+                b.create(&p)
+            }
+            #[cfg(not(unix))]
+            {
+                std::fs::create_dir(&p)
+            }
+        };
+        match created {
+            Ok(()) => {
+                let meta = std::fs::symlink_metadata(&p)?;
+                if meta.file_type().is_dir() && !meta.file_type().is_symlink() {
+                    return Ok(p);
+                }
+                anyhow::bail!("{}: not a private directory", p.display());
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    anyhow::bail!("could not create a private temp directory")
 }
 
 /// Inside a container, after an audit: delete our own copy.

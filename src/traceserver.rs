@@ -204,7 +204,8 @@ fn serve(mut sock: TcpStream, cfg: Arc<ServerConfig>) -> Result<String> {
         parts.next().unwrap_or(""),
         parts.next().unwrap_or("HTTP/1.0"),
     );
-    let path = target.split(['?', '#']).next().unwrap_or("");
+    let path = clean(target.split(['?', '#']).next().unwrap_or(""));
+    let method = clean(method);
     let seen = Seen {
         kex: tls
             .conn
@@ -218,7 +219,7 @@ fn serve(mut sock: TcpStream, cfg: Arc<ServerConfig>) -> Result<String> {
         user_agent: header(&head, "user-agent").map(clean),
         http: clean(&version.to_ascii_lowercase()),
     };
-    let (status, body) = match (method, path) {
+    let (status, body) = match (method.as_str(), path.as_str()) {
         ("GET" | "HEAD", PATH) => {
             let ms = SystemTime::now()
                 .duration_since(UNIX_EPOCH)

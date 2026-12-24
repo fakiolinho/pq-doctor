@@ -60,7 +60,7 @@ pq-doctor attest . \
 
 `attest` takes `--target TARGET` like `audit` and `bundle`, `--no-host`, `--asset`, the label flags, `--strict`, `--min-coverage`, `--profile`, `--redact`, `--timeout` and `--plan`. It needs `-o FILE.zip`, `--sign-key FILE` and `--sign-pq-key FILE`; `--json`, `--format` and `--cbom` are usage errors because it writes the zip itself.
 
-In addition to the audit's key-exchange probes, `attest` probes the same `--target` endpoints for authentication signature readiness and scans `PATH` for certificate and SSH public-key files, writing both as `auth-evidence.json`. It also records the source/config data-at-rest and key-custody inventory from `PATH` as `data-evidence.json`. `--cloud aws|gcp|azure --cloud-json FILE|DIR` (repeatable) adds the cloud/KMS data-at-rest rows from saved cloud CLI JSON as `cloud-evidence.json` without contacting any cloud API; without those flags `cloud-evidence.json` is empty (provider `""`, zero rows). With no targets and no certificate/SSH key files the signature claim is `not_assessed` with zero counts; with no judged data-at-rest/key-custody/cloud rows the data claim is `not_assessed` (info-only references still appear in `counts.info`). `--redact` redacts all three evidence files' rows like report findings.
+In addition to the audit's key-exchange probes, `attest` probes the same `--target` endpoints for authentication signature readiness and scans `PATH` for certificate and SSH public-key files, writing both as `auth-evidence.json`. It also records the source/config data-at-rest and key-custody inventory from `PATH` as `data-evidence.json`. `--cloud aws|gcp|azure --cloud-json FILE|DIR` (repeatable) adds the cloud/KMS data-at-rest rows from saved cloud CLI JSON as `cloud-evidence.json` without contacting any cloud API; without those flags `cloud-evidence.json` is empty (provider `""`, zero rows). With no targets and no certificate/SSH key files the signature claim is `not_assessed` with zero counts; with no judged data-at-rest/key-custody/cloud rows the data claim is `not_assessed` (info-only references still appear in `counts.info`). `--redact` redacts all three evidence files' rows, attestation targets and cloud account/resource names like report findings.
 
 Verify the whole pack, with the signer's fingerprint received out of band:
 
@@ -173,6 +173,7 @@ A verifier can turn the trust anchors into an enforceable local gate with a `pq-
 | `require_attestation` | Fail unless `attestation.json` is present |
 | `require_pq_signature` | Require a verified ML-DSA-65 co-signature |
 | `require_operator_pin`, `operator_keys` | Require `--key` and/or an allow-list match for the pack signer |
+| `operator_pq_keys` | Allow only listed ML-DSA-65 co-signer keys/fingerprints (base64 public key or its fingerprint); a missing or mismatched PQ co-signature fails closed |
 | `require_assessor`, `require_assessor_pin`, `assessor_keys` | Require `ASSESSOR.json`, `--assessor-key` and/or an allow-list match |
 | `require_transparency`, `require_transparency_pin`, `transparency_keys` | Require `--transparency`, `--transparency-key` and/or an allow-list match; status must be `logged` |
 | `max_age_days` | Fail when the attestation is older than this at verification time |

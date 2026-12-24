@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use crate::{ui, verify};
 
-pub const FORMAT: &str = "pq-doctor-report-signature/1";
+pub const FORMAT: &str = "pq-doctor-report-signature/2";
 const ED25519_NAME: &str = "Ed25519";
 const ML_DSA_65_NAME: &str = "ML-DSA-65";
 const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
@@ -165,6 +165,46 @@ fn canonical_value(v: &Value, out: &mut String) -> Result<(), String> {
     Ok(())
 }
 
+/// The signature metadata that the Ed25519/ML-DSA-65 signatures authenticate
+/// (everything in `signature` except the two signature values themselves).
+fn signature_header(so: &serde_json::Map<String, Value>) -> Value {
+    let mut header = serde_json::Map::new();
+    for (k, v) in so {
+        if k == "value" {
+            continue;
+        }
+        if k == "pq" {
+            if let Some(po) = v.as_object() {
+                let mut pq = serde_json::Map::new();
+                for (pk, pv) in po {
+                    if pk != "value" {
+                        pq.insert(pk.clone(), pv.clone());
+                    }
+                }
+                header.insert(k.clone(), Value::Object(pq));
+            } else {
+                header.insert(k.clone(), v.clone());
+            }
+        } else {
+            header.insert(k.clone(), v.clone());
+        }
+    }
+    Value::Object(header)
+}
+
+/// What a signed report's signatures cover: canonical report JSON, then a
+/// newline and the canonical signature metadata (format, keys, optional PQ
+/// key metadata) without signature values. Binding the metadata prevents
+/// swapping/stripping the PQ co-signature or its key.
+fn signed_bytes(v: &Value, so: &serde_json::Map<String, Value>) -> Result<Vec<u8>, String> {
+    let mut payload = canonical(v)?;
+    let header = signature_header(so);
+    let header_bytes = canonical(&header)?;
+    payload.push(b'\n');
+    payload.extend_from_slice(&header_bytes);
+    Ok(payload)
+}
+
 fn norm_fp(s: &str) -> String {
     s.trim().replace(':', "").to_ascii_lowercase()
 }
@@ -175,7 +215,17 @@ fn key_matches(expected: &str, public_key: &[u8], fp: &str) -> bool {
 }
 
 fn read_key(path: &Path) -> Result<Vec<u8>> {
-    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    let file = std::fs::File::open(path).with_context(|| format!("reading {}", path.display()))?;
+    let meta = file
+        .metadata()
+        .with_context(|| format!("reading {}", path.display()))?;
+    if !meta.is_file() {
+        bail!("{}: private key must be a regular file", path.display());
+    }
+    let mut bytes = Vec::new();
+    file.take((1 << 20) + 1)
+        .read_to_end(&mut bytes)
+        .with_context(|| format!("reading {}", path.display()))?;
     if bytes.len() > 1 << 20 {
         bail!("{}: private key file is over 1 MiB", path.display());
     }
@@ -479,34 +529,42 @@ pub fn sign_report(v: &mut Value, key: &Path, pq_key: Option<&Path>) -> Result<(
     if o.get("tool").and_then(Value::as_str) != Some("pq-doctor") {
         bail!("only pq-doctor JSON reports can be signed");
     }
-    let payload = canonical(v).map_err(anyhow::Error::msg)?;
     let ed = load_ed25519(key)?;
     let ed_pk = ed.public_key().as_ref().to_vec();
-    let ed_sig = ed.sign(&payload);
     let ed_fp = verify::fingerprint(&ed_pk);
     let mut sig = serde_json::Map::new();
     sig.insert("format".into(), Value::String(FORMAT.into()));
     sig.insert("algorithm".into(), Value::String(ED25519_NAME.into()));
     sig.insert("public_key".into(), Value::String(B64.encode(&ed_pk)));
     sig.insert("fingerprint".into(), Value::String(ed_fp));
+    let pq = match pq_key {
+        Some(path) => {
+            let pq = load_pq(path)?;
+            let pq_pk = pq.public_key().as_ref().to_vec();
+            let mut pq_sig = serde_json::Map::new();
+            pq_sig.insert("algorithm".into(), Value::String(ML_DSA_65_NAME.into()));
+            pq_sig.insert("public_key".into(), Value::String(B64.encode(&pq_pk)));
+            pq_sig.insert(
+                "fingerprint".into(),
+                Value::String(verify::fingerprint(&pq_pk)),
+            );
+            sig.insert("pq".into(), Value::Object(pq_sig));
+            Some(pq)
+        }
+        None => None,
+    };
+    let payload = signed_bytes(v, &sig).map_err(anyhow::Error::msg)?;
+    let ed_sig = ed.sign(&payload);
     sig.insert("value".into(), Value::String(B64.encode(ed_sig.as_ref())));
-    if let Some(path) = pq_key {
-        let pq = load_pq(path)?;
-        let pq_pk = pq.public_key().as_ref().to_vec();
+    if let Some(pq) = pq {
         let mut buf = vec![0u8; ML_DSA_65_SIGNING.signature_len()];
         let n = pq
             .sign(&payload, &mut buf)
             .map_err(|_| anyhow!("signing with ML-DSA-65 failed"))?;
         buf.truncate(n);
-        let mut pq_sig = serde_json::Map::new();
-        pq_sig.insert("algorithm".into(), Value::String(ML_DSA_65_NAME.into()));
-        pq_sig.insert("public_key".into(), Value::String(B64.encode(&pq_pk)));
-        pq_sig.insert(
-            "fingerprint".into(),
-            Value::String(verify::fingerprint(&pq_pk)),
-        );
-        pq_sig.insert("value".into(), Value::String(B64.encode(&buf)));
-        sig.insert("pq".into(), Value::Object(pq_sig));
+        if let Some(po) = sig.get_mut("pq").and_then(Value::as_object_mut) {
+            po.insert("value".into(), Value::String(B64.encode(&buf)));
+        }
     }
     v.as_object_mut()
         .expect("checked above")
@@ -524,7 +582,7 @@ fn text(o: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
 
 /// Check a report's signature metadata. This returns a verdict even when
 /// unsigned or malformed; only non-object input is an error.
-pub fn verify_value(v: &Value, pin: Option<&str>) -> Verdict {
+pub fn verify_value(v: &Value, pin: Option<&str>, pq_pin: Option<&str>) -> Verdict {
     let mut out = Verdict::default();
     let Some(o) = v.as_object() else {
         out.problems.push("not a JSON object".into());
@@ -542,15 +600,29 @@ pub fn verify_value(v: &Value, pin: Option<&str>) -> Verdict {
         out.problems.push("signature is not a JSON object".into());
         return out;
     };
+    let mut current_format = false;
     match text(so, "format").as_deref() {
-        Some(FORMAT) => {}
+        Some(FORMAT) => current_format = true,
         Some(f) => out.problems.push(format!(
-            "unknown signature format {f:?} (expected {FORMAT})"
+            "unknown or legacy signature format {f:?} (expected {FORMAT}; re-sign the report with this pq-doctor)"
         )),
         None => out.problems.push("signature has no format".into()),
     }
     let payload = match canonical(v) {
-        Ok(p) => Some(p),
+        Ok(p) => {
+            if current_format {
+                match signed_bytes(v, so) {
+                    Ok(p) => Some(p),
+                    Err(e) => {
+                        out.problems
+                            .push(format!("could not canonicalize signature metadata: {e}"));
+                        Some(p)
+                    }
+                }
+            } else {
+                Some(p)
+            }
+        }
         Err(e) => {
             out.problems
                 .push(format!("could not canonicalize report: {e}"));
@@ -665,6 +737,14 @@ pub fn verify_value(v: &Value, pin: Option<&str>) -> Verdict {
                     } else if text(po, "value").is_none() {
                         out.problems.push("signature.pq has no value".into());
                     }
+                    if let Some(expect) = pq_pin {
+                        if !key_matches(expect, pk, fp) {
+                            out.problems.push(format!(
+                                "signature.pq: the report was co-signed by PQ key {fp}, not the expected PQ key {}",
+                                expect.trim()
+                            ));
+                        }
+                    }
                     out.pq_cosignature = Some(PqCosignature {
                         algorithm: alg.unwrap_or_else(|| ML_DSA_65_NAME.into()),
                         fingerprint: fp.to_string(),
@@ -678,17 +758,25 @@ pub fn verify_value(v: &Value, pin: Option<&str>) -> Verdict {
             }
         }
     }
+    if let Some(expect) = pq_pin {
+        if out.pq_cosignature.is_none() {
+            out.problems.push(format!(
+                "signature.pq: --pq-key {} was given but the report has no ML-DSA-65 co-signature",
+                expect.trim()
+            ));
+        }
+    }
     out.verified = out.signed && ed_ok && out.problems.is_empty();
     out
 }
 
 /// The compact signature status for `merge`.
 pub fn inspect(v: &Value) -> Summary {
-    Summary::from_verdict(&verify_value(v, None))
+    Summary::from_verdict(&verify_value(v, None, None))
 }
 
 /// Read a report file and verify it.
-pub fn verify_file(path: &Path, key: Option<&str>) -> Result<Verdict> {
+pub fn verify_file(path: &Path, key: Option<&str>, pq_key: Option<&str>) -> Result<Verdict> {
     let name = path.display().to_string();
     let mut bytes = Vec::new();
     if name == "-" {
@@ -720,7 +808,7 @@ pub fn verify_file(path: &Path, key: Option<&str>) -> Result<Verdict> {
     if o.get("tool").and_then(Value::as_str) != Some("pq-doctor") {
         bail!("{from} is not a pq-doctor report (no \"tool\": \"pq-doctor\")");
     }
-    Ok(verify_value(&v, key))
+    Ok(verify_value(&v, key, pq_key))
 }
 
 /// The verify-report table.
@@ -857,11 +945,11 @@ mod tests {
         let (key, pubkey) = ed_key();
         let mut v = sample_report();
         sign_report(&mut v, &key, None).unwrap();
-        let verdict = verify_value(&v, None);
+        let verdict = verify_value(&v, None, None);
         assert!(verdict.signed && verdict.verified, "{:?}", verdict.problems);
         let signer = verdict.signer.as_ref().unwrap();
         assert_eq!(signer.algorithm, "Ed25519");
-        let pinned = verify_value(&v, Some(&pubkey));
+        let pinned = verify_value(&v, Some(&pubkey), None);
         assert!(pinned.verified, "{:?}", pinned.problems);
         assert!(pinned.signer.as_ref().unwrap().pinned);
         let wrong = key_file(
@@ -877,7 +965,7 @@ mod tests {
             .public_key()
             .as_ref()
             .to_vec();
-        let v2 = verify_value(&v, Some(&B64.encode(wrong_pub)));
+        let v2 = verify_value(&v, Some(&B64.encode(wrong_pub)), None);
         assert!(!v2.verified);
         assert!(v2
             .problems
@@ -891,7 +979,7 @@ mod tests {
         let mut v = sample_report();
         sign_report(&mut v, &key, None).unwrap();
         v["asset"] = Value::String("web-02".into());
-        let verdict = verify_value(&v, None);
+        let verdict = verify_value(&v, None, None);
         assert!(!verdict.verified);
         assert!(verdict
             .problems
@@ -905,7 +993,7 @@ mod tests {
         let pq = pq_key();
         let mut v = sample_report();
         sign_report(&mut v, &key, Some(&pq)).unwrap();
-        let verdict = verify_value(&v, None);
+        let verdict = verify_value(&v, None, None);
         assert!(verdict.verified, "{:?}", verdict.problems);
         assert!(verdict.pq_cosignature.as_ref().unwrap().verified);
         let summary = inspect(&v);
@@ -914,15 +1002,46 @@ mod tests {
         assert_eq!(summary.label(), "verified+pq");
 
         v["findings"] = serde_json::json!([{ "layer": "x" }]);
-        let bad = verify_value(&v, None);
+        let bad = verify_value(&v, None, None);
         assert!(!bad.verified);
         assert!(bad.problems.iter().any(|p| p.contains("ML-DSA-65")));
+
+        // A validly Ed25519-signed report cannot be re-signed with another PQ
+        // key, nor downgraded by stripping signature.pq, because both change
+        // the authenticated metadata header.
+        let mut orig = sample_report();
+        sign_report(&mut orig, &key, Some(&pq)).unwrap();
+        let mut swapped = orig.clone();
+        let other_pq = pq_key();
+        let mut other_report = sample_report();
+        sign_report(&mut other_report, &key, Some(&other_pq)).unwrap();
+        swapped["signature"]["pq"] = other_report["signature"]["pq"].clone();
+        let bad = verify_value(&swapped, None, None);
+        assert!(!bad.verified, "swapped PQ block must fail");
+        assert!(
+            bad.problems
+                .iter()
+                .any(|p| p.contains("Ed25519 signature does not match")),
+            "{:?}",
+            bad.problems
+        );
+        let mut stripped = orig.clone();
+        stripped["signature"].as_object_mut().unwrap().remove("pq");
+        let bad = verify_value(&stripped, None, None);
+        assert!(!bad.verified, "stripped PQ block must fail");
+        assert!(
+            bad.problems
+                .iter()
+                .any(|p| p.contains("Ed25519 signature does not match")),
+            "{:?}",
+            bad.problems
+        );
     }
 
     #[test]
     fn unsigned_and_invalid_reports_are_reported() {
         let v = sample_report();
-        let verdict = verify_value(&v, None);
+        let verdict = verify_value(&v, None, None);
         assert!(!verdict.verified && !verdict.signed);
         assert!(verdict.problems[0].contains("not signed"));
         let summary = inspect(&v);
@@ -930,7 +1049,7 @@ mod tests {
 
         let mut bad = v.clone();
         bad["signature"] = serde_json::json!({"format": "other"});
-        let verdict = verify_value(&bad, None);
+        let verdict = verify_value(&bad, None, None);
         assert!(verdict.signed && !verdict.verified);
         assert_eq!(inspect(&bad).label(), "invalid");
     }
@@ -951,6 +1070,6 @@ mod tests {
         let p = key_file("ed.pem", pem.as_bytes());
         let mut v = sample_report();
         sign_report(&mut v, &p, None).unwrap();
-        assert!(verify_value(&v, None).verified);
+        assert!(verify_value(&v, None, None).verified);
     }
 }

@@ -7,7 +7,7 @@
 //! Ed25519 and ML-DSA-65 are both required.
 
 use std::fs::File;
-use std::io::{BufReader, Cursor, Read, Write};
+use std::io::{BufReader, Cursor, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -178,6 +178,12 @@ pub fn validate(
             doc.reviewed_at_unix, manifest_created_at_unix
         ));
     }
+    if doc.reviewed_at_unix > now_unix() as i64 {
+        problems.push(format!(
+            "{FILE}: reviewed_at_unix {} is in the future",
+            doc.reviewed_at_unix
+        ));
+    }
     if let Some(name) = &doc.assessor {
         match parse_name(name) {
             Ok(clean) if clean == *name => {}
@@ -261,8 +267,8 @@ pub fn countersign_pack(
     name: Option<&str>,
     statement: Option<&str>,
 ) -> Result<Countersigned> {
-    let f = File::open(input).with_context(|| format!("reading {}", input.display()))?;
-    let verdict = verify::verify(BufReader::new(f), expected_key, &verify::LIMITS)
+    let mut f = File::open(input).with_context(|| format!("reading {}", input.display()))?;
+    let verdict = verify::verify(BufReader::new(&mut f), expected_key, &verify::LIMITS)
         .with_context(|| format!("{} is not an evidence pack", input.display()))?;
     if !verdict.verified {
         bail!(
@@ -278,8 +284,8 @@ pub fn countersign_pack(
         );
     }
 
-    let file = File::open(input).with_context(|| format!("reading {}", input.display()))?;
-    let mut zip = zip::ZipArchive::new(BufReader::new(file))
+    f.seek(SeekFrom::Start(0))?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(&mut f))
         .with_context(|| format!("{} is not a zip", input.display()))?;
     let mut has_assessor = false;
     let mut manifest = Vec::new();
@@ -318,7 +324,8 @@ pub fn countersign_pack(
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let opts = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
-        .unix_permissions(0o644);
+        .unix_permissions(0o600);
+    let mut total = 0u64;
     for i in 0..zip.len() {
         let mut entry = zip
             .by_index(i)
@@ -335,6 +342,10 @@ pub fn countersign_pack(
         limited.read_to_end(&mut data)?;
         if data.len() as u64 > verify::LIMITS.entry {
             bail!("entry {entry_name:?} is over the size limit");
+        }
+        total = total.saturating_add(data.len() as u64);
+        if total > verify::LIMITS.total {
+            bail!("the pack is over the total decompressed size limit");
         }
         drop(entry);
         writer.start_file(entry_name.as_str(), opts)?;

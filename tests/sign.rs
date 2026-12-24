@@ -124,7 +124,7 @@ fn sign_and_verify_report_offline() {
     assert_eq!(signed["schema_version"], "1.11");
     assert_eq!(
         signed["signature"]["format"],
-        "pq-doctor-report-signature/1"
+        "pq-doctor-report-signature/2"
     );
     assert_eq!(signed["signature"]["algorithm"], "Ed25519");
     let path = d.join("signed.json");

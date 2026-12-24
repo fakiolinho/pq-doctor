@@ -7,7 +7,7 @@
 //! it when passed `--transparency FILE`.
 
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -224,6 +224,12 @@ pub fn validate(
             doc.recorded_at_unix, manifest_created_at_unix
         ));
     }
+    if doc.recorded_at_unix > now_unix() as i64 {
+        problems.push(format!(
+            "transparency: recorded_at_unix {} is in the future",
+            doc.recorded_at_unix
+        ));
+    }
     if let Some(log) = &doc.log {
         match parse_log(log) {
             Ok(clean) if clean == *log => {}
@@ -334,8 +340,8 @@ pub fn issue_pack(
     sign_key: &Path,
     pq_key: &Path,
 ) -> Result<Issued> {
-    let f = File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
-    let verdict = verify::verify(BufReader::new(f), expected_key, &verify::LIMITS)
+    let mut f = File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
+    let verdict = verify::verify(BufReader::new(&mut f), expected_key, &verify::LIMITS)
         .with_context(|| format!("{} is not an evidence pack", pack.display()))?;
     if !verdict.verified {
         bail!(
@@ -350,8 +356,8 @@ pub fn issue_pack(
             pack.display()
         );
     }
-    let file = File::open(pack).with_context(|| format!("reading {}", pack.display()))?;
-    let mut zip = zip::ZipArchive::new(BufReader::new(file))
+    f.seek(SeekFrom::Start(0))?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(&mut f))
         .with_context(|| format!("{} is not a zip", pack.display()))?;
     let mut manifest = Vec::new();
     let mut att = Vec::new();
