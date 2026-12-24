@@ -19,6 +19,8 @@ The endpoint is resolved in this order:
 2. `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`: a full metrics endpoint URL.
 3. `OTEL_EXPORTER_OTLP_ENDPOINT`: a base URL; `/v1/metrics` is appended.
 
+When the endpoint comes only from one of these environment variables, pq-doctor prints a one-line notice to stderr before exporting so an inherited OpenTelemetry setup is never silently contacted; pass `--otel-endpoint` explicitly or unset the variable to make the choice clear.
+
 `https://` is used for remote collectors. Plain `http://` is accepted only for a collector on this machine (`localhost`, `127.0.0.1`, or this host's own address), for testing. Redirects are not followed and certificates are verified against the Mozilla roots.
 
 Extra HTTP headers come from `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_EXPORTER_OTLP_METRICS_HEADERS` (comma-separated `key=value` pairs; values are percent-decoded; `Authorization` and `Host` in those variables are ignored). For a bearer token set `PQ_DOCTOR_OTEL_TOKEN` in the environment:

@@ -711,6 +711,15 @@ fn export(flag: Option<&str>, timeout: Duration, value: &Value) -> Result<()> {
     let Some(ep) = resolve(flag)? else {
         return Ok(());
     };
+    if flag.is_none() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static WARNED: AtomicBool = AtomicBool::new(false);
+        if !WARNED.swap(true, Ordering::Relaxed) {
+            eprintln!(
+                "pq-doctor: exporting OTLP metrics because OTEL_EXPORTER_OTLP_METRICS_ENDPOINT or OTEL_EXPORTER_OTLP_ENDPOINT is set; pass --otel-endpoint explicitly or unset it to disable"
+            );
+        }
+    }
     let payload = serde_json::to_vec(value)?;
     send(&ep, &payload, timeout)
 }

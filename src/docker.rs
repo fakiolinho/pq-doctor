@@ -523,6 +523,14 @@ fn containers(engine: Engine, named: &[String]) -> Result<(Vec<String>, Option<S
         v.sort();
         v
     };
+    for name in &containers {
+        if name.is_empty()
+            || name.starts_with('-')
+            || name.chars().any(|c| c.is_control() || c.is_whitespace())
+        {
+            bail!("invalid container name {name:?} (names cannot start with '-' or contain whitespace/control characters)");
+        }
+    }
     if containers.is_empty() {
         bail!("no running containers (name some, or start them first)");
     }

@@ -148,7 +148,7 @@ impl AuthEvidence {
     }
 
     fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
-        let ev: AuthEvidence = serde_json::from_slice(bytes)
+        let ev: AuthEvidence = crate::jsoncheck::from_slice(bytes)
             .map_err(|e| format!("{AUTH_EVIDENCE_FILE} is not valid JSON: {e}"))?;
         if ev.format != AUTH_EVIDENCE_FORMAT {
             return Err(format!(
@@ -325,7 +325,7 @@ impl DataEvidence {
     }
 
     fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
-        let ev: DataEvidence = serde_json::from_slice(bytes)
+        let ev: DataEvidence = crate::jsoncheck::from_slice(bytes)
             .map_err(|e| format!("{DATA_EVIDENCE_FILE} is not valid JSON: {e}"))?;
         if ev.format != DATA_EVIDENCE_FORMAT {
             return Err(format!(
@@ -500,7 +500,7 @@ impl CloudEvidence {
     }
 
     fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
-        let ev: CloudEvidence = serde_json::from_slice(bytes)
+        let ev: CloudEvidence = crate::jsoncheck::from_slice(bytes)
             .map_err(|e| format!("{CLOUD_EVIDENCE_FILE} is not valid JSON: {e}"))?;
         if ev.format != CLOUD_EVIDENCE_FORMAT {
             return Err(format!(
@@ -1121,7 +1121,7 @@ pub struct Context<'a> {
 /// Every problem is reported, not only the first.
 pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<String>) {
     let mut problems = Vec::new();
-    let value: Value = match serde_json::from_slice(bytes) {
+    let value: Value = match crate::jsoncheck::parse(bytes) {
         Ok(v) => v,
         Err(e) => {
             problems.push(format!("{FILE} is not valid JSON: {e}"));
@@ -1247,7 +1247,7 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
     }
 
     let report: Option<Value> = match ctx.report_bytes {
-        Some(bytes) => match serde_json::from_slice(bytes) {
+        Some(bytes) => match crate::jsoncheck::parse(bytes) {
             Ok(v) => Some(v),
             Err(e) => {
                 problems.push(format!("{FILE}: report.json is not valid JSON: {e}"));

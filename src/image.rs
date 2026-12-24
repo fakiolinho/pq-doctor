@@ -233,15 +233,19 @@ impl<R: Read> Tar<R> {
         if size > cap {
             bail!("refused: a {what} of {size} bytes in a tar entry (at most {cap})");
         }
-        let mut v = vec![0u8; size as usize];
+        let len = usize::try_from(size).context("tar entry too large for this platform")?;
+        let mut v = vec![0u8; len];
         self.r.read_exact(&mut v).context("truncated tar entry")?;
         self.left = 0;
         Ok(v)
     }
 
     fn next(&mut self) -> Result<Option<Header>> {
-        self.skip(self.left + self.pad)
-            .context("truncated tar entry")?;
+        let skip = self
+            .left
+            .checked_add(self.pad)
+            .context("tar entry size overflow")?;
+        self.skip(skip).context("truncated tar entry")?;
         self.left = 0;
         self.pad = 0;
         let mut long_name: Option<String> = None;
@@ -291,7 +295,8 @@ impl<R: Read> Tar<R> {
                     continue;
                 }
                 b'g' => {
-                    self.skip(size + pad)?;
+                    let skip = size.checked_add(pad).context("tar header size overflow")?;
+                    self.skip(skip)?;
                     continue;
                 }
                 _ => {}

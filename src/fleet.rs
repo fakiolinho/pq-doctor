@@ -8,7 +8,7 @@
 //! prefixed with `<asset>/`, and the assets are grouped by asset, OS, scope
 //! or a label for the table, HTML and Markdown.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
@@ -629,17 +629,24 @@ pub fn build(reports: Vec<Input>, all: bool, by: &GroupBy, redact: Option<&Redac
         ..Fleet::default()
     };
     let mut seen = HashSet::new();
+    let mut next_suffix: HashMap<String, u32> = HashMap::new();
     let mut bad: BTreeMap<String, (BTreeSet<String>, u64)> = BTreeMap::new();
     let mut causes: BTreeMap<String, Cause> = BTreeMap::new();
     for (a, findings) in assets {
         for mut f in findings {
             let base = format!("{}/{}", a.asset, f.id);
-            let mut id = base.clone();
-            let mut n = 2;
-            while !seen.insert(id.clone()) {
-                id = format!("{base}-{n}");
-                n += 1;
-            }
+            let id = if seen.insert(base.clone()) {
+                base
+            } else {
+                let n = next_suffix.entry(base.clone()).or_insert(2);
+                loop {
+                    let candidate = format!("{base}-{n}");
+                    *n += 1;
+                    if seen.insert(candidate.clone()) {
+                        break candidate;
+                    }
+                }
+            };
             f.id = id;
             f.asset = a.asset.clone();
             if f.status == Status::NotPq {

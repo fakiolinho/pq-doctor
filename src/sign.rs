@@ -800,7 +800,7 @@ pub fn verify_file(path: &Path, key: Option<&str>, pq_key: Option<&str>) -> Resu
         );
     }
     let from = if name == "-" { "stdin" } else { &name };
-    let v: Value = serde_json::from_slice(&bytes)
+    let v: Value = crate::jsoncheck::parse(&bytes)
         .with_context(|| format!("{from} is not JSON; verify-report reads --json reports"))?;
     let Some(o) = v.as_object() else {
         bail!("{from} is not a pq-doctor report: not a JSON object");

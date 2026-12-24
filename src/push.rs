@@ -195,7 +195,7 @@ pub fn read_file(path: &Path) -> Result<Report> {
 
 /// Is this a pq-doctor JSON report? It is sent as it is, byte for byte.
 pub fn check_report(bytes: Vec<u8>, from: &str) -> Result<Report> {
-    let v: serde_json::Value = serde_json::from_slice(&bytes)
+    let v: serde_json::Value = crate::jsoncheck::parse(&bytes)
         .with_context(|| format!("{from} is not JSON (push sends `--json` reports)"))?;
     if v.get("tool").and_then(|t| t.as_str()) != Some("pq-doctor") {
         bail!(

@@ -470,7 +470,7 @@ pub fn verify_with<R: Read + Seek>(
         &mut v.problems,
     );
 
-    let value: serde_json::Value = match serde_json::from_slice(&manifest_bytes) {
+    let value: serde_json::Value = match crate::jsoncheck::parse(&manifest_bytes) {
         Ok(x) => x,
         Err(e) => {
             v.problems

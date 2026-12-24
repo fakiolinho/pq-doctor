@@ -78,7 +78,7 @@ pub struct PolicyOut {
 }
 
 pub fn load(bytes: &[u8]) -> Result<Policy> {
-    let value: Value = serde_json::from_slice(bytes)
+    let value: Value = crate::jsoncheck::parse(bytes)
         .map_err(|e| anyhow::anyhow!("policy is not valid JSON: {e}"))?;
     let policy: Policy =
         serde_json::from_value(value).map_err(|e| anyhow::anyhow!("policy is not valid: {e}"))?;

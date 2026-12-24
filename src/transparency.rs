@@ -164,7 +164,7 @@ pub fn validate(
     pq_pin: Option<&str>,
 ) -> (Option<TransparencyOut>, Vec<String>) {
     let mut problems = Vec::new();
-    let value: Value = match serde_json::from_slice(bytes) {
+    let value: Value = match crate::jsoncheck::parse(bytes) {
         Ok(v) => v,
         Err(e) => {
             problems.push(format!("transparency: not valid JSON: {e}"));

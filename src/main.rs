@@ -29,6 +29,7 @@ mod identity;
 mod ike;
 mod image;
 mod java;
+mod jsoncheck;
 mod k8s;
 mod keys;
 mod live;
@@ -2480,7 +2481,7 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
 /// A JSON file given on the command line.
 fn read_json(p: &std::path::Path) -> Result<serde_json::Value> {
     let raw = read_limited(p, 64 << 20)?;
-    serde_json::from_slice(&raw).with_context(|| format!("{} is not JSON", p.display()))
+    crate::jsoncheck::parse(&raw).with_context(|| format!("{} is not JSON", p.display()))
 }
 
 /// Read a small file up to `max` bytes.
@@ -3491,7 +3492,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                     }
                     let mut report = push::read_file(f)?;
                     if cli.sign_key.is_some() {
-                        let mut v: serde_json::Value = serde_json::from_slice(&report.json)
+                        let mut v: serde_json::Value = crate::jsoncheck::parse(&report.json)
                             .with_context(|| format!("{} is not JSON", f.display()))?;
                         cli.sign_value(&mut v)?;
                         report.json = serde_json::to_vec(&v)?;
@@ -4187,9 +4188,10 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 Some(p) => {
                     let raw =
                         std::fs::read(p).with_context(|| format!("reading {}", p.display()))?;
-                    let report: ReportIn = serde_json::from_slice(&raw).with_context(|| {
-                        format!("{} is not a pq-doctor --json report", p.display())
-                    })?;
+                    let report: ReportIn =
+                        crate::jsoncheck::from_slice(&raw).with_context(|| {
+                            format!("{} is not a pq-doctor --json report", p.display())
+                        })?;
                     let mut fs = report.findings;
                     for f in &mut fs {
                         if f.check.is_empty() {
