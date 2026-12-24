@@ -23,6 +23,11 @@ pq-doctor keys ./certs --cbom
   Bundles with multiple unrelated leaves (for example a CA bundle) stay
   individual certificate rows.
 - **DER certificates** (single certificate per file)
+- **X.509 CRLs** (PEM `-----BEGIN X509 CRL-----` or DER `.crl` files):
+  reported as `x509-crl` rows graded by the CRL signature algorithm, with
+  issuer, revoked count, CRL number and update times in evidence; the CRL
+  signature, issuer trust and revocation status are not verified (`crl`
+  evidence; report schema `1.11`).
 - **PKCS#7/CMS certificate bundles** (`.p7b`/`.p7c` DER or PEM
   `-----BEGIN PKCS7-----` / `-----BEGIN CMS-----`): certificates are extracted
   and graded as `x509-cert` rows (with `(PKCS#7)` in the path and chain
@@ -79,6 +84,7 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 | Certificate | Public key and certificate signature both ML-DSA/SLH-DSA | One of key or signature is PQ | Both classical (RSA, ECDSA, Ed25519, ...) | Unrecognised OID/algorithm |
 | SSH public key | PQ key type (`ssh-mldsa65`, `slh-dsa`, ...) | — | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
 | PEM public key (`pem-key`) | ML-DSA/ML-KEM/SLH-DSA key | — | RSA, EC, Ed25519/Ed448 key | Unrecognised SPKI algorithm |
+| X.509 CRL (`x509-crl`) | CRL signed with ML-DSA/SLH-DSA | — | CRL signed with RSA/ECDSA/Ed25519/... | Unrecognised CRL signature algorithm |
 | SSH certificate (`ssh-cert`) | Leaf key and signing CA key are PQ | One of leaf key or CA key is PQ | Leaf and CA keys are classical | Leaf or CA key algorithm unrecognised |
 
 SSH certificate rows also show `CA signature verified` / `CA signature does not verify` / `CA signature not verified (algorithm unsupported)` and expired or not-yet-valid dates; validity/signature findings are informational and do not change the algorithm verdict.
@@ -96,7 +102,8 @@ notes expired/not-yet-valid/near-expiry and non-code-signing EKU purposes); link
 `chain_issues` and a chain note in the detail; SSH rows include the key type,
 and SSH certificate rows include the leaf and CA key types in
 `ssh_host_keys`; JWK rows carry public metadata in `evidence.jwk` only
-(never key material), and PEM public-key rows carry `evidence.public_key`. Certificate evidence feeds the CycloneDX 1.6 CBOM with
+(never key material), PEM public-key rows carry `evidence.public_key`, and
+CRL rows carry CRL metadata in `evidence.crl`. Certificate evidence feeds the CycloneDX 1.6 CBOM with
 `--cbom`, so the same inventory can be exported to a security register.
 
 ## Use it as a gate

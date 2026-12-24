@@ -342,6 +342,21 @@
                 "pq": { "type": "boolean" }
               }
             },
+            "crl": {
+              "description": "keys only: X.509 CRL metadata (protocol x509-crl). Signature and revocation status are not verified.",
+              "type": "object",
+              "required": ["issuer", "signature_algorithm", "revoked_count", "this_update_unix", "sha256", "pq"],
+              "properties": {
+                "issuer": { "type": "string" },
+                "signature_algorithm": { "type": "string" },
+                "revoked_count": { "type": "integer" },
+                "crl_number": { "type": "string" },
+                "this_update_unix": { "type": "integer" },
+                "next_update_unix": { "type": "integer" },
+                "sha256": { "type": "string" },
+                "pq": { "type": "boolean" }
+              }
+            },
             "cloud_cert": {
               "description": "cloud only (protocol x509): a managed certificate's metadata as the cloud lists it. Never a private key or secret.",
               "type": "object",

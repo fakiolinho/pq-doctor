@@ -2,8 +2,9 @@
 //! keystore metadata, for post-quantum authentication/signature readiness.
 //!
 //! This is a file inventory: PEM certificates (`BEGIN CERTIFICATE`),
-//! OpenSSL `TRUSTED CERTIFICATE` PEM blocks, DER certificates, SSH public-key
-//! lines (known_hosts, authorized_keys, `*.pub`),
+//! OpenSSL `TRUSTED CERTIFICATE` PEM blocks, DER certificates, X.509 CRLs
+//! (`BEGIN X509 CRL` / DER), SSH public-key lines (known_hosts,
+//! authorized_keys, `*.pub`),
 //! and metadata from Java JKS keystores (trusted certificates and private-key
 //! entry certificate chains), PKCS#7/CMS certificate bundles (PEM or DER),
 //! PEM public keys, JWK/JWKS metadata and OpenSSH certificates. Private-key PEM headers are reported as metadata-only
@@ -30,6 +31,8 @@ const BEGIN_CERT: &str = "-----BEGIN CERTIFICATE-----";
 const END_CERT: &str = "-----END CERTIFICATE-----";
 const BEGIN_TRUSTED_CERT: &str = "-----BEGIN TRUSTED CERTIFICATE-----";
 const END_TRUSTED_CERT: &str = "-----END TRUSTED CERTIFICATE-----";
+const BEGIN_CRL: &str = "-----BEGIN X509 CRL-----";
+const END_CRL: &str = "-----END X509 CRL-----";
 const JKS_MAGIC: u32 = 0xFEED_FEED;
 const JCEKS_MAGIC: u32 = 0xCECE_CECE;
 const SKIP_DIRS: &[&str] = &[
@@ -161,6 +164,26 @@ impl Scanner {
             self.out.findings.extend(bundle_findings(&rel, pem_certs));
         }
 
+        // PEM X.509 CRLs.
+        let mut rest = text.as_ref();
+        while let Some(start) = rest.find(BEGIN_CRL) {
+            let after = &rest[start + BEGIN_CRL.len()..];
+            let Some(end) = after.find(END_CRL) else {
+                break;
+            };
+            let b64: String = after[..end]
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            if let Ok(der) = BASE64.decode(b64) {
+                if let Some(info) = cert::parse_crl(&der) {
+                    found = true;
+                    self.out.findings.push(crl_finding(&rel, &info));
+                }
+            }
+            rest = &after[end + END_CRL.len()..];
+        }
+
         // PEM PKCS#7/CMS certificate bundles (e.g. .p7b exported as PEM).
         let mut pkcs7_certs: Vec<(Vec<u8>, CertInfo)> = Vec::new();
         for (begin, end) in [
@@ -211,6 +234,8 @@ impl Scanner {
                     self.out
                         .findings
                         .extend(bundle_findings(&format!("{rel} (PKCS#7)"), certs));
+                } else if let Some(info) = cert::parse_crl(&bytes) {
+                    self.out.findings.push(crl_finding(&rel, &info));
                 }
             }
         }
@@ -827,6 +852,57 @@ fn private_key_finding(path: &str, kind: &str, encrypted: bool) -> Finding {
     Finding::new(format!("private key {kind}"), Status::Info, detail).with_check("private-key")
 }
 
+fn crl_finding(path: &str, info: &cert::CrlInfo) -> Finding {
+    let sig_known = !info
+        .signature_algorithm
+        .starts_with(|c: char| c.is_ascii_digit());
+    let status = if !sig_known {
+        Status::Unknown
+    } else if cert::is_pq_signature(&info.signature_algorithm) {
+        Status::Pq
+    } else {
+        Status::NotPq
+    };
+    let verdict = match status {
+        Status::Pq => "post-quantum CRL signature",
+        Status::NotPq => "classical CRL signature; not PQ ready",
+        _ => "CRL signature algorithm unknown; cannot judge PQ readiness",
+    };
+    let number = info
+        .crl_number
+        .as_ref()
+        .map(|n| format!(", CRL number {n}"))
+        .unwrap_or_default();
+    let now = now_unix();
+    let validity = match info.next_update_unix {
+        Some(next) if next < now => {
+            format!(", next update passed {}", cert::date(next))
+        }
+        Some(next) => {
+            let days = (next - now) / 86_400;
+            if days < 30 {
+                format!(", next update in {days} days")
+            } else {
+                String::new()
+            }
+        }
+        None => String::new(),
+    };
+    let detail = format!(
+        "CRL for {} at {path}: signed with {}; {} revoked certificate(s){number}{validity}; {verdict}; CRL signature and revocation status are not verified",
+        info.issuer,
+        info.signature_algorithm,
+        info.revoked_count,
+    );
+    Finding::new(format!("CRL {}", info.issuer), status, detail)
+        .with_check("x509-crl")
+        .with_evidence(Evidence {
+            protocol: "x509-crl".into(),
+            crl: Some(info.clone()),
+            ..Default::default()
+        })
+}
+
 fn public_key_finding(path: &str, info: &cert::PublicKeyInfo, format: &str) -> Finding {
     let status = if info.key_algorithm == "unknown" {
         Status::Unknown
@@ -1354,7 +1430,7 @@ fn ssh_finding(path: &str, kind: &str) -> Finding {
 
 pub fn footer(scan: &Scan) -> String {
     let mut s = format!(
-        "Scanned {} file(s) ({} bytes) for certificates (including PKCS#7/CMS bundles), PEM public keys, SSH public keys/certificates, JWK/JWKS metadata, private-key headers and keystore/truststore metadata. Certificates, PEM public keys, SSH keys/certificate leaf+CA keys, JWK metadata and JKS private-key entries are graded by their key/certificate algorithms; private-key blocks are reported as metadata-only and never decrypted/parsed; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
+        "Scanned {} file(s) ({} bytes) for certificates (including PKCS#7/CMS bundles), X.509 CRLs, PEM public keys, SSH public keys/certificates, JWK/JWKS metadata, private-key headers and keystore/truststore metadata. Certificates, PEM public keys, SSH keys/certificate leaf+CA keys, JWK metadata and JKS private-key entries are graded by their key/certificate algorithms; private-key blocks are reported as metadata-only and never decrypted/parsed; linked PEM bundles and JKS private-key chains are checked for issuer links, signatures, expiry and CA constraints (no trust-anchor lookup); JKS trusted certificates are parsed without passwords, while PKCS#12/JCEKS/BCFKS contents are not decrypted. Private key material is never printed; code-signing keys, key custody and data at rest are outside this command.",
         scan.files, scan.bytes_read
     );
     if scan.skipped_large > 0 {
