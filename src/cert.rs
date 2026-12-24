@@ -45,6 +45,18 @@ pub struct CertInfo {
     /// Authority Key Identifier keyIdentifier (hex), when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aki: Option<String>,
+    /// Certificate Policies OIDs (`1.2.3...`). Empty when absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub policies: Vec<String>,
+    /// CRL Distribution Point URIs/names (reported metadata; not fetched).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crl_urls: Vec<String>,
+    /// OCSP responder URIs from Authority Information Access (not queried).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ocsp_urls: Vec<String>,
+    /// CA Issuers URIs from Authority Information Access (not fetched).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ca_issuer_urls: Vec<String>,
     pub not_before_unix: i64,
     pub not_after_unix: i64,
     /// SHA-256 fingerprint, lowercase hex.
@@ -225,6 +237,24 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn general_name_value(gn: &GeneralName<'_>) -> Option<String> {
+    match gn {
+        GeneralName::DNSName(d) => Some((*d).to_string()),
+        GeneralName::RFC822Name(e) => Some((*e).to_string()),
+        GeneralName::URI(u) => Some((*u).to_string()),
+        GeneralName::IPAddress(b) => match b.len() {
+            4 => Some(std::net::Ipv4Addr::new(b[0], b[1], b[2], b[3]).to_string()),
+            16 => {
+                let mut a = [0u8; 16];
+                a.copy_from_slice(b);
+                Some(std::net::Ipv6Addr::from(a).to_string())
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
     let spki = cert.public_key();
     let key_oid = spki.algorithm.algorithm.to_id_string();
@@ -345,6 +375,10 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
     let mut path_len = None;
     let mut ski = None;
     let mut aki = None;
+    let mut policies = Vec::new();
+    let mut crl_urls = Vec::new();
+    let mut ocsp_urls = Vec::new();
+    let mut ca_issuer_urls = Vec::new();
     for ext in cert.extensions() {
         match ext.parsed_extension() {
             ParsedExtension::BasicConstraints(bc) => {
@@ -355,6 +389,43 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
             ParsedExtension::AuthorityKeyIdentifier(a) => {
                 if let Some(ki) = &a.key_identifier {
                     aki = Some(hex(ki.0));
+                }
+            }
+            ParsedExtension::CertificatePolicies(ps) => {
+                for policy in ps {
+                    let oid = policy.policy_id.to_id_string();
+                    if !policies.contains(&oid) {
+                        policies.push(oid);
+                    }
+                }
+            }
+            ParsedExtension::CRLDistributionPoints(points) => {
+                for point in &points.points {
+                    if let Some(DistributionPointName::FullName(names)) = &point.distribution_point
+                    {
+                        for name in names {
+                            if let Some(value) = general_name_value(name) {
+                                if !crl_urls.contains(&value) {
+                                    crl_urls.push(value);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ParsedExtension::AuthorityInfoAccess(aia) => {
+                for desc in aia.iter() {
+                    let Some(value) = general_name_value(&desc.access_location) else {
+                        continue;
+                    };
+                    let target = match desc.access_method.to_id_string().as_str() {
+                        "1.3.6.1.5.5.7.48.1" => &mut ocsp_urls,
+                        "1.3.6.1.5.5.7.48.2" => &mut ca_issuer_urls,
+                        _ => continue,
+                    };
+                    if !target.contains(&value) {
+                        target.push(value);
+                    }
                 }
             }
             _ => {}
@@ -376,6 +447,10 @@ fn cert_info(cert: &X509Certificate<'_>, der: &[u8]) -> CertInfo {
         path_len,
         ski,
         aki,
+        policies,
+        crl_urls,
+        ocsp_urls,
+        ca_issuer_urls,
         not_before_unix: cert.validity().not_before.timestamp(),
         not_after_unix: cert.validity().not_after.timestamp(),
         sha256: hex(digest.as_ref()),

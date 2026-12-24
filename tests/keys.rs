@@ -869,3 +869,114 @@ fn keys_extracts_pkcs7_cms_certificate_bundles() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn keys_reports_certificate_policies_revocation_and_trusted_pem() {
+    use base64::Engine as _;
+    use rcgen::{
+        CertificateParams, CrlDistributionPoint, CustomExtension, DistinguishedName, DnType,
+        KeyPair,
+    };
+    fn der(tag: u8, content: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        if content.len() < 128 {
+            out.push(content.len() as u8);
+        } else if content.len() < 256 {
+            out.push(0x81);
+            out.push(content.len() as u8);
+        } else {
+            out.push(0x82);
+            out.push((content.len() >> 8) as u8);
+            out.push(content.len() as u8);
+        }
+        out.extend_from_slice(content);
+        out
+    }
+    let key = KeyPair::generate().unwrap();
+    let mut params = CertificateParams::new(vec!["policies.internal".into()]).unwrap();
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "Policy Leaf");
+    params.distinguished_name = dn;
+    params.crl_distribution_points = vec![CrlDistributionPoint {
+        uris: vec!["http://crl.example.test/ca.crl".into()],
+    }];
+    let policies = der(0x30, &der(0x30, &der(0x06, &[0x2a, 0x03, 0x04])));
+    params
+        .custom_extensions
+        .push(CustomExtension::from_oid_content(&[2, 5, 29, 32], policies));
+    let aia = der(
+        0x30,
+        &[
+            der(
+                0x30,
+                &[
+                    der(0x06, &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x30, 0x01]),
+                    der(0x86, b"http://ocsp.example.test/ocsp"),
+                ]
+                .concat(),
+            ),
+            der(
+                0x30,
+                &[
+                    der(0x06, &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x30, 0x02]),
+                    der(0x86, b"http://ca.example.test/ca.crt"),
+                ]
+                .concat(),
+            ),
+        ]
+        .concat(),
+    );
+    params
+        .custom_extensions
+        .push(CustomExtension::from_oid_content(
+            &[1, 3, 6, 1, 5, 5, 7, 1, 1],
+            aia,
+        ));
+    let cert = params.self_signed(&key).unwrap();
+    let trusted = [cert.der().as_ref(), &[0x30, 0x00]].concat();
+    let trusted_pem = format!(
+        "-----BEGIN TRUSTED CERTIFICATE-----\n{}\n-----END TRUSTED CERTIFICATE-----\n",
+        base64::engine::general_purpose::STANDARD.encode(trusted)
+    );
+    let dir = std::env::temp_dir().join(format!("pq-doctor-keys-policy-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("policy.pem"), cert.pem()).unwrap();
+    fs::write(dir.join("trusted.pem"), trusted_pem).unwrap();
+    let out = bin()
+        .args(["keys", dir.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rows: Vec<&Value> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["check"] == "x509-cert")
+        .collect();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    for row in rows {
+        let cert = &row["evidence"]["cert"];
+        assert_eq!(cert["subject"], "Policy Leaf");
+        assert_eq!(cert["policies"], serde_json::json!(["1.2.3.4"]));
+        assert_eq!(
+            cert["crl_urls"],
+            serde_json::json!(["http://crl.example.test/ca.crl"])
+        );
+        assert_eq!(
+            cert["ocsp_urls"],
+            serde_json::json!(["http://ocsp.example.test/ocsp"])
+        );
+        assert_eq!(
+            cert["ca_issuer_urls"],
+            serde_json::json!(["http://ca.example.test/ca.crt"])
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
