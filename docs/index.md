@@ -10,7 +10,7 @@ hide:
 
 **Is your stack post-quantum? Every layer, measured, in one table, with a fix plan for every red row.**
 
-Measure a product's out-of-the-box readiness in the **[PQ readiness index](pq-index/index.md)**: tested versions, evidence and the setting that makes it ready.
+Measure a product's out-of-the-box readiness in the **[Post-Quantum Index](pq-index/index.md)**: tested versions, evidence and the setting that makes it ready.
 
 <!-- screenshot:scan -->
 ![pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 PQ ready, 8 not PQ ready, 1 info](assets/scan.svg)

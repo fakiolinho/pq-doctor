@@ -1,4 +1,4 @@
-"""Shared helpers for the PQ readiness index generator and CI scripts."""
+"""Shared helpers for the Post-Quantum Index generator and CI scripts."""
 
 from __future__ import annotations
 
@@ -308,13 +308,15 @@ def build_result(
         result["error"] = result["detail"]
         return result
     evidence = finding.get("evidence") or {}
+    detail = str(finding.get("detail") or "")
+    key_exchange = str(evidence.get("key_exchange") or "") or key_exchange_from_detail(detail)
     result.update(
         {
             "verdict": verdict_from_status(str(finding.get("status", "unknown"))),
             "evidence_level": evidence_level_for(finding, case.get("harness", "")),
-            "key_exchange": str(evidence.get("key_exchange") or ""),
+            "key_exchange": key_exchange,
             "signature": str(evidence.get("signature") or ""),
-            "detail": str(finding.get("detail") or ""),
+            "detail": detail,
             "finding_id": finding.get("id"),
         }
     )
@@ -443,11 +445,22 @@ def tls_library_display(result: dict[str, Any] | None) -> str:
     library = str(result.get("tls_library") or "").strip()
     version = str(result.get("tls_version") or "").strip()
     version = re.sub(r"\s*\(Library:.*$", "", version)
+    version = re.sub(
+        r"\bOpenSSL\s+(\d+(?:\.\d+)+)\s+\d{1,2}\s+[A-Z][a-z]{2}\s+\d{4}",
+        r"OpenSSL \1",
+        version,
+    )
+    version = re.sub(r"\s+\d{4}-\d{2}-\d{2}$", "", version)
     if not version:
         return library or "—"
     if library and not version.lower().startswith(library.lower()):
         return f"{library} {version}"
     return version
+
+
+def key_exchange_from_detail(detail: str) -> str:
+    match = re.search(r"\b(?:offers|negotiates)\s+([A-Za-z0-9][A-Za-z0-9_.-]*)", str(detail or ""))
+    return match.group(1) if match else ""
 
 
 def clean_finding_detail(detail: str) -> str:

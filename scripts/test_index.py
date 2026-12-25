@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the PQ readiness index generator and CI helpers."""
+"""Unit tests for the Post-Quantum Index generator and CI helpers."""
 
 from __future__ import annotations
 
@@ -234,7 +234,7 @@ class IndexTests(unittest.TestCase):
                         "stale_days": 30,
                         "notice_days": 0,
                         "data_license": "CC BY 4.0",
-                        "attribution": "PQ readiness index, pq-doctor, Marios Fakiolas and HelloWorld",
+                        "attribution": "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld",
                     }
                 )
             )
@@ -262,7 +262,7 @@ class IndexTests(unittest.TestCase):
             product_page = (out_dir / "demo.md").read_text()
             self.assertIn("Is Demo post-quantum ready?", product_page)
             self.assertIn("ssl_groups = X25519MLKEM768", product_page)
-            self.assertIn("https://postquantumindex.org/pq-index/badges/demo-2.0.json", product_page)
+            self.assertIn("https://postquantumindex.org/badges/demo-2.0.json", product_page)
             self.assertIn("last tested", (out_dir / "index.md").read_text().lower())
             methodology = (out_dir / "methodology.md").read_text()
             self.assertEqual(methodology, "# Methodology\n")

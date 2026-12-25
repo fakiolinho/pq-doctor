@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the PQ readiness index Markdown pages from index/products and results.
+"""Generate the Post-Quantum Index Markdown pages from index/products and results.
 
 The generated pages live in docs/pq-index/ and are ignored by git, except for
 the hand-written methodology page. Run before `mkdocs build --strict`.
@@ -107,10 +107,12 @@ def make_product_page(
     lines.append("")
     lines.append(sentence)
     lines.append("")
-    lines.append(f"**First ready by default:** {first_default or 'None tested'}  ")
-    lines.append(f"**First ready after configuration:** {first_any or 'None tested'}  ")
+    known_results = [r for r in results.values() if r.get("id") == product["id"] and r.get("verdict") not in ("unknown", None)]
+    not_ready_text = "Not ready in tested images" if known_results else "Untested"
+    lines.append(f"**First ready by default:** {first_default or not_ready_text}  ")
+    lines.append(f"**First ready after configuration:** {first_any or not_ready_text}  ")
     lines.append(f"**Checked with pq-doctor {escape_code_inline(str(config.get('pq_doctor_version', '')))}**  ")
-    lines.append("[← PQ readiness index](index.md)")
+    lines.append("[← Post-Quantum Index](index.md)")
     lines.append("")
 
     if product.get("summary"):
@@ -300,14 +302,14 @@ def make_product_page(
     lines.append("")
 
     # History
-    lines.append("## History")
+    lines.append("## Verdict changes")
     lines.append("")
     product_changes = [
         e for e in changelog if str(e.get("key", "")).startswith(product["id"] + "/")
     ]
     product_changes.sort(key=lambda e: (str(e.get("date", "")), str(e.get("key", ""))), reverse=True)
     if not product_changes:
-        lines.append("No verdict changes recorded.")
+        lines.append("No verdict changes since this version was first measured.")
     else:
         lines.append("| Date | Case | From | To | Cause | Note | Run |")
         lines.append("|---|---|---|---|---|---|---|")
@@ -339,7 +341,7 @@ def make_product_page(
     lines.append("")
     latest = lib.latest_version(product)
     if latest:
-        badge_url = f"{site_url(config)}pq-index/badges/{product['id']}-{latest}.json"
+        badge_url = f"{site_url(config)}badges/{product['id']}-{latest}.json"
         lines.append("### Badge")
         lines.append("")
         lines.append("```markdown")
@@ -374,7 +376,7 @@ def make_overview_page(
         generated = max(tested_dates) if tested_dates else None
     pq_version = latest_data.get("pq_doctor_version") or config.get("pq_doctor_version") or "unknown"
     lines = [
-        "# PQ readiness index",
+        "# Post-Quantum Index",
         "",
         f"**Newest complete run:** {fmt_date(generated) if generated else 'No complete run yet'} · "
         f"**pq-doctor version:** {pq_version}",
@@ -430,8 +432,8 @@ def make_overview_page(
                         f"[{lib.markdown_cell(product['name'])}]({product['id']}.md)",
                         lib.markdown_cell(latest or "—"),
                         lib.markdown_cell(info["headline"]),
-                        lib.markdown_cell(first_default or "None tested"),
-                        lib.markdown_cell(first_any or "None tested"),
+                        lib.markdown_cell(first_default or "—"),
+                        lib.markdown_cell(first_any or "—"),
                         marker,
                     ]
                 )
@@ -495,7 +497,7 @@ def make_summary_page(
         "",
         '<div class="pq-summary">',
         "",
-        "# PQ readiness index: summary for decision makers",
+        "# Post-Quantum Index: summary for decision makers",
         "",
         "This page counts the measured headlines on the index. It does not score or rank vendors.",
         "",
@@ -570,10 +572,10 @@ def make_changelog_page(
     )
     lines = [
         "---",
-        "description: Every verdict change in the PQ readiness index, with its cause and run link.",
+        "description: Every verdict change in the Post-Quantum Index, with its cause and run link.",
         "---",
         "",
-        "# PQ readiness index changelog",
+        "# Post-Quantum Index changelog",
         "",
         "Every change to a published verdict is recorded here with its cause. [RSS feed](changelog.xml)",
         "",
@@ -623,7 +625,7 @@ def make_changelog_page(
         items.append(
             "    <item>\n"
             f"      <title>{html.escape(title)}</title>\n"
-            f"      <link>{html.escape(str(entry.get('run_url') or site_url + 'pq-index/changelog/'))}</link>\n"
+            f"      <link>{html.escape(str(entry.get('run_url') or site_url + 'changelog/'))}</link>\n"
             f"      <guid isPermaLink=\"false\">{html.escape(key + ':' + date)}</guid>\n"
             f"      <pubDate>{format_datetime(dt)}</pubDate>\n"
             f"      <description>{html.escape(desc)}</description>\n"
@@ -633,9 +635,9 @@ def make_changelog_page(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<rss version="2.0">\n'
         "  <channel>\n"
-        "    <title>PQ readiness index changelog</title>\n"
-        f"    <link>{html.escape(site_url + 'pq-index/changelog/')}</link>\n"
-        "    <description>Verdict changes in the PQ readiness index</description>\n"
+        "    <title>Post-Quantum Index changelog</title>\n"
+        f"    <link>{html.escape(site_url + 'changelog/')}</link>\n"
+        "    <description>Verdict changes in the Post-Quantum Index</description>\n"
         "    <lastBuildDate>"
         + format_datetime(now)
         + "</lastBuildDate>\n"
@@ -652,13 +654,13 @@ def make_data_page(
     config: dict[str, Any],
     now: datetime,
 ) -> str:
-    attribution = config.get("attribution", "PQ readiness index, pq-doctor, Marios Fakiolas and HelloWorld")
+    attribution = config.get("attribution", "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld")
     lines = [
         "---",
-        "description: Download the PQ readiness index data, schemas and citation.",
+        "description: Download the Post-Quantum Index data, schemas and citation.",
         "---",
         "",
-        "# PQ readiness index data",
+        "# Post-Quantum Index data",
         "",
         f"The data is published under **{config.get('data_license', 'CC BY 4.0')}** with the attribution line:",
         "",
@@ -692,7 +694,7 @@ def make_data_page(
             "## Cite",
             "",
             f"> {attribution}. {config.get('data_license', 'CC BY 4.0')}. "
-            f"{site_url(config)}pq-index/data/",
+            f"{site_url(config)}data/",
             "",
             "Raw pq-doctor reports are stored beside the result data in the repository under `index/results/raw/` "
             "and linked from each product page.",

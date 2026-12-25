@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://fakiolinho.github.io/pq-doctor/"><strong>Documentation</strong></a> ·
-  <a href="https://postquantumindex.org/">PQ Index</a> ·
+  <a href="https://postquantumindex.org/">Post-Quantum Index</a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/">Quickstart</a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/concepts/coverage/">Coverage guide</a> ·
   <a href="https://fakiolinho.github.io/pq-doctor/reference/version-matrix/">Version matrix</a> ·

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI helpers for the PQ readiness index: plan, versions, collect, diff, validate."""
+"""CI helpers for the Post-Quantum Index: plan, versions, collect, diff, validate."""
 
 from __future__ import annotations
 
