@@ -1,0 +1,22 @@
+[
+  {
+    "kind": "compute#snapshot",
+    "name": "shop-cmek",
+    "selfLink": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/snapshots/shop-cmek",
+    "status": "READY",
+    "diskSizeGb": "10",
+    "snapshotEncryptionKey": {
+      "kmsKeyName": "projects/shop-prod-4821/locations/europe-west1/keyRings/shop/cryptoKeys/snapshot-key"
+    }
+  },
+  {
+    "kind": "compute#snapshot",
+    "name": "shop-plain",
+    "selfLink": "https://www.googleapis.com/compute/v1/projects/shop-prod-4821/global/snapshots/shop-plain",
+    "status": "READY",
+    "diskSizeGb": "10",
+    "storageLocations": [
+      "europe-west1"
+    ]
+  }
+]

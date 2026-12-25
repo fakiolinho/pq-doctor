@@ -401,6 +401,14 @@ One row per EBS volume from `aws ec2 describe-volumes`. **PQ ready**: `Encrypted
 
 One row per region from `aws ec2 get-ebs-encryption-by-default`. **PQ ready**: enabled (new volumes and snapshots encrypted with AWS KMS symmetric keys, AES-256). **not PQ ready**: disabled. **Fix**: `aws ec2 enable-ebs-encryption-by-default --region <region>` (and optionally `aws ec2 modify-ebs-default-kms-key-id`); existing volumes need separate encryption.
 
+### AWS SQS queue encryption {#aws-sqs-encryption}
+
+One row per SQS queue from `aws sqs list-queues` and `get-queue-attributes`. **PQ ready**: SSE-KMS (`KmsMasterKeyId`, symmetric KMS key encrypting the message body with AES-256) or SSE-SQS (`SqsManagedSseEnabled=true` with SQS-managed keys). **not PQ ready**: `SqsManagedSseEnabled=false` with no `KmsMasterKeyId`. **info**: encryption attributes missing from the input; a listed queue with no `get-queue-attributes` output. **Fix**: `aws sqs set-queue-attributes --queue-url <url> --attributes '{"SqsManagedSseEnabled":"true"}'` or `--attributes '{"KmsMasterKeyId":"<kms-key-arn>"}'`; existing messages stay unencrypted until consumed or purged. Inferred from queue attributes; key custody is not verified.
+
+### AWS SNS topic encryption {#aws-sns-encryption}
+
+One row per SNS topic from `aws sns list-topics` and `get-topic-attributes`. **PQ ready**: `KmsMasterKeyId` configured (SSE-KMS with a symmetric KMS key encrypting messages at rest with AES-256). **not PQ ready**: no `KmsMasterKeyId` (SNS server-side encryption is opt-in). **info**: a listed topic with no `get-topic-attributes` output. **Fix**: `aws sns set-topic-attributes --topic-arn <arn> --attribute-name KmsMasterKeyId --attribute-value <kms-key-arn>`; verify the KMS key spec, rotation and custody. Inferred from topic attributes; key custody is not verified.
+
 ### AWS Redshift cluster storage encryption {#aws-redshift-encryption}
 
 One row per Redshift cluster from `aws redshift describe-clusters`. **PQ ready**: `Encrypted=true` with a symmetric KMS key (AES-256 storage encryption; key id in detail). **not PQ ready**: `Encrypted=false`; snapshot and restore a new encrypted cluster with a symmetric KMS key. **info**: `Encrypted` missing from the input. **Fix**: take a snapshot, copy it with `--kms-key-id`, restore a new encrypted cluster and cut over.
@@ -466,6 +474,14 @@ One row per Bigtable instance from `gcloud bigtable instances list`. **PQ ready*
 
 One row per Firestore database from `gcloud firestore databases list`. **PQ ready**: Firestore encrypts data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key when `cmekConfig.kmsKeyName` (or `defaultEncryptionConfiguration.kmsKeyName`) is configured and asks you to verify its algorithm, custody and rotation. Inferred; backups and key custody are not verified.
 
+### Google Cloud Compute snapshot encryption {#gcp-snapshot-encryption}
+
+One row per snapshot from `gcloud compute snapshots list`. **PQ ready**: Compute Engine encrypts snapshot data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `snapshotEncryptionKey.kmsKeyName`/`kms_key_name` when configured and asks you to verify the Cloud KMS key algorithm, custody and rotation. Inferred; key custody is not verified.
+
+### Google Cloud AlloyDB cluster encryption {#gcp-alloydb-encryption}
+
+One row per AlloyDB cluster from `gcloud alloydb clusters list`. **PQ ready**: AlloyDB encrypts cluster data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `encryptionConfig.kmsKeyName` (or `encryptionInfo.kmsKeyVersions`) when configured and asks you to verify the Cloud KMS key algorithm, custody and rotation. **info**: `encryptionInfo.encryptionType=CUSTOMER_MANAGED_ENCRYPTION` without the KMS key in the input. Inferred; backups and key custody are not verified.
+
 ### Azure Front Door TLS key exchange {#azure-afd-tls}
 
 Front Door Standard and Premium endpoints and custom domains ([Microsoft](https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy)).
@@ -521,6 +537,14 @@ One row per Azure Database for MySQL Flexible Server from `az mysql flexible-ser
 ### Azure Container Registry encryption {#azure-acr-encryption}
 
 One row per Azure Container Registry from `az acr list`. **PQ ready**: ACR encrypts images and metadata at rest with AES-256 using platform-managed keys by default; verify key custody/rotation and any customer-managed key migration. **info**: a customer-managed Key Vault key (`encryption.keyVaultProperties.keyIdentifier`) is configured; verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation. Inferred from registry metadata; key material is never read.
+
+### Azure Cache for Redis encryption {#azure-redis-encryption}
+
+One row per Azure Cache for Redis cache from `az redis list`. **PQ ready**: Basic/Standard C2+ and Premium/Enterprise SKUs encrypt disks with Microsoft-managed keys by default (inferred); data in memory is not service-encrypted, so encrypt sensitive values in the application. **not PQ ready**: Basic/Standard C0/C1 SKUs have no disk encryption; move to a supported SKU/Azure Managed Redis or encrypt in the application. **info**: a metadata-reported customer-managed key (Enterprise/Enterprise Flash) is configured — verify the Key Vault key (RSA), custody and rotation — or SKU metadata is missing. Azure Cache for Redis is on a retirement timeline; prefer Azure Managed Redis where possible.
+
+### Azure Service Bus namespace encryption {#azure-servicebus-encryption}
+
+One row per Service Bus namespace from `az servicebus namespace list`. **PQ ready**: Premium namespaces use Microsoft-managed keys with Azure Storage Service Encryption for data at rest by default (inferred); verify key custody/rotation and customer-managed key requirements. **info**: customer-managed Key Vault key configured (`properties.encryption.keySource=Microsoft.KeyVault` or `keyVaultProperties`) — data is encrypted with the Microsoft-managed key wrapped by the customer-managed key; verify the Key Vault key type, custody and rotation (infrastructure double encryption is noted when `requireInfrastructureEncryption=true`); non-Premium tiers or missing metadata are also `info` because at-rest encryption metadata is not reported for them.
 
 ### Cloud certificates {#cloud-cert}
 

@@ -32,6 +32,13 @@ use crate::report::{Finding, Status};
 use crate::target::{Kind, Target};
 use crate::tls::StartTls;
 
+fn step(text: impl Into<String>) -> Step {
+    Step {
+        text: text.into(),
+        code: None,
+    }
+}
+
 /// The az CLI's JSON (`-o json`), gathered from files or calls.
 #[derive(Debug, Default)]
 pub struct Data {
@@ -64,6 +71,10 @@ pub struct Data {
     pub mysql_servers: Vec<Value>,
     /// `az acr list`.
     pub container_registries: Vec<Value>,
+    /// `az redis list`.
+    pub redis_caches: Vec<Value>,
+    /// `az servicebus namespace list`.
+    pub servicebus_namespaces: Vec<Value>,
     /// `az account show` → `id`, or the resource ids' subscription.
     pub subscription: Option<String>,
     /// `az account show` → `environmentName` (`AzureCloud` is public Azure).
@@ -172,9 +183,11 @@ impl Data {
             "microsoft.dbforpostgresql/flexibleservers" => &mut self.postgres_servers,
             "microsoft.dbformysql/flexibleservers" => &mut self.mysql_servers,
             "microsoft.containerregistry/registries" => &mut self.container_registries,
+            "microsoft.cache/redis" => &mut self.redis_caches,
+            "microsoft.servicebus/namespaces" => &mut self.servicebus_namespaces,
             // Vaults (`az keyvault list`) and other resources: nothing to judge.
             t if t.starts_with("microsoft.") => return Ok(()),
-            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az sql db tde show`, `az cosmosdb list`, `az postgres flexible-server list`, `az mysql flexible-server list`, `az acr list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
+            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az sql db tde show`, `az cosmosdb list`, `az postgres flexible-server list`, `az mysql flexible-server list`, `az acr list`, `az redis list`, `az servicebus namespace list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
         };
         into.push(it.clone());
         if self.subscription.is_none() {
@@ -959,6 +972,212 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
             .push(Finding::new(layer, status, detail).with_check(check));
     }
 
+    let mut caches: Vec<&Value> = d.redis_caches.iter().collect();
+    caches.sort_by_key(|x| s(x, "name").to_string());
+    for cache in caches {
+        let name = s(cache, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let id = s(cache, "id");
+        let rg = id_part(id, "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let sku = prop(cache, "sku");
+        let sku_name = s(sku, "name");
+        let capacity = sku.get("capacity").and_then(Value::as_u64);
+        let mut cmk = String::new();
+        if let Some(rc) = prop(cache, "redisConfiguration").as_object() {
+            for k in [
+                "key-encryption-key",
+                "keyEncryptionKey",
+                "key-encryption-key-uri",
+                "key_encryption_key",
+                "encryption-key-identity",
+                "encryptionKeyIdentity",
+            ] {
+                if let Some(v) = rc.get(k).and_then(Value::as_str).filter(|x| !x.is_empty()) {
+                    cmk = v.to_string();
+                    break;
+                }
+            }
+        }
+        if cmk.is_empty() {
+            let enc = prop(cache, "encryption");
+            cmk = ["keyVaultKeyUri", "keyIdentifier", "keyId", "keyUri"]
+                .iter()
+                .find_map(|k| {
+                    enc.get(*k)
+                        .and_then(Value::as_str)
+                        .filter(|x| !x.is_empty())
+                })
+                .unwrap_or("")
+                .to_string();
+        }
+        let sku_l = sku_name.to_ascii_lowercase();
+        let no_disk_encryption =
+            (sku_l == "basic" || sku_l == "standard") && capacity.is_some_and(|c| c <= 1);
+        let (status, detail) = if !cmk.is_empty() {
+            a.names.insert(last(&cmk).to_string());
+            (
+                Status::Info,
+                format!(
+                    "Redis cache {name}{where_rg}: customer-managed key {} is configured for disk encryption; Azure Cache for Redis encrypts disks with the customer-managed key wrapping Microsoft-managed keys, verify the Key Vault key (RSA), custody and rotation (inferred); data in memory is not service-encrypted",
+                    last(&cmk)
+                ),
+            )
+        } else if no_disk_encryption {
+            (
+                Status::NotPq,
+                format!(
+                    "Redis cache {name}{where_rg}: {} {} has no disk encryption (Basic/Standard C0/C1 do not support disk encryption); data in memory is not encrypted at rest by the service; move to a supported SKU/Azure Managed Redis or encrypt data in the application",
+                    if sku_name.is_empty() { "<unknown>" } else { sku_name },
+                    capacity.map(|c| format!("C{c}")).unwrap_or_default()
+                ),
+            )
+        } else if sku_l.is_empty() {
+            (
+                Status::Info,
+                format!(
+                    "Redis cache {name}{where_rg}: SKU/encryption metadata is missing from the input; Azure Cache for Redis encrypts disks with Microsoft-managed keys by default on supported SKUs, verify disk encryption and key custody (inferred)"
+                ),
+            )
+        } else {
+            (
+                Status::Pq,
+                format!(
+                    "Redis cache {name}{where_rg}: {sku_name} cache disks are encrypted at rest with Microsoft-managed keys by default (inferred); data in memory is not service-encrypted, verify key custody/rotation and application-level encryption where required"
+                ),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("Redis cache {name} encryption"), status, detail)
+                .with_check("azure-redis-encryption"),
+        );
+    }
+
+    let mut buses: Vec<&Value> = d.servicebus_namespaces.iter().collect();
+    buses.sort_by_key(|x| s(x, "name").to_string());
+    for ns in buses {
+        let name = s(ns, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let id = s(ns, "id");
+        let rg = id_part(id, "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let sku = prop(ns, "sku");
+        let sku_name = s(sku, "name");
+        let tier = s(sku, "tier");
+        let enc = prop(ns, "encryption");
+        let key_source = s(enc, "keySource");
+        let mut key_name = String::new();
+        let mut key_uri = String::new();
+        if let Some(items) = enc.get("keyVaultProperties").and_then(Value::as_array) {
+            if let Some(first) = items.first() {
+                key_name = s(first, "keyName").to_string();
+                key_uri = s(first, "keyVaultUri").to_string();
+            }
+        }
+        if key_name.is_empty() {
+            key_name = ["keyName", "keyVaultKeyName", "keyIdentifier", "keyId"]
+                .iter()
+                .find_map(|k| enc.get(*k).and_then(Value::as_str))
+                .unwrap_or("")
+                .to_string();
+        }
+        if key_uri.is_empty() {
+            key_uri = ["keyVaultUri", "keyVaultUrl", "keyVaultKeyUri"]
+                .iter()
+                .find_map(|k| enc.get(*k).and_then(Value::as_str))
+                .unwrap_or("")
+                .to_string();
+        }
+        let cmk = key_source.to_ascii_lowercase().contains("keyvault")
+            || !key_name.is_empty()
+            || !key_uri.is_empty();
+        let require_infra = enc
+            .get("requireInfrastructureEncryption")
+            .and_then(Value::as_bool);
+        let infra = if require_infra == Some(true) {
+            "; infrastructure (double) encryption is enabled"
+        } else {
+            ""
+        };
+        let (status, detail) = if cmk {
+            let key_desc = if !key_name.is_empty() {
+                let desc = if key_uri.is_empty() {
+                    key_name.clone()
+                } else {
+                    format!("{key_name} in {key_uri}")
+                };
+                a.names.insert(key_name.clone());
+                desc
+            } else if !key_uri.is_empty() {
+                key_uri.clone()
+            } else {
+                "<missing key name>".to_string()
+            };
+            (
+                Status::Info,
+                format!(
+                    "Service Bus namespace {name}{where_rg}: customer-managed Key Vault key {key_desc} is configured (key source {}); Azure Service Bus encrypts data at rest with Microsoft-managed keys wrapped by the customer-managed key; verify the Key Vault key type, custody and rotation{infra} (inferred)",
+                    if key_source.is_empty() {
+                        "<missing>"
+                    } else {
+                        key_source
+                    }
+                ),
+            )
+        } else if tier.eq_ignore_ascii_case("Premium")
+            || sku_name.eq_ignore_ascii_case("Premium")
+            || tier.is_empty()
+        {
+            (
+                Status::Pq,
+                format!(
+                    "Service Bus namespace {name}{where_rg}: no customer-managed key is configured; Service Bus Premium encrypts data at rest with Microsoft-managed keys (Azure SSE){}; verify tier, key custody/rotation and customer-managed key requirements (inferred)",
+                    if tier.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" on tier {tier}")
+                    }
+                ),
+            )
+        } else {
+            (
+                Status::Info,
+                format!(
+                    "Service Bus namespace {name}{where_rg}: tier {} is not Premium; customer-managed keys require Premium and at-rest encryption metadata is not reported for this tier; verify encryption requirements and tier (inferred)",
+                    if tier.is_empty() { "<unknown>" } else { tier }
+                ),
+            )
+        };
+        a.rows.push(
+            Finding::new(
+                format!("Service Bus namespace {name} encryption"),
+                status,
+                detail,
+            )
+            .with_check("azure-servicebus-encryption"),
+        );
+    }
+
     let mut registries: Vec<&Value> = d.container_registries.iter().collect();
     registries.sort_by_key(|x| s(x, "name").to_string());
     for reg in registries {
@@ -1153,6 +1372,23 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
                 verify: Some("pq-doctor cloud azure --online".into()),
             })
         }
+        ("azure-redis-encryption", Status::NotPq) => {
+            let name = f
+                .layer
+                .strip_prefix("Redis cache ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!(
+                    "Redis cache {name} uses a Basic/Standard C0/C1 SKU without disk encryption. Move to a cache size/tier with disk encryption or encrypt data in the application."
+                ),
+                steps: vec![
+                    step("Choose a supported SKU/capacity (Basic/Standard C2+ or Premium/Enterprise) or Azure Managed Redis; Basic/Standard C0/C1 have no disk encryption."),
+                    step("If data can be recreated, create a replacement cache and cut over applications; if not, export data and reload it into the replacement while data-at-rest requirements are met."),
+                    step("Azure Cache for Redis is on a retirement timeline: prefer Azure Managed Redis with customer-managed key support where available, and encrypt sensitive values in the application because cached data is stored in memory."),
+                ],
+                verify: Some("pq-doctor cloud azure --online".into()),
+            })
+        }
         ("azure-storage-encryption", Status::NotPq) => {
             let name = f
                 .layer
@@ -1256,6 +1492,11 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
     let v = call(&mut d, &["cosmosdb", "list"]);
     add(&mut d, v);
     let v = call(&mut d, &["acr", "list"]);
+    add(&mut d, v);
+    crate::progress::step("Listing Redis caches and Service Bus namespaces");
+    let v = call(&mut d, &["redis", "list"]);
+    add(&mut d, v);
+    let v = call(&mut d, &["servicebus", "namespace", "list"]);
     add(&mut d, v);
     crate::progress::step("Listing PostgreSQL and MySQL flexible servers");
     let v = call(&mut d, &["postgres", "flexible-server", "list"]);
@@ -1459,6 +1700,8 @@ mod tests {
             "postgres-flexible-server-list.json",
             "mysql-flexible-server-list.json",
             "acr-list.json",
+            "redis-list.json",
+            "servicebus-namespace-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -1516,6 +1759,13 @@ mod tests {
                 ("PostgreSQL flexible server shop-pg encryption", Status::Pq),
                 (
                     "PostgreSQL flexible server shop-pg-cmk encryption",
+                    Status::Info
+                ),
+                ("Redis cache legacy-redis encryption", Status::NotPq),
+                ("Redis cache shop-redis encryption", Status::Pq),
+                ("Service Bus namespace shop-bus encryption", Status::Pq),
+                (
+                    "Service Bus namespace shop-bus-cmk encryption",
                     Status::Info
                 ),
                 ("Container registry shopacr encryption", Status::Pq),
@@ -1678,5 +1928,11 @@ mod tests {
         d.ingest(&json!([{"type": "Microsoft.Storage/storageAccounts", "name": "sa", "id": "/subscriptions/s/resourceGroups/r/providers/Microsoft.Storage/storageAccounts/sa"}]))
             .unwrap();
         assert_eq!(d.storage_accounts.len(), 1);
+        d.ingest(&json!([{"id": "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Cache/Redis/c", "name": "c", "type": "Microsoft.Cache/Redis", "sku": {"name": "Standard", "capacity": 2}}]))
+            .unwrap();
+        assert_eq!(d.redis_caches.len(), 1);
+        d.ingest(&json!([{"id": "/subscriptions/s/resourceGroups/rg/providers/Microsoft.ServiceBus/namespaces/n", "name": "n", "type": "Microsoft.ServiceBus/Namespaces", "sku": {"name": "Premium", "tier": "Premium"}}]))
+            .unwrap();
+        assert_eq!(d.servicebus_namespaces.len(), 1);
     }
 }

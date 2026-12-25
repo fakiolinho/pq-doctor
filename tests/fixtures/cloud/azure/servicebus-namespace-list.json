@@ -1,0 +1,37 @@
+[
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.ServiceBus/namespaces/shop-bus",
+    "name": "shop-bus",
+    "type": "Microsoft.ServiceBus/Namespaces",
+    "location": "westeurope",
+    "sku": {
+      "name": "Premium",
+      "tier": "Premium",
+      "capacity": 1
+    },
+    "properties": {}
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.ServiceBus/namespaces/shop-bus-cmk",
+    "name": "shop-bus-cmk",
+    "type": "Microsoft.ServiceBus/Namespaces",
+    "location": "westeurope",
+    "sku": {
+      "name": "Premium",
+      "tier": "Premium",
+      "capacity": 1
+    },
+    "properties": {
+      "encryption": {
+        "keySource": "Microsoft.KeyVault",
+        "requireInfrastructureEncryption": true,
+        "keyVaultProperties": [
+          {
+            "keyName": "servicebus-key",
+            "keyVaultUri": "https://shop-kv.vault.azure.net"
+          }
+        ]
+      }
+    }
+  }
+]
