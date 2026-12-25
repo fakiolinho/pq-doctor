@@ -241,7 +241,7 @@ jobs:
           cargo build --locked
           mkdir -p schema
           for f in bom-1.6.schema.json spdx.schema.json jsf-0.82.schema.json; do
-            curl -sSfL -o "schema/$f" "https://raw.githubusercontent.com/CycloneDX/specification/1.6.1/schema/$f"
+            curl -sSfL --retry 8 --retry-all-errors --retry-delay 2               --connect-timeout 15 --max-time 60               -o "schema/$f" "https://raw.githubusercontent.com/CycloneDX/specification/1.6.1/schema/$f"
           done
           ./target/debug/pq-doctor probe cloudflare.com github.com ssh://github.com --cbom > cbom.json
           uvx --with jsonschema --with referencing python scripts/validate_cbom.py schema cbom.json
