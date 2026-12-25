@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.60.0 - 2026-12-25
+
 ### Added
 
 - **Per-check cloud status policy gates.** `verify --policy` adds `cloud_check_statuses`, a map of cloud-evidence check names to allowed statuses (for example `{"aws-opensearch-encryption":["pq"]}`). Every row for a named check must be in its list, and missing checks, v1-v3 packs or packs without v4 cloud evidence fail closed; unknown checks/statuses and empty lists fail policy loading. `verify --json` exposes `attestation.cloud_evidence.check_statuses`.
