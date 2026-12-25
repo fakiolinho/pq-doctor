@@ -1,7 +1,7 @@
 //! `pq-doctor verify`: check a signed evidence pack offline.
 //!
 //! The pack is a zip in the `jackline-control-evidence-pack/1` format (as
-//! exported by Jackline Control). `MANIFEST.json` lists the SHA-256 and size
+//! exported by Hammer Control). `MANIFEST.json` lists the SHA-256 and size
 //! of every other file; `MANIFEST.json.sig` is a base64 Ed25519 signature
 //! over the manifest's exact bytes. An optional post-quantum co-signature
 //! adds `signing.pq` (ML-DSA-65) to the manifest and

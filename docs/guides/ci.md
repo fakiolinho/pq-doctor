@@ -155,7 +155,7 @@ Or run the host audit inside the image you just built, so a base image with old 
 
 Keep stderr out of the JSON file: an error message in it would make the file unreadable for `jq` and `heal --from`. Then `pq-doctor heal --from /var/log/pq-doctor.json` gives the plan whenever you look.
 
-To collect every machine's report in one place instead, `pq-doctor push` sends it to a fleet server that accepts pq-doctor JSON (for example Jackline Control); [Push reports to a fleet server](push.md) has cron, systemd timer and CI examples:
+To collect every machine's report in one place instead, `pq-doctor push` sends it to a fleet server that accepts pq-doctor JSON (for example Hammer Control); [Push reports to a fleet server](push.md) has cron, systemd timer and CI examples:
 
 ```cron
 0 6 * * 1 root PQ_DOCTOR_TOKEN=... /usr/local/bin/pq-doctor push https://control.example/api/v1/reports
