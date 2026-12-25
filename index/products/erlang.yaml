@@ -8,34 +8,45 @@ wave: 2
 usage_rank: 7
 summary: Erlang inets/ssl HTTPS client using OTP's default TLS configuration.
 check_command: escript request.escript https://your-server/cdn-cgi/trace
-version_command: erl -noshell -eval 'io:format("OTP ~s~n", [erlang:system_info(otp_release)]), halt().'
+version_command: erl -noshell -eval 'io:format("OTP ~s~n", [erlang:system_info(otp_release)]),
+  halt().'
 published: true
 cases:
-  - version: "27"
-    platform: docker.io/library/erlang:27
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/erlang/request.escript
-    client_command: escript /pq-index/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace
-    config: default
-  - version: "28"
-    platform: docker.io/library/erlang:28
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/erlang/request.escript
-    client_command: escript /pq-index/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace
-    config: default
-  - version: "29"
-    platform: docker.io/library/erlang:29
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/erlang/request.escript
-    client_command: escript /pq-index/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace
-    config: default
+- version: '27'
+  platform: docker.io/library/erlang:27
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/erlang/request.escript
+  client_command: escript /pq-index/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian
+- version: '28'
+  platform: docker.io/library/erlang:28
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/erlang/request.escript
+  client_command: escript /pq-index/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian
+- version: '29'
+  platform: docker.io/library/erlang:29
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/erlang/request.escript
+  client_command: escript /pq-index/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian
 asserted: []
+artifact_label: The official Erlang/OTP {version} Docker image
+cause: Erlang's ssl application inherits groups from the OpenSSL crypto library in
+  the image. Check yours with `erl -noshell -eval 'io:format("~p~n", [crypto:info_lib()]),
+  halt().'`.
+tls_library: OpenSSL
+tls_probe: erl -noshell -eval 'io:format("~s (OTP ~s)~n", [element(3, hd(crypto:info_lib())),
+  erlang:system_info(otp_release)]), halt().'

@@ -6,42 +6,64 @@ versions_source: https://endoflife.date/api/nodejs.json
 security_contact: https://github.com/nodejs/node/blob/main/SECURITY.md
 wave: 2
 usage_rank: 2
-summary: Node.js https module client using the runtime's bundled OpenSSL and default TLS settings.
-check_command: node -e "require('https').get('https://your-server/cdn-cgi/trace', r => r.pipe(process.stdout))"
+summary: Node.js https module client using the runtime's bundled OpenSSL and default
+  TLS settings.
+check_command: node -e "require('https').get('https://your-server/cdn-cgi/trace',
+  r => r.pipe(process.stdout))"
 version_command: node --version
 published: true
 cases:
-  - version: "20"
-    platform: docker.io/library/node:20-alpine
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/node/request.js
-    client_command: node /pq-index/clients/node/request.js https://subject:8443/cdn-cgi/trace
-    client_env:
-      NODE_EXTRA_CA_CERTS: /pq-index/tls/tls.crt
-    config: default
-  - version: "22"
-    platform: docker.io/library/node:22-alpine
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/node/request.js
-    client_command: node /pq-index/clients/node/request.js https://subject:8443/cdn-cgi/trace
-    client_env:
-      NODE_EXTRA_CA_CERTS: /pq-index/tls/tls.crt
-    config: default
-  - version: "24"
-    platform: docker.io/library/node:24-alpine
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/node/request.js
-    client_command: node /pq-index/clients/node/request.js https://subject:8443/cdn-cgi/trace
-    client_env:
-      NODE_EXTRA_CA_CERTS: /pq-index/tls/tls.crt
-    config: default
+- version: '23'
+  platform: docker.io/library/node:23-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/node/request.js
+  client_command: node /pq-index/clients/node/request.js https://subject:8443/cdn-cgi/trace
+  client_env:
+    NODE_EXTRA_CA_CERTS: /pq-index/tls/tls.crt
+  config: default
+  variant: alpine
+- version: '24'
+  platform: docker.io/library/node:24-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/node/request.js
+  client_command: node /pq-index/clients/node/request.js https://subject:8443/cdn-cgi/trace
+  client_env:
+    NODE_EXTRA_CA_CERTS: /pq-index/tls/tls.crt
+  config: default
+  variant: alpine
+- version: '25'
+  platform: docker.io/library/node:25-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/node/request.js
+  client_command: node /pq-index/clients/node/request.js https://subject:8443/cdn-cgi/trace
+  client_env:
+    NODE_EXTRA_CA_CERTS: /pq-index/tls/tls.crt
+  config: default
+  variant: alpine
+- version: '26'
+  platform: docker.io/library/node:26-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/node/request.js
+  client_command: node /pq-index/clients/node/request.js https://subject:8443/cdn-cgi/trace
+  client_env:
+    NODE_EXTRA_CA_CERTS: /pq-index/tls/tls.crt
+  config: default
+  variant: alpine
 asserted: []
+artifact_label: The official Node.js {version} Docker image
+cause: Node.js inherits its TLS groups from the OpenSSL build bundled with the runtime.
+  Check yours with `node -p "process.versions.openssl"`.
+tls_library: OpenSSL
+tls_probe: node -e "console.log('OpenSSL ' + process.versions.openssl)"

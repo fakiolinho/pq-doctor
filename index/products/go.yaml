@@ -11,40 +11,74 @@ check_command: go run ./client https://your-server/cdn-cgi/trace
 version_command: go version
 published: true
 cases:
-  - version: "1.23"
-    platform: docker.io/library/golang:1.23
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/go/main.go
-    client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
-    client_env:
-      GOCACHE: /tmp/go-build
-      GOPATH: /tmp/go
-    config: default
-  - version: "1.24"
-    platform: docker.io/library/golang:1.24
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/go/main.go
-    client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
-    client_env:
-      GOCACHE: /tmp/go-build
-      GOPATH: /tmp/go
-    config: default
-  - version: "1.25"
-    platform: docker.io/library/golang:1.25
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/go/main.go
-    client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
-    client_env:
-      GOCACHE: /tmp/go-build
-      GOPATH: /tmp/go
-    config: default
+- version: '1.23'
+  platform: docker.io/library/golang:1.23
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: debian
+- version: '1.24'
+  platform: docker.io/library/golang:1.24
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: debian
+- version: '1.25'
+  platform: docker.io/library/golang:1.25
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: debian
+- version: '1.26'
+  platform: docker.io/library/golang:1.26
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: debian
+- version: '1.27'
+  platform: docker.io/library/golang:1.27
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: debian
 asserted: []
+artifact_label: The official Go {version} Docker image
+cause: Go uses its own crypto/tls package, with group defaults compiled into the Go
+  release. Check yours with `go version`.
+tls_library: Go crypto/tls
+tls_probe: go version | cut -d' ' -f3

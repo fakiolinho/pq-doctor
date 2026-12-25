@@ -8,13 +8,19 @@ wave: 1
 usage_rank: 12
 summary: CentOS Stream 10 with OpenSSL and the RHEL-family system crypto policy.
 check_command: pq-doctor scan
-version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
-  - version: "10"
-    platform: quay.io/centos/centos:stream10
-    role: server
-    harness: host
-    layer: System OpenSSL
-    config: default
+- version: '10'
+  platform: quay.io/centos/centos:stream10
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 asserted: []
+artifact_label: The CentOS Stream {version} test image built by pq-doctor
+cause: CentOS Stream uses the system OpenSSL build and the RHEL crypto policy. Check
+  yours with `openssl version` and `update-crypto-policies --show`.
+tls_library: OpenSSL
+tls_probe: openssl version

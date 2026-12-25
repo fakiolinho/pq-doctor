@@ -8,13 +8,19 @@ wave: 1
 usage_rank: 7
 summary: Alpine Linux stable with musl, OpenSSL, nginx, OpenSSH and curl packages.
 check_command: pq-doctor scan
-version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
-  - version: "3.25"
-    platform: docker.io/library/alpine:3.25
-    role: server
-    harness: host
-    layer: System OpenSSL
-    config: default
+- version: '3.25'
+  platform: docker.io/library/alpine:3.25
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 asserted: []
+artifact_label: The Alpine Linux {version} test image built by pq-doctor
+cause: The distribution inherits the negotiated group from its system OpenSSL build.
+  Check yours with `openssl version`.
+tls_library: OpenSSL
+tls_probe: openssl version

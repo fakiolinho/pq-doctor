@@ -8,13 +8,19 @@ wave: 1
 usage_rank: 5
 summary: Amazon Linux 2023 with OpenSSL and its default crypto policy.
 check_command: pq-doctor scan
-version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
-  - version: "2023"
-    platform: docker.io/amazonlinux:2023
-    role: server
-    harness: host
-    layer: System OpenSSL
-    config: default
+- version: '2023'
+  platform: docker.io/amazonlinux:2023
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 asserted: []
+artifact_label: The Amazon Linux {version} test image built by pq-doctor
+cause: Amazon Linux uses the system OpenSSL build and its crypto policy. Check yours
+  with `openssl version` and `update-crypto-policies --show`.
+tls_library: OpenSSL
+tls_probe: openssl version

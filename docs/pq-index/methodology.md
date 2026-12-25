@@ -1,10 +1,10 @@
 ---
-description: How the PQ readiness index defines, measures, ages and disputes each verdict.
+description: How the Post-Quantum Index defines, measures, ages and disputes each verdict.
 ---
 
-# PQ readiness index methodology
+# Post-Quantum Index methodology
 
-The PQ readiness index answers one question per software product and test case: does this version negotiate post-quantum key exchange out of the box, and if not, what documented change makes it ready?
+The Post-Quantum Index answers one question per measured artifact and test case: does this pinned image negotiate post-quantum key exchange out of the box, and if not, what documented change makes it ready?
 
 ## Principles
 
@@ -28,7 +28,7 @@ Verdicts are derived mechanically from one pq-doctor JSON row:
 | `not_ready` | Not PQ ready | row status `not_pq` |
 | `unknown` | Could not judge | row status `unknown`, or the test failed to start or timed out |
 
-The headline per version is one of **Ready by default**, **Ready after configuration**, **Not ready** or **Untested**. The first ready version (by default and after configuration) is the lowest tested version with a ready result. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
+The headline per version is one of **Ready by default**, **Ready after configuration**, **Not ready**, **Could not test** or **Untested**. Each result records the measured image variant, digest, base OS and TLS library version; a failure to pull, start or probe is **Could not test** and is never rendered as a verdict. The first ready version (by default and after configuration) is the lowest tested version with a ready result. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
 
 Evidence level is stored per test case: `negotiated` (a handshake ran and the group was read back), `configured` (read from configuration/version, with no handshake possible), or `asserted` (upstream documentation only; shown as **untested** and not a published verdict).
 
@@ -37,7 +37,7 @@ Evidence level is stored per test case: `negotiated` (a handshake ran and the gr
 The index reuses pq-doctor's end-to-end infrastructure and never invents a verdict by parsing version strings.
 
 - **Host:** builds the distribution image with its own nginx, SSH server and PostgreSQL packages, starts the services, and runs `pq-doctor scan --json` inside.
-- **server-tls / server-ssh:** starts the product's pinned official image with TLS/SSH enabled using a test certificate and a second container runs `pq-doctor probe`.
+- **server-tls / server-ssh:** starts the product's pinned official image with TLS/SSH enabled using a test CA-signed certificate and a second container runs `pq-doctor probe`.
 - **client-tls:** the runtime's official image makes one HTTPS request to a reference server offering `X25519MLKEM768` first; the harness reads the group the server negotiated.
 - **os-runner:** runs `pq-doctor scan --json` directly on the runner (FreeBSD in the release VM).
 - **cluster:** creates a kind cluster, installs the component with defaults, and runs `pq-doctor k8s --json` / `pq-doctor mesh --json`.
@@ -45,7 +45,7 @@ The index reuses pq-doctor's end-to-end infrastructure and never invents a verdi
 Common rules:
 
 1. Two containers on a private network for every server test: subject and prober. Nothing is exposed to the internet and no public host is contacted.
-2. One test certificate is generated per run: RSA-2048, self-signed, subject `localhost`. It is classical on purpose, so only key exchange varies between cases.
+2. One test CA and leaf certificate are generated per run: RSA-2048, subject `subject` with `localhost` and loopback SANs. It is classical on purpose, so only key exchange varies between cases; its expiry and hostname checks are labelled as harness noise and excluded from the verdict.
 3. TLS is enabled with the smallest change: each product has one `enable-tls` file under `index/harness/server-tls/<id>/`. It may set certificate paths and turn TLS on; it may not set groups, curves, ciphers or protocol versions. Those belong to named configurations.
 4. Images are pinned by digest at run time. The harness resolves the tag, records the digest and runs that digest.
 5. The prober is the released pq-doctor binary named in `index/config.yaml`, never a build from `main`.
@@ -95,4 +95,4 @@ When an index pull request is merged to `main`, the docs site is rebuilt and dep
 
 ## Data licence
 
-The results are published under **CC BY 4.0** with the attribution line “PQ readiness index, pq-doctor, Marios Fakiolas and HelloWorld”. The code stays MIT-licensed. Download the data and citation text on the [Data page](data.md).
+The results are published under **CC BY 4.0** with the attribution line “Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld”. The code stays MIT-licensed. Download the data and citation text on the [Data page](data.md).

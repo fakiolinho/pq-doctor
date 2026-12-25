@@ -11,40 +11,89 @@ check_command: python3 -c "import urllib.request; print(urllib.request.urlopen('
 version_command: python3 --version
 published: true
 cases:
-  - version: "3.11"
-    platform: docker.io/library/python:3.11-slim
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/python/request.py
-    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
-    config: default
-  - version: "3.12"
-    platform: docker.io/library/python:3.12-slim
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/python/request.py
-    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
-    config: default
-  - version: "3.13"
-    platform: docker.io/library/python:3.13-slim
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/python/request.py
-    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
-    config: default
-  - version: "3.14"
-    platform: docker.io/library/python:3.14-slim
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/python/request.py
-    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
-    config: default
+- version: '3.8'
+  platform: docker.io/library/python:3.8-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
+- version: '3.9'
+  platform: docker.io/library/python:3.9-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
+- version: '3.10'
+  platform: docker.io/library/python:3.10-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
+- version: '3.11'
+  platform: docker.io/library/python:3.11-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
+- version: '3.12'
+  platform: docker.io/library/python:3.12-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
+- version: '3.13'
+  platform: docker.io/library/python:3.13-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
+- version: '3.14'
+  platform: docker.io/library/python:3.14-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
+- version: '3.15'
+  platform: docker.io/library/python:3.15-slim
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/python/request.py
+  client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-slim
 asserted: []
+artifact_label: The official Python {version} Docker image
+cause: Python's ssl module inherits its groups from the OpenSSL build bundled with
+  the interpreter. Check yours with `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"`.
+tls_library: OpenSSL
+tls_probe: python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"

@@ -40,6 +40,7 @@ CATEGORY_ORDER = list(CATEGORY_LABELS)
 HEADLINE_READY_DEFAULT = "Ready by default"
 HEADLINE_READY_CONFIG = "Ready after configuration"
 HEADLINE_NOT_READY = "Not ready"
+HEADLINE_UNKNOWN = "Could not test"
 HEADLINE_UNTESTED = "Untested"
 
 VERDICT_LABELS = {
@@ -148,8 +149,12 @@ def platform_family(case: dict[str, Any]) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", platform.lower()).strip("-") or "unknown"
 
 
+def case_variant(case: dict[str, Any]) -> str:
+    return str(case.get("variant") or platform_family(case))
+
+
 def case_key(product: dict[str, Any], case: dict[str, Any]) -> str:
-    return f"{product['id']}/{case['version']}/{case['role']}/{case['config']}/{platform_family(case)}"
+    return f"{product['id']}/{case['version']}/{case['role']}/{case['config']}/{case_variant(case)}"
 
 
 def all_case_keys(products: list[dict[str, Any]]) -> dict[str, tuple[str, dict[str, Any]]]:
@@ -259,6 +264,11 @@ def build_result(
     raw_report: str | None,
     pq_doctor_version: str,
     error: str | None = None,
+    base_os: str = "",
+    tls_library: str = "",
+    tls_version: str = "",
+    command: str = "",
+    test_certificate: bool = False,
 ) -> dict[str, Any]:
     key = case_key(product, case)
     result: dict[str, Any] = {
@@ -268,6 +278,7 @@ def build_result(
         "version_exact": version_exact or case["version"],
         "platform": case["platform"],
         "platform_digest": platform_digest or "unrecorded",
+        "variant": case_variant(case),
         "role": case["role"],
         "config": case["config"],
         "verdict": "unknown",
@@ -280,6 +291,11 @@ def build_result(
         "tested_at": tested_at,
         "run_url": run_url,
         "raw_report": raw_report,
+        "base_os": base_os,
+        "tls_library": tls_library,
+        "tls_version": tls_version,
+        "command": command,
+        "test_certificate": bool(test_certificate),
     }
     if report is None or error:
         result["detail"] = (error or "test did not produce a pq-doctor report")[:2000]
@@ -379,7 +395,7 @@ def headline_for_version(
     elif any_named_ready or (any_default_ready and not default_ready):
         headline = HEADLINE_READY_CONFIG if (any_named_ready or any_default_ready) else HEADLINE_NOT_READY
     elif not known:
-        headline = HEADLINE_UNTESTED
+        headline = HEADLINE_UNKNOWN
     else:
         headline = HEADLINE_NOT_READY
     primary = default_results[0] if default_results else named_results[0]
@@ -407,6 +423,54 @@ def headline_for_version(
 def latest_version(product: dict[str, Any]) -> str | None:
     versions = product_versions(product)
     return versions[-1] if versions else None
+
+
+def artifact_label(product: dict[str, Any], version: str, version_exact: str = "") -> str:
+    template = str(
+        product.get("artifact_label")
+        or "The {name} {version} artifact measured by pq-doctor"
+    )
+    return template.format(
+        name=product.get("name", product.get("id", "")),
+        version=version,
+        version_exact=version_exact or version,
+    )
+
+
+def tls_library_display(result: dict[str, Any] | None) -> str:
+    if not result:
+        return "—"
+    library = str(result.get("tls_library") or "").strip()
+    version = str(result.get("tls_version") or "").strip()
+    version = re.sub(r"\s*\(Library:.*$", "", version)
+    if not version:
+        return library or "—"
+    if library and not version.lower().startswith(library.lower()):
+        return f"{library} {version}"
+    return version
+
+
+def clean_finding_detail(detail: str) -> str:
+    """Drop ephemeral test-certificate noise from the verdict sentence."""
+    text = str(detail or "")
+    text = re.sub(r";?\s*cert(?:ificate)?\b.*$", "", text, flags=re.IGNORECASE)
+    return text.strip(" ;,")
+
+
+def ready_since_version(
+    product: dict[str, Any],
+    boundary: str | None,
+    results: dict[str, dict[str, Any]],
+) -> str | None:
+    if not boundary:
+        return None
+    boundary_key = version_sort_key(boundary)
+    for version in product_versions(product):
+        if version_sort_key(version) <= boundary_key:
+            continue
+        if headline_for_version(product, version, results)["headline"] == HEADLINE_READY_DEFAULT:
+            return version
+    return None
 
 
 def first_ready_versions(

@@ -35,6 +35,26 @@
     },
     "wave": {"type": "integer", "minimum": 1, "maximum": 6},
     "summary": {"type": "string", "minLength": 1},
+    "artifact_label": {
+      "type": "string",
+      "minLength": 1,
+      "description": "How the measured artifact is named in headlines. Placeholders: {name}, {version}, {version_exact}."
+    },
+    "cause": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One-line explanation of what the artifact inherits its TLS behavior from and the command to check your own."
+    },
+    "tls_library": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Display name of the TLS library or provider whose behavior is measured."
+    },
+    "tls_probe": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Command run inside the measured artifact to read the TLS library version."
+    },
     "usage_rank": {
       "type": "integer",
       "minimum": 1,
@@ -86,6 +106,11 @@
           "type": "string",
           "pattern": "^[a-z0-9-]+$",
           "description": "Stable platform family used in the case key (for example docker). Defaults from the harness/platform."
+        },
+        "variant": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "Image or artifact variant part of the case identity (for example debian, alpine, temurin-jdk)."
         },
         "role": {"enum": ["server", "client"]},
         "harness": {
