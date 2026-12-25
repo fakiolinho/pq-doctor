@@ -1115,6 +1115,10 @@ pub struct CloudEvidenceOut {
     pub rows: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<String>,
+    /// Statuses seen for each check (sorted, deduplicated); used by
+    /// `cloud_check_statuses` policy gates and shown in `verify --json`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub check_statuses: BTreeMap<String, Vec<String>>,
 }
 
 /// What the attestation is checked against, from the already-verified pack.
@@ -1700,16 +1704,29 @@ pub fn validate(bytes: &[u8], ctx: &Context) -> (Option<AttestationOut>, Vec<Str
         targets: doc.subject.targets,
         cloud_evidence: parsed_cloud.as_ref().map(|c| {
             let mut checks: Vec<String> = Vec::new();
+            let mut check_statuses: BTreeMap<String, Vec<String>> = BTreeMap::new();
             for row in &c.rows {
-                if !row.check.is_empty() && !checks.contains(&row.check) {
+                if row.check.is_empty() {
+                    continue;
+                }
+                if !checks.contains(&row.check) {
                     checks.push(row.check.clone());
                 }
+                check_statuses
+                    .entry(row.check.clone())
+                    .or_default()
+                    .push(row.status.clone());
+            }
+            for statuses in check_statuses.values_mut() {
+                statuses.sort();
+                statuses.dedup();
             }
             CloudEvidenceOut {
                 format: c.format.clone(),
                 provider: c.provider.clone(),
                 rows: c.rows.len(),
                 checks,
+                check_statuses,
             }
         }),
     };
