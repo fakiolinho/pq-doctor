@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Local AWS playground.** `scripts/aws-playground.sh` runs Moto in Docker, seeds real resources through the AWS CLI and asserts `pq-doctor cloud aws --online` rows, statuses and fixes; CI runs it on every push and pull request. Also filters `ec2 describe-snapshots` rows whose `OwnerId` is not the caller's account.
+
 ## 0.58.0 - 2026-12-25
 
 ### Added

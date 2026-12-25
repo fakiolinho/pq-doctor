@@ -1175,6 +1175,16 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         if id.is_empty() {
             continue;
         }
+        // `describe-snapshots --owner-ids self` should only return the
+        // account's snapshots, but saved output or an API quirk may include
+        // public/foreign ones; never attribute another owner's snapshot to
+        // this account when the caller's account id is known.
+        let owner = s(snap, "OwnerId");
+        if let Some(acct) = account.as_deref() {
+            if !owner.is_empty() && owner != acct {
+                continue;
+            }
+        }
         let kms = s(snap, "KmsKeyId");
         let volume = s(snap, "VolumeId");
         a.names.insert(id.to_string());
