@@ -2,6 +2,12 @@
 
 Releases are cut by pushing a version tag. Everything after that is automated by [.github/workflows/release.yml](.github/workflows/release.yml).
 
+## Cadence
+
+One release a week, cut on Tuesday.
+An extra release is made only for a wrong verdict or a security fix.
+During a feature freeze, the Unreleased section of the changelog may only contain fixes and documentation.
+
 ## Where releases go
 
 | What | Where | Install |
