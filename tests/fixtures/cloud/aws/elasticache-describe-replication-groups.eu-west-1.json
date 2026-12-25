@@ -1,0 +1,14 @@
+{
+  "ReplicationGroups": [
+    {
+      "ReplicationGroupId": "legacy-cache",
+      "AtRestEncryptionEnabled": false
+    },
+    {
+      "ReplicationGroupId": "shop-cache",
+      "AtRestEncryptionEnabled": true,
+      "KmsKeyId": "arn:aws:kms:eu-west-1:123456789012:key/11111111-2222-3333-4444-555555555555",
+      "ARN": "arn:aws:elasticache:eu-west-1:123456789012:replicationgroup:shop-cache"
+    }
+  ]
+}

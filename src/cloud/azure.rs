@@ -1,8 +1,8 @@
 //! `pq-doctor cloud azure`: Application Gateway, Front Door (Standard and
 //! Premium) and App Service, Key Vault certificates for the CBOM, and
-//! Key Vault key / Storage account / managed disk / Azure SQL TDE / Cosmos DB
-//! encryption inventory (inferred from metadata; private key material and
-//! secrets are never read).
+//! Key Vault key / Storage account / managed disk / Azure SQL TDE / Cosmos DB /
+//! PostgreSQL and MySQL flexible-server encryption inventory (inferred from
+//! metadata; private key material and secrets are never read).
 //!
 //! Verdicts, from Microsoft's own documentation (no connection):
 //! - Front Door: a TLS key exchange policy per domain. `Standard` (the
@@ -57,6 +57,10 @@ pub struct Data {
     pub sql_tde: Vec<Value>,
     /// `az cosmosdb list` (account encryption metadata).
     pub cosmos_accounts: Vec<Value>,
+    /// `az postgres flexible-server list`.
+    pub postgres_servers: Vec<Value>,
+    /// `az mysql flexible-server list`.
+    pub mysql_servers: Vec<Value>,
     /// `az account show` → `id`, or the resource ids' subscription.
     pub subscription: Option<String>,
     /// `az account show` → `environmentName` (`AzureCloud` is public Azure).
@@ -162,9 +166,11 @@ impl Data {
             "microsoft.compute/disks" => &mut self.disks,
             "microsoft.sql/servers/databases/transparentdataencryption" => &mut self.sql_tde,
             "microsoft.documentdb/databaseaccounts" => &mut self.cosmos_accounts,
+            "microsoft.dbforpostgresql/flexibleservers" => &mut self.postgres_servers,
+            "microsoft.dbformysql/flexibleservers" => &mut self.mysql_servers,
             // Vaults (`az keyvault list`) and other resources: nothing to judge.
             t if t.starts_with("microsoft.") => return Ok(()),
-            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az sql db tde show`, `az cosmosdb list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
+            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az sql db tde show`, `az cosmosdb list`, `az postgres flexible-server list`, `az mysql flexible-server list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
         };
         into.push(it.clone());
         if self.subscription.is_none() {
@@ -871,6 +877,84 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    let mut flex: Vec<(&str, &Value)> = Vec::new();
+    for v in &d.postgres_servers {
+        flex.push(("PostgreSQL", v));
+    }
+    for v in &d.mysql_servers {
+        flex.push(("MySQL", v));
+    }
+    flex.sort_by_key(|(provider, x)| (s(x, "name").to_string(), provider.to_string()));
+    for (provider, item) in flex {
+        let name = s(item, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let id = s(item, "id");
+        let rg = id_part(id, "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let de = prop(item, "dataEncryption");
+        let de_type = s(de, "type");
+        let key_uri = [
+            "primaryKeyUri",
+            "primaryKeyURI",
+            "keyUri",
+            "keyVaultKeyUri",
+            "primary_key_uri",
+        ]
+        .iter()
+        .find_map(|k| de.get(*k).and_then(Value::as_str))
+        .unwrap_or("");
+        let lower = de_type.to_ascii_lowercase();
+        let (status, detail) = if !key_uri.is_empty()
+            || lower.contains("keyvault")
+            || lower.contains("customer")
+        {
+            if !key_uri.is_empty() {
+                a.names.insert(last(key_uri).to_string());
+            }
+            (
+                Status::Info,
+                format!("{provider} flexible server {name}{where_rg}: customer-managed key {} is configured; Azure Database for {provider} Flexible Server encrypts data at rest with AES-256, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation (inferred)", if key_uri.is_empty() { "<missing URI>" } else { last(key_uri) }),
+            )
+        } else if de_type.is_empty()
+            || lower.contains("systemmanaged")
+            || lower.contains("service")
+            || lower.contains("platform")
+        {
+            (
+                Status::Pq,
+                format!("{provider} flexible server {name}{where_rg}: Azure Database for {provider} Flexible Server encrypts data at rest with AES-256 using service-managed keys by default; verify backups, key custody and any customer-managed key migration (inferred)"),
+            )
+        } else {
+            (
+                Status::Info,
+                format!("{provider} flexible server {name}{where_rg}: data encryption type {de_type} is not classified; verify encryption at rest and key custody (inferred)"),
+            )
+        };
+        let (layer, check) = if provider == "PostgreSQL" {
+            (
+                format!("PostgreSQL flexible server {name} encryption"),
+                "azure-postgres-encryption",
+            )
+        } else {
+            (
+                format!("MySQL flexible server {name} encryption"),
+                "azure-mysql-encryption",
+            )
+        };
+        a.rows
+            .push(Finding::new(layer, status, detail).with_check(check));
+    }
+
     if let Some(sub) = &d.subscription {
         a.names.insert(sub.clone());
     }
@@ -1101,6 +1185,11 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
     crate::progress::step("Listing Cosmos DB accounts");
     let v = call(&mut d, &["cosmosdb", "list"]);
     add(&mut d, v);
+    crate::progress::step("Listing PostgreSQL and MySQL flexible servers");
+    let v = call(&mut d, &["postgres", "flexible-server", "list"]);
+    add(&mut d, v);
+    let v = call(&mut d, &["mysql", "flexible-server", "list"]);
+    add(&mut d, v);
     crate::progress::step("Listing Azure SQL servers, databases and TDE status");
     if let Some(servers) = call(&mut d, &["sql", "server", "list"]) {
         for server in servers.as_array().map(Vec::as_slice).unwrap_or(&[]) {
@@ -1295,6 +1384,8 @@ mod tests {
             "sql-tde-show.shop-sql.shop-db.json",
             "sql-tde-show.shop-sql.legacy-sql-db.json",
             "cosmosdb-list.json",
+            "postgres-flexible-server-list.json",
+            "mysql-flexible-server-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -1344,6 +1435,16 @@ mod tests {
                 ("SQL database shop-sql/shop-db encryption", Status::Pq),
                 ("Cosmos DB account shop-cosmos encryption", Status::Pq),
                 ("Cosmos DB account shop-cosmos-cmk encryption", Status::Info),
+                ("MySQL flexible server shop-mysql encryption", Status::Pq),
+                (
+                    "MySQL flexible server shop-mysql-cmk encryption",
+                    Status::Info
+                ),
+                ("PostgreSQL flexible server shop-pg encryption", Status::Pq),
+                (
+                    "PostgreSQL flexible server shop-pg-cmk encryption",
+                    Status::Info
+                ),
             ]
         );
         assert!(

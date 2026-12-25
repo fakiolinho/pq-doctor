@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Cloud data-at-rest expansion, phase 2.** `pq-doctor cloud` now also inventories AWS Redshift cluster encryption (`aws-redshift-encryption`), ElastiCache replication-group encryption (`aws-elasticache-encryption`) and EBS snapshot encryption (`aws-ebs-snapshot-encryption`); GCP Filestore (`gcp-filestore-encryption`) and Bigtable (`gcp-bigtable-encryption`) encryption; and Azure PostgreSQL/MySQL Flexible Server encryption (`azure-postgres-encryption`, `azure-mysql-encryption`). Includes live read-only CLI calls, offline JSON ingestion, redaction, `--plan` commands/IAM roles, attestation cloud-evidence classification, fixes for non-PQ states, fixtures, live-fetch tests and docs.
+
 ## 0.57.0 - 2026-12-25
 
 ### Added

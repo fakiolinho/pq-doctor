@@ -1,7 +1,8 @@
 //! `pq-doctor cloud aws`: ALB/NLB listeners, CloudFront distributions,
 //! API Gateway custom domains, ACM certificates for the CBOM, and
-//! data-at-rest/KMS inventory (KMS keys, S3 bucket encryption, RDS instance
-//! and cluster storage encryption, DynamoDB tables and EBS default encryption).
+//! data-at-rest/KMS inventory (KMS keys, S3 bucket encryption, RDS instances
+//! and clusters, DynamoDB tables, Redshift clusters, ElastiCache replication
+//! groups, EFS, EBS volumes/snapshots and EBS default encryption).
 //!
 //! Verdicts, from the resources' TLS settings (no connection):
 //! - ALB/NLB listeners: the SSL policy name, as `ecs` judges it (AWS's PQ
@@ -30,6 +31,9 @@
 //!   storage encryption with a symmetric KMS key); `false` is not PQ ready.
 //! - DynamoDB tables: AES-256 at rest (AWS owned key by default, SSE-KMS when
 //!   configured); a reported disabled/failed encryption state is not PQ ready.
+//! - Redshift clusters and ElastiCache replication groups: encryption at rest
+//!   enabled/disabled with a KMS key; disabled is not PQ ready.
+//! - EBS snapshots: encrypted snapshots are PQ ready; unencrypted are not.
 //! - EBS default encryption (`get-ebs-encryption-by-default`): enabled is PQ
 //! - EBS volume encryption (`describe-volumes`): encrypted is PQ
 //!   ready, disabled is not PQ ready.
@@ -99,6 +103,12 @@ pub struct Data {
     pub ebs_default: Vec<(String, bool)>,
     /// `aws ec2 describe-volumes` → `Volumes`.
     pub ebs_volumes: Vec<Value>,
+    /// `aws ec2 describe-snapshots --owner-ids self` → `Snapshots`.
+    pub ebs_snapshots: Vec<Value>,
+    /// `aws redshift describe-clusters` → `Clusters`.
+    pub redshift_clusters: Vec<Value>,
+    /// `aws elasticache describe-replication-groups` → `ReplicationGroups`.
+    pub elasticache_replication_groups: Vec<Value>,
     /// The regions scanned.
     pub regions: BTreeSet<String>,
     /// Calls that failed (no permission, service not in the region).
@@ -219,6 +229,24 @@ impl Data {
             self.ebs_volumes.extend(volumes);
             known = true;
         }
+        if let Some(snapshots) = arr("Snapshots") {
+            self.ebs_snapshots.extend(snapshots);
+            known = true;
+        }
+        if let Some(clusters) = arr("Clusters").filter(|a| {
+            a.iter().any(|c| {
+                c.get("ClusterIdentifier").is_some()
+                    || c.get("ClusterStatus").is_some()
+                    || c.get("Encrypted").is_some()
+            })
+        }) {
+            self.redshift_clusters.extend(clusters);
+            known = true;
+        }
+        if let Some(groups) = arr("ReplicationGroups") {
+            self.elasticache_replication_groups.extend(groups);
+            known = true;
+        }
         if let Some(enabled) = v.get("EbsEncryptionByDefault").and_then(Value::as_bool) {
             let r = v
                 .get("Region")
@@ -243,7 +271,7 @@ impl Data {
             if v.get("ServerSideEncryptionConfiguration").is_some() {
                 bail!("this is `aws s3api get-bucket-encryption` output without a bucket name: add \"Bucket\": \"<name>\" (the live run does this itself)");
             }
-            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws dynamodb list-tables`, `aws dynamodb describe-table`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws dynamodb list-tables`, `aws dynamodb describe-table`, `aws redshift describe-clusters`, `aws elasticache describe-replication-groups`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 describe-snapshots`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
         }
         if let Some(r) = region {
             self.regions.insert(r.to_string());
@@ -920,6 +948,98 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    // Redshift clusters: encryption at rest and KMS key reference.
+    let mut redshift: Vec<&Value> = d.redshift_clusters.iter().collect();
+    redshift.sort_by_key(|x| s(x, "ClusterIdentifier").to_string());
+    for cluster in redshift {
+        let id = s(cluster, "ClusterIdentifier");
+        if id.is_empty() {
+            continue;
+        }
+        a.names.insert(id.to_string());
+        let kms = s(cluster, "KmsKeyId");
+        let encrypted = cluster.get("Encrypted").and_then(Value::as_bool);
+        let (status, detail) = match encrypted {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "the default AWS KMS key".to_string()
+                } else {
+                    a.names.insert(kms.to_string());
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!("Redshift cluster {id}: Encrypted=true with {key_desc}; Redshift encrypts cluster storage at rest with AES-256 using a symmetric KMS key; verify key spec, rotation and custody (inferred)"),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!("Redshift cluster {id}: Encrypted=false; cluster storage is not encrypted at rest. Snapshot and restore a new encrypted cluster with a symmetric KMS key (AES-256)"),
+            ),
+            None => (
+                Status::Info,
+                format!("Redshift cluster {id}: Encrypted is missing from the input; verify cluster encryption and key custody (inferred)"),
+            ),
+        };
+        a.rows.push(
+            Finding::new(
+                format!("Redshift cluster {id} storage encryption"),
+                status,
+                detail,
+            )
+            .with_check("aws-redshift-encryption"),
+        );
+    }
+
+    // ElastiCache replication groups: at-rest encryption and KMS key reference.
+    let mut cache_groups: Vec<&Value> = d.elasticache_replication_groups.iter().collect();
+    cache_groups.sort_by_key(|x| s(x, "ReplicationGroupId").to_string());
+    for group in cache_groups {
+        let id = s(group, "ReplicationGroupId");
+        if id.is_empty() {
+            continue;
+        }
+        a.names.insert(id.to_string());
+        let arn = s(group, "ARN");
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        let kms = s(group, "KmsKeyId");
+        let encrypted = group
+            .get("AtRestEncryptionEnabled")
+            .and_then(Value::as_bool);
+        let (status, detail) = match encrypted {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "the default AWS KMS key".to_string()
+                } else {
+                    a.names.insert(kms.to_string());
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!("ElastiCache replication group {id}: AtRestEncryptionEnabled=true with {key_desc}; ElastiCache encrypts data at rest with AES-256 using a symmetric KMS key; verify key spec, rotation and custody (inferred)"),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!("ElastiCache replication group {id}: AtRestEncryptionEnabled=false; cached data is stored unencrypted at rest. Create a replacement replication group with at-rest encryption and a symmetric KMS key, then migrate"),
+            ),
+            None => (
+                Status::Info,
+                format!("ElastiCache replication group {id}: AtRestEncryptionEnabled is missing from the input; verify at-rest encryption and key custody (inferred)"),
+            ),
+        };
+        a.rows.push(
+            Finding::new(
+                format!("ElastiCache replication group {id} encryption"),
+                status,
+                detail,
+            )
+            .with_check("aws-elasticache-encryption"),
+        );
+    }
+
     // EFS file systems: encryption at rest and KMS key reference.
     let mut efs_fs: Vec<&Value> = d.efs_filesystems.iter().collect();
     efs_fs.sort_by_key(|x| s(x, "FileSystemId").to_string());
@@ -1044,6 +1164,51 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         a.rows.push(
             Finding::new(format!("EBS volume {id} encryption"), status, detail)
                 .with_check("aws-ebs-volume-encryption"),
+        );
+    }
+
+    // EBS snapshots: encryption at rest and KMS key reference.
+    let mut snapshots: Vec<&Value> = d.ebs_snapshots.iter().collect();
+    snapshots.sort_by_key(|v| s(v, "SnapshotId").to_string());
+    for snap in snapshots {
+        let id = s(snap, "SnapshotId");
+        if id.is_empty() {
+            continue;
+        }
+        let kms = s(snap, "KmsKeyId");
+        let volume = s(snap, "VolumeId");
+        a.names.insert(id.to_string());
+        if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+        }
+        if !volume.is_empty() {
+            a.names.insert(volume.to_string());
+        }
+        let encrypted = snap.get("Encrypted").and_then(Value::as_bool);
+        let (status, detail) = match encrypted {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "AWS-managed KMS key".to_string()
+                } else {
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!("EBS snapshot {id}{}: Encrypted=true with {key_desc}; EBS snapshot storage is encrypted at rest with AES-256 using a symmetric KMS key; verify key spec/rotation/custody (inferred)", if volume.is_empty() { String::new() } else { format!(" (from volume {volume})") }),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!("EBS snapshot {id}: Encrypted=false; snapshot data is stored unencrypted at rest. Copy the snapshot with encryption using a symmetric KMS key and replace references"),
+            ),
+            None => (
+                Status::Info,
+                format!("EBS snapshot {id}: Encrypted is missing from the input; verify snapshot encryption and key custody (inferred)"),
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("EBS snapshot {id} encryption"), status, detail)
+                .with_check("aws-ebs-snapshot-encryption"),
         );
     }
 
@@ -1187,6 +1352,59 @@ aws rds restore-db-cluster-from-snapshot --db-cluster-identifier <new-cluster> -
                 verify: Some("pq-doctor cloud aws --online".into()),
             })
         }
+        ("aws-redshift-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("Redshift cluster ")?
+                .strip_suffix(" storage encryption")?;
+            Some(Remedy {
+                summary: format!("Redshift cluster {id} storage is not encrypted at rest. Create an encrypted copy of the cluster from a snapshot using a symmetric KMS key (AES-256)."),
+                steps: vec![
+                    code(
+                        "Take a snapshot, copy it with encryption using a KMS key, and restore a new encrypted cluster (replace names/region):",
+                        "aws redshift create-cluster-snapshot --cluster-identifier <cluster> --snapshot-identifier <cluster>-pre-encrypt
+aws redshift copy-cluster-snapshot --source-snapshot-identifier <cluster>-pre-encrypt --target-snapshot-identifier <cluster>-encrypted --kms-key-id <kms-key-arn>
+aws redshift restore-from-cluster-snapshot --cluster-identifier <new-cluster> --snapshot-identifier <cluster>-encrypted",
+                    ),
+                    step("Update the application endpoint/credentials, verify the restored cluster, then delete the unencrypted cluster after cutover."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-elasticache-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("ElastiCache replication group ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("ElastiCache replication group {id} does not encrypt data at rest. Encryption at rest is set at creation: create a replacement group with a symmetric KMS key and migrate."),
+                steps: vec![
+                    code(
+                        "Create a replacement replication group with at-rest encryption (replace IDs, node type and subnet group):",
+                        "aws elasticache create-replication-group --replication-group-id <new-id> --replication-group-description <description> --engine redis --cache-node-type <node-type> --at-rest-encryption-enabled --kms-key-id <kms-key-arn>",
+                    ),
+                    step("Migrate data/endpoints to the new group, update applications, verify, then delete the unencrypted group."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-ebs-snapshot-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("EBS snapshot ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("EBS snapshot {id} is not encrypted at rest. Copy it with encryption using a symmetric KMS key and replace references to the unencrypted snapshot."),
+                steps: vec![
+                    code(
+                        "Copy the snapshot with encryption:",
+                        "aws ec2 copy-snapshot --source-snapshot-id <snapshot-id> --encrypted --kms-key-id <kms-key-arn> --description <encrypted-copy>",
+                    ),
+                    step("Replace AMI/launch-template/backup references with the encrypted copy, verify, then delete the unencrypted snapshot and any AMIs derived from it."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
         ("aws-efs-encryption", Status::NotPq) => {
             let id = f
                 .layer
@@ -1253,15 +1471,17 @@ pub const ACM_KEY_TYPES: &str =
     "keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1";
 
 /// The regional services `fetch` calls in each region.
-pub const REGIONAL: [&str; 8] = [
+pub const REGIONAL: [&str; 10] = [
     "elasticloadbalancing",
     "apigateway",
     "acm",
     "dynamodb",
     "ec2",
     "efs",
+    "elasticache",
     "kms",
     "rds",
+    "redshift",
 ];
 
 /// The API hosts the aws CLI contacts for these regions (`home`: where the
@@ -1423,6 +1643,18 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
             &["rds", "describe-db-clusters"],
             "aws rds describe-db-clusters",
         );
+        try_call(
+            &mut d,
+            r,
+            &["redshift", "describe-clusters"],
+            "aws redshift describe-clusters",
+        );
+        try_call(
+            &mut d,
+            r,
+            &["elasticache", "describe-replication-groups"],
+            "aws elasticache describe-replication-groups",
+        );
         match crate::ecs::aws(r, &["dynamodb", "list-tables"]) {
             Ok(v) => {
                 let names: Vec<String> = v
@@ -1479,6 +1711,12 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
             r,
             &["ec2", "describe-volumes"],
             "aws ec2 describe-volumes",
+        );
+        try_call(
+            &mut d,
+            r,
+            &["ec2", "describe-snapshots", "--owner-ids", "self"],
+            "aws ec2 describe-snapshots",
         );
         match crate::ecs::aws(r, &["kms", "list-keys"]) {
             Ok(v) => {
@@ -1561,11 +1799,14 @@ mod tests {
             "s3-get-bucket-encryption.shop-legacy.json",
             "rds-describe-db-instances.eu-west-1.json",
             "rds-describe-db-clusters.eu-west-1.json",
+            "redshift-describe-clusters.eu-west-1.json",
+            "elasticache-describe-replication-groups.eu-west-1.json",
             "dynamodb-list-tables.eu-west-1.json",
             "dynamodb-describe-table.legacy-events.json",
             "dynamodb-describe-table.shop-orders.json",
             "efs-describe-file-systems.eu-west-1.json",
             "ec2-describe-volumes.eu-west-1.json",
+            "ec2-describe-snapshots.eu-west-1.json",
         ] {
             d.ingest(&fixture(f), None).unwrap();
         }
@@ -1693,6 +1934,26 @@ mod tests {
                     "aws-rds-cluster-encryption"
                 ),
                 (
+                    "Redshift cluster legacy-warehouse storage encryption",
+                    Status::NotPq,
+                    "aws-redshift-encryption"
+                ),
+                (
+                    "Redshift cluster shop-warehouse storage encryption",
+                    Status::Pq,
+                    "aws-redshift-encryption"
+                ),
+                (
+                    "ElastiCache replication group legacy-cache encryption",
+                    Status::NotPq,
+                    "aws-elasticache-encryption"
+                ),
+                (
+                    "ElastiCache replication group shop-cache encryption",
+                    Status::Pq,
+                    "aws-elasticache-encryption"
+                ),
+                (
                     "EFS file system fs-0123456789abcdef0 encryption",
                     Status::Pq,
                     "aws-efs-encryption"
@@ -1711,6 +1972,16 @@ mod tests {
                     "EBS volume vol-0fedcba9876543210 encryption",
                     Status::NotPq,
                     "aws-ebs-volume-encryption"
+                ),
+                (
+                    "EBS snapshot snap-0123456789abcdef0 encryption",
+                    Status::Pq,
+                    "aws-ebs-snapshot-encryption"
+                ),
+                (
+                    "EBS snapshot snap-0fedcba9876543210 encryption",
+                    Status::NotPq,
+                    "aws-ebs-snapshot-encryption"
                 ),
                 (
                     "EBS default encryption (eu-west-1)",
@@ -1763,9 +2034,15 @@ mod tests {
         assert!(detail(18).contains("StorageEncrypted=true"));
         assert!(detail(19).contains("StorageEncrypted=false"));
         assert!(detail(20).contains("StorageEncrypted=true"));
-        assert!(detail(21).contains("Encrypted=true") && detail(22).contains("Encrypted=false"));
-        assert!(detail(23).contains("Encrypted=true") && detail(24).contains("Encrypted=false"));
-        assert!(detail(25).contains("enabled") && detail(26).contains("disabled"));
+        assert!(detail(21).contains("Encrypted=false") && detail(22).contains("Encrypted=true"));
+        assert!(
+            detail(23).contains("AtRestEncryptionEnabled=false")
+                && detail(24).contains("AtRestEncryptionEnabled=true")
+        );
+        assert!(detail(25).contains("Encrypted=true") && detail(26).contains("Encrypted=false"));
+        assert!(detail(27).contains("Encrypted=true") && detail(28).contains("Encrypted=false"));
+        assert!(detail(29).contains("Encrypted=true") && detail(30).contains("Encrypted=false"));
+        assert!(detail(31).contains("enabled") && detail(32).contains("disabled"));
         assert_eq!(a.account.as_deref(), Some("123456789012"));
         assert_eq!(
             a.regions.iter().collect::<Vec<_>>(),
@@ -1824,21 +2101,42 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("restore-db-cluster-from-snapshot"));
-        assert!(remedy(&a.rows[21]).is_none());
-        let efs = remedy(&a.rows[22]).unwrap();
+        let redshift = remedy(&a.rows[21]).unwrap();
+        assert!(redshift.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("copy-cluster-snapshot"));
+        assert!(remedy(&a.rows[22]).is_none());
+        let cache = remedy(&a.rows[23]).unwrap();
+        assert!(cache.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("at-rest-encryption-enabled"));
+        assert!(remedy(&a.rows[24]).is_none());
+        assert!(remedy(&a.rows[25]).is_none());
+        let efs = remedy(&a.rows[26]).unwrap();
         assert!(efs.steps[0]
             .code
             .as_deref()
             .unwrap()
             .contains("create-file-system"));
-        assert!(remedy(&a.rows[23]).is_none());
-        let vol = remedy(&a.rows[24]).unwrap();
+        assert!(remedy(&a.rows[27]).is_none());
+        let vol = remedy(&a.rows[28]).unwrap();
         assert!(vol.steps[0]
             .code
             .as_deref()
             .unwrap()
             .contains("copy-snapshot"));
-        let ebs = remedy(&a.rows[26]).unwrap();
+        let snap = remedy(&a.rows[30]).unwrap();
+        assert!(snap.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("copy-snapshot"));
+        assert!(remedy(&a.rows[29]).is_none());
+        let ebs = remedy(&a.rows[32]).unwrap();
         assert!(ebs.steps[0]
             .code
             .as_deref()
@@ -1951,16 +2249,20 @@ mod tests {
                 "acm.eu-west-1.amazonaws.com",
                 "dynamodb.eu-west-1.amazonaws.com",
                 "efs.eu-west-1.amazonaws.com",
+                "elasticache.eu-west-1.amazonaws.com",
                 "kms.eu-west-1.amazonaws.com",
                 "rds.eu-west-1.amazonaws.com",
+                "redshift.eu-west-1.amazonaws.com",
                 "elasticloadbalancing.us-east-1.amazonaws.com",
                 "apigateway.us-east-1.amazonaws.com",
                 "acm.us-east-1.amazonaws.com",
                 "dynamodb.us-east-1.amazonaws.com",
                 "ec2.us-east-1.amazonaws.com",
                 "efs.us-east-1.amazonaws.com",
+                "elasticache.us-east-1.amazonaws.com",
                 "kms.us-east-1.amazonaws.com",
                 "rds.us-east-1.amazonaws.com",
+                "redshift.us-east-1.amazonaws.com",
             ]
         );
     }
