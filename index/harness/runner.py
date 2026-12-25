@@ -213,6 +213,7 @@ def write_result(
     pq_doctor_version: str,
     error: str | None = None,
     metadata: dict[str, str] | None = None,
+    cnsa2_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     meta = metadata or empty_metadata(product)
     result = lib.build_result(
@@ -231,6 +232,7 @@ def write_result(
         tls_version=str(meta.get("tls_version") or ""),
         command=case_command(case),
         test_certificate=uses_test_certificate(case),
+        cnsa2_report=cnsa2_report,
     )
     (out_dir / "result.json").write_text(
         json.dumps(result, indent=2, sort_keys=False) + "\n", encoding="utf-8"
@@ -249,9 +251,13 @@ def probe_in_container(
     target: str,
     *,
     timeout: int = TIMEOUT_PROBE,
+    profile: str = "pq",
 ) -> tuple[dict[str, Any] | None, str]:
     """Run the released pq-doctor binary in a separate container on the
     private network. Returns (report or None, combined output)."""
+    probe_args = ["probe", target, "--json", "--timeout", str(timeout)]
+    if profile != "pq":
+        probe_args += ["--profile", profile]
     proc = docker(
         "run",
         "--rm",
@@ -262,11 +268,7 @@ def probe_in_container(
         "--entrypoint",
         "/pq-doctor",
         PROBER_IMAGE,
-        "probe",
-        target,
-        "--json",
-        "--timeout",
-        str(timeout),
+        *probe_args,
         timeout=timeout + 20,
         check=False,
     )
@@ -303,7 +305,7 @@ def harness_host(
     case: dict[str, Any],
     binary: Path,
     product_dir: Path | None = None,
-) -> tuple[dict[str, Any], str, str, dict[str, str]]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
     fixtures_path = lib.INDEX_DIR / "harness" / "host" / "fixtures.yaml"
     fixtures = lib.load_yaml(fixtures_path) or {}
     fixture_key = f"{product['id']}-{case['version']}"
@@ -343,7 +345,18 @@ def harness_host(
             report = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:
             raise RuntimeError(f"host scan did not return JSON: {proc.stdout[:1000]}") from exc
-        return report, version_exact, digest, meta
+        cnsa2_report = None
+        cnsa2_proc = docker(
+            "run", "--rm", "--network", "none", image_tag, "sh", "-c",
+            cmd.replace("pq-doctor scan --json", "pq-doctor scan --profile cnsa2 --json"),
+            timeout=TIMEOUT_SERVICE, check=False,
+        )
+        if cnsa2_proc.returncode == 0:
+            try:
+                cnsa2_report = json.loads(cnsa2_proc.stdout)
+            except json.JSONDecodeError:
+                cnsa2_report = None
+        return report, version_exact, digest, meta, cnsa2_report
     finally:
         docker("rm", "-f", image_tag, check=False)
         docker("rmi", "-f", image_tag, check=False)
@@ -354,7 +367,7 @@ def harness_server_tls(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str]]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
     meta = artifact_metadata(image, product)
@@ -397,13 +410,14 @@ def harness_server_tls(
         target = str(case.get("target") or "https://subject:443")
         try:
             report, _ = wait_for_probe(binary, network, target)
+            cnsa2_report, _ = probe_in_container(binary, network, target, profile="cnsa2")
         except Exception:
             logs = docker("logs", name, check=False, timeout=30)
             (out_dir / "service.log").write_text(
                 (logs.stdout + "\n" + logs.stderr), encoding="utf-8"
             )
             raise
-        return report, version_exact, digest, meta
+        return report, version_exact, digest, meta, cnsa2_report
     finally:
         docker("rm", "-f", name, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -414,7 +428,7 @@ def harness_server_ssh(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str]]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
     meta = artifact_metadata(image, product)
@@ -444,13 +458,14 @@ def harness_server_ssh(
         target = str(case.get("target") or "ssh://subject:22")
         try:
             report, _ = wait_for_probe(binary, network, target)
+            cnsa2_report, _ = probe_in_container(binary, network, target, profile="cnsa2")
         except Exception:
             logs = docker("logs", name, check=False, timeout=30)
             (out_dir / "service.log").write_text(
                 (logs.stdout + "\n" + logs.stderr), encoding="utf-8"
             )
             raise
-        return report, version_exact, digest, meta
+        return report, version_exact, digest, meta, cnsa2_report
     finally:
         docker("rm", "-f", name, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -519,7 +534,7 @@ def harness_client_tls(
     binary: Path,
     out_dir: Path,
     pq_doctor_version: str,
-) -> tuple[dict[str, Any], str, str, dict[str, str]]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
     meta = artifact_metadata(image, product)
@@ -617,7 +632,7 @@ def harness_client_tls(
             },
             "findings": [finding],
         }
-        return report, version_exact, digest, meta
+        return report, version_exact, digest, meta, None
     finally:
         docker("rm", "-f", server, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -627,7 +642,7 @@ def harness_os_runner(
     product: dict[str, Any],
     case: dict[str, Any],
     binary: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str]]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
     command = case.get("version_command") or product.get("version_command")
     version_exact = str(case["version"])
     if command:
@@ -651,7 +666,14 @@ def harness_os_runner(
         os.environ.get("RUNNER_ARCH", ""),
     ]
     digest = ":".join(bit for bit in platform_bits if bit) or "unpinned-runner"
-    return report, version_exact, digest, empty_metadata(product)
+    cnsa2_report = None
+    cnsa2_proc = run([str(binary), "scan", "--profile", "cnsa2", "--json"], timeout=TIMEOUT_SERVICE, check=False)
+    if cnsa2_proc.returncode == 0:
+        try:
+            cnsa2_report = json.loads(cnsa2_proc.stdout)
+        except json.JSONDecodeError:
+            cnsa2_report = None
+    return report, version_exact, digest, empty_metadata(product), cnsa2_report
 
 
 def harness_cluster(
@@ -659,7 +681,7 @@ def harness_cluster(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str]]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
     if not shutil.which("kind") or not shutil.which("kubectl"):
         raise RuntimeError("cluster harness requires kind and kubectl on PATH")
     name = unique_name(f"pq-index-{product['id']}")
@@ -687,9 +709,16 @@ def harness_cluster(
                 f"cluster {command} exited {proc.returncode}: {(proc.stdout + proc.stderr)[-2000:]}"
             )
         report = json.loads(proc.stdout)
+        cnsa2_report = None
+        cnsa2_proc = run([str(binary), command, "--profile", "cnsa2", "--json"], timeout=TIMEOUT_SERVICE, env=env, check=False)
+        if cnsa2_proc.returncode == 0:
+            try:
+                cnsa2_report = json.loads(cnsa2_proc.stdout)
+            except json.JSONDecodeError:
+                cnsa2_report = None
         digest = docker("image", "inspect", platform, "--format", "{{.Id}}", check=False).stdout.strip()
         version_exact = str(case["version"])
-        return report, version_exact, digest or platform or "kind", empty_metadata(product)
+        return report, version_exact, digest or platform or "kind", empty_metadata(product), cnsa2_report
     finally:
         run(["kind", "delete", "cluster", "--name", name], timeout=180, check=False)
 
@@ -730,6 +759,7 @@ def main() -> int:
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     report: dict[str, Any] | None = None
+    cnsa2_report: dict[str, Any] | None = None
     version_exact = str(case["version"])
     digest = "unrecorded"
     meta = empty_metadata(product)
@@ -738,25 +768,29 @@ def main() -> int:
         if not binary.read_bytes()[:4] == b"\x7fELF" and harness not in ("os-runner",):
             log("warning: pq-doctor binary is not a Linux ELF for container harnesses")
         if harness == "host":
-            report, version_exact, digest, meta = harness_host(product, case, binary)
+            report, version_exact, digest, meta, cnsa2_report = harness_host(product, case, binary)
         elif harness == "server-tls":
-            report, version_exact, digest, meta = harness_server_tls(product, case, binary, out_dir)
+            report, version_exact, digest, meta, cnsa2_report = harness_server_tls(product, case, binary, out_dir)
         elif harness == "server-ssh":
-            report, version_exact, digest, meta = harness_server_ssh(product, case, binary, out_dir)
+            report, version_exact, digest, meta, cnsa2_report = harness_server_ssh(product, case, binary, out_dir)
         elif harness == "client-tls":
-            report, version_exact, digest, meta = harness_client_tls(
+            report, version_exact, digest, meta, cnsa2_report = harness_client_tls(
                 product, case, binary, out_dir, pq_version
             )
         elif harness == "os-runner":
-            report, version_exact, digest, meta = harness_os_runner(product, case, binary)
+            report, version_exact, digest, meta, cnsa2_report = harness_os_runner(product, case, binary)
         elif harness == "cluster":
-            report, version_exact, digest, meta = harness_cluster(product, case, binary, out_dir)
+            report, version_exact, digest, meta, cnsa2_report = harness_cluster(product, case, binary, out_dir)
         else:
             raise RuntimeError(f"unknown harness: {harness}")
         assert report is not None
         (out_dir / "raw.json").write_text(
             json.dumps(report, indent=2, sort_keys=False) + "\n", encoding="utf-8"
         )
+        if cnsa2_report is not None:
+            (out_dir / "raw-cnsa2.json").write_text(
+                json.dumps(cnsa2_report, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+            )
         write_result(
             out_dir,
             product,
@@ -769,6 +803,7 @@ def main() -> int:
             raw_report=raw_rel,
             pq_doctor_version=pq_version,
             metadata=meta,
+            cnsa2_report=cnsa2_report,
         )
     except Exception as exc:  # noqa: BLE001 - failed cases must become unknown records
         log(f"case failed: {exc}")
@@ -786,6 +821,7 @@ def main() -> int:
             pq_doctor_version=pq_version,
             error=str(exc),
             metadata=meta,
+            cnsa2_report=None,
         )
     return 0
 

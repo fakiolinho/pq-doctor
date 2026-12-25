@@ -443,6 +443,8 @@ def render_overview(
             meta_bits = [tls_label]
             if kex:
                 meta_bits.append(kex)
+            if version:
+                meta_bits.append(cnsa2_version_summary(product, version, results)["label"])
             parts.append(
                 f'<a class="product-row" data-search-item data-product="{esc(product["id"])}" href="{esc(product_latest_url(product))}">'
                 f'<div><div class="product-name">{esc(product["name"])}</div>'
@@ -577,6 +579,10 @@ def render_case_evidence(
         ("Key exchange", key_exchange or "—"),
         ("Protocol", (protocol + (" " + protocol_version if protocol_version else "")).strip() or "—"),
         ("Handshake signature", f"{signature or '—'} (not part of verdict)"),
+        (
+            "CNSA 2.0 key exchange",
+            f"{cnsa2_result_summary(result)['label']} — {cnsa2_result_summary(result)['reason']}",
+        ),
         ("Platform", platform),
         ("Image variant", str(result.get("variant") or lib.case_variant(case))),
         ("Digest", digest or "—"),
@@ -957,6 +963,74 @@ def render_product_feed(
     )
 
 
+CNSA2_LABELS = {
+    "ready": "CNSA 2.0: Yes",
+    "not_ready": "CNSA 2.0: No",
+    "unknown": "CNSA 2.0: Could not judge",
+    "not_measured": "CNSA 2.0: Not measured",
+}
+
+
+def cnsa2_result_summary(result: dict[str, Any] | None) -> dict[str, str]:
+    verdict = str((result or {}).get("cnsa2_verdict") or "not_measured")
+    if verdict not in CNSA2_LABELS:
+        verdict = "unknown"
+    key_exchange = str((result or {}).get("cnsa2_key_exchange") or "")
+    detail = str((result or {}).get("cnsa2_detail") or "")
+    if verdict == "ready":
+        reason = "pure ML-KEM-1024 negotiated"
+    elif verdict == "not_ready":
+        reason = "requires pure ML-KEM-1024"
+        if key_exchange:
+            reason += f"; negotiates {key_exchange}"
+    elif verdict == "unknown":
+        reason = lib.clean_finding_detail(detail)[:160] or "handshake did not complete"
+    else:
+        reason = detail or "not measured by this client harness"
+    css = {
+        "ready": "cnsa-yes",
+        "not_ready": "cnsa-no",
+        "unknown": "cnsa-unknown",
+        "not_measured": "cnsa-unmeasured",
+    }[verdict]
+    return {
+        "verdict": verdict,
+        "label": CNSA2_LABELS[verdict],
+        "class": css,
+        "reason": reason,
+    }
+
+
+def cnsa2_version_summary(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> dict[str, str]:
+    summaries = [
+        cnsa2_result_summary(results.get(lib.case_key(product, case)))
+        for case in lib.cases_for_version(product, version)
+    ]
+    if not summaries:
+        return cnsa2_result_summary(None)
+    ready = [item for item in summaries if item["verdict"] == "ready"]
+    not_ready = [item for item in summaries if item["verdict"] == "not_ready"]
+    unknown = [item for item in summaries if item["verdict"] == "unknown"]
+    if ready and len(ready) == len(summaries):
+        return ready[0]
+    if ready:
+        return {
+            "verdict": "config_ready",
+            "label": "CNSA 2.0: After configuration",
+            "class": "cnsa-config",
+            "reason": "a tested configuration negotiates pure ML-KEM-1024",
+        }
+    if not_ready:
+        return not_ready[0]
+    if unknown:
+        return unknown[0]
+    return summaries[0]
+
+
 def evidence_levels_for(
     product: dict[str, Any],
     version: str,
@@ -1012,6 +1086,7 @@ def render_version(
     base_os = unique_result_values(version_results, lambda r: r.get("base_os"))
     tls_display = unique_result_values(version_results, lib.tls_library_display)
     after_config = "Not needed" if info.get("config_verdict") is None else verdict_label(info.get("config_verdict"))
+    cnsa2 = cnsa2_version_summary(product, version, results)
 
     packaged_html = render_distro_packaging_table(product, products, results)
     remediation_html = render_remediation_card(product, version, results)
@@ -1036,6 +1111,8 @@ def render_version(
         f'<div class="fact"><dt>Base OS</dt><dd>{esc(base_os)}</dd></div>'
         f'<div class="fact"><dt>TLS library</dt><dd>{esc(tls_display)}</dd></div>'
         f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or "—")}</dd></div>'
+        f'<div class="fact"><dt>CNSA 2.0 key exchange</dt><dd><span class="cnsa-tag {esc(cnsa2["class"])}">{esc(cnsa2["label"])}</span>'
+        f'<span class="cnsa-reason">{esc(cnsa2["reason"])}</span></dd></div>'
         f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
         f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
         f'<div class="fact"><dt>Checked with</dt><dd>pq-doctor {esc(pq_version)}</dd></div>'
@@ -1092,15 +1169,22 @@ def render_version(
             rem = remediation_info(product, listed, results)
             if rem:
                 effort = f'<span class="effort-pill small">{esc(rem["kind"])}</span>'
+        listed_cnsa = cnsa2_version_summary(product, listed, results)
         parts.append(
             f'<tr{row_class}><td><div class="version-main">'
             f'<span class="version-number">{esc(listed)}</span>{ready_mark}{exact_line}</div></td>'
             f'<td><div class="status-stack">{headline_pill(listed_info["headline"])}'
-            f'<span class="row-evidence">evidence: {esc(evidence)}</span>{effort}</div></td>'
+            f'<span class="row-evidence">evidence: {esc(evidence)}</span>{effort}'
+            f'<span class="cnsa-tag {esc(listed_cnsa["class"])}">{esc(listed_cnsa["label"])}</span></div></td>'
             f'<td>{kex_markup}</td>'
             f'<td>{link}</td></tr>'
         )
     parts.append("</tbody></table></div>")
+    parts.append(
+        '<p class="small muted cnsa-note">CNSA 2.0 uses pq-doctor&rsquo;s strict '
+        '<code>--profile cnsa2</code>: key establishment must use pure ML-KEM-1024, not the common '
+        'X25519MLKEM768 hybrid. Client-side runtimes are marked not measured. This is not a certification.</p>'
+    )
     if packaged_html:
         parts.append(packaged_html)
 
@@ -1130,9 +1214,11 @@ def render_version(
         evidence = f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") if result else "—")}</span>'
         kex = str((result or {}).get("key_exchange") or "")
         kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
+        case_cnsa = cnsa2_result_summary(result)
         parts.append(
             f'<tr><td>{case_label}</td>'
-            f'<td><div class="status-stack">{status_pill(verdict)}{evidence}</div></td>'
+            f'<td><div class="status-stack">{status_pill(verdict)}{evidence}'
+            f'<span class="cnsa-tag {esc(case_cnsa["class"])}" title="{esc(case_cnsa["reason"])}">{esc(case_cnsa["label"])}</span></div></td>'
             f'<td>{kex_markup}</td>'
             f'<td>{details}</td></tr>'
         )

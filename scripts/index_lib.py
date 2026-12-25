@@ -269,6 +269,7 @@ def build_result(
     tls_version: str = "",
     command: str = "",
     test_certificate: bool = False,
+    cnsa2_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     key = case_key(product, case)
     result: dict[str, Any] = {
@@ -296,6 +297,9 @@ def build_result(
         "tls_version": tls_version,
         "command": command,
         "test_certificate": bool(test_certificate),
+        "cnsa2_verdict": "not_measured",
+        "cnsa2_detail": "",
+        "cnsa2_key_exchange": "",
     }
     if report is None or error:
         result["detail"] = (error or "test did not produce a pq-doctor report")[:2000]
@@ -320,6 +324,23 @@ def build_result(
             "finding_id": finding.get("id"),
         }
     )
+    if cnsa2_report is not None:
+        try:
+            cnsa2_finding = select_finding(cnsa2_report, case)
+        except ValueError:
+            cnsa2_finding = None
+        if cnsa2_finding is not None:
+            cnsa2_evidence = cnsa2_finding.get("evidence") or {}
+            result["cnsa2_verdict"] = verdict_from_status(str(cnsa2_finding.get("status", "unknown")))
+            result["cnsa2_detail"] = str(cnsa2_finding.get("detail") or "")
+            result["cnsa2_key_exchange"] = str(
+                cnsa2_evidence.get("mlkem1024_key_exchange")
+                or cnsa2_evidence.get("key_exchange")
+                or ""
+            )
+    elif case.get("harness") == "client-tls":
+        result["cnsa2_verdict"] = "not_measured"
+        result["cnsa2_detail"] = "Client-side CNSA 2.0 (pure ML-KEM-1024) is not measured by this harness."
     return result
 
 

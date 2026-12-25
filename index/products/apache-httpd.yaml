@@ -53,4 +53,26 @@ cases:
     config_file: harness/server-tls/apache-httpd/groups.conf
     config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
     variant: alpine
+  - version: "2.4"
+    platform: docker.io/library/httpd:2.4.72
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: cnsa2
+    config_label: SSLOpenSSLConfCmd Groups MLKEM1024
+    config_file: harness/server-tls/apache-httpd/cnsa2.conf
+    config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
+    variant: debian
+  - version: "2.4"
+    platform: docker.io/library/httpd:2.4.72-alpine
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: cnsa2
+    config_label: SSLOpenSSLConfCmd Groups MLKEM1024
+    config_file: harness/server-tls/apache-httpd/cnsa2.conf
+    config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
+    variant: alpine
 asserted: []
