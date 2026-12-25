@@ -8,12 +8,10 @@ on:
     paths:
       - "index/**"
       - "docs/pq-index/methodology.md"
-      - "docs/stylesheets/**"
       - "scripts/build_index.py"
       - "scripts/index_lib.py"
       - "scripts/build_index_site.py"
       - "scripts/index_worker.js"
-      - "mkdocs.index.yml"
       - "docs/requirements.txt"
       - ".github/workflows/index-site.yml"
   workflow_dispatch:
@@ -35,9 +33,7 @@ jobs:
         with:
           version: "0.13.1"
       - name: Build index site
-        run: |
-          uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
-          uvx --with-requirements docs/requirements.txt mkdocs build --strict --config-file mkdocs.index.yml
+        run: uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
