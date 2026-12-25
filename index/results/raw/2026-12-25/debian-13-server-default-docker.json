@@ -1,0 +1,386 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798234283,
+  "scope": "host",
+  "profile": "pq",
+  "asset": "34d0616c6c7b",
+  "hostname": "34d0616c6c7b",
+  "os": "Debian GNU/Linux 13",
+  "counts": {
+    "pq": 6,
+    "partial": 0,
+    "not_pq": 2,
+    "unknown": 0,
+    "info": 1,
+    "total": 9
+  },
+  "coverage": {
+    "pq": 6,
+    "partial": 0,
+    "not_pq": 2,
+    "unknown": 0,
+    "total": 8,
+    "percent": 75
+  },
+  "findings": [
+    {
+      "id": "system-openssl:system-openssl",
+      "layer": "System OpenSSL",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested)",
+      "check": "system-openssl",
+      "section": "machine"
+    },
+    {
+      "id": "https-local:https-on-this-box",
+      "layer": "HTTPS on this box (:443)",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate",
+      "check": "https-local",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "127.0.0.1:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "signature": "RSA_PSS_SHA512",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "sans": [
+            "localhost"
+          ],
+          "is_ca": false,
+          "ski": "b424a133eb1c334f5b632b2d387435521f36128e",
+          "not_before_unix": 1798231890,
+          "not_after_unix": 2113591890,
+          "sha256": "5792c499c5d5d4cf5afeeb43be95a084bb095f822eacbfa67bd0fc39e0e23113",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "sans": [
+              "localhost"
+            ],
+            "is_ca": false,
+            "ski": "b424a133eb1c334f5b632b2d387435521f36128e",
+            "not_before_unix": 1798231890,
+            "not_after_unix": 2113591890,
+            "sha256": "5792c499c5d5d4cf5afeeb43be95a084bb095f822eacbfa67bd0fc39e0e23113",
+            "pq": false,
+            "ca": false,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "section": "machine"
+    },
+    {
+      "id": "nginx:nginx-config",
+      "layer": "nginx config",
+      "status": "not_pq",
+      "detail": "ssl_ecdh_curve pins classical groups (prime256v1); add X25519MLKEM768",
+      "check": "nginx",
+      "fix": {
+        "summary": "An `ssl_ecdh_curve` line restricts nginx to classical groups.",
+        "steps": [
+          {
+            "text": "Find the line(s):",
+            "code": "sudo nginx -T 2>/dev/null | grep -n ssl_ecdh_curve"
+          },
+          {
+            "text": "Put a PQ hybrid first, keeping classical groups for old clients (or delete the line to use OpenSSL's defaults):",
+            "code": "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;"
+          },
+          {
+            "text": "Test and reload:",
+            "code": "sudo nginx -t && sudo systemctl reload nginx"
+          }
+        ],
+        "verify": "pq-doctor scan   # nginx config and HTTPS rows"
+      },
+      "section": "machine"
+    },
+    {
+      "id": "ssh-server:ssh-server",
+      "layer": "SSH server (:22)",
+      "status": "pq",
+      "detail": "OpenSSH_10.0p2: offers mlkem768x25519-sha256 (+2 more PQ); host key rsa-sha2-512 (classical)",
+      "check": "ssh-server",
+      "evidence": {
+        "protocol": "ssh",
+        "endpoint": "127.0.0.1:22",
+        "version": "2.0",
+        "key_exchange": "mlkem768x25519-sha256",
+        "ssh_kex": [
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com",
+          "curve25519-sha256",
+          "curve25519-sha256@libssh.org",
+          "ecdh-sha2-nistp256",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
+          "ext-info-s",
+          "kex-strict-s-v00@openssh.com"
+        ],
+        "ssh_host_keys": [
+          "rsa-sha2-512",
+          "rsa-sha2-256",
+          "ecdsa-sha2-nistp256",
+          "ssh-ed25519"
+        ]
+      },
+      "section": "machine"
+    },
+    {
+      "id": "ssh-client:ssh-client-outbound",
+      "layer": "SSH client (outbound)",
+      "status": "pq",
+      "detail": "OpenSSH_10.0p2: offers mlkem768x25519-sha256 by default",
+      "check": "ssh-client",
+      "section": "outbound"
+    },
+    {
+      "id": "outbound-curl:curl-outbound",
+      "layer": "curl outbound",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.10 offers X25519MLKEM768 by default (inferred)",
+      "check": "outbound-curl",
+      "section": "outbound"
+    },
+    {
+      "id": "outbound-php:php-outbound-curl-ext",
+      "layer": "PHP outbound (curl ext)",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.10 offers X25519MLKEM768 by default (inferred)",
+      "check": "outbound-php",
+      "section": "outbound"
+    },
+    {
+      "id": "postgres:postgresql",
+      "layer": "PostgreSQL (:5432)",
+      "status": "not_pq",
+      "detail": "TLS 1.3, classical only: secp256r1; cert RSA-2048 (classical); chain: self-signed certificate; listens on loopback only, so nothing off this machine reaches it today (verdict kept: a main service)",
+      "check": "postgres",
+      "fix": {
+        "summary": "PostgreSQL negotiates only classical groups. Before version 18 it can't use PQ groups at all, even on OpenSSL 3.5.",
+        "steps": [
+          {
+            "text": "Check the version first (`ssl_groups`, which can offer the hybrid, needs PostgreSQL 18+) and where the config file is:",
+            "code": "psql -c 'SHOW server_version;'\npsql -c 'SHOW config_file;'"
+          },
+          {
+            "text": "PostgreSQL 17 or older: upgrade to 18 (pg_upgrade or a dump/restore). Before 18, `ssl_ecdh_curve` takes a single classical curve. Some distros backport multi-group support (e.g. AlmaLinux's PostgreSQL 16)."
+          },
+          {
+            "text": "PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it):",
+            "code": "ssl_groups = 'X25519MLKEM768:X25519:prime256v1'"
+          },
+          {
+            "text": "Reload:",
+            "code": "sudo systemctl reload postgresql"
+          },
+          {
+            "text": "Rebuild the image on a newer base: debian:trixie (13), or php:*-trixie / node:*-trixie / python:*-trixie. This is a container: don't upgrade packages inside it; rebuild, then redeploy.",
+            "code": "# in the Dockerfile\nFROM debian:trixie   # or the trixie variant of your runtime image"
+          },
+          {
+            "text": "Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC driver on JDK 27."
+          }
+        ],
+        "verify": "pq-doctor scan"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "127.0.0.1:5432",
+        "version": "1.3",
+        "key_exchange": "secp256r1",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "sans": [
+            "localhost"
+          ],
+          "is_ca": false,
+          "ski": "b424a133eb1c334f5b632b2d387435521f36128e",
+          "not_before_unix": 1798231890,
+          "not_after_unix": 2113591890,
+          "sha256": "5792c499c5d5d4cf5afeeb43be95a084bb095f822eacbfa67bd0fc39e0e23113",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "sans": [
+              "localhost"
+            ],
+            "is_ca": false,
+            "ski": "b424a133eb1c334f5b632b2d387435521f36128e",
+            "not_before_unix": 1798231890,
+            "not_after_unix": 2113591890,
+            "sha256": "5792c499c5d5d4cf5afeeb43be95a084bb095f822eacbfa67bd0fc39e0e23113",
+            "pq": false,
+            "ca": false,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "section": "services"
+    },
+    {
+      "id": "services:listening-services",
+      "layer": "Listening services",
+      "status": "info",
+      "detail": "2 listening processes: 2 covered above; 1 listening port with no visible owning process",
+      "check": "services",
+      "items": [
+        {
+          "name": "nginx :80,:443,:8443",
+          "detail": "covered above (the nginx config row) \u00b7 /usr/sbin/nginx \u00b7 pid 42"
+        },
+        {
+          "name": "sshd :22",
+          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 50"
+        }
+      ],
+      "section": "services"
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "key_exchange": [
+      {
+        "family": "ECDH",
+        "algorithm": "secp256r1",
+        "count": 1,
+        "rows": [
+          "postgres:postgresql"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 2,
+        "rows": [
+          "https-local:https-on-this-box",
+          "postgres:postgresql"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 2,
+        "rows": [
+          "https-local:https-on-this-box",
+          "postgres:postgresql"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-sha2-nistp256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ssh-ed25519",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "postgres:postgresql"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-512",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 2113591890,
+        "id": "5792c499c5d5d4cf5afeeb43be95a084bb095f822eacbfa67bd0fc39e0e23113",
+        "rows": [
+          "https-local:https-on-this-box",
+          "postgres:postgresql"
+        ]
+      }
+    ]
+  }
+}
