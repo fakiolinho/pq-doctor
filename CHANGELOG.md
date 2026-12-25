@@ -6,6 +6,9 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Cloud data-at-rest expansion, phase 4.** `pq-doctor cloud` now also inventories AWS SQS queue encryption (`aws-sqs-encryption`) and SNS topic encryption (`aws-sns-encryption`), GCP Compute snapshots (`gcp-snapshot-encryption`) and AlloyDB clusters (`gcp-alloydb-encryption`), and Azure Cache for Redis (`azure-redis-encryption`) and Service Bus namespaces (`azure-servicebus-encryption`). Adds live read-only CLI calls, offline JSON ingestion, redaction, `--plan` commands/IAM roles, fixes where applicable, attestation cloud-evidence checks, fixtures, fake-CLI tests and docs; the local Moto AWS playground now seeds SQS/SNS (34 rows across 18 checks).
+
+
 - **Cloud deployment-config checks in `pq-doctor code`.** `code-cloud-tls` flags CloudFront viewer/origin protocol and legacy minimum protocol versions, ALB/NLB HTTPS/TLS listeners without `ssl_policy`, plaintext HTTP listeners, Kubernetes ingress redirect/allow-http annotations, Gateway HTTP listeners, Ingress without `spec.tls` (info) and Helm values disabling ingress TLS. `code-cloud-storage` flags RDS clusters/instances, EBS volumes/EC2 block devices and EBS default-encryption settings that omit encryption, plus S3 buckets with no explicit encryption configuration (info, inferred default). `code-terraform-tls`/`code-cloudformation-tls` now also flag classical TLS 1.3 ELB policies without a PQ part. Adds docs, fixes, schema-validated tests and `(inferred)` source/config evidence.
 
 ## 0.60.0 - 2026-12-25

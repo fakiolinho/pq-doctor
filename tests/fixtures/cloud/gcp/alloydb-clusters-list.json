@@ -1,0 +1,20 @@
+[
+  {
+    "name": "projects/shop-prod-4821/locations/europe-west1/clusters/shop-alloydb",
+    "databaseVersion": "POSTGRES_16",
+    "state": "READY",
+    "clusterType": "PRIMARY"
+  },
+  {
+    "name": "projects/shop-prod-4821/locations/europe-west1/clusters/shop-alloydb-cmek",
+    "databaseVersion": "POSTGRES_16",
+    "state": "READY",
+    "clusterType": "PRIMARY",
+    "encryptionConfig": {
+      "kmsKeyName": "projects/shop-prod-4821/locations/europe-west1/keyRings/shop/cryptoKeys/alloydb-key"
+    },
+    "encryptionInfo": {
+      "encryptionType": "CUSTOMER_MANAGED_ENCRYPTION"
+    }
+  }
+]

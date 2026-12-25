@@ -118,6 +118,12 @@ api opensearch create-domain --domain-name shop-search --engine-version OpenSear
   --encryption-at-rest-options "Enabled=true,KmsKeyId=$K1" >/dev/null
 api opensearch create-domain --domain-name legacy-search --engine-version OpenSearch_2.11 \
   --encryption-at-rest-options Enabled=false >/dev/null
+api sqs create-queue --queue-name shop-queue \
+  --attributes "{\"KmsMasterKeyId\":\"$K1\",\"KmsDataKeyReusePeriodSeconds\":\"300\"}" >/dev/null
+api sqs create-queue --queue-name legacy-queue \
+  --attributes '{"SqsManagedSseEnabled":"false"}' >/dev/null
+api sns create-topic --name shop-topic --attributes "{\"KmsMasterKeyId\":\"$K1\"}" >/dev/null
+api sns create-topic --name legacy-topic >/dev/null
 api ecr create-repository --repository-name shop-images \
   --encryption-configuration encryptionType=AES256 >/dev/null
 api ecr create-repository --repository-name shop-kms-images \
@@ -212,6 +218,14 @@ for check, expected in {
     "aws-ecr-encryption": {
         "ECR repository shop-images encryption": "pq",
         "ECR repository shop-kms-images encryption": "pq",
+    },
+    "aws-sqs-encryption": {
+        "SQS queue legacy-queue encryption": "not_pq",
+        "SQS queue shop-queue encryption": "pq",
+    },
+    "aws-sns-encryption": {
+        "SNS topic legacy-topic encryption": "not_pq",
+        "SNS topic shop-topic encryption": "pq",
     },
     "aws-ebs-default-encryption": {
         "EBS default encryption (us-east-1)": "pq",

@@ -236,6 +236,20 @@ fn aws_from_saved_output() {
             ("EBS default encryption (us-east-1)".into(), "not_pq".into()),
         ]
     );
+    assert_eq!(
+        by_check(&v, "aws-sqs-encryption"),
+        [
+            ("SQS queue legacy-queue encryption".into(), "not_pq".into()),
+            ("SQS queue shop-queue encryption".into(), "pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-sns-encryption"),
+        [
+            ("SNS topic legacy-topic encryption".into(), "not_pq".into()),
+            ("SNS topic shop-topic encryption".into(), "pq".into()),
+        ]
+    );
     let cert = v["findings"]
         .as_array()
         .unwrap()
@@ -389,6 +403,20 @@ fn gcp_and_azure_from_saved_output() {
             ("Firestore database shop-cmek".into(), "pq".into()),
         ]
     );
+    assert_eq!(
+        by_check(&v, "gcp-snapshot-encryption"),
+        [
+            ("Compute Engine snapshot shop-cmek".into(), "pq".into()),
+            ("Compute Engine snapshot shop-plain".into(), "pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "gcp-alloydb-encryption"),
+        [
+            ("AlloyDB cluster shop-alloydb".into(), "pq".into()),
+            ("AlloyDB cluster shop-alloydb-cmek".into(), "pq".into()),
+        ]
+    );
     let v = report(&[
         "cloud",
         "azure",
@@ -479,6 +507,29 @@ fn gcp_and_azure_from_saved_output() {
         ]
     );
     assert_eq!(
+        by_check(&v, "azure-redis-encryption"),
+        [
+            (
+                "Redis cache legacy-redis encryption".into(),
+                "not_pq".into()
+            ),
+            ("Redis cache shop-redis encryption".into(), "pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "azure-servicebus-encryption"),
+        [
+            (
+                "Service Bus namespace shop-bus encryption".into(),
+                "pq".into()
+            ),
+            (
+                "Service Bus namespace shop-bus-cmk encryption".into(),
+                "info".into()
+            ),
+        ]
+    );
+    assert_eq!(
         by_check(&v, "azure-acr-encryption"),
         [
             ("Container registry shopacr encryption".into(), "pq".into()),
@@ -552,6 +603,10 @@ fn redact_hides_accounts_and_names() {
                 "vol-0123456789abcdef0",
                 "vol-0fedcba9876543210",
                 "legacy-data",
+                "shop-queue",
+                "legacy-queue",
+                "shop-topic",
+                "legacy-topic",
             ][..],
         ),
         (
@@ -586,6 +641,10 @@ fn redact_hides_accounts_and_names() {
                 "bigtable-key",
                 "shop-cmek",
                 "firestore-key",
+                "snapshot-key",
+                "alloydb-key",
+                "shop-plain",
+                "shop-alloydb",
             ][..],
         ),
         (
@@ -619,6 +678,10 @@ fn redact_hides_accounts_and_names() {
                 "shopacr",
                 "shopacr-cmk",
                 "acr-key",
+                "legacy-redis",
+                "shop-redis",
+                "shop-bus",
+                "servicebus-key",
             ][..],
         ),
     ] {
@@ -768,6 +831,14 @@ fn plans() {
         "es:DescribeDomains",
         "ecr:DescribeRepositories",
         "ec2:DescribeSnapshots",
+        "aws sqs list-queues and per queue get-queue-attributes",
+        "aws sns list-topics and per topic get-topic-attributes",
+        "sqs.us-east-1.amazonaws.com:443/tcp",
+        "sns.us-east-1.amazonaws.com:443/tcp",
+        "sqs:ListQueues",
+        "sqs:GetQueueAttributes",
+        "sns:ListTopics",
+        "sns:GetTopicAttributes",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
     }
@@ -827,6 +898,16 @@ fn plans() {
         .unwrap()
         .iter()
         .any(|r| r == "gcloud firestore databases list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud compute snapshots list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud alloydb clusters list --project=p-1 --format=json"));
     for want in [
         "gcloud kms locations list --project=p-1 --format=json",
         "gcloud kms keyrings list --location=<location> --project=p-1 --format=json",
@@ -863,6 +944,10 @@ fn plans() {
         .as_str()
         .unwrap()
         .contains("firestore.googleapis.com:443/tcp")));
+    assert!(p["outbound"].as_array().unwrap().iter().any(|h| h
+        .as_str()
+        .unwrap()
+        .contains("alloydb.googleapis.com:443/tcp")));
     assert!(p["privileges"].as_array().unwrap().iter().any(|h| h
         .as_str()
         .unwrap()
@@ -873,7 +958,8 @@ fn plans() {
         && h.as_str().unwrap().contains("roles/spanner.viewer")
         && h.as_str().unwrap().contains("roles/file.viewer")
         && h.as_str().unwrap().contains("roles/bigtable.viewer")
-        && h.as_str().unwrap().contains("roles/datastore.viewer")));
+        && h.as_str().unwrap().contains("roles/datastore.viewer")
+        && h.as_str().unwrap().contains("roles/alloydb.viewer")));
     // From files with --probe: the endpoints it would contact.
     let o = run(&[
         "cloud",
@@ -897,6 +983,8 @@ fn plans() {
         "az disk list",
         "az cosmosdb list",
         "az acr list",
+        "az redis list",
+        "az servicebus namespace list",
         "az postgres flexible-server list",
         "az mysql flexible-server list",
         "az sql server list",
@@ -932,6 +1020,12 @@ case "$*" in
   "kms keys list"*"--location=europe-west1 --keyring=shop"*)
     echo '[{"name":"projects/p-1/locations/europe-west1/keyRings/shop/cryptoKeys/data-key","purpose":"ENCRYPT_DECRYPT","versionTemplate":{"algorithm":"GOOGLE_SYMMETRIC_ENCRYPTION"}},{"name":"projects/p-1/locations/europe-west1/keyRings/shop/cryptoKeys/sign-key","purpose":"ASYMMETRIC_SIGN","versionTemplate":{"algorithm":"RSA_SIGN_PKCS1_2048_SHA256"}}]'
     ;;
+  "compute snapshots list"*)
+    echo '[{"kind":"compute#snapshot","name":"shop-snap","selfLink":"https://www.googleapis.com/compute/v1/projects/p-1/global/snapshots/shop-snap","snapshotEncryptionKey":{"kmsKeyName":"projects/p-1/locations/europe-west1/keyRings/shop/cryptoKeys/snap-key"}}]'
+    ;;
+  "alloydb clusters list"*)
+    echo '[{"name":"projects/p-1/locations/europe-west1/clusters/shop-alloydb","databaseVersion":"POSTGRES_16","state":"READY"}]'
+    ;;
   *)
     echo '[]'
     ;;
@@ -960,6 +1054,14 @@ esac
             ("Cloud KMS key data-key".into(), "pq".into()),
             ("Cloud KMS key sign-key".into(), "not_pq".into()),
         ]
+    );
+    assert_eq!(
+        by_check(&v, "gcp-snapshot-encryption"),
+        [("Compute Engine snapshot shop-snap".into(), "pq".into())]
+    );
+    assert_eq!(
+        by_check(&v, "gcp-alloydb-encryption"),
+        [("AlloyDB cluster shop-alloydb".into(), "pq".into())]
     );
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(
@@ -996,11 +1098,24 @@ esac
         calls.contains("firestore databases list --project=p-1 --format=json"),
         "{calls}"
     );
+    assert!(
+        calls.contains("compute snapshots list --project=p-1 --format=json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("alloydb clusters list --project=p-1 --format=json"),
+        "{calls}"
+    );
     assert!(v["contacted"]
         .as_array()
         .unwrap()
         .iter()
         .any(|c| c["host"] == "cloudkms.googleapis.com"));
+    assert!(v["contacted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["host"] == "alloydb.googleapis.com"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1049,6 +1164,18 @@ case "$*" in
     ;;
   "ec2 describe-snapshots"*)
     echo '{"Snapshots":[{"SnapshotId":"snap-0123456789abcdef0","Encrypted":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}]}'
+    ;;
+  "sqs list-queues"*)
+    echo '{"QueueUrls":["https://sqs.eu-west-1.amazonaws.com/123456789012/shop-queue"]}'
+    ;;
+  "sqs get-queue-attributes"*)
+    echo '{"Attributes":{"QueueArn":"arn:aws:sqs:eu-west-1:123456789012:shop-queue","SqsManagedSseEnabled":"true","KmsMasterKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}}'
+    ;;
+  "sns list-topics"*)
+    echo '{"Topics":[{"TopicArn":"arn:aws:sns:eu-west-1:123456789012:shop-topic"}]}'
+    ;;
+  "sns get-topic-attributes"*)
+    echo '{"Attributes":{"TopicArn":"arn:aws:sns:eu-west-1:123456789012:shop-topic","KmsMasterKeyId":"alias/aws/sns"}}'
     ;;
   *)
     echo '{}'
@@ -1121,6 +1248,14 @@ esac
         by_check(&v, "aws-ecr-encryption"),
         [("ECR repository shop-images encryption".into(), "pq".into())]
     );
+    assert_eq!(
+        by_check(&v, "aws-sqs-encryption"),
+        [("SQS queue shop-queue encryption".into(), "pq".into())]
+    );
+    assert_eq!(
+        by_check(&v, "aws-sns-encryption"),
+        [("SNS topic shop-topic encryption".into(), "pq".into())]
+    );
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(
         calls.contains("dynamodb list-tables --region eu-west-1 --output json"),
@@ -1162,6 +1297,26 @@ esac
         calls.contains("ecr describe-repositories --region eu-west-1 --output json"),
         "{calls}"
     );
+    assert!(
+        calls.contains("sqs list-queues --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains(
+            "sqs get-queue-attributes --queue-url https://sqs.eu-west-1.amazonaws.com/123456789012/shop-queue --attribute-names All --region eu-west-1 --output json"
+        ),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("sns list-topics --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains(
+            "sns get-topic-attributes --topic-arn arn:aws:sns:eu-west-1:123456789012:shop-topic --region eu-west-1 --output json"
+        ),
+        "{calls}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1201,6 +1356,12 @@ case "$*" in
     ;;
   "mysql flexible-server list"*)
     echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DBforMySQL/flexibleServers/shop-mysql","name":"shop-mysql","type":"Microsoft.DBforMySQL/flexibleServers","properties":{"dataEncryption":{"type":"SystemManaged"}}}]'
+    ;;
+  "redis list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.Cache/Redis/shop-redis","name":"shop-redis","type":"Microsoft.Cache/Redis","sku":{"name":"Standard","capacity":2},"properties":{}}]'
+    ;;
+  "servicebus namespace list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.ServiceBus/namespaces/shop-bus","name":"shop-bus","type":"Microsoft.ServiceBus/Namespaces","sku":{"name":"Premium","tier":"Premium","capacity":1},"properties":{}}]'
     ;;
   *)
     echo '[]'
@@ -1255,9 +1416,22 @@ esac
         by_check(&v, "azure-acr-encryption"),
         [("Container registry shopacr encryption".into(), "pq".into())]
     );
+    assert_eq!(
+        by_check(&v, "azure-redis-encryption"),
+        [("Redis cache shop-redis encryption".into(), "pq".into())]
+    );
+    assert_eq!(
+        by_check(&v, "azure-servicebus-encryption"),
+        [(
+            "Service Bus namespace shop-bus encryption".into(),
+            "pq".into()
+        )]
+    );
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(calls.contains("cosmosdb list"), "{calls}");
     assert!(calls.contains("acr list"), "{calls}");
+    assert!(calls.contains("redis list"), "{calls}");
+    assert!(calls.contains("servicebus namespace list"), "{calls}");
     assert!(calls.contains("postgres flexible-server list"), "{calls}");
     assert!(calls.contains("mysql flexible-server list"), "{calls}");
     assert!(calls.contains("sql server list"), "{calls}");

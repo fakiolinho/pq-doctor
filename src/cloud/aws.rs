@@ -2,8 +2,8 @@
 //! API Gateway custom domains, ACM certificates for the CBOM, and
 //! data-at-rest/KMS inventory (KMS keys, S3 bucket encryption, RDS instances
 //! and clusters, DynamoDB tables, Redshift clusters, ElastiCache replication
-//! groups, OpenSearch domains, ECR repositories, EFS, EBS volumes/snapshots and
-//! EBS default encryption).
+//! groups, OpenSearch domains, ECR repositories, EFS, EBS volumes/snapshots,
+//! EBS default encryption, SQS queues and SNS topics).
 //!
 //! Verdicts, from the resources' TLS settings (no connection):
 //! - ALB/NLB listeners: the SSL policy name, as `ecs` judges it (AWS's PQ
@@ -40,6 +40,10 @@
 //! - EBS default encryption (`get-ebs-encryption-by-default`): enabled is PQ
 //! - EBS volume encryption (`describe-volumes`): encrypted is PQ
 //!   ready, disabled is not PQ ready.
+//! - SQS queues: SSE-KMS or SSE-SQS is PQ ready; SqsManagedSseEnabled=false
+//!   with no KMS key is not PQ ready.
+//! - SNS topics: SSE-KMS (`KmsMasterKeyId`) is PQ ready; no KMS key is not
+//!   PQ ready (SNS SSE is opt-in).
 //!
 //! Data-at-rest verdicts are inferred from metadata and do not verify deployed
 //! encryption or KMS key custody/rotation beyond what the API reports.
@@ -54,6 +58,10 @@ use crate::heal::{Remedy, Step};
 use crate::report::{Finding, Status};
 use crate::target::{Kind, Target};
 use crate::tls::StartTls;
+
+fn resource_name(id: &str) -> &str {
+    id.rsplit(['/', ':']).next().unwrap_or(id)
+}
 
 fn step(text: impl Into<String>) -> Step {
     Step {
@@ -116,6 +124,14 @@ pub struct Data {
     pub opensearch_domains: Vec<Value>,
     /// `aws ecr describe-repositories` → `repositories`.
     pub ecr_repositories: Vec<Value>,
+    /// `aws sqs list-queues` → queue URLs, with the region.
+    pub sqs_listed: Vec<(String, String)>,
+    /// `aws sqs get-queue-attributes` → wrappers with QueueUrl and Attributes.
+    pub sqs_queues: Vec<Value>,
+    /// `aws sns list-topics` → topic ARNs, with the region.
+    pub sns_listed: Vec<(String, String)>,
+    /// `aws sns get-topic-attributes` → wrappers with TopicArn and Attributes.
+    pub sns_topics: Vec<Value>,
     /// The regions scanned.
     pub regions: BTreeSet<String>,
     /// Calls that failed (no permission, service not in the region).
@@ -262,6 +278,70 @@ impl Data {
             self.ecr_repositories.extend(repos);
             known = true;
         }
+        if let Some(urls) = arr("QueueUrls").or_else(|| arr("queueUrls")) {
+            let r = region.unwrap_or("");
+            for u in urls {
+                if let Some(u) = u.as_str().filter(|u| !u.is_empty()) {
+                    if !self.sqs_listed.iter().any(|(rr, uu)| rr == r && uu == u) {
+                        self.sqs_listed.push((r.to_string(), u.to_string()));
+                    }
+                }
+            }
+            known = true;
+        }
+        if let Some(topics) =
+            arr("Topics").filter(|a| a.iter().any(|t| t.get("TopicArn").is_some()))
+        {
+            let r = region.unwrap_or("");
+            for t in topics {
+                let arn = s(&t, "TopicArn");
+                if !arn.is_empty() && !self.sns_listed.iter().any(|(rr, aa)| rr == r && aa == arn) {
+                    self.sns_listed.push((r.to_string(), arn.to_string()));
+                }
+            }
+            known = true;
+        }
+        if let Some(attrs) = v.get("Attributes").and_then(Value::as_object) {
+            let queue_identity = v
+                .get("QueueUrl")
+                .and_then(Value::as_str)
+                .filter(|x| !x.is_empty())
+                .map(String::from)
+                .or_else(|| {
+                    attrs
+                        .get("QueueArn")
+                        .and_then(Value::as_str)
+                        .filter(|x| !x.is_empty())
+                        .map(String::from)
+                });
+            let topic_identity = v
+                .get("TopicArn")
+                .and_then(Value::as_str)
+                .filter(|x| !x.is_empty())
+                .map(String::from)
+                .or_else(|| {
+                    attrs
+                        .get("TopicArn")
+                        .and_then(Value::as_str)
+                        .filter(|x| !x.is_empty())
+                        .map(String::from)
+                });
+            if let Some(url) = queue_identity {
+                let mut wrapper = v.clone();
+                if let Some(obj) = wrapper.as_object_mut() {
+                    obj.insert("QueueUrl".into(), Value::String(url));
+                }
+                self.sqs_queues.push(wrapper);
+                known = true;
+            } else if let Some(arn) = topic_identity {
+                let mut wrapper = v.clone();
+                if let Some(obj) = wrapper.as_object_mut() {
+                    obj.insert("TopicArn".into(), Value::String(arn));
+                }
+                self.sns_topics.push(wrapper);
+                known = true;
+            }
+        }
         if let Some(enabled) = v.get("EbsEncryptionByDefault").and_then(Value::as_bool) {
             let r = v
                 .get("Region")
@@ -286,7 +366,7 @@ impl Data {
             if v.get("ServerSideEncryptionConfiguration").is_some() {
                 bail!("this is `aws s3api get-bucket-encryption` output without a bucket name: add \"Bucket\": \"<name>\" (the live run does this itself)");
             }
-            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws dynamodb list-tables`, `aws dynamodb describe-table`, `aws redshift describe-clusters`, `aws elasticache describe-replication-groups`, `aws opensearch describe-domains`, `aws ecr describe-repositories`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 describe-snapshots`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws dynamodb list-tables`, `aws dynamodb describe-table`, `aws redshift describe-clusters`, `aws elasticache describe-replication-groups`, `aws opensearch describe-domains`, `aws ecr describe-repositories`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 describe-snapshots`, `aws ec2 get-ebs-encryption-by-default`, `aws sqs list-queues`, `aws sqs get-queue-attributes` (with a QueueUrl field), `aws sns list-topics`, `aws sns get-topic-attributes` or `aws sts get-caller-identity` output");
         }
         if let Some(r) = region {
             self.regions.insert(r.to_string());
@@ -1382,6 +1462,177 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
             .push(Finding::new(layer, status, detail).with_check("aws-ebs-default-encryption"));
     }
 
+    // SQS queues: SSE-KMS / SSE-SQS / disabled / missing metadata.
+    let mut sqs_seen: BTreeSet<String> = BTreeSet::new();
+    let mut queues: Vec<&Value> = d.sqs_queues.iter().collect();
+    queues.sort_by_key(|q| s(q, "QueueUrl").to_string());
+    for q in queues {
+        let url = s(q, "QueueUrl");
+        if url.is_empty() {
+            continue;
+        }
+        let attrs = q.get("Attributes").cloned().unwrap_or(Value::Null);
+        let arn = s(&attrs, "QueueArn");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let mut name = resource_name(url).to_string();
+        if name.is_empty() {
+            name = resource_name(arn).to_string();
+        }
+        if name.is_empty() {
+            continue;
+        }
+        sqs_seen.insert(name.clone());
+        a.names.insert(name.clone());
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        let kms = s(&attrs, "KmsMasterKeyId");
+        let managed = attrs
+            .get("SqsManagedSseEnabled")
+            .and_then(Value::as_str)
+            .map(|v| v.eq_ignore_ascii_case("true"));
+        let (status, detail) = if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+            (
+                Status::Pq,
+                format!(
+                    "SQS queue {name}: SSE-KMS with KMS key {kms}; SQS encrypts message bodies at rest with AES-256 using a symmetric KMS key; verify key spec, rotation and custody (inferred)"
+                ),
+            )
+        } else if managed == Some(true) {
+            (
+                Status::Pq,
+                format!(
+                    "SQS queue {name}: SSE-SQS enabled with SQS-managed encryption keys; SQS encrypts message bodies at rest; verify key custody/rotation and consider SSE-KMS with a customer-managed symmetric key (inferred)"
+                ),
+            )
+        } else if managed == Some(false) {
+            (
+                Status::NotPq,
+                format!(
+                    "SQS queue {name}: server-side encryption is disabled (SqsManagedSseEnabled=false and no KmsMasterKeyId); enable SSE-SQS or SSE-KMS with a symmetric KMS key"
+                ),
+            )
+        } else {
+            (
+                Status::Info,
+                format!(
+                    "SQS queue {name}: encryption attributes are missing from the input; verify SqsManagedSseEnabled/KmsMasterKeyId (inferred)"
+                ),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("SQS queue {name} encryption"), status, detail)
+                .with_check("aws-sqs-encryption"),
+        );
+    }
+    let mut sqs_listed = d.sqs_listed.clone();
+    sqs_listed.sort();
+    sqs_listed.dedup();
+    for (region, url) in sqs_listed {
+        let name = resource_name(&url).to_string();
+        if name.is_empty() || sqs_seen.contains(&name) {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let where_ = if region.is_empty() {
+            String::new()
+        } else {
+            format!(" in {region}")
+        };
+        a.rows.push(
+            Finding::new(
+                format!("SQS queue {name} encryption"),
+                Status::Info,
+                format!(
+                    "SQS queue {name}{where_}: encryption metadata was not inspected (no `aws sqs get-queue-attributes` output for this queue); Amazon SQS supports SSE-SQS/SSE-KMS, verify encryption and key custody (inferred)"
+                ),
+            )
+            .with_check("aws-sqs-encryption"),
+        );
+    }
+
+    // SNS topics: SSE-KMS enabled (KmsMasterKeyId) or not.
+    let mut sns_seen: BTreeSet<String> = BTreeSet::new();
+    let mut topics: Vec<&Value> = d.sns_topics.iter().collect();
+    topics.sort_by_key(|t| s(t, "TopicArn").to_string());
+    for t in topics {
+        let arn = s(t, "TopicArn");
+        let attrs = t.get("Attributes").cloned().unwrap_or(Value::Null);
+        let arn = if arn.is_empty() {
+            s(&attrs, "TopicArn").to_string()
+        } else {
+            arn.to_string()
+        };
+        if arn.is_empty() {
+            continue;
+        }
+        let name = resource_name(&arn).to_string();
+        if name.is_empty() {
+            continue;
+        }
+        if let Some(r) = arn_part(&arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(&arn, 4).map(String::from);
+        }
+        sns_seen.insert(name.clone());
+        a.names.insert(name.clone());
+        a.names.insert(arn.clone());
+        let kms = s(&attrs, "KmsMasterKeyId");
+        let (status, detail) = if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+            (
+                Status::Pq,
+                format!(
+                    "SNS topic {name}: SSE-KMS with KMS key {kms}; SNS encrypts messages at rest with AES-256 using a symmetric KMS key; verify key spec, rotation and custody (inferred)"
+                ),
+            )
+        } else {
+            (
+                Status::NotPq,
+                format!(
+                    "SNS topic {name}: no KmsMasterKeyId configured; Amazon SNS server-side encryption is opt-in and is not enabled here; enable SSE with a symmetric KMS key (set-topic-attributes KmsMasterKeyId)"
+                ),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("SNS topic {name} encryption"), status, detail)
+                .with_check("aws-sns-encryption"),
+        );
+    }
+    let mut sns_listed = d.sns_listed.clone();
+    sns_listed.sort();
+    sns_listed.dedup();
+    for (region, arn) in sns_listed {
+        let name = resource_name(&arn).to_string();
+        if name.is_empty() || sns_seen.contains(&name) {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let where_ = if region.is_empty() {
+            String::new()
+        } else {
+            format!(" in {region}")
+        };
+        a.rows.push(
+            Finding::new(
+                format!("SNS topic {name} encryption"),
+                Status::Info,
+                format!(
+                    "SNS topic {name}{where_}: encryption metadata was not inspected (no `aws sns get-topic-attributes` output for this topic); verify KmsMasterKeyId/SSE and key custody (inferred)"
+                ),
+            )
+            .with_check("aws-sns-encryption"),
+        );
+    }
+
     if let Some(acct) = &account {
         a.names.insert(acct.clone());
     }
@@ -1600,6 +1851,41 @@ aws ec2 create-volume --availability-zone <az> --snapshot-id <encrypted-snapshot
                 verify: Some("pq-doctor cloud aws --online".into()),
             })
         }
+        ("aws-sqs-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("SQS queue ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("SQS queue {id} has server-side encryption disabled. Enable SSE-SQS (SQS-managed keys) or SSE-KMS with a symmetric KMS key (AES-256)."),
+                steps: vec![
+                    code(
+                        "Enable SSE-SQS, or SSE-KMS with a customer-managed symmetric key:",
+                        "aws sqs set-queue-attributes --queue-url <queue-url> --attributes '{\"SqsManagedSseEnabled\":\"true\"}'\n# or: --attributes '{\"KmsMasterKeyId\":\"<kms-key-arn>\"}'",
+                    ),
+                    step("Verify GetQueueAttributes reports SqsManagedSseEnabled=true or KmsMasterKeyId, and the KMS key is symmetric AES-256 with rotation/custody controls."),
+                    step("New messages are encrypted once SSE is enabled; messages already stored before enabling remain unencrypted until consumed or purged."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
+        ("aws-sns-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("SNS topic ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("SNS topic {id} has no KMS key configured for server-side encryption. Enable SSE with a symmetric KMS key (AES-256)."),
+                steps: vec![
+                    code(
+                        "Enable SSE on the topic:",
+                        "aws sns set-topic-attributes --topic-arn <topic-arn> --attribute-name KmsMasterKeyId --attribute-value <kms-key-arn>",
+                    ),
+                    step("Verify GetTopicAttributes reports KmsMasterKeyId, and the KMS key is symmetric AES-256 with rotation/custody controls."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
         ("aws-ebs-default-encryption", Status::NotPq) => {
             let region = f
                 .layer
@@ -1629,7 +1915,7 @@ pub const ACM_KEY_TYPES: &str =
     "keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1";
 
 /// The regional services `fetch` calls in each region.
-pub const REGIONAL: [&str; 12] = [
+pub const REGIONAL: [&str; 14] = [
     "elasticloadbalancing",
     "apigateway",
     "acm",
@@ -1642,6 +1928,8 @@ pub const REGIONAL: [&str; 12] = [
     "redshift",
     "es",
     "api.ecr",
+    "sqs",
+    "sns",
 ];
 
 /// The API hosts the aws CLI contacts for these regions (`home`: where the
@@ -1926,6 +2214,99 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
             &["ec2", "describe-snapshots", "--owner-ids", "self"],
             "aws ec2 describe-snapshots",
         );
+        match crate::ecs::aws(r, &["sqs", "list-queues"]) {
+            Ok(v) => {
+                let urls: Vec<String> = v
+                    .get("QueueUrls")
+                    .or_else(|| v.get("queueUrls"))
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .filter(|u| !u.is_empty())
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if let Err(e) = d.ingest(&v, Some(r)) {
+                    d.notes.push(format!("aws sqs list-queues in {r}: {e}"));
+                }
+                for url in urls {
+                    match crate::ecs::aws(
+                        r,
+                        &[
+                            "sqs",
+                            "get-queue-attributes",
+                            "--queue-url",
+                            &url,
+                            "--attribute-names",
+                            "All",
+                        ],
+                    ) {
+                        Ok(mut attrs) => {
+                            if let Some(obj) = attrs.as_object_mut() {
+                                obj.insert("QueueUrl".into(), Value::String(url.clone()));
+                            }
+                            if let Err(e) = d.ingest(&attrs, Some(r)) {
+                                d.notes.push(format!(
+                                    "aws sqs get-queue-attributes {url} in {r}: {e}"
+                                ));
+                            }
+                        }
+                        Err(e) => d.notes.push(format!(
+                            "aws sqs get-queue-attributes {url} in {r} failed: {e}"
+                        )),
+                    }
+                }
+            }
+            Err(e) => d
+                .notes
+                .push(format!("aws sqs list-queues in {r} failed: {e}")),
+        }
+        match crate::ecs::aws(r, &["sns", "list-topics"]) {
+            Ok(v) => {
+                let arns: Vec<String> = v
+                    .get("Topics")
+                    .or_else(|| v.get("topics"))
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|t| {
+                                let arn = s(t, "TopicArn");
+                                if arn.is_empty() {
+                                    t.get("topicArn").and_then(Value::as_str)
+                                } else {
+                                    Some(arn)
+                                }
+                            })
+                            .filter(|a| !a.is_empty())
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if let Err(e) = d.ingest(&v, Some(r)) {
+                    d.notes.push(format!("aws sns list-topics in {r}: {e}"));
+                }
+                for arn in arns {
+                    match crate::ecs::aws(r, &["sns", "get-topic-attributes", "--topic-arn", &arn])
+                    {
+                        Ok(attrs) => {
+                            if let Err(e) = d.ingest(&attrs, Some(r)) {
+                                d.notes.push(format!(
+                                    "aws sns get-topic-attributes {arn} in {r}: {e}"
+                                ));
+                            }
+                        }
+                        Err(e) => d.notes.push(format!(
+                            "aws sns get-topic-attributes {arn} in {r} failed: {e}"
+                        )),
+                    }
+                }
+            }
+            Err(e) => d
+                .notes
+                .push(format!("aws sns list-topics in {r} failed: {e}")),
+        }
         match crate::ecs::aws(r, &["kms", "list-keys"]) {
             Ok(v) => {
                 let keys: Vec<String> = v
@@ -2017,6 +2398,12 @@ mod tests {
             "efs-describe-file-systems.eu-west-1.json",
             "ec2-describe-volumes.eu-west-1.json",
             "ec2-describe-snapshots.eu-west-1.json",
+            "sqs-list-queues.eu-west-1.json",
+            "sqs-get-queue-attributes.shop-queue.json",
+            "sqs-get-queue-attributes.legacy-queue.json",
+            "sns-list-topics.eu-west-1.json",
+            "sns-get-topic-attributes.shop-topic.json",
+            "sns-get-topic-attributes.legacy-topic.json",
         ] {
             d.ingest(&fixture(f), None).unwrap();
         }
@@ -2223,6 +2610,26 @@ mod tests {
                     Status::NotPq,
                     "aws-ebs-default-encryption"
                 ),
+                (
+                    "SQS queue legacy-queue encryption",
+                    Status::NotPq,
+                    "aws-sqs-encryption"
+                ),
+                (
+                    "SQS queue shop-queue encryption",
+                    Status::Pq,
+                    "aws-sqs-encryption"
+                ),
+                (
+                    "SNS topic legacy-topic encryption",
+                    Status::NotPq,
+                    "aws-sns-encryption"
+                ),
+                (
+                    "SNS topic shop-topic encryption",
+                    Status::Pq,
+                    "aws-sns-encryption"
+                ),
             ]
         );
         let detail = |i: usize| a.rows[i].detail.as_str();
@@ -2382,6 +2789,20 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("--region us-east-1"));
+        let sqs = remedy(&a.rows[37]).unwrap();
+        assert!(sqs.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("set-queue-attributes"));
+        assert!(remedy(&a.rows[38]).is_none());
+        let sns = remedy(&a.rows[39]).unwrap();
+        assert!(sns.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("set-topic-attributes"));
+        assert!(remedy(&a.rows[40]).is_none());
     }
 
     #[test]
@@ -2472,6 +2893,36 @@ mod tests {
         d.ingest(&json!({"EbsEncryptionByDefault": true}), Some("eu-west-1"))
             .unwrap();
         assert_eq!(d.ebs_default, [("eu-west-1".into(), true)]);
+        d.ingest(
+            &json!({"QueueUrls": ["https://sqs.eu-west-1.amazonaws.com/123456789012/q"]}),
+            Some("eu-west-1"),
+        )
+        .unwrap();
+        assert_eq!(d.sqs_listed.len(), 1);
+        d.ingest(
+            &json!({"QueueUrl": "https://sqs.eu-west-1.amazonaws.com/123456789012/q",
+                    "Attributes": {"QueueArn": "arn:aws:sqs:eu-west-1:123456789012:q",
+                                   "SqsManagedSseEnabled": "true"}}),
+            Some("eu-west-1"),
+        )
+        .unwrap();
+        assert_eq!(d.sqs_queues.len(), 1);
+        d.ingest(
+            &json!({"Topics": [{"TopicArn": "arn:aws:sns:eu-west-1:123456789012:t"}]}),
+            Some("eu-west-1"),
+        )
+        .unwrap();
+        assert_eq!(d.sns_listed.len(), 1);
+        d.ingest(
+            &json!({"Attributes": {"TopicArn": "arn:aws:sns:eu-west-1:123456789012:t",
+                                   "KmsMasterKeyId": "alias/aws/sns"}}),
+            Some("eu-west-1"),
+        )
+        .unwrap();
+        assert_eq!(d.sns_topics.len(), 1);
+        assert!(d
+            .ingest(&json!({"Attributes": {"Foo": "bar"}}), None)
+            .is_err());
     }
 
     #[test]
@@ -2495,6 +2946,8 @@ mod tests {
                 "redshift.eu-west-1.amazonaws.com",
                 "es.eu-west-1.amazonaws.com",
                 "api.ecr.eu-west-1.amazonaws.com",
+                "sqs.eu-west-1.amazonaws.com",
+                "sns.eu-west-1.amazonaws.com",
                 "elasticloadbalancing.us-east-1.amazonaws.com",
                 "apigateway.us-east-1.amazonaws.com",
                 "acm.us-east-1.amazonaws.com",
@@ -2507,6 +2960,8 @@ mod tests {
                 "redshift.us-east-1.amazonaws.com",
                 "es.us-east-1.amazonaws.com",
                 "api.ecr.us-east-1.amazonaws.com",
+                "sqs.us-east-1.amazonaws.com",
+                "sns.us-east-1.amazonaws.com",
             ]
         );
     }

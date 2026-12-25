@@ -961,7 +961,7 @@ pub fn cloud(
                 }
                 runs.push(format!("{gate}aws cloudfront list-distributions"));
                 runs.push(format!(
-                    "{gate}in {}: aws elbv2 describe-load-balancers, describe-listeners (per ALB/NLB); aws apigateway get-domain-names; aws acm list-certificates --includes {}; aws rds describe-db-instances, describe-db-clusters; aws dynamodb list-tables and per table describe-table; aws redshift describe-clusters; aws elasticache describe-replication-groups; aws opensearch list-domain-names and per domain describe-domains; aws ecr describe-repositories; aws efs describe-file-systems; aws ec2 describe-volumes, describe-snapshots --owner-ids self; aws ec2 get-ebs-encryption-by-default; aws kms list-keys and per key describe-key and get-key-rotation-status (read-only, --output json)",
+                    "{gate}in {}: aws elbv2 describe-load-balancers, describe-listeners (per ALB/NLB); aws apigateway get-domain-names; aws acm list-certificates --includes {}; aws rds describe-db-instances, describe-db-clusters; aws dynamodb list-tables and per table describe-table; aws redshift describe-clusters; aws elasticache describe-replication-groups; aws opensearch list-domain-names and per domain describe-domains; aws ecr describe-repositories; aws efs describe-file-systems; aws ec2 describe-volumes, describe-snapshots --owner-ids self; aws ec2 get-ebs-encryption-by-default; aws sqs list-queues and per queue get-queue-attributes; aws sns list-topics and per topic get-topic-attributes; aws kms list-keys and per key describe-key and get-key-rotation-status (read-only, --output json)",
                     regions.join(", "),
                     crate::cloud::aws::ACM_KEY_TYPES
                 ));
@@ -973,7 +973,7 @@ pub fn cloud(
                     crate::cloud::aws::api_hosts(&home, &regions, scope.all_regions)
                         .join(":443/tcp, ")
                 ));
-                privileges.push(s("AWS credentials allowed (read-only): sts:GetCallerIdentity, ec2:DescribeRegions (--all-regions), ec2:GetEbsEncryptionByDefault, ec2:DescribeVolumes, elasticloadbalancing:DescribeLoadBalancers, elasticloadbalancing:DescribeListeners, cloudfront:ListDistributions, apigateway:GET on /domainnames, acm:ListCertificates, s3:ListAllMyBuckets, s3:GetEncryptionConfiguration, rds:DescribeDBInstances, rds:DescribeDBClusters, dynamodb:ListTables, dynamodb:DescribeTable, redshift:DescribeClusters, elasticache:DescribeReplicationGroups, es:ListDomainNames, es:DescribeDomains, ecr:DescribeRepositories, ec2:DescribeSnapshots, elasticfilesystem:DescribeFileSystems, kms:ListKeys, kms:DescribeKey, kms:GetKeyRotationStatus"));
+                privileges.push(s("AWS credentials allowed (read-only): sts:GetCallerIdentity, ec2:DescribeRegions (--all-regions), ec2:GetEbsEncryptionByDefault, ec2:DescribeVolumes, elasticloadbalancing:DescribeLoadBalancers, elasticloadbalancing:DescribeListeners, cloudfront:ListDistributions, apigateway:GET on /domainnames, acm:ListCertificates, s3:ListAllMyBuckets, s3:GetEncryptionConfiguration, rds:DescribeDBInstances, rds:DescribeDBClusters, dynamodb:ListTables, dynamodb:DescribeTable, redshift:DescribeClusters, elasticache:DescribeReplicationGroups, es:ListDomainNames, es:DescribeDomains, ecr:DescribeRepositories, ec2:DescribeSnapshots, elasticfilesystem:DescribeFileSystems, sqs:ListQueues, sqs:GetQueueAttributes, sns:ListTopics, sns:GetTopicAttributes, kms:ListKeys, kms:DescribeKey, kms:GetKeyRotationStatus"));
             }
             Provider::Gcp => {
                 let project = scope.project.unwrap_or("<gcloud config get-value project>");
@@ -997,7 +997,7 @@ pub fn cloud(
                     "{gate}{}:443/tcp: the Google Cloud APIs, HTTPS, {via} (gcloud may also refresh its token at oauth2.googleapis.com)",
                     crate::cloud::gcp::API_HOSTS.join(":443/tcp, ")
                 ));
-                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer, roles/certificatemanager.viewer, roles/storage.objectViewer/bucket viewer, roles/cloudsql.viewer, roles/cloudkms.viewer, roles/bigquery.metadataViewer, roles/spanner.viewer, roles/file.viewer, roles/bigtable.viewer and roles/datastore.viewer (or the list permissions in the cloud guide)"));
+                privileges.push(s("Google Cloud roles (read-only): roles/compute.viewer, roles/certificatemanager.viewer, roles/storage.objectViewer/bucket viewer, roles/cloudsql.viewer, roles/cloudkms.viewer, roles/bigquery.metadataViewer, roles/spanner.viewer, roles/file.viewer, roles/bigtable.viewer, roles/datastore.viewer and roles/alloydb.viewer (or the list permissions in the cloud guide)"));
             }
             Provider::Azure => {
                 let sub = scope
@@ -1006,7 +1006,7 @@ pub fn cloud(
                     .unwrap_or_default();
                 runs.push(format!("{gate}az account show{sub}"));
                 runs.push(format!(
-                    "{gate}az network application-gateway list; az afd profile list, and per Front Door profile az afd endpoint list, az afd custom-domain list; az webapp list; az storage account list; az disk list; az cosmosdb list; az acr list; az postgres flexible-server list; az mysql flexible-server list; az keyvault list; az sql server list (read-only, -o json){sub}"
+                    "{gate}az network application-gateway list; az afd profile list, and per Front Door profile az afd endpoint list, az afd custom-domain list; az webapp list; az storage account list; az disk list; az cosmosdb list; az acr list; az redis list; az servicebus namespace list; az postgres flexible-server list; az mysql flexible-server list; az keyvault list; az sql server list (read-only, -o json){sub}"
                 ));
                 runs.push(format!(
                     "{gate}per vault: az keyvault certificate list, az keyvault certificate show, az keyvault key list, az keyvault key show, az keyvault key rotation-policy show (metadata and policy; never secrets or private keys); per SQL server: az sql db list and per user database az sql db tde show (metadata only)"
@@ -1015,7 +1015,7 @@ pub fn cloud(
                     "{gate}{}:443/tcp and <vault>.vault.azure.net:443/tcp per Key Vault: the Azure APIs, HTTPS, {via} (az may also refresh its token at login.microsoftonline.com)",
                     crate::cloud::azure::ARM_HOST
                 ));
-                privileges.push(s("Azure: the Reader role on the subscription (including storage accounts, managed disks, SQL servers/databases/TDE metadata, Cosmos DB accounts, container registries and PostgreSQL/MySQL flexible servers); for Key Vault certificates and keys, Key Vault Reader (RBAC vaults) or list/get on certificates/keys (access-policy vaults)"));
+                privileges.push(s("Azure: the Reader role on the subscription (including storage accounts, managed disks, SQL servers/databases/TDE metadata, Cosmos DB accounts, container registries, Redis caches, Service Bus namespaces and PostgreSQL/MySQL flexible servers); for Key Vault certificates and keys, Key Vault Reader (RBAC vaults) or list/get on certificates/keys (access-policy vaults)"));
             }
         }
         if probe {

@@ -56,6 +56,10 @@ pub struct Data {
     pub bigtable_instances: Vec<Value>,
     /// `gcloud firestore databases list`.
     pub firestore_databases: Vec<Value>,
+    /// `gcloud compute snapshots list`.
+    pub snapshots: Vec<Value>,
+    /// `gcloud alloydb clusters list`.
+    pub alloydb_clusters: Vec<Value>,
     /// `--project`, `gcloud config get-value project`, or the input's URLs.
     pub project: Option<String>,
     /// Calls that failed.
@@ -153,6 +157,34 @@ impl Data {
                     self.project = project_in(s(it, "name")).map(String::from);
                 }
                 self.bigtable_instances.push(it.clone());
+                continue;
+            }
+            if s(it, "kind") == "compute#snapshot"
+                || s(it, "selfLink").contains("/snapshots/")
+                || s(it, "name").contains("/snapshots/")
+            {
+                if self.project.is_none() {
+                    self.project = project_in(match s(it, "selfLink") {
+                        "" => s(it, "name"),
+                        l => l,
+                    })
+                    .map(String::from);
+                }
+                self.snapshots.push(it.clone());
+                continue;
+            }
+            if s(it, "kind") == "alloydb#cluster"
+                || (s(it, "name").contains("/clusters/")
+                    && (it.get("databaseVersion").is_some()
+                        || it.get("clusterType").is_some()
+                        || it.get("automatedBackupPolicy").is_some()
+                        || it.get("encryptionConfig").is_some()
+                        || it.get("encryptionInfo").is_some()))
+            {
+                if self.project.is_none() {
+                    self.project = project_in(s(it, "name")).map(String::from);
+                }
+                self.alloydb_clusters.push(it.clone());
                 continue;
             }
             if s(it, "kind") == "firestore#database"
@@ -942,6 +974,135 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    let mut snapshots: Vec<&Value> = d.snapshots.iter().collect();
+    snapshots.sort_by_key(|x| s(x, "name").to_string());
+    for item in snapshots {
+        let full = s(item, "name");
+        let name = last(full).to_string();
+        if name.is_empty() {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let zone = s(item, "zone");
+        let z = if zone.is_empty() {
+            String::new()
+        } else {
+            format!(" in {}", last(zone))
+        };
+        let key = [
+            "/snapshotEncryptionKey/kmsKeyName",
+            "/snapshot_encryption_key/kms_key_name",
+            "/snapshotEncryptionKey/kmsKey",
+            "/kmsKeyName",
+            "/kms_key_name",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        let detail = match key {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                format!(
+                    "Compute Engine snapshot {name}{z}: encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                    last(k)
+                )
+            }
+            None => format!(
+                "Compute Engine snapshot {name}{z}: encrypted at rest with AES-256 using Google-managed keys by default; verify key custody and CMEK if required (inferred)"
+            ),
+        };
+        a.rows.push(
+            Finding::new(
+                format!("Compute Engine snapshot {name}"),
+                Status::Pq,
+                detail,
+            )
+            .with_check("gcp-snapshot-encryption"),
+        );
+    }
+
+    let mut alloydb: Vec<&Value> = d.alloydb_clusters.iter().collect();
+    alloydb.sort_by_key(|x| s(x, "name").to_string());
+    for item in alloydb {
+        let full = s(item, "name");
+        let name = last(full).to_string();
+        if name.is_empty() {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let location = full
+            .split("/locations/")
+            .nth(1)
+            .and_then(|r| r.split('/').next())
+            .unwrap_or("");
+        let db_version = s(item, "databaseVersion");
+        let state = s(item, "state");
+        let cluster_type = s(item, "clusterType");
+        let mut parts = Vec::new();
+        if !location.is_empty() {
+            parts.push(format!("in {location}"));
+        }
+        if !cluster_type.is_empty() {
+            parts.push(format!("type {cluster_type}"));
+        }
+        if !db_version.is_empty() {
+            parts.push(format!("version {db_version}"));
+        }
+        if !state.is_empty() {
+            parts.push(format!("state {state}"));
+        }
+        let at = if parts.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", parts.join(", "))
+        };
+        let cmek = [
+            "/encryptionConfig/kmsKeyName",
+            "/encryptionConfig/kms_key_name",
+            "/encryption_config/kms_key_name",
+            "/encryptionInfo/kmsKeyVersions/0",
+            "/encryption_info/kms_key_versions/0",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        let enc_type = [
+            "/encryptionInfo/encryptionType",
+            "/encryption_info/encryption_type",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .unwrap_or("");
+        let (status, detail) = match cmek {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                (
+                    Status::Pq,
+                    format!(
+                        "AlloyDB cluster {name}{at}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                        last(k)
+                    ),
+                )
+            }
+            None if enc_type.to_ascii_uppercase().contains("CUSTOMER") => (
+                Status::Info,
+                format!(
+                    "AlloyDB cluster {name}{at}: encryptionType {enc_type} reports customer-managed encryption but the KMS key is missing from the input; verify the Cloud KMS key algorithm, custody and rotation (inferred)"
+                ),
+            ),
+            None => (
+                Status::Pq,
+                format!(
+                    "AlloyDB cluster {name}{at}: AlloyDB encrypts data at rest with AES-256 using Google-managed keys by default; verify backups, key custody and CMEK if required (inferred)"
+                ),
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("AlloyDB cluster {name}"), status, detail)
+                .with_check("gcp-alloydb-encryption"),
+        );
+    }
+
     if let Some(p) = &d.project {
         a.names.insert(p.clone());
     }
@@ -1006,7 +1167,7 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
 }
 
 /// The hosts gcloud contacts.
-pub const API_HOSTS: [&str; 10] = [
+pub const API_HOSTS: [&str; 11] = [
     "compute.googleapis.com",
     "certificatemanager.googleapis.com",
     "storage.googleapis.com",
@@ -1017,6 +1178,7 @@ pub const API_HOSTS: [&str; 10] = [
     "file.googleapis.com",
     "bigtableadmin.googleapis.com",
     "firestore.googleapis.com",
+    "alloydb.googleapis.com",
 ];
 
 /// The project gcloud will use: `--project`, else
@@ -1043,7 +1205,7 @@ pub fn project(flag: Option<&str>) -> Result<String> {
 }
 
 /// The read-only gcloud lists `fetch` runs, without the project and format flags.
-pub const LISTS: [&[&str]; 14] = [
+pub const LISTS: [&[&str]; 16] = [
     &["compute", "target-https-proxies", "list"],
     &["compute", "target-ssl-proxies", "list"],
     &["compute", "ssl-policies", "list"],
@@ -1052,12 +1214,14 @@ pub const LISTS: [&[&str]; 14] = [
     &["certificate-manager", "certificates", "list"],
     &["storage", "buckets", "list"],
     &["compute", "disks", "list"],
+    &["compute", "snapshots", "list"],
     &["sql", "instances", "list"],
     &["bigquery", "datasets", "list"],
     &["spanner", "instances", "list"],
     &["filestore", "instances", "list"],
     &["bigtable", "instances", "list"],
     &["firestore", "databases", "list"],
+    &["alloydb", "clusters", "list"],
 ];
 
 /// Most Cloud KMS locations/key rings enumerated live in one run.
@@ -1237,6 +1401,8 @@ mod tests {
             "filestore-instances-list.json",
             "bigtable-instances-list.json",
             "firestore-databases-list.json",
+            "compute-snapshots-list.json",
+            "alloydb-clusters-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -1304,6 +1470,10 @@ mod tests {
                 ("Bigtable instance shop-bigtable-cmek", Status::Pq),
                 ("Firestore database (default)", Status::Pq),
                 ("Firestore database shop-cmek", Status::Pq),
+                ("Compute Engine snapshot shop-cmek", Status::Pq),
+                ("Compute Engine snapshot shop-plain", Status::Pq),
+                ("AlloyDB cluster shop-alloydb", Status::Pq),
+                ("AlloyDB cluster shop-alloydb-cmek", Status::Pq),
             ]
         );
         assert!(a.rows[0].detail.starts_with("SSL policy pq-strict in europe-west1 (RESTRICTED, TLS 1.2 minimum): post-quantum key exchange ENABLED"), "{}", a.rows[0].detail);
@@ -1481,5 +1651,11 @@ mod tests {
         d.ingest(&json!([{"name": "projects/p-1/databases/(default)", "locationId": "nam5"}]))
             .unwrap();
         assert_eq!(d.firestore_databases.len(), 1);
+        d.ingest(&json!([{"kind": "compute#snapshot", "name": "s", "selfLink": "https://www.googleapis.com/compute/v1/projects/p-1/global/snapshots/s"}]))
+            .unwrap();
+        assert_eq!(d.snapshots.len(), 1);
+        d.ingest(&json!([{"name": "projects/p-1/locations/europe-west1/clusters/c", "databaseVersion": "POSTGRES_16"}]))
+            .unwrap();
+        assert_eq!(d.alloydb_clusters.len(), 1);
     }
 }
