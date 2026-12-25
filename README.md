@@ -348,6 +348,10 @@ Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/): the exact test behind every row
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md)
 
+## Running a fleet?
+
+pq-doctor measures one host, cluster or account at a time. For a ranked view across a fleet, with signed evidence packs and retention, the same team builds [Hammer Control](https://hammercontrol.com/?utm_source=github&utm_medium=readme&utm_campaign=2027q1), a commercial product. `pq-doctor push` and `pq-doctor push-attestation` send reports to it.
+
 ## How pq-doctor is built
 
 pq-doctor is written with AI coding agents, directed and reviewed by its maintainer. That is how one person shipped this much in three weeks, and it is also why nothing here asks for your trust:
@@ -361,6 +365,4 @@ If a row is wrong, open a "wrong verdict" issue. Those are fixed first.
 
 ## License
 
-pq-doctor is created and maintained by Marios Fakiolas and HelloWorld. MIT licensed.
-
-[MIT](LICENSE)
+[MIT](LICENSE). pq-doctor is created and maintained by Marios Fakiolas and HelloWorld.
