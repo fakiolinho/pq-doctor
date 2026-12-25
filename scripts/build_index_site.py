@@ -281,6 +281,7 @@ def shell(
         '<footer class="site-footer">'
         '<span>Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld.</span>'
         '<span>Code MIT · Data <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span>'
+        '<span>Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=footer" target="_blank" rel="noopener">Hammer Control</a></span>'
         "</footer>\n"
         "</div>\n</div>\n"
         '<div class="sidebar-backdrop" id="sidebar-backdrop"></div>\n'
@@ -407,30 +408,40 @@ def render_overview(
             evidence_label = evidence_levels_for(product, version, results) if version else "—"
             product_results = [r for r in results.values() if r.get("id") == product["id"]]
             known_results = [r for r in product_results if r.get("verdict") not in ("unknown", None)]
+            version_results = [
+                results.get(lib.case_key(product, c))
+                for c in (lib.cases_for_version(product, version) if version else [])
+            ]
+            version_results = [r for r in version_results if r]
+            tls_label = unique_result_values(version_results, lib.tls_library_display) if version_results else "—"
             if first_default:
                 first_text = (
-                    "Ready by default (latest image)"
-                    if first_default == "latest"
-                    else f"Ready by default from {first_default}"
+                    "Tested image ready by default"
+                    if first_default in ("latest", "rolling")
+                    else f"Tested image ready by default since {first_default}"
                 )
             elif first_any:
                 first_text = (
-                    "Ready after configuration (latest image)"
-                    if first_any == "latest"
-                    else f"Ready after configuration from {first_any}"
+                    "Tested image ready after configuration"
+                    if first_any in ("latest", "rolling")
+                    else f"Tested image ready after configuration since {first_any}"
                 )
             elif known_results:
-                first_text = "Not PQ ready in the tested images"
+                first_text = "Tested images are not PQ ready"
             elif product_results:
                 first_text = "Could not test — harness failed"
             else:
                 first_text = "Untested"
+            kex = str(info.get("key_exchange") or "")
+            meta_bits = [tls_label]
+            if kex:
+                meta_bits.append(kex)
             parts.append(
                 f'<a class="product-row" data-search-item data-product="{esc(product["id"])}" href="{esc(product_latest_url(product))}">'
                 f'<div><div class="product-name">{esc(product["name"])}</div>'
                 f'<div class="product-summary">Measured: {esc(measured_label)}</div></div>'
-                f'<div class="product-summary">{esc(first_text)}'
-                f'{(" · " + esc(info.get("key_exchange"))) if info.get("key_exchange") else ""}</div>'
+                f'<div><div class="product-summary">{esc(first_text)}</div>'
+                f'<div class="product-meta-line">{esc(" · ".join(meta_bits))}</div></div>'
                 f'<div class="product-facts">{headline_pill(info["headline"])}'
                 f'<span class="row-evidence">evidence: {esc(evidence_label)}</span>'
                 f'<span>{tested_markup}</span></div></a>'
@@ -761,7 +772,7 @@ def render_version(
         ("evidence", "Evidence"),
         ("make-it-ready", "Make it ready"),
         ("check-your-own", "Check your own"),
-        ("history", "History"),
+        ("changes", "Verdict changes"),
     ]
     parts: list[str] = [
         f'<div class="eyebrow">{esc(lib.category_label(product["category"]))} · version {esc(version)}</div>',
@@ -884,7 +895,7 @@ def render_version(
         command = f"pq-doctor probe {default_case['target']}" if default_case.get("target") else "pq-doctor scan"
     parts.append(code_block(str(command), copy_id=f"cmd-{product['id']}-{version}"))
 
-    parts.append('<h2 id="history">History</h2>')
+    parts.append('<h2 id="changes">Verdict changes</h2>')
     prefix = f"{product['id']}/{version}/"
     version_changes = [e for e in changelog if str(e.get("key", "")).startswith(prefix)]
     version_changes.sort(key=lambda e: (str(e.get("date", "")), str(e.get("key", ""))), reverse=True)
@@ -902,12 +913,11 @@ def render_version(
             )
         parts.append("</div>")
     else:
-        parts.append('<div class="empty-state">No verdict changes recorded for this version.</div>')
+        parts.append('<div class="empty-state">No verdict changes since this version was first measured.</div>')
 
     parts.append(
         '<div class="fleet-line">Disagree with this verdict? '
-        f'<a href="https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml&product={esc(product["id"])}&version={esc(version)}" target="_blank" rel="noopener">Open an Index dispute</a> with a reproduction. '
-        'Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=version" target="_blank" rel="noopener">Hammer Control</a>.</div>'
+        f'<a href="https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml&product={esc(product["id"])}&version={esc(version)}" target="_blank" rel="noopener">Open an Index dispute</a> with a reproduction.</div>'
     )
     badge_url = f"{site_base}badges/{product['id']}-{version}.json"
     parts.append(
@@ -1018,7 +1028,6 @@ def render_summary(
         "<li>What is your policy for SSH key exchange, certificates and signatures, and when will you move them to post-quantum algorithms?</li>"
         "</ol>"
     )
-    parts.append('<p class="fleet-line">Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=summary" target="_blank" rel="noopener">Hammer Control</a>.</p>')
     return shell(
         title="Summary for decision makers",
         description="Counts of ready by default, ready after configuration and not ready products, plus five questions to ask a vendor.",
@@ -1151,7 +1160,6 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
     parts.append('<h2>Cite</h2>')
     parts.append(code_block(f"{attribution}. {license_name}. {site_base}data/", copy_id="cite"))
     parts.append('<p class="small muted">Raw pq-doctor reports are published with the site under <code>/data/raw/</code>, stored in the repository under <code>index/results/raw/</code>, and linked from every measured version page.</p>')
-    parts.append('<p class="fleet-line">Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=data" target="_blank" rel="noopener">Hammer Control</a>.</p>')
     return shell(
         title="Data",
         description="Download the Post-Quantum Index data, schemas and citation.",

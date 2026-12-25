@@ -11,7 +11,7 @@ check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "${VERSION_ID:-rolling}"
 published: true
 cases:
-- version: latest
+- version: rolling
   platform: docker.io/chainguard/wolfi-base:latest
   role: server
   harness: host

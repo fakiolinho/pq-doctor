@@ -13,7 +13,7 @@ read-only and does not print a banner or logs to stdout. Each tool call runs
 the same `pq-doctor` binary with `--json` and no child stdin, so the normal
 network gate, air-gap policy, limits, redaction and report formats apply.
 
-The published **PQ readiness index** is a useful data source alongside these tools: its machine-readable results are served at [postquantumindex.org/pq-index/data/latest.json](https://postquantumindex.org/pq-index/data/latest.json). Exposing the index as an MCP tool is a post-1.0 item; the static JSON can already be fetched by an assistant.
+The published **Post-Quantum Index** is a useful data source alongside these tools: its machine-readable results are served at [postquantumindex.org/data/latest.json](https://postquantumindex.org/data/latest.json). Exposing the index as an MCP tool is a post-1.0 item; the static JSON can already be fetched by an assistant.
 
 ## Tools
 

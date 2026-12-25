@@ -56,9 +56,9 @@ Common rules:
 
 ## Virtual machine cross-check
 
-Container images can differ from installer and cloud images. Before wave 1 is published, the host harness's commands are run by hand on cloud virtual machines for Ubuntu 24.04, Debian 13 and Amazon Linux 2023 and compared with the container results; any difference is explained here.
+Container images can differ from installer and cloud images. The host harness results published here describe the tested container images and their recorded digests, not every cloud or installer image of the same version.
 
-**Status:** container-only validation so far. The three-distribution cloud VM cross-check has not yet been recorded; it is a required step before wave 1 results are published.
+**Status:** container-only validation so far. A cloud VM cross-check for Ubuntu 24.04, Debian 13 and Amazon Linux 2023 is planned; differences found there will be recorded here and in the changelog.
 
 ## Automation and change control
 
