@@ -17,7 +17,9 @@ The Post-Quantum Index answers one question per measured artifact and test case:
 
 ## What an entry is
 
-The unit is one test case: **product**, **version**, **platform**, **role** (server or client) and **configuration** (default or one named, documented setting). A product page collects its test cases.
+The unit is one test case: **product**, **version**, **image variant**, **platform**, **role** (server or client) and **configuration** (default or one named, documented setting). The case key includes the variant (`nginx/1.31/server/default/debian`). Every result also records the image digest, base OS, TLS library name and version, the exact command that ran, and the evidence level. A version page collects its test cases.
+
+Headlines describe the measured artifact, not the product in the abstract: for example, “The official nginx 1.31 Docker image negotiates post-quantum key exchange by default.” nginx inherits that behaviour from the OpenSSL build in its base image; the page explains the cause and how to check another build (`nginx -V`).
 
 Verdicts are derived mechanically from one pq-doctor JSON row:
 
@@ -28,7 +30,7 @@ Verdicts are derived mechanically from one pq-doctor JSON row:
 | `not_ready` | Not PQ ready | row status `not_pq` |
 | `unknown` | Could not judge | row status `unknown`, or the test failed to start or timed out |
 
-The headline per version is one of **Ready by default**, **Ready after configuration**, **Not ready**, **Could not test** or **Untested**. Each result records the measured image variant, digest, base OS and TLS library version; a failure to pull, start or probe is **Could not test** and is never rendered as a verdict. The first ready version (by default and after configuration) is the lowest tested version with a ready result. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
+The headline per version is one of **Ready by default**, **Ready after configuration**, **Not ready**, **Could not test** or **Untested**. Each result records the measured image variant, digest, base OS and TLS library version; a failure to pull, start or probe is **Could not test** and is never rendered as a verdict. The first ready version (by default and after configuration) is the lowest tested version with a ready result; the version history walks backwards from newest until the first version that does not negotiate PQ key exchange, and stops there. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
 
 Evidence level is stored per test case: `negotiated` (a handshake ran and the group was read back), `configured` (read from configuration/version, with no handshake possible), or `asserted` (upstream documentation only; shown as **untested** and not a published verdict).
 
