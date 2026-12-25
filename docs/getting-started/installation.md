@@ -72,7 +72,7 @@ pq-doctor is a single binary with no runtime dependencies. Pick whichever instal
     sudo dnf install pq-doctor
     ```
 
-    Native Fedora COPR repository, x86_64 and aarch64 (Fedora 43 and 44 builds). `sudo dnf upgrade pq-doctor` picks up new builds.
+    Native Fedora COPR repository, x86_64 and aarch64 (Fedora 43 and 44 builds). `sudo dnf upgrade pq-doctor` picks up new builds. The in-repo source spec for Fedora/EPEL-style builds is in `packaging/fedora/`.
 
 === "openSUSE (OBS)"
 
