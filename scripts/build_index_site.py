@@ -807,46 +807,61 @@ def render_version(
             'The history walk continues into older versions as they are measured.</div>'
         )
     parts.append('<div class="table-wrap"><table class="version-table"><thead><tr>'
-                 '<th>Version</th><th>Headline</th><th>Tested as</th><th>Page</th>'
+                 '<th>Version</th><th>Result</th><th>Key exchange</th><th>Page</th>'
                  '</tr></thead><tbody>')
     for listed in reversed(versions):
         listed_info = lib.headline_for_version(product, listed, results)
         if listed == version:
             link = '<span class="current-page-mark">This page</span>'
         else:
-            link = f'<a href="{esc(version_url(product, listed))}">Open →</a>'
+            link = f'<a class="table-action" href="{esc(version_url(product, listed))}">Open →</a>'
         ready_mark = ' <span class="version-ready-tag">Ready since</span>' if listed == ready_since else ""
         row_class = ' class="is-current-row"' if listed == version else ""
         evidence = evidence_levels_for(product, listed, results)
+        listed_exact = version_exact_labels(product, listed, results)
+        exact_line = f'<span class="version-exact">tested {esc(listed_exact)}</span>' if listed_exact else ""
+        kex = str(listed_info.get("key_exchange") or "")
+        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
         parts.append(
-            f'<tr{row_class}><td><strong>{esc(listed)}</strong>{ready_mark}</td>'
-            f'<td>{headline_pill(listed_info["headline"])}'
-            f'<div class="row-evidence">evidence: {esc(evidence)}</div></td>'
-            f'<td>{esc(version_exact_labels(product, listed, results) or "—")}</td>'
+            f'<tr{row_class}><td><div class="version-main">'
+            f'<span class="version-number">{esc(listed)}</span>{ready_mark}{exact_line}</div></td>'
+            f'<td><div class="status-stack">{headline_pill(listed_info["headline"])}'
+            f'<span class="row-evidence">evidence: {esc(evidence)}</span></div></td>'
+            f'<td>{kex_markup}</td>'
             f'<td>{link}</td></tr>'
         )
     parts.append("</tbody></table></div>")
 
     parts.append('<h2 id="cases">Measured cases</h2>')
+    parts.append(
+        f'<p class="section-lead">Cases measured for {esc(name)} {esc(version)}. '
+        'Each row jumps to the command, output and raw JSON in Evidence.</p>'
+    )
     parts.append('<div class="table-wrap"><table><thead><tr>'
-                 '<th>Case</th><th>Verdict</th><th>Key exchange</th><th>Evidence</th>'
+                 '<th>Test</th><th>Result</th><th>Key exchange</th><th>Evidence</th>'
                  '</tr></thead><tbody>')
     for case in cases:
         key = lib.case_key(product, case)
         result = results.get(key)
         verdict = result.get("verdict") if result else None
         config_label = "default" if case.get("config") == "default" else str(case.get("config_label") or case.get("config"))
+        variant = lib.case_variant(case)
         anchor = f"case-{key.replace('/', '-')}"
         case_label = (
-            f'<strong>{esc(case["role"])}</strong><br>'
-            f'<span class="muted small">{esc(config_label)}</span>'
+            f'<div class="test-main"><strong>{esc(case["role"])}</strong>'
+            f'<span class="test-meta">{esc(config_label)} · {esc(variant)}</span></div>'
         )
-        details = f'<a href="#{esc(anchor)}">Evidence ↓</a>' if result else '<span class="muted">Not run yet</span>'
-        evidence = f'<div class="row-evidence">evidence: {esc(result.get("evidence_level") if result else "—")}</div>'
+        details = (
+            f'<a class="table-action" href="#{esc(anchor)}">Jump to evidence ↓</a>'
+            if result else '<span class="muted">Not run yet</span>'
+        )
+        evidence = f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") if result else "—")}</span>'
+        kex = str((result or {}).get("key_exchange") or "")
+        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
         parts.append(
             f'<tr><td>{case_label}</td>'
-            f'<td>{status_pill(verdict)}{evidence}</td>'
-            f'<td>{esc((result or {}).get("key_exchange") or "—")}</td>'
+            f'<td><div class="status-stack">{status_pill(verdict)}{evidence}</div></td>'
+            f'<td>{kex_markup}</td>'
             f'<td>{details}</td></tr>'
         )
     parts.append("</tbody></table></div>")
