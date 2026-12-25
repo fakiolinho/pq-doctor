@@ -1,0 +1,41 @@
+id: ruby
+name: Ruby
+category: languages
+homepage: https://www.ruby-lang.org/
+versions_source: https://endoflife.date/api/ruby.json
+security_contact: https://www.ruby-lang.org/en/security/
+wave: 2
+usage_rank: 5
+summary: Ruby Net::HTTP client using the bundled OpenSSL extension with default settings.
+check_command: ruby -rnet/http -e "puts Net::HTTP.get(URI('https://your-server/cdn-cgi/trace'))"
+version_command: ruby --version
+published: true
+cases:
+  - version: "3.2"
+    platform: docker.io/library/ruby:3.2
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/ruby/request.rb
+    client_command: ruby /pq-index/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "3.3"
+    platform: docker.io/library/ruby:3.3
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/ruby/request.rb
+    client_command: ruby /pq-index/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "3.4"
+    platform: docker.io/library/ruby:3.4
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/ruby/request.rb
+    client_command: ruby /pq-index/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+    config: default
+asserted: []

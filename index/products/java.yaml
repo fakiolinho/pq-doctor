@@ -1,0 +1,41 @@
+id: java
+name: Java (OpenJDK)
+category: languages
+homepage: https://openjdk.org/
+versions_source: https://endoflife.date/api/java.json
+security_contact: https://openjdk.org/groups/vulnerability/report
+wave: 2
+usage_rank: 3
+summary: Java HttpClient from Eclipse Temurin JDK images with default TLS provider settings.
+check_command: java Request.java https://your-server/cdn-cgi/trace
+version_command: java -version 2>&1
+published: true
+cases:
+  - version: "21"
+    platform: docker.io/library/eclipse-temurin:21-jdk
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/java/Request.java
+    client_command: java /pq-index/clients/java/Request.java https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "25"
+    platform: docker.io/library/eclipse-temurin:25-jdk
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/java/Request.java
+    client_command: java /pq-index/clients/java/Request.java https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "27"
+    platform: docker.io/library/eclipse-temurin:27-jdk
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/java/Request.java
+    client_command: java /pq-index/clients/java/Request.java https://subject:8443/cdn-cgi/trace
+    config: default
+asserted: []

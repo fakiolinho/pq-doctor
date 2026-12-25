@@ -1,0 +1,25 @@
+id: rust
+name: Rust (rustls)
+category: languages
+homepage: https://rustls.dev/
+versions_source: https://github.com/rustls/rustls/releases
+security_contact: https://github.com/rustls/rustls/security/policy
+wave: 2
+usage_rank: 8
+summary: rustls HTTPS client with its default aws-lc-rs crypto provider.
+check_command: pq-rust-client https://your-server/cdn-cgi/trace
+version_command: /usr/local/bin/pq-rust-client --version
+published: true
+cases:
+  - version: "0.23"
+    platform: "dockerfile:index/harness/clients/rust/Dockerfile"
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/rust/main.rs
+    client_command: /usr/local/bin/pq-rust-client https://subject:8443/cdn-cgi/trace
+    config: default
+asserted:
+  - claim: "rustls 0.23 with aws-lc-rs offers X25519MLKEM768 by default."
+    source: https://docs.rs/rustls/latest/rustls/manual/_02_configuration/index.html

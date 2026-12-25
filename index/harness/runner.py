@@ -392,6 +392,54 @@ def kex_verdict(kex: str) -> str:
     return "not_ready"
 
 
+def generate_client_test_certs(tls_dir: Path) -> tuple[Path, Path, Path]:
+    """Create a test CA and a leaf for subject so every client verifies a real chain."""
+    tls_dir.mkdir(parents=True, exist_ok=True)
+    ca_cert = tls_dir / "tls.crt"
+    ca_key = tls_dir / "ca.key"
+    leaf_key = tls_dir / "leaf.key"
+    leaf_csr = tls_dir / "leaf.csr"
+    leaf_cert = tls_dir / "leaf.crt"
+    ext = tls_dir / "leaf.ext"
+    ca_config = tls_dir / "ca.cnf"
+    ca_config.write_text(
+        "[req]\n"
+        "distinguished_name=dn\n"
+        "[dn]\n"
+        "[v3_ca]\n"
+        "basicConstraints=critical,CA:TRUE\n"
+        "keyUsage=critical,keyCertSign,cRLSign\n"
+        "subjectKeyIdentifier=hash\n"
+        "authorityKeyIdentifier=keyid:always\n",
+        encoding="utf-8",
+    )
+    run([
+        "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+        "-subj", "/CN=PQ Index Test CA", "-keyout", str(ca_key), "-out", str(ca_cert),
+        "-config", str(ca_config), "-extensions", "v3_ca",
+    ], timeout=60)
+    ext.write_text(
+        "[v3_leaf]\n"
+        "subjectAltName=DNS:subject,DNS:localhost,IP:127.0.0.1\n"
+        "basicConstraints=CA:FALSE\n"
+        "keyUsage=digitalSignature,keyEncipherment\n"
+        "extendedKeyUsage=serverAuth\n"
+        "subjectKeyIdentifier=hash\n"
+        "authorityKeyIdentifier=keyid,issuer\n",
+        encoding="utf-8",
+    )
+    run([
+        "openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+        "-subj", "/CN=subject", "-keyout", str(leaf_key), "-out", str(leaf_csr),
+    ], timeout=60)
+    run([
+        "openssl", "x509", "-req", "-in", str(leaf_csr),
+        "-CA", str(ca_cert), "-CAkey", str(ca_key), "-CAcreateserial", "-days", "2",
+        "-extfile", str(ext), "-extensions", "v3_leaf", "-out", str(leaf_cert),
+    ], timeout=60)
+    return ca_cert, leaf_cert, leaf_key
+
+
 def harness_client_tls(
     product: dict[str, Any],
     case: dict[str, Any],
@@ -404,7 +452,7 @@ def harness_client_tls(
     network = unique_name("pq-index-net")
     server = unique_name("pq-index-trace")
     tls_dir = out_dir / "tls"
-    tls_dir.mkdir(parents=True, exist_ok=True)
+    _, leaf_cert, leaf_key = generate_client_test_certs(tls_dir)
     clients_dir = lib.INDEX_DIR / "harness" / "clients"
     docker("network", "create", network)
     try:
@@ -417,18 +465,22 @@ def harness_client_tls(
             PROBER_IMAGE,
             "trace-server",
             "--listen", "0.0.0.0:8443",
-            "--cert-out", "/tls/tls.crt",
-            "--name", "subject",
+            "--cert", f"/tls/{leaf_cert.name}",
+            "--key", f"/tls/{leaf_key.name}",
             timeout=60,
         )
-        cert = tls_dir / "tls.crt"
         deadline = time.time() + 30
-        while not cert.exists() and time.time() < deadline:
-            time.sleep(0.5)
-        if not cert.exists():
+        listening = False
+        while time.time() < deadline:
+            logs = docker("logs", server, check=False, timeout=30)
+            if "listening on" in logs.stdout + logs.stderr:
+                listening = True
+                break
+            time.sleep(0.2)
+        if not listening:
             logs = docker("logs", server, check=False, timeout=30)
             raise RuntimeError(
-                "trace-server did not write its certificate: "
+                "trace-server did not start listening: "
                 + (logs.stdout + logs.stderr)[-2000:]
             )
         client_command = case.get("client_command")

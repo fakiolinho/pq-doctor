@@ -1,0 +1,54 @@
+// One HTTPS GET using Go's standard library and the test CA.
+package main
+
+import (
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+)
+
+func main() {
+	url := "https://subject:8443/cdn-cgi/trace"
+	if len(os.Args) > 1 {
+		url = os.Args[1]
+	}
+	caPath := os.Getenv("PQ_INDEX_CA")
+	if caPath == "" {
+		caPath = "/pq-index/tls/tls.crt"
+	}
+	pem, err := os.ReadFile(caPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		fmt.Fprintln(os.Stderr, "could not parse CA certificate")
+		os.Exit(1)
+	}
+	client := &http.Client{
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{RootCAs: pool},
+		},
+	}
+	resp, err := client.Get(url)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if resp.StatusCode != 200 || !strings.Contains(string(body), "kex=") {
+		fmt.Fprintf(os.Stderr, "unexpected response %d\n", resp.StatusCode)
+		os.Exit(1)
+	}
+	os.Stdout.Write(body)
+}

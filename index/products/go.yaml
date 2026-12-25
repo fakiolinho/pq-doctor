@@ -1,0 +1,50 @@
+id: go
+name: Go
+category: languages
+homepage: https://go.dev/
+versions_source: https://endoflife.date/api/go.json
+security_contact: https://go.dev/security/policy
+wave: 2
+usage_rank: 6
+summary: Go net/http client using crypto/tls defaults and the Go standard library.
+check_command: go run ./client https://your-server/cdn-cgi/trace
+version_command: go version
+published: true
+cases:
+  - version: "1.23"
+    platform: docker.io/library/golang:1.23
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/go/main.go
+    client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+    client_env:
+      GOCACHE: /tmp/go-build
+      GOPATH: /tmp/go
+    config: default
+  - version: "1.24"
+    platform: docker.io/library/golang:1.24
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/go/main.go
+    client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+    client_env:
+      GOCACHE: /tmp/go-build
+      GOPATH: /tmp/go
+    config: default
+  - version: "1.25"
+    platform: docker.io/library/golang:1.25
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/go/main.go
+    client_command: go run /pq-index/clients/go/main.go https://subject:8443/cdn-cgi/trace
+    client_env:
+      GOCACHE: /tmp/go-build
+      GOPATH: /tmp/go
+    config: default
+asserted: []
