@@ -1,0 +1,62 @@
+name: Packaging recipes
+
+# Renders and installs the in-repo FreeBSD port and Fedora/EPEL RPM spec so the
+# recipes are verified on real OS packages before they are submitted.
+
+on:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/packaging.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packaging/**"
+      - ".github/workflows/packaging.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fedora-rpm:
+    name: Fedora and EPEL RPM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build and install in Fedora and AlmaLinux 9
+        run: packaging/fedora/test-rpm.sh
+
+  freebsd-port:
+    name: FreeBSD port
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: "15.1"
+          usesh: true
+          copyback: false
+          run: |
+            set -eux
+            SRC=$(pwd)
+            pkg install -y -q git rust cmake pkgconf portlint
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/freebsd/freebsd-ports.git /usr/ports
+            cd /usr/ports && git sparse-checkout set Mk Templates
+            mkdir -p /usr/ports/security
+            cp -R "$SRC/packaging/freebsd/security/pq-doctor" /usr/ports/security/pq-doctor
+            cd /usr/ports/security/pq-doctor
+            portlint -AC
+            make BATCH=yes NO_DEPENDS=yes clean fetch checksum extract patch configure build stage check-plist
+            make BATCH=yes NO_DEPENDS=yes package
+            pkg add -f work/pkg/pq-doctor-*.pkg
+            /usr/local/bin/pq-doctor --version
+            /usr/local/bin/pq-doctor --brief --offline >/dev/null
+            test -s /usr/local/share/man/man1/pq-doctor.1.gz
+            test -s /usr/local/share/bash-completion/completions/pq-doctor
+            test -s /usr/local/share/zsh/site-functions/_pq-doctor
+            test -s /usr/local/share/fish/vendor_completions.d/pq-doctor.fish
