@@ -36,6 +36,9 @@ pq-doctor cloud aws --from-json ./aws-out/ --json -o aws.json
 
 `--from-json` takes files and directories (their `*.json` files, not recursive), and is repeatable. The same saved JSON can be attached to an attestation with `pq-doctor attest ... --cloud aws|gcp|azure --cloud-json DIR`, which adds its cloud/KMS data-at-rest rows to `cloud-evidence.json`.
 
+**Local playground.** [`scripts/aws-playground.sh`](https://github.com/fakiolinho/pq-doctor/blob/main/scripts/aws-playground.sh) starts [Moto](https://github.com/getmoto/moto) in Docker, seeds KMS, S3, DynamoDB, RDS, Redshift, ElastiCache, OpenSearch, ECR, EFS, EBS, ACM, ELBv2 and API Gateway resources through the real AWS CLI, runs `pq-doctor cloud aws --online`, and asserts the resulting rows, statuses and fixes (30 rows across 16 checks). It needs Docker, the AWS CLI, Python 3 and a built binary; it never reads your AWS credentials or contacts AWS (`KEEP_PLAYGROUND=1` leaves the container running for inspection). It verifies the AWS CLI/API response contract and fetch path against an emulator; run it before shipping a new AWS check or changing an API call, and also verify against a real sandbox account. Google Cloud and Azure control-plane list APIs have no complete free local emulator: their live-fetch paths are covered by fake-CLI tests and saved CLI JSON fixtures in `tests/fixtures/cloud/`, and service-specific emulators (for example `fake-gcs-server`, Spanner/Bigtable emulators, Azurite or the Cosmos DB emulator) can supplement them where applicable.
+
+
 ## The report
 
 | Field | AWS | Google Cloud | Azure |

@@ -225,6 +225,10 @@ fn aws_from_saved_output() {
             ),
         ]
     );
+    assert!(!v["findings"].as_array().unwrap().iter().any(|f| f["layer"]
+        .as_str()
+        .unwrap()
+        .contains("snap-ffffffffffffffff")));
     assert_eq!(
         by_check(&v, "aws-ebs-default-encryption"),
         [

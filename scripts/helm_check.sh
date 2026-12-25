@@ -53,10 +53,26 @@ for f in "$root/$chart"/ci/*-values.yaml; do
   [ "$name" = cluster ] && continue
   render "$name" -f "$chart/ci/$(basename "$f")"
 done
+kubeconform() { # <render-file> <kubernetes-version>
+  local f=$1 k=$2 log="$work/kubeconform-$k.log" attempt
+  for attempt in 1 2 3 4; do
+    if docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary -kubernetes-version "$k" < "$f" >"$log" 2>&1; then
+      cat "$log"
+      return 0
+    fi
+    if [ "$attempt" -lt 4 ] && grep -q 'failed downloading schema' "$log"; then
+      echo "kubeconform: transient schema download failure (attempt $attempt); retrying..." >&2
+      sleep $((attempt * 2))
+      continue
+    fi
+    cat "$log"
+    return 1
+  done
+}
 for k in $KUBE_VERSIONS; do
   for f in "$work"/chart-*.yaml; do
     echo "-- $(basename "$f" .yaml) on Kubernetes $k"
-    docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary -kubernetes-version "$k" < "$f"
+    kubeconform "$f" "$k"
   done
 done
 # kubeVersion: a cluster older than 1.25 is refused.
