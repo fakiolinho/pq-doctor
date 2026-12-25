@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.61.0 - 2026-12-25
+
 ### Added
 
 - **FreeBSD port and Fedora/EPEL packaging recipes.** `packaging/freebsd/security/pq-doctor` contains the FreeBSD port skeleton (`USES=cargo`, `Makefile.crates`, `distinfo`, `pkg-descr`), built/installed/packaged and linted on real FreeBSD 15.1. `packaging/fedora/pq-doctor.spec` plus `make-vendor-tarball.sh` build the release source with vendored crates and install completions/man page, verified in Fedora 43 and AlmaLinux 9 (EPEL-like) containers. Adds the path-filtered `Packaging recipes` CI workflow; port submission/EPEL review still need external accounts/reviewers.
