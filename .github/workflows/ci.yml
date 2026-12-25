@@ -369,6 +369,24 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: cargo publish --dry-run --locked
 
+  cloud-playground:
+    name: Cloud playground (AWS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked
+      - name: Ensure AWS CLI
+        run: |
+          if ! command -v aws >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y awscli
+          fi
+      - run: scripts/aws-playground.sh
+        env:
+          PQ_DOCTOR_BIN: target/debug/pq-doctor
+
   msrv:
     name: Minimum Rust (rust-version in Cargo.toml)
     runs-on: ubuntu-latest
@@ -386,7 +404,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, prebuild, e2e-scope, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css, helm]
+    needs: [test, prebuild, e2e-scope, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css, helm, cloud-playground]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded
