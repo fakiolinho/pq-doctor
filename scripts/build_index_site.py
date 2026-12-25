@@ -20,6 +20,19 @@ from typing import Any
 import markdown
 import yaml
 
+try:
+    from pygments import highlight as pygments_highlight
+    from pygments.formatters import HtmlFormatter
+    from pygments.lexers import TextLexer, get_lexer_by_name, guess_lexer
+    from pygments.util import ClassNotFound
+except ImportError:  # pragma: no cover - the build requirements pin Pygments
+    pygments_highlight = None
+    HtmlFormatter = None
+    TextLexer = None
+    get_lexer_by_name = None
+    guess_lexer = None
+    ClassNotFound = Exception
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -104,13 +117,34 @@ def one_sentence(product: dict[str, Any], results: dict[str, dict[str, Any]]) ->
     return f"{name} has not been tested yet."
 
 
-def code_block(code: str, *, copy_id: str | None = None) -> str:
+def highlight_code(code: str, language: str | None = None) -> tuple[str, str]:
+    """Return (highlighted HTML, language name). Falls back to escaped text."""
+    text = code.rstrip()
+    if pygments_highlight is None or HtmlFormatter is None or TextLexer is None:
+        return esc(text), language or "text"
+    try:
+        if language:
+            lexer = get_lexer_by_name(language)
+        else:
+            try:
+                lexer = guess_lexer(text)
+            except ClassNotFound:
+                lexer = TextLexer()
+    except ClassNotFound:
+        lexer = TextLexer()
+    rendered = pygments_highlight(text, lexer, HtmlFormatter(nowrap=True))
+    return rendered.rstrip("\n"), getattr(lexer, "name", language or "text")
+
+
+def code_block(code: str, *, copy_id: str | None = None, language: str | None = None) -> str:
     ident = f' id="{esc(copy_id)}"' if copy_id else ""
     target = f' data-copy-target="{esc(copy_id)}"' if copy_id else ""
+    highlighted, language_name = highlight_code(code, language)
     return (
         '<div class="code-block">'
-        f'<button class="copy-btn" type="button"{target}>Copy</button>'
-        f"<pre><code{ident}>{esc(code.rstrip())}</code></pre>"
+        f'<button class="copy-btn" type="button"{target} aria-label="Copy code">Copy</button>'
+        f'<pre><code{ident} class="language-{esc(language_name.lower().replace(" ", "-"))}">'
+        f"{highlighted}</code></pre>"
         "</div>"
     )
 
@@ -155,7 +189,11 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
     parts.append("</div></nav>")
     parts.append(
         '<div class="sidebar-foot">'
-        '<button class="theme-toggle" id="theme-toggle" type="button">Dark mode</button>'
+        '<div class="theme-switcher" role="group" aria-label="Color theme">'
+        '<button class="theme-option" type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">System</button>'
+        '<button class="theme-option" type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">Light</button>'
+        '<button class="theme-option" type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">Dark</button>'
+        "</div>"
         '<a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">GitHub</a>'
         "</div>"
     )
@@ -195,9 +233,11 @@ def shell(
         f'<link rel="canonical" href="{esc(canonical)}">' if canonical else ""
     )
     theme_script = (
-        '<script>(function(){var t=null;try{t=localStorage.getItem("pq-index-theme");}catch(e){}'
-        'if(!t){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}'
-        'document.documentElement.setAttribute("data-theme",t);})();</script>'
+        '<script>(function(){var r=document.documentElement,c="system",s=null;'
+        'try{s=localStorage.getItem("pq-index-theme");}catch(e){}'
+        'if(s==="light"||s==="dark"||s==="system"){c=s;}'
+        'var t=c==="system"?(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):c;'
+        'r.setAttribute("data-theme",t);r.setAttribute("data-theme-choice",c);})();</script>'
     )
     return (
         "<!doctype html>\n"
@@ -382,6 +422,17 @@ def unix_date(value: Any) -> str:
         return ""
 
 
+def raw_report_url(result: dict[str, Any] | None) -> str | None:
+    """Publish raw reports from the Worker site so links never depend on a branch."""
+    raw = str((result or {}).get("raw_report") or "").lstrip("/")
+    if not raw:
+        return None
+    marker = "index/results/"
+    if marker in raw:
+        raw = raw.split(marker, 1)[1]
+    return f"/pq-index/data/{raw}"
+
+
 def render_case_evidence(
     product: dict[str, Any],
     case: dict[str, Any],
@@ -411,8 +462,8 @@ def render_case_evidence(
     links: list[str] = []
     if result.get("run_url"):
         links.append(f'<a href="{esc(result["run_url"])}" target="_blank" rel="noopener">CI run</a>')
-    if result.get("raw_report"):
-        raw_url = f"https://github.com/fakiolinho/pq-doctor/blob/main/{str(result['raw_report']).lstrip('/')}"
+    raw_url = raw_report_url(result)
+    if raw_url:
         links.append(f'<a href="{esc(raw_url)}" target="_blank" rel="noopener">Raw report</a>')
 
     terminal = [
@@ -425,12 +476,14 @@ def render_case_evidence(
         f"digest={digest or '—'}",
         f"pq_doctor_version={result.get('pq_doctor_version', '—')} tested_at={result.get('tested_at', '—')}",
     ]
+    terminal_id = f"term-{key.replace('/', '-')}"
     parts = [
         f'<div class="evidence-card" id="case-{esc(key.replace("/", "-"))}">',
         f'<div class="evidence-head"><div><code>{esc(key)}</code>'
         f'{(" · " + " · ".join(links)) if links else ""}</div>{status_pill(verdict)}</div>',
         f'<div class="terminal"><div class="terminal-bar">pq-doctor · {esc(layer)}</div>'
-        f'<pre>{esc(chr(10).join(terminal))}</pre></div>',
+        f'<button class="copy-btn" type="button" data-copy-target="{esc(terminal_id)}" aria-label="Copy terminal output">Copy</button>'
+        f'<pre><code id="{esc(terminal_id)}">{esc(chr(10).join(terminal))}</code></pre></div>',
     ]
     facts = [
         ("Key exchange", key_exchange or "—"),
@@ -487,10 +540,296 @@ def render_case_evidence(
     if raw_payload is not None:
         parts.append(
             '<details class="raw-json"><summary>Raw pq-doctor finding JSON</summary>'
-            f'<pre>{esc(json.dumps(raw_payload, indent=2, sort_keys=False))}</pre></details>'
+            + code_block(
+                json.dumps(raw_payload, indent=2, sort_keys=False),
+                copy_id=f"raw-{key.replace('/', '-')}",
+                language="json",
+            )
+            + "</details>"
         )
     parts.append("</div>")
     return "".join(parts)
+
+
+def version_url(product: dict[str, Any], version: str) -> str:
+    return f"/pq-index/{product['id']}/{version}/"
+
+
+def version_sentence(product: dict[str, Any], version: str, results: dict[str, dict[str, Any]]) -> str:
+    info = lib.headline_for_version(product, version, results)
+    name = product["name"]
+    headline = info["headline"]
+    if headline == lib.HEADLINE_READY_DEFAULT:
+        return f"{name} {version} is post-quantum ready by default."
+    if headline == lib.HEADLINE_READY_CONFIG:
+        return f"{name} {version} is not post-quantum ready by default, but is ready after configuration."
+    if headline == lib.HEADLINE_NOT_READY:
+        return f"{name} {version} is not post-quantum ready in the tested configuration."
+    return f"{name} {version} has not been tested yet."
+
+
+def version_exact_labels(product: dict[str, Any], version: str, results: dict[str, dict[str, Any]]) -> str:
+    exact: list[str] = []
+    for case in lib.cases_for_version(product, version):
+        result = results.get(lib.case_key(product, case))
+        if result and result.get("version_exact") and str(result["version_exact"]) not in exact:
+            exact.append(str(result["version_exact"]))
+    return ", ".join(exact)
+
+
+def version_chip(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+    *,
+    current: str | None = None,
+    boundary: str | None = None,
+) -> str:
+    info = lib.headline_for_version(product, version, results)
+    classes = "version-chip"
+    if version == current:
+        classes += " is-current"
+    current_attr = ' aria-current="page"' if version == current else ""
+    boundary_tag = '<span class="version-boundary-tag">first not ready</span>' if version == boundary else ""
+    return (
+        f'<a class="{classes}" href="{esc(version_url(product, version))}"{current_attr}>'
+        f'<span class="version-chip-name">{esc(version)}{boundary_tag}</span>'
+        f'{headline_pill(info["headline"])}</a>'
+    )
+
+
+def render_version_switcher(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+    *,
+    current: str | None = None,
+    boundary: str | None = None,
+) -> str:
+    parts = [
+        f'<nav class="version-switcher" aria-label="Versions of {esc(product["name"])}">'
+        '<span class="version-switcher-label">Versions</span>'
+    ]
+    for version in reversed(lib.product_versions(product)):
+        parts.append(version_chip(product, version, results, current=current, boundary=boundary))
+    parts.append("</nav>")
+    return "".join(parts)
+
+
+def render_make_ready(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str:
+    cases = lib.cases_for_version(product, version)
+    named_cases = [c for c in cases if c.get("config") != "default"]
+    default_ready = any(
+        (results.get(lib.case_key(product, c)) or {}).get("verdict") == "ready"
+        for c in cases
+        if c.get("config") == "default"
+    )
+    parts: list[str] = []
+    if not named_cases:
+        if default_ready:
+            parts.append('<div class="callout"><strong>Ready by default.</strong> No configuration change is needed.</div>')
+        elif any(lib.case_key(product, c) in results for c in cases):
+            parts.append('<div class="callout">No tested configuration makes this version ready yet.</div>')
+        else:
+            parts.append('<div class="callout">This version has not been tested yet. The method and raw evidence will appear here after the first run.</div>')
+        return "".join(parts)
+    ready_named = [
+        c for c in named_cases
+        if (results.get(lib.case_key(product, c)) or {}).get("verdict") == "ready"
+    ]
+    for case in (ready_named or named_cases):
+        label = case.get("config_label") or case.get("config")
+        parts.append(f'<div class="card"><strong>{esc(label)}</strong>')
+        try:
+            cfg_path = lib.find_config_file(str(case.get("config_file", "")))
+            parts.append(code_block(cfg_path.read_text(encoding="utf-8"), copy_id=f"cfg-{product['id']}-{case['version']}-{case['config']}"))
+        except FileNotFoundError:
+            parts.append(f'<p class="muted small">Configuration file <code>{esc(case.get("config_file"))}</code> is not in the repository yet.</p>')
+        if case.get("config_doc"):
+            parts.append(f'<a class="button secondary" href="{esc(case["config_doc"])}" target="_blank" rel="noopener">Upstream documentation</a>')
+        parts.append("</div>")
+    if not ready_named:
+        parts.append('<div class="callout">The named configuration is recorded, but no tested configuration makes this version ready yet.</div>')
+    return "".join(parts)
+
+
+def render_version(
+    product: dict[str, Any],
+    version: str,
+    products: list[dict[str, Any]],
+    results: dict[str, dict[str, Any]],
+    changelog: list[dict[str, Any]],
+    config: dict[str, Any],
+    now: datetime,
+    site_base: str,
+) -> str:
+    stale_days = int(config.get("stale_days", 30))
+    name = product["name"]
+    pq_version = str(config.get("pq_doctor_version", ""))
+    info = lib.headline_for_version(product, version, results)
+    versions = lib.product_versions(product)
+    boundary = lib.readiness_boundary(product, results)
+    cases = lib.cases_for_version(product, version)
+    exact = version_exact_labels(product, version, results)
+    sentence = version_sentence(product, version, results)
+    version_results = [
+        result for result in (results.get(lib.case_key(product, c)) for c in cases) if result
+    ]
+    last_tested = info.get("last_tested")
+    if last_tested and any(lib.is_stale(r, stale_days, now) for r in version_results):
+        tested_fact = f'<span class="pq-stale">last tested {last_tested.strftime("%Y-%m-%d")}</span>'
+    else:
+        tested_fact = esc(last_tested.strftime("%Y-%m-%d")) if last_tested else "Untested"
+
+    toc = [
+        ("cases", "Measured cases"),
+        ("evidence", "Evidence"),
+        ("make-it-ready", "Make it ready"),
+        ("check-your-own", "Check your own"),
+        ("history", "Version history"),
+    ]
+    parts: list[str] = [
+        f'<div class="eyebrow">{esc(lib.category_label(product["category"]))} · version {esc(version)}</div>',
+        f"<h1>Is {esc(name)} {esc(version)} post-quantum ready?</h1>",
+        f'<div class="answer-card"><p>{esc(sentence)}</p>'
+        f'<div style="margin-top:0.75rem">{headline_pill(info["headline"])}</div>'
+        '<dl class="fact-row">'
+        f'<div class="fact"><dt>Tested as</dt><dd>{esc(exact or version)}</dd></div>'
+        f'<div class="fact"><dt>Default verdict</dt><dd>{esc(verdict_label(info.get("default_verdict")))}</dd></div>'
+        f'<div class="fact"><dt>After configuration</dt><dd>{esc(verdict_label(info["config_verdict"]) if info.get("config_verdict") else "—")}</dd></div>'
+        f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or "—")}</dd></div>'
+        f'<div class="fact"><dt>Signature</dt><dd>{esc(info.get("signature") or "—")}</dd></div>'
+        f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
+        f'<div class="fact"><dt>Checked with</dt><dd>pq-doctor {esc(pq_version)}</dd></div>'
+        "</dl></div>",
+        render_version_switcher(product, results, current=version, boundary=boundary),
+    ]
+
+    parts.append('<h2 id="cases">Measured cases</h2>')
+    parts.append('<div class="table-wrap"><table><thead><tr>'
+                 '<th>Role</th><th>Configuration</th><th>Verdict</th><th>Key exchange</th>'
+                 '<th>Signature</th><th>Tested as</th><th>Last tested</th><th>Evidence</th>'
+                 '</tr></thead><tbody>')
+    for case in cases:
+        key = lib.case_key(product, case)
+        result = results.get(key)
+        verdict = result.get("verdict") if result else None
+        config_label = "default" if case.get("config") == "default" else str(case.get("config_label") or case.get("config"))
+        anchor = f"case-{key.replace('/', '-')}"
+        details = f'<a href="#{esc(anchor)}">Jump to evidence</a>' if result else '<span class="muted">Not run yet</span>'
+        tested_markup = stale_markup(result, stale_days, now) if result else "Untested"
+        parts.append(
+            f'<tr><td>{esc(case["role"])}</td><td>{esc(config_label)}</td>'
+            f'<td>{status_pill(verdict)}</td>'
+            f'<td>{esc((result or {}).get("key_exchange") or "—")}</td>'
+            f'<td>{esc((result or {}).get("signature") or "—")}</td>'
+            f'<td>{esc((result or {}).get("version_exact") or "—")}</td>'
+            f'<td>{tested_markup}</td><td>{details}</td></tr>'
+        )
+    parts.append("</tbody></table></div>")
+
+    parts.append('<h2 id="evidence">Evidence</h2>')
+    parts.append(
+        f'<p class="section-lead">Each card is the actual pq-doctor finding for {esc(name)} {esc(version)}: '
+        'what negotiated, the certificate, and the fix plan printed by pq-doctor.</p>'
+    )
+    for case in cases:
+        parts.append(render_case_evidence(product, case, results.get(lib.case_key(product, case))))
+
+    parts.append('<h2 id="make-it-ready">Make it ready</h2>')
+    parts.append(render_make_ready(product, version, results))
+
+    parts.append('<h2 id="check-your-own">Check your own</h2>')
+    command = product.get("check_command")
+    if not command:
+        default_case = next((c for c in cases if c.get("config") == "default"), cases[0] if cases else {})
+        command = f"pq-doctor probe {default_case['target']}" if default_case.get("target") else "pq-doctor scan"
+    parts.append(code_block(str(command), copy_id=f"cmd-{product['id']}-{version}"))
+
+    parts.append('<h2 id="history">Version history</h2>')
+    if boundary:
+        parts.append(
+            f'<div class="callout"><strong>History stops at {esc(boundary)}.</strong> '
+            f'Walking back from the newest tested version, {esc(boundary)} is the first version '
+            'that is not post-quantum ready. Older versions are not listed.</div>'
+        )
+    else:
+        parts.append(
+            '<div class="callout">All tested versions are ready by default. '
+            'The history walk continues into older versions as they are measured.</div>'
+        )
+    parts.append(render_version_switcher(product, results, current=version, boundary=boundary))
+    parts.append('<div class="table-wrap"><table><thead><tr>'
+                 '<th>Version</th><th>Headline</th><th>Tested as</th><th>Last tested</th><th></th>'
+                 '</tr></thead><tbody>')
+    for listed in reversed(versions):
+        listed_info = lib.headline_for_version(product, listed, results)
+        listed_tested = listed_info.get("last_tested")
+        if listed == version:
+            link = '<span class="muted small">This page</span>'
+        else:
+            link = f'<a href="{esc(version_url(product, listed))}">Open {esc(listed)} evidence →</a>'
+        boundary_mark = ' <span class="version-boundary-tag">first not ready</span>' if listed == boundary else ""
+        parts.append(
+            f'<tr><td><strong>{esc(listed)}</strong>{boundary_mark}</td>'
+            f'<td>{headline_pill(listed_info["headline"])}</td>'
+            f'<td>{esc(version_exact_labels(product, listed, results) or "—")}</td>'
+            f'<td>{esc(listed_tested.strftime("%Y-%m-%d")) if listed_tested else "Untested"}</td>'
+            f'<td>{link}</td></tr>'
+        )
+    parts.append("</tbody></table></div>")
+
+    prefix = f"{product['id']}/{version}/"
+    version_changes = [e for e in changelog if str(e.get("key", "")).startswith(prefix)]
+    version_changes.sort(key=lambda e: (str(e.get("date", "")), str(e.get("key", ""))), reverse=True)
+    if version_changes:
+        parts.append('<div class="timeline">')
+        for entry in version_changes:
+            cause = entry.get("cause") or "pending"
+            run = f'<a href="{esc(entry["run_url"])}" target="_blank" rel="noopener">CI run</a>' if entry.get("run_url") else ""
+            parts.append(
+                '<div class="timeline-item">'
+                f'<div class="timeline-date">{esc(entry.get("date", ""))}</div>'
+                f'<div class="timeline-title">{esc(entry.get("from", ""))} → {esc(entry.get("to", ""))}</div>'
+                f'<div class="timeline-body"><code>{esc(entry.get("key", ""))}</code> · cause: {esc(cause)}'
+                f'{(" · " + esc(entry.get("note"))) if entry.get("note") else ""} {run}</div></div>'
+            )
+        parts.append("</div>")
+
+    parts.append(
+        '<div class="fleet-line">Disagree with this verdict? '
+        f'<a href="https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml&product={esc(product["id"])}&version={esc(version)}" target="_blank" rel="noopener">Open an Index dispute</a> with a reproduction. '
+        'Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=version" target="_blank" rel="noopener">Hammer Control</a>.</div>'
+    )
+    badge_url = f"{site_base}pq-index/badges/{product['id']}-{version}.json"
+    parts.append(
+        '<h3 style="margin-top:2rem">Badge for this version</h3>'
+        '<p class="small muted">Show the measured headline for this version on your own project page.</p>'
+        + code_block(
+            f"![post-quantum: {info['headline']}](https://img.shields.io/endpoint?url={badge_url})",
+            copy_id=f"badge-{product['id']}-{version}",
+        )
+    )
+
+    return shell(
+        title=f"Is {name} {version} post-quantum ready?",
+        description=f"{name} {version}: {sentence}",
+        products=products,
+        active=product["id"],
+        breadcrumbs=[
+            ("Overview", "/"),
+            (lib.category_label(product["category"]), "/#cat-" + product["category"]),
+            (name, f"/pq-index/{product['id']}/"),
+            (version, None),
+        ],
+        body="".join(parts),
+        toc=toc,
+        canonical=f"{site_base}pq-index/{product['id']}/{version}/",
+        site_base=site_base,
+    )
 
 
 def render_product(
@@ -507,6 +846,8 @@ def render_product(
     sentence = one_sentence(product, results)
     first_default, first_any = lib.first_ready_versions(product, results)
     pq_version = str(config.get("pq_doctor_version", ""))
+    versions = lib.product_versions(product)
+    boundary = lib.readiness_boundary(product, results)
     toc: list[tuple[str, str]] = []
     parts: list[str] = []
     parts.append(f'<div class="eyebrow">{esc(lib.category_label(product["category"]))} · measured verdict</div>')
@@ -527,9 +868,9 @@ def render_product(
     parts.append('<div class="table-wrap"><table><thead><tr>'
                  "<th>Version</th><th>Role</th><th>Default verdict</th>"
                  "<th>After configuration</th><th>Key exchange</th>"
-                 "<th>Signature</th><th>Last tested</th></tr></thead><tbody>")
+                 "<th>Signature</th><th>Last tested</th><th>Details</th></tr></thead><tbody>")
     has_rows = False
-    for version in lib.product_versions(product):
+    for version in reversed(versions):
         cases = lib.cases_for_version(product, version)
         roles: list[str] = []
         for case in cases:
@@ -545,7 +886,10 @@ def render_product(
                 continue
             has_rows = True
             exact = sorted({r.get("version_exact") for r in ([default_result] if default_result else []) + [r for _, r in named_results if r] if r and r.get("version_exact")})
-            version_label = esc(version) + (f"<br><span class=\"muted small\">tested as {esc(', '.join(exact))}</span>" if exact else "")
+            version_label = (
+                f'<a href="{esc(version_url(product, version))}"><strong>{esc(version)}</strong></a>'
+                + (f"<br><span class=\"muted small\">tested as {esc(', '.join(exact))}</span>" if exact else "")
+            )
             default_cell = status_pill(default_result.get("verdict")) if default_result else status_pill(None, "Untested")
             config_parts = []
             for c, r in named_results:
@@ -567,55 +911,60 @@ def render_product(
             else:
                 tested_cell = "Untested"
             parts.append(
-                f"<tr><td><strong>{version_label}</strong></td><td>{esc(role)}</td>"
+                f"<tr><td>{version_label}</td><td>{esc(role)}</td>"
                 f"<td>{default_cell}</td><td>{config_cell}</td>"
                 f"<td>{esc((seen or {}).get('key_exchange') or '—')}</td>"
                 f"<td>{esc((seen or {}).get('signature') or '—')}</td>"
-                f"<td>{tested_cell}</td></tr>"
+                f"<td>{tested_cell}</td>"
+                f'<td><a href="{esc(version_url(product, version))}">Evidence →</a></td></tr>'
             )
     if not has_rows:
-        parts.append('<tr><td colspan="7" class="muted">Untested — no case has run yet.</td></tr>')
+        parts.append('<tr><td colspan="8" class="muted">Untested — no case has run yet.</td></tr>')
     parts.append("</tbody></table></div>")
+    if boundary:
+        parts.append(
+            f'<div class="callout"><strong>History boundary.</strong> Walking back from the newest '
+            f'tested version, <strong>{esc(boundary)}</strong> is the first version that is not '
+            'post-quantum ready. The history stops there; older versions are not listed.</div>'
+        )
+    elif versions:
+        parts.append(
+            '<div class="callout"><strong>History boundary.</strong> All tested versions are ready by '
+            'default. The history walk continues into older versions as they are measured.</div>'
+        )
+
+    toc.append(("evidence", "Evidence"))
+    parts.append('<h2 id="evidence">Evidence by version</h2>')
+    parts.append(
+        '<p class="section-lead">Every version has its own page with the complete pq-doctor report, '
+        'certificate details, fix plan and raw finding JSON for that version.</p>'
+    )
+    parts.append('<div class="version-grid">')
+    for version in reversed(versions):
+        info = lib.headline_for_version(product, version, results)
+        exact = version_exact_labels(product, version, results)
+        boundary_tag = '<span class="version-boundary-tag">first not ready</span>' if version == boundary else ""
+        parts.append(
+            '<div class="card version-card">'
+            f'<div class="version-card-head"><strong>{esc(version)}</strong>{boundary_tag}{headline_pill(info["headline"])}</div>'
+            f'<p class="small muted">Tested as {esc(exact or version)} · '
+            f'{info.get("tested_count", 0)}/{info.get("total_count", 0)} case(s) measured</p>'
+            f'<a class="button secondary" href="{esc(version_url(product, version))}">Open {esc(version)} evidence →</a>'
+            "</div>"
+        )
+    parts.append("</div>")
 
     toc.append(("make-it-ready", "Make it ready"))
     parts.append('<h2 id="make-it-ready">Make it ready</h2>')
-    named_cases = [c for c in product.get("cases") or [] if c.get("config") != "default"]
-    ready_named = [
-        c for c in named_cases
-        if (results.get(lib.case_key(product, c)) or {}).get("verdict") == "ready"
-    ]
-    if not named_cases:
-        default_ready = any(
-            (results.get(lib.case_key(product, c)) or {}).get("verdict") == "ready"
-            for c in product.get("cases") or [] if c.get("config") == "default"
-        )
-        if default_ready:
-            parts.append('<div class="callout"><strong>Ready by default.</strong> No configuration change is needed.</div>')
-        elif any(
-            lib.case_key(product, c) in results for c in product.get("cases") or []
-        ):
-            parts.append('<div class="callout">No tested configuration makes this product ready yet.</div>')
-        else:
-            parts.append('<div class="callout">This product has not been tested yet. The method and raw evidence will appear here after the first CI run.</div>')
-        if product.get("asserted"):
-            parts.append('<div class="notice"><strong>Asserted by upstream, untested.</strong><ul>')
-            for item in product["asserted"]:
-                parts.append(f'<li>{esc(item.get("claim"))} — <a href="{esc(item.get("source"))}" target="_blank" rel="noopener">source</a> (untested)</li>')
-            parts.append("</ul></div>")
-    else:
-        for case in (ready_named or named_cases):
-            label = case.get("config_label") or case.get("config")
-            parts.append(f'<div class="card"><strong>{esc(label)}</strong>')
-            try:
-                cfg_path = lib.find_config_file(str(case.get("config_file", "")))
-                parts.append(code_block(cfg_path.read_text(encoding="utf-8"), copy_id=f"cfg-{product['id']}-{case['version']}-{case['config']}"))
-            except FileNotFoundError:
-                parts.append(f'<p class="muted small">Configuration file <code>{esc(case.get("config_file"))}</code> is not in the repository yet.</p>')
-            if case.get("config_doc"):
-                parts.append(f'<a class="button secondary" href="{esc(case["config_doc"])}" target="_blank" rel="noopener">Upstream documentation</a>')
-            parts.append("</div>")
-        if not ready_named:
-            parts.append('<div class="callout">The named configuration is recorded, but no tested configuration was ready yet.</div>')
+    latest_version = lib.latest_version(product)
+    if latest_version:
+        parts.append(f'<p class="section-lead">Configuration guidance for the newest version, {esc(latest_version)}. Each version page has its own guidance.</p>')
+        parts.append(render_make_ready(product, latest_version, results))
+    if product.get("asserted"):
+        parts.append('<div class="notice"><strong>Asserted by upstream, untested.</strong><ul>')
+        for item in product["asserted"]:
+            parts.append(f'<li>{esc(item.get("claim"))} — <a href="{esc(item.get("source"))}" target="_blank" rel="noopener">source</a> (untested)</li>')
+        parts.append("</ul></div>")
 
     toc.append(("check-your-own", "Check your own"))
     parts.append('<h2 id="check-your-own">Check your own</h2>')
@@ -624,36 +973,6 @@ def render_product(
         default_case = next((c for c in product.get("cases") or [] if c.get("config") == "default"), (product.get("cases") or [{}])[0])
         command = f"pq-doctor probe {default_case['target']}" if default_case.get("target") else "pq-doctor scan"
     parts.append(code_block(str(command), copy_id=f"cmd-{product['id']}"))
-
-    toc.append(("evidence", "Evidence"))
-    parts.append('<h2 id="evidence">Evidence</h2>')
-    parts.append('<div class="table-wrap"><table><thead><tr><th>Case</th><th>Platform</th><th>Links</th></tr></thead><tbody>')
-    for case in product.get("cases") or []:
-        key = lib.case_key(product, case)
-        result = results.get(key)
-        platform = esc(case.get("platform", ""))
-        if result and result.get("platform_digest"):
-            digest = str(result["platform_digest"])
-            short = digest[:19] + "…" if len(digest) > 20 else digest
-            platform += f'<br><span class="mono small muted">{esc(short)}</span>'
-        links = []
-        if result:
-            if result.get("run_url"):
-                links.append(f'<a href="{esc(result["run_url"])}" target="_blank" rel="noopener">CI run</a>')
-            if result.get("raw_report"):
-                raw_url = f"https://github.com/fakiolinho/pq-doctor/blob/main/{str(result['raw_report']).lstrip('/')}"
-                links.append(f'<a href="{esc(raw_url)}" target="_blank" rel="noopener">Raw report</a>')
-            if result.get("verdict") == "unknown" and result.get("detail"):
-                links.append(f'<span class="muted small">{esc(str(result["detail"])[:180])}</span>')
-        parts.append(
-            f'<tr><td><code>{esc(key)}</code></td><td>{platform}</td>'
-            f'<td>{" · ".join(links) if links else "Not run yet"}</td></tr>'
-        )
-    parts.append("</tbody></table></div>")
-    parts.append('<h3>Why these verdicts? Detailed pq-doctor evidence</h3>')
-    parts.append('<p class="small muted">Each card is the actual pq-doctor finding behind the verdict: what negotiated, the certificate, and the fix plan printed by pq-doctor.</p>')
-    for case in product.get("cases") or []:
-        parts.append(render_case_evidence(product, case, results.get(lib.case_key(product, case))))
 
     product_changes = [e for e in changelog if str(e.get("key", "")).startswith(product["id"] + "/")]
     product_changes.sort(key=lambda e: (str(e.get("date", "")), str(e.get("key", ""))), reverse=True)
@@ -678,7 +997,6 @@ def render_product(
     parts.append('<div class="fleet-line">Disagree with this verdict? '
                  f'<a href="https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml&product={esc(product["id"])}" target="_blank" rel="noopener">Open an Index dispute</a> with a reproduction. '
                  'Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=product" target="_blank" rel="noopener">Hammer Control</a>.</div>')
-    latest_version = lib.latest_version(product)
     if latest_version:
         latest_headline = lib.headline_for_version(product, latest_version, results)["headline"]
         badge_url = f"{site_base}pq-index/badges/{product['id']}-{latest_version}.json"
@@ -866,7 +1184,10 @@ def render_methodology(products: list[dict[str, Any]], site_base: str) -> str:
     source = (ROOT / "docs" / "pq-index" / "methodology.md").read_text(encoding="utf-8")
     if source.startswith("---"):
         source = source.split("---", 2)[2]
-    md = markdown.Markdown(extensions=["tables", "fenced_code", "toc"])
+    md = markdown.Markdown(
+        extensions=["tables", "fenced_code", "toc", "codehilite"],
+        extension_configs={"codehilite": {"guess_lang": True, "css_class": "highlight"}},
+    )
     rendered = md.convert(source)
     rendered = rendered.replace('href="data.md"', 'href="/pq-index/data/"')
     rendered = rendered.replace('href="index.md"', 'href="/"')
@@ -910,7 +1231,7 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
         parts.append('<div class="empty-state">No history files yet. The first CI run creates one.</div>')
     parts.append('<h2>Cite</h2>')
     parts.append(code_block(f"{attribution}. {license_name}. {site_base}pq-index/data/", copy_id="cite"))
-    parts.append('<p class="small muted">Raw pq-doctor reports are stored beside the result data in the repository under <code>index/results/raw/</code> and linked from every product page.</p>')
+    parts.append('<p class="small muted">Raw pq-doctor reports are published with the site under <code>/pq-index/data/raw/</code>, stored in the repository under <code>index/results/raw/</code>, and linked from every measured version page.</p>')
     parts.append('<p class="fleet-line">Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=data" target="_blank" rel="noopener">Hammer Control</a>.</p>')
     return shell(
         title="Data",
@@ -962,6 +1283,10 @@ def main() -> int:
             render_product(product, products, results, entries, config, now, base),
         )
         for version in lib.product_versions(product):
+            write_file(
+                SITE / "pq-index" / product["id"] / version / "index.html",
+                render_version(product, version, products, results, entries, config, now, base),
+            )
             headline = lib.headline_for_version(product, version, results)["headline"]
             colors = {
                 lib.HEADLINE_READY_DEFAULT: "brightgreen",
@@ -983,6 +1308,11 @@ def main() -> int:
         history_dst.mkdir(parents=True, exist_ok=True)
         for path in sorted(history_src.glob("*.json")):
             shutil.copy2(path, history_dst / path.name)
+    raw_src = lib.RESULTS_DIR / "raw"
+    if raw_src.exists():
+        for path in sorted(raw_src.rglob("*.json")):
+            rel = path.relative_to(raw_src)
+            write_file(SITE / "pq-index" / "data" / "raw" / rel, path.read_text(encoding="utf-8"))
 
     # 404
     not_found = shell(
@@ -1000,6 +1330,8 @@ def main() -> int:
     write_file(SITE / "robots.txt", "User-agent: *\nAllow: /\nSitemap: https://postquantumindex.org/sitemap.xml\n")
     urls = [base, f"{base}pq-index/summary/", f"{base}pq-index/changelog/", f"{base}pq-index/methodology/", f"{base}pq-index/data/"]
     urls += [f"{base}pq-index/{p['id']}/" for p in products]
+    for product in products:
+        urls += [f"{base}pq-index/{product['id']}/{version}/" for version in lib.product_versions(product)]
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     sitemap += "".join(f"  <url><loc>{esc(u)}</loc></url>\n" for u in urls)
     sitemap += "</urlset>\n"
