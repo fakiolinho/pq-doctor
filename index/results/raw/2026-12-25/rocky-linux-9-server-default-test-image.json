@@ -2,27 +2,27 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798238922,
+  "generated_at_unix": 1798239593,
   "scope": "host",
   "profile": "pq",
-  "asset": "487f293ba579",
-  "hostname": "487f293ba579",
-  "os": "Amazon Linux 2023",
+  "asset": "68b8916f63f0",
+  "hostname": "68b8916f63f0",
+  "os": "Rocky Linux 9.9",
   "counts": {
-    "pq": 2,
+    "pq": 3,
     "partial": 0,
     "not_pq": 5,
     "unknown": 0,
     "info": 1,
-    "total": 8
+    "total": 9
   },
   "coverage": {
-    "pq": 2,
+    "pq": 3,
     "partial": 0,
     "not_pq": 5,
     "unknown": 0,
-    "total": 7,
-    "percent": 28
+    "total": 8,
+    "percent": 37
   },
   "findings": [
     {
@@ -58,7 +58,7 @@
       "id": "crypto-policy:system-openssl",
       "layer": "System OpenSSL",
       "status": "not_pq",
-      "detail": "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it",
+      "detail": "OpenSSL 3.5.10 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it",
       "check": "crypto-policy",
       "fix": {
         "summary": "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.",
@@ -120,11 +120,11 @@
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
           "is_ca": true,
-          "ski": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
-          "aki": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
-          "not_before_unix": 1798234330,
-          "not_after_unix": 1798407130,
-          "sha256": "a0f37db1590079553a38941e7282f593027b9f3b451c2bfd1f21afe10980bb1b",
+          "ski": "5d35ac1cb7c5290ce046fe3bbd75fc983383ba99",
+          "aki": "5d35ac1cb7c5290ce046fe3bbd75fc983383ba99",
+          "not_before_unix": 1798239586,
+          "not_after_unix": 1798412386,
+          "sha256": "b3543219316913f6799b186991f3be3d65e7c4ab53c7f8a2e3fa2f031829de4b",
           "pq": false
         },
         "chain": [
@@ -135,11 +135,11 @@
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
             "is_ca": true,
-            "ski": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
-            "aki": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
-            "not_before_unix": 1798234330,
-            "not_after_unix": 1798407130,
-            "sha256": "a0f37db1590079553a38941e7282f593027b9f3b451c2bfd1f21afe10980bb1b",
+            "ski": "5d35ac1cb7c5290ce046fe3bbd75fc983383ba99",
+            "aki": "5d35ac1cb7c5290ce046fe3bbd75fc983383ba99",
+            "not_before_unix": 1798239586,
+            "not_after_unix": 1798412386,
+            "sha256": "b3543219316913f6799b186991f3be3d65e7c4ab53c7f8a2e3fa2f031829de4b",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -162,7 +162,7 @@
       "id": "crypto-policy:nginx-config",
       "layer": "nginx config",
       "status": "not_pq",
-      "detail": "OpenSSL 3.5.8; the crypto policy DEFAULT removes ML-KEM and nginx sets no groups of its own",
+      "detail": "OpenSSL 3.5.9; the crypto policy DEFAULT removes ML-KEM and nginx sets no groups of its own",
       "check": "crypto-policy",
       "fix": {
         "summary": "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.",
@@ -244,15 +244,23 @@
       "id": "outbound-curl:curl-outbound",
       "layer": "curl outbound",
       "status": "pq",
-      "detail": "OpenSSL 3.5.8 offers X25519MLKEM768 by default (inferred)",
+      "detail": "OpenSSL 3.5.10 offers X25519MLKEM768 by default (inferred)",
       "check": "outbound-curl",
+      "section": "outbound"
+    },
+    {
+      "id": "outbound-php:php-outbound-curl-ext",
+      "layer": "PHP outbound (curl ext)",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.10 offers X25519MLKEM768 by default (inferred)",
+      "check": "outbound-php",
       "section": "outbound"
     },
     {
       "id": "outbound-python:python-outbound",
       "layer": "Python outbound",
       "status": "pq",
-      "detail": "OpenSSL 3.5.8 offers X25519MLKEM768 by default (inferred)",
+      "detail": "OpenSSL 3.5.10 offers X25519MLKEM768 by default (inferred)",
       "check": "outbound-python",
       "section": "outbound"
     },
@@ -265,11 +273,11 @@
       "items": [
         {
           "name": "nginx :80,:443",
-          "detail": "covered above (the nginx config row) \u00b7 /usr/sbin/nginx \u00b7 pid 9"
+          "detail": "covered above (the nginx config row) \u00b7 /usr/sbin/nginx \u00b7 pid 8"
         },
         {
           "name": "sshd :22",
-          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 17"
+          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 14"
         }
       ],
       "section": "services"
@@ -431,8 +439,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798407130,
-        "id": "a0f37db1590079553a38941e7282f593027b9f3b451c2bfd1f21afe10980bb1b",
+        "not_after_unix": 1798412386,
+        "id": "b3543219316913f6799b186991f3be3d65e7c4ab53c7f8a2e3fa2f031829de4b",
         "rows": [
           "https-local:https-on-this-box"
         ]
