@@ -1,0 +1,14 @@
+# PQ readiness index configuration. Results are written only by .github/workflows/index.yml.
+pq_doctor_version: "0.61.0"
+# Canonical address of the public index site (Cloudflare Pages). The same pages
+# also ship in the pq-doctor docs site under /pq-index/.
+site_url: "https://postquantumindex.org/"
+docs_site_url: "https://fakiolinho.github.io/pq-doctor/"
+# Informational; update the workflow schedule together with this value.
+schedule: "0 5 * * 1"
+stale_days: 30
+# Days between notifying a product's security contact and publishing its first
+# "not ready" verdict. Zero means notice is sent at publication.
+notice_days: 14
+data_license: "CC BY 4.0"
+attribution: "PQ readiness index, pq-doctor, Marios Fakiolas and HelloWorld"

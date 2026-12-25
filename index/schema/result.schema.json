@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fakiolinho.github.io/pq-doctor/index/schema/result.schema.json",
+  "title": "PQ readiness index results",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "results"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "generated_at": {"type": ["string", "null"], "format": "date-time"},
+    "pq_doctor_version": {"type": ["string", "null"]},
+    "run_url": {"type": ["string", "null"], "format": "uri"},
+    "results": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/result"}
+    }
+  },
+  "$defs": {
+    "verdict": {"enum": ["ready", "partial", "not_ready", "unknown"]},
+    "evidence_level": {"enum": ["negotiated", "configured", "asserted"]},
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "id",
+        "version",
+        "version_exact",
+        "platform",
+        "platform_digest",
+        "role",
+        "config",
+        "verdict",
+        "evidence_level",
+        "key_exchange",
+        "signature",
+        "detail",
+        "finding_id",
+        "pq_doctor_version",
+        "tested_at",
+        "run_url",
+        "raw_report"
+      ],
+      "properties": {
+        "key": {"type": "string", "minLength": 5},
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+        "version": {"type": "string", "minLength": 1},
+        "version_exact": {"type": "string", "minLength": 1},
+        "platform": {"type": "string", "minLength": 1},
+        "platform_digest": {"type": "string", "minLength": 1},
+        "role": {"enum": ["server", "client"]},
+        "config": {"type": "string", "minLength": 1},
+        "verdict": {"$ref": "#/$defs/verdict"},
+        "evidence_level": {"$ref": "#/$defs/evidence_level"},
+        "key_exchange": {"type": "string"},
+        "signature": {"type": "string"},
+        "detail": {"type": "string"},
+        "finding_id": {"type": ["string", "null"]},
+        "pq_doctor_version": {"type": "string", "minLength": 1},
+        "tested_at": {"type": "string", "format": "date-time"},
+        "run_url": {"type": ["string", "null"], "format": "uri"},
+        "raw_report": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]},
+        "stale": {"type": "boolean"},
+        "last_confirmed": {"type": ["string", "null"], "format": "date-time"},
+        "last_attempt": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "tested_at": {"type": "string", "format": "date-time"},
+            "error": {"type": "string"},
+            "run_url": {"type": ["string", "null"], "format": "uri"}
+          }
+        }
+      }
+    }
+  }
+}

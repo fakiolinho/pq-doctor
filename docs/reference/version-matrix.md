@@ -1,5 +1,8 @@
 # Version matrix: languages, runtimes and common platforms
 
+!!! info "Measured versions live in the PQ readiness index"
+    This page is the curated version reference. For measured, dated verdicts with container digests, raw reports and configuration files, see the **[PQ readiness index](../pq-index/index.md)**. This page will be generated from the index once its product coverage is complete.
+
 **What “PQ ready” means here:** the transport key exchange offers hybrid ML-KEM by default — `X25519MLKEM768` in TLS 1.3, or `mlkem768x25519-sha256` / `sntrup761x25519` in SSH — and the configuration does not remove it. Certificates and signatures are still mostly classical; `pq-doctor code` inventories data-at-rest and key-custody references as source/config evidence, but deployed storage encryption and key custody are not verified. Verify the deployment with `pq-doctor scan`, `pq-doctor probe` or `pq-doctor code`, and grade live certificate/handshake signatures separately with `pq-doctor signatures`; a version number is only a starting point.
 
 !!! warning "There is no blanket “from LTS onward, everything is PQ ready” rule"

@@ -1,0 +1,92 @@
+site_name: PQ Readiness Index
+site_description: "Measured post-quantum key-exchange readiness for real software versions, with the exact setting that makes each one ready."
+site_url: https://postquantumindex.org/
+repo_url: https://github.com/fakiolinho/pq-doctor
+repo_name: fakiolinho/pq-doctor
+edit_uri: edit/main/docs/pq-index/
+copyright: MIT licensed code. CC BY 4.0 results. Copyright &copy; 2026 Marios Fakiolas and HelloWorld.
+docs_dir: .index-site/docs
+site_dir: .index-site/site
+
+theme:
+  name: material
+  custom_dir: overrides
+  logo: assets/mark-white.svg
+  favicon: assets/mark.svg
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.action.edit
+    - toc.follow
+
+plugins:
+  - search
+
+validation:
+  omitted_files: info
+  absolute_links: info
+  unrecognized_links: warn
+  anchors: warn
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/fakiolinho/pq-doctor
+
+extra_css:
+  - stylesheets/extra.css
+  - stylesheets/compass.css
+
+nav:
+  - Overview: pq-index/index.md
+  - Summary for decision makers: pq-index/summary.md
+  - Changelog: pq-index/changelog.md
+  - Methodology: pq-index/methodology.md
+  - Data: pq-index/data.md
+
+exclude_docs: |
+  requirements.txt

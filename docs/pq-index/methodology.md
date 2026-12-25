@@ -1,0 +1,98 @@
+---
+description: How the PQ readiness index defines, measures, ages and disputes each verdict.
+---
+
+# PQ readiness index methodology
+
+The PQ readiness index answers one question per software product and test case: does this version negotiate post-quantum key exchange out of the box, and if not, what documented change makes it ready?
+
+## Principles
+
+1. **Measured, never asserted.** A verdict is published only when a real test in CI produced it. Upstream documentation claims are stored as `asserted` and shown as **untested**; they are not measured verdicts.
+2. **Reproducible.** Every entry names the exact image or package, its digest, the pq-doctor version, the date and the command. The raw pq-doctor JSON report is stored beside the result.
+3. **Defaults first.** The headline describes the software as shipped. A second line shows what a documented setting achieves.
+4. **Narrow claim.** “Ready” means transport key exchange: `X25519MLKEM768` in TLS 1.3, or `mlkem768x25519-sha256` / `sntrup761x25519` in SSH. Certificates and signatures are reported separately and never change the verdict.
+5. **No ranking.** The index states facts per product. It does not score or order vendors. The summary page only counts headline outcomes and lists the five questions to ask a vendor.
+6. **Fresh.** Every entry shows when it was last tested. An entry older than the configured `stale_days` (30 days) is marked stale automatically and keeps its verdict.
+
+## What an entry is
+
+The unit is one test case: **product**, **version**, **platform**, **role** (server or client) and **configuration** (default or one named, documented setting). A product page collects its test cases.
+
+Verdicts are derived mechanically from one pq-doctor JSON row:
+
+| Verdict | Shown as | Rule |
+|---|---|---|
+| `ready` | PQ ready | row status `pq`: hybrid ML-KEM negotiated or offered by default, or `sntrup761x25519` for SSH |
+| `partial` | Partly ready | row status `partial` |
+| `not_ready` | Not PQ ready | row status `not_pq` |
+| `unknown` | Could not judge | row status `unknown`, or the test failed to start or timed out |
+
+The headline per version is one of **Ready by default**, **Ready after configuration**, **Not ready** or **Untested**. The first ready version (by default and after configuration) is the lowest tested version with a ready result. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
+
+Evidence level is stored per test case: `negotiated` (a handshake ran and the group was read back), `configured` (read from configuration/version, with no handshake possible), or `asserted` (upstream documentation only; shown as **untested** and not a published verdict).
+
+## Harness rules
+
+The index reuses pq-doctor's end-to-end infrastructure and never invents a verdict by parsing version strings.
+
+- **Host:** builds the distribution image with its own nginx, SSH server and PostgreSQL packages, starts the services, and runs `pq-doctor scan --json` inside.
+- **server-tls / server-ssh:** starts the product's pinned official image with TLS/SSH enabled using a test certificate and a second container runs `pq-doctor probe`.
+- **client-tls:** the runtime's official image makes one HTTPS request to a reference server offering `X25519MLKEM768` first; the harness reads the group the server negotiated.
+- **os-runner:** runs `pq-doctor scan --json` directly on the runner (FreeBSD in the release VM).
+- **cluster:** creates a kind cluster, installs the component with defaults, and runs `pq-doctor k8s --json` / `pq-doctor mesh --json`.
+
+Common rules:
+
+1. Two containers on a private network for every server test: subject and prober. Nothing is exposed to the internet and no public host is contacted.
+2. One test certificate is generated per run: RSA-2048, self-signed, subject `localhost`. It is classical on purpose, so only key exchange varies between cases.
+3. TLS is enabled with the smallest change: each product has one `enable-tls` file under `index/harness/server-tls/<id>/`. It may set certificate paths and turn TLS on; it may not set groups, curves, ciphers or protocol versions. Those belong to named configurations.
+4. Images are pinned by digest at run time. The harness resolves the tag, records the digest and runs that digest.
+5. The prober is the released pq-doctor binary named in `index/config.yaml`, never a build from `main`.
+6. Timeouts: 120 seconds for a service to accept connections, 30 seconds for a probe. On timeout the case is `unknown` with the service log attached.
+7. Host, server-tls, client-tls and server-ssh have a self test: one case known to be ready and one known to be not ready, asserted in CI on pull requests that touch `index/harness/`. The os-runner and cluster harnesses are scaffolded; their self tests are the remaining harness work.
+
+## Virtual machine cross-check
+
+Container images can differ from installer and cloud images. Before wave 1 is published, the host harness's commands are run by hand on cloud virtual machines for Ubuntu 24.04, Debian 13 and Amazon Linux 2023 and compared with the container results; any difference is explained here.
+
+**Status:** container-only validation so far. The three-distribution cloud VM cross-check has not yet been recorded; it is a required step before wave 1 results are published.
+
+## Automation and change control
+
+`.github/workflows/index.yml` runs every Monday at 05:00 UTC and can be dispatched by hand with an optional product subset. Pull requests touching `index/` run only the cases of changed product definitions plus the harness self tests, and show results in the job summary without committing them.
+
+- **plan:** validates every product file against the schema and expands cases into a matrix; duplicate case keys fail the run.
+- **versions:** lists supported versions without a case using `versions_source`; it reports in the job summary and does not fail the run.
+- **run:** one matrix job per case downloads and verifies the pinned pq-doctor release, runs the harness and uploads the raw report and result record.
+- **collect:** merges results into `results/latest.json`, copies the run to `results/history/<date>.json`, stores raw reports and validates against the result schema. Failed or timed-out cases are written as `unknown` and never remove a published verdict: the previous verdict stays published, marked **last confirmed**.
+- **diff:** lists changed verdicts, new cases and cases that became unknown.
+- **propose:** opens a pull request `index: weekly run <date>` with the result files and those lists in the description. A verdict change adds the `verdict-change` label and a draft changelog entry whose `cause` is empty until a reviewer sets `software`, `tool` or `harness`. A check fails while a `cause` is empty.
+- **stale:** marks cases older than `stale_days` in `index/config.yaml`.
+
+If more than 20% of cases in a run are unknown, the workflow does not open a pull request; it opens an issue labelled `index-run-failed` with the logs.
+
+A first “not ready” verdict for a product that has never been published is held for `notice_days` after notice to the product's security contact. `notice_days: 0` means notice is sent at publication. Notice records live in `index/notices.yaml`.
+
+When an index pull request is merged to `main`, the docs site is rebuilt and deployed from `main` without a release, and the standalone Compass-themed index site is deployed to `postquantumindex.org` from the same index data; `postquantumindex.com` redirects to it with a 301. Release runs still build the docs from the release tag.
+
+## Publishing and limits
+
+- Results are measurements of third-party software using official container images and defaults. They describe the tested day, image digest and configuration; they are not a statement about every deployment of that product.
+- Browsers, CDNs, managed cloud services, mobile operating systems, hardware security modules and any verdict on signatures or PKI are out of scope for version 1.
+- A product that is built but not yet verified stays out of the public pages; `published: false` hides a definition.
+- The generated pages are rebuilt from `index/results/latest.json`; no generated page is committed.
+
+## Editorial rules and disputes
+
+1. **Notice before a first “not ready”.** Before a product first appears with a “not ready” verdict, its security or maintainer contact receives the result, the raw report and the command to reproduce it. A reply is published if they send one.
+2. **Wording.** Say “not PQ ready by default in version X, tested on <date>”. Never “insecure”, “vulnerable” or “broken”. Classical key exchange is not a vulnerability today.
+3. **Disputes.** Use the [Index dispute issue template](https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml). It asks for the product, case, expected result and a reproduction. Disputes are answered before any new product is added. If the index was wrong, the correction is recorded in the changelog with `cause: harness` or `cause: tool`.
+4. **Corrections stay visible.** A corrected verdict keeps its history entry. Nothing is silently edited.
+5. **No paid placement, no exceptions for partners.** Hammer Control and HelloWorld products use the same harness if listed.
+6. **Commercial link.** Each product page may carry one footer line: “Tracking this across a fleet: Hammer Control”. Nothing more.
+7. **Names and logos.** Products are named in plain text. Vendor logos are not used.
+
+## Data licence
+
+The results are published under **CC BY 4.0** with the attribution line “PQ readiness index, pq-doctor, Marios Fakiolas and HelloWorld”. The code stays MIT-licensed. Download the data and citation text on the [Data page](data.md).

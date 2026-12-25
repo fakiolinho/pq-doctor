@@ -1,0 +1,53 @@
+# Builds the standalone Compass-themed index site for postquantumindex.org
+# and deploys it to Cloudflare Pages. The main pq-doctor docs site is separate.
+name: Index site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index/**"
+      - "docs/pq-index/methodology.md"
+      - "docs/stylesheets/**"
+      - "scripts/build_index.py"
+      - "scripts/index_lib.py"
+      - "scripts/build_index_site.py"
+      - "scripts/index_worker.js"
+      - "mkdocs.index.yml"
+      - "docs/requirements.txt"
+      - ".github/workflows/index-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy postquantumindex.org
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Build index site
+        run: |
+          uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
+          uvx --with-requirements docs/requirements.txt mkdocs build --strict --config-file mkdocs.index.yml
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Deploy to Cloudflare Workers static assets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "CLOUDFLARE_API_TOKEN is not configured; skipping Cloudflare deploy."
+            exit 0
+          fi
+          npx --yes wrangler@4.177.0 deploy --config .index-site/wrangler.toml
