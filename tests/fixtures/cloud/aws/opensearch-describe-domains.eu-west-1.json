@@ -1,0 +1,21 @@
+{
+  "DomainStatusList": [
+    {
+      "DomainName": "legacy-search",
+      "ARN": "arn:aws:es:eu-west-1:123456789012:domain/legacy-search",
+      "EngineVersion": "OpenSearch_2.11",
+      "EncryptionAtRestOptions": {
+        "Enabled": false
+      }
+    },
+    {
+      "DomainName": "shop-search",
+      "ARN": "arn:aws:es:eu-west-1:123456789012:domain/shop-search",
+      "EngineVersion": "OpenSearch_2.11",
+      "EncryptionAtRestOptions": {
+        "Enabled": true,
+        "KmsKeyId": "arn:aws:kms:eu-west-1:123456789012:key/11111111-2222-3333-4444-555555555555"
+      }
+    }
+  ]
+}

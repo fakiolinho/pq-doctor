@@ -114,6 +114,15 @@ api elasticache create-replication-group --replication-group-id legacy-cache \
   --replication-group-description test --engine redis --cache-node-type cache.t3.micro \
   --no-at-rest-encryption-enabled >/dev/null
 
+api opensearch create-domain --domain-name shop-search --engine-version OpenSearch_2.11 \
+  --encryption-at-rest-options "Enabled=true,KmsKeyId=$K1" >/dev/null
+api opensearch create-domain --domain-name legacy-search --engine-version OpenSearch_2.11 \
+  --encryption-at-rest-options Enabled=false >/dev/null
+api ecr create-repository --repository-name shop-images \
+  --encryption-configuration encryptionType=AES256 >/dev/null
+api ecr create-repository --repository-name shop-kms-images \
+  --encryption-configuration "encryptionType=KMS,kmsKey=$K1" >/dev/null
+
 api efs create-file-system --creation-token shop-efs --encrypted --kms-key-id "$K1" >/dev/null
 api efs create-file-system --creation-token legacy-efs >/dev/null
 
@@ -195,6 +204,14 @@ for check, expected in {
     "aws-elasticache-encryption": {
         "ElastiCache replication group legacy-cache encryption": "not_pq",
         "ElastiCache replication group shop-cache encryption": "pq",
+    },
+    "aws-opensearch-encryption": {
+        "OpenSearch domain legacy-search encryption": "not_pq",
+        "OpenSearch domain shop-search encryption": "pq",
+    },
+    "aws-ecr-encryption": {
+        "ECR repository shop-images encryption": "pq",
+        "ECR repository shop-kms-images encryption": "pq",
     },
     "aws-ebs-default-encryption": {
         "EBS default encryption (us-east-1)": "pq",

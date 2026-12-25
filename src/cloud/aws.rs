@@ -2,7 +2,8 @@
 //! API Gateway custom domains, ACM certificates for the CBOM, and
 //! data-at-rest/KMS inventory (KMS keys, S3 bucket encryption, RDS instances
 //! and clusters, DynamoDB tables, Redshift clusters, ElastiCache replication
-//! groups, EFS, EBS volumes/snapshots and EBS default encryption).
+//! groups, OpenSearch domains, ECR repositories, EFS, EBS volumes/snapshots and
+//! EBS default encryption).
 //!
 //! Verdicts, from the resources' TLS settings (no connection):
 //! - ALB/NLB listeners: the SSL policy name, as `ecs` judges it (AWS's PQ
@@ -31,8 +32,10 @@
 //!   storage encryption with a symmetric KMS key); `false` is not PQ ready.
 //! - DynamoDB tables: AES-256 at rest (AWS owned key by default, SSE-KMS when
 //!   configured); a reported disabled/failed encryption state is not PQ ready.
-//! - Redshift clusters and ElastiCache replication groups: encryption at rest
-//!   enabled/disabled with a KMS key; disabled is not PQ ready.
+//! - Redshift clusters, ElastiCache replication groups and OpenSearch domains:
+//!   encryption at rest enabled/disabled with a KMS key; disabled is not PQ
+//!   ready.
+//! - ECR repositories: AES256 (default) or KMS encryption at rest; PQ ready.
 //! - EBS snapshots: encrypted snapshots are PQ ready; unencrypted are not.
 //! - EBS default encryption (`get-ebs-encryption-by-default`): enabled is PQ
 //! - EBS volume encryption (`describe-volumes`): encrypted is PQ
@@ -109,6 +112,10 @@ pub struct Data {
     pub redshift_clusters: Vec<Value>,
     /// `aws elasticache describe-replication-groups` → `ReplicationGroups`.
     pub elasticache_replication_groups: Vec<Value>,
+    /// `aws opensearch describe-domains` → `DomainStatusList`.
+    pub opensearch_domains: Vec<Value>,
+    /// `aws ecr describe-repositories` → `repositories`.
+    pub ecr_repositories: Vec<Value>,
     /// The regions scanned.
     pub regions: BTreeSet<String>,
     /// Calls that failed (no permission, service not in the region).
@@ -247,6 +254,14 @@ impl Data {
             self.elasticache_replication_groups.extend(groups);
             known = true;
         }
+        if let Some(domains) = arr("DomainStatusList") {
+            self.opensearch_domains.extend(domains);
+            known = true;
+        }
+        if let Some(repos) = arr("repositories") {
+            self.ecr_repositories.extend(repos);
+            known = true;
+        }
         if let Some(enabled) = v.get("EbsEncryptionByDefault").and_then(Value::as_bool) {
             let r = v
                 .get("Region")
@@ -271,7 +286,7 @@ impl Data {
             if v.get("ServerSideEncryptionConfiguration").is_some() {
                 bail!("this is `aws s3api get-bucket-encryption` output without a bucket name: add \"Bucket\": \"<name>\" (the live run does this itself)");
             }
-            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws dynamodb list-tables`, `aws dynamodb describe-table`, `aws redshift describe-clusters`, `aws elasticache describe-replication-groups`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 describe-snapshots`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
+            bail!("not aws CLI JSON pq-doctor reads: expected `aws elbv2 describe-load-balancers`, `describe-listeners`, `aws cloudfront list-distributions`, `aws apigateway get-domain-names`, `aws acm list-certificates`, `aws kms describe-key`, `aws s3api list-buckets`, `aws s3api get-bucket-encryption` (with a Bucket field), `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws dynamodb list-tables`, `aws dynamodb describe-table`, `aws redshift describe-clusters`, `aws elasticache describe-replication-groups`, `aws opensearch describe-domains`, `aws ecr describe-repositories`, `aws efs describe-file-systems`, `aws ec2 describe-volumes`, `aws ec2 describe-snapshots`, `aws ec2 get-ebs-encryption-by-default` or `aws sts get-caller-identity` output");
         }
         if let Some(r) = region {
             self.regions.insert(r.to_string());
@@ -1040,6 +1055,122 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    // OpenSearch domains: encryption at rest and KMS key reference.
+    let mut search: Vec<&Value> = d.opensearch_domains.iter().collect();
+    search.sort_by_key(|x| s(x, "DomainName").to_string());
+    for domain in search {
+        let arn = s(domain, "ARN");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let id = match (s(domain, "DomainName"), last(arn)) {
+            ("", "") => continue,
+            ("", l) => l.to_string(),
+            (i, _) => i.to_string(),
+        };
+        a.names.insert(id.clone());
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        let ear = domain
+            .get("EncryptionAtRestOptions")
+            .unwrap_or(&Value::Null);
+        let enabled = ear.get("Enabled").and_then(Value::as_bool);
+        let kms = match (s(ear, "KmsKeyId"), s(ear, "KmsKeyID")) {
+            ("", b) => b,
+            (a, _) => a,
+        };
+        if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+        }
+        let version = s(domain, "EngineVersion");
+        let (status, detail) = match enabled {
+            Some(true) => {
+                let key_desc = if kms.is_empty() {
+                    "the default AWS KMS key".to_string()
+                } else {
+                    format!("KMS key {kms}")
+                };
+                (
+                    Status::Pq,
+                    format!("OpenSearch domain {id}{}: EncryptionAtRestOptions Enabled=true with {key_desc}; OpenSearch encrypts data at rest with AES-256 using a symmetric KMS key; verify key spec, rotation and custody (inferred)", if version.is_empty() { String::new() } else { format!(" ({version})") }),
+                )
+            }
+            Some(false) => (
+                Status::NotPq,
+                format!("OpenSearch domain {id}{}: EncryptionAtRestOptions Enabled=false; data at rest is not encrypted. Snapshot the domain and create a replacement domain with encryption at rest and a symmetric KMS key", if version.is_empty() { String::new() } else { format!(" ({version})") }),
+            ),
+            None => (
+                Status::Info,
+                format!("OpenSearch domain {id}{}: EncryptionAtRestOptions.Enabled is missing from the input; verify encryption at rest and key custody (inferred)", if version.is_empty() { String::new() } else { format!(" ({version})") }),
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("OpenSearch domain {id} encryption"), status, detail)
+                .with_check("aws-opensearch-encryption"),
+        );
+    }
+
+    // ECR repositories: AES256 or KMS encryption at rest.
+    let mut repos: Vec<&Value> = d.ecr_repositories.iter().collect();
+    repos.sort_by_key(|x| s(x, "repositoryName").to_string());
+    for repo in repos {
+        let arn = s(repo, "repositoryArn");
+        if let Some(r) = arn_part(arn, 3) {
+            a.regions.insert(r.to_string());
+        }
+        if account.is_none() {
+            account = arn_part(arn, 4).map(String::from);
+        }
+        let id = match (s(repo, "repositoryName"), last(arn)) {
+            ("", "") => continue,
+            ("", l) => l.to_string(),
+            (i, _) => i.to_string(),
+        };
+        a.names.insert(id.clone());
+        if !arn.is_empty() {
+            a.names.insert(arn.to_string());
+        }
+        let enc = repo.get("encryptionConfiguration").unwrap_or(&Value::Null);
+        let kind = s(enc, "encryptionType");
+        let kms = match (s(enc, "kmsKey"), s(enc, "kmsKeyArn")) {
+            ("", b) => b,
+            (a, _) => a,
+        };
+        if !kms.is_empty() {
+            a.names.insert(kms.to_string());
+        }
+        let up = kind.to_ascii_uppercase();
+        let (status, detail) = if up.contains("AES") {
+            (
+                Status::Pq,
+                format!("ECR repository {id}: encryptionConfiguration encryptionType {kind} (AES-256 at rest); verify registry key custody (inferred)"),
+            )
+        } else if up.contains("KMS") || !kms.is_empty() {
+            let key_desc = if kms.is_empty() {
+                "the default AWS KMS key".to_string()
+            } else {
+                format!("KMS key {kms}")
+            };
+            (
+                Status::Pq,
+                format!("ECR repository {id}: encryptionConfiguration encryptionType {} with {key_desc}; image layers are encrypted at rest with a symmetric KMS key; verify key spec, rotation and custody (inferred)", if kind.is_empty() { "missing" } else { kind }),
+            )
+        } else {
+            (
+                Status::Info,
+                format!("ECR repository {id}: encryption configuration {} is missing or not classified; verify AES-256/KMS encryption and key custody (inferred)", if kind.is_empty() { "missing" } else { kind }),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("ECR repository {id} encryption"), status, detail)
+                .with_check("aws-ecr-encryption"),
+        );
+    }
+
     // EFS file systems: encryption at rest and KMS key reference.
     let mut efs_fs: Vec<&Value> = d.efs_filesystems.iter().collect();
     efs_fs.sort_by_key(|x| s(x, "FileSystemId").to_string());
@@ -1415,6 +1546,23 @@ aws redshift restore-from-cluster-snapshot --cluster-identifier <new-cluster> --
                 verify: Some("pq-doctor cloud aws --online".into()),
             })
         }
+        ("aws-opensearch-encryption", Status::NotPq) => {
+            let id = f
+                .layer
+                .strip_prefix("OpenSearch domain ")?
+                .strip_suffix(" encryption")?;
+            Some(Remedy {
+                summary: format!("OpenSearch domain {id} has encryption at rest disabled. Encryption at rest is set at domain creation: snapshot the domain and create a replacement domain with encryption at rest and a symmetric KMS key."),
+                steps: vec![
+                    code(
+                        "Create a new OpenSearch domain with encryption at rest enabled and a symmetric KMS key (replace version/instance settings):",
+                        "aws opensearch create-domain --domain-name <new-domain> --engine-version <version> --encryption-at-rest-options Enabled=true,KmsKeyId=<kms-key-arn>",
+                    ),
+                    step("Restore a snapshot or reindex data into the encrypted domain, update application endpoints, verify, then delete the unencrypted domain."),
+                ],
+                verify: Some("pq-doctor cloud aws --online".into()),
+            })
+        }
         ("aws-efs-encryption", Status::NotPq) => {
             let id = f
                 .layer
@@ -1481,7 +1629,7 @@ pub const ACM_KEY_TYPES: &str =
     "keyTypes=RSA_1024,RSA_2048,RSA_3072,RSA_4096,EC_prime256v1,EC_secp384r1,EC_secp521r1";
 
 /// The regional services `fetch` calls in each region.
-pub const REGIONAL: [&str; 10] = [
+pub const REGIONAL: [&str; 12] = [
     "elasticloadbalancing",
     "apigateway",
     "acm",
@@ -1492,6 +1640,8 @@ pub const REGIONAL: [&str; 10] = [
     "kms",
     "rds",
     "redshift",
+    "es",
+    "api.ecr",
 ];
 
 /// The API hosts the aws CLI contacts for these regions (`home`: where the
@@ -1665,6 +1815,54 @@ pub fn fetch(home: &str, regions: &[String]) -> Result<Data> {
             &["elasticache", "describe-replication-groups"],
             "aws elasticache describe-replication-groups",
         );
+        match crate::ecs::aws(r, &["opensearch", "list-domain-names"]) {
+            Ok(v) => {
+                let names: Vec<String> = v
+                    .get("DomainNames")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| {
+                                let n = s(x, "DomainName");
+                                if n.is_empty() {
+                                    x.as_str()
+                                } else {
+                                    Some(n)
+                                }
+                            })
+                            .filter(|n| !n.is_empty())
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                for name in names {
+                    match crate::ecs::aws(
+                        r,
+                        &["opensearch", "describe-domains", "--domain-names", &name],
+                    ) {
+                        Ok(desc) => {
+                            if let Err(e) = d.ingest(&desc, Some(r)) {
+                                d.notes.push(format!(
+                                    "aws opensearch describe-domains {name} in {r}: {e}"
+                                ));
+                            }
+                        }
+                        Err(e) => d.notes.push(format!(
+                            "aws opensearch describe-domains {name} in {r} failed: {e}"
+                        )),
+                    }
+                }
+            }
+            Err(e) => d.notes.push(format!(
+                "aws opensearch list-domain-names in {r} failed: {e}"
+            )),
+        }
+        try_call(
+            &mut d,
+            r,
+            &["ecr", "describe-repositories"],
+            "aws ecr describe-repositories",
+        );
         match crate::ecs::aws(r, &["dynamodb", "list-tables"]) {
             Ok(v) => {
                 let names: Vec<String> = v
@@ -1811,6 +2009,8 @@ mod tests {
             "rds-describe-db-clusters.eu-west-1.json",
             "redshift-describe-clusters.eu-west-1.json",
             "elasticache-describe-replication-groups.eu-west-1.json",
+            "opensearch-describe-domains.eu-west-1.json",
+            "ecr-describe-repositories.eu-west-1.json",
             "dynamodb-list-tables.eu-west-1.json",
             "dynamodb-describe-table.legacy-events.json",
             "dynamodb-describe-table.shop-orders.json",
@@ -1964,6 +2164,26 @@ mod tests {
                     "aws-elasticache-encryption"
                 ),
                 (
+                    "OpenSearch domain legacy-search encryption",
+                    Status::NotPq,
+                    "aws-opensearch-encryption"
+                ),
+                (
+                    "OpenSearch domain shop-search encryption",
+                    Status::Pq,
+                    "aws-opensearch-encryption"
+                ),
+                (
+                    "ECR repository shop-images encryption",
+                    Status::Pq,
+                    "aws-ecr-encryption"
+                ),
+                (
+                    "ECR repository shop-kms-images encryption",
+                    Status::Pq,
+                    "aws-ecr-encryption"
+                ),
+                (
                     "EFS file system fs-0123456789abcdef0 encryption",
                     Status::Pq,
                     "aws-efs-encryption"
@@ -2049,10 +2269,12 @@ mod tests {
             detail(23).contains("AtRestEncryptionEnabled=false")
                 && detail(24).contains("AtRestEncryptionEnabled=true")
         );
-        assert!(detail(25).contains("Encrypted=true") && detail(26).contains("Encrypted=false"));
-        assert!(detail(27).contains("Encrypted=true") && detail(28).contains("Encrypted=false"));
+        assert!(detail(25).contains("Enabled=false") && detail(26).contains("Enabled=true"));
+        assert!(detail(27).contains("AES-256") && detail(28).contains("KMS key"));
         assert!(detail(29).contains("Encrypted=true") && detail(30).contains("Encrypted=false"));
-        assert!(detail(31).contains("enabled") && detail(32).contains("disabled"));
+        assert!(detail(31).contains("Encrypted=true") && detail(32).contains("Encrypted=false"));
+        assert!(detail(33).contains("Encrypted=true") && detail(34).contains("Encrypted=false"));
+        assert!(detail(35).contains("enabled") && detail(36).contains("disabled"));
         assert_eq!(a.account.as_deref(), Some("123456789012"));
         assert_eq!(
             a.regions.iter().collect::<Vec<_>>(),
@@ -2125,28 +2347,36 @@ mod tests {
             .unwrap()
             .contains("at-rest-encryption-enabled"));
         assert!(remedy(&a.rows[24]).is_none());
-        assert!(remedy(&a.rows[25]).is_none());
-        let efs = remedy(&a.rows[26]).unwrap();
+        let search = remedy(&a.rows[25]).unwrap();
+        assert!(search.steps[0]
+            .code
+            .as_deref()
+            .unwrap()
+            .contains("create-domain"));
+        assert!(remedy(&a.rows[26]).is_none());
+        assert!(remedy(&a.rows[27]).is_none() && remedy(&a.rows[28]).is_none());
+        assert!(remedy(&a.rows[29]).is_none());
+        let efs = remedy(&a.rows[30]).unwrap();
         assert!(efs.steps[0]
             .code
             .as_deref()
             .unwrap()
             .contains("create-file-system"));
-        assert!(remedy(&a.rows[27]).is_none());
-        let vol = remedy(&a.rows[28]).unwrap();
+        assert!(remedy(&a.rows[31]).is_none());
+        let vol = remedy(&a.rows[32]).unwrap();
         assert!(vol.steps[0]
             .code
             .as_deref()
             .unwrap()
             .contains("copy-snapshot"));
-        let snap = remedy(&a.rows[30]).unwrap();
+        let snap = remedy(&a.rows[34]).unwrap();
         assert!(snap.steps[0]
             .code
             .as_deref()
             .unwrap()
             .contains("copy-snapshot"));
-        assert!(remedy(&a.rows[29]).is_none());
-        let ebs = remedy(&a.rows[32]).unwrap();
+        assert!(remedy(&a.rows[33]).is_none());
+        let ebs = remedy(&a.rows[36]).unwrap();
         assert!(ebs.steps[0]
             .code
             .as_deref()
@@ -2263,6 +2493,8 @@ mod tests {
                 "kms.eu-west-1.amazonaws.com",
                 "rds.eu-west-1.amazonaws.com",
                 "redshift.eu-west-1.amazonaws.com",
+                "es.eu-west-1.amazonaws.com",
+                "api.ecr.eu-west-1.amazonaws.com",
                 "elasticloadbalancing.us-east-1.amazonaws.com",
                 "apigateway.us-east-1.amazonaws.com",
                 "acm.us-east-1.amazonaws.com",
@@ -2273,6 +2505,8 @@ mod tests {
                 "kms.us-east-1.amazonaws.com",
                 "rds.us-east-1.amazonaws.com",
                 "redshift.us-east-1.amazonaws.com",
+                "es.us-east-1.amazonaws.com",
+                "api.ecr.us-east-1.amazonaws.com",
             ]
         );
     }
