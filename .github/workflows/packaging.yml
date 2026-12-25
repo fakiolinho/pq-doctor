@@ -49,7 +49,7 @@ jobs:
             cd /usr/ports && git sparse-checkout set Mk Templates
             mkdir -p /usr/ports/security
             cp -R "$SRC/packaging/freebsd/security/pq-doctor" /usr/ports/security/pq-doctor
-            git -C /usr/ports add security/pq-doctor
+            git -C /usr/ports add --sparse security/pq-doctor
             cd /usr/ports/security/pq-doctor
             portlint -AC
             make BATCH=yes NO_DEPENDS=yes clean fetch checksum extract patch configure build stage check-plist
