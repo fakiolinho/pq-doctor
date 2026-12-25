@@ -1,0 +1,20 @@
+id: wolfi
+name: Wolfi
+category: linux
+homepage: https://wolfi.dev/
+versions_source: https://github.com/wolfi-dev/os/releases
+security_contact: https://github.com/wolfi-dev/os/security/policy
+wave: 1
+usage_rank: 20
+summary: Wolfi container base with current OpenSSL and Chainguard package defaults.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"${VERSION_ID:-rolling}\""
+published: true
+cases:
+  - version: "latest"
+    platform: docker.io/chainguard/wolfi-base:latest
+    role: server
+    harness: host
+    layer: System OpenSSL
+    config: default
+asserted: []

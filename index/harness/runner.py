@@ -84,6 +84,14 @@ def resolve_image(ref: str) -> tuple[str, str]:
     """Pull an image tag, return (pinned reference, digest)."""
     if "@sha256:" in ref:
         return ref, ref.split("@", 1)[1]
+    if ref.startswith("dockerfile:"):
+        dockerfile = Path(ref.split(":", 1)[1])
+        if not dockerfile.is_absolute():
+            dockerfile = ROOT / dockerfile
+        tag = "pq-index-build-" + secrets.token_hex(4)
+        docker("build", "-f", str(dockerfile), "-t", tag, str(ROOT), timeout=600)
+        digest = docker("image", "inspect", tag, "--format", "{{.Id}}").stdout.strip()
+        return tag, digest
     pull = docker("pull", ref, timeout=600, check=False)
     if pull.returncode != 0:
         # Self-tests build a local image on purpose; use it when present.

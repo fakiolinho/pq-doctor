@@ -1,0 +1,20 @@
+id: rocky-linux
+name: Rocky Linux
+category: linux
+homepage: https://rockylinux.org/
+versions_source: https://endoflife.date/api/rocky-linux.json
+security_contact: https://rockylinux.org/security
+wave: 1
+usage_rank: 8
+summary: Rocky Linux 9 with OpenSSL and the RHEL-family system crypto policy.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+published: true
+cases:
+  - version: "9"
+    platform: docker.io/rockylinux/rockylinux:9
+    role: server
+    harness: host
+    layer: System OpenSSL
+    config: default
+asserted: []

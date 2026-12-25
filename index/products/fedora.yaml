@@ -1,0 +1,20 @@
+id: fedora
+name: Fedora
+category: linux
+homepage: https://fedoraproject.org/
+versions_source: https://endoflife.date/api/fedora.json
+security_contact: https://fedoraproject.org/wiki/Security
+wave: 1
+usage_rank: 9
+summary: Fedora 43 with OpenSSL and the Fedora crypto policy defaults.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+published: true
+cases:
+  - version: "43"
+    platform: docker.io/library/fedora:43
+    role: server
+    harness: host
+    layer: System OpenSSL
+    config: default
+asserted: []

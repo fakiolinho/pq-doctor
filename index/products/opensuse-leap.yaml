@@ -1,0 +1,20 @@
+id: opensuse-leap
+name: openSUSE Leap
+category: linux
+homepage: https://www.opensuse.org/
+versions_source: https://endoflife.date/api/opensuse.json
+security_contact: https://en.opensuse.org/Security
+wave: 1
+usage_rank: 14
+summary: openSUSE Leap 16.0 with OpenSSL and the SUSE crypto policy defaults.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+published: true
+cases:
+  - version: "16.0"
+    platform: docker.io/opensuse/leap:16.0
+    role: server
+    harness: host
+    layer: System OpenSSL
+    config: default
+asserted: []

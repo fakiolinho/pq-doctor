@@ -1,0 +1,20 @@
+id: centos-stream
+name: CentOS Stream
+category: linux
+homepage: https://www.centos.org/centos-stream/
+versions_source: https://endoflife.date/api/centos.json
+security_contact: https://www.centos.org/security/
+wave: 1
+usage_rank: 12
+summary: CentOS Stream 10 with OpenSSL and the RHEL-family system crypto policy.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+published: true
+cases:
+  - version: "10"
+    platform: quay.io/centos/centos:stream10
+    role: server
+    harness: host
+    layer: System OpenSSL
+    config: default
+asserted: []
