@@ -1,0 +1,27 @@
+# Alpine Linux end-to-end: Alpine 3.25 with OpenSSL, nginx and OpenSSH packages.
+# Build from the repo root:
+#   docker build -f e2e/Dockerfile.alpine -t pq-doctor-e2e-alpine . && docker run --rm pq-doctor-e2e-alpine
+FROM rust:1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS build
+ARG PQ_DOCTOR_BINARY
+RUN if [ -z "$PQ_DOCTOR_BINARY" ]; then apt-get update && apt-get install -y --no-install-recommends musl-tools && rm -rf /var/lib/apt/lists/*; fi
+WORKDIR /src
+ENV CARGO_NET_RETRY=10 CARGO_HTTP_TIMEOUT=120
+COPY . .
+RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else \
+      target="$(uname -m)-unknown-linux-musl" \
+      && rustup target add "$target" \
+      && cargo build --release --locked --target "$target" \
+      && cp "target/$target/release/pq-doctor" /pq-doctor; \
+    fi
+
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+RUN apk add --no-cache openssl nginx openssh curl ca-certificates \
+    && ssh-keygen -A \
+    && mkdir -p /run/sshd /etc/nginx/http.d /etc/ssl \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+       -keyout /etc/ssl/pq-test.key -out /etc/ssl/pq-test.crt 2>/dev/null \
+    && printf '%s\n' 'server { listen 443 ssl; ssl_certificate /etc/ssl/pq-test.crt; ssl_certificate_key /etc/ssl/pq-test.key; }' \
+       > /etc/nginx/http.d/pq.conf
+COPY --from=build /pq-doctor /usr/local/bin/pq-doctor
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief && echo && pq-doctor heal"]

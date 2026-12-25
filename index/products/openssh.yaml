@@ -1,0 +1,21 @@
+id: openssh
+name: OpenSSH
+category: ssh
+homepage: https://www.openssh.com/
+versions_source: https://www.openssh.com/releasenotes.html
+security_contact: https://www.openssh.com/report.html
+wave: 1
+usage_rank: 6
+summary: OpenSSH server, tested through its SSH key-exchange offer with default configuration.
+check_command: pq-doctor probe ssh://your-server:22
+version_command: "ssh -V 2>&1"
+published: true
+cases:
+  - version: "10"
+    platform: "dockerfile:index/harness/server-ssh/openssh/Dockerfile"
+    role: server
+    harness: server-ssh
+    target: ssh://subject:22
+    check: ssh
+    config: default
+asserted: []

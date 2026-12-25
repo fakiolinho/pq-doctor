@@ -196,7 +196,26 @@ def select_finding(report: dict[str, Any], case: dict[str, Any]) -> dict[str, An
     findings = report.get("findings") if isinstance(report, dict) else None
     if not isinstance(findings, list) or not findings:
         raise ValueError("pq-doctor report has no findings")
-    wanted = case.get("check")
+    wanted_check = case.get("check")
+    wanted_layer = case.get("layer")
+    if wanted_layer:
+        matches = [f for f in findings if f.get("layer") == wanted_layer]
+        if wanted_check:
+            narrowed = [f for f in matches if f.get("check") == wanted_check]
+            if narrowed:
+                matches = narrowed
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise ValueError(
+                f"multiple findings with layer={wanted_layer!r}: "
+                + ", ".join(str(f.get("id")) for f in matches)
+            )
+        raise ValueError(
+            f"no finding with layer={wanted_layer!r}; got "
+            + ", ".join(sorted({str(f.get("layer")) for f in findings}))
+        )
+    wanted = wanted_check
     if wanted:
         matches = [f for f in findings if f.get("check") == wanted]
         if len(matches) == 1:
@@ -213,7 +232,7 @@ def select_finding(report: dict[str, Any], case: dict[str, Any]) -> dict[str, An
     if len(findings) == 1:
         return findings[0]
     raise ValueError(
-        f"report has {len(findings)} findings; set case.check to select one"
+        f"report has {len(findings)} findings; set case.check or case.layer to select one"
     )
 
 

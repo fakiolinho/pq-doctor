@@ -1,0 +1,20 @@
+id: alpine
+name: Alpine Linux
+category: linux
+homepage: https://alpinelinux.org/
+versions_source: https://endoflife.date/api/alpine.json
+security_contact: https://alpinelinux.org/security/
+wave: 1
+usage_rank: 7
+summary: Alpine Linux stable with musl, OpenSSL, nginx, OpenSSH and curl packages.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+published: true
+cases:
+  - version: "3.25"
+    platform: docker.io/library/alpine:3.25
+    role: server
+    harness: host
+    layer: System OpenSSL
+    config: default
+asserted: []

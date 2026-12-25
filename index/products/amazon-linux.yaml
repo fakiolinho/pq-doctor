@@ -1,0 +1,20 @@
+id: amazon-linux
+name: Amazon Linux
+category: linux
+homepage: https://aws.amazon.com/linux/amazon-linux-2023/
+versions_source: https://endoflife.date/api/amazon-linux.json
+security_contact: https://aws.amazon.com/security/vulnerability-reporting/
+wave: 1
+usage_rank: 5
+summary: Amazon Linux 2023 with OpenSSL and its default crypto policy.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+published: true
+cases:
+  - version: "2023"
+    platform: docker.io/amazonlinux:2023
+    role: server
+    harness: host
+    layer: System OpenSSL
+    config: default
+asserted: []
