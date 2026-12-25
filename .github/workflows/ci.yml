@@ -305,6 +305,7 @@ jobs:
         with:
           version: "0.13.1"
       - run: uvx --with-requirements docs/requirements.txt python scripts/build_index.py
+      - run: uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
       - run: uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py
       - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict
         env:
