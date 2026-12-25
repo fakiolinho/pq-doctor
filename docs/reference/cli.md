@@ -366,7 +366,7 @@ Verify an attestation pack and issue a detached `pq-doctor-transparency/1` state
 
 | Option | Effect |
 |---|---|
-| `<PACK>` | An evidence pack: a zip in the `jackline-control-evidence-pack/1` format (as exported by Jackline Control, or built by `pq-doctor bundle`/`attest`), with `MANIFEST.json` and `MANIFEST.json.sig` |
+| `<PACK>` | An evidence pack: a zip in the `jackline-control-evidence-pack/1` format (as exported by Hammer Control, or built by `pq-doctor bundle`/`attest`), with `MANIFEST.json` and `MANIFEST.json.sig` |
 | `--key <KEY>` | The signer you expect: its base64 Ed25519 public key, or its fingerprint (32 hex digits, colons optional, any case). Without it, the key inside the pack is used and the output says the signer is not pinned |
 | `--assessor-key <KEY>` | Pin the independent assessor's Ed25519 key or fingerprint; the pack must carry a valid `ASSESSOR.json` endorsement |
 | `--transparency <FILE>` | A signed `pq-doctor-transparency/1` statement (JSON) to check against the pack; `revoked` makes verification fail |

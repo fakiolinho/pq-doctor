@@ -1,6 +1,6 @@
 # Push reports to a fleet server
 
-`pq-doctor push` sends a JSON report to a fleet server that accepts pq-doctor JSON (for example Jackline Control), so every machine's results land in one place without a wrapper script. Without `--file` it scans this machine first, exactly as `pq-doctor scan` does, and sends that report; with `--file` it sends a report you saved earlier.
+`pq-doctor push` sends a JSON report to a fleet server that accepts pq-doctor JSON (for example Hammer Control), so every machine's results land in one place without a wrapper script. Without `--file` it scans this machine first, exactly as `pq-doctor scan` does, and sends that report; with `--file` it sends a report you saved earlier.
 
 ```bash
 export PQ_DOCTOR_TOKEN=...        # the server's ingest token
