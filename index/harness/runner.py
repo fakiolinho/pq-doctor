@@ -136,6 +136,69 @@ def image_version(image: str, product: dict[str, Any], case: dict[str, Any]) -> 
     return str(case["version"])
 
 
+def clean_probe_output(text: str) -> str:
+    lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+    return lines[0][:240] if lines else ""
+
+
+def probe_image(image: str, command: str, timeout: int = 60) -> str:
+    proc = docker(
+        "run", "--rm", "--entrypoint", "sh", image, "-c", str(command),
+        timeout=timeout, check=False,
+    )
+    if proc.returncode != 0:
+        return ""
+    return clean_probe_output(proc.stdout)
+
+
+def empty_metadata(product: dict[str, Any]) -> dict[str, str]:
+    return {
+        "base_os": "",
+        "tls_library": str(product.get("tls_library") or ""),
+        "tls_version": "",
+    }
+
+
+def artifact_metadata(image: str, product: dict[str, Any]) -> dict[str, str]:
+    base_os = probe_image(
+        image,
+        "if [ -f /etc/os-release ]; then . /etc/os-release && printf '%s' \"$PRETTY_NAME\"; "
+        "else uname -s; fi",
+    )
+    tls_version = ""
+    probe = product.get("tls_probe")
+    if probe:
+        tls_version = probe_image(image, str(probe))
+    return {
+        "base_os": base_os[:200],
+        "tls_library": str(product.get("tls_library") or ""),
+        "tls_version": tls_version[:240],
+    }
+
+
+def case_command(case: dict[str, Any]) -> str:
+    harness = case.get("harness")
+    if harness in ("host", "os-runner"):
+        return "pq-doctor scan --json"
+    if harness == "server-tls":
+        target = case.get("target") or "https://subject:443"
+        return f"pq-doctor probe {target} --json --timeout {TIMEOUT_PROBE}"
+    if harness == "server-ssh":
+        target = case.get("target") or "ssh://subject:22"
+        return f"pq-doctor probe {target} --json --timeout {TIMEOUT_PROBE}"
+    if harness == "client-tls":
+        client_command = str(case.get("client_command") or "")
+        return "pq-doctor trace-server --listen 0.0.0.0:8443\n" + client_command
+    if harness == "cluster":
+        command = "mesh" if case.get("check") == "mesh" else "k8s"
+        return f"pq-doctor {command} --json"
+    return "pq-doctor scan --json"
+
+
+def uses_test_certificate(case: dict[str, Any]) -> bool:
+    return case.get("harness") in ("server-tls", "server-ssh", "client-tls")
+
+
 def write_result(
     out_dir: Path,
     product: dict[str, Any],
@@ -149,7 +212,9 @@ def write_result(
     raw_report: str | None,
     pq_doctor_version: str,
     error: str | None = None,
+    metadata: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    meta = metadata or empty_metadata(product)
     result = lib.build_result(
         product,
         case,
@@ -161,6 +226,11 @@ def write_result(
         raw_report=raw_report,
         pq_doctor_version=pq_doctor_version,
         error=error,
+        base_os=str(meta.get("base_os") or ""),
+        tls_library=str(meta.get("tls_library") or ""),
+        tls_version=str(meta.get("tls_version") or ""),
+        command=case_command(case),
+        test_certificate=uses_test_certificate(case),
     )
     (out_dir / "result.json").write_text(
         json.dumps(result, indent=2, sort_keys=False) + "\n", encoding="utf-8"
@@ -233,7 +303,7 @@ def harness_host(
     case: dict[str, Any],
     binary: Path,
     product_dir: Path | None = None,
-) -> tuple[dict[str, Any], str, str]:
+) -> tuple[dict[str, Any], str, str, dict[str, str]]:
     fixtures_path = lib.INDEX_DIR / "harness" / "host" / "fixtures.yaml"
     fixtures = lib.load_yaml(fixtures_path) or {}
     fixture_key = f"{product['id']}-{case['version']}"
@@ -256,6 +326,7 @@ def harness_host(
         )
         digest = docker("image", "inspect", image_tag, "--format", "{{.Id}}").stdout.strip()
         version_exact = image_version(image_tag, product, case)
+        meta = artifact_metadata(image_tag, product)
         cmd = (
             "if command -v start-services >/dev/null 2>&1; then "
             "start-services >/dev/null 2>&1; fi; pq-doctor scan --json"
@@ -272,7 +343,7 @@ def harness_host(
             report = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:
             raise RuntimeError(f"host scan did not return JSON: {proc.stdout[:1000]}") from exc
-        return report, version_exact, digest
+        return report, version_exact, digest, meta
     finally:
         docker("rm", "-f", image_tag, check=False)
         docker("rmi", "-f", image_tag, check=False)
@@ -283,9 +354,10 @@ def harness_server_tls(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str]:
+) -> tuple[dict[str, Any], str, str, dict[str, str]]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
+    meta = artifact_metadata(image, product)
     name = unique_name(f"pq-index-{product['id']}")
     network = unique_name("pq-index-net")
     tls_dir = out_dir / "tls"
@@ -331,7 +403,7 @@ def harness_server_tls(
                 (logs.stdout + "\n" + logs.stderr), encoding="utf-8"
             )
             raise
-        return report, version_exact, digest
+        return report, version_exact, digest, meta
     finally:
         docker("rm", "-f", name, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -342,9 +414,10 @@ def harness_server_ssh(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str]:
+) -> tuple[dict[str, Any], str, str, dict[str, str]]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
+    meta = artifact_metadata(image, product)
     name = unique_name(f"pq-index-{product['id']}")
     network = unique_name("pq-index-net")
     product_src = lib.INDEX_DIR / "harness" / "server-ssh" / product["id"]
@@ -377,7 +450,7 @@ def harness_server_ssh(
                 (logs.stdout + "\n" + logs.stderr), encoding="utf-8"
             )
             raise
-        return report, version_exact, digest
+        return report, version_exact, digest, meta
     finally:
         docker("rm", "-f", name, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -446,9 +519,10 @@ def harness_client_tls(
     binary: Path,
     out_dir: Path,
     pq_doctor_version: str,
-) -> tuple[dict[str, Any], str, str]:
+) -> tuple[dict[str, Any], str, str, dict[str, str]]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
+    meta = artifact_metadata(image, product)
     network = unique_name("pq-index-net")
     server = unique_name("pq-index-trace")
     tls_dir = out_dir / "tls"
@@ -543,7 +617,7 @@ def harness_client_tls(
             },
             "findings": [finding],
         }
-        return report, version_exact, digest
+        return report, version_exact, digest, meta
     finally:
         docker("rm", "-f", server, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -553,7 +627,7 @@ def harness_os_runner(
     product: dict[str, Any],
     case: dict[str, Any],
     binary: Path,
-) -> tuple[dict[str, Any], str, str]:
+) -> tuple[dict[str, Any], str, str, dict[str, str]]:
     command = case.get("version_command") or product.get("version_command")
     version_exact = str(case["version"])
     if command:
@@ -577,7 +651,7 @@ def harness_os_runner(
         os.environ.get("RUNNER_ARCH", ""),
     ]
     digest = ":".join(bit for bit in platform_bits if bit) or "unpinned-runner"
-    return report, version_exact, digest
+    return report, version_exact, digest, empty_metadata(product)
 
 
 def harness_cluster(
@@ -585,7 +659,7 @@ def harness_cluster(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str]:
+) -> tuple[dict[str, Any], str, str, dict[str, str]]:
     if not shutil.which("kind") or not shutil.which("kubectl"):
         raise RuntimeError("cluster harness requires kind and kubectl on PATH")
     name = unique_name(f"pq-index-{product['id']}")
@@ -615,7 +689,7 @@ def harness_cluster(
         report = json.loads(proc.stdout)
         digest = docker("image", "inspect", platform, "--format", "{{.Id}}", check=False).stdout.strip()
         version_exact = str(case["version"])
-        return report, version_exact, digest or platform or "kind"
+        return report, version_exact, digest or platform or "kind", empty_metadata(product)
     finally:
         run(["kind", "delete", "cluster", "--name", name], timeout=180, check=False)
 
@@ -658,24 +732,25 @@ def main() -> int:
     report: dict[str, Any] | None = None
     version_exact = str(case["version"])
     digest = "unrecorded"
+    meta = empty_metadata(product)
     try:
         harness = case["harness"]
         if not binary.read_bytes()[:4] == b"\x7fELF" and harness not in ("os-runner",):
             log("warning: pq-doctor binary is not a Linux ELF for container harnesses")
         if harness == "host":
-            report, version_exact, digest = harness_host(product, case, binary)
+            report, version_exact, digest, meta = harness_host(product, case, binary)
         elif harness == "server-tls":
-            report, version_exact, digest = harness_server_tls(product, case, binary, out_dir)
+            report, version_exact, digest, meta = harness_server_tls(product, case, binary, out_dir)
         elif harness == "server-ssh":
-            report, version_exact, digest = harness_server_ssh(product, case, binary, out_dir)
+            report, version_exact, digest, meta = harness_server_ssh(product, case, binary, out_dir)
         elif harness == "client-tls":
-            report, version_exact, digest = harness_client_tls(
+            report, version_exact, digest, meta = harness_client_tls(
                 product, case, binary, out_dir, pq_version
             )
         elif harness == "os-runner":
-            report, version_exact, digest = harness_os_runner(product, case, binary)
+            report, version_exact, digest, meta = harness_os_runner(product, case, binary)
         elif harness == "cluster":
-            report, version_exact, digest = harness_cluster(product, case, binary, out_dir)
+            report, version_exact, digest, meta = harness_cluster(product, case, binary, out_dir)
         else:
             raise RuntimeError(f"unknown harness: {harness}")
         assert report is not None
@@ -693,6 +768,7 @@ def main() -> int:
             run_url=args.run_url or None,
             raw_report=raw_rel,
             pq_doctor_version=pq_version,
+            metadata=meta,
         )
     except Exception as exc:  # noqa: BLE001 - failed cases must become unknown records
         log(f"case failed: {exc}")
@@ -709,6 +785,7 @@ def main() -> int:
             raw_report=None,
             pq_doctor_version=pq_version,
             error=str(exc),
+            metadata=meta,
         )
     return 0
 

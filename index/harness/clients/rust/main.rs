@@ -10,7 +10,7 @@ use std::sync::Arc;
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.get(1).map(String::as_str) == Some("--version") {
-        println!("pq-rust-client 0.23");
+        println!("rustls 0.23 (aws-lc-rs)");
         return;
     }
     let url = args

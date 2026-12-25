@@ -8,14 +8,20 @@ wave: 1
 usage_rank: 6
 summary: OpenSSH server, tested through its SSH key-exchange offer with default configuration.
 check_command: pq-doctor probe ssh://your-server:22
-version_command: "ssh -V 2>&1"
+version_command: ssh -V 2>&1
 published: true
 cases:
-  - version: "10"
-    platform: "dockerfile:index/harness/server-ssh/openssh/Dockerfile"
-    role: server
-    harness: server-ssh
-    target: ssh://subject:22
-    check: ssh
-    config: default
+- version: '10'
+  platform: dockerfile:index/harness/server-ssh/openssh/Dockerfile
+  role: server
+  harness: server-ssh
+  target: ssh://subject:22
+  check: ssh
+  config: default
+  variant: alpine-test
 asserted: []
+artifact_label: The OpenSSH {version} test image built by pq-doctor
+cause: OpenSSH chooses key-exchange algorithms from its own build and `sshd_config`.
+  Check yours with `ssh -V` and `sshd -T | grep kexalgorithms`.
+tls_library: OpenSSH
+tls_probe: ssh -V 2>&1

@@ -6,44 +6,55 @@ versions_source: https://endoflife.date/api/nginx.json
 security_contact: https://github.com/nginx/nginx/blob/master/SECURITY.md
 wave: 2
 usage_rank: 3
-summary: nginx web server and reverse proxy, tested from the official image with TLS enabled and the default configuration.
+summary: nginx web server and reverse proxy, tested from the official image with TLS
+  enabled and the default configuration.
 check_command: pq-doctor probe https://your-server:443
 version_command: nginx -v 2>&1
 published: true
 cases:
-  - version: "1.27"
-    platform: docker.io/library/nginx:1.27.5
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: default
-  - version: "1.28"
-    platform: docker.io/library/nginx:1.28.1
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: default
-  - version: "1.29"
-    platform: docker.io/library/nginx:1.29.8
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: default
-  - version: "1.30"
-    platform: docker.io/library/nginx:1.30.9
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: default
-  - version: "1.31"
-    platform: docker.io/library/nginx:1.31.11
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: default
+- version: '1.27'
+  platform: docker.io/library/nginx:1.27.5
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: debian
+- version: '1.28'
+  platform: docker.io/library/nginx:1.28.1
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: debian
+- version: '1.29'
+  platform: docker.io/library/nginx:1.29.8
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: debian
+- version: '1.30'
+  platform: docker.io/library/nginx:1.30.9
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: debian
+- version: '1.31'
+  platform: docker.io/library/nginx:1.31.11
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: debian
 asserted: []
+artifact_label: The official nginx {version} Docker image
+cause: nginx inherits the negotiated group from the OpenSSL build in its base image.
+  Check yours with `nginx -V`.
+tls_library: OpenSSL
+tls_probe: openssl version

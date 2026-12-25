@@ -8,13 +8,19 @@ wave: 1
 usage_rank: 14
 summary: openSUSE Leap 16.0 with OpenSSL and the SUSE crypto policy defaults.
 check_command: pq-doctor scan
-version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
-  - version: "16.0"
-    platform: docker.io/opensuse/leap:16.0
-    role: server
-    harness: host
-    layer: System OpenSSL
-    config: default
+- version: '16.0'
+  platform: docker.io/opensuse/leap:16.0
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 asserted: []
+artifact_label: The openSUSE Leap {version} test image built by pq-doctor
+cause: The distribution inherits the negotiated group from its system OpenSSL build.
+  Check yours with `openssl version`.
+tls_library: OpenSSL
+tls_probe: openssl version

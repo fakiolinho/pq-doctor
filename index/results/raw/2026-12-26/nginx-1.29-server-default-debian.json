@@ -2,55 +2,41 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798235449,
+  "generated_at_unix": 1798238975,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:443",
-  "hostname": "f967c6826b00",
+  "hostname": "1a36671070e0",
   "os": "Alpine Linux 3.22.8",
   "counts": {
-    "pq": 0,
+    "pq": 1,
     "partial": 0,
-    "not_pq": 1,
+    "not_pq": 0,
     "unknown": 0,
     "info": 0,
     "total": 1
   },
   "coverage": {
-    "pq": 0,
+    "pq": 1,
     "partial": 0,
-    "not_pq": 1,
+    "not_pq": 0,
     "unknown": 0,
     "total": 1,
-    "percent": 0
+    "percent": 100
   },
   "findings": [
     {
       "id": "tls:subject-443",
       "layer": "tls subject:443",
-      "status": "not_pq",
-      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 1 days; chain: self-signed certificate, hostname does not match certificate",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, hostname does not match certificate",
       "check": "tls",
-      "fix": {
-        "summary": "This TLS endpoint only negotiates classical key exchange.",
-        "steps": [
-          {
-            "text": "The server's TLS stack decides. Upgrade it to one that offers ML-KEM: OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC build."
-          },
-          {
-            "text": "Then remove pinned group lists (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`, HAProxy `curves`, Java `jdk.tls.namedGroups`) or put X25519MLKEM768 first."
-          },
-          {
-            "text": "If it's a service you don't run (a SaaS API, a payment gateway, a SIP trunk), ask the provider for their PQ TLS timeline."
-          }
-        ],
-        "verify": "pq-doctor probe subject:443"
-      },
       "evidence": {
         "protocol": "tls",
         "endpoint": "subject:443",
         "version": "1.3",
-        "key_exchange": "X25519",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
         "signature": "RSA_PSS_SHA512",
         "cert": {
           "subject": "localhost",
@@ -58,9 +44,9 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798235449,
-          "not_after_unix": 1798321849,
-          "sha256": "c21f2f83d87f44e48a32a9b1c91eb63ece972a83246a4583179d262de44caf38",
+          "not_before_unix": 1798238974,
+          "not_after_unix": 1798325374,
+          "sha256": "4298a4f75a3b9871677e3562a207da189a01127503ba6ed19ad60e1ce6bd9db0",
           "pq": false
         },
         "chain": [
@@ -70,9 +56,9 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798235449,
-            "not_after_unix": 1798321849,
-            "sha256": "c21f2f83d87f44e48a32a9b1c91eb63ece972a83246a4583179d262de44caf38",
+            "not_before_unix": 1798238974,
+            "not_after_unix": 1798325374,
+            "sha256": "4298a4f75a3b9871677e3562a207da189a01127503ba6ed19ad60e1ce6bd9db0",
             "pq": false,
             "ca": false,
             "self_signed": true,
@@ -91,16 +77,6 @@
   "exposure": {
     "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
     "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
-    "key_exchange": [
-      {
-        "family": "X25519",
-        "algorithm": "X25519",
-        "count": 1,
-        "rows": [
-          "tls:subject-443"
-        ]
-      }
-    ],
     "signatures": [
       {
         "family": "RSA",
@@ -136,8 +112,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798321849,
-        "id": "c21f2f83d87f44e48a32a9b1c91eb63ece972a83246a4583179d262de44caf38",
+        "not_after_unix": 1798325374,
+        "id": "4298a4f75a3b9871677e3562a207da189a01127503ba6ed19ad60e1ce6bd9db0",
         "rows": [
           "tls:subject-443"
         ]

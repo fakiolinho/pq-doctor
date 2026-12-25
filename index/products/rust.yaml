@@ -11,15 +11,31 @@ check_command: pq-rust-client https://your-server/cdn-cgi/trace
 version_command: /usr/local/bin/pq-rust-client --version
 published: true
 cases:
-  - version: "0.23"
-    platform: "dockerfile:index/harness/clients/rust/Dockerfile"
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/rust/main.rs
-    client_command: /usr/local/bin/pq-rust-client https://subject:8443/cdn-cgi/trace
-    config: default
+- version: '0.22'
+  platform: dockerfile:index/harness/clients/rust-0.22/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/rust/main.rs
+  client_command: /usr/local/bin/pq-rust-client https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: rustls-test
+- version: '0.23'
+  platform: dockerfile:index/harness/clients/rust/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/rust/main.rs
+  client_command: /usr/local/bin/pq-rust-client https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: rustls-test
 asserted:
-  - claim: "rustls 0.23 with aws-lc-rs offers X25519MLKEM768 by default."
-    source: https://docs.rs/rustls/latest/rustls/manual/_02_configuration/index.html
+- claim: rustls 0.23 with aws-lc-rs offers X25519MLKEM768 by default.
+  source: https://docs.rs/rustls/latest/rustls/manual/_02_configuration/index.html
+artifact_label: The rustls {version} client test image built by pq-doctor
+cause: 'rustls chooses groups in its Rust code and crypto provider: 0.23 uses aws-lc-rs
+  with ML-KEM, while 0.22 uses ring. Check yours with `cargo tree -i rustls`.'
+tls_library: rustls
+tls_probe: /usr/local/bin/pq-rust-client --version
