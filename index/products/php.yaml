@@ -1,0 +1,41 @@
+id: php
+name: PHP
+category: languages
+homepage: https://www.php.net/
+versions_source: https://endoflife.date/api/php.json
+security_contact: https://www.php.net/security/
+wave: 2
+usage_rank: 4
+summary: PHP CLI HTTPS stream client using the bundled OpenSSL extension with default settings.
+check_command: php -r "echo file_get_contents('https://your-server/cdn-cgi/trace');"
+version_command: php --version
+published: true
+cases:
+  - version: "8.2"
+    platform: docker.io/library/php:8.2-cli
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/php/request.php
+    client_command: php /pq-index/clients/php/request.php https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "8.3"
+    platform: docker.io/library/php:8.3-cli
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/php/request.php
+    client_command: php /pq-index/clients/php/request.php https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "8.4"
+    platform: docker.io/library/php:8.4-cli
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/php/request.php
+    client_command: php /pq-index/clients/php/request.php https://subject:8443/cdn-cgi/trace
+    config: default
+asserted: []

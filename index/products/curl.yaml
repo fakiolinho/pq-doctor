@@ -1,0 +1,23 @@
+id: curl
+name: curl
+category: http-clients
+homepage: https://curl.se/
+versions_source: https://endoflife.date/api/curl.json
+security_contact: https://curl.se/dev/vulnerability-report.html
+wave: 2
+usage_rank: 9
+summary: curl command-line HTTPS client built against its bundled OpenSSL and default TLS settings.
+check_command: curl https://your-server/cdn-cgi/trace
+version_command: curl --version
+published: true
+cases:
+  - version: "8.17"
+    platform: docker.io/curlimages/curl:8.17.0
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/curl/request.sh
+    client_command: sh /pq-index/clients/curl/request.sh https://subject:8443/cdn-cgi/trace
+    config: default
+asserted: []

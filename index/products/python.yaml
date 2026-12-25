@@ -1,0 +1,50 @@
+id: python
+name: Python
+category: languages
+homepage: https://www.python.org/
+versions_source: https://endoflife.date/api/python.json
+security_contact: https://www.python.org/dev/security/
+wave: 2
+usage_rank: 1
+summary: Python standard-library HTTPS client (ssl/http.client) with default settings.
+check_command: python3 -c "import urllib.request; print(urllib.request.urlopen('https://your-server/cdn-cgi/trace').read().decode())"
+version_command: python3 --version
+published: true
+cases:
+  - version: "3.11"
+    platform: docker.io/library/python:3.11-slim
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/python/request.py
+    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "3.12"
+    platform: docker.io/library/python:3.12-slim
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/python/request.py
+    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "3.13"
+    platform: docker.io/library/python:3.13-slim
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/python/request.py
+    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+    config: default
+  - version: "3.14"
+    platform: docker.io/library/python:3.14-slim
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/python/request.py
+    client_command: python3 /pq-index/clients/python/request.py https://subject:8443/cdn-cgi/trace
+    config: default
+asserted: []
