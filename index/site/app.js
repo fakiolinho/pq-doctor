@@ -1,28 +1,119 @@
 (function () {
   var root = document.documentElement;
+  var THEME_KEY = "pq-index-theme";
+  var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
-  function applyTheme(theme) {
-    root.setAttribute("data-theme", theme);
-    var btn = document.getElementById("theme-toggle");
-    if (btn) btn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  function storedChoice() {
+    try {
+      var value = localStorage.getItem(THEME_KEY);
+      if (value === "light" || value === "dark" || value === "system") return value;
+    } catch (e) {}
+    return "system";
   }
 
-  var saved = null;
-  try { saved = localStorage.getItem("pq-index-theme"); } catch (e) {}
-  if (!saved) {
-    saved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  function resolveTheme(choice) {
+    if (choice === "system") return media && media.matches ? "dark" : "light";
+    return choice;
   }
-  applyTheme(saved);
-  document.addEventListener("DOMContentLoaded", function () {
-    applyTheme(root.getAttribute("data-theme") || "light");
-    var btn = document.getElementById("theme-toggle");
-    if (btn) {
-      btn.addEventListener("click", function () {
-        var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        applyTheme(next);
-        try { localStorage.setItem("pq-index-theme", next); } catch (e) {}
-      });
+
+  function applyTheme(choice) {
+    root.setAttribute("data-theme", resolveTheme(choice));
+    root.setAttribute("data-theme-choice", choice);
+    Array.prototype.forEach.call(document.querySelectorAll(".theme-option[data-theme-choice]"), function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-theme-choice") === choice ? "true" : "false");
+    });
+  }
+
+  applyTheme(storedChoice());
+  if (media) {
+    var onSystemChange = function () {
+      if (storedChoice() === "system") applyTheme("system");
+    };
+    if (media.addEventListener) media.addEventListener("change", onSystemChange);
+    else if (media.addListener) media.addListener(onSystemChange);
+  }
+
+  function copyText(button) {
+    var target = button.getAttribute("data-copy-target");
+    var el = target ? document.getElementById(target) : null;
+    if (!el) {
+      var container = button.closest(".code-block, .terminal, .raw-json, details");
+      if (container) el = container.querySelector("pre code") || container.querySelector("pre");
     }
+    if (!el) return;
+    var text = el.textContent || "";
+    function done() {
+      button.textContent = "Copied";
+      button.classList.add("copied");
+      window.setTimeout(function () {
+        button.textContent = "Copy";
+        button.classList.remove("copied");
+      }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {});
+    } else {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+        done();
+      } catch (e) {}
+      document.body.removeChild(area);
+    }
+  }
+
+  function ensureCodeCopyButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll("pre"), function (pre) {
+      var codeBlock = pre.closest(".code-block");
+      if (codeBlock && codeBlock.querySelector(".copy-btn")) return;
+      var terminal = pre.closest(".terminal");
+      if (terminal && terminal.querySelector(".copy-btn")) return;
+      var block = document.createElement("div");
+      block.className = "code-block code-auto";
+      var wrapperTarget = pre;
+      if (pre.parentElement && pre.parentElement.classList.contains("highlight")) {
+        wrapperTarget = pre.parentElement;
+      }
+      var parent = wrapperTarget.parentNode;
+      if (!parent) return;
+      parent.insertBefore(block, wrapperTarget);
+      block.appendChild(wrapperTarget);
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-btn";
+      button.textContent = "Copy";
+      button.setAttribute("aria-label", "Copy code");
+      block.appendChild(button);
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var button = target.closest(".copy-btn");
+    if (button) copyText(button);
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    applyTheme(storedChoice());
+
+    Array.prototype.forEach.call(document.querySelectorAll(".theme-option[data-theme-choice]"), function (button) {
+      button.addEventListener("click", function () {
+        var choice = button.getAttribute("data-theme-choice") || "system";
+        applyTheme(choice);
+        try {
+          localStorage.setItem(THEME_KEY, choice);
+        } catch (e) {}
+      });
+    });
+
+    ensureCodeCopyButtons();
 
     var menuBtn = document.getElementById("menu-btn");
     var closeBtn = document.getElementById("sidebar-close");
@@ -66,30 +157,6 @@
       });
       filter();
     }
-
-    Array.prototype.forEach.call(document.querySelectorAll(".copy-btn"), function (button) {
-      button.addEventListener("click", function () {
-        var target = button.getAttribute("data-copy-target");
-        var el = target ? document.getElementById(target) : button.parentElement.querySelector("code");
-        if (!el) return;
-        var text = el.textContent || "";
-        function done() {
-          button.textContent = "Copied";
-          button.classList.add("copied");
-          window.setTimeout(function () { button.textContent = "Copy"; button.classList.remove("copied"); }, 1600);
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(done).catch(function () {});
-        } else {
-          var area = document.createElement("textarea");
-          area.value = text;
-          document.body.appendChild(area);
-          area.select();
-          try { document.execCommand("copy"); done(); } catch (e) {}
-          document.body.removeChild(area);
-        }
-      });
-    });
 
     var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
     if (tocLinks.length && "IntersectionObserver" in window) {

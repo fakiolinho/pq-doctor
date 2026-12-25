@@ -25,6 +25,7 @@ CATEGORY_LABELS = {
     "ssh": "SSH",
     "crypto-libraries": "Cryptographic libraries",
     "web": "Web servers and proxies",
+    "http-clients": "HTTP clients",
     "databases": "Databases and caches",
     "messaging": "Messaging and coordination",
     "operating-systems": "Desktop and server operating systems",
@@ -434,6 +435,25 @@ def first_ready_versions(
             if ready_any is None:
                 ready_any = version
     return ready_default, ready_any
+
+
+def readiness_boundary(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+) -> str | None:
+    """Walk versions newest to oldest; return the first not-ready version.
+
+    That version is where the measured history stops: it is the first step back
+    that no longer supports post-quantum key exchange.
+    """
+    for version in reversed(product_versions(product)):
+        cases = cases_for_version(product, version)
+        if not any(case_key(product, c) in results for c in cases):
+            continue
+        info = headline_for_version(product, version, results)
+        if info["headline"] == HEADLINE_NOT_READY:
+            return version
+    return None
 
 
 def product_status_summary(

@@ -11,6 +11,27 @@ check_command: pq-doctor probe https://your-server:443
 version_command: nginx -v 2>&1
 published: true
 cases:
+  - version: "1.27"
+    platform: docker.io/library/nginx:1.27.5
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: default
+  - version: "1.28"
+    platform: docker.io/library/nginx:1.28.1
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: default
+  - version: "1.29"
+    platform: docker.io/library/nginx:1.29.8
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: default
   - version: "1.30"
     platform: docker.io/library/nginx:1.30.9
     role: server
