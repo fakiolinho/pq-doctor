@@ -164,6 +164,29 @@ fn aws_from_saved_output() {
         ]
     );
     assert_eq!(
+        by_check(&v, "aws-opensearch-encryption"),
+        [
+            (
+                "OpenSearch domain legacy-search encryption".into(),
+                "not_pq".into()
+            ),
+            (
+                "OpenSearch domain shop-search encryption".into(),
+                "pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-ecr-encryption"),
+        [
+            ("ECR repository shop-images encryption".into(), "pq".into()),
+            (
+                "ECR repository shop-kms-images encryption".into(),
+                "pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
         by_check(&v, "aws-efs-encryption"),
         [
             (
@@ -355,6 +378,13 @@ fn gcp_and_azure_from_saved_output() {
             ("Bigtable instance shop-bigtable-cmek".into(), "pq".into()),
         ]
     );
+    assert_eq!(
+        by_check(&v, "gcp-firestore-encryption"),
+        [
+            ("Firestore database (default)".into(), "pq".into()),
+            ("Firestore database shop-cmek".into(), "pq".into()),
+        ]
+    );
     let v = report(&[
         "cloud",
         "azure",
@@ -444,6 +474,16 @@ fn gcp_and_azure_from_saved_output() {
             ),
         ]
     );
+    assert_eq!(
+        by_check(&v, "azure-acr-encryption"),
+        [
+            ("Container registry shopacr encryption".into(), "pq".into()),
+            (
+                "Container registry shopacr-cmk encryption".into(),
+                "info".into()
+            ),
+        ]
+    );
     // One file works as well as a directory.
     let one = format!("{}/afd-custom-domain-list.shop-fd.json", fixtures("azure"));
     let v = report(&["cloud", "azure", "--from-json", &one, "--json"]);
@@ -492,6 +532,10 @@ fn redact_hides_accounts_and_names() {
                 "shop-cache",
                 "snap-0123456789abcdef0",
                 "snap-0fedcba9876543210",
+                "legacy-search",
+                "shop-search",
+                "shop-images",
+                "shop-kms-images",
                 "legacy-events",
                 "shop-orders",
                 "uninspected-table",
@@ -536,6 +580,8 @@ fn redact_hides_accounts_and_names() {
                 "shop-bigtable",
                 "shop-bigtable-cmek",
                 "bigtable-key",
+                "shop-cmek",
+                "firestore-key",
             ][..],
         ),
         (
@@ -566,6 +612,9 @@ fn redact_hides_accounts_and_names() {
                 "shop-mysql",
                 "shop-mysql-cmk",
                 "mysql-key",
+                "shopacr",
+                "shopacr-cmk",
+                "acr-key",
             ][..],
         ),
     ] {
@@ -687,6 +736,8 @@ fn plans() {
         "aws dynamodb list-tables and per table describe-table",
         "aws redshift describe-clusters",
         "aws elasticache describe-replication-groups",
+        "aws opensearch list-domain-names and per domain describe-domains",
+        "aws ecr describe-repositories",
         "aws efs describe-file-systems",
         "aws ec2 describe-volumes, describe-snapshots --owner-ids self",
         "aws kms list-keys and per key describe-key and get-key-rotation-status",
@@ -698,6 +749,8 @@ fn plans() {
         "kms.us-east-1.amazonaws.com:443/tcp",
         "rds.us-east-1.amazonaws.com:443/tcp",
         "redshift.us-east-1.amazonaws.com:443/tcp",
+        "es.us-east-1.amazonaws.com:443/tcp",
+        "api.ecr.us-east-1.amazonaws.com:443/tcp",
         "cloudfront:ListDistributions",
         "s3:GetEncryptionConfiguration",
         "elasticfilesystem:DescribeFileSystems",
@@ -707,6 +760,9 @@ fn plans() {
         "dynamodb:DescribeTable",
         "redshift:DescribeClusters",
         "elasticache:DescribeReplicationGroups",
+        "es:ListDomainNames",
+        "es:DescribeDomains",
+        "ecr:DescribeRepositories",
         "ec2:DescribeSnapshots",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
@@ -762,6 +818,11 @@ fn plans() {
         .unwrap()
         .iter()
         .any(|r| r == "gcloud bigtable instances list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud firestore databases list --project=p-1 --format=json"));
     for want in [
         "gcloud kms locations list --project=p-1 --format=json",
         "gcloud kms keyrings list --location=<location> --project=p-1 --format=json",
@@ -794,6 +855,10 @@ fn plans() {
         .as_str()
         .unwrap()
         .contains("bigtableadmin.googleapis.com:443/tcp")));
+    assert!(p["outbound"].as_array().unwrap().iter().any(|h| h
+        .as_str()
+        .unwrap()
+        .contains("firestore.googleapis.com:443/tcp")));
     assert!(p["privileges"].as_array().unwrap().iter().any(|h| h
         .as_str()
         .unwrap()
@@ -803,7 +868,8 @@ fn plans() {
             .contains("roles/bigquery.metadataViewer")
         && h.as_str().unwrap().contains("roles/spanner.viewer")
         && h.as_str().unwrap().contains("roles/file.viewer")
-        && h.as_str().unwrap().contains("roles/bigtable.viewer")));
+        && h.as_str().unwrap().contains("roles/bigtable.viewer")
+        && h.as_str().unwrap().contains("roles/datastore.viewer")));
     // From files with --probe: the endpoints it would contact.
     let o = run(&[
         "cloud",
@@ -826,6 +892,7 @@ fn plans() {
         "az storage account list",
         "az disk list",
         "az cosmosdb list",
+        "az acr list",
         "az postgres flexible-server list",
         "az mysql flexible-server list",
         "az sql server list",
@@ -921,6 +988,10 @@ esac
         calls.contains("bigtable instances list --project=p-1 --format=json"),
         "{calls}"
     );
+    assert!(
+        calls.contains("firestore databases list --project=p-1 --format=json"),
+        "{calls}"
+    );
     assert!(v["contacted"]
         .as_array()
         .unwrap()
@@ -962,6 +1033,15 @@ case "$*" in
     ;;
   "elasticache describe-replication-groups"*)
     echo '{"ReplicationGroups":[{"ReplicationGroupId":"shop-cache","AtRestEncryptionEnabled":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}]}'
+    ;;
+  "opensearch list-domain-names"*)
+    echo '{"DomainNames":[{"DomainName":"shop-search","EngineType":"OpenSearch"}]}'
+    ;;
+  "opensearch describe-domains"*)
+    echo '{"DomainStatusList":[{"DomainName":"shop-search","ARN":"arn:aws:es:eu-west-1:123456789012:domain/shop-search","EncryptionAtRestOptions":{"Enabled":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}}]}'
+    ;;
+  "ecr describe-repositories"*)
+    echo '{"repositories":[{"repositoryName":"shop-images","repositoryArn":"arn:aws:ecr:eu-west-1:123456789012:repository/shop-images","encryptionConfiguration":{"encryptionType":"AES256"}}]}'
     ;;
   "ec2 describe-snapshots"*)
     echo '{"Snapshots":[{"SnapshotId":"snap-0123456789abcdef0","Encrypted":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}]}'
@@ -1026,6 +1106,17 @@ esac
             "pq".into()
         )]
     );
+    assert_eq!(
+        by_check(&v, "aws-opensearch-encryption"),
+        [(
+            "OpenSearch domain shop-search encryption".into(),
+            "pq".into()
+        )]
+    );
+    assert_eq!(
+        by_check(&v, "aws-ecr-encryption"),
+        [("ECR repository shop-images encryption".into(), "pq".into())]
+    );
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(
         calls.contains("dynamodb list-tables --region eu-west-1 --output json"),
@@ -1051,6 +1142,20 @@ esac
     );
     assert!(
         calls.contains("ec2 describe-snapshots --owner-ids self --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("opensearch list-domain-names --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains(
+            "opensearch describe-domains --domain-names shop-search --region eu-west-1 --output json"
+        ),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("ecr describe-repositories --region eu-west-1 --output json"),
         "{calls}"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -1083,6 +1188,9 @@ case "$*" in
     ;;
   "cosmosdb list"*)
     echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DocumentDB/databaseAccounts/shop-cosmos","name":"shop-cosmos","type":"Microsoft.DocumentDB/databaseAccounts","properties":{"documentEndpoint":"https://shop-cosmos.documents.azure.com:443/"}}]'
+    ;;
+  "acr list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.ContainerRegistry/registries/shopacr","name":"shopacr","type":"Microsoft.ContainerRegistry/registries"}]'
     ;;
   "postgres flexible-server list"*)
     echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/shop-pg","name":"shop-pg","type":"Microsoft.DBforPostgreSQL/flexibleServers","properties":{"dataEncryption":{"type":"SystemManaged"}}}]'
@@ -1139,8 +1247,13 @@ esac
             "pq".into()
         )]
     );
+    assert_eq!(
+        by_check(&v, "azure-acr-encryption"),
+        [("Container registry shopacr encryption".into(), "pq".into())]
+    );
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(calls.contains("cosmosdb list"), "{calls}");
+    assert!(calls.contains("acr list"), "{calls}");
     assert!(calls.contains("postgres flexible-server list"), "{calls}");
     assert!(calls.contains("mysql flexible-server list"), "{calls}");
     assert!(calls.contains("sql server list"), "{calls}");

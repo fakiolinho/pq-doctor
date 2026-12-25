@@ -1,0 +1,19 @@
+{
+  "repositories": [
+    {
+      "repositoryName": "shop-images",
+      "repositoryArn": "arn:aws:ecr:eu-west-1:123456789012:repository/shop-images",
+      "encryptionConfiguration": {
+        "encryptionType": "AES256"
+      }
+    },
+    {
+      "repositoryName": "shop-kms-images",
+      "repositoryArn": "arn:aws:ecr:eu-west-1:123456789012:repository/shop-kms-images",
+      "encryptionConfiguration": {
+        "encryptionType": "KMS",
+        "kmsKey": "arn:aws:kms:eu-west-1:123456789012:key/11111111-2222-3333-4444-555555555555"
+      }
+    }
+  ]
+}

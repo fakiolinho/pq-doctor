@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Cloud data-at-rest expansion, phase 3.** `pq-doctor cloud` now also inventories AWS OpenSearch domain encryption (`aws-opensearch-encryption`) and ECR repository encryption (`aws-ecr-encryption`), GCP Firestore database encryption (`gcp-firestore-encryption`), and Azure Container Registry encryption (`azure-acr-encryption`). Includes live read-only CLI calls, offline JSON ingestion, redaction, `--plan` commands/IAM roles, attestation cloud-evidence classification, fixes where applicable, fixtures/tests and docs.
+
 ## 0.58.0 - 2026-12-25
 
 ### Added

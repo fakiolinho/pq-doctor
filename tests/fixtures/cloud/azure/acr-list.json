@@ -1,0 +1,20 @@
+[
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.ContainerRegistry/registries/shopacr",
+    "name": "shopacr",
+    "type": "Microsoft.ContainerRegistry/registries"
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.ContainerRegistry/registries/shopacr-cmk",
+    "name": "shopacr-cmk",
+    "type": "Microsoft.ContainerRegistry/registries",
+    "properties": {
+      "encryption": {
+        "status": "enabled",
+        "keyVaultProperties": {
+          "keyIdentifier": "https://shop-kv.vault.azure.net/keys/acr-key"
+        }
+      }
+    }
+  }
+]

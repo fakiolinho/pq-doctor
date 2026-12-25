@@ -1,8 +1,9 @@
 //! `pq-doctor cloud azure`: Application Gateway, Front Door (Standard and
 //! Premium) and App Service, Key Vault certificates for the CBOM, and
 //! Key Vault key / Storage account / managed disk / Azure SQL TDE / Cosmos DB /
-//! PostgreSQL and MySQL flexible-server encryption inventory (inferred from
-//! metadata; private key material and secrets are never read).
+//! PostgreSQL and MySQL flexible-server / Container Registry encryption
+//! inventory (inferred from metadata; private key material and secrets are
+//! never read).
 //!
 //! Verdicts, from Microsoft's own documentation (no connection):
 //! - Front Door: a TLS key exchange policy per domain. `Standard` (the
@@ -61,6 +62,8 @@ pub struct Data {
     pub postgres_servers: Vec<Value>,
     /// `az mysql flexible-server list`.
     pub mysql_servers: Vec<Value>,
+    /// `az acr list`.
+    pub container_registries: Vec<Value>,
     /// `az account show` → `id`, or the resource ids' subscription.
     pub subscription: Option<String>,
     /// `az account show` → `environmentName` (`AzureCloud` is public Azure).
@@ -168,9 +171,10 @@ impl Data {
             "microsoft.documentdb/databaseaccounts" => &mut self.cosmos_accounts,
             "microsoft.dbforpostgresql/flexibleservers" => &mut self.postgres_servers,
             "microsoft.dbformysql/flexibleservers" => &mut self.mysql_servers,
+            "microsoft.containerregistry/registries" => &mut self.container_registries,
             // Vaults (`az keyvault list`) and other resources: nothing to judge.
             t if t.starts_with("microsoft.") => return Ok(()),
-            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az sql db tde show`, `az cosmosdb list`, `az postgres flexible-server list`, `az mysql flexible-server list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
+            _ => anyhow::bail!("not az CLI JSON pq-doctor reads: expected `az network application-gateway list`, `az afd profile list`, `az afd endpoint list`, `az afd custom-domain list`, `az webapp list`, `az storage account list`, `az disk list`, `az sql db tde show`, `az cosmosdb list`, `az postgres flexible-server list`, `az mysql flexible-server list`, `az acr list`, `az keyvault certificate show`, `az keyvault key show` or `az account show` output"),
         };
         into.push(it.clone());
         if self.subscription.is_none() {
@@ -955,6 +959,72 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
             .push(Finding::new(layer, status, detail).with_check(check));
     }
 
+    let mut registries: Vec<&Value> = d.container_registries.iter().collect();
+    registries.sort_by_key(|x| s(x, "name").to_string());
+    for reg in registries {
+        let name = s(reg, "name");
+        if name.is_empty() {
+            continue;
+        }
+        let id = s(reg, "id");
+        let rg = id_part(id, "resourceGroups").unwrap_or("");
+        a.names.insert(name.to_string());
+        if !rg.is_empty() {
+            a.names.insert(rg.to_string());
+        }
+        let where_rg = if rg.is_empty() {
+            String::new()
+        } else {
+            format!(" (resource group {rg})")
+        };
+        let enc = prop(reg, "encryption");
+        let status = s(enc, "status");
+        let key_id = enc
+            .get("keyVaultProperties")
+            .and_then(|k| {
+                [
+                    "keyIdentifier",
+                    "keyIdentifierId",
+                    "keyVaultKeyUri",
+                    "keyVaultKeyId",
+                ]
+                .iter()
+                .find_map(|f| k.get(*f).and_then(Value::as_str))
+            })
+            .unwrap_or("");
+        let (st, detail) = if !key_id.is_empty()
+            || status.to_ascii_lowercase().contains("enabled")
+                && enc.get("keyVaultProperties").is_some()
+        {
+            if !key_id.is_empty() {
+                a.names.insert(last(key_id).to_string());
+            }
+            (
+                Status::Info,
+                format!(
+                    "Container registry {name}{where_rg}: customer-managed Key Vault key {} is configured; ACR encrypts data at rest with AES-256, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation (inferred)",
+                    if key_id.is_empty() { "<missing key id>" } else { key_id }
+                ),
+            )
+        } else {
+            (
+                Status::Pq,
+                format!(
+                    "Container registry {name}{where_rg}: ACR encrypts images and metadata at rest with AES-256 using platform-managed keys by default{}; verify key custody/rotation and any customer-managed key migration (inferred)",
+                    if status.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" (encryption status {status})")
+                    }
+                ),
+            )
+        };
+        a.rows.push(
+            Finding::new(format!("Container registry {name} encryption"), st, detail)
+                .with_check("azure-acr-encryption"),
+        );
+    }
+
     if let Some(sub) = &d.subscription {
         a.names.insert(sub.clone());
     }
@@ -1182,8 +1252,10 @@ pub fn fetch(subscription: Option<&str>) -> Result<Data> {
     add(&mut d, v);
     let v = call(&mut d, &["disk", "list"]);
     add(&mut d, v);
-    crate::progress::step("Listing Cosmos DB accounts");
+    crate::progress::step("Listing Cosmos DB accounts and Container Registries");
     let v = call(&mut d, &["cosmosdb", "list"]);
+    add(&mut d, v);
+    let v = call(&mut d, &["acr", "list"]);
     add(&mut d, v);
     crate::progress::step("Listing PostgreSQL and MySQL flexible servers");
     let v = call(&mut d, &["postgres", "flexible-server", "list"]);
@@ -1386,6 +1458,7 @@ mod tests {
             "cosmosdb-list.json",
             "postgres-flexible-server-list.json",
             "mysql-flexible-server-list.json",
+            "acr-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -1445,6 +1518,8 @@ mod tests {
                     "PostgreSQL flexible server shop-pg-cmk encryption",
                     Status::Info
                 ),
+                ("Container registry shopacr encryption", Status::Pq),
+                ("Container registry shopacr-cmk encryption", Status::Info),
             ]
         );
         assert!(

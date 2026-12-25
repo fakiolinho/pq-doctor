@@ -413,6 +413,14 @@ One row per ElastiCache replication group from `aws elasticache describe-replica
 
 One row per account-owned EBS snapshot from `aws ec2 describe-snapshots --owner-ids self`. **PQ ready**: `Encrypted=true` (AES-256 with a symmetric KMS key; key id in detail). **not PQ ready**: `Encrypted=false`; copy the snapshot with encryption using a symmetric KMS key and replace references. **info**: `Encrypted` missing from the input. **Fix**: `aws ec2 copy-snapshot --source-snapshot-id <id> --encrypted --kms-key-id <kms-key-arn>`, update AMI/launch-template/backup references and delete the old snapshot/AMIs.
 
+### AWS OpenSearch domain encryption {#aws-opensearch-encryption}
+
+One row per OpenSearch Service domain from `aws opensearch describe-domains`. **PQ ready**: `EncryptionAtRestOptions.Enabled=true` with a symmetric KMS key (AES-256 at rest; key id in detail). **not PQ ready**: `EncryptionAtRestOptions.Enabled=false`; snapshot/reindex into a replacement domain with encryption at rest and a symmetric KMS key. **info**: `EncryptionAtRestOptions.Enabled` missing from the input. **Fix**: `aws opensearch create-domain ... --encryption-at-rest-options Enabled=true,KmsKeyId=<kms-key-arn>`, restore or reindex data, cut over and delete the old domain.
+
+### AWS ECR repository encryption {#aws-ecr-encryption}
+
+One row per ECR repository from `aws ecr describe-repositories`. **PQ ready**: `encryptionConfiguration.encryptionType` `AES256` (default) or `KMS` with a symmetric KMS key (key ARN in detail); container image layers are encrypted at rest with AES-256. **info**: encryption configuration missing or unclassified. Metadata only; key custody is not verified.
+
 ### Google Cloud load balancer SSL policy {#gcp-ssl-policy}
 
 One row per target HTTPS or SSL proxy, from its SSL policy's `postQuantumKeyExchange` ([Google](https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls)).
@@ -453,6 +461,10 @@ One row per Filestore instance from `gcloud filestore instances list`. **PQ read
 ### Google Cloud Bigtable instance encryption {#gcp-bigtable-encryption}
 
 One row per Bigtable instance from `gcloud bigtable instances list`. **PQ ready**: Bigtable encrypts data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `encryptionConfig.kmsKeyName` when configured and asks you to verify its algorithm, custody and rotation. Inferred; backups and key custody are not verified.
+
+### Google Cloud Firestore database encryption {#gcp-firestore-encryption}
+
+One row per Firestore database from `gcloud firestore databases list`. **PQ ready**: Firestore encrypts data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key when `cmekConfig.kmsKeyName` (or `defaultEncryptionConfiguration.kmsKeyName`) is configured and asks you to verify its algorithm, custody and rotation. Inferred; backups and key custody are not verified.
 
 ### Azure Front Door TLS key exchange {#azure-afd-tls}
 
@@ -505,6 +517,10 @@ One row per Azure Database for PostgreSQL Flexible Server from `az postgres flex
 ### Azure MySQL flexible server encryption {#azure-mysql-encryption}
 
 One row per Azure Database for MySQL Flexible Server from `az mysql flexible-server list`. **PQ ready**: service-managed AES-256 encryption at rest is the default (also when `dataEncryption` is absent or `SystemManaged`); verify backups and key custody. **info**: a customer-managed Key Vault key (`dataEncryption.type` `AzureKeyVault` or `primaryKeyUri`) is configured, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation; an unclassified data-encryption type is also `info`. Inferred from server metadata; data and key material are never read.
+
+### Azure Container Registry encryption {#azure-acr-encryption}
+
+One row per Azure Container Registry from `az acr list`. **PQ ready**: ACR encrypts images and metadata at rest with AES-256 using platform-managed keys by default; verify key custody/rotation and any customer-managed key migration. **info**: a customer-managed Key Vault key (`encryption.keyVaultProperties.keyIdentifier`) is configured; verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation. Inferred from registry metadata; key material is never read.
 
 ### Cloud certificates {#cloud-cert}
 

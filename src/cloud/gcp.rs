@@ -3,9 +3,9 @@
 //! `postQuantumKeyExchange`, Certificate Manager and Compute Engine SSL
 //! certificates for the CBOM, and Cloud Storage bucket / Compute Engine disk /
 //! Cloud SQL / Cloud KMS / BigQuery dataset / Cloud Spanner / Filestore /
-//! Bigtable data-at-rest and key-custody inventory (data-at-rest rows are
-//! inferred: GCP encrypts data at rest with AES-256 by default, and CMEK
-//! references are reported for verification).
+//! Bigtable / Firestore data-at-rest and key-custody inventory (data-at-rest
+//! rows are inferred: GCP encrypts data at rest with AES-256 by default, and
+//! CMEK references are reported for verification).
 //!
 //! `postQuantumKeyExchange` is `DEFAULT`, `ENABLED` or `DEFERRED`. With
 //! `DEFAULT`, or no SSL policy on the proxy, the load balancer negotiates
@@ -54,6 +54,8 @@ pub struct Data {
     pub filestore_instances: Vec<Value>,
     /// `gcloud bigtable instances list`.
     pub bigtable_instances: Vec<Value>,
+    /// `gcloud firestore databases list`.
+    pub firestore_databases: Vec<Value>,
     /// `--project`, `gcloud config get-value project`, or the input's URLs.
     pub project: Option<String>,
     /// Calls that failed.
@@ -151,6 +153,22 @@ impl Data {
                     self.project = project_in(s(it, "name")).map(String::from);
                 }
                 self.bigtable_instances.push(it.clone());
+                continue;
+            }
+            if s(it, "kind") == "firestore#database"
+                || (s(it, "name").contains("/databases/")
+                    && (it.get("locationId").is_some()
+                        || it.get("databaseEdition").is_some()
+                        || it.get("concurrencyMode").is_some()
+                        || it.get("appEngineIntegrationMode").is_some()
+                        || it.get("pointInTimeRecoveryEnablement").is_some()
+                        || it.get("versionRetentionPeriod").is_some()
+                        || it.get("earliestVersionTime").is_some()))
+            {
+                if self.project.is_none() {
+                    self.project = project_in(s(it, "name")).map(String::from);
+                }
+                self.firestore_databases.push(it.clone());
                 continue;
             }
             let kind = s(it, "kind");
@@ -870,6 +888,60 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    let mut firestore: Vec<&Value> = d.firestore_databases.iter().collect();
+    firestore.sort_by_key(|x| s(x, "name").to_string());
+    for item in firestore {
+        let full = s(item, "name");
+        let name = last(full).to_string();
+        if name.is_empty() {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let location = s(item, "locationId");
+        let edition = s(item, "databaseEdition");
+        let mut parts = Vec::new();
+        if !location.is_empty() {
+            parts.push(format!("location {location}"));
+        }
+        if !edition.is_empty() {
+            parts.push(format!("edition {edition}"));
+        }
+        let at = if parts.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", parts.join(", "))
+        };
+        let cmek = [
+            "/cmekConfig/kmsKeyName",
+            "/cmek_config/kms_key_name",
+            "/defaultEncryptionConfiguration/kmsKeyName",
+            "/defaultEncryptionConfiguration/kms_key_name",
+            "/encryptionConfig/kmsKeyName",
+            "/encryptionConfig/kms_key_name",
+            "/kmsKeyName",
+            "/kms_key_name",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        let detail = match cmek {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                format!(
+                    "Firestore database {name}{at}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                    last(k)
+                )
+            }
+            None => format!(
+                "Firestore database {name}{at}: Firestore encrypts data at rest with AES-256 using Google-managed keys by default; verify backups, key custody and CMEK if required (inferred)"
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("Firestore database {name}"), Status::Pq, detail)
+                .with_check("gcp-firestore-encryption"),
+        );
+    }
+
     if let Some(p) = &d.project {
         a.names.insert(p.clone());
     }
@@ -934,7 +1006,7 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
 }
 
 /// The hosts gcloud contacts.
-pub const API_HOSTS: [&str; 9] = [
+pub const API_HOSTS: [&str; 10] = [
     "compute.googleapis.com",
     "certificatemanager.googleapis.com",
     "storage.googleapis.com",
@@ -944,6 +1016,7 @@ pub const API_HOSTS: [&str; 9] = [
     "spanner.googleapis.com",
     "file.googleapis.com",
     "bigtableadmin.googleapis.com",
+    "firestore.googleapis.com",
 ];
 
 /// The project gcloud will use: `--project`, else
@@ -970,7 +1043,7 @@ pub fn project(flag: Option<&str>) -> Result<String> {
 }
 
 /// The read-only gcloud lists `fetch` runs, without the project and format flags.
-pub const LISTS: [&[&str]; 13] = [
+pub const LISTS: [&[&str]; 14] = [
     &["compute", "target-https-proxies", "list"],
     &["compute", "target-ssl-proxies", "list"],
     &["compute", "ssl-policies", "list"],
@@ -984,6 +1057,7 @@ pub const LISTS: [&[&str]; 13] = [
     &["spanner", "instances", "list"],
     &["filestore", "instances", "list"],
     &["bigtable", "instances", "list"],
+    &["firestore", "databases", "list"],
 ];
 
 /// Most Cloud KMS locations/key rings enumerated live in one run.
@@ -1162,6 +1236,7 @@ mod tests {
             "spanner-instances-list.json",
             "filestore-instances-list.json",
             "bigtable-instances-list.json",
+            "firestore-databases-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -1227,6 +1302,8 @@ mod tests {
                 ("Filestore instance shop-filestore-cmek", Status::Pq),
                 ("Bigtable instance shop-bigtable", Status::Pq),
                 ("Bigtable instance shop-bigtable-cmek", Status::Pq),
+                ("Firestore database (default)", Status::Pq),
+                ("Firestore database shop-cmek", Status::Pq),
             ]
         );
         assert!(a.rows[0].detail.starts_with("SSL policy pq-strict in europe-west1 (RESTRICTED, TLS 1.2 minimum): post-quantum key exchange ENABLED"), "{}", a.rows[0].detail);
@@ -1401,5 +1478,8 @@ mod tests {
         d.ingest(&json!([{"name": "projects/p-1/instances/sp", "config": "projects/p-1/instanceConfigs/regional-x"}]))
             .unwrap();
         assert_eq!(d.spanner_instances.len(), 1);
+        d.ingest(&json!([{"name": "projects/p-1/databases/(default)", "locationId": "nam5"}]))
+            .unwrap();
+        assert_eq!(d.firestore_databases.len(), 1);
     }
 }
