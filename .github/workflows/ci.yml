@@ -389,6 +389,21 @@ jobs:
         env:
           PQ_DOCTOR_BIN: target/debug/pq-doctor
 
+  cloud-contract:
+    name: Cloud contract playground (GCP/Azure)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked
+      - run: scripts/gcp-azure-playground.sh
+        env:
+          PQ_DOCTOR_BIN: target/debug/pq-doctor
+          EMULATORS: "1"
+
   msrv:
     name: Minimum Rust (rust-version in Cargo.toml)
     runs-on: ubuntu-latest
@@ -406,7 +421,7 @@ jobs:
   all-checks:
     name: All checks passed
     if: always()
-    needs: [test, prebuild, e2e-scope, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css, helm, cloud-playground]
+    needs: [test, prebuild, e2e-scope, msrv, e2e, docker-mode, cbom, windows-audit, docs, install-script, freebsd, package, action-refs, report-css, helm, cloud-playground, cloud-contract]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

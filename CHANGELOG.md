@@ -6,6 +6,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **GCP/Azure contract playground.** `scripts/gcp-azure-playground.sh` replays sanitized recorded `gcloud`/`az` outputs through fake CLI shims, verifies live-fetch rows match `--from-json`, contact lines, `--plan`, fixes and redaction for GCP (28 rows) and Azure (31 rows), and optionally runs `fsouza/fake-gcs-server` in Docker for GCS bucket metadata coverage. CI runs it alongside the AWS Moto playground.
+
 - **Cloud data-at-rest expansion, phase 4.** `pq-doctor cloud` now also inventories AWS SQS queue encryption (`aws-sqs-encryption`) and SNS topic encryption (`aws-sns-encryption`), GCP Compute snapshots (`gcp-snapshot-encryption`) and AlloyDB clusters (`gcp-alloydb-encryption`), and Azure Cache for Redis (`azure-redis-encryption`) and Service Bus namespaces (`azure-servicebus-encryption`). Adds live read-only CLI calls, offline JSON ingestion, redaction, `--plan` commands/IAM roles, fixes where applicable, attestation cloud-evidence checks, fixtures, fake-CLI tests and docs; the local Moto AWS playground now seeds SQS/SNS (34 rows across 18 checks).
 
 
