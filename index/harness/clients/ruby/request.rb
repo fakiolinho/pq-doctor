@@ -4,7 +4,7 @@ require "net/http"
 require "uri"
 
 url = URI(ARGV[0] || "https://subject:8443/cdn-cgi/trace")
-ca = ENV["PQ_INDEX_CA"] || "/pq-index/tls/tls.crt"
+ca = ENV["PQ_INDEX_CA"] || "/harness/tls/tls.crt"
 
 http = Net::HTTP.new(url.host, url.port)
 http.use_ssl = true

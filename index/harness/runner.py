@@ -384,15 +384,15 @@ def harness_server_tls(
         args = [
             "run", "-d", "--rm", "--name", name,
             "--network", network, "--network-alias", "subject",
-            "-v", f"{tls_dir.resolve()}:/pq-index/tls:ro",
-            "-v", f"{product_src.resolve()}:/pq-index/product:ro",
+            "-v", f"{tls_dir.resolve()}:/harness/tls:ro",
+            "-v", f"{product_src.resolve()}:/harness/product:ro",
         ]
         if config_file:
             args += [
-                "-v", f"{config_file.resolve()}:/pq-index/config:ro",
-                "-e", "PQ_INDEX_CONFIG=/pq-index/config",
+                "-v", f"{config_file.resolve()}:/harness/config:ro",
+                "-e", "PQ_INDEX_CONFIG=/harness/config",
             ]
-        args += ["--entrypoint", "sh", image, "/pq-index/product/enable-tls.sh"]
+        args += ["--entrypoint", "sh", image, "/harness/product/enable-tls.sh"]
         docker(*args)
         target = str(case.get("target") or "https://subject:443")
         try:
@@ -432,14 +432,14 @@ def harness_server_ssh(
         args = [
             "run", "-d", "--rm", "--name", name,
             "--network", network, "--network-alias", "subject",
-            "-v", f"{product_src.resolve()}:/pq-index/product:ro",
+            "-v", f"{product_src.resolve()}:/harness/product:ro",
         ]
         if config_file:
             args += [
-                "-v", f"{config_file.resolve()}:/pq-index/config:ro",
-                "-e", "PQ_INDEX_CONFIG=/pq-index/config",
+                "-v", f"{config_file.resolve()}:/harness/config:ro",
+                "-e", "PQ_INDEX_CONFIG=/harness/config",
             ]
-        args += ["--entrypoint", "sh", image, "/pq-index/product/enable-ssh.sh"]
+        args += ["--entrypoint", "sh", image, "/harness/product/enable-ssh.sh"]
         docker(*args)
         target = str(case.get("target") or "ssh://subject:22")
         try:
@@ -563,13 +563,13 @@ def harness_client_tls(
                 f"{lib.case_key(product, case)}: client_command is required for client-tls"
             )
         env_args: list[str] = []
-        client_env = {"PQ_INDEX_CA": "/pq-index/tls/tls.crt", **(case.get("client_env") or {})}
+        client_env = {"PQ_INDEX_CA": "/harness/tls/tls.crt", **(case.get("client_env") or {})}
         for key, value in client_env.items():
             env_args += ["-e", f"{key}={value}"]
         proc = docker(
             "run", "--rm", "--network", network,
-            "-v", f"{tls_dir.resolve()}:/pq-index/tls:ro",
-            "-v", f"{clients_dir.resolve()}:/pq-index/clients:ro",
+            "-v", f"{tls_dir.resolve()}:/harness/tls:ro",
+            "-v", f"{clients_dir.resolve()}:/harness/clients:ro",
             *env_args,
             "--entrypoint", "sh",
             image,

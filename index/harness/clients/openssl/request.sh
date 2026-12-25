@@ -9,5 +9,5 @@ HOST="${HOSTPORT%%:*}"
 PORT="${HOSTPORT##*:}"
 printf 'GET /cdn-cgi/trace HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n' "$HOST" \
   | openssl s_client -connect "$HOST:$PORT" -servername "$HOST" \
-      -CAfile "${PQ_INDEX_CA:-/pq-index/tls/tls.crt}" -quiet 2>/dev/null \
+      -CAfile "${PQ_INDEX_CA:-/harness/tls/tls.crt}" -quiet 2>/dev/null \
   | grep -q '^kex='

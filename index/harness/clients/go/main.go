@@ -18,7 +18,7 @@ func main() {
 	}
 	caPath := os.Getenv("PQ_INDEX_CA")
 	if caPath == "" {
-		caPath = "/pq-index/tls/tls.crt"
+		caPath = "/harness/tls/tls.crt"
 	}
 	pem, err := os.ReadFile(caPath)
 	if err != nil {
