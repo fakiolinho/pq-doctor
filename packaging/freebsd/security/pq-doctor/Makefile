@@ -4,7 +4,7 @@ DISTVERSION=	0.60.0
 CATEGORIES=	security
 
 MAINTAINER=	fakiolinho@users.noreply.github.com
-COMMENT=	Post-quantum readiness audit for servers, endpoints, containers and cloud
+COMMENT=	Post-quantum readiness audit for servers, endpoints and containers
 WWW=		https://fakiolinho.github.io/pq-doctor/
 
 LICENSE=	MIT
@@ -33,7 +33,8 @@ post-install:
 	${STAGEDIR}${PREFIX}/bin/pq-doctor completions bash > ${STAGEDIR}${PREFIX}/share/bash-completion/completions/pq-doctor
 	${STAGEDIR}${PREFIX}/bin/pq-doctor completions zsh > ${STAGEDIR}${PREFIX}/share/zsh/site-functions/_pq-doctor
 	${STAGEDIR}${PREFIX}/bin/pq-doctor completions fish > ${STAGEDIR}${PREFIX}/share/fish/vendor_completions.d/pq-doctor.fish
-	${STAGEDIR}${PREFIX}/bin/pq-doctor man | gzip -9n > ${STAGEDIR}${PREFIX}/share/man/man1/pq-doctor.1.gz
+	${STAGEDIR}${PREFIX}/bin/pq-doctor man > ${STAGEDIR}${PREFIX}/share/man/man1/pq-doctor.1
+	${GZIP_CMD} ${STAGEDIR}${PREFIX}/share/man/man1/pq-doctor.1
 
 post-install-DOCS-on:
 	@${MKDIR} ${STAGEDIR}${DOCSDIR}
