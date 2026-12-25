@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           pq-doctor
-Version:        0.60.0
+Version:        0.61.0
 Release:        1%{?dist}
 Summary:        Post-quantum readiness audit for servers, endpoints, containers and cloud
 License:        MIT
@@ -65,5 +65,7 @@ install -d %{buildroot}%{_datadir}/bash-completion/completions \
 %{_mandir}/man1/pq-doctor.1.gz
 
 %changelog
+* Fri Dec 25 2026 Marios Fakiolas <fakiolinho@users.noreply.github.com> - 0.61.0-1
+- Update to 0.61.0
 * Fri Dec 25 2026 Marios Fakiolas <fakiolinho@users.noreply.github.com> - 0.60.0-1
 - Initial package for Fedora and EPEL

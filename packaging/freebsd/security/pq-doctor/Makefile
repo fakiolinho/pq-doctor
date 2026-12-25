@@ -1,6 +1,6 @@
 PORTNAME=	pq-doctor
 DISTVERSIONPREFIX=	v
-DISTVERSION=	0.60.0
+DISTVERSION=	0.61.0
 CATEGORIES=	security
 
 MAINTAINER=	fakiolinho@users.noreply.github.com
