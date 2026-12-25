@@ -872,7 +872,8 @@ def main() -> int:
         'compatibility_date = "2026-12-25"\n\n'
         "[assets]\n"
         'directory = "./site"\n'
-        'binding = "ASSETS"\n',
+        'binding = "ASSETS"\n'
+        "run_worker_first = true\n",
     )
     print(f"built fresh index site: {len(products)} products -> {SITE}")
     return 0
