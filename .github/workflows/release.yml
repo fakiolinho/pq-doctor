@@ -451,14 +451,14 @@ jobs:
           docker buildx build --platform linux/amd64 --load -f Dockerfile.release -t pqd-scan:default .
           docker buildx build --platform linux/amd64 --load -f Dockerfile.release-alpine -t pqd-scan:alpine .
       - name: Scan the default image (Trivy)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.58.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.59.0
         with:
           image-ref: pqd-scan:default
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
       - name: Scan the alpine image (Trivy)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.58.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.59.0
         with:
           image-ref: pqd-scan:alpine
           severity: CRITICAL,HIGH
