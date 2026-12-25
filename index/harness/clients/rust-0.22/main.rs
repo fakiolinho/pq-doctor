@@ -27,7 +27,7 @@ fn main() {
         None => (hostport, 443),
     };
     let ca_path =
-        env::var("PQ_INDEX_CA").unwrap_or_else(|_| "/pq-index/tls/tls.crt".to_string());
+        env::var("PQ_INDEX_CA").unwrap_or_else(|_| "/harness/tls/tls.crt".to_string());
     let mut roots = RootCertStore::empty();
     let mut reader = BufReader::new(File::open(&ca_path).expect("open CA"));
     for cert in rustls_pemfile::certs(&mut reader) {

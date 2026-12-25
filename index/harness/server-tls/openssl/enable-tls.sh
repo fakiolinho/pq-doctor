@@ -8,6 +8,6 @@ if [ -n "${PQ_INDEX_CONFIG:-}" ] && [ -f "$PQ_INDEX_CONFIG" ]; then
 fi
 # shellcheck disable=SC2086
 exec openssl s_server -accept 4433 \
-  -cert /pq-index/tls/tls.crt \
-  -key /pq-index/tls/tls.key \
+  -cert /harness/tls/tls.crt \
+  -key /harness/tls/tls.key \
   -www $EXTRA

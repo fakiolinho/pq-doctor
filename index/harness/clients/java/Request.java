@@ -16,7 +16,7 @@ import javax.net.ssl.TrustManagerFactory;
 public class Request {
     public static void main(String[] args) throws Exception {
         String url = args.length > 0 ? args[0] : "https://subject:8443/cdn-cgi/trace";
-        String caPath = System.getenv().getOrDefault("PQ_INDEX_CA", "/pq-index/tls/tls.crt");
+        String caPath = System.getenv().getOrDefault("PQ_INDEX_CA", "/harness/tls/tls.crt");
 
         CertificateFactory factory = CertificateFactory.getInstance("X.509");
         Certificate cert;

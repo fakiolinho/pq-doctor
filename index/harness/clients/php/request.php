@@ -1,7 +1,7 @@
 <?php
 // One HTTPS GET using PHP's standard streams and the test CA.
 $url = $argv[1] ?? 'https://subject:8443/cdn-cgi/trace';
-$ca = getenv('PQ_INDEX_CA') ?: '/pq-index/tls/tls.crt';
+$ca = getenv('PQ_INDEX_CA') ?: '/harness/tls/tls.crt';
 $context = stream_context_create([
     'ssl' => [
         'cafile' => $ca,

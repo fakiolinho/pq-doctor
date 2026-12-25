@@ -6,7 +6,7 @@ main(Args) ->
         _ -> "https://subject:8443/cdn-cgi/trace"
     end,
     Ca = case os:getenv("PQ_INDEX_CA") of
-        false -> "/pq-index/tls/tls.crt";
+        false -> "/harness/tls/tls.crt";
         Value -> Value
     end,
     application:ensure_all_started(inets),

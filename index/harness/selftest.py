@@ -126,7 +126,7 @@ def openssl_case(version: str, platform: str, role: str, harness: str) -> dict:
                 "target": "https://subject:8443/cdn-cgi/trace",
                 "check": "outbound-tls",
                 "client_file": "harness/clients/openssl/request.sh",
-                "client_command": "sh /pq-index/clients/openssl/request.sh https://subject:8443/cdn-cgi/trace",
+                "client_command": "sh /harness/clients/openssl/request.sh https://subject:8443/cdn-cgi/trace",
             }
         )
     return base
