@@ -6,6 +6,8 @@
 //! transparency keys, profiles, transport status, maximum ages and live
 //! re-verification.
 
+use std::collections::BTreeMap;
+
 use anyhow::{bail, Result};
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -66,6 +68,11 @@ pub struct Policy {
     pub allowed_cloud_providers: Vec<String>,
     #[serde(default)]
     pub required_cloud_checks: Vec<String>,
+    /// Per-check status allow-lists for v4 `cloud-evidence.json`, for example
+    /// `{"aws-opensearch-encryption": ["pq"]}`. Each named check must have at
+    /// least one row and every row's status must be in its list.
+    #[serde(default)]
+    pub cloud_check_statuses: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub require_live: bool,
 }
@@ -137,6 +144,19 @@ pub fn load(bytes: &[u8]) -> Result<Policy> {
     for c in &policy.required_cloud_checks {
         if !crate::attestation::CLOUD_AT_REST_CHECKS.contains(&c.as_str()) {
             bail!("policy required_cloud_checks: unknown cloud check {c:?}");
+        }
+    }
+    for (check, allowed) in &policy.cloud_check_statuses {
+        if !crate::attestation::CLOUD_AT_REST_CHECKS.contains(&check.as_str()) {
+            bail!("policy cloud_check_statuses: unknown cloud check {check:?}");
+        }
+        if allowed.is_empty() {
+            bail!("policy cloud_check_statuses: {check:?} needs at least one allowed status");
+        }
+        for status in allowed {
+            if !["pq", "partial", "not_pq", "unknown", "info"].contains(&status.as_str()) {
+                bail!("policy cloud_check_statuses[{check:?}]: unknown status {status:?}");
+            }
         }
     }
     for f in &policy.allowed_attestation_formats {
@@ -419,6 +439,36 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
                     ),
                 }
             }
+            if !policy.cloud_check_statuses.is_empty() {
+                match &a.cloud_evidence {
+                    Some(ce) => {
+                        for (check, allowed) in &policy.cloud_check_statuses {
+                            match ce.check_statuses.get(check) {
+                                None => problems.push(format!(
+                                    "policy: cloud check {check:?} is missing from cloud evidence"
+                                )),
+                                Some(statuses) => {
+                                    let bad: Vec<&str> = statuses
+                                        .iter()
+                                        .map(String::as_str)
+                                        .filter(|s| !allowed.iter().any(|a| a == s))
+                                        .collect();
+                                    if !bad.is_empty() {
+                                        problems.push(format!(
+                                            "policy: cloud check {check:?} has disallowed status(es) {}; allowed cloud_check_statuses: {}",
+                                            bad.join(", "),
+                                            allowed.join(", ")
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    None => problems.push(
+                        "policy: cloud_check_statuses needs v4 cloud evidence (v4 cloud-evidence.json is missing)".into(),
+                    ),
+                }
+            }
             if a.created_at_unix > now_unix {
                 problems.push("policy: attestation is future-dated".into());
             }
@@ -461,6 +511,9 @@ pub fn evaluate(policy: &Policy, v: &verify::Verdict, now_unix: i64) -> Vec<Stri
             if !policy.required_cloud_checks.is_empty() {
                 problems.push("policy: required_cloud_checks needs an attestation".into());
             }
+            if !policy.cloud_check_statuses.is_empty() {
+                problems.push("policy: cloud_check_statuses needs an attestation".into());
+            }
             if policy.max_age_days.is_some() {
                 problems.push("policy: max_age_days needs an attestation".into());
             }
@@ -486,6 +539,86 @@ mod tests {
         assert!(
             e.contains("required_cloud_checks: unknown cloud check"),
             "{e}"
+        );
+    }
+
+    #[test]
+    fn rejects_bad_cloud_check_statuses() {
+        let bad =
+            br#"{"format":"pq-doctor-policy/1","cloud_check_statuses":{"aws-not-a-check":["pq"]}}"#;
+        let e = load(bad).unwrap_err().to_string();
+        assert!(
+            e.contains("cloud_check_statuses: unknown cloud check"),
+            "{e}"
+        );
+        let empty =
+            br#"{"format":"pq-doctor-policy/1","cloud_check_statuses":{"aws-ecr-encryption":[]}}"#;
+        let e = load(empty).unwrap_err().to_string();
+        assert!(e.contains("needs at least one allowed status"), "{e}");
+        let status = br#"{"format":"pq-doctor-policy/1","cloud_check_statuses":{"aws-ecr-encryption":["ready"]}}"#;
+        let e = load(status).unwrap_err().to_string();
+        assert!(e.contains("unknown status"), "{e}");
+    }
+
+    #[test]
+    fn cloud_check_statuses_fail_closed_without_v4_cloud_evidence() {
+        let policy = load(
+            br#"{"format":"pq-doctor-policy/1","cloud_check_statuses":{"aws-ecr-encryption":["pq"]}}"#,
+        )
+        .unwrap();
+        let no_att = verify::Verdict {
+            verified: true,
+            signer: None,
+            pq_cosignature: None,
+            attestation: None,
+            assessor: None,
+            transparency: None,
+            live: None,
+            policy: None,
+            format: None,
+            created_at: None,
+            created_at_unix: None,
+            window: None,
+            files: Vec::new(),
+            problems: Vec::new(),
+        };
+        let problems = evaluate(&policy, &no_att, 0);
+        assert!(
+            problems
+                .iter()
+                .any(|p| p.contains("cloud_check_statuses needs an attestation")),
+            "{problems:?}"
+        );
+        let old_att = verify::Verdict {
+            attestation: Some(crate::attestation::AttestationOut {
+                format: crate::attestation::FORMAT_V3.into(),
+                asset: "a".into(),
+                scope: "code".into(),
+                labels: Default::default(),
+                hostname: "h".into(),
+                profile: "pq".into(),
+                created_at: String::new(),
+                created_at_unix: 0,
+                valid_until: String::new(),
+                valid_until_unix: 0,
+                expired: false,
+                nonce: None,
+                ruleset: "r".into(),
+                ruleset_sha256: "s".into(),
+                claims: Vec::new(),
+                limitations: Vec::new(),
+                evidence: Vec::new(),
+                targets: Vec::new(),
+                cloud_evidence: None,
+            }),
+            ..no_att
+        };
+        let problems = evaluate(&policy, &old_att, 0);
+        assert!(
+            problems
+                .iter()
+                .any(|p| p.contains("cloud_check_statuses needs v4 cloud evidence")),
+            "{problems:?}"
         );
     }
 

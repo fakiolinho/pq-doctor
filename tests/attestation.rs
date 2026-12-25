@@ -1158,6 +1158,14 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
         .unwrap();
     assert!(checks.iter().any(|c| c == "aws-kms-key"), "{checks:?}");
     assert!(checks.iter().any(|c| c == "aws-ebs-volume-encryption"));
+    assert_eq!(
+        v["attestation"]["cloud_evidence"]["check_statuses"]["aws-opensearch-encryption"],
+        serde_json::json!(["not_pq", "pq"])
+    );
+    assert_eq!(
+        v["attestation"]["cloud_evidence"]["check_statuses"]["aws-ecr-encryption"],
+        serde_json::json!(["pq"])
+    );
 
     let cloud_ok = d.join("cloud-policy-ok.json");
     fs::write(
@@ -1262,6 +1270,90 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
             .unwrap()
             .contains("required cloud check \"gcp-kms-key\" is missing"),
         "{v}"
+    );
+
+    let statuses_ok = d.join("cloud-statuses-ok.json");
+    fs::write(
+        &statuses_ok,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "cloud_check_statuses": {
+                "aws-ecr-encryption": ["pq"],
+                "aws-dynamodb-encryption": ["info", "pq"]
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        statuses_ok.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["policy"]["passed"], true, "{v}");
+
+    let statuses_bad = d.join("cloud-statuses-bad.json");
+    fs::write(
+        &statuses_bad,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "cloud_check_statuses": {"aws-opensearch-encryption": ["pq"]}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        statuses_bad.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    let problems = v["problems"].to_string();
+    assert!(
+        problems.contains("aws-opensearch-encryption")
+            && problems.contains("disallowed status(es) not_pq"),
+        "{problems}"
+    );
+
+    let statuses_missing = d.join("cloud-statuses-missing.json");
+    fs::write(
+        &statuses_missing,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "format": "pq-doctor-policy/1",
+            "require_attestation": true,
+            "cloud_check_statuses": {"gcp-kms-key": ["pq"]}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let o = run(&[
+        "verify",
+        out.to_str().unwrap(),
+        "--key",
+        fp,
+        "--policy",
+        statuses_missing.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    let problem = v["problems"][0].as_str().unwrap();
+    assert!(
+        problem.contains("cloud check \"gcp-kms-key\" is missing from cloud evidence"),
+        "{problem}"
     );
 }
 
