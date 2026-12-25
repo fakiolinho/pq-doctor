@@ -348,6 +348,17 @@ Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a
 - [How pq-doctor decides](https://fakiolinho.github.io/pq-doctor/concepts/how-it-works/): the exact test behind every row
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md)
 
+## How pq-doctor is built
+
+pq-doctor is written with AI coding agents, directed and reviewed by its maintainer. That is how one person shipped this much in three weeks, and it is also why nothing here asks for your trust:
+
+- 778 tests cover verdicts in both directions (PQ ready, not PQ ready, unknown).
+- End to end fixtures run real handshakes on eight Linux distributions.
+- Every row says what kind of evidence is behind it, and inferred rows are labelled.
+- The public reports publish their scripts, raw output and hand checks.
+
+If a row is wrong, open a "wrong verdict" issue. Those are fixed first.
+
 ## License
 
 pq-doctor is created and maintained by Marios Fakiolas and HelloWorld. MIT licensed.
