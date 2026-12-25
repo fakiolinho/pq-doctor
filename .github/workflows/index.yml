@@ -199,7 +199,11 @@ jobs:
         if: always()
         with:
           name: index-result-${{ matrix.product }}-${{ matrix.case }}
-          path: out/${{ matrix.case }}
+          path: |
+            out/${{ matrix.case }}/result.json
+            out/${{ matrix.case }}/raw.json
+            out/${{ matrix.case }}/error.log
+            out/${{ matrix.case }}/service.log
           if-no-files-found: error
           retention-days: 30
 

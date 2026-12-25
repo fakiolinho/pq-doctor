@@ -213,7 +213,9 @@ def wait_for_probe(
         report, output = probe_in_container(binary, network, target)
         last_output = output
         if report is not None and report.get("findings"):
-            return report, output
+            statuses = [str(f.get("status", "unknown")) for f in report["findings"]]
+            if any(status != "unknown" for status in statuses):
+                return report, output
         time.sleep(2)
     raise RuntimeError(f"service did not become probeable within {timeout}s: {last_output[-2000:]}")
 
