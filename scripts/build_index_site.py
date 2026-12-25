@@ -223,6 +223,7 @@ def shell(
     canonical: str = "",
     site_base: str = "https://postquantumindex.org/",
     page_class: str = "",
+    feed_url: str = "",
 ) -> str:
     crumbs = []
     for index, (label, href) in enumerate(breadcrumbs):
@@ -241,6 +242,11 @@ def shell(
         content = f'<article class="prose {esc(page_class)}">{body}</article>'
     canonical_tag = (
         f'<link rel="canonical" href="{esc(canonical)}">' if canonical else ""
+    )
+    feed_tag = (
+        f'<link rel="alternate" type="application/rss+xml" title="Post-Quantum Index product feed" href="{esc(feed_url)}">\n'
+        if feed_url
+        else ""
     )
     theme_script = (
         '<script>(function(){var r=document.documentElement,c="system",s=null;'
@@ -264,6 +270,7 @@ def shell(
         '<meta name="twitter:card" content="summary_large_image">\n'
         '<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">\n'
         '<link rel="alternate" type="application/rss+xml" title="Post-Quantum Index changelog" href="/changelog.xml">\n'
+        f"{feed_tag}"
         '<link rel="stylesheet" href="/assets/styles.css">\n'
         f"{theme_script}\n"
         "</head>\n<body>\n"
@@ -710,6 +717,246 @@ def render_make_ready(
     return "".join(parts)
 
 
+def next_ready_version(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str | None:
+    current = lib.version_sort_key(version)
+    for candidate in lib.product_versions(product):
+        if lib.version_sort_key(candidate) <= current:
+            continue
+        headline = lib.headline_for_version(product, candidate, results)["headline"]
+        if headline in (lib.HEADLINE_READY_DEFAULT, lib.HEADLINE_READY_CONFIG):
+            return candidate
+    return None
+
+
+def remediation_info(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> dict[str, Any] | None:
+    info = lib.headline_for_version(product, version, results)
+    if info["headline"] != lib.HEADLINE_NOT_READY:
+        return None
+    cases = lib.cases_for_version(product, version)
+    not_ready_result = None
+    finding = None
+    for case in cases:
+        result = results.get(lib.case_key(product, case))
+        if result and result.get("verdict") == "not_ready":
+            not_ready_result = result
+            finding, _ = raw_finding_for(result, case)
+            break
+    if not_ready_result is None:
+        return None
+    fix = (finding or {}).get("fix") if isinstance((finding or {}).get("fix"), dict) else {}
+    steps = [s for s in (fix.get("steps") or []) if isinstance(s, dict)]
+    text = " ".join(
+        [str(fix.get("summary") or "")]
+        + [str(s.get("text") or "") + " " + str(s.get("code") or "") for s in steps]
+    ).lower()
+    newer = next_ready_version(product, version, results)
+    if newer:
+        kind = "Version upgrade"
+        newer_cases = lib.cases_for_version(product, newer)
+        newer_platform = str(newer_cases[0].get("platform")) if newer_cases else ""
+        action = (
+            f"Upgrade from {product['name']} {version} to {newer} or newer."
+            + (f" Tested artifact: `{newer_platform}`" if newer_platform else "")
+        )
+        command = str(product.get("check_command") or "pq-doctor probe https://your-server:443")
+        harness = str(cases[0].get("harness") or "") if cases else ""
+        expected = "trace line kex=X25519MLKEM768" if harness == "client-tls" else "key_exchange=X25519MLKEM768"
+    elif any(token in text for token in ("update-crypto-policies", "crypto policy", "sslopenopensslconfcmd", "ssl_ecdh_curve", "jdk.tls.namedgroups")):
+        kind = "Configuration change"
+        action_step = next((s for s in steps if "update-crypto-policies --set" in str(s.get("code") or "") or "crypto policy" in str(s.get("text") or "").lower()), steps[0] if steps else {})
+        action = str(action_step.get("text") or fix.get("summary") or "Change the TLS group configuration.")
+        command = str(action_step.get("code") or fix.get("verify") or product.get("check_command") or "pq-doctor scan")
+        expected = "update-crypto-policies --show → DEFAULT:PQ; key_exchange=X25519MLKEM768"
+    elif any(token in text for token in ("newer base", "upgrade", "rebuild", "openssl 3.5", "1.24+", "jdk 27+")):
+        kind = "Version upgrade"
+        action_step = next((s for s in steps if any(t in str(s.get("text") or "").lower() for t in ("newer base", "upgrade", "rebuild", "openssl 3.5"))), steps[0] if steps else {})
+        action = str(action_step.get("text") or fix.get("summary") or f"Upgrade to a build with a post-quantum TLS stack.")
+        command = str(action_step.get("code") or fix.get("verify") or product.get("check_command") or "pq-doctor scan")
+        expected = "openssl version → 3.5+; key_exchange=X25519MLKEM768"
+    else:
+        kind = "Wait for upstream"
+        action = str(fix.get("summary") or "Wait for the upstream maintainer to enable ML-KEM.")
+        command = str(fix.get("verify") or product.get("check_command") or "pq-doctor probe https://your-server:443")
+        expected = "key_exchange=X25519MLKEM768"
+    verify = str(fix.get("verify") or "").strip()
+    after_kex = "X25519MLKEM768"
+    if newer:
+        newer_info = lib.headline_for_version(product, newer, results)
+        after_kex = str(newer_info.get("key_exchange") or after_kex)
+    return {
+        "kind": kind,
+        "action": action,
+        "command": command,
+        "verify": verify,
+        "expected": expected,
+        "before": lib.clean_finding_detail(str(not_ready_result.get("detail") or "")) or str(not_ready_result.get("key_exchange") or "classical only"),
+        "after_kex": after_kex,
+        "newer": newer,
+    }
+
+
+def render_remediation_card(product: dict[str, Any], version: str, results: dict[str, dict[str, Any]]) -> str:
+    remediation = remediation_info(product, version, results)
+    if not remediation:
+        return ""
+    command = str(remediation["command"]).rstrip()
+    verify = str(remediation.get("verify") or "").rstrip()
+    if verify and verify != command:
+        command_text = command + "\n\n# verify\n" + verify
+    else:
+        command_text = command
+    return (
+        '<div class="remediation-card">'
+        '<div class="remediation-head"><span class="effort-pill">'
+        f'{esc(remediation["kind"])}</span><strong>Smallest change to get ready</strong></div>'
+        '<div class="before-after">'
+        '<div class="ba-box"><span class="ba-label">Before</span>'
+        f'{status_pill("not_ready")}<span class="ba-detail">{esc(remediation["before"])}</span></div>'
+        '<span class="ba-arrow" aria-hidden="true">→</span>'
+        '<div class="ba-box"><span class="ba-label">After</span>'
+        f'{status_pill("ready")}<span class="ba-detail">Key exchange: {esc(remediation["after_kex"])}</span></div>'
+        "</div>"
+        f'<p class="remediation-action">{inline_md(remediation["action"])}</p>'
+        '<div class="remediation-command"><span class="small muted">Apply / verify</span>'
+        + code_block(command_text, copy_id=f"fix-{product['id']}-{version}", language="bash")
+        + f'<p class="small expected-output">Expected: <code>{esc(remediation["expected"])}</code></p></div>'
+        "</div>"
+    )
+
+
+def render_distro_packaging_table(
+    product: dict[str, Any],
+    products: list[dict[str, Any]],
+    results: dict[str, dict[str, Any]],
+) -> str:
+    if product.get("category") == "linux":
+        return ""
+    if "openssl" not in str(product.get("tls_library") or "").lower():
+        return ""
+    linux_products = [p for p in products if p.get("category") == "linux"]
+    rows: list[str] = []
+    for distro in sorted(linux_products, key=lambda p: (int(p.get("usage_rank", 9999)), str(p.get("name", "")))):
+        version = lib.latest_version(distro)
+        if not version:
+            continue
+        result = None
+        for case in lib.cases_for_version(distro, version):
+            result = results.get(lib.case_key(distro, case))
+            if result:
+                break
+        if not result or result.get("verdict") in (None, "unknown"):
+            continue
+        kex = str(result.get("key_exchange") or "")
+        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
+        rows.append(
+            f'<tr><td><a class="table-action" href="{esc(version_url(distro, version))}">'
+            f'{esc(distro["name"])} {esc(version)}</a></td>'
+            f'<td>{esc(lib.tls_library_display(result))}</td><td>{kex_markup}</td>'
+            f'<td>{status_pill(result.get("verdict"))}</td></tr>'
+        )
+    if not rows:
+        return ""
+    return (
+        '<h2 id="packaged">As packaged on Linux distributions</h2>'
+        f'<p class="section-lead">If you install {esc(product["name"])} from a Linux distribution, '
+        "it links that distribution&rsquo;s OpenSSL build instead of the official image above. "
+        "These are our measured distribution TLS libraries, not separate rebuilds of the package.</p>"
+        '<div class="table-wrap"><table><thead><tr>'
+        "<th>Distribution</th><th>Distribution TLS library</th><th>Key exchange</th><th>Result</th>"
+        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+    )
+
+
+def render_product_feed(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+    changelog: list[dict[str, Any]],
+    site_base: str,
+) -> str:
+    now = datetime.now(timezone.utc)
+    name = product["name"]
+    entries: list[tuple[datetime, str]] = []
+    for version in lib.product_versions(product):
+        cases = lib.cases_for_version(product, version)
+        version_results = [results.get(lib.case_key(product, c)) for c in cases]
+        version_results = [r for r in version_results if r]
+        if not version_results:
+            continue
+        info = lib.headline_for_version(product, version, results)
+        dates = [lib.parse_datetime(r.get("tested_at")) for r in version_results]
+        dates = [d for d in dates if d]
+        dt = max(dates) if dates else now
+        exact = version_exact_labels(product, version, results)
+        description = version_sentence(product, version, results)
+        first = version_results[0]
+        contributions = [
+            f"Base OS: {first.get('base_os') or '—'}",
+            f"TLS library: {lib.tls_library_display(first)}",
+            f"Key exchange: {info.get('key_exchange') or '—'}",
+            f"Evidence: {first.get('evidence_level') or '—'}",
+            f"Tested as: {exact or version}",
+        ]
+        link = f"{site_base}{product['id']}/{version}/"
+        item = (
+            "    <item>\n"
+            f"      <title>{esc(name)} {esc(version)}: {esc(info['headline'])}</title>\n"
+            f"      <link>{esc(link)}</link>\n"
+            f'      <guid isPermaLink="true">{esc(link)}</guid>\n'
+            f"      <pubDate>{format_datetime(dt)}</pubDate>\n"
+            f"      <description>{esc(description + ' ' + '; '.join(contributions))}</description>\n"
+            "    </item>"
+        )
+        entries.append((dt, item))
+    prefix = product["id"] + "/"
+    for entry in changelog:
+        if not str(entry.get("key", "")).startswith(prefix):
+            continue
+        date = str(entry.get("date", ""))
+        try:
+            dt = lib.parse_datetime(date + "T00:00:00Z" if len(date) == 10 else date) or now
+        except ValueError:
+            dt = now
+        title = f"{name}: {entry.get('from', '')} → {entry.get('to', '')} ({entry.get('key', '')})"
+        desc = " ".join(
+            part for part in [
+                f"Cause: {entry.get('cause') or 'pending'}.",
+                str(entry.get("note") or ""),
+                str(entry.get("run_url") or ""),
+            ] if part
+        )
+        link = str(entry.get("run_url") or f"{site_base}{product['id']}/")
+        item = (
+            "    <item>\n"
+            f"      <title>{esc(title)}</title>\n"
+            f"      <link>{esc(link)}</link>\n"
+            f'      <guid isPermaLink="false">{esc(str(entry.get("key", "")) + ":" + date)}</guid>\n'
+            f"      <pubDate>{format_datetime(dt)}</pubDate>\n"
+            f"      <description>{esc(desc)}</description>\n"
+            "    </item>"
+        )
+        entries.append((dt, item))
+    entries.sort(key=lambda pair: pair[0], reverse=True)
+    latest = lib.latest_version(product)
+    feed_link = f"{site_base}{product['id']}/{latest}/" if latest else f"{site_base}{product['id']}/"
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n'
+        f"    <title>Post-Quantum Index: {esc(name)}</title>\n"
+        f"    <link>{esc(feed_link)}</link>\n"
+        f"    <description>Verdict changes and tested versions for {esc(name)}</description>\n"
+        f"    <lastBuildDate>{format_datetime(now)}</lastBuildDate>\n"
+        + ("\n".join(item for _, item in entries) + "\n" if entries else "")
+        + "  </channel>\n</rss>\n"
+    )
+
+
 def evidence_levels_for(
     product: dict[str, Any],
     version: str,
@@ -766,12 +1013,17 @@ def render_version(
     tls_display = unique_result_values(version_results, lib.tls_library_display)
     after_config = "Not needed" if info.get("config_verdict") is None else verdict_label(info.get("config_verdict"))
 
-    toc = [
-        ("versions", "Versions"),
+    packaged_html = render_distro_packaging_table(product, products, results)
+    remediation_html = render_remediation_card(product, version, results)
+    toc = [("versions", "Versions")]
+    if packaged_html:
+        toc.append(("packaged", "Distro packages"))
+    toc += [
         ("cases", "Measured cases"),
         ("evidence", "Evidence"),
         ("make-it-ready", "Make it ready"),
         ("check-your-own", "Check your own"),
+        ("watch", "Watch this product"),
         ("changes", "Verdict changes"),
     ]
     parts: list[str] = [
@@ -794,6 +1046,8 @@ def render_version(
             f'<div class="callout cause-callout"><strong>What decides this:</strong> '
             f'{inline_md(product["cause"])}</div>'
         )
+    if remediation_html:
+        parts.append(remediation_html)
 
     parts.append('<h2 id="versions">Versions</h2>')
     if boundary and ready_since:
@@ -833,15 +1087,22 @@ def render_version(
         exact_line = f'<span class="version-exact">tested {esc(listed_exact)}</span>' if listed_exact else ""
         kex = str(listed_info.get("key_exchange") or "")
         kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
+        effort = ""
+        if listed_info["headline"] == lib.HEADLINE_NOT_READY:
+            rem = remediation_info(product, listed, results)
+            if rem:
+                effort = f'<span class="effort-pill small">{esc(rem["kind"])}</span>'
         parts.append(
             f'<tr{row_class}><td><div class="version-main">'
             f'<span class="version-number">{esc(listed)}</span>{ready_mark}{exact_line}</div></td>'
             f'<td><div class="status-stack">{headline_pill(listed_info["headline"])}'
-            f'<span class="row-evidence">evidence: {esc(evidence)}</span></div></td>'
+            f'<span class="row-evidence">evidence: {esc(evidence)}</span>{effort}</div></td>'
             f'<td>{kex_markup}</td>'
             f'<td>{link}</td></tr>'
         )
     parts.append("</tbody></table></div>")
+    if packaged_html:
+        parts.append(packaged_html)
 
     parts.append('<h2 id="cases">Measured cases</h2>')
     parts.append(
@@ -895,6 +1156,19 @@ def render_version(
         command = f"pq-doctor probe {default_case['target']}" if default_case.get("target") else "pq-doctor scan"
     parts.append(code_block(str(command), copy_id=f"cmd-{product['id']}-{version}"))
 
+    parts.append('<h2 id="watch">Watch this product</h2>')
+    feed_href = f"/{product['id']}/feed.xml"
+    parts.append(
+        '<div class="watch-card"><p>Get notified when a verdict changes or a new version is tested.</p>'
+        '<div class="watch-options">'
+        f'<div><strong>RSS</strong><a href="{esc(feed_href)}">{esc(feed_href)}</a> — add it to any feed reader.</div>'
+        '<div><strong>Email</strong>Subscribe to the RSS feed with any RSS-to-email service.</div>'
+        '<div><strong>Webhook</strong>Watch pushes to <code>index/results/latest.json</code> in the '
+        '<a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">repository</a>, '
+        'or poll <a href="/data/latest.json"><code>/data/latest.json</code></a>.</div>'
+        "</div></div>"
+    )
+
     parts.append('<h2 id="changes">Verdict changes</h2>')
     prefix = f"{product['id']}/{version}/"
     version_changes = [e for e in changelog if str(e.get("key", "")).startswith(prefix)]
@@ -946,6 +1220,7 @@ def render_version(
         toc=toc,
         canonical=f"{site_base}{product['id']}/{version}/",
         site_base=site_base,
+        feed_url=f"/{product['id']}/feed.xml",
     )
 
 
@@ -1225,6 +1500,10 @@ def main() -> int:
         write_file(
             SITE / product["id"] / "index.html",
             render_product_redirect(product, base),
+        )
+        write_file(
+            SITE / product["id"] / "feed.xml",
+            render_product_feed(product, results, entries, base),
         )
         for version in lib.product_versions(product):
             write_file(
