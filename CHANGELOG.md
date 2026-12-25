@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **PQ readiness index system.** Adds `index/` product definitions, schemas, harnesses (host, server-tls, server-ssh, client-tls, os-runner, cluster), result collection and change control, plus `scripts/build_index.py`, `scripts/index_ci.py`, `.github/workflows/index.yml`, the Compass-themed standalone index site at `postquantumindex.org` (`mkdocs.index.yml`, `scripts/build_index_site.py`), methodology/data/changelog/badge pages and the Index dispute issue template. Initial definitions cover Ubuntu 24.04, OpenSSL 3.5 (server and client) and nginx 1.30/1.31; CI validates definitions and runs harness self-tests.
+
 ## 0.61.0 - 2026-12-25
 
 ### Added

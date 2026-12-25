@@ -1,0 +1,22 @@
+id: ubuntu
+name: Ubuntu
+category: linux
+homepage: https://ubuntu.com/
+versions_source: https://endoflife.date/api/ubuntu.json
+security_contact: security@ubuntu.com
+wave: 1
+usage_rank: 1
+summary: Ubuntu LTS with the distribution's OpenSSL, nginx, OpenSSH and system curl.
+check_command: pq-doctor scan
+version_command: ". /etc/os-release && printf '%s' \"$VERSION_ID\""
+published: true
+cases:
+  - version: "24.04"
+    platform: docker.io/library/ubuntu:24.04
+    role: server
+    harness: host
+    check: system-openssl
+    config: default
+asserted:
+  - claim: "Ubuntu 26.04 ships OpenSSL 3.5 and is expected to be PQ ready by default; add a host case when its e2e fixture exists."
+    source: https://documentation.ubuntu.com/release-notes/26.04/

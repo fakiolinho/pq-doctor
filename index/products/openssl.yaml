@@ -1,0 +1,32 @@
+id: openssl
+name: OpenSSL
+category: crypto-libraries
+homepage: https://openssl-library.org/
+versions_source: https://endoflife.date/api/openssl.json
+security_contact: openssl-security@openssl.org
+wave: 1
+usage_rank: 2
+summary: OpenSSL TLS library, tested as a TLS server and as a TLS client with default groups.
+check_command: pq-doctor probe tls://your-server:4433
+version_command: openssl version
+published: true
+cases:
+  - version: "3.5"
+    platform: docker.io/alpine/openssl:3.5.10
+    role: server
+    harness: server-tls
+    target: tls://subject:4433
+    check: tls
+    config: default
+  - version: "3.5"
+    platform: docker.io/alpine/openssl:3.5.10
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/openssl/request.sh
+    client_command: sh /pq-index/clients/openssl/request.sh https://subject:8443/cdn-cgi/trace
+    config: default
+asserted:
+  - claim: "OpenSSL 3.5 offers X25519MLKEM768 by default; this case measures it."
+    source: https://openssl-library.org/news/openssl-3.5-notes/

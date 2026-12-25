@@ -1,0 +1,465 @@
+"""Shared helpers for the PQ readiness index generator and CI scripts."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+INDEX_DIR = ROOT / "index"
+PRODUCTS_DIR = INDEX_DIR / "products"
+RESULTS_DIR = INDEX_DIR / "results"
+CONFIG_PATH = INDEX_DIR / "config.yaml"
+CHANGELOG_PATH = INDEX_DIR / "changelog.yaml"
+NOTICES_PATH = INDEX_DIR / "notices.yaml"
+LATEST_PATH = RESULTS_DIR / "latest.json"
+DOCS_INDEX_DIR = ROOT / "docs" / "pq-index"
+
+CATEGORY_LABELS = {
+    "linux": "Linux distributions",
+    "ssh": "SSH",
+    "crypto-libraries": "Cryptographic libraries",
+    "web": "Web servers and proxies",
+    "databases": "Databases and caches",
+    "messaging": "Messaging and coordination",
+    "operating-systems": "Desktop and server operating systems",
+    "voice": "Voice",
+    "vpn": "VPN",
+    "languages": "Languages and runtimes",
+    "kubernetes": "Kubernetes",
+}
+
+CATEGORY_ORDER = list(CATEGORY_LABELS)
+
+HEADLINE_READY_DEFAULT = "Ready by default"
+HEADLINE_READY_CONFIG = "Ready after configuration"
+HEADLINE_NOT_READY = "Not ready"
+HEADLINE_UNTESTED = "Untested"
+
+VERDICT_LABELS = {
+    "ready": "PQ ready",
+    "partial": "Partly ready",
+    "not_ready": "Not PQ ready",
+    "unknown": "Could not judge",
+    "untested": "Untested",
+}
+
+
+def load_yaml(path: Path) -> Any:
+    with path.open(encoding="utf-8") as fh:
+        data = yaml.safe_load(fh)
+    return data
+
+
+def load_json(path: Path) -> Any:
+    with path.open(encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
+    return load_yaml(path) or {}
+
+
+def load_products(directory: Path = PRODUCTS_DIR) -> list[dict[str, Any]]:
+    products: list[dict[str, Any]] = []
+    for path in sorted(directory.glob("*.yaml")):
+        product = load_yaml(path) or {}
+        if not isinstance(product, dict):
+            raise ValueError(f"{path}: product definition must be a mapping")
+        product.setdefault("asserted", [])
+        product["_file"] = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+        products.append(product)
+    return products
+
+
+def load_results(path: Path = LATEST_PATH) -> dict[str, Any]:
+    if not path.exists():
+        return {
+            "schema_version": "1",
+            "generated_at": None,
+            "pq_doctor_version": None,
+            "run_url": None,
+            "results": [],
+        }
+    data = load_json(path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: result file must be an object")
+    data.setdefault("results", [])
+    return data
+
+
+def load_changelog(path: Path = CHANGELOG_PATH) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    data = load_yaml(path)
+    if data is None:
+        return []
+    if not isinstance(data, list):
+        raise ValueError(f"{path}: changelog must be a list")
+    return data
+
+
+def load_notices(path: Path = NOTICES_PATH) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    data = load_yaml(path)
+    return data or {}
+
+
+def parse_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    dt = datetime.fromisoformat(text)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def iso_utc(dt: datetime | None = None) -> str:
+    dt = (dt or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    return dt.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def platform_family(case: dict[str, Any]) -> str:
+    if case.get("platform_family"):
+        return str(case["platform_family"])
+    harness = case.get("harness", "")
+    if harness in ("host", "server-tls", "server-ssh", "client-tls"):
+        platform = str(case.get("platform", ""))
+        if platform.startswith(("docker.io/", "ghcr.io/", "quay.io/")):
+            return "docker"
+        if "/" in platform and ":" in platform:
+            return "docker"
+        return "image"
+    if harness == "cluster":
+        return "k8s"
+    if harness == "os-runner":
+        return "os"
+    platform = str(case.get("platform", "unknown")).split(":", 1)[0]
+    return re.sub(r"[^a-z0-9-]+", "-", platform.lower()).strip("-") or "unknown"
+
+
+def case_key(product: dict[str, Any], case: dict[str, Any]) -> str:
+    return f"{product['id']}/{case['version']}/{case['role']}/{case['config']}/{platform_family(case)}"
+
+
+def all_case_keys(products: list[dict[str, Any]]) -> dict[str, tuple[str, dict[str, Any]]]:
+    keys: dict[str, tuple[str, dict[str, Any]]] = {}
+    duplicates: list[str] = []
+    for product in products:
+        for case in product.get("cases") or []:
+            key = case_key(product, case)
+            if key in keys:
+                duplicates.append(key)
+            else:
+                keys[key] = (product["id"], case)
+    if duplicates:
+        raise ValueError("duplicate case keys: " + ", ".join(sorted(set(duplicates))))
+    return keys
+
+
+def find_case(products: list[dict[str, Any]], key: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    for product in products:
+        for case in product.get("cases") or []:
+            if case_key(product, case) == key:
+                return product, case
+    raise KeyError(f"unknown case key: {key}")
+
+
+def verdict_from_status(status: str) -> str:
+    return {
+        "pq": "ready",
+        "partial": "partial",
+        "not_pq": "not_ready",
+        "unknown": "unknown",
+    }.get(status, "unknown")
+
+
+def status_from_verdict(verdict: str) -> str:
+    return {
+        "ready": "pq",
+        "partial": "partial",
+        "not_ready": "not_pq",
+        "unknown": "unknown",
+    }.get(verdict, "unknown")
+
+
+def select_finding(report: dict[str, Any], case: dict[str, Any]) -> dict[str, Any]:
+    findings = report.get("findings") if isinstance(report, dict) else None
+    if not isinstance(findings, list) or not findings:
+        raise ValueError("pq-doctor report has no findings")
+    wanted = case.get("check")
+    if wanted:
+        matches = [f for f in findings if f.get("check") == wanted]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise ValueError(
+                f"multiple findings with check={wanted!r}: "
+                + ", ".join(str(f.get("id")) for f in matches)
+            )
+        raise ValueError(
+            f"no finding with check={wanted!r}; got "
+            + ", ".join(sorted({str(f.get("check")) for f in findings}))
+        )
+    if len(findings) == 1:
+        return findings[0]
+    raise ValueError(
+        f"report has {len(findings)} findings; set case.check to select one"
+    )
+
+
+def evidence_level_for(finding: dict[str, Any], harness: str) -> str:
+    detail = str(finding.get("detail", "")).lower()
+    if "inferred" in detail and "tested" not in detail:
+        return "configured"
+    if harness in ("host", "os-runner"):
+        # Rows with a real handshake say "tested"; version-only rows say "inferred".
+        return "configured" if "inferred" in detail else "negotiated"
+    return "negotiated"
+
+
+def build_result(
+    product: dict[str, Any],
+    case: dict[str, Any],
+    report: dict[str, Any] | None,
+    *,
+    version_exact: str,
+    platform_digest: str,
+    tested_at: str,
+    run_url: str | None,
+    raw_report: str | None,
+    pq_doctor_version: str,
+    error: str | None = None,
+) -> dict[str, Any]:
+    key = case_key(product, case)
+    result: dict[str, Any] = {
+        "key": key,
+        "id": product["id"],
+        "version": case["version"],
+        "version_exact": version_exact or case["version"],
+        "platform": case["platform"],
+        "platform_digest": platform_digest or "unrecorded",
+        "role": case["role"],
+        "config": case["config"],
+        "verdict": "unknown",
+        "evidence_level": "negotiated",
+        "key_exchange": "",
+        "signature": "",
+        "detail": "",
+        "finding_id": None,
+        "pq_doctor_version": pq_doctor_version,
+        "tested_at": tested_at,
+        "run_url": run_url,
+        "raw_report": raw_report,
+    }
+    if report is None or error:
+        result["detail"] = (error or "test did not produce a pq-doctor report")[:2000]
+        result["error"] = result["detail"]
+        return result
+    try:
+        finding = select_finding(report, case)
+    except ValueError as exc:
+        result["detail"] = str(exc)[:2000]
+        result["error"] = result["detail"]
+        return result
+    evidence = finding.get("evidence") or {}
+    result.update(
+        {
+            "verdict": verdict_from_status(str(finding.get("status", "unknown"))),
+            "evidence_level": evidence_level_for(finding, case.get("harness", "")),
+            "key_exchange": str(evidence.get("key_exchange") or ""),
+            "signature": str(evidence.get("signature") or ""),
+            "detail": str(finding.get("detail") or ""),
+            "finding_id": finding.get("id"),
+        }
+    )
+    return result
+
+
+def version_sort_key(version: str) -> tuple[Any, ...]:
+    parts = re.findall(r"\d+|[A-Za-z]+", str(version))
+    key: list[Any] = []
+    for part in parts:
+        if part.isdigit():
+            key.append((0, int(part)))
+        else:
+            key.append((1, part.lower()))
+    return tuple(key)
+
+
+def result_map(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {str(r["key"]): r for r in results}
+
+
+def is_stale(result: dict[str, Any], stale_days: int, now: datetime) -> bool:
+    if result.get("stale") is True:
+        return True
+    tested = parse_datetime(result.get("tested_at"))
+    if not tested or stale_days <= 0:
+        return False
+    return (now - tested).days > stale_days
+
+
+def product_versions(product: dict[str, Any]) -> list[str]:
+    seen: dict[str, None] = {}
+    for case in product.get("cases") or []:
+        seen.setdefault(str(case["version"]), None)
+    return sorted(seen, key=version_sort_key)
+
+
+def cases_for_version(product: dict[str, Any], version: str) -> list[dict[str, Any]]:
+    return [c for c in product.get("cases") or [] if str(c["version"]) == str(version)]
+
+
+def headline_for_version(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    cases = cases_for_version(product, version)
+    default_results: list[dict[str, Any]] = []
+    named_results: list[dict[str, Any]] = []
+    for case in cases:
+        result = results.get(case_key(product, case))
+        if not result:
+            continue
+        if case.get("config") == "default":
+            default_results.append(result)
+        else:
+            named_results.append(result)
+    all_results = default_results + named_results
+    if not all_results:
+        return {
+            "headline": HEADLINE_UNTESTED,
+            "default_verdict": None,
+            "config_verdict": None,
+            "key_exchange": "",
+            "signature": "",
+            "last_tested": None,
+            "tested_count": 0,
+            "total_count": len(cases),
+        }
+    default_ready = bool(default_results) and all(
+        r.get("verdict") == "ready" for r in default_results
+    )
+    any_default_ready = any(r.get("verdict") == "ready" for r in default_results)
+    any_named_ready = any(r.get("verdict") == "ready" for r in named_results)
+    known = [r for r in all_results if r.get("verdict") != "unknown"]
+    if default_ready:
+        headline = HEADLINE_READY_DEFAULT
+    elif any_named_ready or (any_default_ready and not default_ready):
+        headline = HEADLINE_READY_CONFIG if (any_named_ready or any_default_ready) else HEADLINE_NOT_READY
+    elif not known:
+        headline = HEADLINE_UNTESTED
+    else:
+        headline = HEADLINE_NOT_READY
+    primary = default_results[0] if default_results else named_results[0]
+    if headline == HEADLINE_READY_CONFIG:
+        named_ready = [r for r in named_results if r.get("verdict") == "ready"]
+        if named_ready:
+            primary = named_ready[0]
+    config_verdict = None
+    if named_results:
+        config_verdict = "ready" if any_named_ready else named_results[0].get("verdict")
+    tested = [parse_datetime(r.get("tested_at")) for r in all_results]
+    tested_dates = [d for d in tested if d is not None]
+    return {
+        "headline": headline,
+        "default_verdict": default_results[0].get("verdict") if default_results else None,
+        "config_verdict": config_verdict,
+        "key_exchange": primary.get("key_exchange", ""),
+        "signature": primary.get("signature", ""),
+        "last_tested": max(tested_dates) if tested_dates else None,
+        "tested_count": len(all_results),
+        "total_count": len(cases),
+    }
+
+
+def latest_version(product: dict[str, Any]) -> str | None:
+    versions = product_versions(product)
+    return versions[-1] if versions else None
+
+
+def first_ready_versions(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+) -> tuple[str | None, str | None]:
+    ready_default: str | None = None
+    ready_any: str | None = None
+    for version in product_versions(product):
+        cases = cases_for_version(product, version)
+        default_cases = [c for c in cases if c.get("config") == "default"]
+        default_results = [
+            results[case_key(product, c)]
+            for c in default_cases
+            if case_key(product, c) in results
+        ]
+        if default_results and all(r.get("verdict") == "ready" for r in default_results):
+            if ready_default is None:
+                ready_default = version
+        any_results = [
+            results[case_key(product, c)]
+            for c in cases
+            if case_key(product, c) in results
+        ]
+        if any(r.get("verdict") == "ready" for r in any_results):
+            if ready_any is None:
+                ready_any = version
+    return ready_default, ready_any
+
+
+def product_status_summary(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    version = latest_version(product)
+    if version is None:
+        return {"latest_version": None, "headline": HEADLINE_UNTESTED}
+    info = headline_for_version(product, version, results)
+    info["latest_version"] = version
+    return info
+
+
+def find_config_file(path_value: str) -> Path:
+    candidates = [ROOT / path_value, INDEX_DIR / path_value]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(f"config_file not found: {path_value}")
+
+
+def resolve_repo_path(path_value: str) -> Path:
+    for base in (ROOT, INDEX_DIR):
+        candidate = base / path_value
+        if candidate.exists():
+            return candidate
+    return ROOT / path_value
+
+
+def markdown_cell(value: Any) -> str:
+    text = "" if value is None else str(value)
+    text = text.replace("\r", " ").replace("\n", " ").replace("|", "\\|")
+    return text.strip()
+
+
+def category_label(category: str) -> str:
+    return CATEGORY_LABELS.get(category, category.replace("-", " ").title())
+
+
+def category_sort_key(product: dict[str, Any]) -> tuple[int, int, str]:
+    cat = product.get("category", "")
+    order = CATEGORY_ORDER.index(cat) if cat in CATEGORY_ORDER else len(CATEGORY_ORDER)
+    try:
+        wave = int(product.get("wave", 99))
+    except (TypeError, ValueError):
+        wave = 99
+    return (order, wave, str(product.get("name", product.get("id", ""))).lower())

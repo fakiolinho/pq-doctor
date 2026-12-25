@@ -1,0 +1,52 @@
+name: Index dispute
+description: Challenge a PQ readiness index verdict with a reproduction
+title: "[Index dispute] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for checking the [PQ readiness index](https://fakiolinho.github.io/pq-doctor/pq-index/). Please include enough detail to reproduce the disagreement. Classical key exchange is not a vulnerability today; this form is about accuracy of a measured verdict.
+
+        If the index says **ready** when the connection is actually classical, report it privately as described in [SECURITY.md](https://github.com/fakiolinho/pq-doctor/blob/main/SECURITY.md).
+  - type: input
+    id: product
+    attributes:
+      label: Product
+      description: Product id or name from the index page.
+      placeholder: postgresql
+    validations:
+      required: true
+  - type: input
+    id: case
+    attributes:
+      label: Case
+      description: The case key from the product page, including version, role, config and platform.
+      placeholder: postgresql/18/server/default/docker
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what did you observe?
+      description: Include the index verdict and what your own run produced.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The image or package, commands, config, and the negotiated key-exchange group you observed. Include raw pq-doctor JSON with `--json` if you have it.
+      render: bash
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: pq-doctor version and run link (optional)
+      placeholder: pq-doctor 0.61.0 / https://github.com/fakiolinho/pq-doctor/actions/runs/...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Links, screenshots, upstream statements or a reply from the product's maintainers.

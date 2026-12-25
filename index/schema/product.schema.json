@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fakiolinho.github.io/pq-doctor/index/schema/product.schema.json",
+  "title": "PQ readiness index product definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "category",
+    "homepage",
+    "security_contact",
+    "wave",
+    "summary",
+    "cases"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Lowercase stable id; becomes the product page address and never changes after publication."
+    },
+    "name": {"type": "string", "minLength": 1},
+    "category": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "homepage": {"type": "string", "format": "uri"},
+    "versions_source": {
+      "type": ["string", "null"],
+      "format": "uri",
+      "description": "endoflife.date API URL, or a project release page."
+    },
+    "security_contact": {
+      "type": "string",
+      "minLength": 3,
+      "description": "Email address or security-reporting URL for first-not-ready notice."
+    },
+    "wave": {"type": "integer", "minimum": 1, "maximum": 6},
+    "summary": {"type": "string", "minLength": 1},
+    "usage_rank": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Optional editorial usage rank (1 = most used) for the decision-maker summary."
+    },
+    "check_command": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The command shown in 'Check your own'."
+    },
+    "version_command": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Command run inside the tested artifact to read version_exact."
+    },
+    "published": {
+      "type": "boolean",
+      "default": true,
+      "description": "False hides a definition that is not yet ready for public pages."
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/case"}
+    },
+    "asserted": {
+      "type": "array",
+      "default": [],
+      "items": {"$ref": "#/$defs/asserted"}
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "platform", "role", "harness", "config"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._-]*$",
+          "description": "Supported release line; the tested patch is recorded in version_exact."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact artefact that runs, usually an image reference; the harness records its digest at run time."
+        },
+        "platform_family": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Stable platform family used in the case key (for example docker). Defaults from the harness/platform."
+        },
+        "role": {"enum": ["server", "client"]},
+        "harness": {
+          "enum": ["host", "server-tls", "server-ssh", "client-tls", "os-runner", "cluster"]
+        },
+        "target": {
+          "type": "string",
+          "description": "pq-doctor probe target for server-tls/server-ssh/client-tls cases."
+        },
+        "check": {
+          "type": "string",
+          "description": "pq-doctor findings[].check to select for the single case verdict."
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "default, or a named documented configuration."
+        },
+        "config_label": {"type": "string", "minLength": 1},
+        "config_file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Repository path (relative to index/ or the repository root) for a non-default configuration."
+        },
+        "config_doc": {
+          "type": "string",
+          "format": "uri",
+          "description": "Upstream documentation URL for a non-default configuration."
+        },
+        "client_file": {"type": "string", "minLength": 1},
+        "client_command": {"type": "string", "minLength": 1},
+        "client_env": {
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
+        "install_file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Cluster harness component install script under index/harness/cluster/."
+        },
+        "notes": {"type": "string"}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"config": {"const": "default"}},
+            "required": ["config"]
+          },
+          "else": {
+            "required": ["config_label", "config_file", "config_doc"]
+          }
+        }
+      ]
+    },
+    "asserted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim", "source"],
+      "properties": {
+        "claim": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "format": "uri"}
+      }
+    }
+  }
+}

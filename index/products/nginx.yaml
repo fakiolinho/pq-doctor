@@ -1,0 +1,28 @@
+id: nginx
+name: nginx
+category: web
+homepage: https://nginx.org/
+versions_source: https://endoflife.date/api/nginx.json
+security_contact: https://github.com/nginx/nginx/blob/master/SECURITY.md
+wave: 2
+usage_rank: 3
+summary: nginx web server and reverse proxy, tested from the official image with TLS enabled and the default configuration.
+check_command: pq-doctor probe https://your-server:443
+version_command: nginx -v 2>&1
+published: true
+cases:
+  - version: "1.30"
+    platform: docker.io/library/nginx:1.30.9
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: default
+  - version: "1.31"
+    platform: docker.io/library/nginx:1.31.11
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: default
+asserted: []

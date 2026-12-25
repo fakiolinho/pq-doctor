@@ -1,12 +1,10 @@
 # Builds the documentation site and deploys it to GitHub Pages:
 # https://fakiolinho.github.io/pq-doctor/
 #
-# The site documents the latest release, so it deploys only when a release
-# is published: the Release workflow (release.yml, on a v* tag) calls this
-# workflow once the GitHub Release exists. Merges to main don't deploy; pull
-# requests still build the docs with --strict in CI (ci.yml, "Docs").
-# To redeploy by hand, run it from the release tag, not from main:
-#   gh workflow run site.yml --ref v0.9.0
+# Release runs check out the release tag; index runs come from main when an
+# index pull request merges, so the docs and the PQ readiness index deploy
+# together without a release. The standalone Compass-themed index site lives
+# at https://postquantumindex.org/ (built by index-site.yml).
 name: Site
 
 on:
@@ -29,9 +27,15 @@ jobs:
       pages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.1"
+      - name: Build PQ readiness index
+        if: hashFiles('scripts/build_index.py') != '' && hashFiles('index/products/*.yaml') != ''
+        run: |
+          uvx --with-requirements docs/requirements.txt python scripts/build_index.py
       - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict --site-dir site
         env:
           NO_MKDOCS_2_WARNING: "1"

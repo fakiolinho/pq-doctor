@@ -1,0 +1,331 @@
+# PQ readiness index: weekly measured verdicts, proposed as a pull request.
+# Results are written only by this workflow; definitions are reviewed YAML.
+name: PQ readiness index
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      products:
+        description: "Space- or comma-separated product ids (empty for all)"
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - "index/**"
+      - "scripts/build_index.py"
+      - "scripts/index_lib.py"
+      - "scripts/index_ci.py"
+      - "scripts/test_index.py"
+      - ".github/workflows/index.yml"
+  push:
+    branches: [main]
+    paths:
+      - "index/results/**"
+      - "index/changelog.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pq-index-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Validate index
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Validate definitions, results, changelog and notices
+        run: |
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py validate
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py check-changelog
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py check-notices
+      - name: Index generator tests
+        run: uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py
+
+  plan:
+    name: Plan cases
+    if: github.event_name != 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_cases: ${{ steps.plan.outputs.has_cases }}
+      pq_doctor_version: ${{ steps.version.outputs.version }}
+      tested_at: ${{ steps.version.outputs.tested_at }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Read pq-doctor version and timestamp
+        id: version
+        run: |
+          version="$(uvx --with-requirements docs/requirements.txt python -c 'import yaml; print(yaml.safe_load(open("index/config.yaml"))["pq_doctor_version"])')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tested_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - name: Compute case matrix
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PRODUCTS: ${{ inputs.products }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          : > changed-files.txt
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- index/products > changed-files.txt || true
+          fi
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py plan \
+            --event "$EVENT" --products "$PRODUCTS" --changed-files changed-files.txt \
+            --github-output "$GITHUB_OUTPUT"
+
+  versions:
+    name: List missing supported versions
+    if: github.event_name != 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Report missing versions (does not fail the run)
+        continue-on-error: true
+        run: |
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py versions \
+            --github-summary "$GITHUB_STEP_SUMMARY"
+
+  selftest:
+    name: Harness self test (${{ matrix.harness }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        harness: [host, server-tls, client-tls, server-ssh]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Download released pq-doctor binary
+        id: binary
+        run: |
+          version="$(uvx --with-requirements docs/requirements.txt python -c 'import yaml; print(yaml.safe_load(open("index/config.yaml"))["pq_doctor_version"])')"
+          mkdir -p dist
+          asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/SHA256SUMS"
+          (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          tar -xzf "dist/$asset" -C dist pq-doctor
+          chmod +x dist/pq-doctor
+          echo "bin=dist/pq-doctor" >> "$GITHUB_OUTPUT"
+      - name: Run self test
+        env:
+          PQ_DOCTOR_BIN: ${{ steps.binary.outputs.bin }}
+          HARNESS: ${{ matrix.harness }}
+        run: |
+          uvx --with-requirements docs/requirements.txt python index/harness/selftest.py --harness "$HARNESS" --pq-doctor-bin "$PQ_DOCTOR_BIN"
+
+  run:
+    name: Run ${{ matrix.key }}
+    needs: plan
+    if: needs.plan.outputs.has_cases == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Download and verify released pq-doctor binary
+        run: |
+          mkdir -p dist
+          asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/SHA256SUMS"
+          (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          tar -xzf "dist/$asset" -C dist pq-doctor
+          chmod +x dist/pq-doctor
+          dist/pq-doctor --version
+        env:
+          VERSION: ${{ needs.plan.outputs.pq_doctor_version }}
+      - name: Run harness
+        env:
+          PRODUCT: ${{ matrix.product }}
+          CASE_KEY: ${{ matrix.key }}
+          CASE_INDEX: ${{ matrix.case }}
+          VERSION: ${{ needs.plan.outputs.pq_doctor_version }}
+          TESTED_AT: ${{ needs.plan.outputs.tested_at }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
+            --product "$PRODUCT" --case-key "$CASE_KEY" --out-dir "out/$CASE_INDEX" \
+            --pq-doctor-bin dist/pq-doctor --pq-doctor-version "$VERSION" \
+            --run-url "$RUN_URL" --tested-at "$TESTED_AT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: index-result-${{ matrix.product }}-${{ matrix.case }}
+          path: out/${{ matrix.case }}
+          if-no-files-found: error
+          retention-days: 30
+
+  collect:
+    name: Collect results
+    needs: [plan, run]
+    if: always() && needs.plan.outputs.has_cases == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: incoming
+          pattern: index-result-*
+      - name: Merge results, raw reports and diff
+        env:
+          VERSION: ${{ needs.plan.outputs.pq_doctor_version }}
+          TESTED_AT: ${{ needs.plan.outputs.tested_at }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py collect \
+            --incoming incoming --results-dir index/results \
+            --now "$TESTED_AT" --run-url "$RUN_URL" --pq-doctor-version "$VERSION" \
+            --diff-json diff.json --summary-out summary.md --github-summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: index-collected
+          path: |
+            index/results
+            index/changelog.yaml
+            diff.json
+            summary.md
+          if-no-files-found: error
+          retention-days: 30
+
+  stale:
+    name: Mark stale cases
+    needs: [plan, collect]
+    if: always() && github.event_name != 'pull_request' && needs.plan.outputs.has_cases == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: index-collected
+          path: .
+      - name: Report stale cases
+        run: |
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py stale \
+            --results index/results/latest.json --github-summary "$GITHUB_STEP_SUMMARY"
+
+  propose:
+    name: Propose results PR
+    needs: [plan, collect]
+    if: github.event_name != 'pull_request' && github.event_name != 'push' && needs.plan.outputs.has_cases == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: index-collected
+          path: .
+      - name: Open results pull request or failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          changed="$(python3 -c 'import json; print(len(json.load(open("diff.json")).get("changed", [])))')"
+          unknown="$(python3 -c 'import json; print(int(json.load(open("diff.json")).get("unknown_count", 0)))')"
+          total="$(python3 -c 'import json; print(int(json.load(open("diff.json")).get("result_count", 0)))')"
+          stamp="$(date -u +%Y-%m-%d)"
+          if [ "$total" -gt 0 ] && [ $((unknown * 100)) -gt $((total * 20)) ]; then
+            gh label create index-run-failed --color b60205 --description "Index run failed or had too many unknown cases" --force || true
+            gh issue create --title "index: run failed $stamp" --label index-run-failed --body-file summary.md
+            exit 0
+          fi
+          branch="index/weekly-$stamp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add index/results index/changelog.yaml
+          if git diff --cached --quiet; then
+            echo "No index changes to propose"
+            exit 0
+          fi
+          git commit -m "index: weekly run $stamp"
+          git push --force-with-lease origin "$branch"
+          args=(--base main --head "$branch" --title "index: weekly run $stamp" --body-file summary.md)
+          if [ "$changed" -gt 0 ]; then
+            gh label create verdict-change --color fbca04 --description "Index verdict changed; set cause in changelog.yaml" --force || true
+            args+=(--label verdict-change)
+          fi
+          existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file summary.md
+          else
+            gh pr create "${args[@]}"
+          fi
+
+  deploy:
+    name: Deploy site with index
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/site.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
