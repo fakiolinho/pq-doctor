@@ -357,6 +357,142 @@ def render_overview(
     )
 
 
+def raw_finding_for(result: dict[str, Any] | None, case: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    if not result or not result.get("raw_report"):
+        return None, None
+    path = ROOT / str(result["raw_report"]).lstrip("/")
+    if not path.exists():
+        return None, None
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None, None
+    try:
+        finding = lib.select_finding(report, case)
+    except ValueError:
+        findings = report.get("findings") if isinstance(report, dict) else None
+        finding = findings[0] if isinstance(findings, list) and findings else None
+    return finding, report
+
+
+def unix_date(value: Any) -> str:
+    try:
+        return datetime.fromtimestamp(int(value), tz=timezone.utc).strftime("%Y-%m-%d")
+    except (TypeError, ValueError, OSError):
+        return ""
+
+
+def render_case_evidence(
+    product: dict[str, Any],
+    case: dict[str, Any],
+    result: dict[str, Any] | None,
+) -> str:
+    key = lib.case_key(product, case)
+    if not result:
+        return (
+            f'<div class="evidence-card"><div class="evidence-head"><code>{esc(key)}</code>'
+            f'{status_pill(None, "Not run yet")}</div>'
+            '<p class="small muted">No pq-doctor report yet. This case appears after the next CI run.</p></div>'
+        )
+    finding, report = raw_finding_for(result, case)
+    evidence = (finding or {}).get("evidence") or {}
+    detail = (finding or {}).get("detail") or result.get("detail") or ""
+    verdict = result.get("verdict")
+    layer = (finding or {}).get("layer") or product["name"]
+    protocol = evidence.get("protocol") or ""
+    version = evidence.get("version") or ""
+    key_exchange = evidence.get("key_exchange") or result.get("key_exchange") or ""
+    signature = evidence.get("signature") or result.get("signature") or ""
+    command = product.get("check_command") or (
+        f"pq-doctor probe {case.get('target')}" if case.get("target") else "pq-doctor scan"
+    )
+    platform = str(case.get("platform", ""))
+    digest = str(result.get("platform_digest") or "")
+    links: list[str] = []
+    if result.get("run_url"):
+        links.append(f'<a href="{esc(result["run_url"])}" target="_blank" rel="noopener">CI run</a>')
+    if result.get("raw_report"):
+        raw_url = f"https://github.com/fakiolinho/pq-doctor/blob/main/{str(result['raw_report']).lstrip('/')}"
+        links.append(f'<a href="{esc(raw_url)}" target="_blank" rel="noopener">Raw report</a>')
+
+    terminal = [
+        f"$ {command}",
+        f"[{verdict_label(verdict)}] {layer}",
+        detail,
+        f"protocol={protocol or '—'} version={version or '—'}",
+        f"key_exchange={key_exchange or '—'} signature={signature or '—'}",
+        f"platform={platform}",
+        f"digest={digest or '—'}",
+        f"pq_doctor_version={result.get('pq_doctor_version', '—')} tested_at={result.get('tested_at', '—')}",
+    ]
+    parts = [
+        f'<div class="evidence-card" id="case-{esc(key.replace("/", "-"))}">',
+        f'<div class="evidence-head"><div><code>{esc(key)}</code>'
+        f'{(" · " + " · ".join(links)) if links else ""}</div>{status_pill(verdict)}</div>',
+        f'<div class="terminal"><div class="terminal-bar">pq-doctor · {esc(layer)}</div>'
+        f'<pre>{esc(chr(10).join(terminal))}</pre></div>',
+    ]
+    facts = [
+        ("Key exchange", key_exchange or "—"),
+        ("Signature", signature or "—"),
+        ("Protocol", (protocol + (" " + version if version else "")).strip() or "—"),
+        ("Evidence level", str(result.get("evidence_level") or "—")),
+        ("Finding id", str(result.get("finding_id") or "—")),
+        ("Tested", str(result.get("tested_at") or "—")),
+    ]
+    cert = evidence.get("cert") if isinstance(evidence.get("cert"), dict) else None
+    if cert:
+        facts.extend(
+            [
+                ("Certificate subject", str(cert.get("subject") or "—")),
+                ("Certificate issuer", str(cert.get("issuer") or "—")),
+                (
+                    "Certificate key",
+                    " ".join(
+                        str(x)
+                        for x in [cert.get("key_algorithm"), cert.get("key_size"), cert.get("curve")]
+                        if x not in (None, "")
+                    ) or "—",
+                ),
+                ("Certificate signature", str(cert.get("signature_algorithm") or "—")),
+                ("Certificate expires", unix_date(cert.get("not_after_unix")) or "—"),
+            ]
+        )
+    chain = evidence.get("chain") if isinstance(evidence.get("chain"), list) else None
+    if chain:
+        verified = sum(1 for link in chain if isinstance(link, dict) and link.get("signature_verified"))
+        facts.append(("Certificate chain", f"{len(chain)} certificate(s), {verified} verified link(s)"))
+    parts.append('<dl class="evidence-facts">')
+    for label, value in facts:
+        parts.append(f'<div><dt>{esc(label)}</dt><dd>{esc(value)}</dd></div>')
+    parts.append("</dl>")
+
+    fix = (finding or {}).get("fix") if isinstance((finding or {}).get("fix"), dict) else None
+    if fix:
+        parts.append('<div class="fix-block"><h4>Fix plan from pq-doctor</h4>')
+        if fix.get("summary"):
+            parts.append(f'<p><strong>{esc(fix.get("summary"))}</strong></p>')
+        for step in fix.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            if step.get("text"):
+                parts.append(f'<p>{esc(step.get("text"))}</p>')
+            if step.get("code"):
+                parts.append(code_block(str(step["code"])))
+        if fix.get("verify"):
+            parts.append(f'<p class="small muted">Verify: <code>{esc(fix["verify"])}</code></p>')
+        parts.append("</div>")
+
+    raw_payload = finding if finding is not None else report
+    if raw_payload is not None:
+        parts.append(
+            '<details class="raw-json"><summary>Raw pq-doctor finding JSON</summary>'
+            f'<pre>{esc(json.dumps(raw_payload, indent=2, sort_keys=False))}</pre></details>'
+        )
+    parts.append("</div>")
+    return "".join(parts)
+
+
 def render_product(
     product: dict[str, Any],
     products: list[dict[str, Any]],
@@ -514,6 +650,10 @@ def render_product(
             f'<td>{" · ".join(links) if links else "Not run yet"}</td></tr>'
         )
     parts.append("</tbody></table></div>")
+    parts.append('<h3>Why these verdicts? Detailed pq-doctor evidence</h3>')
+    parts.append('<p class="small muted">Each card is the actual pq-doctor finding behind the verdict: what negotiated, the certificate, and the fix plan printed by pq-doctor.</p>')
+    for case in product.get("cases") or []:
+        parts.append(render_case_evidence(product, case, results.get(lib.case_key(product, case))))
 
     product_changes = [e for e in changelog if str(e.get("key", "")).startswith(product["id"] + "/")]
     product_changes.sort(key=lambda e: (str(e.get("date", "")), str(e.get("key", ""))), reverse=True)
