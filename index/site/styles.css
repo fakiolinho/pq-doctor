@@ -158,14 +158,15 @@ code, pre, kbd { font-family: var(--font-mono); }
 .nav-product { padding-left: 1.25rem; font-weight: 400; font-size: 0.82rem; }
 .sidebar-foot { margin-top: auto; padding: 1rem 0.5rem 0; border-top: 1px solid var(--border-soft); display: flex; flex-direction: column; align-items: stretch; gap: 0.65rem; font-size: 0.78rem; color: var(--fg-muted); }
 .sidebar-foot a { color: var(--fg-muted); font-weight: 500; }
-.theme-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.15rem; padding: 0.18rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--bg-subtle); }
+.theme-switcher { display: inline-flex; align-items: center; gap: 0.125rem; padding: 0.18rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--bg-subtle); align-self: flex-start; }
 .theme-option {
-  border: 0; border-radius: 9999px; background: transparent; color: var(--fg-muted);
-  font: inherit; font-size: 0.7rem; font-weight: 500; padding: 0.28rem 0.2rem; cursor: pointer;
-  line-height: 1.2;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 9999px; background: transparent; color: var(--fg-faint);
+  padding: 0.38rem; cursor: pointer; line-height: 0;
 }
+.theme-option svg { width: 0.9rem; height: 0.9rem; }
 .theme-option:hover { color: var(--fg); }
-.theme-option[aria-pressed="true"] { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(3, 7, 18, 0.12); }
+.theme-option[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 
 .main-wrap { margin-left: var(--sidebar-width); flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
 .topbar {

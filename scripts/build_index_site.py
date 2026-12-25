@@ -149,6 +149,13 @@ def code_block(code: str, *, copy_id: str | None = None, language: str | None = 
     )
 
 
+def product_latest_url(product: dict[str, Any]) -> str:
+    version = lib.latest_version(product)
+    if version:
+        return f"/pq-index/{product['id']}/{version}/"
+    return f"/pq-index/{product['id']}/"
+
+
 def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") -> str:
     nav_items = [
         ("overview", "Overview", f"{root}/"),
@@ -183,16 +190,24 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         for product in categories[category]:
             current = ' aria-current="page"' if active == product["id"] else ""
             parts.append(
-                f'<a class="nav-item nav-product" href="{root}/pq-index/{esc(product["id"])}/"{current}>'
+                f'<a class="nav-item nav-product" href="{root}{esc(product_latest_url(product))}"{current}>'
                 f'{esc(product["name"])}</a>'
             )
     parts.append("</div></nav>")
     parts.append(
         '<div class="sidebar-foot">'
-        '<div class="theme-switcher" role="group" aria-label="Color theme">'
-        '<button class="theme-option" type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">System</button>'
-        '<button class="theme-option" type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">Light</button>'
-        '<button class="theme-option" type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">Dark</button>'
+        '<div class="theme-switcher" role="group" aria-label="Theme">'
+        '<button class="theme-option" type="button" data-theme-choice="system" aria-pressed="true" title="System theme" aria-label="System theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button>'
+        '<button class="theme-option" type="button" data-theme-choice="light" aria-pressed="false" title="Light theme" aria-label="Light theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>'
+        '<path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>'
+        '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>'
+        '<button class="theme-option" type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme" aria-label="Dark theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>'
         "</div>"
         '<a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">GitHub</a>'
         "</div>"
@@ -338,7 +353,7 @@ def render_overview(
         key=lambda c: lib.CATEGORY_ORDER.index(c) if c in lib.CATEGORY_ORDER else len(lib.CATEGORY_ORDER),
     ):
         cat_products = categories[category]
-        parts.append(f'<section class="category-section" data-category-section>')
+        parts.append(f'<section class="category-section" id="cat-{esc(category)}" data-category-section>')
         parts.append(
             f'<div class="category-head"><h2>{esc(lib.category_label(category))}</h2>'
             f"<span>{len(cat_products)} product{'s' if len(cat_products) != 1 else ''}</span></div>"
@@ -372,7 +387,7 @@ def render_overview(
                 else (f"Ready after config from {first_any}" if first_any else "None tested")
             )
             parts.append(
-                f'<a class="product-row" data-search-item href="/pq-index/{esc(product["id"])}/">'
+                f'<a class="product-row" data-search-item href="{esc(product_latest_url(product))}">'
                 f'<div><div class="product-name">{esc(product["name"])}</div>'
                 f'<div class="product-summary">{esc(summary_text)}</div></div>'
                 f'<div class="product-summary">{esc(first_text)}'
@@ -710,8 +725,7 @@ def render_version(
 
     parts.append('<h2 id="cases">Measured cases</h2>')
     parts.append('<div class="table-wrap"><table><thead><tr>'
-                 '<th>Role</th><th>Configuration</th><th>Verdict</th><th>Key exchange</th>'
-                 '<th>Signature</th><th>Tested as</th><th>Last tested</th><th>Evidence</th>'
+                 '<th>Case</th><th>Verdict</th><th>Key exchange</th><th>Evidence</th>'
                  '</tr></thead><tbody>')
     for case in cases:
         key = lib.case_key(product, case)
@@ -719,15 +733,13 @@ def render_version(
         verdict = result.get("verdict") if result else None
         config_label = "default" if case.get("config") == "default" else str(case.get("config_label") or case.get("config"))
         anchor = f"case-{key.replace('/', '-')}"
-        details = f'<a href="#{esc(anchor)}">Jump to evidence</a>' if result else '<span class="muted">Not run yet</span>'
-        tested_markup = stale_markup(result, stale_days, now) if result else "Untested"
+        case_label = f'<strong>{esc(case["role"])}</strong><br><span class="muted small">{esc(config_label)}</span>'
+        details = f'<a href="#{esc(anchor)}">Evidence ↓</a>' if result else '<span class="muted">Not run yet</span>'
         parts.append(
-            f'<tr><td>{esc(case["role"])}</td><td>{esc(config_label)}</td>'
+            f'<tr><td>{case_label}</td>'
             f'<td>{status_pill(verdict)}</td>'
             f'<td>{esc((result or {}).get("key_exchange") or "—")}</td>'
-            f'<td>{esc((result or {}).get("signature") or "—")}</td>'
-            f'<td>{esc((result or {}).get("version_exact") or "—")}</td>'
-            f'<td>{tested_markup}</td><td>{details}</td></tr>'
+            f'<td>{details}</td></tr>'
         )
     parts.append("</tbody></table></div>")
 
@@ -763,21 +775,19 @@ def render_version(
         )
     parts.append(render_version_switcher(product, results, current=version, boundary=boundary))
     parts.append('<div class="table-wrap"><table><thead><tr>'
-                 '<th>Version</th><th>Headline</th><th>Tested as</th><th>Last tested</th><th></th>'
+                 '<th>Version</th><th>Headline</th><th>Tested as</th><th>Page</th>'
                  '</tr></thead><tbody>')
     for listed in reversed(versions):
         listed_info = lib.headline_for_version(product, listed, results)
-        listed_tested = listed_info.get("last_tested")
         if listed == version:
             link = '<span class="muted small">This page</span>'
         else:
-            link = f'<a href="{esc(version_url(product, listed))}">Open {esc(listed)} evidence →</a>'
+            link = f'<a href="{esc(version_url(product, listed))}">Open →</a>'
         boundary_mark = ' <span class="version-boundary-tag">first not ready</span>' if listed == boundary else ""
         parts.append(
             f'<tr><td><strong>{esc(listed)}</strong>{boundary_mark}</td>'
             f'<td>{headline_pill(listed_info["headline"])}</td>'
             f'<td>{esc(version_exact_labels(product, listed, results) or "—")}</td>'
-            f'<td>{esc(listed_tested.strftime("%Y-%m-%d")) if listed_tested else "Untested"}</td>'
             f'<td>{link}</td></tr>'
         )
     parts.append("</tbody></table></div>")
@@ -822,7 +832,7 @@ def render_version(
         breadcrumbs=[
             ("Overview", "/"),
             (lib.category_label(product["category"]), "/#cat-" + product["category"]),
-            (name, f"/pq-index/{product['id']}/"),
+            (name, product_latest_url(product)),
             (version, None),
         ],
         body="".join(parts),
@@ -1059,17 +1069,19 @@ def render_summary(
         "</div>"
     )
     parts.append('<h2>Readiness by category</h2><div class="table-wrap"><table><thead><tr>'
-                 '<th>Category</th><th>Ready by default</th><th>Ready after configuration</th><th>Not ready</th><th>Untested</th></tr></thead><tbody>')
+                 '<th>Category</th><th>Ready by default</th><th>Ready after configuration</th><th>Not ready</th></tr></thead><tbody>')
     for category in sorted(rows, key=lambda c: lib.CATEGORY_ORDER.index(c) if c in lib.CATEGORY_ORDER else len(lib.CATEGORY_ORDER)):
         vals = rows[category]
+        untested = f'<br><span class="muted small">{vals["untested"]} untested</span>' if vals["untested"] else ""
         parts.append(
-            f'<tr><td><strong>{esc(lib.category_label(category))}</strong></td>'
+            f'<tr><td><strong>{esc(lib.category_label(category))}</strong>{untested}</td>'
             f'<td>{vals["ready_default"]}</td><td>{vals["ready_config"]}</td>'
-            f'<td>{vals["not_ready"]}</td><td>{vals["untested"]}</td></tr>'
+            f'<td>{vals["not_ready"]}</td></tr>'
         )
-    parts.append(f'<tr><td><strong>Total</strong></td><td><strong>{totals["ready_default"]}</strong></td>'
-                 f'<td><strong>{totals["ready_config"]}</strong></td><td><strong>{totals["not_ready"]}</strong></td>'
-                 f'<td><strong>{totals["untested"]}</strong></td></tr></tbody></table></div>')
+    parts.append(f'<tr><td><strong>Total</strong>'
+                 + (f'<br><span class="muted small">{totals["untested"]} untested</span>' if totals["untested"] else "")
+                 + f'</td><td><strong>{totals["ready_default"]}</strong></td>'
+                 f'<td><strong>{totals["ready_config"]}</strong></td><td><strong>{totals["not_ready"]}</strong></td></tr></tbody></table></div>')
     parts.append('<h2>Ten most used products not ready by default</h2>')
     not_ready = []
     for product in products:
@@ -1081,7 +1093,7 @@ def render_summary(
         parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Latest</th><th>Headline</th><th>Rank</th></tr></thead><tbody>')
         for rank, product, info in not_ready[:10]:
             parts.append(
-                f'<tr><td><a href="/pq-index/{esc(product["id"])}/"><strong>{esc(product["name"])}</strong></a></td>'
+                f'<tr><td><a href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
                 f'<td>{esc(info.get("latest_version") or "—")}</td><td>{headline_pill(info.get("headline", ""))}</td>'
                 f'<td>{str(rank) if rank < 10**9 else "—"}</td></tr>'
             )
@@ -1132,7 +1144,7 @@ def render_changelog(products: list[dict[str, Any]], entries: list[dict[str, Any
             parts.append(
                 '<div class="timeline-item">'
                 f'<div class="timeline-date">{esc(entry.get("date", ""))}</div>'
-                f'<div class="timeline-title"><a href="/pq-index/{esc(product_id)}/">{esc(product_name)}</a>: {esc(entry.get("from", ""))} → {esc(entry.get("to", ""))}</div>'
+                f'<div class="timeline-title"><a href="/pq-index/{esc(product_id)}/{esc(str(entry.get("key", "")).split("/")[1] if "/" in str(entry.get("key", "")) else "")}/">{esc(product_name)}</a>: {esc(entry.get("from", ""))} → {esc(entry.get("to", ""))}</div>'
                 f'<div class="timeline-body"><code>{esc(key)}</code> · cause: {esc(entry.get("cause") or "pending")}'
                 f'{(" · " + esc(entry.get("note"))) if entry.get("note") else ""} {run}</div></div>'
             )
@@ -1245,6 +1257,24 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
     )
 
 
+def render_product_redirect(product: dict[str, Any], site_base: str) -> str:
+    target = product_latest_url(product)
+    name = product["name"]
+    canonical = site_base.rstrip("/") + target
+    return (
+        "<!doctype html>\n"
+        '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        f"<title>Redirecting to {esc(name)} latest version</title>\n"
+        f'<link rel="canonical" href="{esc(canonical)}">\n'
+        '<meta name="robots" content="noindex">\n'
+        f'<meta http-equiv="refresh" content="0; url={esc(target)}">\n'
+        f'<script>location.replace({json.dumps(target)});</script>\n'
+        "</head>\n<body>\n"
+        f'<p>Redirecting to <a href="{esc(target)}">{esc(name)} latest version</a>.</p>\n'
+        "</body>\n</html>\n"
+    )
+
+
 def write_file(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
@@ -1280,7 +1310,7 @@ def main() -> int:
     for product in products:
         write_file(
             SITE / "pq-index" / product["id"] / "index.html",
-            render_product(product, products, results, entries, config, now, base),
+            render_product_redirect(product, base),
         )
         for version in lib.product_versions(product):
             write_file(
@@ -1329,7 +1359,6 @@ def main() -> int:
     write_file(SITE / "404.html", not_found)
     write_file(SITE / "robots.txt", "User-agent: *\nAllow: /\nSitemap: https://postquantumindex.org/sitemap.xml\n")
     urls = [base, f"{base}pq-index/summary/", f"{base}pq-index/changelog/", f"{base}pq-index/methodology/", f"{base}pq-index/data/"]
-    urls += [f"{base}pq-index/{p['id']}/" for p in products]
     for product in products:
         urls += [f"{base}pq-index/{product['id']}/{version}/" for version in lib.product_versions(product)]
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
