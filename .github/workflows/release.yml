@@ -19,6 +19,8 @@
 name: Release
 
 on:
+  # Releases are cut manually by pushing a version tag; there is no push,
+  # schedule or workflow_dispatch trigger that can publish one.
   push:
     tags: ["v*"]
 
