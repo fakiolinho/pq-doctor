@@ -2,10 +2,10 @@
 //! Balancers' target HTTPS and SSL proxies, judged from their SSL policy's
 //! `postQuantumKeyExchange`, Certificate Manager and Compute Engine SSL
 //! certificates for the CBOM, and Cloud Storage bucket / Compute Engine disk /
-//! Cloud SQL / Cloud KMS / BigQuery dataset / Cloud Spanner data-at-rest and
-//! key-custody inventory (data-at-rest rows are inferred: GCP encrypts data at
-//! rest with AES-256 by default, and CMEK references are reported for
-//! verification).
+//! Cloud SQL / Cloud KMS / BigQuery dataset / Cloud Spanner / Filestore /
+//! Bigtable data-at-rest and key-custody inventory (data-at-rest rows are
+//! inferred: GCP encrypts data at rest with AES-256 by default, and CMEK
+//! references are reported for verification).
 //!
 //! `postQuantumKeyExchange` is `DEFAULT`, `ENABLED` or `DEFERRED`. With
 //! `DEFAULT`, or no SSL policy on the proxy, the load balancer negotiates
@@ -50,6 +50,10 @@ pub struct Data {
     pub datasets: Vec<Value>,
     /// `gcloud spanner instances list`.
     pub spanner_instances: Vec<Value>,
+    /// `gcloud filestore instances list`.
+    pub filestore_instances: Vec<Value>,
+    /// `gcloud bigtable instances list`.
+    pub bigtable_instances: Vec<Value>,
     /// `--project`, `gcloud config get-value project`, or the input's URLs.
     pub project: Option<String>,
     /// Calls that failed.
@@ -118,13 +122,35 @@ impl Data {
                 || (s(it, "name").contains("/instances/")
                     && (it.get("config").is_some()
                         || it.get("nodeCount").is_some()
-                        || it.get("processingUnits").is_some()
-                        || it.get("displayName").is_some()))
+                        || it.get("processingUnits").is_some()))
             {
                 if self.project.is_none() {
                     self.project = project_in(s(it, "name")).map(String::from);
                 }
                 self.spanner_instances.push(it.clone());
+                continue;
+            }
+            if s(it, "kind") == "file#instance"
+                || (s(it, "name").contains("/instances/")
+                    && (it.get("fileShares").is_some()
+                        || it.get("file_shares").is_some()
+                        || it.get("tier").is_some()))
+            {
+                if self.project.is_none() {
+                    self.project = project_in(s(it, "name")).map(String::from);
+                }
+                self.filestore_instances.push(it.clone());
+                continue;
+            }
+            if s(it, "kind") == "bigtableadmin#instance"
+                || (s(it, "name").contains("/instances/")
+                    && (it.get("type").is_some() || it.get("instanceType").is_some())
+                    && it.get("config").is_none())
+            {
+                if self.project.is_none() {
+                    self.project = project_in(s(it, "name")).map(String::from);
+                }
+                self.bigtable_instances.push(it.clone());
                 continue;
             }
             let kind = s(it, "kind");
@@ -729,6 +755,121 @@ pub fn analyse(d: &Data, now: i64) -> Analysis {
         );
     }
 
+    let mut filestore: Vec<&Value> = d.filestore_instances.iter().collect();
+    filestore.sort_by_key(|x| s(x, "name").to_string());
+    for item in filestore {
+        let full = s(item, "name");
+        let name = last(full).to_string();
+        if name.is_empty() {
+            continue;
+        }
+        a.names.insert(name.clone());
+        let location = full
+            .split("/locations/")
+            .nth(1)
+            .and_then(|r| r.split('/').next())
+            .unwrap_or("");
+        let tier = s(item, "tier");
+        let mut parts = Vec::new();
+        if !location.is_empty() {
+            parts.push(format!("in {location}"));
+        }
+        if !tier.is_empty() {
+            parts.push(format!("tier {tier}"));
+        }
+        let at = if parts.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", parts.join(", "))
+        };
+        let cmek = [
+            "/kmsKeyName",
+            "/kms_key_name",
+            "/encryptionConfig/kmsKeyName",
+            "/encryption_config/kms_key_name",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        let detail = match cmek {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                format!(
+                    "Filestore instance {name}{at}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                    last(k)
+                )
+            }
+            None => format!(
+                "Filestore instance {name}{at}: Filestore encrypts data at rest with AES-256 using Google-managed keys by default; verify backups, key custody and CMEK if required (inferred)"
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("Filestore instance {name}"), Status::Pq, detail)
+                .with_check("gcp-filestore-encryption"),
+        );
+    }
+
+    let mut bigtable: Vec<&Value> = d.bigtable_instances.iter().collect();
+    bigtable.sort_by_key(|x| s(x, "name").to_string());
+    for item in bigtable {
+        let full = s(item, "name");
+        let mut name = last(full).to_string();
+        if name.is_empty() {
+            name = s(item, "displayName").to_string();
+        }
+        if name.is_empty() {
+            continue;
+        }
+        let display = s(item, "displayName");
+        let state = s(item, "state");
+        let instance_type = match (s(item, "type"), s(item, "instanceType")) {
+            ("", b) => b,
+            (a, _) => a,
+        };
+        a.names.insert(name.clone());
+        if !display.is_empty() {
+            a.names.insert(display.to_string());
+        }
+        let mut parts = Vec::new();
+        if !instance_type.is_empty() {
+            parts.push(format!("type {instance_type}"));
+        }
+        if !state.is_empty() {
+            parts.push(format!("state {state}"));
+        }
+        let at = if parts.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", parts.join(", "))
+        };
+        let cmek = [
+            "/encryptionConfig/kmsKeyName",
+            "/encryptionConfig/kms_key_name",
+            "/encryptionConfigs/0/kmsKeyName",
+            "/encryptionConfigs/0/kms_key_name",
+            "/encryption_config/kms_key_name",
+        ]
+        .iter()
+        .find_map(|p| item.pointer(p).and_then(Value::as_str))
+        .filter(|k| !k.is_empty());
+        let detail = match cmek {
+            Some(k) => {
+                a.names.insert(last(k).to_string());
+                format!(
+                    "Bigtable instance {name}{at}: data is encrypted at rest with AES-256; CMEK {} is configured, verify the Cloud KMS key algorithm, custody and rotation (inferred)",
+                    last(k)
+                )
+            }
+            None => format!(
+                "Bigtable instance {name}{at}: Bigtable encrypts data at rest with AES-256 using Google-managed keys by default; verify backups, key custody and CMEK if required (inferred)"
+            ),
+        };
+        a.rows.push(
+            Finding::new(format!("Bigtable instance {name}"), Status::Pq, detail)
+                .with_check("gcp-bigtable-encryption"),
+        );
+    }
+
     if let Some(p) = &d.project {
         a.names.insert(p.clone());
     }
@@ -793,7 +934,7 @@ pub fn remedy(f: &Finding) -> Option<Remedy> {
 }
 
 /// The hosts gcloud contacts.
-pub const API_HOSTS: [&str; 7] = [
+pub const API_HOSTS: [&str; 9] = [
     "compute.googleapis.com",
     "certificatemanager.googleapis.com",
     "storage.googleapis.com",
@@ -801,6 +942,8 @@ pub const API_HOSTS: [&str; 7] = [
     "cloudkms.googleapis.com",
     "bigquery.googleapis.com",
     "spanner.googleapis.com",
+    "file.googleapis.com",
+    "bigtableadmin.googleapis.com",
 ];
 
 /// The project gcloud will use: `--project`, else
@@ -827,7 +970,7 @@ pub fn project(flag: Option<&str>) -> Result<String> {
 }
 
 /// The read-only gcloud lists `fetch` runs, without the project and format flags.
-pub const LISTS: [&[&str]; 11] = [
+pub const LISTS: [&[&str]; 13] = [
     &["compute", "target-https-proxies", "list"],
     &["compute", "target-ssl-proxies", "list"],
     &["compute", "ssl-policies", "list"],
@@ -839,6 +982,8 @@ pub const LISTS: [&[&str]; 11] = [
     &["sql", "instances", "list"],
     &["bigquery", "datasets", "list"],
     &["spanner", "instances", "list"],
+    &["filestore", "instances", "list"],
+    &["bigtable", "instances", "list"],
 ];
 
 /// Most Cloud KMS locations/key rings enumerated live in one run.
@@ -1015,6 +1160,8 @@ mod tests {
             "sql-instances-list.json",
             "bigquery-datasets-list.json",
             "spanner-instances-list.json",
+            "filestore-instances-list.json",
+            "bigtable-instances-list.json",
         ] {
             d.ingest(&fixture(f)).unwrap();
         }
@@ -1076,6 +1223,10 @@ mod tests {
                 ("BigQuery dataset shop_cmek", Status::Pq),
                 ("Cloud Spanner instance shop-spanner", Status::Pq),
                 ("Cloud Spanner instance shop-spanner-cmek", Status::Pq),
+                ("Filestore instance shop-filestore", Status::Pq),
+                ("Filestore instance shop-filestore-cmek", Status::Pq),
+                ("Bigtable instance shop-bigtable", Status::Pq),
+                ("Bigtable instance shop-bigtable-cmek", Status::Pq),
             ]
         );
         assert!(a.rows[0].detail.starts_with("SSL policy pq-strict in europe-west1 (RESTRICTED, TLS 1.2 minimum): post-quantum key exchange ENABLED"), "{}", a.rows[0].detail);

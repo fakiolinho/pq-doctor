@@ -138,6 +138,32 @@ fn aws_from_saved_output() {
         ]
     );
     assert_eq!(
+        by_check(&v, "aws-redshift-encryption"),
+        [
+            (
+                "Redshift cluster legacy-warehouse storage encryption".into(),
+                "not_pq".into()
+            ),
+            (
+                "Redshift cluster shop-warehouse storage encryption".into(),
+                "pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-elasticache-encryption"),
+        [
+            (
+                "ElastiCache replication group legacy-cache encryption".into(),
+                "not_pq".into()
+            ),
+            (
+                "ElastiCache replication group shop-cache encryption".into(),
+                "pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
         by_check(&v, "aws-efs-encryption"),
         [
             (
@@ -159,6 +185,19 @@ fn aws_from_saved_output() {
             ),
             (
                 "EBS volume vol-0fedcba9876543210 encryption".into(),
+                "not_pq".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "aws-ebs-snapshot-encryption"),
+        [
+            (
+                "EBS snapshot snap-0123456789abcdef0 encryption".into(),
+                "pq".into()
+            ),
+            (
+                "EBS snapshot snap-0fedcba9876543210 encryption".into(),
                 "not_pq".into()
             ),
         ]
@@ -302,6 +341,20 @@ fn gcp_and_azure_from_saved_output() {
             ),
         ]
     );
+    assert_eq!(
+        by_check(&v, "gcp-filestore-encryption"),
+        [
+            ("Filestore instance shop-filestore".into(), "pq".into()),
+            ("Filestore instance shop-filestore-cmek".into(), "pq".into()),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "gcp-bigtable-encryption"),
+        [
+            ("Bigtable instance shop-bigtable".into(), "pq".into()),
+            ("Bigtable instance shop-bigtable-cmek".into(), "pq".into()),
+        ]
+    );
     let v = report(&[
         "cloud",
         "azure",
@@ -365,6 +418,32 @@ fn gcp_and_azure_from_saved_output() {
             ),
         ]
     );
+    assert_eq!(
+        by_check(&v, "azure-postgres-encryption"),
+        [
+            (
+                "PostgreSQL flexible server shop-pg encryption".into(),
+                "pq".into()
+            ),
+            (
+                "PostgreSQL flexible server shop-pg-cmk encryption".into(),
+                "info".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        by_check(&v, "azure-mysql-encryption"),
+        [
+            (
+                "MySQL flexible server shop-mysql encryption".into(),
+                "pq".into()
+            ),
+            (
+                "MySQL flexible server shop-mysql-cmk encryption".into(),
+                "info".into()
+            ),
+        ]
+    );
     // One file works as well as a directory.
     let one = format!("{}/afd-custom-domain-list.shop-fd.json", fixtures("azure"));
     let v = report(&["cloud", "azure", "--from-json", &one, "--json"]);
@@ -407,6 +486,12 @@ fn redact_hides_accounts_and_names() {
                 "shop-db",
                 "legacy-aurora",
                 "shop-aurora",
+                "legacy-warehouse",
+                "shop-warehouse",
+                "legacy-cache",
+                "shop-cache",
+                "snap-0123456789abcdef0",
+                "snap-0fedcba9876543210",
                 "legacy-events",
                 "shop-orders",
                 "uninspected-table",
@@ -445,6 +530,12 @@ fn redact_hides_accounts_and_names() {
                 "shop-spanner",
                 "shop-spanner-cmek",
                 "spanner-key",
+                "shop-filestore",
+                "shop-filestore-cmek",
+                "filestore-key",
+                "shop-bigtable",
+                "shop-bigtable-cmek",
+                "bigtable-key",
             ][..],
         ),
         (
@@ -469,6 +560,12 @@ fn redact_hides_accounts_and_names() {
                 "cosmos-key",
                 "shop-cosmos",
                 "shop-cosmos-cmk",
+                "shop-pg",
+                "shop-pg-cmk",
+                "pg-key",
+                "shop-mysql",
+                "shop-mysql-cmk",
+                "mysql-key",
             ][..],
         ),
     ] {
@@ -588,15 +685,19 @@ fn plans() {
         "in eu-west-1, us-east-1: aws elbv2 describe-load-balancers",
         "aws rds describe-db-instances, describe-db-clusters",
         "aws dynamodb list-tables and per table describe-table",
+        "aws redshift describe-clusters",
+        "aws elasticache describe-replication-groups",
         "aws efs describe-file-systems",
-        "aws ec2 describe-volumes",
+        "aws ec2 describe-volumes, describe-snapshots --owner-ids self",
         "aws kms list-keys and per key describe-key and get-key-rotation-status",
         "aws s3api list-buckets and per bucket aws s3api get-bucket-encryption",
         "acm.us-east-1.amazonaws.com:443/tcp",
         "efs.us-east-1.amazonaws.com:443/tcp",
         "dynamodb.us-east-1.amazonaws.com:443/tcp",
+        "elasticache.us-east-1.amazonaws.com:443/tcp",
         "kms.us-east-1.amazonaws.com:443/tcp",
         "rds.us-east-1.amazonaws.com:443/tcp",
+        "redshift.us-east-1.amazonaws.com:443/tcp",
         "cloudfront:ListDistributions",
         "s3:GetEncryptionConfiguration",
         "elasticfilesystem:DescribeFileSystems",
@@ -604,6 +705,9 @@ fn plans() {
         "rds:DescribeDBClusters",
         "dynamodb:ListTables",
         "dynamodb:DescribeTable",
+        "redshift:DescribeClusters",
+        "elasticache:DescribeReplicationGroups",
+        "ec2:DescribeSnapshots",
     ] {
         assert!(plan.contains(want), "{want} not in {plan}");
     }
@@ -648,6 +752,16 @@ fn plans() {
         .unwrap()
         .iter()
         .any(|r| r == "gcloud spanner instances list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud filestore instances list --project=p-1 --format=json"));
+    assert!(p["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "gcloud bigtable instances list --project=p-1 --format=json"));
     for want in [
         "gcloud kms locations list --project=p-1 --format=json",
         "gcloud kms keyrings list --location=<location> --project=p-1 --format=json",
@@ -671,6 +785,15 @@ fn plans() {
         .as_str()
         .unwrap()
         .contains("spanner.googleapis.com:443/tcp")));
+    assert!(p["outbound"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|h| h.as_str().unwrap().contains("file.googleapis.com:443/tcp")));
+    assert!(p["outbound"].as_array().unwrap().iter().any(|h| h
+        .as_str()
+        .unwrap()
+        .contains("bigtableadmin.googleapis.com:443/tcp")));
     assert!(p["privileges"].as_array().unwrap().iter().any(|h| h
         .as_str()
         .unwrap()
@@ -678,7 +801,9 @@ fn plans() {
         && h.as_str()
             .unwrap()
             .contains("roles/bigquery.metadataViewer")
-        && h.as_str().unwrap().contains("roles/spanner.viewer")));
+        && h.as_str().unwrap().contains("roles/spanner.viewer")
+        && h.as_str().unwrap().contains("roles/file.viewer")
+        && h.as_str().unwrap().contains("roles/bigtable.viewer")));
     // From files with --probe: the endpoints it would contact.
     let o = run(&[
         "cloud",
@@ -701,6 +826,8 @@ fn plans() {
         "az storage account list",
         "az disk list",
         "az cosmosdb list",
+        "az postgres flexible-server list",
+        "az mysql flexible-server list",
         "az sql server list",
         "az sql db tde show",
         "az keyvault key list",
@@ -786,6 +913,14 @@ esac
         calls.contains("spanner instances list --project=p-1 --format=json"),
         "{calls}"
     );
+    assert!(
+        calls.contains("filestore instances list --project=p-1 --format=json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("bigtable instances list --project=p-1 --format=json"),
+        "{calls}"
+    );
     assert!(v["contacted"]
         .as_array()
         .unwrap()
@@ -821,6 +956,15 @@ case "$*" in
     ;;
   "dynamodb describe-table"*)
     echo '{"Table":{"TableName":"shop-orders","TableArn":"arn:aws:dynamodb:eu-west-1:123456789012:table/shop-orders","SSEDescription":{"Status":"ENABLED","SSEType":"KMS","KMSMasterKeyArn":"arn:aws:kms:eu-west-1:123456789012:key/abc"}}}'
+    ;;
+  "redshift describe-clusters"*)
+    echo '{"Clusters":[{"ClusterIdentifier":"shop-warehouse","Encrypted":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}]}'
+    ;;
+  "elasticache describe-replication-groups"*)
+    echo '{"ReplicationGroups":[{"ReplicationGroupId":"shop-cache","AtRestEncryptionEnabled":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}]}'
+    ;;
+  "ec2 describe-snapshots"*)
+    echo '{"Snapshots":[{"SnapshotId":"snap-0123456789abcdef0","Encrypted":true,"KmsKeyId":"arn:aws:kms:eu-west-1:123456789012:key/abc"}]}'
     ;;
   *)
     echo '{}'
@@ -861,6 +1005,27 @@ esac
             "pq".into()
         )]
     );
+    assert_eq!(
+        by_check(&v, "aws-redshift-encryption"),
+        [(
+            "Redshift cluster shop-warehouse storage encryption".into(),
+            "pq".into()
+        )]
+    );
+    assert_eq!(
+        by_check(&v, "aws-elasticache-encryption"),
+        [(
+            "ElastiCache replication group shop-cache encryption".into(),
+            "pq".into()
+        )]
+    );
+    assert_eq!(
+        by_check(&v, "aws-ebs-snapshot-encryption"),
+        [(
+            "EBS snapshot snap-0123456789abcdef0 encryption".into(),
+            "pq".into()
+        )]
+    );
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(
         calls.contains("dynamodb list-tables --region eu-west-1 --output json"),
@@ -874,6 +1039,18 @@ esac
     );
     assert!(
         calls.contains("rds describe-db-clusters --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("redshift describe-clusters --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("elasticache describe-replication-groups --region eu-west-1 --output json"),
+        "{calls}"
+    );
+    assert!(
+        calls.contains("ec2 describe-snapshots --owner-ids self --region eu-west-1 --output json"),
         "{calls}"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -906,6 +1083,12 @@ case "$*" in
     ;;
   "cosmosdb list"*)
     echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DocumentDB/databaseAccounts/shop-cosmos","name":"shop-cosmos","type":"Microsoft.DocumentDB/databaseAccounts","properties":{"documentEndpoint":"https://shop-cosmos.documents.azure.com:443/"}}]'
+    ;;
+  "postgres flexible-server list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/shop-pg","name":"shop-pg","type":"Microsoft.DBforPostgreSQL/flexibleServers","properties":{"dataEncryption":{"type":"SystemManaged"}}}]'
+    ;;
+  "mysql flexible-server list"*)
+    echo '[{"id":"/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DBforMySQL/flexibleServers/shop-mysql","name":"shop-mysql","type":"Microsoft.DBforMySQL/flexibleServers","properties":{"dataEncryption":{"type":"SystemManaged"}}}]'
     ;;
   *)
     echo '[]'
@@ -942,8 +1125,24 @@ esac
             "pq".into()
         )]
     );
+    assert_eq!(
+        by_check(&v, "azure-postgres-encryption"),
+        [(
+            "PostgreSQL flexible server shop-pg encryption".into(),
+            "pq".into()
+        )]
+    );
+    assert_eq!(
+        by_check(&v, "azure-mysql-encryption"),
+        [(
+            "MySQL flexible server shop-mysql encryption".into(),
+            "pq".into()
+        )]
+    );
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(calls.contains("cosmosdb list"), "{calls}");
+    assert!(calls.contains("postgres flexible-server list"), "{calls}");
+    assert!(calls.contains("mysql flexible-server list"), "{calls}");
     assert!(calls.contains("sql server list"), "{calls}");
     assert!(
         calls.contains(

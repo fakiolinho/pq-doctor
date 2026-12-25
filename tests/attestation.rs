@@ -1099,7 +1099,7 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
     let cloud_ev: Value = serde_json::from_slice(&read_bytes(&out, "cloud-evidence.json")).unwrap();
     assert_eq!(cloud_ev["format"], "pq-doctor-cloud-evidence/1");
     assert_eq!(cloud_ev["provider"], "aws");
-    assert_eq!(cloud_ev["rows"].as_array().unwrap().len(), 17, "{cloud_ev}");
+    assert_eq!(cloud_ev["rows"].as_array().unwrap().len(), 23, "{cloud_ev}");
     assert!(cloud_ev["rows"]
         .as_array()
         .unwrap()
@@ -1114,11 +1114,11 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
         .find(|c| c["id"] == "symmetric-and-data-at-rest")
         .unwrap();
     assert_eq!(data["status"], "partial", "{data}");
-    assert_eq!(data["counts"]["pq"], 9, "{data}");
-    assert_eq!(data["counts"]["not_pq"], 6, "{data}");
+    assert_eq!(data["counts"]["pq"], 12, "{data}");
+    assert_eq!(data["counts"]["not_pq"], 9, "{data}");
     assert_eq!(data["counts"]["info"], 2, "{data}");
-    assert_eq!(data["counts"]["total"], 17, "{data}");
-    assert_eq!(data["coverage"]["total"], 15, "{data}");
+    assert_eq!(data["counts"]["total"], 23, "{data}");
+    assert_eq!(data["coverage"]["total"], 21, "{data}");
     assert_eq!(
         data["evidence"],
         serde_json::json!(["data-evidence.json", "cloud-evidence.json"])
@@ -1152,7 +1152,7 @@ fn attestation_v4_includes_cloud_data_at_rest_evidence() {
     assert_eq!(v["verified"], true);
     assert_eq!(v["policy"]["passed"], true);
     assert_eq!(v["attestation"]["cloud_evidence"]["provider"], "aws");
-    assert_eq!(v["attestation"]["cloud_evidence"]["rows"], 17);
+    assert_eq!(v["attestation"]["cloud_evidence"]["rows"], 23);
     let checks = v["attestation"]["cloud_evidence"]["checks"]
         .as_array()
         .unwrap();

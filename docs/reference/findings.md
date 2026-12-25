@@ -401,6 +401,18 @@ One row per EBS volume from `aws ec2 describe-volumes`. **PQ ready**: `Encrypted
 
 One row per region from `aws ec2 get-ebs-encryption-by-default`. **PQ ready**: enabled (new volumes and snapshots encrypted with AWS KMS symmetric keys, AES-256). **not PQ ready**: disabled. **Fix**: `aws ec2 enable-ebs-encryption-by-default --region <region>` (and optionally `aws ec2 modify-ebs-default-kms-key-id`); existing volumes need separate encryption.
 
+### AWS Redshift cluster storage encryption {#aws-redshift-encryption}
+
+One row per Redshift cluster from `aws redshift describe-clusters`. **PQ ready**: `Encrypted=true` with a symmetric KMS key (AES-256 storage encryption; key id in detail). **not PQ ready**: `Encrypted=false`; snapshot and restore a new encrypted cluster with a symmetric KMS key. **info**: `Encrypted` missing from the input. **Fix**: take a snapshot, copy it with `--kms-key-id`, restore a new encrypted cluster and cut over.
+
+### AWS ElastiCache replication group encryption {#aws-elasticache-encryption}
+
+One row per ElastiCache replication group from `aws elasticache describe-replication-groups`. **PQ ready**: `AtRestEncryptionEnabled=true` with a symmetric KMS key (AES-256 at rest; key id in detail). **not PQ ready**: `AtRestEncryptionEnabled=false`; encryption at rest is set at creation, so create an encrypted replacement replication group and migrate. **info**: field missing from the input. **Fix**: `aws elasticache create-replication-group ... --at-rest-encryption-enabled --kms-key-id <kms-key-arn>`, migrate endpoints/data and retire the old group.
+
+### AWS EBS snapshot encryption {#aws-ebs-snapshot-encryption}
+
+One row per account-owned EBS snapshot from `aws ec2 describe-snapshots --owner-ids self`. **PQ ready**: `Encrypted=true` (AES-256 with a symmetric KMS key; key id in detail). **not PQ ready**: `Encrypted=false`; copy the snapshot with encryption using a symmetric KMS key and replace references. **info**: `Encrypted` missing from the input. **Fix**: `aws ec2 copy-snapshot --source-snapshot-id <id> --encrypted --kms-key-id <kms-key-arn>`, update AMI/launch-template/backup references and delete the old snapshot/AMIs.
+
 ### Google Cloud load balancer SSL policy {#gcp-ssl-policy}
 
 One row per target HTTPS or SSL proxy, from its SSL policy's `postQuantumKeyExchange` ([Google](https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls)).
@@ -433,6 +445,14 @@ One row per dataset from `gcloud bigquery datasets list`. **PQ ready**: BigQuery
 ### Google Cloud Spanner instance encryption {#gcp-spanner-encryption}
 
 One row per instance from `gcloud spanner instances list`. **PQ ready**: Spanner encrypts instance data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `encryptionConfig.kmsKeyName` when configured and asks you to verify its algorithm, custody and rotation. Inferred; backups and key custody are not verified.
+
+### Google Cloud Filestore instance encryption {#gcp-filestore-encryption}
+
+One row per Filestore instance from `gcloud filestore instances list`. **PQ ready**: Filestore encrypts data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key when `kmsKeyName` is configured and asks you to verify its algorithm, custody and rotation. Inferred; backups and key custody are not verified.
+
+### Google Cloud Bigtable instance encryption {#gcp-bigtable-encryption}
+
+One row per Bigtable instance from `gcloud bigtable instances list`. **PQ ready**: Bigtable encrypts data at rest with AES-256 using Google-managed keys by default; the detail names the CMEK key from `encryptionConfig.kmsKeyName` when configured and asks you to verify its algorithm, custody and rotation. Inferred; backups and key custody are not verified.
 
 ### Azure Front Door TLS key exchange {#azure-afd-tls}
 
@@ -477,6 +497,14 @@ One row per user database from `az sql db tde show`. **PQ ready**: TDE `status` 
 ### Azure Cosmos DB account encryption {#azure-cosmosdb-encryption}
 
 One row per account from `az cosmosdb list`. **PQ ready**: Cosmos DB encrypts data at rest with AES-256 using Microsoft-managed keys by default; the detail asks you to verify key custody and any customer-managed migration. **info**: `keyVaultKeyUri` configures a customer-managed Key Vault key; verify that key's type, custody and rotation. Inferred from account metadata; data and key material are not read.
+
+### Azure PostgreSQL flexible server encryption {#azure-postgres-encryption}
+
+One row per Azure Database for PostgreSQL Flexible Server from `az postgres flexible-server list`. **PQ ready**: service-managed AES-256 encryption at rest is the default (also when `dataEncryption` is absent or `SystemManaged`); verify backups and key custody. **info**: a customer-managed Key Vault key (`dataEncryption.type` `AzureKeyVault` or `primaryKeyUri`) is configured, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation; an unclassified data-encryption type is also `info`. Inferred from server metadata; data and key material are never read.
+
+### Azure MySQL flexible server encryption {#azure-mysql-encryption}
+
+One row per Azure Database for MySQL Flexible Server from `az mysql flexible-server list`. **PQ ready**: service-managed AES-256 encryption at rest is the default (also when `dataEncryption` is absent or `SystemManaged`); verify backups and key custody. **info**: a customer-managed Key Vault key (`dataEncryption.type` `AzureKeyVault` or `primaryKeyUri`) is configured, verify the Key Vault key type (RSA/EC/ML-DSA), custody and rotation; an unclassified data-encryption type is also `info`. Inferred from server metadata; data and key material are never read.
 
 ### Cloud certificates {#cloud-cert}
 

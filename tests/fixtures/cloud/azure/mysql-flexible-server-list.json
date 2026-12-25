@@ -1,0 +1,23 @@
+[
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DBforMySQL/flexibleServers/shop-mysql",
+    "name": "shop-mysql",
+    "type": "Microsoft.DBforMySQL/flexibleServers",
+    "properties": {
+      "dataEncryption": {
+        "type": "SystemManaged"
+      }
+    }
+  },
+  {
+    "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/shop-rg/providers/Microsoft.DBforMySQL/flexibleServers/shop-mysql-cmk",
+    "name": "shop-mysql-cmk",
+    "type": "Microsoft.DBforMySQL/flexibleServers",
+    "properties": {
+      "dataEncryption": {
+        "type": "AzureKeyVault",
+        "primaryKeyUri": "https://shop-kv.vault.azure.net/keys/mysql-key"
+      }
+    }
+  }
+]
