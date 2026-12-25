@@ -1,0 +1,442 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798234334,
+  "scope": "host",
+  "profile": "pq",
+  "asset": "d0afa03174aa",
+  "hostname": "d0afa03174aa",
+  "os": "Amazon Linux 2023",
+  "counts": {
+    "pq": 2,
+    "partial": 0,
+    "not_pq": 5,
+    "unknown": 0,
+    "info": 1,
+    "total": 8
+  },
+  "coverage": {
+    "pq": 2,
+    "partial": 0,
+    "not_pq": 5,
+    "unknown": 0,
+    "total": 7,
+    "percent": 28
+  },
+  "findings": [
+    {
+      "id": "crypto-policy:system-crypto-policy",
+      "layer": "System crypto policy",
+      "status": "not_pq",
+      "detail": "DEFAULT: OpenSSL group list has no ML-KEM, so every program using the system policy stays classical",
+      "check": "crypto-policy",
+      "fix": {
+        "summary": "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.",
+        "steps": [
+          {
+            "text": "See the policy and its modules:",
+            "code": "update-crypto-policies --show\nls /usr/share/crypto-policies/policies/modules/"
+          },
+          {
+            "text": "Add the PQ module to the system crypto policy (EL9 and Amazon Linux 2023 ship it; minimal installs need the crypto-policies-scripts package for the command):",
+            "code": "sudo update-crypto-policies --set DEFAULT:PQ"
+          },
+          {
+            "text": "If the policy has NO-PQ in it (e.g. DEFAULT:NO-PQ), set it back without that module. On EL10 and SLES/openSUSE Leap 16, DEFAULT already includes ML-KEM."
+          },
+          {
+            "text": "Restart services so they reload the policy (or reboot):",
+            "code": "sudo systemctl restart nginx php-fpm sshd"
+          }
+        ],
+        "verify": "update-crypto-policies --show\npq-doctor"
+      },
+      "section": "machine"
+    },
+    {
+      "id": "crypto-policy:system-openssl",
+      "layer": "System OpenSSL",
+      "status": "not_pq",
+      "detail": "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it",
+      "check": "crypto-policy",
+      "fix": {
+        "summary": "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.",
+        "steps": [
+          {
+            "text": "See the policy and its modules:",
+            "code": "update-crypto-policies --show\nls /usr/share/crypto-policies/policies/modules/"
+          },
+          {
+            "text": "Add the PQ module to the system crypto policy (EL9 and Amazon Linux 2023 ship it; minimal installs need the crypto-policies-scripts package for the command):",
+            "code": "sudo update-crypto-policies --set DEFAULT:PQ"
+          },
+          {
+            "text": "If the policy has NO-PQ in it (e.g. DEFAULT:NO-PQ), set it back without that module. On EL10 and SLES/openSUSE Leap 16, DEFAULT already includes ML-KEM."
+          },
+          {
+            "text": "Restart services so they reload the policy (or reboot):",
+            "code": "sudo systemctl restart nginx php-fpm sshd"
+          }
+        ],
+        "verify": "update-crypto-policies --show\npq-doctor"
+      },
+      "section": "machine"
+    },
+    {
+      "id": "https-local:https-on-this-box",
+      "layer": "HTTPS on this box (:443)",
+      "status": "not_pq",
+      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 1 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate",
+      "check": "https-local",
+      "fix": {
+        "summary": "This TLS endpoint only negotiates classical key exchange.",
+        "steps": [
+          {
+            "text": "Find what serves port 443 and whether it pins groups:",
+            "code": "sudo ss -ltnp 'sport = :443'\nsudo nginx -T 2>/dev/null | grep -n ssl_ecdh_curve"
+          },
+          {
+            "text": "Add the PQ module to the system crypto policy (EL9 and Amazon Linux 2023 ship it; minimal installs need the crypto-policies-scripts package for the command):",
+            "code": "sudo update-crypto-policies --set DEFAULT:PQ"
+          },
+          {
+            "text": "If it's nginx, make sure the groups include a PQ hybrid:",
+            "code": "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;"
+          }
+        ],
+        "verify": "pq-doctor scan"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "127.0.0.1:443",
+        "version": "1.3",
+        "key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA512",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "is_ca": true,
+          "ski": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
+          "aki": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
+          "not_before_unix": 1798234330,
+          "not_after_unix": 1798407130,
+          "sha256": "a0f37db1590079553a38941e7282f593027b9f3b451c2bfd1f21afe10980bb1b",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "is_ca": true,
+            "ski": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
+            "aki": "8502bd25b81ec2e29a0022b9d4549e7f63553449",
+            "not_before_unix": 1798234330,
+            "not_after_unix": 1798407130,
+            "sha256": "a0f37db1590079553a38941e7282f593027b9f3b451c2bfd1f21afe10980bb1b",
+            "pq": false,
+            "ca": true,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "section": "machine"
+    },
+    {
+      "id": "crypto-policy:nginx-config",
+      "layer": "nginx config",
+      "status": "not_pq",
+      "detail": "OpenSSL 3.5.8; the crypto policy DEFAULT removes ML-KEM and nginx sets no groups of its own",
+      "check": "crypto-policy",
+      "fix": {
+        "summary": "The system crypto policy removes ML-KEM from the groups every OpenSSL program offers, so the box is classical even with OpenSSL 3.5.",
+        "steps": [
+          {
+            "text": "See the policy and its modules:",
+            "code": "update-crypto-policies --show\nls /usr/share/crypto-policies/policies/modules/"
+          },
+          {
+            "text": "Add the PQ module to the system crypto policy (EL9 and Amazon Linux 2023 ship it; minimal installs need the crypto-policies-scripts package for the command):",
+            "code": "sudo update-crypto-policies --set DEFAULT:PQ"
+          },
+          {
+            "text": "If the policy has NO-PQ in it (e.g. DEFAULT:NO-PQ), set it back without that module. On EL10 and SLES/openSUSE Leap 16, DEFAULT already includes ML-KEM."
+          },
+          {
+            "text": "Restart services so they reload the policy (or reboot):",
+            "code": "sudo systemctl restart nginx php-fpm sshd"
+          }
+        ],
+        "verify": "update-crypto-policies --show\npq-doctor"
+      },
+      "section": "machine"
+    },
+    {
+      "id": "ssh-server:ssh-server",
+      "layer": "SSH server (:22)",
+      "status": "not_pq",
+      "detail": "OpenSSH_9.9: only classical key exchange (curve25519-sha256, curve25519-sha256@libssh.org, ...)",
+      "check": "ssh-server",
+      "fix": {
+        "summary": "The SSH server offers no post-quantum key exchange.",
+        "steps": [
+          {
+            "text": "Add the PQ module to the system crypto policy (EL9 and Amazon Linux 2023 ship it; minimal installs need the crypto-policies-scripts package for the command):",
+            "code": "sudo update-crypto-policies --set DEFAULT:PQ"
+          },
+          {
+            "text": "On this OS the crypto policy writes sshd's `KexAlgorithms` (/etc/crypto-policies/back-ends/opensshserver.config); the PQ module adds mlkem768x25519-sha256. Restart sshd afterwards."
+          },
+          {
+            "text": "Make sure any `KexAlgorithms` line puts the PQ hybrids first, or remove it to use the defaults:",
+            "code": "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256"
+          },
+          {
+            "text": "Test the config and reload (keep your current session open while you test a new login):",
+            "code": "sudo sshd -t && sudo systemctl reload ssh || sudo systemctl reload sshd"
+          }
+        ],
+        "verify": "pq-doctor scan"
+      },
+      "evidence": {
+        "protocol": "ssh",
+        "endpoint": "127.0.0.1:22",
+        "version": "2.0",
+        "ssh_kex": [
+          "curve25519-sha256",
+          "curve25519-sha256@libssh.org",
+          "ecdh-sha2-nistp256",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
+          "diffie-hellman-group-exchange-sha256",
+          "diffie-hellman-group14-sha256",
+          "diffie-hellman-group16-sha512",
+          "diffie-hellman-group18-sha512",
+          "ext-info-s",
+          "kex-strict-s-v00@openssh.com"
+        ],
+        "ssh_host_keys": [
+          "rsa-sha2-512",
+          "rsa-sha2-256",
+          "ecdsa-sha2-nistp256",
+          "ssh-ed25519"
+        ]
+      },
+      "section": "machine"
+    },
+    {
+      "id": "outbound-curl:curl-outbound",
+      "layer": "curl outbound",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.8 offers X25519MLKEM768 by default (inferred)",
+      "check": "outbound-curl",
+      "section": "outbound"
+    },
+    {
+      "id": "outbound-python:python-outbound",
+      "layer": "Python outbound",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.8 offers X25519MLKEM768 by default (inferred)",
+      "check": "outbound-python",
+      "section": "outbound"
+    },
+    {
+      "id": "services:listening-services",
+      "layer": "Listening services",
+      "status": "info",
+      "detail": "2 listening processes: 2 covered above",
+      "check": "services",
+      "items": [
+        {
+          "name": "nginx :80,:443",
+          "detail": "covered above (the nginx config row) \u00b7 /usr/sbin/nginx \u00b7 pid 9"
+        },
+        {
+          "name": "sshd :22",
+          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 17"
+        }
+      ],
+      "section": "services"
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "key_exchange": [
+      {
+        "family": "ECDH",
+        "algorithm": "ecdh-sha2-nistp256",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "ECDH",
+        "algorithm": "ecdh-sha2-nistp384",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "ECDH",
+        "algorithm": "ecdh-sha2-nistp521",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group-exchange-sha256",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group14-sha256",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group16-sha512",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group18-sha512",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "X25519",
+        "algorithm": "X25519",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      },
+      {
+        "family": "X25519",
+        "algorithm": "curve25519-sha256",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "X25519",
+        "algorithm": "curve25519-sha256@libssh.org",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-sha2-nistp256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ssh-ed25519",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-512",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1798407130,
+        "id": "a0f37db1590079553a38941e7282f593027b9f3b451c2bfd1f21afe10980bb1b",
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      }
+    ]
+  }
+}

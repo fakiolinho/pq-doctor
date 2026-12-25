@@ -1,0 +1,253 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798234306,
+  "scope": "host",
+  "profile": "pq",
+  "asset": "4dcf9dea525c",
+  "hostname": "4dcf9dea525c",
+  "os": "Fedora Linux 43",
+  "counts": {
+    "pq": 6,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 1,
+    "total": 7
+  },
+  "coverage": {
+    "pq": 6,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 6,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "crypto-policy:system-crypto-policy",
+      "layer": "System crypto policy",
+      "status": "pq",
+      "detail": "DEFAULT: OpenSSL group list includes ML-KEM hybrids",
+      "check": "crypto-policy",
+      "section": "machine"
+    },
+    {
+      "id": "system-openssl:system-openssl",
+      "layer": "System OpenSSL",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.9: supports and offers X25519MLKEM768 by default (tested)",
+      "check": "system-openssl",
+      "section": "machine"
+    },
+    {
+      "id": "https-local:https-on-this-box",
+      "layer": "HTTPS on this box (:443)",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 1 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate",
+      "check": "https-local",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "127.0.0.1:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "signature": "RSA_PSS_SHA512",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "is_ca": true,
+          "ski": "14ce71d50b33e04d0cb72f975b8732b508594cde",
+          "aki": "14ce71d50b33e04d0cb72f975b8732b508594cde",
+          "not_before_unix": 1798234041,
+          "not_after_unix": 1798406841,
+          "sha256": "7a5d6b5c94a290eb848157a90f390a8b2633d5dfed2b1472b1d2c0c363090472",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "is_ca": true,
+            "ski": "14ce71d50b33e04d0cb72f975b8732b508594cde",
+            "aki": "14ce71d50b33e04d0cb72f975b8732b508594cde",
+            "not_before_unix": 1798234041,
+            "not_after_unix": 1798406841,
+            "sha256": "7a5d6b5c94a290eb848157a90f390a8b2633d5dfed2b1472b1d2c0c363090472",
+            "pq": false,
+            "ca": true,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "section": "machine"
+    },
+    {
+      "id": "nginx:nginx-config",
+      "layer": "nginx config",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.8; no ssl_ecdh_curve override",
+      "check": "nginx",
+      "section": "machine"
+    },
+    {
+      "id": "ssh-server:ssh-server",
+      "layer": "SSH server (:22)",
+      "status": "pq",
+      "detail": "OpenSSH_10.0: offers mlkem768x25519-sha256; host key rsa-sha2-512 (classical)",
+      "check": "ssh-server",
+      "evidence": {
+        "protocol": "ssh",
+        "endpoint": "127.0.0.1:22",
+        "version": "2.0",
+        "key_exchange": "mlkem768x25519-sha256",
+        "ssh_kex": [
+          "mlkem768x25519-sha256",
+          "curve25519-sha256",
+          "curve25519-sha256@libssh.org",
+          "ecdh-sha2-nistp256",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
+          "diffie-hellman-group-exchange-sha256",
+          "diffie-hellman-group14-sha256",
+          "diffie-hellman-group16-sha512",
+          "diffie-hellman-group18-sha512",
+          "ext-info-s",
+          "kex-strict-s-v00@openssh.com"
+        ],
+        "ssh_host_keys": [
+          "rsa-sha2-512",
+          "rsa-sha2-256",
+          "ecdsa-sha2-nistp256",
+          "ssh-ed25519"
+        ]
+      },
+      "section": "machine"
+    },
+    {
+      "id": "outbound-curl:curl-outbound",
+      "layer": "curl outbound",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.9 offers X25519MLKEM768 by default (inferred)",
+      "check": "outbound-curl",
+      "section": "outbound"
+    },
+    {
+      "id": "services:listening-services",
+      "layer": "Listening services",
+      "status": "info",
+      "detail": "2 listening processes: 2 covered above",
+      "check": "services",
+      "items": [
+        {
+          "name": "nginx :80,:443",
+          "detail": "covered above (the nginx config row) \u00b7 /usr/bin/nginx \u00b7 pid 8"
+        },
+        {
+          "name": "sshd :22",
+          "detail": "covered above (the SSH server row) \u00b7 /usr/bin/sshd \u00b7 pid 16"
+        }
+      ],
+      "section": "services"
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-sha2-nistp256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ssh-ed25519",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-512",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh-server:ssh-server"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1798406841,
+        "id": "7a5d6b5c94a290eb848157a90f390a8b2633d5dfed2b1472b1d2c0c363090472",
+        "rows": [
+          "https-local:https-on-this-box"
+        ]
+      }
+    ]
+  }
+}
