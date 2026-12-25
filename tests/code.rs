@@ -1435,3 +1435,182 @@ fn code_inventories_ssh_configuration() {
         .unwrap()
         .contains("no explicit KexAlgorithms"));
 }
+
+#[test]
+fn code_flags_cloud_iac_tls_and_storage_defaults() {
+    let root = tmp("cloud-iac");
+    fs::create_dir_all(&root).unwrap();
+    write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &root,
+        "infra/main.tf",
+        r#"resource "aws_cloudfront_distribution" "cdn" {
+  default_cache_behavior {
+    viewer_protocol_policy = "allow-all"
+  }
+  viewer_certificate {
+    minimum_protocol_version = "TLSv1.1_2016"
+  }
+}
+resource "aws_lb_listener" "https" {
+  protocol = "HTTPS"
+}
+resource "aws_lb_listener" "classic_tls13" {
+  protocol = "HTTPS"
+  ssl_policy = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+}
+resource "aws_db_instance" "db" {}
+resource "aws_ebs_volume" "vol" {}
+resource "aws_ebs_encryption_by_default" "ebs" {
+  enabled = false
+}
+resource "aws_kms_key" "classic" {
+  key_spec = "RSA_2048"
+}
+"#,
+    );
+    write(
+        &root,
+        "chart/values.yaml",
+        "ingress:\n  enabled: true\n  tls: false\n  annotations:\n    nginx.ingress.kubernetes.io/ssl-redirect: \"false\"\n",
+    );
+    write(
+        &root,
+        "k8s/ingress.yaml",
+        "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: app\nspec:\n  rules: []\n",
+    );
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let find = |check: &str| {
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["check"] == check)
+            .unwrap_or_else(|| panic!("missing {check}"))
+    };
+    let tls = find("code-cloud-tls");
+    assert_eq!(tls["status"], "partial", "{tls}");
+    let tls_items = tls["items"].as_array().unwrap();
+    let tls_text = tls_items
+        .iter()
+        .map(|i| i["detail"].as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(tls_text.contains("viewer_protocol_policy"), "{tls_text}");
+    assert!(tls_text.contains("has no ssl_policy"), "{tls_text}");
+    assert!(tls_text.contains("ssl-redirect"), "{tls_text}");
+    assert!(tls_text.contains("Ingress has no spec.tls"), "{tls_text}");
+    assert!(tls_text.contains("(inferred)"), "{tls_text}");
+    assert!(tls["fix"].as_object().is_some());
+
+    let storage = find("code-cloud-storage");
+    assert_eq!(storage["status"], "not_pq", "{storage}");
+    let storage_text = storage["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["detail"].as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(storage_text.contains("storage_encrypted"), "{storage_text}");
+    assert!(storage_text.contains("aws_ebs_volume"), "{storage_text}");
+    assert!(storage_text.contains("(inferred)"), "{storage_text}");
+
+    // Classical TLS 1.3 ELB policy is caught by the existing IaC TLS row.
+    let tf_pins = find("code-terraform-tls");
+    assert_eq!(tf_pins["status"], "not_pq", "{tf_pins}");
+    assert!(
+        tf_pins["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["detail"]
+                .as_str()
+                .unwrap()
+                .contains("TLS 1.3 but not a PQ policy")),
+        "{tf_pins}"
+    );
+    // KMS key specs stay in the key-custody row.
+    let custody = find("code-key-custody");
+    assert_eq!(custody["status"], "not_pq", "{custody}");
+    assert!(v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["status"] != "unknown"));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--strict", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--format", "sarif"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let sarif: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let results = sarif["runs"][0]["results"].as_array().unwrap();
+    for check in ["code-cloud-tls", "code-cloud-storage"] {
+        let hit = results.iter().find(|r| r["ruleId"] == check).unwrap();
+        let uri = hit["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+            .as_str()
+            .unwrap();
+        assert!(
+            ["infra/main.tf", "chart/values.yaml", "k8s/ingress.yaml"].contains(&uri),
+            "{check}: {uri}"
+        );
+    }
+}
+
+#[test]
+fn code_cloud_iac_clean_config_has_no_cloud_rows() {
+    let root = tmp("cloud-iac-clean");
+    fs::create_dir_all(&root).unwrap();
+    write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &root,
+        "infra/main.tf",
+        r#"resource "aws_cloudfront_distribution" "cdn" {
+  default_cache_behavior {
+    viewer_protocol_policy = "redirect-to-https"
+  }
+  viewer_certificate {
+    minimum_protocol_version = "TLSv1.2_2021"
+  }
+}
+resource "aws_lb_listener" "https" {
+  protocol = "HTTPS"
+  ssl_policy = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"
+}
+resource "aws_db_instance" "db" { storage_encrypted = true }
+resource "aws_ebs_volume" "vol" { encrypted = true }
+resource "aws_s3_bucket" "data" {}
+resource "aws_s3_bucket_server_side_encryption_configuration" "data" {
+  bucket = aws_s3_bucket.data.id
+}
+"#,
+    );
+    write(
+        &root,
+        "k8s/ingress.yaml",
+        "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: app\nspec:\n  tls:\n    - hosts: [example.com]\n      secretName: tls\n  rules: []\n",
+    );
+    write(
+        &root,
+        "chart/values.yaml",
+        "ingress:\n  enabled: true\n  tls:\n    - secretName: tls\n      hosts: [example.com]\n  annotations:\n    nginx.ingress.kubernetes.io/ssl-redirect: \"true\"\n",
+    );
+    let v = validate(&["code", root.to_str().unwrap(), "--json"]);
+    let checks: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["check"].as_str().unwrap())
+        .collect();
+    assert!(
+        !checks.contains(&"code-cloud-tls") && !checks.contains(&"code-cloud-storage"),
+        "{checks:?}"
+    );
+}
