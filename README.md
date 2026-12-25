@@ -350,4 +350,6 @@ Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a
 
 ## License
 
+pq-doctor is created and maintained by Marios Fakiolas and HelloWorld. MIT licensed.
+
 [MIT](LICENSE)
