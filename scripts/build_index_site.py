@@ -404,6 +404,7 @@ def render_overview(
                 tested_markup = "Untested"
             exact = version_exact_labels(product, version, results) if version else ""
             measured_label = lib.artifact_label(product, version or "", exact) if version else product.get("summary", "")
+            evidence_label = evidence_levels_for(product, version, results) if version else "—"
             product_results = [r for r in results.values() if r.get("id") == product["id"]]
             known_results = [r for r in product_results if r.get("verdict") not in ("unknown", None)]
             if first_default:
@@ -431,6 +432,7 @@ def render_overview(
                 f'<div class="product-summary">{esc(first_text)}'
                 f'{(" · " + esc(info.get("key_exchange"))) if info.get("key_exchange") else ""}</div>'
                 f'<div class="product-facts">{headline_pill(info["headline"])}'
+                f'<span class="row-evidence">evidence: {esc(evidence_label)}</span>'
                 f'<span>{tested_markup}</span></div></a>'
             )
         parts.append("</div></section>")
