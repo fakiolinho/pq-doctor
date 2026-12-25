@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- **Cloud deployment-config checks in `pq-doctor code`.** `code-cloud-tls` flags CloudFront viewer/origin protocol and legacy minimum protocol versions, ALB/NLB HTTPS/TLS listeners without `ssl_policy`, plaintext HTTP listeners, Kubernetes ingress redirect/allow-http annotations, Gateway HTTP listeners, Ingress without `spec.tls` (info) and Helm values disabling ingress TLS. `code-cloud-storage` flags RDS clusters/instances, EBS volumes/EC2 block devices and EBS default-encryption settings that omit encryption, plus S3 buckets with no explicit encryption configuration (info, inferred default). `code-terraform-tls`/`code-cloudformation-tls` now also flag classical TLS 1.3 ELB policies without a PQ part. Adds docs, fixes, schema-validated tests and `(inferred)` source/config evidence.
+
 ## 0.60.0 - 2026-12-25
 
 ### Added

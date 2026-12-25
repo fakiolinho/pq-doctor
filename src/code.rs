@@ -158,6 +158,7 @@ struct Source {
     cloudformation: LangSource,
     deploy: LangSource,
     data: crate::code_data::Inventory,
+    cloud: crate::code_cloud::Inventory,
     signing: crate::code_sign::Inventory,
     mtls: crate::code_mtls::Inventory,
     ssh: crate::code_ssh::Inventory,
@@ -1960,17 +1961,22 @@ fn is_legacy_apple_tls(text: &str) -> bool {
     .any(|t| l.contains(t))
 }
 
-fn legacy_elb_policy(value: &str) -> bool {
-    let v = value.to_ascii_lowercase();
-    if v.contains("tls13") || v.contains("pq") {
-        return false;
+fn elb_policy_issue(text: &str) -> Option<String> {
+    let v = text.to_ascii_lowercase();
+    if !v.contains("elbsecuritypolicy") {
+        return None;
     }
-    v.contains("elbsecuritypolicy")
-        && (v.contains("2016-08")
-            || v.contains("tls-1-0")
-            || v.contains("tls-1-1")
-            || v.contains("tls-1-2")
-            || v.contains("fs-1-2"))
+    if v.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|part| part == "pq")
+    {
+        return None;
+    }
+    if v.contains("tls13") {
+        return Some(
+            "ELB ssl_policy is TLS 1.3 but not a PQ policy (no PQ in the policy name)".to_string(),
+        );
+    }
+    Some("legacy ELB ssl_policy does not offer TLS 1.3".to_string())
 }
 
 fn iac_tls_pin(line: &str) -> Option<String> {
@@ -1981,8 +1987,8 @@ fn iac_tls_pin(line: &str) -> Option<String> {
         .min()
     {
         let after = &l[pos..];
-        if legacy_elb_policy(after) {
-            return Some("legacy ELB ssl_policy does not offer TLS 1.3".to_string());
+        if let Some(what) = elb_policy_issue(after) {
+            return Some(what);
         }
     }
     if let Some(pos) = [
@@ -2574,7 +2580,7 @@ fn scan_terraform_file(rel: &str, text: &str, out: &mut LangSource) {
     }
 }
 
-fn is_cloudformation_template(text: &str) -> bool {
+pub(crate) fn is_cloudformation_template(text: &str) -> bool {
     text.contains("AWSTemplateFormatVersion")
         || (text.contains("AWS::") && (text.contains("Resources") || text.contains("\"Type\"")))
 }
@@ -2606,13 +2612,13 @@ fn scan_cloudformation_file(rel: &str, text: &str, out: &mut LangSource) -> bool
     true
 }
 
-fn is_k8s_manifest(text: &str) -> bool {
+pub(crate) fn is_k8s_manifest(text: &str) -> bool {
     let api = text.contains("apiVersion:") || text.contains("\"apiVersion\"");
     let kind = text.contains("kind:") || text.contains("\"kind\"");
     api && kind
 }
 
-fn is_helm_values(lower: &str) -> bool {
+pub(crate) fn is_helm_values(lower: &str) -> bool {
     let name = lower.rsplit('/').next().unwrap_or(lower);
     (name == "values.yaml"
         || name == "values.yml"
@@ -3202,6 +3208,7 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
             continue;
         };
         crate::code_data::scan_file(&r, &text, &lower, &mut src.data);
+        crate::code_cloud::scan_file(&r, &text, &lower, &mut src.cloud);
         crate::code_sign::scan_file(&r, &text, &lower, &mut src.signing);
         crate::code_mtls::scan_file(&r, &text, &lower, &mut src.mtls);
         crate::code_ssh::scan_file(&r, &text, &lower, &mut src.ssh);
@@ -3469,6 +3476,7 @@ fn scan_sources(root: &Path, files: &[PathBuf]) -> Result<Source> {
             }
         }
     }
+    src.cloud.finish();
     if let Some(extra) = docker_driver_note(&src.db_connection, src.docker_db_driver) {
         for fix in src
             .fixes
@@ -5147,6 +5155,12 @@ pub fn scan(root: &Path) -> Result<Scan> {
         findings.push(f);
     }
     if let Some(f) = crate::code_data::key_custody_row(&src.data) {
+        findings.push(f);
+    }
+    if let Some(f) = crate::code_cloud::cloud_tls_row(&src.cloud) {
+        findings.push(f);
+    }
+    if let Some(f) = crate::code_cloud::cloud_storage_row(&src.cloud) {
         findings.push(f);
     }
     if let Some(f) = crate::code_sign::code_signing_row(&src.signing) {
