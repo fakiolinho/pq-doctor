@@ -2,34 +2,42 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798239011,
+  "generated_at_unix": 1798239422,
   "scope": "host",
   "profile": "pq",
-  "asset": "cc19b01f486c",
-  "hostname": "cc19b01f486c",
-  "os": "Wolfi 20230201",
+  "asset": "8053f6af3c2e",
+  "hostname": "8053f6af3c2e",
+  "os": "Fedora Linux 43",
   "counts": {
-    "pq": 4,
+    "pq": 6,
     "partial": 0,
     "not_pq": 0,
     "unknown": 0,
     "info": 1,
-    "total": 5
+    "total": 7
   },
   "coverage": {
-    "pq": 4,
+    "pq": 6,
     "partial": 0,
     "not_pq": 0,
     "unknown": 0,
-    "total": 4,
+    "total": 6,
     "percent": 100
   },
   "findings": [
     {
+      "id": "crypto-policy:system-crypto-policy",
+      "layer": "System crypto policy",
+      "status": "pq",
+      "detail": "DEFAULT: OpenSSL group list includes ML-KEM hybrids",
+      "check": "crypto-policy",
+      "section": "machine"
+    },
+    {
       "id": "system-openssl:system-openssl",
       "layer": "System OpenSSL",
       "status": "pq",
-      "detail": "OpenSSL 4.0.5: supports and offers X25519MLKEM768 by default (tested)",
+      "detail": "OpenSSL 3.5.9: supports and offers X25519MLKEM768 by default (tested)",
       "check": "system-openssl",
       "section": "machine"
     },
@@ -52,17 +60,12 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "key_usage": [
-            "digitalSignature",
-            "keyCertSign",
-            "cRLSign"
-          ],
           "is_ca": true,
-          "ski": "9caf2fe4ba0b0a1fc5284489badcaa548147c1b7",
-          "aki": "9caf2fe4ba0b0a1fc5284489badcaa548147c1b7",
-          "not_before_unix": 1798234309,
-          "not_after_unix": 1798407109,
-          "sha256": "c4e1132bc332711eed3120825d1aa4e4a8edf7712b87f70bc195b6c6f4cc1f66",
+          "ski": "e4bc11b6064ec77ec2d7ca673a1d07bce975d2d9",
+          "aki": "e4bc11b6064ec77ec2d7ca673a1d07bce975d2d9",
+          "not_before_unix": 1798239417,
+          "not_after_unix": 1798412217,
+          "sha256": "3a9470d45b4b0ba77370a15be0fe2620d172bfc96a99abea9d86ace4d4be81d4",
           "pq": false
         },
         "chain": [
@@ -72,17 +75,12 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "key_usage": [
-              "digitalSignature",
-              "keyCertSign",
-              "cRLSign"
-            ],
             "is_ca": true,
-            "ski": "9caf2fe4ba0b0a1fc5284489badcaa548147c1b7",
-            "aki": "9caf2fe4ba0b0a1fc5284489badcaa548147c1b7",
-            "not_before_unix": 1798234309,
-            "not_after_unix": 1798407109,
-            "sha256": "c4e1132bc332711eed3120825d1aa4e4a8edf7712b87f70bc195b6c6f4cc1f66",
+            "ski": "e4bc11b6064ec77ec2d7ca673a1d07bce975d2d9",
+            "aki": "e4bc11b6064ec77ec2d7ca673a1d07bce975d2d9",
+            "not_before_unix": 1798239417,
+            "not_after_unix": 1798412217,
+            "sha256": "3a9470d45b4b0ba77370a15be0fe2620d172bfc96a99abea9d86ace4d4be81d4",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -105,7 +103,7 @@
       "id": "nginx:nginx-config",
       "layer": "nginx config",
       "status": "pq",
-      "detail": "OpenSSL 4.0.4; no ssl_ecdh_curve override",
+      "detail": "OpenSSL 3.5.8; no ssl_ecdh_curve override",
       "check": "nginx",
       "section": "machine"
     },
@@ -113,7 +111,7 @@
       "id": "ssh-server:ssh-server",
       "layer": "SSH server (:22)",
       "status": "pq",
-      "detail": "OpenSSH_10.6: offers mlkem768x25519-sha256 (+2 more PQ); host key rsa-sha2-512 (classical)",
+      "detail": "OpenSSH_10.0: offers mlkem768x25519-sha256; host key rsa-sha2-512 (classical)",
       "check": "ssh-server",
       "evidence": {
         "protocol": "ssh",
@@ -122,13 +120,15 @@
         "key_exchange": "mlkem768x25519-sha256",
         "ssh_kex": [
           "mlkem768x25519-sha256",
-          "sntrup761x25519-sha512",
-          "sntrup761x25519-sha512@openssh.com",
           "curve25519-sha256",
           "curve25519-sha256@libssh.org",
           "ecdh-sha2-nistp256",
           "ecdh-sha2-nistp384",
           "ecdh-sha2-nistp521",
+          "diffie-hellman-group-exchange-sha256",
+          "diffie-hellman-group14-sha256",
+          "diffie-hellman-group16-sha512",
+          "diffie-hellman-group18-sha512",
           "ext-info-s",
           "kex-strict-s-v00@openssh.com"
         ],
@@ -136,11 +136,18 @@
           "rsa-sha2-512",
           "rsa-sha2-256",
           "ecdsa-sha2-nistp256",
-          "ssh-ed25519",
-          "ssh-mldsa44-ed25519"
+          "ssh-ed25519"
         ]
       },
       "section": "machine"
+    },
+    {
+      "id": "outbound-curl:curl-outbound",
+      "layer": "curl outbound",
+      "status": "pq",
+      "detail": "OpenSSL 3.5.9 offers X25519MLKEM768 by default (inferred)",
+      "check": "outbound-curl",
+      "section": "outbound"
     },
     {
       "id": "services:listening-services",
@@ -155,7 +162,7 @@
         },
         {
           "name": "sshd :22",
-          "detail": "covered above (the SSH server row) \u00b7 /usr/bin/sshd \u00b7 pid 13"
+          "detail": "covered above (the SSH server row) \u00b7 /usr/bin/sshd \u00b7 pid 15"
         }
       ],
       "section": "services"
@@ -235,8 +242,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798407109,
-        "id": "c4e1132bc332711eed3120825d1aa4e4a8edf7712b87f70bc195b6c6f4cc1f66",
+        "not_after_unix": 1798412217,
+        "id": "3a9470d45b4b0ba77370a15be0fe2620d172bfc96a99abea9d86ace4d4be81d4",
         "rows": [
           "https-local:https-on-this-box"
         ]

@@ -2,34 +2,34 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798238921,
+  "generated_at_unix": 1798239645,
   "scope": "host",
   "profile": "pq",
-  "asset": "5ca7fb00db95",
-  "hostname": "5ca7fb00db95",
-  "os": "Alpine Linux 3.25.1",
+  "asset": "452760ff714c",
+  "hostname": "452760ff714c",
+  "os": "Wolfi 20230201",
   "counts": {
-    "pq": 6,
+    "pq": 4,
     "partial": 0,
     "not_pq": 0,
-    "unknown": 1,
+    "unknown": 0,
     "info": 1,
-    "total": 8
+    "total": 5
   },
   "coverage": {
-    "pq": 6,
+    "pq": 4,
     "partial": 0,
     "not_pq": 0,
-    "unknown": 1,
-    "total": 7,
-    "percent": 85
+    "unknown": 0,
+    "total": 4,
+    "percent": 100
   },
   "findings": [
     {
       "id": "system-openssl:system-openssl",
       "layer": "System OpenSSL",
       "status": "pq",
-      "detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested)",
+      "detail": "OpenSSL 4.0.5: supports and offers X25519MLKEM768 by default (tested)",
       "check": "system-openssl",
       "section": "machine"
     },
@@ -52,12 +52,17 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
+          "key_usage": [
+            "digitalSignature",
+            "keyCertSign",
+            "cRLSign"
+          ],
           "is_ca": true,
-          "ski": "ba93ecc721c30a11d7ff0088b10bbb89fa51465b",
-          "aki": "ba93ecc721c30a11d7ff0088b10bbb89fa51465b",
-          "not_before_unix": 1798234047,
-          "not_after_unix": 1798406847,
-          "sha256": "af00e11e269c238bb90d1dfceae30e74b9c130406c8fb35920efe7d160a8ad9b",
+          "ski": "17af598ecc558c60bd11939beb1f1cb88142c744",
+          "aki": "17af598ecc558c60bd11939beb1f1cb88142c744",
+          "not_before_unix": 1798239633,
+          "not_after_unix": 1798412433,
+          "sha256": "6420a4fc277d3ae7f2a52579b8650cb46eb0548c7f61c9afd2c146e22bcc88da",
           "pq": false
         },
         "chain": [
@@ -67,12 +72,17 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
             "is_ca": true,
-            "ski": "ba93ecc721c30a11d7ff0088b10bbb89fa51465b",
-            "aki": "ba93ecc721c30a11d7ff0088b10bbb89fa51465b",
-            "not_before_unix": 1798234047,
-            "not_after_unix": 1798406847,
-            "sha256": "af00e11e269c238bb90d1dfceae30e74b9c130406c8fb35920efe7d160a8ad9b",
+            "ski": "17af598ecc558c60bd11939beb1f1cb88142c744",
+            "aki": "17af598ecc558c60bd11939beb1f1cb88142c744",
+            "not_before_unix": 1798239633,
+            "not_after_unix": 1798412433,
+            "sha256": "6420a4fc277d3ae7f2a52579b8650cb46eb0548c7f61c9afd2c146e22bcc88da",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -95,7 +105,7 @@
       "id": "nginx:nginx-config",
       "layer": "nginx config",
       "status": "pq",
-      "detail": "OpenSSL 3.5.10; no ssl_ecdh_curve override",
+      "detail": "OpenSSL 4.0.4; no ssl_ecdh_curve override",
       "check": "nginx",
       "section": "machine"
     },
@@ -133,47 +143,6 @@
       "section": "machine"
     },
     {
-      "id": "ssh-client:ssh-client-outbound",
-      "layer": "SSH client (outbound)",
-      "status": "pq",
-      "detail": "OpenSSH_10.6p2: offers mlkem768x25519-sha256 by default",
-      "check": "ssh-client",
-      "section": "outbound"
-    },
-    {
-      "id": "outbound-curl:curl-outbound",
-      "layer": "curl outbound",
-      "status": "pq",
-      "detail": "OpenSSL 3.5.10 offers X25519MLKEM768 by default (inferred)",
-      "check": "outbound-curl",
-      "section": "outbound"
-    },
-    {
-      "id": "outbound-wget:wget-outbound",
-      "layer": "wget outbound",
-      "status": "unknown",
-      "detail": "BusyBox v1.38.0 wget: unknown TLS library: cannot tell from the version alone",
-      "check": "outbound-wget",
-      "fix": {
-        "summary": "Outbound wget calls use a TLS library without ML-KEM.",
-        "steps": [
-          {
-            "text": "wget uses OpenSSL or GnuTLS, whichever it was built with (`wget --version` shows +ssl/openssl or +ssl/gnutls). Upgrade wget together with that library:"
-          },
-          {
-            "text": "macOS (Homebrew) / Debian-Ubuntu / RHEL-Fedora:",
-            "code": "brew upgrade wget\nsudo apt upgrade wget\nsudo dnf upgrade wget"
-          },
-          {
-            "text": "Rebuild the image on a newer base: an alpine release whose openssl package is 3.5+. This is a container: don't upgrade packages inside it; rebuild, then redeploy.",
-            "code": "# in the Dockerfile\nFROM alpine:latest"
-          }
-        ],
-        "verify": "pq-doctor scan --online   # the outbound rows should say negotiated X25519MLKEM768"
-      },
-      "section": "outbound"
-    },
-    {
       "id": "services:listening-services",
       "layer": "Listening services",
       "status": "info",
@@ -182,11 +151,11 @@
       "items": [
         {
           "name": "nginx :80,:443",
-          "detail": "covered above (the nginx config row) \u00b7 /usr/sbin/nginx \u00b7 pid 9"
+          "detail": "covered above (the nginx config row) \u00b7 /usr/bin/nginx \u00b7 pid 10"
         },
         {
           "name": "sshd :22",
-          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 18"
+          "detail": "covered above (the SSH server row) \u00b7 /usr/bin/sshd \u00b7 pid 14"
         }
       ],
       "section": "services"
@@ -266,8 +235,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798406847,
-        "id": "af00e11e269c238bb90d1dfceae30e74b9c130406c8fb35920efe7d160a8ad9b",
+        "not_after_unix": 1798412433,
+        "id": "6420a4fc277d3ae7f2a52579b8650cb46eb0548c7f61c9afd2c146e22bcc88da",
         "rows": [
           "https-local:https-on-this-box"
         ]

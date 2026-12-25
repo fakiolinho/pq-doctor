@@ -2,11 +2,11 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798238976,
+  "generated_at_unix": 1798239491,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:443",
-  "hostname": "7fc3f07596c1",
+  "hostname": "31ea59b4df9b",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 1,
@@ -29,7 +29,7 @@
       "id": "tls:subject-443",
       "layer": "tls subject:443",
       "status": "pq",
-      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, hostname does not match certificate",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate",
       "check": "tls",
       "evidence": {
         "protocol": "tls",
@@ -44,9 +44,12 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798238975,
-          "not_after_unix": 1798325375,
-          "sha256": "40b4f23d5e1f9c7cefa50e54e82617c581c88dc3012f6ae37c190fdd549b3c9b",
+          "is_ca": true,
+          "ski": "1da7df37c9f7abf9460195a192703ba544c8ae44",
+          "aki": "1da7df37c9f7abf9460195a192703ba544c8ae44",
+          "not_before_unix": 1798239489,
+          "not_after_unix": 1798325889,
+          "sha256": "e14329e54dbaabef3ef64139b5556adcaabae8b6b182afd03747c2eb3f2ea782",
           "pq": false
         },
         "chain": [
@@ -56,11 +59,14 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798238975,
-            "not_after_unix": 1798325375,
-            "sha256": "40b4f23d5e1f9c7cefa50e54e82617c581c88dc3012f6ae37c190fdd549b3c9b",
+            "is_ca": true,
+            "ski": "1da7df37c9f7abf9460195a192703ba544c8ae44",
+            "aki": "1da7df37c9f7abf9460195a192703ba544c8ae44",
+            "not_before_unix": 1798239489,
+            "not_after_unix": 1798325889,
+            "sha256": "e14329e54dbaabef3ef64139b5556adcaabae8b6b182afd03747c2eb3f2ea782",
             "pq": false,
-            "ca": false,
+            "ca": true,
             "self_signed": true,
             "issuer_name_matches": true,
             "signature_verified": true,
@@ -68,7 +74,10 @@
             "not_yet_valid": false
           }
         ],
-        "chain_valid": true,
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
         "hostname_matches": false,
         "client_auth_requested": false
       }
@@ -112,8 +121,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798325375,
-        "id": "40b4f23d5e1f9c7cefa50e54e82617c581c88dc3012f6ae37c190fdd549b3c9b",
+        "not_after_unix": 1798325889,
+        "id": "e14329e54dbaabef3ef64139b5556adcaabae8b6b182afd03747c2eb3f2ea782",
         "rows": [
           "tls:subject-443"
         ]
