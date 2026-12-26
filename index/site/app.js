@@ -147,9 +147,10 @@
 
       function suggestionPillClass(headline) {
         return {
-          "Ready by default": "status-ready",
-          "Ready after configuration": "status-config",
-          "Not ready": "status-not-ready",
+          "PQ ready by default": "status-ready",
+          "PQ ready after configuration": "status-config",
+          "Not PQ ready": "status-not-ready",
+          "Could not test": "status-unknown",
           "Untested": "status-untested",
         }[headline] || "status-untested";
       }

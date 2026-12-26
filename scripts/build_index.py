@@ -108,7 +108,7 @@ def make_product_page(
     lines.append(sentence)
     lines.append("")
     known_results = [r for r in results.values() if r.get("id") == product["id"] and r.get("verdict") not in ("unknown", None)]
-    not_ready_text = "Not ready in tested images" if known_results else "Untested"
+    not_ready_text = "Not PQ ready in tested images" if known_results else "Untested"
     lines.append(f"**First ready by default:** {first_default or not_ready_text}  ")
     lines.append(f"**First ready after configuration:** {first_any or not_ready_text}  ")
     lines.append(f"**Checked with pq-doctor {escape_code_inline(str(config.get('pq_doctor_version', '')))}**  ")
@@ -217,7 +217,7 @@ def make_product_page(
             if c.get("config") == "default"
         )
         if default_ready:
-            lines.append("Ready by default. No configuration change is needed.")
+            lines.append("PQ ready by default. No configuration change is needed.")
         else:
             lines.append("No tested configuration makes this product ready yet.")
         lines.append("")
@@ -503,7 +503,7 @@ def make_summary_page(
         "",
         "## Readiness by category",
         "",
-        "| Category | Ready by default | Ready after configuration | Not ready | Untested |",
+        "| Category | PQ ready by default | PQ ready after configuration | Not PQ ready | Untested |",
         "|---|---:|---:|---:|---:|",
     ]
     totals = {"ready_default": 0, "ready_config": 0, "not_ready": 0, "untested": 0}

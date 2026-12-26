@@ -37,15 +37,15 @@ CATEGORY_LABELS = {
 
 CATEGORY_ORDER = list(CATEGORY_LABELS)
 
-HEADLINE_READY_DEFAULT = "Ready by default"
-HEADLINE_READY_CONFIG = "Ready after configuration"
-HEADLINE_NOT_READY = "Not ready"
+HEADLINE_READY_DEFAULT = "PQ ready by default"
+HEADLINE_READY_CONFIG = "PQ ready after configuration"
+HEADLINE_NOT_READY = "Not PQ ready"
 HEADLINE_UNKNOWN = "Could not test"
 HEADLINE_UNTESTED = "Untested"
 
 VERDICT_LABELS = {
     "ready": "PQ ready",
-    "partial": "Partly ready",
+    "partial": "Partly PQ ready",
     "not_ready": "Not PQ ready",
     "unknown": "Could not judge",
     "untested": "Untested",
