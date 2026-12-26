@@ -1,6 +1,6 @@
 ---
-title: "Java 26 is the current Temurin JDK without X25519MLKEM768"
-description: "Temurin 25 LTS and 27 negotiate X25519MLKEM768 by default; Temurin 26 does not list it as a supported named group."
+title: "Java 25 LTS and 27 negotiate X25519MLKEM768; Java 26 never did"
+description: "The LTS line received the hybrid TLS group; the short-lived Java 26 release does not list it as a supported named group."
 published_at: "2026-12-26"
 status: verified
 products: [java]
@@ -12,8 +12,16 @@ verification: "Java's own SSLContext supported-groups API and direct OpenSSL 3.6
 ---
 
 **Claim:** Among the measured Eclipse Temurin JDK images, Java 25 LTS and Java 27 negotiate
-`X25519MLKEM768` by default, while Java 26 does not. Java 26 does not merely deprioritise the
-group: it does not report `X25519MLKEM768` as a supported named group.
+`X25519MLKEM768` by default, while the short-lived Java 26 release never got the group. Java 26
+does not merely deprioritise it: it does not report `X25519MLKEM768` as a supported named group.
+
+## Why
+
+JEP 527, **Post-Quantum Hybrid Key Exchange for TLS 1.3**, was targeted at JDK 27
+([openjdk.org/jeps/527](https://openjdk.org/jeps/527)). The change was backported to the JDK 25
+update line ([jdk25u commit 83e90e7d](https://github.com/openjdk/jdk25u/commit/83e90e7d76e9ca804384d47a4d529e91f79d8981)),
+so the LTS has it in the measured 25.0.5.1 image. Java 26 was a non-LTS feature release that 27
+replaced; its supported-groups list omits the group entirely.
 
 ## What the index measured
 

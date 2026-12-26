@@ -13,9 +13,9 @@
       "subject": "PostgreSQL 19 on postgres:19-alpine",
       "method": "postgres --describe-config and OpenSSL 3.6.1 s_client -starttls postgres",
       "observed": [
-        "ssl_groups  sighup  Connections and Authentication / SSL  STRING  X25519:prime256v1",
+        "ssl_groups sighup Connections and Authentication / SSL STRING X25519:prime256v1 Sets the group(s) to use for Diffie-Hellman key exchange. Multiple groups can be specified using a colon-separated list.",
         "default handshake: Peer Temp Key: X25519, 253 bits; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384",
-        "client offering only X25519MLKEM768: ssl/tls alert handshake failure (SSL alert number 40); Cipher is (NONE)"
+        "client offering only X25519MLKEM768: Negotiated TLS1.3 group: <NULL>; New, (NONE), Cipher is (NONE); C0995BFC01000000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:ssl/record/rec_layer_s3.c:918:SSL alert number 40"
       ]
     },
     {
@@ -24,9 +24,10 @@
       "observed": [
         "bundled JDK: openjdk version \"25.0.4.1\" 2026-08-18 LTS",
         "default handshake: Peer Temp Key: X25519, 253 bits; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384",
-        "client offering only X25519MLKEM768: ssl/tls alert unexpected message (SSL alert number 10); Cipher is (NONE)"
+        "client offering only X25519MLKEM768: Negotiated TLS1.3 group: <NULL>; New, (NONE), Cipher is (NONE); C0995BFC01000000:error:0A0003F2:SSL routines:ssl3_read_bytes:ssl/tls alert unexpected message:ssl/record/rec_layer_s3.c:918:SSL alert number 10"
       ]
     }
   ],
-  "limitations": "Measured with the pinned official images and test certificates above; named configuration fixes are separate measurements."
+  "limitations": "Measured with the pinned official images and test certificates above; named configuration fixes are separate measurements.",
+  "generated_by": "scripts/verify_reports.py"
 }

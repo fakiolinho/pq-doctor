@@ -483,6 +483,14 @@ def render_overview(
         '<a class="button secondary" href="/methodology/">How verdicts are measured</a>'
         "</div>"
     )
+    featured_reports = [r for r in load_reports() if r.get("featured")]
+    if featured_reports:
+        lead = featured_reports[0]
+        parts.append(
+            '<div class="callout"><strong>Verified report:</strong> '
+            f'<a href="/reports/{esc(lead["slug"])}/">{esc(lead["title"])}</a> '
+            f'<a class="table-action" href="/reports/{esc(lead["slug"])}/">Read →</a></div>'
+        )
     parts.append(
         '<div class="search-box" id="product-search-box"><label class="sr-only" for="product-search" style="position:absolute;left:-9999px">Search products</label>'
         '<input id="product-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="product-search-suggestions" aria-expanded="false" aria-haspopup="listbox" placeholder="Search products, versions, categories or verdicts…" autocomplete="off">'
@@ -1631,9 +1639,10 @@ def load_reports() -> list[dict[str, Any]]:
             "products": [str(x) for x in (meta.get("products") or [])],
             "cases": [str(x) for x in (meta.get("cases") or [])],
             "verification": str(meta.get("verification") or ""),
+            "featured": bool(meta.get("featured")),
             "body": body,
         })
-    reports.sort(key=lambda r: (r["published_at"], r["slug"]), reverse=True)
+    reports.sort(key=lambda r: (bool(r["featured"]), r["published_at"], r["slug"]), reverse=True)
     return reports
 
 
@@ -1706,9 +1715,10 @@ def render_reports_index(
             for pid in report["products"]:
                 product = next((p for p in products if p["id"] == pid), None)
                 product_names.append(product["name"] if product else pid)
+            featured = ' <span class="lts-badge">Featured</span>' if report.get("featured") else ""
             parts.append(
                 f'<a class="report-card" href="/reports/{esc(report["slug"])}/">'
-                f'<div class="report-title">{esc(report["title"])}</div>'
+                f'<div class="report-title">{esc(report["title"])}{featured}</div>'
                 f'<div class="report-summary">{esc(report["description"])}</div>'
                 f'<div class="report-meta">{esc(report["published_at"])} · '
                 f'{esc(", ".join(product_names))} · {esc(report["status"])}</div></a>'
