@@ -42,6 +42,7 @@ import index_snapshot as snapshot  # noqa: E402
 
 STAGE = ROOT / ".index-site"
 SITE = STAGE / "site"
+REPORTS_DIR = ROOT / "index" / "reports"
 
 
 def esc(value: Any) -> str:
@@ -271,6 +272,7 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
     nav_items = [
         ("overview", "Overview", f"{root}/"),
         ("summary", "Summary", f"{root}/summary/"),
+        ("reports", "Reports", f"{root}/reports/"),
         ("changelog", "Changelog", f"{root}/changelog/"),
         ("methodology", "Methodology", f"{root}/methodology/"),
         ("data", "Data", f"{root}/data/"),
@@ -477,6 +479,7 @@ def render_overview(
     parts.append(
         '<div class="button-row">'
         '<a class="button" href="/summary/">Summary for decision makers</a>'
+        '<a class="button secondary" href="/reports/">Verified reports</a>'
         '<a class="button secondary" href="/methodology/">How verdicts are measured</a>'
         "</div>"
     )
@@ -1606,6 +1609,151 @@ def render_changelog(products: list[dict[str, Any]], entries: list[dict[str, Any
     return page, rss
 
 
+def load_reports() -> list[dict[str, Any]]:
+    reports: list[dict[str, Any]] = []
+    if not REPORTS_DIR.exists():
+        return reports
+    for path in sorted(REPORTS_DIR.glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        meta: dict[str, Any] = {}
+        body = text
+        if text.startswith("---"):
+            parts = text.split("---", 2)
+            if len(parts) == 3:
+                meta = yaml.safe_load(parts[1]) or {}
+                body = parts[2].lstrip("\n")
+        reports.append({
+            "slug": path.stem,
+            "title": str(meta.get("title") or path.stem),
+            "description": str(meta.get("description") or ""),
+            "published_at": str(meta.get("published_at") or ""),
+            "status": str(meta.get("status") or "verified"),
+            "products": [str(x) for x in (meta.get("products") or [])],
+            "cases": [str(x) for x in (meta.get("cases") or [])],
+            "verification": str(meta.get("verification") or ""),
+            "body": body,
+        })
+    reports.sort(key=lambda r: (r["published_at"], r["slug"]), reverse=True)
+    return reports
+
+
+def render_markdown_body(body: str) -> str:
+    md = markdown.Markdown(
+        extensions=["tables", "fenced_code", "toc", "codehilite"],
+        extension_configs={"codehilite": {"guess_lang": True, "css_class": "highlight"}},
+    )
+    return md.convert(body)
+
+
+def render_report_evidence(cases: list[str], results: dict[str, dict[str, Any]]) -> str:
+    rows: list[str] = []
+    for key in cases:
+        result = results.get(key)
+        if not result:
+            continue
+        product_id = str(result.get("id") or key.split("/", 1)[0])
+        version = str(result.get("version") or "")
+        page = f"/{product_id}/{version}/" if version else f"/{product_id}/"
+        raw_url = raw_report_url(result)
+        links = [f'<a href="{esc(page)}">Version page</a>']
+        if raw_url:
+            links.append(f'<a href="{esc(raw_url)}" target="_blank" rel="noopener">Raw report</a>')
+        if result.get("run_url"):
+            links.append(f'<a href="{esc(result["run_url"])}" target="_blank" rel="noopener">CI run</a>')
+        kex_value = str(result.get("key_exchange") or "")
+        kex_cell = f'<code class="kex-value">{esc(kex_value)}</code>' if kex_value else '<span class="muted">—</span>'
+        rows.append(
+            f'<tr><td><code>{esc(key)}</code></td>'
+            f'<td>{status_pill(result.get("verdict"))}'
+            f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") or "—")}</span></td>'
+            f'<td>{kex_cell}</td>'
+            f'<td><span class="table-links">{" · ".join(links)}</span></td></tr>'
+        )
+    if not rows:
+        return ""
+    return (
+        '<h2 id="evidence">Evidence</h2>'
+        '<p class="section-lead">Measured cases and raw pq-doctor reports behind this report. '
+        'Every row is covered by the signed data snapshot.</p>'
+        '<div class="table-wrap"><table><thead><tr>'
+        '<th>Case</th><th>Verdict</th><th>Key exchange</th><th>Evidence</th>'
+        '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
+        '<p class="small muted">Verify the published dataset yourself: '
+        '<a href="/data/#signed">signed snapshot and verifier</a>.</p>'
+    )
+
+
+def render_reports_index(
+    products: list[dict[str, Any]],
+    reports: list[dict[str, Any]],
+    base: str,
+) -> str:
+    parts = [
+        '<div class="eyebrow">Verified reports</div>',
+        '<h1>Findings backed by measurements</h1>',
+        '<p class="lede">Each report starts from measured index cases, links the raw pq-doctor reports, '
+        'and adds an independent verification with a second tool where applicable. '
+        'Reports describe the exact pinned artifacts tested, not every build of the software.</p>',
+    ]
+    if not reports:
+        parts.append('<div class="empty-state">No reports published yet.</div>')
+    else:
+        parts.append('<div class="report-list">')
+        for report in reports:
+            product_names = []
+            for pid in report["products"]:
+                product = next((p for p in products if p["id"] == pid), None)
+                product_names.append(product["name"] if product else pid)
+            parts.append(
+                f'<a class="report-card" href="/reports/{esc(report["slug"])}/">'
+                f'<div class="report-title">{esc(report["title"])}</div>'
+                f'<div class="report-summary">{esc(report["description"])}</div>'
+                f'<div class="report-meta">{esc(report["published_at"])} · '
+                f'{esc(", ".join(product_names))} · {esc(report["status"])}</div></a>'
+            )
+        parts.append('</div>')
+    return shell(
+        title="Reports",
+        description="Verified post-quantum findings backed by measured cases, raw reports and independent verification.",
+        products=products,
+        active="reports",
+        breadcrumbs=[("Overview", "/"), ("Reports", None)],
+        body="".join(parts),
+        canonical=f"{base}reports/",
+        site_base=base,
+    )
+
+
+def render_report(
+    products: list[dict[str, Any]],
+    report: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+    base: str,
+) -> str:
+    body = (
+        f'<div class="eyebrow">Verified report · {esc(report["published_at"])}</div>'
+        f'<h1>{esc(report["title"])}</h1>'
+        f'<p class="lede">{esc(report["description"])}</p>'
+        '<div class="meta-row">'
+        f'<span class="meta-chip"><span class="status status-ready">{esc(report["status"])}</span></span>'
+        f'<span class="meta-chip">Verification: <strong>{esc(report["verification"])}</strong></span>'
+        '</div>'
+        + render_markdown_body(report["body"])
+        + render_report_evidence(report["cases"], results)
+    )
+    return shell(
+        title=report["title"],
+        description=report["description"],
+        products=products,
+        active="reports",
+        breadcrumbs=[("Overview", "/"), ("Reports", "/reports/"), (report["title"], None)],
+        body=body,
+        toc=[],
+        canonical=f"{base}reports/{report['slug']}/",
+        site_base=base,
+    )
+
+
 def render_methodology(products: list[dict[str, Any]], site_base: str) -> str:
     source = (ROOT / "docs" / "pq-index" / "methodology.md").read_text(encoding="utf-8")
     if source.startswith("---"):
@@ -1778,6 +1926,13 @@ def main() -> int:
     write_file(SITE / "changelog.xml", rss)
     write_file(SITE / "methodology" / "index.html", render_methodology(products, base))
     write_file(SITE / "data" / "index.html", render_data(products, base, config))
+    reports = load_reports()
+    write_file(SITE / "reports" / "index.html", render_reports_index(products, reports, base))
+    for report in reports:
+        write_file(
+            SITE / "reports" / report["slug"] / "index.html",
+            render_report(products, report, results, base),
+        )
     for product in products:
         write_file(
             SITE / product["id"] / "index.html",
@@ -1843,7 +1998,8 @@ def main() -> int:
     )
     write_file(SITE / "404.html", not_found)
     write_file(SITE / "robots.txt", "User-agent: *\nAllow: /\nSitemap: https://postquantumindex.org/sitemap.xml\n")
-    urls = [base, f"{base}summary/", f"{base}changelog/", f"{base}methodology/", f"{base}data/"]
+    urls = [base, f"{base}summary/", f"{base}reports/", f"{base}changelog/", f"{base}methodology/", f"{base}data/"]
+    urls += [f"{base}reports/{report['slug']}/" for report in reports]
     for product in products:
         urls += [f"{base}{product['id']}/{version}/" for version in lib.product_versions(product)]
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
