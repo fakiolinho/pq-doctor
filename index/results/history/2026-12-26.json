@@ -1,8 +1,8 @@
 {
   "schema_version": "1",
-  "generated_at": "2026-12-26T21:39:38Z",
+  "generated_at": "2026-12-26T23:14:17Z",
   "pq_doctor_version": "0.62.0",
-  "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482",
+  "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
   "results": [
     {
       "key": "alpine/3.21/server/default/test-image",
@@ -32,10 +32,11 @@
       "cnsa2_verdict": "not_ready",
       "cnsa2_detail": "OpenSSL 3.3.7: doesn't support X25519MLKEM768 (tested); classical: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
       "cnsa2_key_exchange": "",
-      "fips_verdict": "ready",
-      "fips_detail": "OpenSSL 3.3.7: doesn't support X25519MLKEM768 (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
-      "fips_key_exchange": "final",
-      "stale": false
+      "fips_verdict": "not_ready",
+      "fips_detail": "OpenSSL 3.3.7: doesn't support X25519MLKEM768 (tested); default configuration does not offer final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "",
+      "stale": false,
+      "tls_library_version": "3.3.7"
     },
     {
       "key": "alpine/3.22/server/default/test-image",
@@ -68,7 +69,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "alpine/3.23/server/default/test-image",
@@ -101,7 +103,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "alpine/3.24/server/default/test-image",
@@ -134,7 +137,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "alpine/3.25/server/default/test-image",
@@ -167,7 +171,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "amazon-linux/2023/server/default/test-image",
@@ -175,7 +180,7 @@
       "version": "2023",
       "version_exact": "2023",
       "platform": "docker.io/amazonlinux:2023",
-      "platform_digest": "sha256:4838ec93ebed78d08223d92f3017043d67fa8c56a140cc945aee8e5dc68786f0",
+      "platform_digest": "sha256:785afad309edff7b4a67dd608418aeb78eada29ba16533cadb74c9cedbd6a702",
       "variant": "test-image",
       "role": "server",
       "config": "default",
@@ -186,11 +191,12 @@
       "detail": "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it",
       "finding_id": "crypto-policy:system-openssl",
       "pq_doctor_version": "0.62.0",
-      "tested_at": "2026-12-26T21:39:38Z",
-      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
       "raw_report": "index/results/raw/2026-12-26/amazon-linux-2023-server-default-test-image.json",
       "base_os": "Amazon Linux 2023.12.20261204",
       "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.8",
       "tls_version": "OpenSSL 3.5.8 25 Aug 2026 (Library: OpenSSL 3.5.8 25 Aug 2026)",
       "command": "pq-doctor scan --json",
       "test_certificate": false,
@@ -200,6 +206,40 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it; configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "final",
+      "stale": false
+    },
+    {
+      "key": "amazon-linux/2023/server/policy-pq/test-image",
+      "id": "amazon-linux",
+      "version": "2023",
+      "version_exact": "2023",
+      "platform": "docker.io/amazonlinux:2023",
+      "platform_digest": "sha256:a02712f56c1b0c6b7d5fb8df2869123a838a9301be13e78a589f8bd64a5b7481",
+      "variant": "test-image",
+      "role": "server",
+      "config": "policy-pq",
+      "verdict": "ready",
+      "evidence_level": "negotiated",
+      "key_exchange": "X25519MLKEM768",
+      "signature": "",
+      "detail": "OpenSSL 3.5.8: supports and offers X25519MLKEM768 by default (tested)",
+      "finding_id": "system-openssl:system-openssl",
+      "pq_doctor_version": "0.62.0",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
+      "raw_report": "index/results/raw/2026-12-26/amazon-linux-2023-server-policy-pq-test-image.json",
+      "base_os": "Amazon Linux 2023.12.20261204",
+      "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.8",
+      "tls_version": "OpenSSL 3.5.8 25 Aug 2026 (Library: OpenSSL 3.5.8 25 Aug 2026)",
+      "command": "pq-doctor scan --json",
+      "test_certificate": false,
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "OpenSSL 3.5.8: supports and offers X25519MLKEM768 by default (tested); no pure ML-KEM-1024 shown: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_key_exchange": "",
+      "fips_verdict": "ready",
+      "fips_detail": "OpenSSL 3.5.8: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "X25519MLKEM768",
       "stale": false
     },
     {
@@ -228,12 +268,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "ready",
-      "cnsa2_detail": "TLS 1.3, refuses X25519MLKEM768 and SecP256r1MLKEM768 but takes ML-KEM-1024; secp384r1 for clients without it; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; selects pure ML-KEM-1024 whenever a client offers it (CNSA 2.0 TLS profile); clients that don't offer ML-KEM-1024 get secp384r1, which isn't a CNSA-compliant connection [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, refuses X25519MLKEM768 and SecP256r1MLKEM768 but takes ML-KEM-1024; secp384r1 for clients without it",
       "cnsa2_key_exchange": "MLKEM1024",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: secp384r1; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated secp384r1, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: secp384r1",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "apache-httpd/2.4/server/cnsa2/debian",
@@ -261,12 +302,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "ready",
-      "cnsa2_detail": "TLS 1.3, refuses X25519MLKEM768 and SecP256r1MLKEM768 but takes ML-KEM-1024; secp384r1 for clients without it; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; selects pure ML-KEM-1024 whenever a client offers it (CNSA 2.0 TLS profile); clients that don't offer ML-KEM-1024 get secp384r1, which isn't a CNSA-compliant connection [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, refuses X25519MLKEM768 and SecP256r1MLKEM768 but takes ML-KEM-1024; secp384r1 for clients without it",
       "cnsa2_key_exchange": "MLKEM1024",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: secp384r1; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated secp384r1, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: secp384r1",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "apache-httpd/2.4/server/default/alpine",
@@ -294,12 +336,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "apache-httpd/2.4/server/default/debian",
@@ -327,12 +370,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "apache-httpd/2.4/server/hybrid/alpine",
@@ -360,12 +404,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "apache-httpd/2.4/server/hybrid/debian",
@@ -393,12 +438,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "arch-linux/rolling/server/default/test-image",
@@ -431,7 +477,14 @@
         "tested_at": "2026-12-26T21:39:38Z",
         "error": "no host fixture for arch-linux-rolling in /home/runner/work/pq-doctor/pq-doctor/index/harness/host/fixtures.yaml",
         "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482"
-      }
+      },
+      "tls_library_version": "4.1.1",
+      "cnsa2_verdict": "unknown",
+      "cnsa2_detail": "Profile not measured: host fixture missing in this CI run.",
+      "fips_verdict": "unknown",
+      "fips_detail": "Profile not measured: host fixture missing in this CI run.",
+      "cnsa2_key_exchange": "",
+      "fips_key_exchange": ""
     },
     {
       "key": "bun/1.3/client/default/debian",
@@ -464,7 +517,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "1.3.14"
     },
     {
       "key": "bun/1.4/client/default/debian",
@@ -497,7 +551,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "1.4.5"
     },
     {
       "key": "bun/1.5/client/default/debian",
@@ -530,7 +585,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "1.5.0"
     },
     {
       "key": "caddy/2.10/server/default/alpine",
@@ -558,12 +614,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.25.0"
     },
     {
       "key": "caddy/2.11/server/default/alpine",
@@ -591,12 +648,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.27.3"
     },
     {
       "key": "caddy/2.9/server/default/alpine",
@@ -624,12 +682,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.23.4"
     },
     {
       "key": "centos-stream/10/server/default/test-image",
@@ -637,7 +696,7 @@
       "version": "10",
       "version_exact": "10",
       "platform": "quay.io/centos/centos:stream10",
-      "platform_digest": "sha256:db22a6759ca56c7864fc72947e9253e55bdb641a02b60d7f3597e089e8eb4a90",
+      "platform_digest": "sha256:39b6f1cfb4f782adb4a5d12507767631414ab2b78edcca804f1ea02ea0313c28",
       "variant": "test-image",
       "role": "server",
       "config": "default",
@@ -648,11 +707,12 @@
       "detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested)",
       "finding_id": "system-openssl:system-openssl",
       "pq_doctor_version": "0.62.0",
-      "tested_at": "2026-12-26T21:39:38Z",
-      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
       "raw_report": "index/results/raw/2026-12-26/centos-stream-10-server-default-test-image.json",
       "base_os": "CentOS Stream 10 (Coughlan)",
       "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.10",
       "tls_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
       "command": "pq-doctor scan --json",
       "test_certificate": false,
@@ -670,7 +730,7 @@
       "version": "9",
       "version_exact": "9",
       "platform": "quay.io/centos/centos:stream9",
-      "platform_digest": "sha256:08d910cbb8fd3b46ade448e2496741f74048c6b55df8e96388463949204aa430",
+      "platform_digest": "sha256:98b4f91da24004dadc143386108b62f5409ae1d2a0f132f9a41e60c4c23178dd",
       "variant": "test-image",
       "role": "server",
       "config": "default",
@@ -681,11 +741,12 @@
       "detail": "OpenSSL 3.5.10 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it",
       "finding_id": "crypto-policy:system-openssl",
       "pq_doctor_version": "0.62.0",
-      "tested_at": "2026-12-26T21:39:38Z",
-      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
       "raw_report": "index/results/raw/2026-12-26/centos-stream-9-server-default-test-image.json",
       "base_os": "CentOS Stream 9",
       "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.10",
       "tls_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
       "command": "pq-doctor scan --json",
       "test_certificate": false,
@@ -695,6 +756,40 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.10 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it; configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "final",
+      "stale": false
+    },
+    {
+      "key": "centos-stream/9/server/policy-pq/test-image",
+      "id": "centos-stream",
+      "version": "9",
+      "version_exact": "9",
+      "platform": "quay.io/centos/centos:stream9",
+      "platform_digest": "sha256:b45d01cde15feae8f324a992afc918de051b342e510c2e22faad422821de2a02",
+      "variant": "test-image",
+      "role": "server",
+      "config": "policy-pq",
+      "verdict": "ready",
+      "evidence_level": "negotiated",
+      "key_exchange": "X25519MLKEM768",
+      "signature": "",
+      "detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested)",
+      "finding_id": "system-openssl:system-openssl",
+      "pq_doctor_version": "0.62.0",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
+      "raw_report": "index/results/raw/2026-12-26/centos-stream-9-server-policy-pq-test-image.json",
+      "base_os": "CentOS Stream 9",
+      "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.10",
+      "tls_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "command": "pq-doctor scan --json",
+      "test_certificate": false,
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); no pure ML-KEM-1024 shown: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_key_exchange": "",
+      "fips_verdict": "ready",
+      "fips_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "X25519MLKEM768",
       "stale": false
     },
     {
@@ -728,7 +823,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.3.3"
     },
     {
       "key": "curl/8.14/client/default/alpine",
@@ -761,7 +857,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.0"
     },
     {
       "key": "curl/8.15/client/default/alpine",
@@ -794,7 +891,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.1"
     },
     {
       "key": "curl/8.16/client/default/alpine",
@@ -827,7 +925,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.2"
     },
     {
       "key": "curl/8.17/client/default/alpine",
@@ -860,7 +959,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.4"
     },
     {
       "key": "curl/8.18/client/default/alpine",
@@ -893,7 +993,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.4"
     },
     {
       "key": "curl/8.19/client/default/alpine",
@@ -926,7 +1027,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.6"
     },
     {
       "key": "curl/8.20/client/default/alpine",
@@ -959,7 +1061,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.6"
     },
     {
       "key": "curl/8.21/client/default/alpine",
@@ -992,7 +1095,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.7"
     },
     {
       "key": "curl/8.22/client/default/alpine",
@@ -1025,7 +1129,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.8"
     },
     {
       "key": "curl/8.23/client/default/alpine",
@@ -1058,7 +1163,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.9"
     },
     {
       "key": "curl/8.24/client/default/alpine",
@@ -1091,7 +1197,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "dart/3.12/client/default/debian",
@@ -1124,7 +1231,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.12.2"
     },
     {
       "key": "dart/3.13/client/default/debian",
@@ -1157,7 +1265,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.13.7"
     },
     {
       "key": "dart/3.14/client/default/debian",
@@ -1190,7 +1299,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.14.5"
     },
     {
       "key": "debian/12/server/default/test-image",
@@ -1220,10 +1330,11 @@
       "cnsa2_verdict": "not_ready",
       "cnsa2_detail": "OpenSSL 3.0.22: doesn't support X25519MLKEM768 (tested); classical: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
       "cnsa2_key_exchange": "",
-      "fips_verdict": "ready",
-      "fips_detail": "OpenSSL 3.0.22: doesn't support X25519MLKEM768 (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
-      "fips_key_exchange": "final",
-      "stale": false
+      "fips_verdict": "not_ready",
+      "fips_detail": "OpenSSL 3.0.22: doesn't support X25519MLKEM768 (tested); default configuration does not offer final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "",
+      "stale": false,
+      "tls_library_version": "3.0.22"
     },
     {
       "key": "debian/13/server/default/test-image",
@@ -1256,7 +1367,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "deno/2.3/client/default/debian",
@@ -1289,7 +1401,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "2.3.7"
     },
     {
       "key": "deno/2.4/client/default/debian",
@@ -1322,7 +1435,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "2.4.5"
     },
     {
       "key": "deno/2.5/client/default/debian",
@@ -1355,7 +1469,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "2.5.7"
     },
     {
       "key": "deno/2.6/client/default/debian",
@@ -1388,7 +1503,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "2.6.10"
     },
     {
       "key": "deno/2.7/client/default/debian",
@@ -1421,7 +1537,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "2.7.14"
     },
     {
       "key": "deno/2.8/client/default/debian",
@@ -1454,7 +1571,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "2.8.3"
     },
     {
       "key": "deno/2.9/client/default/debian",
@@ -1487,7 +1605,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "2.9.10"
     },
     {
       "key": "dotnet/10/client/default/ubuntu",
@@ -1520,7 +1639,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.13"
     },
     {
       "key": "dotnet/11/client/default/ubuntu",
@@ -1553,7 +1673,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "elixir/1.17/client/default/debian-slim",
@@ -1586,7 +1707,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.22 (OTP 27)"
     },
     {
       "key": "elixir/1.18/client/default/debian-slim",
@@ -1619,7 +1741,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10 (OTP 28)"
     },
     {
       "key": "elixir/1.19/client/default/debian-slim",
@@ -1652,7 +1775,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10 (OTP 28)"
     },
     {
       "key": "elixir/1.20/client/default/debian-slim",
@@ -1685,7 +1809,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10 (OTP 29)"
     },
     {
       "key": "envoy/1.39/server/default/ubuntu",
@@ -1713,12 +1838,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "BoringSSL"
     },
     {
       "key": "envoy/1.40/server/default/ubuntu",
@@ -1746,12 +1872,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "BoringSSL"
     },
     {
       "key": "erlang/27/client/default/debian",
@@ -1784,7 +1911,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.22 (OTP 27)"
     },
     {
       "key": "erlang/28/client/default/debian",
@@ -1817,7 +1945,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10 (OTP 28)"
     },
     {
       "key": "erlang/29/client/default/debian",
@@ -1850,7 +1979,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10 (OTP 29)"
     },
     {
       "key": "fedora/42/server/default/test-image",
@@ -1880,10 +2010,11 @@
       "cnsa2_verdict": "not_ready",
       "cnsa2_detail": "OpenSSL 3.2.6: doesn't support X25519MLKEM768 (tested); classical: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
       "cnsa2_key_exchange": "",
-      "fips_verdict": "ready",
-      "fips_detail": "OpenSSL 3.2.6: doesn't support X25519MLKEM768 (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
-      "fips_key_exchange": "final",
-      "stale": false
+      "fips_verdict": "not_ready",
+      "fips_detail": "OpenSSL 3.2.6: doesn't support X25519MLKEM768 (tested); default configuration does not offer final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "",
+      "stale": false,
+      "tls_library_version": "3.2.6"
     },
     {
       "key": "fedora/43/server/default/test-image",
@@ -1916,7 +2047,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.9: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.9"
     },
     {
       "key": "fedora/44/server/default/test-image",
@@ -1949,7 +2081,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.9: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.9"
     },
     {
       "key": "fedora/45/server/default/test-image",
@@ -1982,7 +2115,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 4.0.4: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "4.0.4"
     },
     {
       "key": "gnutls/3.8/server/default/alpine",
@@ -2010,12 +2144,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_44 (PQ), ML_DSA_65 (PQ), ML_DSA_87 (PQ), SignatureScheme(0x809) (classical), +10 more); refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_44 (PQ), ML_DSA_65 (PQ), ML_DSA_87 (PQ), SignatureScheme(0x809) (classical), +10 more); negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.8.14"
     },
     {
       "key": "go/1.23/client/default/debian",
@@ -2048,7 +2183,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.23.12"
     },
     {
       "key": "go/1.24/client/default/debian",
@@ -2081,7 +2217,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.24.13"
     },
     {
       "key": "go/1.25/client/default/debian",
@@ -2114,7 +2251,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.25.14"
     },
     {
       "key": "go/1.26/client/default/debian",
@@ -2147,7 +2285,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.26.12"
     },
     {
       "key": "go/1.27/client/default/debian",
@@ -2180,7 +2319,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.27.5"
     },
     {
       "key": "haproxy/2.4/server/default/debian",
@@ -2208,12 +2348,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.6"
     },
     {
       "key": "haproxy/2.6/server/default/debian",
@@ -2241,12 +2382,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "haproxy/2.8/server/default/debian",
@@ -2274,12 +2416,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "haproxy/3.0/server/default/debian",
@@ -2307,12 +2450,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "haproxy/3.1/server/default/debian",
@@ -2340,12 +2484,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "haproxy/3.2/server/default/debian",
@@ -2373,12 +2518,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "haproxy/3.3/server/default/debian",
@@ -2406,12 +2552,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "haproxy/3.4/server/default/debian",
@@ -2439,12 +2586,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "haproxy/3.5/server/default/debian",
@@ -2472,12 +2620,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "java/21/client/default/temurin-jdk",
@@ -2510,7 +2659,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "openjdk version \"21.0.13.1\" 2026-11-17 LTS"
     },
     {
       "key": "java/25/client/default/temurin-jdk",
@@ -2543,7 +2693,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "openjdk version \"25.0.5.1\" 2026-11-17 LTS"
     },
     {
       "key": "java/26/client/default/temurin-jdk",
@@ -2576,7 +2727,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "openjdk version \"26.0.2.1\""
     },
     {
       "key": "java/27/client/default/temurin-jdk",
@@ -2609,7 +2761,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "openjdk version \"27.0.1.1\""
     },
     {
       "key": "kafka/4.4/server/default/alpine",
@@ -2637,12 +2790,13 @@
       "command": "pq-doctor probe kafka://subject:9092 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "unknown",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519 (received fatal alert: UnexpectedMessage); cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; the ML-KEM-1024 handshake (CNSA 2.0) didn't complete: received fatal alert: UnexpectedMessage [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519 (received fatal alert: UnexpectedMessage)",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519 (received fatal alert: UnexpectedMessage); cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519 (received fatal alert: UnexpectedMessage)",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "openjdk version \"25.0.4.1\" 2026-08-18 LTS"
     },
     {
       "key": "mariadb/12.3/server/default/noble",
@@ -2670,12 +2824,13 @@
       "command": "pq-doctor probe mysql://subject:3306 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server 12.3.4-MariaDB-ubu2404; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), ED25519 (classical), +7 more); refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server 12.3.4-MariaDB-ubu2404; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), ED25519 (classical), +7 more); negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.13"
     },
     {
       "key": "mariadb/13.0/server/default/ubuntu2604",
@@ -2703,12 +2858,13 @@
       "command": "pq-doctor probe mysql://subject:3306 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 13.0.2-MariaDB-ubu2604; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more); refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 13.0.2-MariaDB-ubu2604; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more); negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "mariadb/13.1/server/default/ubuntu2604",
@@ -2736,12 +2892,13 @@
       "command": "pq-doctor probe mysql://subject:3306 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 13.1.2-MariaDB-ubu2604; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more); refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 13.1.2-MariaDB-ubu2604; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more); negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "mongodb/8.3/server/default/ubuntu",
@@ -2769,12 +2926,13 @@
       "command": "pq-doctor probe mongodb://subject:27017 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), ED25519 (classical), +7 more); refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), ED25519 (classical), +7 more); negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.13"
     },
     {
       "key": "mongodb/9.0/server/default/ubuntu",
@@ -2802,12 +2960,13 @@
       "command": "pq-doctor probe mongodb://subject:27017 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more); refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more); negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "mysql/26.10/server/default/oraclelinux",
@@ -2835,12 +2994,13 @@
       "command": "pq-doctor probe mysql://subject:3306 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 26.10.0; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), SignatureScheme(0x809) (classical), +6 more); refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 26.10.0; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), SignatureScheme(0x809) (classical), +6 more); negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "mysql/26.7/server/default/oraclelinux",
@@ -2868,12 +3028,13 @@
       "command": "pq-doctor probe mysql://subject:3306 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 26.7.0; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), SignatureScheme(0x809) (classical), +6 more); refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 26.7.0; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), SignatureScheme(0x809) (classical), +6 more); negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.8"
     },
     {
       "key": "mysql/9.7/server/default/oraclelinux",
@@ -2901,12 +3062,13 @@
       "command": "pq-doctor probe mysql://subject:3306 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: secp256r1; cert RSA-2048 (classical), expires in 0 days; server 9.7.4; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), ED25519 (classical), +6 more); refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: secp256r1",
       "cnsa2_key_exchange": "secp256r1",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: secp256r1; cert RSA-2048 (classical), expires in 0 days; server 9.7.4; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), ED25519 (classical), +6 more); negotiated secp256r1, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: secp256r1",
       "fips_key_exchange": "secp256r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "nats/2.11/server/default/alpine",
@@ -2934,12 +3096,13 @@
       "command": "pq-doctor probe nats://subject:4222 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.11.17; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.11.17; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "Go crypto/tls"
     },
     {
       "key": "nats/2.12/server/default/alpine",
@@ -2967,12 +3130,13 @@
       "command": "pq-doctor probe nats://subject:4222 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.12.15; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.12.15; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "Go crypto/tls"
     },
     {
       "key": "nats/2.14/server/default/alpine",
@@ -3000,12 +3164,13 @@
       "command": "pq-doctor probe nats://subject:4222 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.14.11; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.14.11; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "Go crypto/tls"
     },
     {
       "key": "nats/2.15/server/default/alpine",
@@ -3033,12 +3198,13 @@
       "command": "pq-doctor probe nats://subject:4222 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.15.4; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.15.4; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "Go crypto/tls"
     },
     {
       "key": "nginx/1.27/server/default/debian",
@@ -3066,12 +3232,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.16"
     },
     {
       "key": "nginx/1.28/server/default/debian",
@@ -3099,12 +3266,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.4"
     },
     {
       "key": "nginx/1.29/server/default/debian",
@@ -3132,12 +3300,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "nginx/1.30/server/default/debian",
@@ -3165,12 +3334,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "nginx/1.31/server/default/debian",
@@ -3198,12 +3368,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "node/23/client/default/alpine",
@@ -3236,7 +3407,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.16"
     },
     {
       "key": "node/24/client/default/alpine",
@@ -3269,7 +3441,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "node/25/client/default/alpine",
@@ -3302,7 +3475,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "node/26/client/default/alpine",
@@ -3335,7 +3509,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "openssh/10/server/default/alpine-test",
@@ -3368,7 +3543,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSH_10.6: offers mlkem768x25519-sha256 (+2 more PQ); host key rsa-sha2-512 (classical); offers final ML-KEM mlkem768x25519-sha256 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "mlkem768x25519-sha256",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_10.6p2, OpenSSL 3.5.10"
     },
     {
       "key": "openssh/8.8/server/default/alpine-test",
@@ -3401,7 +3577,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "OpenSSH_8.8: only classical key exchange (curve25519-sha256, curve25519-sha256@libssh.org, ...); does not offer final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_8.8p1, OpenSSL 1.1.1w  11 Sep 2023"
     },
     {
       "key": "openssh/9.0/server/default/alpine-test",
@@ -3434,7 +3611,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "OpenSSH_9.0: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical); does not offer final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "sntrup761x25519-sha512@openssh.com",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_9.0p1, OpenSSL 1.1.1w  11 Sep 2023"
     },
     {
       "key": "openssh/9.1/server/default/alpine-test",
@@ -3467,7 +3645,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "OpenSSH_9.1: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical); does not offer final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "sntrup761x25519-sha512@openssh.com",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_9.1p1, OpenSSL 3.0.15"
     },
     {
       "key": "openssh/9.3/server/default/alpine-test",
@@ -3500,7 +3679,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "OpenSSH_9.3: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical); does not offer final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "sntrup761x25519-sha512@openssh.com",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_9.3p2, OpenSSL 3.1.8"
     },
     {
       "key": "openssh/9.6/server/default/alpine-test",
@@ -3533,7 +3713,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "OpenSSH_9.6: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical); does not offer final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "sntrup761x25519-sha512@openssh.com",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_9.6p1, OpenSSL 3.1.8"
     },
     {
       "key": "openssh/9.7/server/default/alpine-test",
@@ -3566,7 +3747,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "OpenSSH_9.7: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical); does not offer final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "sntrup761x25519-sha512@openssh.com",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_9.7p1, OpenSSL 3.3.7"
     },
     {
       "key": "openssh/9.9/server/default/alpine-test",
@@ -3599,7 +3781,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSH_9.9: offers sntrup761x25519-sha512 (+2 more PQ); host key rsa-sha2-512 (classical); offers final ML-KEM mlkem768x25519-sha256 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "sntrup761x25519-sha512",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "_9.9p2, OpenSSL 3.3.7"
     },
     {
       "key": "openssl/3.0/client/default/alpine",
@@ -3632,7 +3815,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.22"
     },
     {
       "key": "openssl/3.0/server/default/alpine",
@@ -3660,12 +3844,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.22"
     },
     {
       "key": "openssl/3.1/client/default/alpine",
@@ -3698,7 +3883,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.1.8"
     },
     {
       "key": "openssl/3.1/server/default/alpine",
@@ -3726,12 +3912,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.1.8"
     },
     {
       "key": "openssl/3.2/client/default/alpine",
@@ -3764,7 +3951,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.2.6"
     },
     {
       "key": "openssl/3.2/server/default/alpine",
@@ -3792,12 +3980,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.2.6"
     },
     {
       "key": "openssl/3.3/client/default/alpine",
@@ -3830,7 +4019,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.3.7"
     },
     {
       "key": "openssl/3.3/server/default/alpine",
@@ -3858,12 +4048,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.3.7"
     },
     {
       "key": "openssl/3.4/client/default/alpine",
@@ -3896,7 +4087,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.4.8"
     },
     {
       "key": "openssl/3.4/server/default/alpine",
@@ -3924,12 +4116,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.4.8"
     },
     {
       "key": "openssl/3.5/client/default/alpine",
@@ -3962,7 +4155,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "openssl/3.5/server/default/alpine",
@@ -3990,12 +4184,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "openssl/3.6/client/default/alpine",
@@ -4028,7 +4223,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.6.5"
     },
     {
       "key": "openssl/3.6/server/default/alpine",
@@ -4056,12 +4252,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.6.5"
     },
     {
       "key": "openssl/4.0/client/default/alpine",
@@ -4094,7 +4291,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "4.0.4"
     },
     {
       "key": "openssl/4.0/server/default/alpine",
@@ -4122,12 +4320,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "4.0.4"
     },
     {
       "key": "openssl/4.1/client/default/alpine",
@@ -4160,7 +4359,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "4.1.1"
     },
     {
       "key": "openssl/4.1/server/default/alpine",
@@ -4188,12 +4388,13 @@
       "command": "pq-doctor probe tls://subject:4433 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "4.1.1"
     },
     {
       "key": "opensuse-leap/15.6/server/default/test-image",
@@ -4223,10 +4424,11 @@
       "cnsa2_verdict": "not_ready",
       "cnsa2_detail": "OpenSSL 3.1.4: doesn't support X25519MLKEM768 (tested); classical: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
       "cnsa2_key_exchange": "",
-      "fips_verdict": "ready",
-      "fips_detail": "OpenSSL 3.1.4: doesn't support X25519MLKEM768 (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
-      "fips_key_exchange": "final",
-      "stale": false
+      "fips_verdict": "not_ready",
+      "fips_detail": "OpenSSL 3.1.4: doesn't support X25519MLKEM768 (tested); default configuration does not offer final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "",
+      "stale": false,
+      "tls_library_version": "3.1.4"
     },
     {
       "key": "opensuse-leap/16.0/server/default/test-image",
@@ -4259,7 +4461,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.0: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.0"
     },
     {
       "key": "opensuse-leap/16.1/server/default/test-image",
@@ -4292,7 +4495,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.0: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.0"
     },
     {
       "key": "perl/5.36/client/default/debian-bookworm",
@@ -4325,7 +4529,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.16"
     },
     {
       "key": "perl/5.38/client/default/debian-trixie",
@@ -4358,7 +4563,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.6"
     },
     {
       "key": "perl/5.40/client/default/debian-trixie",
@@ -4391,7 +4597,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "perl/5.42/client/default/debian-trixie",
@@ -4424,7 +4631,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "php/8.0/client/default/debian-cli",
@@ -4457,7 +4665,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "1.1.1w  11 Sep 2023"
     },
     {
       "key": "php/8.1/client/default/debian-cli",
@@ -4490,7 +4699,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.4"
     },
     {
       "key": "php/8.2/client/default/debian-cli",
@@ -4523,7 +4733,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "php/8.3/client/default/debian-cli",
@@ -4556,7 +4767,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "php/8.4/client/default/debian-cli",
@@ -4589,7 +4801,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "php/8.5/client/default/debian-cli",
@@ -4622,7 +4835,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "php/8.6/client/default/debian-cli",
@@ -4655,7 +4869,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "postgresql/19/server/default/alpine",
@@ -4683,12 +4898,13 @@
       "command": "pq-doctor probe postgres://subject:5432 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "postgresql/19/server/ssl_groups/alpine",
@@ -4716,12 +4932,13 @@
       "command": "pq-doctor probe postgres://subject:5432 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "python/3.10/client/default/debian-slim",
@@ -4754,7 +4971,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.7"
     },
     {
       "key": "python/3.11/client/default/debian-slim",
@@ -4787,7 +5005,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "python/3.12/client/default/debian-slim",
@@ -4820,7 +5039,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "python/3.13/client/default/debian-slim",
@@ -4853,7 +5073,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "python/3.14/client/default/debian-slim",
@@ -4886,7 +5107,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "python/3.15/client/default/debian-slim",
@@ -4919,7 +5141,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "python/3.8/client/default/debian-slim",
@@ -4952,7 +5175,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.14"
     },
     {
       "key": "python/3.9/client/default/debian-slim",
@@ -4985,7 +5209,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.1"
     },
     {
       "key": "rabbitmq/4.3/server/default/ubuntu",
@@ -5013,12 +5238,13 @@
       "command": "pq-doctor probe amqps://subject:5671 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "unknown",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519 (received fatal alert: InsufficientSecurity); cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; the ML-KEM-1024 handshake (CNSA 2.0) didn't complete: received fatal alert: InsufficientSecurity [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519 (received fatal alert: InsufficientSecurity)",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519 (received fatal alert: InsufficientSecurity); cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519 (received fatal alert: InsufficientSecurity)",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "rabbitmq/4.4/server/default/ubuntu",
@@ -5046,12 +5272,13 @@
       "command": "pq-doctor probe amqps://subject:5671 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "unknown",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; the ML-KEM-1024 handshake (CNSA 2.0) didn't complete: received fatal alert: InsufficientSecurity [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "redis/8.10/server/default/debian",
@@ -5079,12 +5306,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "redis/8.12/server/default/debian",
@@ -5112,12 +5340,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "redis/8.2/server/default/debian",
@@ -5145,12 +5374,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.22"
     },
     {
       "key": "redis/8.4/server/default/debian",
@@ -5178,12 +5408,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "redis/8.6/server/default/debian",
@@ -5211,12 +5442,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "redis/8.8/server/default/debian",
@@ -5244,12 +5476,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "rocky-linux/10/server/default/test-image",
@@ -5257,7 +5490,7 @@
       "version": "10",
       "version_exact": "10.3",
       "platform": "docker.io/rockylinux/rockylinux:10",
-      "platform_digest": "sha256:c36be9c2fe0291a9da7202c3bb7200c5d25778c45d6485d017a25a2901a6a0c3",
+      "platform_digest": "sha256:a56d8a2f58c101381c5be02519e386a3ad5d13a9d53a8c9130bae70f3f139c00",
       "variant": "test-image",
       "role": "server",
       "config": "default",
@@ -5268,11 +5501,12 @@
       "detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested)",
       "finding_id": "system-openssl:system-openssl",
       "pq_doctor_version": "0.62.0",
-      "tested_at": "2026-12-26T21:39:38Z",
-      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
       "raw_report": "index/results/raw/2026-12-26/rocky-linux-10-server-default-test-image.json",
       "base_os": "Rocky Linux 10.3 (Red Quartz)",
       "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.10",
       "tls_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
       "command": "pq-doctor scan --json",
       "test_certificate": false,
@@ -5290,7 +5524,7 @@
       "version": "9",
       "version_exact": "9.9",
       "platform": "docker.io/rockylinux/rockylinux:9",
-      "platform_digest": "sha256:5e7d02c05098f0702c6efef5ed1b648e169c45e1416756a374cb4a9d4a8e4af9",
+      "platform_digest": "sha256:07151209f02c0f4e9e8c631900abc96fd56239f05fb053c5e1ed77919f46a65e",
       "variant": "test-image",
       "role": "server",
       "config": "default",
@@ -5301,11 +5535,12 @@
       "detail": "OpenSSL 3.5.10 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it",
       "finding_id": "crypto-policy:system-openssl",
       "pq_doctor_version": "0.62.0",
-      "tested_at": "2026-12-26T21:39:38Z",
-      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
       "raw_report": "index/results/raw/2026-12-26/rocky-linux-9-server-default-test-image.json",
       "base_os": "Rocky Linux 9.9 (Blue Onyx)",
       "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.10",
       "tls_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
       "command": "pq-doctor scan --json",
       "test_certificate": false,
@@ -5315,6 +5550,40 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.10 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it; configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "final",
+      "stale": false
+    },
+    {
+      "key": "rocky-linux/9/server/policy-pq/test-image",
+      "id": "rocky-linux",
+      "version": "9",
+      "version_exact": "9.9",
+      "platform": "docker.io/rockylinux/rockylinux:9",
+      "platform_digest": "sha256:76835dac8b4820b43c40892a5076fc27c7c079908f7bf2c6e640d6ba5da96968",
+      "variant": "test-image",
+      "role": "server",
+      "config": "policy-pq",
+      "verdict": "ready",
+      "evidence_level": "negotiated",
+      "key_exchange": "X25519MLKEM768",
+      "signature": "",
+      "detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested)",
+      "finding_id": "system-openssl:system-openssl",
+      "pq_doctor_version": "0.62.0",
+      "tested_at": "2026-12-26T23:14:17Z",
+      "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52023226027",
+      "raw_report": "index/results/raw/2026-12-26/rocky-linux-9-server-policy-pq-test-image.json",
+      "base_os": "Rocky Linux 9.9 (Blue Onyx)",
+      "tls_library": "OpenSSL",
+      "tls_library_version": "3.5.10",
+      "tls_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "command": "pq-doctor scan --json",
+      "test_certificate": false,
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); no pure ML-KEM-1024 shown: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_key_exchange": "",
+      "fips_verdict": "ready",
+      "fips_detail": "OpenSSL 3.5.10: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "X25519MLKEM768",
       "stale": false
     },
     {
@@ -5348,7 +5617,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.0.15"
     },
     {
       "key": "ruby/3.2/client/default/debian",
@@ -5381,7 +5651,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "ruby/3.3/client/default/debian",
@@ -5414,7 +5685,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "ruby/3.4/client/default/debian",
@@ -5447,7 +5719,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "ruby/4.0/client/default/debian",
@@ -5480,7 +5753,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "rust/0.22/client/default/rustls-test",
@@ -5513,7 +5787,8 @@
       "fips_verdict": "not_ready",
       "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "secp384r1",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "0.22 (ring)"
     },
     {
       "key": "rust/0.23/client/default/rustls-test",
@@ -5546,7 +5821,8 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "0.23 (aws-lc-rs)"
     },
     {
       "key": "traefik/3.3/server/default/alpine",
@@ -5574,12 +5850,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, classical only: X25519",
       "cnsa2_key_exchange": "X25519",
       "fips_verdict": "not_ready",
-      "fips_detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; negotiated X25519, not final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, classical only: X25519",
       "fips_key_exchange": "X25519",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.23.8"
     },
     {
       "key": "traefik/3.4/server/default/alpine",
@@ -5607,12 +5884,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.24.5"
     },
     {
       "key": "traefik/3.5/server/default/alpine",
@@ -5640,12 +5918,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.24.10"
     },
     {
       "key": "traefik/3.6/server/default/alpine",
@@ -5673,12 +5952,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.26.5"
     },
     {
       "key": "traefik/3.7/server/default/alpine",
@@ -5706,12 +5986,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.27.5"
     },
     {
       "key": "traefik/3.8/server/default/alpine",
@@ -5739,12 +6020,13 @@
       "command": "pq-doctor probe https://subject:443 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "go1.27.5"
     },
     {
       "key": "ubuntu/24.04/server/default/test-image",
@@ -5774,10 +6056,11 @@
       "cnsa2_verdict": "not_ready",
       "cnsa2_detail": "OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested); classical: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
       "cnsa2_key_exchange": "",
-      "fips_verdict": "ready",
-      "fips_detail": "OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
-      "fips_key_exchange": "final",
-      "stale": false
+      "fips_verdict": "not_ready",
+      "fips_detail": "OpenSSL 3.0.13: doesn't support X25519MLKEM768 (tested); default configuration does not offer final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_key_exchange": "",
+      "stale": false,
+      "tls_library_version": "3.0.13"
     },
     {
       "key": "ubuntu/26.04/server/default/test-image",
@@ -5810,7 +6093,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 3.5.5: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.5"
     },
     {
       "key": "ubuntu/26.10/server/default/test-image",
@@ -5843,7 +6127,8 @@
       "fips_verdict": "ready",
       "fips_detail": "OpenSSL 4.0.3: supports and offers X25519MLKEM768 by default (tested); configuration offers final ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "4.0.3"
     },
     {
       "key": "valkey/7.2/server/default/debian",
@@ -5871,12 +6156,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "valkey/8.0/server/default/debian",
@@ -5904,12 +6190,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "valkey/8.1/server/default/debian",
@@ -5937,12 +6224,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "valkey/9.0/server/default/debian",
@@ -5970,12 +6258,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "valkey/9.1/server/default/debian",
@@ -6003,12 +6292,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "valkey/9.2/server/default/debian",
@@ -6036,12 +6326,13 @@
       "command": "pq-doctor probe redis://subject:6379 --json --timeout 30",
       "test_certificate": true,
       "cnsa2_verdict": "not_ready",
-      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; refused (handshake_failure) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "cnsa2_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "cnsa2_key_exchange": "X25519MLKEM768",
       "fips_verdict": "ready",
-      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; negotiates final ML-KEM X25519MLKEM768 (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+      "fips_detail": "TLS 1.3, negotiates X25519MLKEM768",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "tls_library_version": "3.5.10"
     },
     {
       "key": "wolfi/rolling/server/default/test-image",
@@ -6074,7 +6365,14 @@
         "tested_at": "2026-12-26T21:39:38Z",
         "error": "no host fixture for wolfi-rolling in /home/runner/work/pq-doctor/pq-doctor/index/harness/host/fixtures.yaml",
         "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52012468482"
-      }
+      },
+      "tls_library_version": "4.0.5",
+      "cnsa2_verdict": "unknown",
+      "cnsa2_detail": "Profile not measured: host fixture missing in this CI run.",
+      "fips_verdict": "unknown",
+      "fips_detail": "Profile not measured: host fixture missing in this CI run.",
+      "cnsa2_key_exchange": "",
+      "fips_key_exchange": ""
     }
   ]
 }
