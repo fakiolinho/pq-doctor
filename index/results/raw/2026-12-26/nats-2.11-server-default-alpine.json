@@ -2,11 +2,11 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798277056,
+  "generated_at_unix": 1798315983,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:4222",
-  "hostname": "52bda65592e7",
+  "hostname": "686d12d2c635",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -29,7 +29,7 @@
       "id": "nats:subject-4222",
       "layer": "nats subject:4222",
       "status": "not_pq",
-      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.11.17; chain: self-signed certificate, hostname does not match certificate",
+      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.11.17; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate",
       "check": "nats",
       "fix": {
         "summary": "NATS negotiates only classical key exchange.",
@@ -58,9 +58,12 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798277055,
-          "not_after_unix": 1798363455,
-          "sha256": "c18cfd8e27d5203a39ab4c2dee858e09c90cccfdd9475c00915f8855e1f40f8f",
+          "is_ca": true,
+          "ski": "f5398406ceba46c519f3cd148b5fdbd90937b366",
+          "aki": "f5398406ceba46c519f3cd148b5fdbd90937b366",
+          "not_before_unix": 1798315982,
+          "not_after_unix": 1798402382,
+          "sha256": "acbadaf070e73b1b2a5d762647606111411ba281da280588d9ca62a9eb475dbc",
           "pq": false
         },
         "chain": [
@@ -70,11 +73,14 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798277055,
-            "not_after_unix": 1798363455,
-            "sha256": "c18cfd8e27d5203a39ab4c2dee858e09c90cccfdd9475c00915f8855e1f40f8f",
+            "is_ca": true,
+            "ski": "f5398406ceba46c519f3cd148b5fdbd90937b366",
+            "aki": "f5398406ceba46c519f3cd148b5fdbd90937b366",
+            "not_before_unix": 1798315982,
+            "not_after_unix": 1798402382,
+            "sha256": "acbadaf070e73b1b2a5d762647606111411ba281da280588d9ca62a9eb475dbc",
             "pq": false,
-            "ca": false,
+            "ca": true,
             "self_signed": true,
             "issuer_name_matches": true,
             "signature_verified": true,
@@ -82,7 +88,10 @@
             "not_yet_valid": false
           }
         ],
-        "chain_valid": true,
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
         "hostname_matches": false,
         "client_auth_requested": false
       }
@@ -136,8 +145,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798363455,
-        "id": "c18cfd8e27d5203a39ab4c2dee858e09c90cccfdd9475c00915f8855e1f40f8f",
+        "not_after_unix": 1798402382,
+        "id": "acbadaf070e73b1b2a5d762647606111411ba281da280588d9ca62a9eb475dbc",
         "rows": [
           "nats:subject-4222"
         ]

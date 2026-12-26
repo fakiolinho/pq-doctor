@@ -2,11 +2,11 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798277048,
+  "generated_at_unix": 1798316557,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:6379",
-  "hostname": "444d2dd5adbc",
+  "hostname": "27e17e9be8f7",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -29,7 +29,7 @@
       "id": "redis:subject-6379",
       "layer": "redis subject:6379",
       "status": "not_pq",
-      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 1 days; chain: self-signed certificate, hostname does not match certificate",
+      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate",
       "check": "redis",
       "fix": {
         "summary": "redis has TLS, but only classical key exchange.",
@@ -58,9 +58,12 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798277048,
-          "not_after_unix": 1798363448,
-          "sha256": "4ca175046acac0c39b0296d1b3f4d94381a28fb2fd5f4d48c5cd18421b9bfab3",
+          "is_ca": true,
+          "ski": "0d30920dd1b74316a253380ac89c96abe948e76b",
+          "aki": "0d30920dd1b74316a253380ac89c96abe948e76b",
+          "not_before_unix": 1798316555,
+          "not_after_unix": 1798402955,
+          "sha256": "f660bf882eaae7b22786ba1d5fdccff6485339faeb115cf054c0d0a9c2763dcd",
           "pq": false
         },
         "chain": [
@@ -70,11 +73,14 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798277048,
-            "not_after_unix": 1798363448,
-            "sha256": "4ca175046acac0c39b0296d1b3f4d94381a28fb2fd5f4d48c5cd18421b9bfab3",
+            "is_ca": true,
+            "ski": "0d30920dd1b74316a253380ac89c96abe948e76b",
+            "aki": "0d30920dd1b74316a253380ac89c96abe948e76b",
+            "not_before_unix": 1798316555,
+            "not_after_unix": 1798402955,
+            "sha256": "f660bf882eaae7b22786ba1d5fdccff6485339faeb115cf054c0d0a9c2763dcd",
             "pq": false,
-            "ca": false,
+            "ca": true,
             "self_signed": true,
             "issuer_name_matches": true,
             "signature_verified": true,
@@ -82,7 +88,10 @@
             "not_yet_valid": false
           }
         ],
-        "chain_valid": true,
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
         "hostname_matches": false,
         "client_auth_requested": false
       }
@@ -136,8 +145,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798363448,
-        "id": "4ca175046acac0c39b0296d1b3f4d94381a28fb2fd5f4d48c5cd18421b9bfab3",
+        "not_after_unix": 1798402955,
+        "id": "f660bf882eaae7b22786ba1d5fdccff6485339faeb115cf054c0d0a9c2763dcd",
         "rows": [
           "redis:subject-6379"
         ]

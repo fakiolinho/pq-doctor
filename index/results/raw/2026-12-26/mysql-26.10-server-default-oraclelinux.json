@@ -2,11 +2,11 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798281165,
+  "generated_at_unix": 1798315921,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:3306",
-  "hostname": "b30ad0484e4d",
+  "hostname": "53735b0f33c7",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 1,
@@ -29,7 +29,7 @@
       "id": "mysql:subject-3306",
       "layer": "mysql subject:3306",
       "status": "pq",
-      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 26.10.0; chain: self-signed certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), SignatureScheme(0x809) (classical), +6 more)",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 26.10.0; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), SignatureScheme(0x809) (classical), +6 more)",
       "check": "mysql",
       "evidence": {
         "protocol": "tls",
@@ -44,9 +44,12 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798281155,
-          "not_after_unix": 1798367555,
-          "sha256": "5677c51f638e332059e85b2dc169d6d6b42953a2811fb00eb3b175682a79d12a",
+          "is_ca": true,
+          "ski": "c78f9631e67b4a9fe76427b27094c9e35ce67525",
+          "aki": "c78f9631e67b4a9fe76427b27094c9e35ce67525",
+          "not_before_unix": 1798315913,
+          "not_after_unix": 1798402313,
+          "sha256": "8130565632c4d442a5b8ab6b125e9b32b28aa692f537cb7925565c4532cfb753",
           "pq": false
         },
         "chain": [
@@ -56,11 +59,14 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798281155,
-            "not_after_unix": 1798367555,
-            "sha256": "5677c51f638e332059e85b2dc169d6d6b42953a2811fb00eb3b175682a79d12a",
+            "is_ca": true,
+            "ski": "c78f9631e67b4a9fe76427b27094c9e35ce67525",
+            "aki": "c78f9631e67b4a9fe76427b27094c9e35ce67525",
+            "not_before_unix": 1798315913,
+            "not_after_unix": 1798402313,
+            "sha256": "8130565632c4d442a5b8ab6b125e9b32b28aa692f537cb7925565c4532cfb753",
             "pq": false,
-            "ca": false,
+            "ca": true,
             "self_signed": true,
             "issuer_name_matches": true,
             "signature_verified": true,
@@ -68,7 +74,10 @@
             "not_yet_valid": false
           }
         ],
-        "chain_valid": true,
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
         "hostname_matches": false,
         "client_auth_requested": true,
         "client_auth_signatures": [
@@ -187,8 +196,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798367555,
-        "id": "5677c51f638e332059e85b2dc169d6d6b42953a2811fb00eb3b175682a79d12a",
+        "not_after_unix": 1798402313,
+        "id": "8130565632c4d442a5b8ab6b125e9b32b28aa692f537cb7925565c4532cfb753",
         "rows": [
           "mysql:subject-3306"
         ]

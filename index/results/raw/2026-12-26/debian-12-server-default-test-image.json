@@ -2,11 +2,11 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798277992,
+  "generated_at_unix": 1798315574,
   "scope": "host",
   "profile": "pq",
-  "asset": "a559cf3650ee",
-  "hostname": "a559cf3650ee",
+  "asset": "837fccfb728e",
+  "hostname": "837fccfb728e",
   "os": "Debian GNU/Linux 12",
   "counts": {
     "pq": 2,
@@ -86,10 +86,10 @@
             "localhost"
           ],
           "is_ca": false,
-          "ski": "7fdcbaeeb8a2c327487bdcbc19f26ea0ad939aee",
-          "not_before_unix": 1798277988,
-          "not_after_unix": 2113637988,
-          "sha256": "a3080faf9730b43fb11027b1cba838338341e2ff8b8840b892b964de170fca63",
+          "ski": "6b7422a30648bffce2273d7073f410fa43fabf0b",
+          "not_before_unix": 1798315564,
+          "not_after_unix": 2113675564,
+          "sha256": "4166ec2fd98b0912ca567ab6af497b7a7219ef1748f14d0354034688a4e548e3",
           "pq": false
         },
         "chain": [
@@ -103,10 +103,10 @@
               "localhost"
             ],
             "is_ca": false,
-            "ski": "7fdcbaeeb8a2c327487bdcbc19f26ea0ad939aee",
-            "not_before_unix": 1798277988,
-            "not_after_unix": 2113637988,
-            "sha256": "a3080faf9730b43fb11027b1cba838338341e2ff8b8840b892b964de170fca63",
+            "ski": "6b7422a30648bffce2273d7073f410fa43fabf0b",
+            "not_before_unix": 1798315564,
+            "not_after_unix": 2113675564,
+            "sha256": "4166ec2fd98b0912ca567ab6af497b7a7219ef1748f14d0354034688a4e548e3",
             "pq": false,
             "ca": false,
             "self_signed": true,
@@ -211,7 +211,7 @@
       "id": "services:listening-services",
       "layer": "Listening services",
       "status": "info",
-      "detail": "2 listening processes: 2 covered above",
+      "detail": "3 listening processes: 3 covered above",
       "check": "services",
       "items": [
         {
@@ -220,7 +220,11 @@
         },
         {
           "name": "sshd :22",
-          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 17"
+          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 15"
+        },
+        {
+          "name": "sshd :22",
+          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 53"
         }
       ],
       "section": "services"
@@ -310,8 +314,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 2113637988,
-        "id": "a3080faf9730b43fb11027b1cba838338341e2ff8b8840b892b964de170fca63",
+        "not_after_unix": 2113675564,
+        "id": "4166ec2fd98b0912ca567ab6af497b7a7219ef1748f14d0354034688a4e548e3",
         "rows": [
           "https-local:https-on-this-box"
         ]

@@ -2,11 +2,11 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798283674,
+  "generated_at_unix": 1798315901,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:27017",
-  "hostname": "d0f1dff6b7e9",
+  "hostname": "6e0053e3f110",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 1,
@@ -29,7 +29,7 @@
       "id": "maybe-tls:mongodb:subject-27017",
       "layer": "mongodb subject:27017",
       "status": "pq",
-      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more)",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_65 (PQ), ML_DSA_87 (PQ), ML_DSA_44 (PQ), ECDSA_NISTP256_SHA256 (classical), +13 more)",
       "check": "maybe-tls:mongodb",
       "evidence": {
         "protocol": "tls",
@@ -44,9 +44,12 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798283672,
-          "not_after_unix": 1798370072,
-          "sha256": "b0ab4531c3b8f3ae853411d81f9c88348ab20f6836405098f735e2a5833a80f6",
+          "is_ca": true,
+          "ski": "2f62cf3bd5aa5a26bdbb1ba411e275dc90ddc389",
+          "aki": "2f62cf3bd5aa5a26bdbb1ba411e275dc90ddc389",
+          "not_before_unix": 1798315899,
+          "not_after_unix": 1798402299,
+          "sha256": "1bc611d6a3b0357ed077d761348445b9827300704e5762cdf346991bc57819af",
           "pq": false
         },
         "chain": [
@@ -56,11 +59,14 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798283672,
-            "not_after_unix": 1798370072,
-            "sha256": "b0ab4531c3b8f3ae853411d81f9c88348ab20f6836405098f735e2a5833a80f6",
+            "is_ca": true,
+            "ski": "2f62cf3bd5aa5a26bdbb1ba411e275dc90ddc389",
+            "aki": "2f62cf3bd5aa5a26bdbb1ba411e275dc90ddc389",
+            "not_before_unix": 1798315899,
+            "not_after_unix": 1798402299,
+            "sha256": "1bc611d6a3b0357ed077d761348445b9827300704e5762cdf346991bc57819af",
             "pq": false,
-            "ca": false,
+            "ca": true,
             "self_signed": true,
             "issuer_name_matches": true,
             "signature_verified": true,
@@ -68,7 +74,10 @@
             "not_yet_valid": false
           }
         ],
-        "chain_valid": true,
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
         "hostname_matches": false,
         "client_auth_requested": true,
         "client_auth_signatures": [
@@ -203,8 +212,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798370072,
-        "id": "b0ab4531c3b8f3ae853411d81f9c88348ab20f6836405098f735e2a5833a80f6",
+        "not_after_unix": 1798402299,
+        "id": "1bc611d6a3b0357ed077d761348445b9827300704e5762cdf346991bc57819af",
         "rows": [
           "maybe-tls:mongodb:subject-27017"
         ]
