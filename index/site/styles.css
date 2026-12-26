@@ -232,6 +232,26 @@ html[data-theme="dark"] .button:not(.secondary) { background: var(--brand-gradie
 .button.secondary:hover { background: var(--surface-hover); color: var(--fg); border-color: var(--accent); }
 .button-row { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 1.25rem; }
 
+.home-search-hero { margin: 1.75rem 0 1.5rem; }
+.search-hero-label { display: block; color: var(--fg); font-size: 0.86rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 0.55rem; }
+.search-hero-box { max-width: none; width: 100%; margin: 0; }
+.search-hero-box input {
+  min-height: 4.15rem; font-size: clamp(1.05rem, 2vw, 1.4rem); font-weight: 500;
+  border: 2px solid transparent; border-radius: 1rem;
+  background: linear-gradient(var(--bg), var(--bg)) padding-box, var(--brand-gradient) border-box;
+  padding: 1rem 3.6rem 1rem 3.2rem;
+  box-shadow: 0 12px 32px rgba(3, 7, 18, 0.08);
+}
+.search-hero-box input::placeholder { color: var(--fg-faint); font-weight: 400; }
+.search-hero-box input:focus { border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), 0 12px 32px rgba(3, 7, 18, 0.10); }
+.search-hero-icon { position: absolute; left: 1.05rem; top: 50%; transform: translateY(-50%); width: 1.35rem; height: 1.35rem; color: var(--fg-faint); pointer-events: none; }
+.search-hero-box .search-hint { right: 1rem; font-size: 0.85rem; padding: 0.14rem 0.5rem; border-radius: 0.5rem; }
+.search-hero-box .search-suggestions { top: calc(100% + 0.6rem); border-radius: 0.9rem; max-height: min(30rem, 62vh); box-shadow: 0 22px 60px rgba(3, 7, 18, 0.18); }
+.search-hero-box .search-suggestion { padding: 0.85rem 1rem; font-size: 0.92rem; }
+.search-hero-box .suggestion-main strong { font-size: 1rem; }
+.search-hero-box .suggestion-meta { font-size: 0.78rem; }
+.search-hero-box .search-suggestion .status { font-size: 0.76rem; padding: 0.18rem 0.6rem; }
+.search-hero-hint { margin: 0.65rem 0 0; color: var(--fg-muted); font-size: 0.8rem; }
 .search-box { position: relative; margin: 1.75rem 0 2rem; max-width: 34rem; }
 .search-box input {
   width: 100%; border: 1px solid var(--border); border-radius: 0.5rem;
@@ -341,7 +361,6 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .evidence-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .evidence-card > summary::-webkit-details-marker { display: none; }
 .evidence-card > summary .evidence-head { margin: 0; }
-.evidence-card[open] > summary { margin-bottom: 0.75rem; }
 .fleet-slot { margin: 1rem 2rem 1.5rem; padding: 0.65rem 0.9rem; border: 1px dashed var(--border); border-radius: 0.65rem; background: var(--bg-subtle); color: var(--fg-muted); font-size: 0.78rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.55rem; }
 .fleet-slot .fleet-label { color: var(--fg-faint); font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .fleet-slot strong { color: var(--fg); }
@@ -465,7 +484,7 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .evidence-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.68rem 0.85rem; margin: 0; }
 .evidence-card > summary::-webkit-details-marker { display: none; }
 .evidence-card > summary::after { content: ""; width: 0.42rem; height: 0.42rem; border-right: 2px solid var(--fg-faint); border-bottom: 2px solid var(--fg-faint); transform: rotate(45deg); transition: transform 120ms ease; flex: 0 0 auto; margin-left: 0.15rem; }
-.evidence-card[open] > summary { border-bottom: 1px solid var(--border-soft); }
+.evidence-card[open] > summary { border-bottom: 1px solid var(--border-soft); margin-bottom: 0; }
 .evidence-card[open] > summary::after { transform: rotate(-135deg); }
 .evidence-summary-main { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.55rem; min-width: 0; font-size: 0.8rem; }
 .evidence-variant { color: var(--fg); font-weight: 600; }
@@ -574,6 +593,8 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
   .version-grid { grid-template-columns: 1fr; }
   .search-suggestion { align-items: flex-start; flex-direction: column; gap: 0.35rem; }
   .suggestion-meta { white-space: normal; }
+  .search-hero-box input { min-height: 3.5rem; font-size: 1rem; padding: 0.8rem 3rem 0.8rem 2.8rem; }
+  .search-hero-icon { left: 0.9rem; width: 1.15rem; height: 1.15rem; }
   .content { padding: 1.25rem 0.85rem 2.5rem; }
   .fact-row { gap: 0.85rem 1rem; }
   .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem 1rem; }

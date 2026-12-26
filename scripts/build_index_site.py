@@ -534,6 +534,18 @@ def render_overview(
         "Each row names the exact image, base OS and TLS library behind the result.</p>"
     )
     parts.append(
+        '<section class="home-search-hero" aria-label="Search the index">'
+        '<label class="search-hero-label" for="product-search">Search the index</label>'
+        '<div class="search-box search-hero-box" id="product-search-box">'
+        '<svg class="search-hero-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+        '<input id="product-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="product-search-suggestions" aria-expanded="false" aria-haspopup="listbox" placeholder="Try nginx 1.31, Python, PostgreSQL, CentOS, Node.js LTS…" autocomplete="off">'
+        '<span class="search-hint">/</span>'
+        '<div class="search-suggestions" id="product-search-suggestions" role="listbox" hidden></div></div>'
+        f'<p class="search-hero-hint">{len(search_items)} measured product versions across {len(products)} products · every result links to evidence</p>'
+        "</section>"
+    )
+    parts.append(
         '<div class="meta-row">'
         f'<span class="meta-chip">Last complete run <strong>{esc(fmt_datetime(generated) if generated else "Not yet run")}</strong></span>'
         f'<span class="meta-chip">pq-doctor <strong>{esc(pq_version)}</strong></span>'
@@ -555,12 +567,6 @@ def render_overview(
             f'<a href="/reports/{esc(lead["slug"])}/">{esc(lead["title"])}</a> '
             f'<a class="table-action" href="/reports/{esc(lead["slug"])}/">Read →</a></div>'
         )
-    parts.append(
-        '<div class="search-box" id="product-search-box"><label class="sr-only" for="product-search" style="position:absolute;left:-9999px">Search products</label>'
-        '<input id="product-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="product-search-suggestions" aria-expanded="false" aria-haspopup="listbox" placeholder="Search products, versions, categories or verdicts…" autocomplete="off">'
-        '<span class="search-hint">/</span>'
-        '<div class="search-suggestions" id="product-search-suggestions" role="listbox" hidden></div></div>'
-    )
     parts.append(
         '<div class="callout"><strong>How to read a verdict.</strong> '
         "PQ ready means a real handshake negotiated hybrid ML-KEM (or sntrup761x25519 for SSH). "
