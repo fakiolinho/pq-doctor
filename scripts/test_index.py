@@ -284,7 +284,7 @@ class IndexTests(unittest.TestCase):
                         "stale_days": 30,
                         "notice_days": 0,
                         "data_license": "CC BY 4.0",
-                        "attribution": "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld",
+                        "attribution": "Post-Quantum Index, pq-doctor and HelloWorld PC",
                     }
                 )
             )

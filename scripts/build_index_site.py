@@ -458,13 +458,13 @@ def shell(
         '<a href="/methodology/">Method</a></div>'
         "</header>\n"
         f'<main class="content" id="main">{content}</main>\n'
-        '<div class="fleet-slot" role="complementary" aria-label="Check your own fleet">'
-        '<span class="fleet-label">Commercial slot</span>'
-        '<strong>Check your own fleet:</strong> scan your own hosts and CI with '
-        '<a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=fleet-slot" target="_blank" rel="noopener">Hammer Control</a>.'
+        '<div class="fleet-slot" role="complementary" aria-label="Sponsor">'
+        '<span class="fleet-label">Sponsor</span>'
+        '<a class="fleet-sponsor" href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=fleet-slot" target="_blank" rel="noopener"><strong>Hammer Control</strong></a>'
+        '<span>— check your own fleet: scan your own hosts and CI.</span>'
         '</div>\n'
         '<footer class="site-footer">'
-        '<span>Created and maintained by <a href="/about/">Marios Fakiolas</a>.</span>'
+        '<span>Built and maintained by <a href="/about/">HelloWorld PC</a>.</span>'
         '<span>Code MIT · Data <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span>'
         '<span>Post-Quantum Index · pq-doctor</span>'
         "</footer>\n"
@@ -2187,8 +2187,8 @@ def render_about_page(products: list[dict[str, Any]], base: str) -> str:
         '<h1>Post-Quantum Index</h1>'
         '<p class="lede">Measured post-quantum key-exchange readiness for the software people actually deploy, '
         'with reproducible evidence behind every verdict.</p>'
-        '<h2>Created and maintained by</h2>'
-        '<p><strong>Marios Fakiolas</strong> builds the index and <a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor</a>. '
+        '<h2>Built by</h2>'
+        '<p><strong>HelloWorld PC</strong> builds and maintains the Post-Quantum Index and its measurement tooling. '
         'The index is a long-running public research project: it reports measured facts, never vendor scores.</p>'
         '<h2>How the data works</h2>'
         '<ul>'
@@ -2204,7 +2204,7 @@ def render_about_page(products: list[dict[str, Any]], base: str) -> str:
 
 
 def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str, Any]) -> str:
-    attribution = config.get("attribution", "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld")
+    attribution = config.get("attribution", "Post-Quantum Index, pq-doctor and HelloWorld PC")
     license_name = config.get("data_license", "CC BY 4.0")
     history = sorted((lib.RESULTS_DIR / "history").glob("*.json")) if (lib.RESULTS_DIR / "history").exists() else []
     parts = [
@@ -2314,7 +2314,7 @@ def main() -> int:
     ))
     write_file(SITE / "about" / "index.html", shell(
         title="About",
-        description="Post-Quantum Index is created and maintained by Marios Fakiolas with reproducible, open evidence.",
+        description="Post-Quantum Index is built and maintained by HelloWorld PC with reproducible, open evidence.",
         products=products, active="",
         breadcrumbs=[("Overview", "/"), ("About", None)],
         body=render_about_page(products, base), canonical=f"{base}about/", site_base=base,
