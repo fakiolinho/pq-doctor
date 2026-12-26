@@ -34,7 +34,10 @@ class Source:
         if self.root is not None:
             return (self.root / relative).read_bytes()
         assert self.url
-        with urllib.request.urlopen(self.url + relative, timeout=30) as response:
+        request = urllib.request.Request(
+            self.url + relative, headers={"User-Agent": "PQ-Index-Verifier/1.0"}
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
             return response.read()
 
 
