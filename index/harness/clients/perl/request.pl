@@ -1,0 +1,22 @@
+#!/usr/bin/perl
+# One HTTPS GET using IO::Socket::SSL and the test CA.
+use strict;
+use warnings;
+use IO::Socket::SSL qw(SSL_VERIFY_PEER);
+
+my $url = shift || "https://subject:8443/cdn-cgi/trace";
+my ($hostport) = $url =~ m{^https://([^/]+)};
+my ($host, $port) = split(/:/, $hostport);
+$port ||= 443;
+my $ca = $ENV{PQ_INDEX_CA} || "/harness/tls/tls.crt";
+my $sock = IO::Socket::SSL->new(
+    PeerHost => $host,
+    PeerPort => $port,
+    SSL_hostname => $host,
+    SSL_ca_file => $ca,
+    SSL_verify_mode => SSL_VERIFY_PEER,
+) or die "TLS connect failed: " . IO::Socket::SSL::errstr() . "\n";
+print $sock "GET /cdn-cgi/trace HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n";
+my $body = do { local $/; <$sock> };
+die "unexpected response without kex\n" unless $body =~ /^kex=/m;
+print $body;

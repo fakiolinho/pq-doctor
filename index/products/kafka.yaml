@@ -1,0 +1,29 @@
+id: kafka
+name: Kafka
+category: messaging
+homepage: https://kafka.apache.org/
+versions_source: https://endoflife.date/api/kafka.json
+security_contact: https://kafka.apache.org/contact
+wave: 4
+usage_rank: 12
+summary: Apache Kafka broker, tested from the official image with TLS on 9092 and
+  the bundled JDK TLS provider.
+check_command: pq-doctor probe kafka://your-server:9092
+version_command: ls /opt/kafka/libs/kafka_*.jar | head -1 | sed 's/.*kafka_2.13-//;
+  s/.jar//'
+published: true
+artifact_label: The official Apache Kafka {version} Docker image
+cause: Kafka on the official image uses the JDK's SunJSSE provider for TLS groups.
+  Check yours with `java -version` and `kafka-topics.sh --version`.
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | head -1
+cases:
+- version: '4.4'
+  platform: docker.io/apache/kafka:4.4.0
+  role: server
+  harness: server-tls
+  target: kafka://subject:9092
+  check: maybe-tls:kafka
+  config: default
+  variant: alpine
+asserted: []
