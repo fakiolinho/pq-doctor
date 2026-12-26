@@ -464,7 +464,7 @@ def shell(
         '<span>— check your own fleet: scan your own hosts and CI.</span>'
         '</div>\n'
         '<footer class="site-footer">'
-        '<span>Built and maintained by <a href="/about/">HelloWorld PC</a>.</span>'
+        '<span>Built and maintained by <a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC</a>.</span>'
         '<span>Code MIT · Data <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span>'
         '<span>Post-Quantum Index · pq-doctor</span>'
         "</footer>\n"
