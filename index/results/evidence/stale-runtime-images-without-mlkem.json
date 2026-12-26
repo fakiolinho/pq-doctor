@@ -1,0 +1,52 @@
+{
+  "format": "postquantumindex-report-evidence/1",
+  "report": "stale-runtime-images-without-mlkem",
+  "published_at": "2026-12-26",
+  "claim": "The measured old runtime images are not PQ ready because the pinned images carry old OpenSSL stacks on old bases; each runtime works against a classical-only server and fails against a hybrid-only server.",
+  "verification_tool": "Original container metadata plus each runtime's own HTTPS client against OpenSSL 3.6.1 servers restricted to one group",
+  "measured_cases": [
+    "python/3.8/client/default/debian-slim",
+    "node/23/client/default/alpine",
+    "php/8.0/client/default/debian-cli",
+    "ruby/3.1/client/default/debian"
+  ],
+  "checks": [
+    {
+      "subject": "python:3.8-slim",
+      "method": "Image metadata, runtime/OpenSSL version, HTTPS client against restricted server",
+      "observed": [
+        "image created 2024-09-09T17:16:05Z; Debian GNU/Linux 12 (bookworm); Python 3.8.20 OpenSSL 3.0.14",
+        "server only X25519MLKEM768: urllib.error.URLError: <urlopen error [SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] sslv3 alert handshake failure>",
+        "server only X25519: kex=proof-offer exit=0"
+      ]
+    },
+    {
+      "subject": "node:23-alpine",
+      "method": "Image metadata, runtime/OpenSSL version, HTTPS client against restricted server",
+      "observed": [
+        "image created 2025-05-30T22:21:12Z; Alpine Linux v3.22; Node v23.11.1 openssl=3.0.16",
+        "server only X25519MLKEM768: write EPROTO ... sslv3 alert handshake failure (SSL alert number 40); exit=1",
+        "server only X25519: kex=proof-offer exit=0"
+      ]
+    },
+    {
+      "subject": "php:8.0-cli",
+      "method": "Image metadata, runtime/OpenSSL version, HTTPS client against restricted server",
+      "observed": [
+        "image created 2023-11-21T16:16:20Z; Debian GNU/Linux 11 (bullseye); PHP 8.0.30 OpenSSL 1.1.1w",
+        "server only X25519MLKEM768: Warning: file_get_contents(): SSL operation failed ... error:14094410 ... sslv3 alert handshake failure; exit=1",
+        "server only X25519: kex=proof-offer exit=0"
+      ]
+    },
+    {
+      "subject": "ruby:3.1",
+      "method": "Image metadata, runtime/OpenSSL version, HTTPS client against restricted server",
+      "observed": [
+        "image created 2025-03-26T11:03:11Z; Debian GNU/Linux 12 (bookworm); Ruby 3.1.7 OpenSSL 3.0.15",
+        "server only X25519MLKEM768: OpenSSL::SSL::SSLError ... sslv3 alert handshake failure; exit=1",
+        "server only X25519: kex=proof-offer exit=0"
+      ]
+    }
+  ],
+  "limitations": "Measured the specific pinned image digests above; other tags or rebuilds of the same runtime version were not tested in this report."
+}

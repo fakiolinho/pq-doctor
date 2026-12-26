@@ -1645,7 +1645,7 @@ def render_markdown_body(body: str) -> str:
     return md.convert(body)
 
 
-def render_report_evidence(cases: list[str], results: dict[str, dict[str, Any]]) -> str:
+def render_report_evidence(slug: str, cases: list[str], results: dict[str, dict[str, Any]]) -> str:
     rows: list[str] = []
     for key in cases:
         result = results.get(key)
@@ -1678,7 +1678,9 @@ def render_report_evidence(cases: list[str], results: dict[str, dict[str, Any]])
         '<div class="table-wrap"><table><thead><tr>'
         '<th>Case</th><th>Verdict</th><th>Key exchange</th><th>Evidence</th>'
         '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
-        '<p class="small muted">Verify the published dataset yourself: '
+        f'<p class="small muted">Independent verification transcript: '
+        f'<a href="/data/evidence/{esc(slug)}.json"><code>/data/evidence/{esc(slug)}.json</code></a>. '
+        'Verify the published dataset and this evidence transcript yourself: '
         '<a href="/data/#signed">signed snapshot and verifier</a>.</p>'
     )
 
@@ -1739,7 +1741,7 @@ def render_report(
         f'<span class="meta-chip">Verification: <strong>{esc(report["verification"])}</strong></span>'
         '</div>'
         + render_markdown_body(report["body"])
-        + render_report_evidence(report["cases"], results)
+        + render_report_evidence(report["slug"], report["cases"], results)
     )
     return shell(
         title=report["title"],
@@ -1974,6 +1976,12 @@ def main() -> int:
         for path in sorted(raw_src.rglob("*.json")):
             rel = path.relative_to(raw_src)
             write_file(SITE / "data" / "raw" / rel, path.read_text(encoding="utf-8"))
+    evidence_src = lib.RESULTS_DIR / "evidence"
+    if evidence_src.exists():
+        evidence_dst = SITE / "data" / "evidence"
+        evidence_dst.mkdir(parents=True, exist_ok=True)
+        for path in sorted(evidence_src.glob("*.json")):
+            shutil.copy2(path, evidence_dst / path.name)
 
     signed_src = snapshot.SIGNED_DIR
     if signed_src.exists():

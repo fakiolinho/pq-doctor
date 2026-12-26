@@ -41,6 +41,10 @@ def published_data_files() -> dict[str, bytes]:
         for path in sorted(raw_dir.rglob("*.json")):
             rel = path.relative_to(raw_dir).as_posix()
             files[f"raw/{rel}"] = path.read_bytes()
+    evidence_dir = lib.RESULTS_DIR / "evidence"
+    if evidence_dir.exists():
+        for path in sorted(evidence_dir.glob("*.json")):
+            files[f"evidence/{path.name}"] = path.read_bytes()
     return files
 
 
