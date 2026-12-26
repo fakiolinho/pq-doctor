@@ -100,9 +100,9 @@ When an index pull request is merged to `main`, the docs site is rebuilt and dep
 3. **Disputes.** Use the [Index dispute issue template](https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml). It asks for the product, case, expected result and a reproduction. Disputes are answered before any new product is added. If the index was wrong, the correction is recorded in the changelog with `cause: harness` or `cause: tool`.
 4. **Corrections stay visible.** A corrected verdict keeps its history entry. Nothing is silently edited.
 5. **No paid placement, no exceptions for partners.** Hammer Control and HelloWorld products use the same harness if listed.
-6. **Commercial link.** Each product page may carry one footer line: “Tracking this across a fleet: Hammer Control”. Nothing more.
+6. **Sponsor slot.** Every page carries one labelled sponsor slot: “Sponsor: Hammer Control — check your own fleet”. It stays outside verdict cards and does not affect measurements.
 7. **Names and logos.** Products are named in plain text. Vendor logos are not used.
 
 ## Data licence
 
-The results are published under **CC BY 4.0** with the attribution line “Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld”. The code stays MIT-licensed. Download the data and citation text on the [Data page](data.md).
+The results are published under **CC BY 4.0** with the attribution line “Post-Quantum Index, pq-doctor and HelloWorld PC”. The code stays MIT-licensed. Download the data and citation text on the [Data page](data.md).

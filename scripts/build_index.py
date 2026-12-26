@@ -352,7 +352,7 @@ def make_product_page(
         )
         lines.append("```")
         lines.append("")
-    lines.append("Tracking this across a fleet: [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=product).")
+    lines.append("Sponsored by [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=product).")
     lines.append("")
     return "\n".join(lines)
 
@@ -558,7 +558,7 @@ def make_summary_page(
             "4. How do you verify the negotiated group on a running deployment, and which version changed the default?",
             "5. What is your policy for SSH key exchange, certificates and signatures, and when will you move them to post-quantum algorithms?",
             "",
-            "Tracking this across a fleet: [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=summary).",
+            "Sponsored by [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=summary).",
             "",
             "</div>",
             "",
@@ -612,7 +612,7 @@ def make_changelog_page(
                 )
                 + " |"
             )
-    lines.extend(["", "Tracking this across a fleet: [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=changelog).", ""])
+    lines.extend(["", "Sponsored by [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=changelog).", ""])
 
     items = []
     for entry in sorted_entries:
@@ -661,7 +661,7 @@ def make_data_page(
     config: dict[str, Any],
     now: datetime,
 ) -> str:
-    attribution = config.get("attribution", "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld")
+    attribution = config.get("attribution", "Post-Quantum Index, pq-doctor and HelloWorld PC")
     lines = [
         "---",
         "description: Download the Post-Quantum Index data, schemas and citation.",
@@ -706,7 +706,7 @@ def make_data_page(
             "Raw pq-doctor reports are stored beside the result data in the repository under `index/results/raw/` "
             "and linked from each product page.",
             "",
-            "Tracking this across a fleet: [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=data).",
+            "Sponsored by [Hammer Control](https://hammercontrol.com/?utm_source=pq-index&utm_medium=data).",
             "",
         ]
     )
