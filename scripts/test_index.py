@@ -139,6 +139,17 @@ class IndexTests(unittest.TestCase):
         self.assertFalse(lib.is_lts(p, "1.0"))
         self.assertFalse(lib.is_lts(product([case()]), "1.0"))
 
+    def test_snapshot_manifest_hashes_every_published_file(self):
+        import index_snapshot as snapshot
+        files = {
+            "latest.json": b'{"generated_at":"2027-01-04T05:00:00Z","pq_doctor_version":"0.61.0"}\n',
+            "raw/2027-01-04/demo.json": b'{"findings":[]}\n',
+        }
+        manifest = snapshot.build_manifest(files)
+        self.assertEqual(manifest["file_count"], 2)
+        self.assertEqual([f["path"] for f in manifest["files"]], ["latest.json", "raw/2027-01-04/demo.json"])
+        self.assertEqual(manifest, snapshot.build_manifest(dict(reversed(list(files.items())))))
+
     def test_stale_threshold(self):
         now = datetime(2027, 2, 10, tzinfo=timezone.utc)
         old = {"tested_at": "2027-01-01T00:00:00Z"}

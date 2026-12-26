@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Verify the published Post-Quantum Index snapshot and its two signatures.
+
+Checks every file hash, the aggregate tree hash, and both the Ed25519 and
+ML-DSA-65 signatures over snapshot.json. Requires OpenSSL 3.5+ for ML-DSA-65
+(--openssl /path/to/openssl or OPENSSL env).
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+MANIFEST_NAME = "snapshot.json"
+SIGNATURE_NAME = "snapshot.sig.json"
+
+
+class Source:
+    def __init__(self, *, root: Path | None, url: str | None):
+        self.root = root
+        self.url = url.rstrip("/") + "/" if url else ""
+
+    def read(self, relative: str) -> bytes:
+        if ".." in Path(relative).parts or relative.startswith("/"):
+            raise SystemExit(f"unsafe path in manifest: {relative}")
+        if self.root is not None:
+            return (self.root / relative).read_bytes()
+        assert self.url
+        with urllib.request.urlopen(self.url + relative, timeout=30) as response:
+            return response.read()
+
+
+def verify_signature(openssl: str, public_key: bytes, data: bytes, signature: bytes) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        pub = tmp_dir / "public.pem"
+        payload = tmp_dir / "snapshot.json"
+        sig = tmp_dir / "signature.bin"
+        pub.write_bytes(public_key)
+        payload.write_bytes(data)
+        sig.write_bytes(signature)
+        proc = subprocess.run(
+            [openssl, "pkeyutl", "-verify", "-rawin", "-pubin",
+             "-inkey", str(pub), "-in", str(payload), "-sigfile", str(sig)],
+            capture_output=True,
+        )
+        if proc.returncode != 0:
+            raise SystemExit(
+                "signature verification failed: "
+                + (proc.stderr + proc.stdout).decode("utf-8", "replace").strip()
+            )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, help="Local copy of the published /data directory")
+    parser.add_argument("--url", default="https://postquantumindex.org/data/", help="Published /data base URL")
+    parser.add_argument("--openssl", default=os.environ.get("OPENSSL", "openssl"))
+    args = parser.parse_args()
+    if args.root is None and not args.url:
+        parser.error("give --root or --url")
+    source = Source(root=args.root, url=None if args.root else args.url)
+
+    manifest_bytes = source.read(f"signed/{MANIFEST_NAME}")
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
+    sig_meta = json.loads(source.read(f"signed/{SIGNATURE_NAME}").decode("utf-8"))
+
+    if sig_meta.get("signed_sha256") != hashlib.sha256(manifest_bytes).hexdigest():
+        raise SystemExit("signed_sha256 does not match snapshot.json")
+
+    tree = hashlib.sha256()
+    for entry in manifest.get("files", []):
+        path = str(entry["path"])
+        content = source.read(path)
+        if len(content) != entry["bytes"]:
+            raise SystemExit(f"{path}: size mismatch ({len(content)} != {entry['bytes']})")
+        digest = hashlib.sha256(content).hexdigest()
+        if digest != entry["sha256"]:
+            raise SystemExit(f"{path}: sha256 mismatch")
+        tree.update(f"{path}\0{digest}\0{len(content)}\n".encode("utf-8"))
+    if tree.hexdigest() != manifest.get("tree_sha256"):
+        raise SystemExit("file hashes do not match tree_sha256")
+    if len(manifest.get("files", [])) != manifest.get("file_count"):
+        raise SystemExit("file_count does not match files")
+
+    algorithms = {item.get("algorithm"): item for item in sig_meta.get("signatures", [])}
+    for required in ("Ed25519", "ML-DSA-65"):
+        item = algorithms.get(required)
+        if not item:
+            raise SystemExit(f"missing {required} signature")
+        pub = source.read(f"signed/{item['public_key']}")
+        der = subprocess.run(
+            [args.openssl, "pkey", "-pubin", "-outform", "DER"],
+            input=pub, capture_output=True,
+        )
+        if der.returncode != 0:
+            raise SystemExit(f"could not read {required} public key")
+        if hashlib.sha256(der.stdout).hexdigest() != item.get("public_key_sha256"):
+            raise SystemExit(f"{required} public key fingerprint mismatch")
+        verify_signature(args.openssl, pub, manifest_bytes, base64.b64decode(item["signature"]))
+
+    print(
+        f"verified snapshot: {manifest['file_count']} files, "
+        f"{manifest['total_bytes']} bytes, tree {manifest['tree_sha256']}"
+    )
+    for item in sig_meta["signatures"]:
+        print(f"  {item['algorithm']}: {item['public_key_sha256']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

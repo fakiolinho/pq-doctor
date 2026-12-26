@@ -38,6 +38,7 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 import index_lib as lib  # noqa: E402
+import index_snapshot as snapshot  # noqa: E402
 
 STAGE = ROOT / ".index-site"
 SITE = STAGE / "site"
@@ -1631,6 +1632,62 @@ def render_methodology(products: list[dict[str, Any]], site_base: str) -> str:
     )
 
 
+def signed_snapshot_section(site_base: str) -> str:
+    manifest_path = snapshot.SIGNED_DIR / snapshot.MANIFEST_NAME
+    sig_path = snapshot.SIGNED_DIR / snapshot.SIGNATURE_NAME
+    if not manifest_path.exists() or not sig_path.exists():
+        return ""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    sig_meta = json.loads(sig_path.read_text(encoding="utf-8"))
+    live = snapshot.build_manifest()
+    matches = live.get("tree_sha256") == manifest.get("tree_sha256")
+    status = (
+        '<div class="callout"><strong>Current dataset matches the signed snapshot.</strong> '
+        "Every published data file verified against this manifest.</div>"
+        if matches
+        else '<div class="callout"><strong>Signed snapshot is older than the current dataset.</strong> '
+        "Re-sign with the operator keys to update it.</div>"
+    )
+    sigs = {item.get("algorithm"): item for item in sig_meta.get("signatures", [])}
+    rows = [
+        ("Snapshot generated", esc(manifest.get("generated_at") or "—")),
+        ("Files / bytes", f"{manifest.get('file_count', 0)} files · {manifest.get('total_bytes', 0)} bytes"),
+        ("Tree SHA-256", f'<code class="digest-value">{esc(manifest.get("tree_sha256", ""))}</code>'),
+    ]
+    for algo in ("Ed25519", "ML-DSA-65"):
+        item = sigs.get(algo, {})
+        rows.append((algo, f'<code class="digest-value">{esc(item.get("public_key_sha256", "—"))}</code>'))
+    table = '<div class="table-wrap"><table><thead><tr><th>Signed snapshot</th><th>Value</th></tr></thead><tbody>'
+    table += "".join(f"<tr><td>{label}</td><td>{value}</td></tr>" for label, value in rows)
+    table += "</tbody></table></div>"
+    links = (
+        '<div class="button-row">'
+        '<a class="button secondary" href="/data/signed/snapshot.json">snapshot.json</a>'
+        '<a class="button secondary" href="/data/signed/snapshot.sig.json">snapshot.sig.json</a>'
+        '<a class="button secondary" href="/data/signed/public-ed25519.pem">Ed25519 key</a>'
+        '<a class="button secondary" href="/data/signed/public-mldsa65.pem">ML-DSA-65 key</a>'
+        '<a class="button secondary" href="/data/signed/verify_index_snapshot.py">Verifier</a>'
+        "</div>"
+    )
+    verify_cmd = (
+        "curl -fsSLO https://postquantumindex.org/data/signed/verify_index_snapshot.py\n"
+        "python3 verify_index_snapshot.py \\\n"
+        "  --url https://postquantumindex.org/data/ \\\n"
+        "  --openssl /path/to/openssl-3.5-or-newer"
+    )
+    return (
+        '<h2 id="signed">Signed snapshot</h2>'
+        '<p class="section-lead">The published dataset is hashed into a deterministic manifest '
+        "and signed with both Ed25519 and the post-quantum ML-DSA-65 signature. "
+        "The private keys stay with the operator; only the public keys and signatures are published.</p>"
+        + status
+        + table
+        + links
+        + '<p class="small muted">Verify the whole snapshot with OpenSSL 3.5+ (ML-DSA-65):</p>'
+        + code_block(verify_cmd, copy_id="verify-snapshot", language="bash")
+    )
+
+
 def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str, Any]) -> str:
     attribution = config.get("attribution", "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld")
     license_name = config.get("data_license", "CC BY 4.0")
@@ -1654,6 +1711,9 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
         parts.append("</tbody></table></div>")
     else:
         parts.append('<div class="empty-state">No history files yet. The first CI run creates one.</div>')
+    signed_html = signed_snapshot_section(site_base)
+    if signed_html:
+        parts.append(signed_html)
     parts.append('<h2>Cite</h2>')
     parts.append(code_block(f"{attribution}. {license_name}. {site_base}data/", copy_id="cite"))
     parts.append('<p class="small muted">Raw pq-doctor reports are published with the site under <code>/data/raw/</code>, stored in the repository under <code>index/results/raw/</code>, and linked from every measured version page.</p>')
@@ -1759,6 +1819,15 @@ def main() -> int:
         for path in sorted(raw_src.rglob("*.json")):
             rel = path.relative_to(raw_src)
             write_file(SITE / "data" / "raw" / rel, path.read_text(encoding="utf-8"))
+
+    signed_src = snapshot.SIGNED_DIR
+    if signed_src.exists():
+        signed_dst = SITE / "data" / "signed"
+        signed_dst.mkdir(parents=True, exist_ok=True)
+        for path in sorted(signed_src.iterdir()):
+            if path.is_file():
+                shutil.copy2(path, signed_dst / path.name)
+        shutil.copy2(ROOT / "scripts" / "verify_index_snapshot.py", signed_dst / "verify_index_snapshot.py")
 
     # 404
     not_found = shell(
