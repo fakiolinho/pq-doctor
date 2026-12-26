@@ -859,6 +859,36 @@ GRID_STATE_META = {
     "not_ready": ("✕", "Not PQ ready", "grid-not-ready"),
     "unknown": ("?", "Unknown or untested", "grid-unknown"),
 }
+def grid_icon(state: str) -> str:
+    common = 'class="grid-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"'
+    if state == "ready":
+        return (
+            f'<svg {common} fill="none" stroke="currentColor" stroke-width="2.6" '
+            'stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/>'
+            "</svg>"
+        )
+    if state == "config":
+        return (
+            f'<svg {common} fill="none" stroke="currentColor" stroke-width="2.2" '
+            'stroke-linecap="round" stroke-linejoin="round">'
+            '<circle cx="12" cy="12" r="7"/>'
+            '<path d="M12 5a7 7 0 0 0 0 14z" fill="currentColor" stroke="none"/></svg>'
+        )
+    if state == "not_ready":
+        return (
+            f'<svg {common} fill="none" stroke="currentColor" stroke-width="2.6" '
+            'stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>'
+        )
+    return (
+        f'<svg {common} fill="none" stroke="currentColor" stroke-width="2.2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<circle cx="12" cy="12" r="8"/>'
+        '<path d="M9.7 9.1a2.4 2.4 0 1 1 3.9 1.9c-.9.7-1.6 1.2-1.6 2.4"/>'
+        '<circle cx="12" cy="16.6" r="1" fill="currentColor" stroke="none"/></svg>'
+    )
+
+
 SHORT_NOTES = [
     ("supported, policy off", "The TLS library supports ML-KEM, but the default system crypto policy does not offer it."),
     ("needs setting", "Default is not ready; a documented configuration enables ML-KEM."),
@@ -933,15 +963,16 @@ def render_glance_grid(product, version, results):
                 used_notes.append(note)
             sup = f'<sup class="grid-note-ref" title="{esc(note)}">{note_index}</sup>' if note_index else ""
             current = " is-current-grid" if listed == version else ""
+            icon = grid_icon(cell["state"])
             if cell.get("key"):
                 aria = label + ((" — " + note) if note else "")
                 content = (
                     f'<a href="#case-{esc(cell["key"].replace("/", "-"))}" class="glance-link" '
                     f'aria-label="{esc(aria)}" title="{esc(aria)}">'
-                    f'<span class="glance-symbol" aria-hidden="true">{symbol}</span>{sup}</a>'
+                    f'<span class="glance-symbol" aria-hidden="true">{icon}</span>{sup}</a>'
                 )
             else:
-                content = f'<span class="glance-symbol" aria-hidden="true">{symbol}</span>{sup}'
+                content = f'<span class="glance-symbol" aria-hidden="true">{icon}</span>{sup}'
             cells.append(f'<td class="glance-cell {css}{current}" data-state="{esc(cell["state"])}">{content}</td>')
         version_label = esc(listed) + (f" {lts_badge()}" if lib.is_lts(product, listed) else "")
         if listed == version:
@@ -952,10 +983,10 @@ def render_glance_grid(product, version, results):
     header = "".join(f"<th>{esc(v)}</th>" for v in variants)
     legend = (
         '<div class="glance-legend" aria-label="Legend">'
-        '<span><span class="glance-dot grid-ready">✓</span> Ready by default</span>'
-        '<span><span class="glance-dot grid-config">◐</span> After configuration</span>'
-        '<span><span class="glance-dot grid-not-ready">✕</span> Not ready</span>'
-        '<span><span class="glance-dot grid-unknown">?</span> Unknown / untested</span>'
+        f'<span><span class="glance-dot grid-ready">{grid_icon("ready")}</span> Ready by default</span>'
+        f'<span><span class="glance-dot grid-config">{grid_icon("config")}</span> After configuration</span>'
+        f'<span><span class="glance-dot grid-not-ready">{grid_icon("not_ready")}</span> Not ready</span>'
+        f'<span><span class="glance-dot grid-unknown">{grid_icon("unknown")}</span> Unknown / untested</span>'
         '</div>'
     )
     notes_html = ""
