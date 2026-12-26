@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "not_pq",
+      "detail": "TLS negotiated secp384r1",
+      "check": "outbound-tls",
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "secp384r1"
+      }
+    }
+  ]
+}

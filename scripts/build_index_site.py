@@ -1241,13 +1241,13 @@ def render_version(
     if boundary and ready_since:
         parts.append(
             f'<div class="callout"><strong>Ready since {esc(ready_since)}.</strong> '
-            f'The tested history stops at {esc(boundary)}, the last version whose measured image '
-            'does not negotiate post-quantum key exchange by default. Older versions are not listed.</div>'
+            f'{esc(boundary)} is the last tested version whose measured image does not negotiate '
+            'post-quantum key exchange by default. Older measured versions stay listed below.</div>'
         )
     elif boundary:
         parts.append(
-            f'<div class="callout"><strong>History stops at {esc(boundary)}.</strong> '
-            'This is the last tested version that does not negotiate post-quantum key exchange by default.</div>'
+            f'<div class="callout"><strong>Not ready at {esc(boundary)}.</strong> '
+            'This is the newest tested version that does not negotiate post-quantum key exchange by default.</div>'
         )
     elif not any(r.get("verdict") not in ("unknown", None) for r in version_results):
         parts.append(
