@@ -150,6 +150,18 @@ class IndexTests(unittest.TestCase):
         self.assertEqual([f["path"] for f in manifest["files"]], ["latest.json", "raw/2027-01-04/demo.json"])
         self.assertEqual(manifest, snapshot.build_manifest(dict(reversed(list(files.items())))))
 
+    def test_evidence_level_without_key_exchange_is_configured(self):
+        policy = {"detail": "DEFAULT: OpenSSL group list has no ML-KEM", "status": "not_pq"}
+        self.assertEqual(lib.evidence_level_for(policy, "host", ""), "configured")
+        inferred = {"detail": "OpenSSL 3.5 supports X25519MLKEM768 (inferred)", "status": "pq"}
+        self.assertEqual(lib.evidence_level_for(inferred, "host", "X25519MLKEM768"), "configured")
+        handshake = {
+            "detail": "TLS 1.3, negotiates X25519MLKEM768",
+            "status": "pq",
+            "evidence": {"protocol": "tls", "key_exchange": "X25519MLKEM768"},
+        }
+        self.assertEqual(lib.evidence_level_for(handshake, "server-tls", "X25519MLKEM768"), "negotiated")
+
     def test_stale_threshold(self):
         now = datetime(2027, 2, 10, tzinfo=timezone.utc)
         old = {"tested_at": "2027-01-01T00:00:00Z"}
