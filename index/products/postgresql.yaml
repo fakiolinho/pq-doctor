@@ -6,21 +6,36 @@ versions_source: https://endoflife.date/api/postgresql.json
 security_contact: https://www.postgresql.org/support/security/
 wave: 4
 usage_rank: 9
-summary: PostgreSQL server, tested from the official Alpine image with SSL enabled on 5432 and default OpenSSL settings.
+summary: PostgreSQL server, tested from the official Alpine image with SSL enabled
+  on 5432 and default OpenSSL settings.
 check_command: pq-doctor probe postgres://your-server:5432
 version_command: postgres --version
 published: true
 artifact_label: The official PostgreSQL {version} Docker image
-cause: PostgreSQL inherits the negotiated group from the OpenSSL library in its image. Check yours with `postgres --version` and `SHOW ssl_library;`.
+cause: PostgreSQL inherits the negotiated group from the OpenSSL library in its image.
+  Check yours with `postgres --version` and `SHOW ssl_library;`.
 tls_library: OpenSSL
-tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else apk info -v | grep -E '^libssl[0-9]*-' | head -1 | sed 's/^libssl[0-9]*-//; s/-r[0-9]*$//'; fi
+tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else apk info
+  -v | grep -E '^libssl[0-9]*-' | head -1 | sed 's/^libssl[0-9]*-//; s/-r[0-9]*$//';
+  fi
 cases:
-  - version: "19"
-    platform: docker.io/library/postgres:19-alpine
-    role: server
-    harness: server-tls
-    target: postgres://subject:5432
-    check: postgres
-    config: default
-    variant: alpine
+- version: '19'
+  platform: docker.io/library/postgres:19-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: alpine
+- version: '19'
+  platform: docker.io/library/postgres:19-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: ssl_groups
+  config_label: -c ssl_groups=X25519MLKEM768
+  config_file: harness/server-tls/postgresql/ssl_groups.conf
+  config_doc: https://www.postgresql.org/docs/current/runtime-config-connection.html
+  variant: alpine
 asserted: []

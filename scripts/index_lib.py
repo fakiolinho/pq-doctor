@@ -242,12 +242,14 @@ def select_finding(report: dict[str, Any], case: dict[str, Any]) -> dict[str, An
     )
 
 
-def evidence_level_for(finding: dict[str, Any], harness: str) -> str:
+def evidence_level_for(finding: dict[str, Any], harness: str, key_exchange: str = "") -> str:
     detail = str(finding.get("detail", "")).lower()
     if "inferred" in detail and "tested" not in detail:
         return "configured"
+    if not key_exchange:
+        # Library or crypto-policy rows without a negotiated key exchange are configured.
+        return "configured"
     if harness in ("host", "os-runner"):
-        # Rows with a real handshake say "tested"; version-only rows say "inferred".
         return "configured" if "inferred" in detail else "negotiated"
     return "negotiated"
 
@@ -317,7 +319,7 @@ def build_result(
     result.update(
         {
             "verdict": verdict_from_status(str(finding.get("status", "unknown"))),
-            "evidence_level": evidence_level_for(finding, case.get("harness", "")),
+            "evidence_level": evidence_level_for(finding, case.get("harness", ""), key_exchange),
             "key_exchange": key_exchange,
             "signature": str(evidence.get("signature") or ""),
             "detail": detail,
@@ -341,6 +343,16 @@ def build_result(
     elif case.get("harness") == "client-tls":
         result["cnsa2_verdict"] = "not_measured"
         result["cnsa2_detail"] = "Client-side CNSA 2.0 (pure ML-KEM-1024) is not measured by this harness."
+    if case.get("config") == "cnsa2" and result.get("cnsa2_verdict") == "ready":
+        cnsa_kex = str(result.get("cnsa2_key_exchange") or "MLKEM1024")
+        fallback = str(result.get("key_exchange") or "classical")
+        result["verdict"] = "ready"
+        result["key_exchange"] = cnsa_kex
+        result["evidence_level"] = "negotiated"
+        result["detail"] = (
+            f"CNSA 2.0 profile selects pure {cnsa_kex}; "
+            f"the default pq probe offers hybrid groups first and falls back to {fallback}."
+        )
     return result
 
 

@@ -280,7 +280,7 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
     parts = ['<aside class="sidebar" id="sidebar" aria-label="Site navigation">']
     parts.append(
         '<div class="brand">'
-        f'<a href="{root}/"><span class="brand-mark">PQ</span>'
+        f'<a href="{root}/"><img class="brand-logo" src="{root}/assets/mark.svg" alt="" width="34" height="34">'
         'Post-Quantum Index</a>'
         '<button class="icon-btn" id="sidebar-close" type="button" aria-label="Close navigation">✕</button>'
         "</div>"
@@ -652,13 +652,14 @@ def render_case_evidence(
         )
     finding, report = raw_finding_for(result, case)
     evidence = (finding or {}).get("evidence") or {}
-    raw_detail = (finding or {}).get("detail") or result.get("detail") or ""
+    cnsa_override = case.get("config") == "cnsa2" and result.get("cnsa2_verdict") == "ready"
+    raw_detail = result.get("detail") if cnsa_override else ((finding or {}).get("detail") or result.get("detail") or "")
     detail = lib.clean_finding_detail(raw_detail)
     verdict = result.get("verdict")
     layer = (finding or {}).get("layer") or product["name"]
-    protocol = evidence.get("protocol") or ""
-    protocol_version = evidence.get("version") or ""
-    key_exchange = evidence.get("key_exchange") or result.get("key_exchange") or ""
+    protocol = evidence.get("protocol") or ("tls" if cnsa_override else "")
+    protocol_version = evidence.get("version") or ("1.3" if cnsa_override else "")
+    key_exchange = (result.get("key_exchange") if cnsa_override else evidence.get("key_exchange")) or result.get("key_exchange") or ""
     signature = evidence.get("signature") or result.get("signature") or ""
     command = str(result.get("command") or "").strip() or str(
         product.get("check_command")
@@ -750,7 +751,7 @@ def render_case_evidence(
         + "</div>"
     )
 
-    fix = (finding or {}).get("fix") if isinstance((finding or {}).get("fix"), dict) else None
+    fix = None if (cnsa_override or verdict == "ready") else ((finding or {}).get("fix") if isinstance((finding or {}).get("fix"), dict) else None)
     if fix:
         parts.append('<div class="fix-block"><h4>Fix plan from pq-doctor</h4>')
         if fix.get("summary"):
@@ -835,12 +836,20 @@ def render_make_ready(
         c for c in named_cases
         if (results.get(lib.case_key(product, c)) or {}).get("verdict") == "ready"
     ]
+    seen_configs: set[tuple[str, str]] = set()
     for case in (ready_named or named_cases):
         label = case.get("config_label") or case.get("config")
+        config_key = (str(label), str(case.get("config_file", "")))
+        if config_key in seen_configs:
+            continue
+        seen_configs.add(config_key)
         parts.append(f'<div class="card"><strong>{esc(label)}</strong>')
         try:
             cfg_path = lib.find_config_file(str(case.get("config_file", "")))
-            parts.append(code_block(cfg_path.read_text(encoding="utf-8"), copy_id=f"cfg-{product['id']}-{case['version']}-{case['config']}"))
+            cfg_text = cfg_path.read_text(encoding="utf-8")
+            cfg_text = cfg_text.replace("/harness/tls/tls.crt", "/path/to/tls.crt")
+            cfg_text = cfg_text.replace("/harness/tls/tls.key", "/path/to/tls.key")
+            parts.append(code_block(cfg_text, copy_id=f"cfg-{product['id']}-{case['version']}-{case['config']}", language="nginx" if product["id"] == "apache-httpd" else None))
         except FileNotFoundError:
             parts.append(f'<p class="muted small">Configuration file <code>{esc(case.get("config_file"))}</code> is not in the repository yet.</p>')
         if case.get("config_doc"):
@@ -994,7 +1003,7 @@ def render_distro_packaging_table(
             f'<tr><td><a class="table-action" href="{esc(version_url(distro, version))}">'
             f'{esc(distro["name"])} {esc(version)}'
             + (f' {lts_badge()}' if lib.is_lts(distro, version) else "")
-            + '</a></td>'
+            + '</a><br><span class="row-evidence">inferred from the distribution\'s TLS library</span></td>'
             f'<td>{esc(lib.tls_library_display(result))}</td><td>{kex_markup}</td>'
             f'<td>{headline_pill(lib.headline_for_version(distro, version, results)["headline"])}</td></tr>'
         )
@@ -1285,6 +1294,14 @@ def render_version(
             '<div class="callout"><strong>Could not test.</strong> '
             'No completed measurement is available for this version yet, so it is not rendered as ready or not ready.</div>'
         )
+    elif any(
+        lib.headline_for_version(product, v, results)["headline"] == lib.HEADLINE_READY_CONFIG
+        for v in versions
+    ):
+        parts.append(
+            '<div class="callout"><strong>PQ ready after configuration.</strong> '
+            'The default configuration is not PQ ready; a documented named configuration is measured ready.</div>'
+        )
     else:
         parts.append(
             '<div class="callout">All tested versions are ready by default. '
@@ -1481,7 +1498,7 @@ def render_summary(
     parts: list[str] = []
     parts.append('<div class="eyebrow">For decision makers</div>')
     parts.append("<h1>Post-Quantum Index: summary</h1>")
-    parts.append('<p class="lede">Counts of measured headlines by category. The index reports facts; it does not score or rank vendors.</p>')
+    parts.append('<p class="lede">Counts of measured headlines by category. The index reports facts; it does not score or rank vendors by security. The <strong>Usage rank</strong> column below is an editorial usage-frequency rank (1 = most used), used only to prioritize which products to list; it is not a readiness score.</p>')
     parts.append(
         '<div class="stats-grid">'
         f'<div class="stat-card"><div class="stat-value">{totals["ready_default"]}</div><div class="stat-label">PQ ready by default</div></div>'
@@ -1513,7 +1530,7 @@ def render_summary(
         shown = not_ready[:10]
         label = f"{len(shown)} most used product{'s' if len(shown) != 1 else ''} not ready by default"
         parts.append(f'<h2>{esc(label)}</h2>')
-        parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Latest</th><th>Headline</th><th>Rank</th></tr></thead><tbody>')
+        parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Latest</th><th>Headline</th><th>Usage rank</th></tr></thead><tbody>')
         for rank, product, info in shown:
             parts.append(
                 f'<tr class="is-clickable"><td><a class="row-link" href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
