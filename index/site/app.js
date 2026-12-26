@@ -168,9 +168,22 @@
         if (!terms.length) {
           return searchData.filter(function (item) { return item.latest; }).slice(0, 10);
         }
-        return searchData.filter(function (item) {
+        var matched = searchData.filter(function (item) {
           return matchesTerms(String(item.search || ""), terms);
-        }).slice(0, 10);
+        });
+        function score(item) {
+          var name = String(item.name || "").toLowerCase();
+          var id = String(item.product || "").toLowerCase();
+          var first = terms[0];
+          var s = 50;
+          if (name === first || id === first) s = 0;
+          else if (name.indexOf(first) === 0 || id.indexOf(first) === 0) s = 1;
+          else if (name.indexOf(first) !== -1 || id.indexOf(first) !== -1) s = 2;
+          else if (String(item.version).toLowerCase().indexOf(first) === 0) s = 3;
+          if (item.latest) s -= 0.1;
+          return s;
+        }
+        return matched.sort(function (a, b) { return score(a) - score(b); }).slice(0, 12);
       }
 
       function setActiveSuggestion(index) {
