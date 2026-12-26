@@ -1,0 +1,26 @@
+id: caddy
+name: Caddy
+category: web
+homepage: https://caddyserver.com/
+versions_source: https://endoflife.date/api/caddy.json
+security_contact: https://github.com/caddyserver/caddy/security/policy
+wave: 2
+usage_rank: 5
+summary: Caddy web server, tested from the official image with a minimal HTTPS site and default TLS settings.
+check_command: pq-doctor probe https://your-server:443
+version_command: caddy version
+published: true
+artifact_label: The official Caddy {version} Docker image
+cause: Caddy uses Go's crypto/tls; the Go release used to build Caddy decides the default groups. Check yours with `caddy build-info`.
+tls_library: Go crypto/tls
+tls_probe: caddy build-info 2>/dev/null | grep -oE 'go1\.[0-9.]+' | head -1 || caddy version
+cases:
+  - version: "2.11"
+    platform: docker.io/library/caddy:2.11.9
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: default
+    variant: alpine
+asserted: []

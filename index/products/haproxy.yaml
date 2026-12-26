@@ -1,0 +1,26 @@
+id: haproxy
+name: HAProxy
+category: web
+homepage: https://www.haproxy.org/
+versions_source: https://endoflife.date/api/haproxy.json
+security_contact: https://www.haproxy.org/security.html
+wave: 2
+usage_rank: 6
+summary: HAProxy load balancer, tested from the official image with a minimal HTTPS frontend and default OpenSSL settings.
+check_command: pq-doctor probe https://your-server:443
+version_command: haproxy -v
+published: true
+artifact_label: The official HAProxy {version} Docker image
+cause: HAProxy inherits the negotiated group from the OpenSSL build in its image. Check yours with `haproxy -vv`.
+tls_library: OpenSSL
+tls_probe: "haproxy -vv | grep -m1 'Running on SSL library version' | sed 's/.*: //'"
+cases:
+  - version: "3.5"
+    platform: docker.io/library/haproxy:3.5.1-trixie
+    role: server
+    harness: server-tls
+    target: https://subject:443
+    check: tls
+    config: default
+    variant: debian
+asserted: []

@@ -1,0 +1,30 @@
+id: bun
+name: Bun
+category: languages
+homepage: https://bun.sh/
+versions_source: https://endoflife.date/api/bun.json
+security_contact: https://github.com/oven-sh/bun/security/policy
+wave: 2
+usage_rank: 11
+summary: Bun fetch HTTPS client using the runtime's bundled TLS stack and default settings.
+check_command: bun -e "console.log(await (await fetch('https://your-server/cdn-cgi/trace')).text())"
+version_command: bun --version
+published: true
+artifact_label: The official Bun {version} Docker image
+cause: Bun's fetch inherits its TLS groups from the bundled BoringSSL build in the runtime. Check yours with `bun --version`.
+tls_library: Bun TLS stack (BoringSSL)
+tls_probe: bun --version
+cases:
+  - version: "1.5"
+    platform: docker.io/oven/bun:1.5.0
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/bun/request.js
+    client_command: bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace
+    client_env:
+      NODE_EXTRA_CA_CERTS: /harness/tls/tls.crt
+    config: default
+    variant: debian
+asserted: []
