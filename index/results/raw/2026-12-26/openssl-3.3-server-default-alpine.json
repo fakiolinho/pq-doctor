@@ -2,11 +2,11 @@
   "schema_version": "1.11",
   "tool": "pq-doctor",
   "version": "0.61.0",
-  "generated_at_unix": 1798273676,
+  "generated_at_unix": 1798274594,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:4433",
-  "hostname": "8f43c8ec34cd",
+  "hostname": "c411d33da344",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -29,7 +29,7 @@
       "id": "tls:subject-4433",
       "layer": "tls subject:4433",
       "status": "not_pq",
-      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, hostname does not match certificate",
+      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 1 days; chain: self-signed certificate, hostname does not match certificate",
       "check": "tls",
       "fix": {
         "summary": "This TLS endpoint only negotiates classical key exchange.",
@@ -58,9 +58,9 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798273675,
-          "not_after_unix": 1798360075,
-          "sha256": "afce3b577523e5d461290144271948d03f446a36b7c122ede7d12fe8f1578d7a",
+          "not_before_unix": 1798274594,
+          "not_after_unix": 1798360994,
+          "sha256": "cd0ee7df1160572d1aa29912ada6c77ddce627047fa2cfecc38e597f4871ebf3",
           "pq": false
         },
         "chain": [
@@ -70,9 +70,9 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798273675,
-            "not_after_unix": 1798360075,
-            "sha256": "afce3b577523e5d461290144271948d03f446a36b7c122ede7d12fe8f1578d7a",
+            "not_before_unix": 1798274594,
+            "not_after_unix": 1798360994,
+            "sha256": "cd0ee7df1160572d1aa29912ada6c77ddce627047fa2cfecc38e597f4871ebf3",
             "pq": false,
             "ca": false,
             "self_signed": true,
@@ -136,8 +136,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798360075,
-        "id": "afce3b577523e5d461290144271948d03f446a36b7c122ede7d12fe8f1578d7a",
+        "not_after_unix": 1798360994,
+        "id": "cd0ee7df1160572d1aa29912ada6c77ddce627047fa2cfecc38e597f4871ebf3",
         "rows": [
           "tls:subject-4433"
         ]

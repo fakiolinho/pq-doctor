@@ -1,0 +1,14 @@
+# PQ index OpenSSL fixture: official OpenSSL 3.4.8 source build on Alpine.
+FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 AS build
+RUN apk add --no-cache build-base perl linux-headers curl ca-certificates
+WORKDIR /src
+RUN curl -fsSL -o openssl.tar.gz https://github.com/openssl/openssl/releases/download/openssl-3.4.8/openssl-3.4.8.tar.gz \
+    && tar xzf openssl.tar.gz --strip-components=1 \
+    && ./Configure no-docs no-tests --prefix=/usr/local --openssldir=/usr/local/ssl \
+    && make -j"$(nproc)" \
+    && make install_sw
+
+FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+COPY --from=build /usr/local /usr/local
+ENV LD_LIBRARY_PATH=/usr/local/lib:/usr/local/lib64
+ENV PATH=/usr/local/bin:$PATH
