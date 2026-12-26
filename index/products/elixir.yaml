@@ -1,0 +1,30 @@
+id: elixir
+name: Elixir
+category: languages
+homepage: https://elixir-lang.org/
+versions_source: https://endoflife.date/api/elixir.json
+security_contact: https://github.com/elixir-lang/elixir/security/policy
+wave: 2
+usage_rank: 12
+summary: Elixir httpc/ssl HTTPS client using the standard library in the official image.
+check_command: >-
+  elixir -e "IO.puts(:httpc.request(:get, {~c'https://your-server/cdn-cgi/trace', []}, [ssl: [verify: :verify_peer, cacertfile: ~c'/etc/ssl/certs/ca-certificates.crt']], body_format: :binary) |> elem(1) |> elem(2) |> elem(2))"
+version_command: elixir --version
+published: true
+artifact_label: The official Elixir {version} Docker image
+cause: Elixir's ssl application inherits its groups from Erlang/OTP and the OpenSSL crypto library in the image. Check yours with `elixir --version` and `openssl version`.
+tls_library: OpenSSL
+tls_probe: >-
+  erl -noshell -eval 'io:format("~s (OTP ~s)~n", [element(3, hd(crypto:info_lib())), erlang:system_info(otp_release)]), halt().'
+cases:
+  - version: "1.20"
+    platform: docker.io/library/elixir:1.20.5-otp-29-slim
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/elixir/request.exs
+    client_command: elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace
+    config: default
+    variant: debian-slim
+asserted: []

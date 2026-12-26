@@ -1,0 +1,28 @@
+id: deno
+name: Deno
+category: languages
+homepage: https://deno.com/
+versions_source: https://endoflife.date/api/deno.json
+security_contact: https://github.com/denoland/deno/security/policy
+wave: 2
+usage_rank: 10
+summary: Deno fetch HTTPS client using the runtime's bundled TLS stack and default settings.
+check_command: deno eval "console.log(await (await fetch('https://your-server/cdn-cgi/trace')).text())"
+version_command: deno --version
+published: true
+artifact_label: The official Deno {version} Docker image
+cause: Deno's fetch inherits its TLS groups from the bundled TLS stack in the runtime. Check yours with `deno --version`.
+tls_library: Deno TLS stack
+tls_probe: deno --version | head -1 | awk '{print $2}'
+cases:
+  - version: "2.9"
+    platform: docker.io/denoland/deno:2.9.10
+    role: client
+    harness: client-tls
+    target: https://subject:8443/cdn-cgi/trace
+    check: outbound-tls
+    client_file: harness/clients/deno/request.js
+    client_command: deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace
+    config: default
+    variant: debian
+asserted: []
