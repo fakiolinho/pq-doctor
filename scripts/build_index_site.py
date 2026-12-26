@@ -92,6 +92,63 @@ def headline_pill(headline: str) -> str:
     return f'<span class="status {headline_class(headline)}">{esc(headline)}</span>'
 
 
+def load_usage() -> dict[str, Any]:
+    path = ROOT / "index" / "usage" / "weights.json"
+    if not path.exists():
+        return {"captured_at": "", "products": {}}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"captured_at": "", "products": {}}
+
+
+def usage_for(product: dict[str, Any], results: dict[str, dict[str, Any]], usage: dict[str, Any]) -> dict[str, Any]:
+    entry = (usage.get("products") or {}).get(product["id"]) or {}
+    info = lib.usage_shares(product, results, entry)
+    info["captured_at"] = info.get("captured_at") or usage.get("captured_at", "")
+    return info
+
+
+def usage_share_block(product: dict[str, Any], results: dict[str, dict[str, Any]], usage: dict[str, Any]) -> str:
+    info = usage_for(product, results, usage)
+    shares = info["shares"]
+    if info["weighted"]:
+        basis = f"Usage-weighted by {info['basis']} (captured {info['captured_at'] or 'n/a'})"
+    else:
+        reason = info.get("note") or "per-version usage counts are not available for every measured line"
+        basis = f"Equal-weighted across measured versions — {reason}"
+    segments = []
+    labels = [
+        ("ready", "Ready by default", "var(--ok-bg)", "var(--ok-fg)"),
+        ("after_config", "After configuration", "var(--warn-bg)", "var(--warn-fg)"),
+        ("not_ready", "Not ready", "var(--bad-bg)", "var(--bad-fg)"),
+        ("unknown", "Unknown", "var(--unknown-bg)", "var(--unknown-fg)"),
+    ]
+    for key, label, bg, fg in labels:
+        value = shares.get(key, 0.0)
+        if value <= 0:
+            continue
+        segments.append(
+            f'<span class="usage-seg usage-{key}" style="width:{value}%" '
+            f'title="{esc(label)}: {value}%"></span>'
+        )
+    legend = "".join(
+        f'<span class="usage-legend-item"><span class="usage-swatch usage-{key}"></span>'
+        f'{esc(label)} <strong>{shares.get(key, 0.0)}%</strong></span>'
+        for key, label, _, _ in labels
+    )
+    return (
+        '<div class="usage-share">'
+        '<div class="usage-head"><span class="usage-title">Usage-weighted share</span>'
+        f'<span class="usage-basis">{esc(basis)}</span></div>'
+        '<div class="usage-bar" role="img" aria-label="Usage share by readiness state">'
+        + "".join(segments)
+        + "</div>"
+        '<div class="usage-legend">' + legend + "</div>"
+        "</div>"
+    )
+
+
 def lts_badge(title: str = "Long-term support release") -> str:
     return f'<span class="lts-badge" title="{esc(title)}">LTS</span>'
 
@@ -273,6 +330,8 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         ("overview", "Overview", f"{root}/"),
         ("summary", "Summary", f"{root}/summary/"),
         ("reports", "Reports", f"{root}/reports/"),
+        ("developers", "Build on data", f"{root}/developers/"),
+        ("stack", "Check my stack", f"{root}/stack/"),
         ("changelog", "Changelog", f"{root}/changelog/"),
         ("methodology", "Methodology", f"{root}/methodology/"),
         ("data", "Data", f"{root}/data/"),
@@ -399,10 +458,15 @@ def shell(
         '<a href="/methodology/">Method</a></div>'
         "</header>\n"
         f'<main class="content" id="main">{content}</main>\n'
+        '<div class="fleet-slot" role="complementary" aria-label="Check your own fleet">'
+        '<span class="fleet-label">Commercial slot</span>'
+        '<strong>Check your own fleet:</strong> scan your own hosts and CI with '
+        '<a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=fleet-slot" target="_blank" rel="noopener">Hammer Control</a>.'
+        '</div>\n'
         '<footer class="site-footer">'
-        '<span>Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld.</span>'
+        '<span>Created and maintained by <a href="/about/">Marios Fakiolas</a>.</span>'
         '<span>Code MIT · Data <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span>'
-        '<span>Tracking this across a fleet: <a href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=footer" target="_blank" rel="noopener">Hammer Control</a></span>'
+        '<span>Post-Quantum Index · pq-doctor</span>'
         "</footer>\n"
         "</div>\n</div>\n"
         '<div class="sidebar-backdrop" id="sidebar-backdrop"></div>\n'
@@ -571,12 +635,19 @@ def render_overview(
                 meta_bits.append(kex)
             if version:
                 meta_bits.append(cnsa2_version_summary(product, version, results)["label"])
+            usage_info = usage_for(product, results, load_usage())
+            shares = usage_info["shares"]
+            usage_line = (
+                f'<div class="product-usage" title="{esc("Usage-weighted" if usage_info["weighted"] else "Equal-weighted across measured versions")}">'
+                f'{shares.get("ready", 0.0)}% ready · {shares.get("after_config", 0.0)}% after config · '
+                f'{shares.get("not_ready", 0.0)}% not ready</div>'
+            )
             parts.append(
                 f'<a class="product-row" data-search-item data-product="{esc(product["id"])}" href="{esc(product_latest_url(product))}">'
                 f'<div><div class="product-name">{esc(product["name"])}'
                 + (f' {lts_badge("Latest version is LTS")}' if version and lib.is_lts(product, version) else "")
                 + '</div>'
-                f'<div class="product-summary">Measured: {esc(measured_label)}</div></div>'
+                f'<div class="product-summary">Measured: {esc(measured_label)}</div>{usage_line}</div>'
                 f'<div><div class="product-summary">{esc(first_text)}</div>'
                 f'<div class="product-meta-line">{esc(" · ".join(meta_bits))}</div></div>'
                 f'<div class="product-facts">{headline_pill(info["headline"])}'
@@ -694,9 +765,9 @@ def render_case_evidence(
     ]
     terminal_id = f"term-{key.replace('/', '-')}"
     parts = [
-        f'<div class="evidence-card" id="case-{esc(key.replace("/", "-"))}">',
-        f'<div class="evidence-head"><div><code>{esc(layer)}</code>'
-        f'{(" · " + " · ".join(links)) if links else ""}</div>{status_pill(verdict)}</div>',
+        f'<details class="evidence-card" id="case-{esc(key.replace("/", "-"))}">',
+        f'<summary class="evidence-head"><div><code>{esc(layer)}</code>'
+        f'{(" · " + " · ".join(links)) if links else ""}</div>{status_pill(verdict)}</summary>',
         f'<div class="terminal"><div class="terminal-bar">actual command and pq-doctor output</div>'
         f'<button class="copy-btn" type="button" data-copy-target="{esc(terminal_id)}" aria-label="Copy terminal output">Copy</button>'
         f'<pre><code id="{esc(terminal_id)}">{highlight_terminal(terminal)}</code></pre></div>',
@@ -778,8 +849,132 @@ def render_case_evidence(
             )
             + "</details>"
         )
-    parts.append("</div>")
+    parts.append("</details>")
     return "".join(parts)
+
+
+GRID_STATE_META = {
+    "ready": ("✓", "PQ ready by default", "grid-ready"),
+    "config": ("◐", "PQ ready after configuration", "grid-config"),
+    "not_ready": ("✕", "Not PQ ready", "grid-not-ready"),
+    "unknown": ("?", "Unknown or untested", "grid-unknown"),
+}
+SHORT_NOTES = [
+    ("supported, policy off", "The TLS library supports ML-KEM, but the default system crypto policy does not offer it."),
+    ("needs setting", "Default is not ready; a documented configuration enables ML-KEM."),
+    ("image no longer rebuilt", "The pinned image still carries an older base/OpenSSL without ML-KEM."),
+    ("no ML-KEM in this release", "This release does not offer an ML-KEM key exchange."),
+    ("untested", "No measurement exists for this version and variant yet."),
+]
+STALE_IMAGE_NOTES = {("python", "3.8"), ("node", "23"), ("php", "8.0"), ("ruby", "3.1")}
+
+
+def grid_note(product, version, state, result):
+    if state == "config":
+        return "needs setting"
+    if state == "unknown":
+        return "untested"
+    if state == "not_ready" and result:
+        if (product["id"], str(version)) in STALE_IMAGE_NOTES:
+            return "image no longer rebuilt"
+        detail = str(result.get("detail") or "").lower()
+        if "crypto policy" in detail or ("policy" in detail and "group list" in detail):
+            return "supported, policy off"
+        return "no ML-KEM in this release"
+    return ""
+
+
+def glance_cell(product, version, variant, results):
+    cases = [c for c in lib.cases_for_version(product, version) if lib.case_variant(c) == variant]
+    if not cases:
+        return {"state": "unknown", "key": None, "note": "untested"}
+    known = [(c, results.get(lib.case_key(product, c))) for c in cases]
+    known = [(c, r) for c, r in known if r is not None]
+    if not known:
+        return {"state": "unknown", "key": None, "note": "untested"}
+    default = [(c, r) for c, r in known if c.get("config") == "default"]
+    named = [(c, r) for c, r in known if c.get("config") != "default"]
+    if default:
+        if all(r.get("verdict") == "ready" for _, r in default):
+            c, r = default[0]
+            return {"state": "ready", "key": lib.case_key(product, c), "note": grid_note(product, version, "ready", r)}
+        named_ready = [(c, r) for c, r in named if r.get("verdict") == "ready"]
+        if named_ready:
+            c, r = named_ready[0]
+            return {"state": "config", "key": lib.case_key(product, c), "note": grid_note(product, version, "config", r)}
+        if all(r.get("verdict") == "unknown" for _, r in default):
+            return {"state": "unknown", "key": lib.case_key(product, default[0][0]), "note": "untested"}
+        c, r = next(((c, r) for c, r in default if r.get("verdict") == "not_ready"), default[0])
+        state = "not_ready" if r.get("verdict") == "not_ready" else "unknown"
+        return {"state": state, "key": lib.case_key(product, c), "note": grid_note(product, version, state, r)}
+    named_ready = [(c, r) for c, r in named if r.get("verdict") == "ready"]
+    if named_ready:
+        c, r = named_ready[0]
+        return {"state": "config", "key": lib.case_key(product, c), "note": grid_note(product, version, "config", r)}
+    if all(r.get("verdict") == "unknown" for _, r in named):
+        return {"state": "unknown", "key": lib.case_key(product, named[0][0]), "note": "untested"}
+    c, r = named[0]
+    state = "not_ready" if r.get("verdict") == "not_ready" else "unknown"
+    return {"state": state, "key": lib.case_key(product, c), "note": grid_note(product, version, state, r)}
+
+
+def render_glance_grid(product, version, results):
+    versions = list(reversed(lib.product_versions(product)))
+    variants = list(dict.fromkeys(lib.case_variant(c) for c in product.get("cases") or [])) or ["default"]
+    used_notes, rows = [], []
+    for listed in versions:
+        cells = []
+        for variant in variants:
+            cell = glance_cell(product, listed, variant, results)
+            symbol, label, css = GRID_STATE_META[cell["state"]]
+            note = cell.get("note") or ""
+            note_index = next((i + 1 for i, (text, _) in enumerate(SHORT_NOTES) if text == note), 0)
+            if note and note not in used_notes:
+                used_notes.append(note)
+            sup = f'<sup class="grid-note-ref" title="{esc(note)}">{note_index}</sup>' if note_index else ""
+            current = " is-current-grid" if listed == version else ""
+            if cell.get("key"):
+                aria = label + ((" — " + note) if note else "")
+                content = (
+                    f'<a href="#case-{esc(cell["key"].replace("/", "-"))}" class="glance-link" '
+                    f'aria-label="{esc(aria)}" title="{esc(aria)}">'
+                    f'<span class="glance-symbol" aria-hidden="true">{symbol}</span>{sup}</a>'
+                )
+            else:
+                content = f'<span class="glance-symbol" aria-hidden="true">{symbol}</span>{sup}'
+            cells.append(f'<td class="glance-cell {css}{current}" data-state="{esc(cell["state"])}">{content}</td>')
+        version_label = esc(listed) + (f" {lts_badge()}" if lib.is_lts(product, listed) else "")
+        if listed == version:
+            version_cell = f'<th scope="row" class="glance-version is-current">{version_label}</th>'
+        else:
+            version_cell = f'<th scope="row" class="glance-version"><a href="{esc(version_url(product, listed))}">{version_label}</a></th>'
+        rows.append(f"<tr>{version_cell}{''.join(cells)}</tr>")
+    header = "".join(f"<th>{esc(v)}</th>" for v in variants)
+    legend = (
+        '<div class="glance-legend" aria-label="Legend">'
+        '<span><span class="glance-dot grid-ready">✓</span> Ready by default</span>'
+        '<span><span class="glance-dot grid-config">◐</span> After configuration</span>'
+        '<span><span class="glance-dot grid-not-ready">✕</span> Not ready</span>'
+        '<span><span class="glance-dot grid-unknown">?</span> Unknown / untested</span>'
+        '</div>'
+    )
+    notes_html = ""
+    if used_notes:
+        note_map = dict(SHORT_NOTES)
+        items = []
+        for note in used_notes:
+            idx = next((i + 1 for i, (text, _) in enumerate(SHORT_NOTES) if text == note), 0)
+            items.append(f'<li value="{idx}"><strong>{esc(note)}</strong> — {esc(note_map.get(note, ""))}</li>')
+        notes_html = '<ol class="glance-notes">' + "".join(items) + "</ol>"
+    return (
+        '<section class="glance-section" id="glance">'
+        '<div class="glance-head"><h2>At a glance</h2>'
+        '<span class="glance-hint">Click any cell for evidence</span></div>'
+        + legend
+        + '<div class="table-wrap"><table class="glance-grid"><thead><tr>'
+        + f'<th>Version</th>{header}</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
+        + notes_html + '</section>'
+    )
 
 
 def version_url(product: dict[str, Any], version: str) -> str:
@@ -1229,7 +1424,7 @@ def render_version(
 
     packaged_html = render_distro_packaging_table(product, products, results)
     remediation_html = render_remediation_card(product, version, results)
-    toc = [("versions", "Versions")]
+    toc = [("glance", "At a glance"), ("versions", "Versions")]
     if packaged_html:
         toc.append(("packaged", "Distro packages"))
     toc += [
@@ -1270,6 +1465,8 @@ def render_version(
             f'<div class="callout cause-callout"><strong>What decides this:</strong> '
             f'{inline_md(product["cause"])}</div>'
         )
+    parts.append(usage_share_block(product, results, load_usage()))
+    parts.append(render_glance_grid(product, version, results))
     if remediation_html:
         parts.append(remediation_html)
 
@@ -1865,6 +2062,147 @@ def signed_snapshot_section(site_base: str) -> str:
     )
 
 
+def embed_state_css() -> str:
+    return (
+        "<style>body{font:14px/1.4 Inter,system-ui,sans-serif;margin:14px;color:#111827;background:#fff}"
+        "a{color:inherit}table{border-collapse:collapse}th,td{padding:6px 9px;text-align:center;border:1px solid #e5e7eb}"
+        "th:first-child,td:first-child{text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:12px}"
+        ".cell{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;font-weight:800;text-decoration:none}"
+        ".s-ready{background:#dcfce7;color:#166534}.s-config{background:#fef9c3;color:#854d0e}"
+        ".s-not_ready{background:#fee2e2;color:#991b1b}.s-unknown{background:#f3f4f6;color:#374151}"
+        ".meta{color:#6b7280;font-size:12px;margin:0 0 8px}"
+        "</style>"
+    )
+
+
+def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], base: str) -> str:
+    symbols = {"ready": "✓", "after_config": "◐", "not_ready": "✕", "unknown": "?"}
+    labels = {"ready": "PQ ready by default", "after_config": "PQ ready after configuration",
+              "not_ready": "Not PQ ready", "unknown": "Unknown / untested"}
+    versions = data_product.get("versions") or []
+    variants = []
+    for version in versions:
+        for cell in version.get("variants") or []:
+            if cell["variant"] not in variants:
+                variants.append(cell["variant"])
+    header = "".join(f"<th>{esc(v)}</th>" for v in variants)
+    rows = []
+    for version in versions:
+        by_variant = {c["variant"]: c for c in version.get("variants") or []}
+        cells = []
+        for variant in variants:
+            cell = by_variant.get(variant) or {"state": "unknown", "evidence_url": None}
+            state = cell["state"]
+            symbol = symbols.get(state, "?")
+            if cell.get("evidence_url"):
+                content = f'<a class="cell s-{esc(state)}" href="{esc(cell["evidence_url"])}" target="_blank" rel="noopener" title="{esc(labels.get(state, state))}" aria-label="{esc(labels.get(state, state))}">{symbol}</a>'
+            else:
+                content = f'<span class="cell s-{esc(state)}" title="{esc(labels.get(state, state))}">{symbol}</span>'
+            cells.append(f"<td>{content}</td>")
+        lts = " LTS" if version.get("lts") else ""
+        rows.append(
+            f'<tr><td><a href="{esc(version.get("url", ""))}" target="_blank" rel="noopener">{esc(version["version"])}{lts}</a></td>'
+            + "".join(cells) + "</tr>"
+        )
+    title = f"{product['name']} post-quantum readiness"
+    return (
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        f"<title>{esc(title)}</title>{embed_state_css()}</head><body>"
+        f'<p><strong><a href="{esc(base)}{esc(product["id"])}/" target="_blank" rel="noopener">{esc(product["name"])}</a></strong> '
+        f'<span class="meta">usage-weighted share: {data_product.get("usage", {}).get("shares", {}).get("ready", 0)}% ready</span></p>'
+        f'<table><thead><tr><th>Version</th>{header}</tr></thead><tbody>'
+        + "".join(rows) + "</tbody></table>"
+        '<p class="meta">✓ ready · ◐ after configuration · ✕ not ready · ? unknown — '
+        f'<a href="{esc(base)}" target="_blank" rel="noopener">Post-Quantum Index</a></p>'
+        "</body></html>\n"
+    )
+
+
+def render_developers_page(products: list[dict[str, Any]], base: str) -> str:
+    examples = (
+        "# JSON API\n"
+        "curl -fsSL https://postquantumindex.org/data/v1/index.json | jq '.products[] | select(.id == \"nginx\")'\n\n"
+        "# Python package (from packages/pypi)\n"
+        "from pq_index_data import get\n"
+        "print(get(\"nginx\", \"1.31\"))\n\n"
+        "# npm package (from packages/npm)\n"
+        "const data = require(\"postquantumindex-data\");\n"
+        "console.log(data.products.find(p => p.id === \"python\"));"
+    )
+    embed_snippet = (
+        "<iframe src=\"https://postquantumindex.org/embed/nginx/\"\n"
+        "  title=\"nginx post-quantum readiness\" width=\"560\" height=\"320\"\n"
+        "  style=\"border:0\" loading=\"lazy\"></iframe>"
+    )
+    return (
+        '<div class="eyebrow">Build on the index</div>'
+        '<h1>Data other tools can consume</h1>'
+        '<p class="lede">The compact verdict dataset is published at a stable, versioned URL and reshaped for an embed, npm, PyPI and a browser-only stack checker.</p>'
+        '<h2>Versioned JSON API</h2>'
+        '<p><a href="/data/v1/index.json"><code>https://postquantumindex.org/data/v1/index.json</code></a> '
+        '(<a href="/data/v1/schema.json">JSON Schema</a>). Schema <code>postquantumindex.verdicts</code> version <code>1.0</code>. '
+        'It contains compact verdicts, per-version states, variant grid cells, case keys and usage shares — no raw reports.</p>'
+        + code_block(examples, copy_id="developers-examples", language="bash")
+        + '<h2>Embed one product</h2>'
+        '<p>Iframe any product grid, or link directly to the page. Nothing needs an API key.</p>'
+        + code_block(embed_snippet, copy_id="embed-iframe", language="html")
+        + '<h2>Packages</h2>'
+        '<p>Version <code>1.0.0</code> package sources are in the repository under <code>packages/npm</code> '
+        '(<code>postquantumindex-data</code>) and <code>packages/pypi</code> (<code>postquantumindex-data</code>). '
+        'Both ship only the compact JSON above. The repository also includes <code>scripts/build_packages.py</code> '
+        'to rebuild them from a fresh dataset.</p>'
+        '<h2>Three examples</h2>'
+        '<ul>'
+        '<li><a href="/data/#signed">Verify the signed snapshot</a> and load <code>/data/v1/index.json</code> in a CI check.</li>'
+        '<li><a href="/embed/nginx/">Embed the nginx grid</a> with an iframe.</li>'
+        '<li><a href="/stack/">Check your own stack</a> by pasting a Dockerfile or pq-doctor report — parsed locally in the browser.</li>'
+        '</ul>'
+        '<h2>Usage weights</h2>'
+        '<p>Per-product weights and provenance live in <a href="/data/usage.json"><code>usage.json</code></a>. '
+        'See the <a href="/methodology/#usage-weighted-share">method and limits</a>.</p>'
+    )
+
+
+def render_stack_page(products: list[dict[str, Any]], base: str) -> str:
+    return (
+        '<div class="eyebrow">Your own stack</div>'
+        '<h1>Check my stack</h1>'
+        '<p class="lede">Paste a Dockerfile, a short list of images, or a pq-doctor fleet report JSON. '
+        'The page matches it against the index in your browser — nothing is uploaded.</p>'
+        '<div class="stack-app" id="stack-app">'
+        '<label class="small muted" for="stack-input">Dockerfile, images or pq-doctor JSON</label>'
+        '<textarea id="stack-input" rows="9" placeholder="FROM nginx:1.31.11&#10;FROM python:3.14-slim&#10;# or pq-doctor JSON"></textarea>'
+        '<div class="button-row"><button class="button" type="button" id="stack-check">Check my stack</button>'
+        '<input type="file" id="stack-file" accept=".txt,.json,Dockerfile*" aria-label="Load a file"></div>'
+        '<p class="small muted" id="stack-status">Nothing leaves your browser.</p>'
+        '<div id="stack-results"></div>'
+        '</div>'
+    )
+
+
+def render_about_page(products: list[dict[str, Any]], base: str) -> str:
+    return (
+        '<div class="eyebrow">About</div>'
+        '<h1>Post-Quantum Index</h1>'
+        '<p class="lede">Measured post-quantum key-exchange readiness for the software people actually deploy, '
+        'with reproducible evidence behind every verdict.</p>'
+        '<h2>Created and maintained by</h2>'
+        '<p><strong>Marios Fakiolas</strong> builds the index and <a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor</a>. '
+        'The index is a long-running public research project: it reports measured facts, never vendor scores.</p>'
+        '<h2>How the data works</h2>'
+        '<ul>'
+        '<li><a href="/methodology/">Methodology</a> — how verdicts are measured, aged and disputed.</li>'
+        '<li><a href="/data/">Open data</a> — JSON, schemas, usage weights and the signed snapshot.</li>'
+        '<li><a href="/reports/">Verified reports</a> — findings with independent verification transcripts.</li>'
+        '<li><a href="/developers/">Build on this data</a> — versioned API, embed and packages.</li>'
+        '</ul>'
+        '<h2>Scope</h2>'
+        '<p>Transport key exchange only. Certificate signatures remain classical and are not counted. '
+        'Verdicts describe the pinned artifacts tested and are not a certification.</p>'
+    )
+
+
 def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str, Any]) -> str:
     attribution = config.get("attribution", "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld")
     license_name = config.get("data_license", "CC BY 4.0")
@@ -1876,6 +2214,9 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
         '<div class="data-grid">',
         '<a class="data-card" href="/data/latest.json"><strong>latest.json</strong><span>Every test case\'s newest result</span></a>',
         '<a class="data-card" href="/data/schema/result.schema.json"><strong>Result schema</strong><span>JSON Schema for results</span></a>',
+        '<a class="data-card" href="/data/usage.json"><strong>usage.json</strong><span>Per-version usage weights with sources and dates</span></a>',
+        '<a class="data-card" href="/data/v1/index.json"><strong>v1/index.json</strong><span>Compact versioned verdict API for tools</span></a>',
+        '<a class="data-card" href="/developers/"><strong>Build on this data</strong><span>API, embed, packages and examples</span></a>',
         '<a class="data-card" href="/data/schema/product.schema.json"><strong>Product schema</strong><span>JSON Schema for product definitions</span></a>',
         '<a class="data-card" href="/changelog/"><strong>Changelog + RSS</strong><span>Every verdict change and reason</span></a>',
         "</div>",
@@ -1957,6 +2298,29 @@ def main() -> int:
     write_file(SITE / "data" / "index.html", render_data(products, base, config))
     reports = load_reports()
     write_file(SITE / "reports" / "index.html", render_reports_index(products, reports, base))
+    write_file(SITE / "developers" / "index.html", shell(
+        title="Build on this data",
+        description="Versioned JSON API, embeddable grids, npm/PyPI packages and a browser-only stack checker for the Post-Quantum Index.",
+        products=products, active="developers",
+        breadcrumbs=[("Overview", "/"), ("Build on data", None)],
+        body=render_developers_page(products, base), canonical=f"{base}developers/", site_base=base,
+    ))
+    write_file(SITE / "stack" / "index.html", shell(
+        title="Check my stack",
+        description="Match a Dockerfile, image list or pq-doctor fleet report against the Post-Quantum Index in your browser; nothing is uploaded.",
+        products=products, active="stack",
+        breadcrumbs=[("Overview", "/"), ("Check my stack", None)],
+        body=render_stack_page(products, base), canonical=f"{base}stack/", site_base=base,
+    ))
+    write_file(SITE / "about" / "index.html", shell(
+        title="About",
+        description="Post-Quantum Index is created and maintained by Marios Fakiolas with reproducible, open evidence.",
+        products=products, active="",
+        breadcrumbs=[("Overview", "/"), ("About", None)],
+        body=render_about_page(products, base), canonical=f"{base}about/", site_base=base,
+    ))
+    data_v1 = lib.current_data_v1()
+    write_file(SITE / "data" / "v1" / "index.json", json.dumps(data_v1, indent=2, sort_keys=False) + "\n")
     for report in reports:
         write_file(
             SITE / "reports" / report["slug"] / "index.html",
@@ -1992,12 +2356,24 @@ def main() -> int:
     schema_dir.mkdir(parents=True, exist_ok=True)
     for path in sorted((lib.INDEX_DIR / "schema").glob("*.json")):
         shutil.copy2(path, schema_dir / path.name)
+    (SITE / "data" / "v1").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(lib.INDEX_DIR / "schema" / "data_v1.schema.json", SITE / "data" / "v1" / "schema.json")
+    shutil.copy2(ROOT / "index" / "site" / "stack.js", SITE / "assets" / "stack.js")
+    data_by_id = {item["id"]: item for item in data_v1.get("products", [])}
+    for product in products:
+        write_file(
+            SITE / "embed" / product["id"] / "index.html",
+            render_embed_page(product, data_by_id.get(product["id"], {"versions": [], "usage": {}}), base),
+        )
     history_src = lib.RESULTS_DIR / "history"
     if history_src.exists():
         history_dst = SITE / "data" / "history"
         history_dst.mkdir(parents=True, exist_ok=True)
         for path in sorted(history_src.glob("*.json")):
             shutil.copy2(path, history_dst / path.name)
+    usage_src = ROOT / "index" / "usage" / "weights.json"
+    if usage_src.exists():
+        shutil.copy2(usage_src, SITE / "data" / "usage.json")
     raw_src = lib.RESULTS_DIR / "raw"
     if raw_src.exists():
         for path in sorted(raw_src.rglob("*.json")):
@@ -2033,8 +2409,9 @@ def main() -> int:
     )
     write_file(SITE / "404.html", not_found)
     write_file(SITE / "robots.txt", "User-agent: *\nAllow: /\nSitemap: https://postquantumindex.org/sitemap.xml\n")
-    urls = [base, f"{base}summary/", f"{base}reports/", f"{base}changelog/", f"{base}methodology/", f"{base}data/"]
+    urls = [base, f"{base}summary/", f"{base}reports/", f"{base}developers/", f"{base}stack/", f"{base}about/", f"{base}changelog/", f"{base}methodology/", f"{base}data/"]
     urls += [f"{base}reports/{report['slug']}/" for report in reports]
+    urls += [f"{base}embed/{product['id']}/" for product in products]
     for product in products:
         urls += [f"{base}{product['id']}/{version}/" for version in lib.product_versions(product)]
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

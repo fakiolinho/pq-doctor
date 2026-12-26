@@ -6,73 +6,80 @@ versions_source: https://endoflife.date/api/httpd.json
 security_contact: https://httpd.apache.org/security_report.html
 wave: 2
 usage_rank: 4
-summary: Apache HTTP Server, tested from the official Debian and Alpine images with a minimal TLS virtual host and default configuration.
+summary: Apache HTTP Server, tested from the official Debian and Alpine images with
+  a minimal TLS virtual host and default configuration.
 check_command: pq-doctor probe https://your-server:443
 version_command: httpd -v
 published: true
 artifact_label: The official Apache httpd {version} Docker image
-cause: Apache httpd inherits the negotiated group from the OpenSSL build in its base image. Check yours with `httpd -V` and `openssl version`.
+cause: Apache httpd inherits the negotiated group from the OpenSSL build in its base
+  image. Check yours with `httpd -V` and `openssl version`.
 tls_library: OpenSSL
-tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else apk info -v | grep -E '^libssl[0-9]*-' | head -1 | sed 's/^libssl[0-9]*-//; s/-r[0-9]*$//'; fi
+tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else apk info
+  -v | grep -E '^libssl[0-9]*-' | head -1 | sed 's/^libssl[0-9]*-//; s/-r[0-9]*$//';
+  fi
 cases:
-  - version: "2.4"
-    platform: docker.io/library/httpd:2.4.72
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: default
-    variant: debian
-  - version: "2.4"
-    platform: docker.io/library/httpd:2.4.72-alpine
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: default
-    variant: alpine
-  - version: "2.4"
-    platform: docker.io/library/httpd:2.4.72
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: hybrid
-    config_label: SSLOpenSSLConfCmd Groups X25519MLKEM768
-    config_file: harness/server-tls/apache-httpd/groups.conf
-    config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
-    variant: debian
-  - version: "2.4"
-    platform: docker.io/library/httpd:2.4.72-alpine
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: hybrid
-    config_label: SSLOpenSSLConfCmd Groups X25519MLKEM768
-    config_file: harness/server-tls/apache-httpd/groups.conf
-    config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
-    variant: alpine
-  - version: "2.4"
-    platform: docker.io/library/httpd:2.4.72
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: cnsa2
-    config_label: SSLOpenSSLConfCmd Groups MLKEM1024
-    config_file: harness/server-tls/apache-httpd/cnsa2.conf
-    config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
-    variant: debian
-  - version: "2.4"
-    platform: docker.io/library/httpd:2.4.72-alpine
-    role: server
-    harness: server-tls
-    target: https://subject:443
-    check: tls
-    config: cnsa2
-    config_label: SSLOpenSSLConfCmd Groups MLKEM1024
-    config_file: harness/server-tls/apache-httpd/cnsa2.conf
-    config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
-    variant: alpine
+- version: '2.4'
+  platform: docker.io/library/httpd:2.4.72
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: debian
+- version: '2.4'
+  platform: docker.io/library/httpd:2.4.72-alpine
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: alpine
+- version: '2.4'
+  platform: docker.io/library/httpd:2.4.72
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: hybrid
+  config_label: SSLOpenSSLConfCmd Groups X25519MLKEM768
+  config_file: harness/server-tls/apache-httpd/groups.conf
+  config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
+  variant: debian
+- version: '2.4'
+  platform: docker.io/library/httpd:2.4.72-alpine
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: hybrid
+  config_label: SSLOpenSSLConfCmd Groups X25519MLKEM768
+  config_file: harness/server-tls/apache-httpd/groups.conf
+  config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
+  variant: alpine
+- version: '2.4'
+  platform: docker.io/library/httpd:2.4.72
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: cnsa2
+  config_label: SSLOpenSSLConfCmd Groups MLKEM1024
+  config_file: harness/server-tls/apache-httpd/cnsa2.conf
+  config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
+  variant: debian
+- version: '2.4'
+  platform: docker.io/library/httpd:2.4.72-alpine
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: cnsa2
+  config_label: SSLOpenSSLConfCmd Groups MLKEM1024
+  config_file: harness/server-tls/apache-httpd/cnsa2.conf
+  config_doc: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd
+  variant: alpine
 asserted: []
+usage:
+  source: dockerhub
+  repository: library/httpd

@@ -6,45 +6,49 @@ versions_source: https://endoflife.date/api/dotnet.json
 security_contact: https://github.com/dotnet/runtime/security
 wave: 2
 usage_rank: 7
-summary: .NET HttpClient from official SDK images using the runtime's default TLS settings.
+summary: .NET HttpClient from official SDK images using the runtime's default TLS
+  settings.
 check_command: dotnet run Request.cs https://your-server/cdn-cgi/trace
 version_command: dotnet --version
 published: true
 artifact_label: The official .NET {version} SDK Docker image
-cause: .NET on Linux uses the OpenSSL library in its base image and the runtime's TLS stack. Check yours with `dotnet --version` and `openssl version`.
+cause: .NET on Linux uses the OpenSSL library in its base image and the runtime's
+  TLS stack. Check yours with `dotnet --version` and `openssl version`.
 tls_library: OpenSSL
 tls_probe: openssl version
 lts_versions:
-  - "10"
+- '10'
 cases:
-  - version: "11"
-    platform: mcr.microsoft.com/dotnet/sdk:11.0
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/dotnet/Request.cs
-    client_command: dotnet run /harness/clients/dotnet/Request.cs https://subject:8443/cdn-cgi/trace
-    client_env:
-      DOTNET_CLI_HOME: /tmp/dotnet
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
-      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
-    config: default
-    variant: ubuntu
-  - version: "10"
-    platform: mcr.microsoft.com/dotnet/sdk:10.0
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/dotnet/Request.cs
-    client_command: dotnet run /harness/clients/dotnet/Request.cs https://subject:8443/cdn-cgi/trace
-    client_env:
-      DOTNET_CLI_HOME: /tmp/dotnet
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
-      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
-    config: default
-    variant: ubuntu
+- version: '11'
+  platform: mcr.microsoft.com/dotnet/sdk:11.0
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/dotnet/Request.cs
+  client_command: dotnet run /harness/clients/dotnet/Request.cs https://subject:8443/cdn-cgi/trace
+  client_env:
+    DOTNET_CLI_HOME: /tmp/dotnet
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  config: default
+  variant: ubuntu
+- version: '10'
+  platform: mcr.microsoft.com/dotnet/sdk:10.0
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/dotnet/Request.cs
+  client_command: dotnet run /harness/clients/dotnet/Request.cs https://subject:8443/cdn-cgi/trace
+  client_env:
+    DOTNET_CLI_HOME: /tmp/dotnet
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  config: default
+  variant: ubuntu
 asserted: []
+usage:
+  source: none

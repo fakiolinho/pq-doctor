@@ -6,54 +6,60 @@ versions_source: https://endoflife.date/api/perl.json
 security_contact: https://www.perl.org/secure.html
 wave: 2
 usage_rank: 10
-summary: Perl HTTPS client using IO::Socket::SSL and the OpenSSL library in its official image.
-check_command: >-
-  perl -MIO::Socket::SSL -e "print IO::Socket::SSL->new(PeerHost => 'your-server', PeerPort => 443) ? 'ok' : 'fail'"
+summary: Perl HTTPS client using IO::Socket::SSL and the OpenSSL library in its official
+  image.
+check_command: 'perl -MIO::Socket::SSL -e "print IO::Socket::SSL->new(PeerHost =>
+  ''your-server'', PeerPort => 443) ? ''ok'' : ''fail''"'
 version_command: perl -v
 published: true
 artifact_label: The official Perl {version} Docker image
-cause: Perl TLS comes from IO::Socket::SSL linked to the OpenSSL library in its image. Check yours with `perl -MIO::Socket::SSL -e 'print $IO::Socket::SSL::VERSION'` and `openssl version`.
+cause: Perl TLS comes from IO::Socket::SSL linked to the OpenSSL library in its image.
+  Check yours with `perl -MIO::Socket::SSL -e 'print $IO::Socket::SSL::VERSION'` and
+  `openssl version`.
 tls_library: OpenSSL
 tls_probe: openssl version
 cases:
-  - version: "5.42"
-    platform: docker.io/library/perl:5.42
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/perl/request.pl
-    client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
-    config: default
-    variant: debian-trixie
-  - version: "5.40"
-    platform: docker.io/library/perl:5.40
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/perl/request.pl
-    client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
-    config: default
-    variant: debian-trixie
-  - version: "5.38"
-    platform: docker.io/library/perl:5.38
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/perl/request.pl
-    client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
-    config: default
-    variant: debian-trixie
-  - version: "5.36"
-    platform: docker.io/library/perl:5.36
-    role: client
-    harness: client-tls
-    target: https://subject:8443/cdn-cgi/trace
-    check: outbound-tls
-    client_file: harness/clients/perl/request.pl
-    client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
-    config: default
-    variant: debian-bookworm
+- version: '5.42'
+  platform: docker.io/library/perl:5.42
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/perl/request.pl
+  client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-trixie
+- version: '5.40'
+  platform: docker.io/library/perl:5.40
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/perl/request.pl
+  client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-trixie
+- version: '5.38'
+  platform: docker.io/library/perl:5.38
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/perl/request.pl
+  client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-trixie
+- version: '5.36'
+  platform: docker.io/library/perl:5.36
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/perl/request.pl
+  client_command: perl /harness/clients/perl/request.pl https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-bookworm
 asserted: []
+usage:
+  source: dockerhub
+  repository: library/perl

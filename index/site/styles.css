@@ -295,6 +295,63 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .report-summary { color: var(--fg-muted); font-size: 0.84rem; line-height: 1.5; }
 .report-meta { color: var(--fg-faint); font-size: 0.72rem; margin-top: 0.55rem; font-family: var(--font-mono); }
 .table-links { white-space: nowrap; }
+.usage-share { border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); padding: 0.85rem 1rem; margin: 1rem 0 1.25rem; }
+.usage-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 1rem; margin-bottom: 0.55rem; }
+.usage-title { color: var(--fg); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.usage-basis { color: var(--fg-faint); font-size: 0.72rem; }
+.usage-bar { display: flex; height: 0.62rem; border-radius: 9999px; overflow: hidden; background: var(--bg-subtle); border: 1px solid var(--border-soft); }
+.usage-seg { display: block; height: 100%; }
+.usage-seg.usage-ready, .usage-swatch.usage-ready { background: var(--ok-fg); }
+.usage-seg.usage-after_config, .usage-swatch.usage-after_config { background: var(--warn-fg); }
+.usage-seg.usage-not_ready, .usage-swatch.usage-not_ready { background: var(--bad-fg); }
+.usage-seg.usage-unknown, .usage-swatch.usage-unknown { background: var(--unknown-fg); }
+.usage-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.55rem; color: var(--fg-muted); font-size: 0.74rem; }
+.usage-legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+.usage-legend-item strong { color: var(--fg); font-weight: 600; }
+.usage-swatch { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 9999px; }
+.product-usage { color: var(--fg-muted); font-size: 0.72rem; margin-top: 0.25rem; font-family: var(--font-mono); }
+.glance-section { margin: 1.35rem 0 1.75rem; }
+.glance-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0 0 0.6rem; }
+.glance-head h2 { margin: 0; }
+.glance-hint { color: var(--fg-faint); font-size: 0.74rem; }
+.glance-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; color: var(--fg-muted); font-size: 0.74rem; margin: 0 0 0.7rem; align-items: center; }
+.glance-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.glance-dot { display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 0.3rem; font-size: 0.65rem; font-weight: 800; line-height: 1; }
+.glance-grid { min-width: 100%; }
+.glance-grid th, .glance-grid td { padding: 0.42rem 0.65rem; }
+.glance-grid thead th:not(:first-child) { text-align: center; }
+.glance-version { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.glance-version a { color: var(--fg); text-decoration: none; }
+.glance-version a:hover { color: var(--accent-strong); }
+.glance-version.is-current { color: var(--fg); box-shadow: inset 3px 0 0 #9575cd; }
+.glance-cell { text-align: center; vertical-align: middle; min-width: 5.5rem; border-top: 1px solid var(--border-soft); }
+.glance-cell.is-current-grid { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.glance-link { display: inline-flex; align-items: center; justify-content: center; gap: 0.15rem; width: 100%; height: 100%; min-height: 1.6rem; text-decoration: none; color: inherit; }
+.glance-symbol { display: inline-grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 0.45rem; font-size: 0.86rem; font-weight: 800; line-height: 1; }
+.grid-ready .glance-symbol, .glance-dot.grid-ready { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid color-mix(in srgb, var(--ok-fg) 35%, transparent); }
+.grid-config .glance-symbol, .glance-dot.grid-config { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid color-mix(in srgb, var(--warn-fg) 35%, transparent); }
+.grid-not-ready .glance-symbol, .glance-dot.grid-not-ready { background: var(--bad-bg); color: var(--bad-fg); border: 1px solid color-mix(in srgb, var(--bad-fg) 35%, transparent); }
+.grid-unknown .glance-symbol, .glance-dot.grid-unknown { background: var(--unknown-bg); color: var(--unknown-fg); border: 1px solid var(--border); }
+.grid-note-ref { color: var(--fg-faint); font-size: 0.62rem; font-weight: 700; margin-left: 0.05rem; }
+.glance-notes { margin: 0.65rem 0 0; padding-left: 1.25rem; color: var(--fg-muted); font-size: 0.76rem; line-height: 1.5; }
+.glance-notes li { margin: 0.15rem 0; }
+.glance-notes strong { color: var(--fg); font-weight: 600; }
+.evidence-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.evidence-card > summary::-webkit-details-marker { display: none; }
+.evidence-card > summary .evidence-head { margin: 0; }
+.evidence-card[open] > summary { margin-bottom: 0.75rem; }
+.fleet-slot { margin: 0 2rem 0; padding: 0.65rem 0.9rem; border: 1px dashed var(--border); border-radius: 0.65rem; background: var(--bg-subtle); color: var(--fg-muted); font-size: 0.78rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.55rem; }
+.fleet-slot .fleet-label { color: var(--fg-faint); font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.fleet-slot strong { color: var(--fg); }
+.fleet-slot a { color: var(--accent-strong); font-weight: 600; }
+.site-footer a { color: var(--fg-muted); }
+.stack-app textarea { width: 100%; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--code-bg); color: var(--fg); font-family: var(--font-mono); font-size: 0.8rem; padding: 0.75rem; resize: vertical; }
+.stack-app input[type="file"] { color: var(--fg-muted); font-size: 0.78rem; align-self: center; }
+.stack-state { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 9999px; padding: 0.12rem 0.45rem; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+.stack-state.state-ready { background: var(--ok-bg); color: var(--ok-fg); }
+.stack-state.state-after_config { background: var(--warn-bg); color: var(--warn-fg); }
+.stack-state.state-not_ready { background: var(--bad-bg); color: var(--bad-fg); }
+.stack-state.state-unknown { background: var(--unknown-bg); color: var(--unknown-fg); }
 .pq-stale { display: inline-block; border: 1px solid var(--border); border-radius: 0.35rem; padding: 0.05rem 0.35rem; color: var(--fg-faint); font-size: 0.74rem; background: var(--surface); }
 
 .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.75rem 0; }

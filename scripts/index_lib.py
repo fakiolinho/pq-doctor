@@ -356,6 +356,32 @@ def build_result(
     return result
 
 
+def load_usage_weights() -> dict[str, Any]:
+    path = INDEX_DIR / "usage" / "weights.json"
+    if not path.exists():
+        return {"captured_at": "", "products": {}}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"captured_at": "", "products": {}}
+
+
+def current_data_v1() -> dict[str, Any]:
+    config = load_config()
+    base = str(config.get("site_url") or "https://postquantumindex.org/")
+    if not base.endswith("/"):
+        base += "/"
+    latest = load_results()
+    results = result_map(latest.get("results", []))
+    return build_data_v1(
+        [p for p in load_products() if p.get("published", True) is not False],
+        latest,
+        results,
+        load_usage_weights(),
+        base,
+    )
+
+
 def version_sort_key(version: str) -> tuple[Any, ...]:
     parts = re.findall(r"\d+|[A-Za-z]+", str(version))
     key: list[Any] = []
@@ -598,6 +624,159 @@ def markdown_cell(value: Any) -> str:
     text = "" if value is None else str(value)
     text = text.replace("\r", " ").replace("\n", " ").replace("|", "\\|")
     return text.strip()
+
+
+def usage_shares(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+    usage_entry: dict[str, Any] | None,
+) -> dict[str, Any]:
+    versions = product_versions(product)
+    entry = usage_entry or {}
+    raw_weights = entry.get("weights") or {}
+    weights: dict[str, float] = {}
+    for version in versions:
+        try:
+            value = float(raw_weights.get(str(version), 0))
+        except (TypeError, ValueError):
+            value = 0.0
+        weights[str(version)] = value
+    weighted = bool(versions) and all(weights.get(str(v), 0) > 0 for v in versions)
+    if not weighted:
+        weights = {str(v): 1.0 for v in versions}
+    buckets = {"ready": 0.0, "after_config": 0.0, "not_ready": 0.0, "unknown": 0.0}
+    total = sum(weights.values()) or 1.0
+    for version in versions:
+        headline = headline_for_version(product, version, results)["headline"]
+        if headline == HEADLINE_READY_DEFAULT:
+            bucket = "ready"
+        elif headline == HEADLINE_READY_CONFIG:
+            bucket = "after_config"
+        elif headline == HEADLINE_NOT_READY:
+            bucket = "not_ready"
+        else:
+            bucket = "unknown"
+        buckets[bucket] += weights[str(version)]
+    shares = {key: round(value * 100.0 / total, 1) for key, value in buckets.items()}
+    return {
+        "shares": shares,
+        "weighted": weighted,
+        "source": entry.get("source", "none"),
+        "basis": entry.get("basis", "unweighted"),
+        "captured_at": entry.get("captured_at", ""),
+        "note": entry.get("note", ""),
+    }
+
+
+def version_state(headline: str) -> str:
+    if headline == HEADLINE_READY_DEFAULT:
+        return "ready"
+    if headline == HEADLINE_READY_CONFIG:
+        return "after_config"
+    if headline == HEADLINE_NOT_READY:
+        return "not_ready"
+    return "unknown"
+
+
+def variant_state(product: dict[str, Any], version: str, variant: str, results: dict[str, dict[str, Any]]) -> str:
+    cases = [c for c in cases_for_version(product, version) if case_variant(c) == variant]
+    evaluated = [(c, results.get(case_key(product, c))) for c in cases]
+    known = [(c, r) for c, r in evaluated if r is not None]
+    if not known:
+        return "unknown"
+    default = [(c, r) for c, r in known if c.get("config") == "default"]
+    named = [(c, r) for c, r in known if c.get("config") != "default"]
+    if default:
+        if all(r.get("verdict") == "ready" for _, r in default):
+            return "ready"
+        if any(r.get("verdict") == "ready" for _, r in named):
+            return "after_config"
+        if all(r.get("verdict") == "unknown" for _, r in default):
+            return "unknown"
+        return "not_ready" if any(r.get("verdict") == "not_ready" for _, r in default) else "unknown"
+    if any(r.get("verdict") == "ready" for _, r in named):
+        return "after_config"
+    if all(r.get("verdict") == "unknown" for _, r in named):
+        return "unknown"
+    return "not_ready" if any(r.get("verdict") == "not_ready" for _, r in named) else "unknown"
+
+
+def build_data_v1(
+    products: list[dict[str, Any]],
+    latest: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+    usage: dict[str, Any] | None,
+    site_base: str = "https://postquantumindex.org/",
+) -> dict[str, Any]:
+    base = site_base if site_base.endswith("/") else site_base + "/"
+    usage_products = (usage or {}).get("products") or {}
+    out_products = []
+    for product in sorted(products, key=category_sort_key):
+        versions = list(reversed(product_versions(product)))
+        usage_info = usage_shares(product, results, usage_products.get(product["id"]) or {})
+        usage_info["captured_at"] = usage_info.get("captured_at") or (usage or {}).get("captured_at", "")
+        version_rows = []
+        case_rows = []
+        for version in versions:
+            info = headline_for_version(product, version, results)
+            variants = list(dict.fromkeys(case_variant(c) for c in product.get("cases") or [] if str(c["version"]) == str(version)))
+            variant_rows = []
+            for variant in variants:
+                state = variant_state(product, version, variant, results)
+                case = next(
+                    (c for c in cases_for_version(product, version) if case_variant(c) == variant and results.get(case_key(product, c))),
+                    None,
+                )
+                case_key_value = case_key(product, case) if case else None
+                variant_rows.append({
+                    "variant": variant,
+                    "state": state,
+                    "case_key": case_key_value,
+                    "evidence_url": f"{base}{product['id']}/{version}/#case-{case_key_value.replace('/', '-')}" if case_key_value else None,
+                })
+            version_rows.append({
+                "version": str(version),
+                "lts": is_lts(product, version),
+                "state": version_state(info["headline"]),
+                "headline": info["headline"],
+                "key_exchange": info.get("key_exchange") or "",
+                "variants": variant_rows,
+                "url": f"{base}{product['id']}/{version}/",
+                "last_tested": info.get("last_tested").isoformat() if info.get("last_tested") else None,
+            })
+            for case in cases_for_version(product, version):
+                result = results.get(case_key(product, case))
+                if not result:
+                    continue
+                k = case_key(product, case)
+                case_rows.append({
+                    "key": k,
+                    "version": str(version),
+                    "role": case.get("role"),
+                    "config": case.get("config"),
+                    "variant": case_variant(case),
+                    "verdict": result.get("verdict"),
+                    "key_exchange": result.get("key_exchange") or "",
+                    "evidence_level": result.get("evidence_level") or "",
+                    "cnsa2_verdict": result.get("cnsa2_verdict") or "not_measured",
+                    "url": f"{base}{product['id']}/{version}/#case-{k.replace('/', '-')}",
+                })
+        out_products.append({
+            "id": product["id"],
+            "name": product.get("name", product["id"]),
+            "category": product.get("category", ""),
+            "url": f"{base}{product['id']}/",
+            "usage": usage_info,
+            "versions": version_rows,
+            "cases": case_rows,
+        })
+    return {
+        "schema": "postquantumindex.verdicts",
+        "schema_version": "1.0",
+        "generated_at": latest.get("generated_at", ""),
+        "pq_doctor_version": latest.get("pq_doctor_version", ""),
+        "products": out_products,
+    }
 
 
 def is_lts(product: dict[str, Any], version: Any) -> bool:

@@ -50,3 +50,6 @@ cause: Erlang's ssl application inherits groups from the OpenSSL crypto library 
 tls_library: OpenSSL
 tls_probe: erl -noshell -eval 'io:format("~s (OTP ~s)~n", [element(3, hd(crypto:info_lib())),
   erlang:system_info(otp_release)]), halt().'
+usage:
+  source: dockerhub
+  repository: library/erlang

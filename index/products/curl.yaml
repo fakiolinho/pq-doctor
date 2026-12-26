@@ -138,3 +138,6 @@ cause: curl inherits the negotiated group from the OpenSSL build in its image. C
   yours with `curl --version`.
 tls_library: OpenSSL
 tls_probe: curl --version | head -1 | sed -n 's/.*OpenSSL\/\([^ ]*\).*/OpenSSL \1/p'
+usage:
+  source: dockerhub
+  repository: curlimages/curl
