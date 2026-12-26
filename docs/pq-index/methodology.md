@@ -26,11 +26,11 @@ Verdicts are derived mechanically from one pq-doctor JSON row:
 | Verdict | Shown as | Rule |
 |---|---|---|
 | `ready` | PQ ready | row status `pq`: hybrid ML-KEM negotiated or offered by default, or `sntrup761x25519` for SSH |
-| `partial` | Partly ready | row status `partial` |
+| `partial` | Partly PQ ready | row status `partial` |
 | `not_ready` | Not PQ ready | row status `not_pq` |
 | `unknown` | Could not judge | row status `unknown`, or the test failed to start or timed out |
 
-The headline per version is one of **Ready by default**, **Ready after configuration**, **Not ready**, **Could not test** or **Untested**. Each result records the measured image variant, digest, base OS and TLS library version; a failure to pull, start or probe is **Could not test** and is never rendered as a verdict. The first ready version (by default and after configuration) is the lowest tested version with a ready result; the version history walks backwards from newest until the first version that does not negotiate PQ key exchange, and stops there. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
+The headline per version is one of **PQ ready by default**, **PQ ready after configuration**, **Not PQ ready**, **Could not test** or **Untested**. Each result records the measured image variant, digest, base OS and TLS library version; a failure to pull, start or probe is **Could not test** and is never rendered as a verdict. The first ready version (by default and after configuration) is the lowest tested version with a ready result; the version history walks backwards from newest until the first version that does not negotiate PQ key exchange, and stops there. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
 
 Evidence level is stored per test case: `negotiated` (a handshake ran and the group was read back), `configured` (read from configuration/version, with no handshake possible), or `asserted` (upstream documentation only; shown as **untested** and not a published verdict).
 

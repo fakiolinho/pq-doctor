@@ -374,7 +374,7 @@ def render_overview(
     parts.append(
         '<div class="callout"><strong>How to read a verdict.</strong> '
         "PQ ready means a real handshake negotiated hybrid ML-KEM (or sntrup761x25519 for SSH). "
-        "Partly ready means part of the path is PQ. Not PQ ready is a factual default, not a security verdict. "
+        "Partly PQ ready means part of the path is PQ. Not PQ ready is a factual default, not a security verdict. "
         'Signatures and certificates are shown separately. <a href="/methodology/">Read the method</a>.</div>'
     )
 
@@ -423,15 +423,15 @@ def render_overview(
             tls_label = unique_result_values(version_results, lib.tls_library_display) if version_results else "—"
             if first_default:
                 first_text = (
-                    "Tested image ready by default"
+                    "Tested image PQ ready by default"
                     if first_default in ("latest", "rolling")
-                    else f"Tested image ready by default since {first_default}"
+                    else f"Tested image PQ ready by default since {first_default}"
                 )
             elif first_any:
                 first_text = (
-                    "Tested image ready after configuration"
+                    "Tested image PQ ready after configuration"
                     if first_any in ("latest", "rolling")
-                    else f"Tested image ready after configuration since {first_any}"
+                    else f"Tested image PQ ready after configuration since {first_any}"
                 )
             elif known_results:
                 first_text = "Tested images are not PQ ready"
@@ -697,7 +697,7 @@ def render_make_ready(
     parts: list[str] = []
     if not named_cases:
         if default_ready:
-            parts.append('<div class="callout"><strong>Ready by default.</strong> No configuration change is needed.</div>')
+            parts.append('<div class="callout"><strong>PQ ready by default.</strong> No configuration change is needed.</div>')
         elif any(lib.case_key(product, c) in results for c in cases):
             parts.append('<div class="callout">No tested configuration makes this version ready yet.</div>')
         else:
@@ -866,7 +866,7 @@ def render_distro_packaging_table(
             f'<tr><td><a class="table-action" href="{esc(version_url(distro, version))}">'
             f'{esc(distro["name"])} {esc(version)}</a></td>'
             f'<td>{esc(lib.tls_library_display(result))}</td><td>{kex_markup}</td>'
-            f'<td>{status_pill(result.get("verdict"))}</td></tr>'
+            f'<td>{headline_pill(lib.headline_for_version(distro, version, results)["headline"])}</td></tr>'
         )
     if not rows:
         return ""
@@ -1106,17 +1106,21 @@ def render_version(
         f"<h1>Is {esc(name)} {esc(version)} post-quantum ready?</h1>",
         f'<div class="answer-card"><p class="answer-sentence">{esc(sentence)}</p>'
         '<p class="scope-line"><strong>Scope:</strong> TLS key exchange only. Certificate signatures remain classical and are not counted.</p>'
-        '<dl class="fact-row">'
+        '<dl class="fact-grid">'
         f'<div class="fact"><dt>Tested as</dt><dd>{esc(exact or version)}</dd></div>'
         f'<div class="fact"><dt>Base OS</dt><dd>{esc(base_os)}</dd></div>'
         f'<div class="fact"><dt>TLS library</dt><dd>{esc(tls_display)}</dd></div>'
         f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or "—")}</dd></div>'
-        f'<div class="fact"><dt>CNSA 2.0 key exchange</dt><dd><span class="cnsa-tag {esc(cnsa2["class"])}">{esc(cnsa2["label"])}</span>'
-        f'<span class="cnsa-reason">{esc(cnsa2["reason"])}</span></dd></div>'
         f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
         f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
-        f'<div class="fact"><dt>Checked with</dt><dd>pq-doctor {esc(pq_version)}</dd></div>'
-        "</dl></div>",
+        "</dl>"
+        '<div class="cnsa-strip">'
+        '<span class="cnsa-strip-label">CNSA 2.0 key exchange</span>'
+        f'<span class="cnsa-tag {esc(cnsa2["class"])}">{esc(cnsa2["label"])}</span>'
+        f'<span class="cnsa-strip-reason">{esc(cnsa2["reason"])}</span>'
+        "</div>"
+        f'<p class="checked-line">Checked with pq-doctor {esc(pq_version)}</p>'
+        "</div>",
     ]
     if product.get("cause"):
         parts.append(
@@ -1156,9 +1160,9 @@ def render_version(
         if listed == version:
             link = '<span class="current-page-mark">This page</span>'
         else:
-            link = f'<a class="table-action" href="{esc(version_url(product, listed))}">Open →</a>'
+            link = f'<a class="table-action row-link" href="{esc(version_url(product, listed))}">Open →</a>'
         ready_mark = ' <span class="version-ready-tag">Ready since</span>' if listed == ready_since else ""
-        row_class = ' class="is-current-row"' if listed == version else ""
+        row_class = ' class="is-current-row"' if listed == version else ' class="is-clickable"'
         evidence = evidence_levels_for(product, listed, results)
         listed_exact = version_exact_labels(product, listed, results)
         exact_line = f'<span class="version-exact">tested {esc(listed_exact)}</span>' if listed_exact else ""
@@ -1194,7 +1198,7 @@ def render_version(
         'Each row jumps to the command, output and raw JSON in Evidence.</p>'
     )
     parts.append('<div class="table-wrap"><table><thead><tr>'
-                 '<th>Test</th><th>Result</th><th>Key exchange</th><th>Evidence</th>'
+                 '<th>Test</th><th>Case verdict</th><th>Key exchange</th><th>Evidence</th>'
                  '</tr></thead><tbody>')
     for case in cases:
         key = lib.case_key(product, case)
@@ -1341,13 +1345,13 @@ def render_summary(
     parts.append('<p class="lede">Counts of measured headlines by category. The index reports facts; it does not score or rank vendors.</p>')
     parts.append(
         '<div class="stats-grid">'
-        f'<div class="stat-card"><div class="stat-value">{totals["ready_default"]}</div><div class="stat-label">Ready by default</div></div>'
-        f'<div class="stat-card"><div class="stat-value">{totals["ready_config"]}</div><div class="stat-label">Ready after configuration</div></div>'
-        f'<div class="stat-card"><div class="stat-value">{totals["not_ready"]}</div><div class="stat-label">Not ready</div></div>'
+        f'<div class="stat-card"><div class="stat-value">{totals["ready_default"]}</div><div class="stat-label">PQ ready by default</div></div>'
+        f'<div class="stat-card"><div class="stat-value">{totals["ready_config"]}</div><div class="stat-label">PQ ready after configuration</div></div>'
+        f'<div class="stat-card"><div class="stat-value">{totals["not_ready"]}</div><div class="stat-label">Not PQ ready</div></div>'
         "</div>"
     )
     parts.append('<h2>Readiness by category</h2><div class="table-wrap"><table><thead><tr>'
-                 '<th>Category</th><th>Ready by default</th><th>Ready after configuration</th><th>Not ready</th></tr></thead><tbody>')
+                 '<th>Category</th><th>PQ ready by default</th><th>PQ ready after configuration</th><th>Not PQ ready</th></tr></thead><tbody>')
     for category in sorted(rows, key=lambda c: lib.CATEGORY_ORDER.index(c) if c in lib.CATEGORY_ORDER else len(lib.CATEGORY_ORDER)):
         vals = rows[category]
         untested = f'<br><span class="muted small">{vals["untested"]} untested</span>' if vals["untested"] else ""

@@ -258,7 +258,7 @@ class IndexTests(unittest.TestCase):
             self.assertTrue((out_dir / "changelog.xml").exists())
             self.assertTrue((out_dir / "data" / "latest.json").exists())
             badge = json.loads((out_dir / "badges" / "demo-2.0.json").read_text())
-            self.assertEqual(badge["message"], "Ready after configuration")
+            self.assertEqual(badge["message"], "PQ ready after configuration")
             product_page = (out_dir / "demo.md").read_text()
             self.assertIn("Is Demo post-quantum ready?", product_page)
             self.assertIn("ssl_groups = X25519MLKEM768", product_page)
