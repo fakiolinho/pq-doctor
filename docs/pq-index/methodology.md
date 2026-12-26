@@ -78,6 +78,8 @@ If more than 20% of cases in a run are unknown, the workflow does not open a pul
 
 A first “not ready” verdict for a product that has never been published is held for `notice_days` after notice to the product's security contact. `notice_days: 0` means notice is sent at publication. Notice records live in `index/notices.yaml`.
 
+The published `/data/` dataset is covered by a deterministic snapshot manifest signed with Ed25519 and ML-DSA-65. Public keys, signatures and the standalone verifier are published under `/data/signed/`; the verifier checks every file SHA-256, the aggregate tree hash and both signatures with OpenSSL 3.5+.
+
 When an index pull request is merged to `main`, the docs site is rebuilt and deployed from `main` without a release, and the standalone Compass-themed index site is deployed to `postquantumindex.org` from the same index data; `postquantumindex.com` redirects to it with a 301. Release runs still build the docs from the release tag.
 
 ## Publishing and limits
