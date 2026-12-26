@@ -1,12 +1,12 @@
 {
   "schema_version": "1.11",
   "tool": "pq-doctor",
-  "version": "0.61.0",
-  "generated_at_unix": 1798285501,
+  "version": "0.62.0",
+  "generated_at_unix": 1798321460,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:9092",
-  "hostname": "800aaac8c64b",
+  "hostname": "9ebdd3210c32",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -29,7 +29,7 @@
       "id": "maybe-tls:kafka:subject-9092",
       "layer": "kafka subject:9092",
       "status": "not_pq",
-      "detail": "TLS 1.3, classical only: X25519 (received fatal alert: UnexpectedMessage); cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, hostname does not match certificate",
+      "detail": "TLS 1.3, classical only: X25519 (received fatal alert: UnexpectedMessage); cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate",
       "check": "maybe-tls:kafka",
       "fix": {
         "summary": "kafka has TLS, but only classical key exchange.",
@@ -52,9 +52,12 @@
           "key_algorithm": "RSA",
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
-          "not_before_unix": 1798285496,
-          "not_after_unix": 1798371896,
-          "sha256": "5ea8b77f5886448a71e6872f9758dcca1d470f662e5a956f655b66ba51bfffff",
+          "is_ca": true,
+          "ski": "cbf7d74da10d7d6d25275eac6257da06b2d164a1",
+          "aki": "cbf7d74da10d7d6d25275eac6257da06b2d164a1",
+          "not_before_unix": 1798321456,
+          "not_after_unix": 1798407856,
+          "sha256": "7af44ba49d33ac75c297b7fb402c62084058bd3fe15ab40339d7e253014b522a",
           "pq": false
         },
         "chain": [
@@ -64,11 +67,14 @@
             "key_algorithm": "RSA",
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
-            "not_before_unix": 1798285496,
-            "not_after_unix": 1798371896,
-            "sha256": "5ea8b77f5886448a71e6872f9758dcca1d470f662e5a956f655b66ba51bfffff",
+            "is_ca": true,
+            "ski": "cbf7d74da10d7d6d25275eac6257da06b2d164a1",
+            "aki": "cbf7d74da10d7d6d25275eac6257da06b2d164a1",
+            "not_before_unix": 1798321456,
+            "not_after_unix": 1798407856,
+            "sha256": "7af44ba49d33ac75c297b7fb402c62084058bd3fe15ab40339d7e253014b522a",
             "pq": false,
-            "ca": false,
+            "ca": true,
             "self_signed": true,
             "issuer_name_matches": true,
             "signature_verified": true,
@@ -76,7 +82,10 @@
             "not_yet_valid": false
           }
         ],
-        "chain_valid": true,
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
         "hostname_matches": false,
         "client_auth_requested": false
       }
@@ -130,8 +139,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798371896,
-        "id": "5ea8b77f5886448a71e6872f9758dcca1d470f662e5a956f655b66ba51bfffff",
+        "not_after_unix": 1798407856,
+        "id": "7af44ba49d33ac75c297b7fb402c62084058bd3fe15ab40339d7e253014b522a",
         "rows": [
           "maybe-tls:kafka:subject-9092"
         ]
