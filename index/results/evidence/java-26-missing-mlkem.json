@@ -1,0 +1,49 @@
+{
+  "format": "postquantumindex-report-evidence/1",
+  "report": "java-26-missing-mlkem",
+  "published_at": "2026-12-26",
+  "claim": "Among the measured Eclipse Temurin JDK images, Java 25 LTS and Java 27 negotiate X25519MLKEM768 by default, while Java 26 does not; Java 26 does not report X25519MLKEM768 as a supported named group.",
+  "verification_tool": "Java SSLContext supported named groups API and direct OpenSSL 3.6.1 s_server handshakes",
+  "measured_cases": [
+    "java/25/client/default/temurin-jdk",
+    "java/26/client/default/temurin-jdk",
+    "java/27/client/default/temurin-jdk"
+  ],
+  "checks": [
+    {
+      "subject": "Supported named groups",
+      "method": "SSLContext.getDefault().getSupportedSSLParameters().getNamedGroups()",
+      "observed": [
+        "Java 25: X25519MLKEM768,x25519,secp256r1,secp384r1,secp521r1,x448,ffdhe2048,ffdhe3072,ffdhe4096,ffdhe6144,ffdhe8192",
+        "Java 26: x25519,secp256r1,secp384r1,secp521r1,x448,ffdhe2048,ffdhe3072,ffdhe4096,ffdhe6144,ffdhe8192",
+        "Java 27: X25519MLKEM768,x25519,secp256r1,secp384r1,secp521r1,x448,ffdhe2048,ffdhe3072,ffdhe4096"
+      ]
+    },
+    {
+      "subject": "TLS handshake against OpenSSL 3.6.1 server restricted to X25519MLKEM768",
+      "method": "HttpClient request from each official Temurin JDK image",
+      "observed": [
+        "Java 25: kex=proof-offer exit=0",
+        "Java 26: javax.net.ssl.SSLHandshakeException: (handshake_failure) Received fatal alert: handshake_failure exit=1",
+        "Java 27: kex=proof-offer exit=0"
+      ]
+    },
+    {
+      "subject": "TLS handshake against OpenSSL 3.6.1 server restricted to X25519",
+      "method": "HttpClient request from each official Temurin JDK image",
+      "observed": [
+        "Java 25: kex=proof-offer exit=0",
+        "Java 26: kex=proof-offer exit=0",
+        "Java 27: kex=proof-offer exit=0"
+      ]
+    },
+    {
+      "subject": "Java 26 forced group",
+      "method": "java -Djdk.tls.namedGroups=X25519MLKEM768",
+      "observed": [
+        "IllegalArgumentException: System property jdk.tls.namedGroups(X25519MLKEM768) contains no supported named groups"
+      ]
+    }
+  ],
+  "limitations": "Measured specific Temurin images above; other vendors or later 26 patch builds were not tested in this report."
+}
