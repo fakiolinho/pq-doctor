@@ -1,0 +1,36 @@
+id: mongodb
+name: MongoDB
+category: databases
+homepage: https://www.mongodb.com/
+versions_source: https://endoflife.date/api/mongodb.json
+security_contact: https://www.mongodb.com/security
+wave: 4
+usage_rank: 10
+summary: MongoDB server, tested from the official image with TLS required on 27017
+  and default OpenSSL settings.
+check_command: pq-doctor probe mongodb://your-server:27017
+version_command: mongod --version
+published: true
+artifact_label: The official MongoDB {version} Docker image
+cause: MongoDB inherits the negotiated group from the OpenSSL library in its image.
+  Check yours with `mongod --version` and `openssl version`.
+tls_library: OpenSSL
+tls_probe: openssl version
+cases:
+- version: '9.0'
+  platform: docker.io/library/mongo:9.0
+  role: server
+  harness: server-tls
+  target: mongodb://subject:27017
+  check: maybe-tls:mongodb
+  config: default
+  variant: ubuntu
+- version: '8.3'
+  platform: docker.io/library/mongo:8.3
+  role: server
+  harness: server-tls
+  target: mongodb://subject:27017
+  check: maybe-tls:mongodb
+  config: default
+  variant: ubuntu
+asserted: []

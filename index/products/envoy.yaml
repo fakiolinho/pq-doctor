@@ -1,0 +1,36 @@
+id: envoy
+name: Envoy
+category: web
+homepage: https://www.envoyproxy.io/
+versions_source: https://endoflife.date/api/envoy.json
+security_contact: https://github.com/envoyproxy/envoy/security/policy
+wave: 2
+usage_rank: 8
+summary: Envoy proxy, tested from the official image with a minimal HTTPS listener
+  and default BoringSSL settings.
+check_command: pq-doctor probe https://your-server:443
+version_command: envoy --version
+published: true
+artifact_label: The official Envoy {version} Docker image
+cause: Envoy chooses TLS groups through its bundled BoringSSL build. Check yours with
+  `envoy --version`.
+tls_library: BoringSSL
+tls_probe: envoy --version 2>&1 | grep -oE 'BoringSSL' | head -1
+cases:
+- version: '1.40'
+  platform: docker.io/envoyproxy/envoy:v1.40.2
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: ubuntu
+- version: '1.39'
+  platform: docker.io/envoyproxy/envoy:v1.39.6
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: ubuntu
+asserted: []
