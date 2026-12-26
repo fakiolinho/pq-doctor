@@ -189,24 +189,6 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
                 f'{esc(product["name"])}</a>'
             )
     parts.append("</div></nav>")
-    parts.append(
-        '<div class="sidebar-foot">'
-        '<div class="theme-switcher" role="group" aria-label="Theme">'
-        '<button class="theme-option" type="button" data-theme-choice="system" aria-pressed="true" title="System theme" aria-label="System theme">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button>'
-        '<button class="theme-option" type="button" data-theme-choice="light" aria-pressed="false" title="Light theme" aria-label="Light theme">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>'
-        '<path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>'
-        '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>'
-        '<button class="theme-option" type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme" aria-label="Dark theme">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>'
-        "</div>"
-        '<a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">GitHub</a>'
-        "</div>"
-    )
     parts.append("</aside>")
     return "".join(parts)
 
@@ -281,7 +263,21 @@ def shell(
         '<header class="topbar">'
         '<button class="icon-btn" id="menu-btn" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>'
         f'<nav class="breadcrumbs" aria-label="Breadcrumbs">{"".join(crumbs)}</nav>'
-        '<div class="top-actions"><a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">Source</a>'
+        '<div class="top-actions">'
+        '<div class="theme-switcher" role="group" aria-label="Theme">'
+        '<button class="theme-option" type="button" data-theme-choice="system" aria-pressed="true" title="System theme" aria-label="System theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button>'
+        '<button class="theme-option" type="button" data-theme-choice="light" aria-pressed="false" title="Light theme" aria-label="Light theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>'
+        '<path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>'
+        '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>'
+        '<button class="theme-option" type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme" aria-label="Dark theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>'
+        "</div>"
+        '<a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">Source</a>'
         '<a href="/methodology/">Method</a></div>'
         "</header>\n"
         f'<main class="content" id="main">{content}</main>\n'
