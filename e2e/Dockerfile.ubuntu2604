@@ -1,0 +1,15 @@
+# PQ index host fixture: ubuntu-26.04 (Ubuntu 26.04).
+FROM docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+ARG PQ_DOCTOR_BINARY=dist/pq-doctor
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      openssl nginx openssh-server curl ca-certificates ssl-cert \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /etc/ssl/openssl.conf.d /var/lib/crypto-config/profiles/current/openssl.conf.d \
+    && ssh-keygen -A && mkdir -p /run/sshd \
+    && printf '%s\n' \
+       'server { listen 443 ssl; ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem; ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key; }' \
+       > /etc/nginx/conf.d/pq.conf
+COPY ${PQ_DOCTOR_BINARY} /usr/local/bin/pq-doctor
+RUN chmod +x /usr/local/bin/pq-doctor
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief"]

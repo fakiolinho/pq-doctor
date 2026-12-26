@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798277056,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:4222",
+  "hostname": "52bda65592e7",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "nats:subject-4222",
+      "layer": "nats subject:4222",
+      "status": "not_pq",
+      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server nats-server 2.11.17; chain: self-signed certificate, hostname does not match certificate",
+      "check": "nats",
+      "fix": {
+        "summary": "NATS negotiates only classical key exchange.",
+        "steps": [
+          {
+            "text": "nats-server sets its own curve list. Up to 2.11 it is X25519, P-256, P-384, P-521 only, so even a Go 1.24+ build stays classical. From 2.12 the list starts with X25519MLKEM768. Upgrade to nats-server 2.12+."
+          },
+          {
+            "text": "If the tls block sets `curve_preferences`, add X25519MLKEM768 or remove the line."
+          },
+          {
+            "text": "Clients: Go clients built with Go 1.24+ offer it; other clients follow their runtime's TLS library."
+          }
+        ],
+        "verify": "pq-doctor probe nats://subject:4222"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "subject:4222",
+        "version": "1.3",
+        "key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA512",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "not_before_unix": 1798277055,
+          "not_after_unix": 1798363455,
+          "sha256": "c18cfd8e27d5203a39ab4c2dee858e09c90cccfdd9475c00915f8855e1f40f8f",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "not_before_unix": 1798277055,
+            "not_after_unix": 1798363455,
+            "sha256": "c18cfd8e27d5203a39ab4c2dee858e09c90cccfdd9475c00915f8855e1f40f8f",
+            "pq": false,
+            "ca": false,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": false,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "key_exchange": [
+      {
+        "family": "X25519",
+        "algorithm": "X25519",
+        "count": 1,
+        "rows": [
+          "nats:subject-4222"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "nats:subject-4222"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "nats:subject-4222"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "nats:subject-4222"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1798363455,
+        "id": "c18cfd8e27d5203a39ab4c2dee858e09c90cccfdd9475c00915f8855e1f40f8f",
+        "rows": [
+          "nats:subject-4222"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 4222,
+      "why": "probe"
+    }
+  ]
+}

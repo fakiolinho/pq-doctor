@@ -588,6 +588,10 @@ def markdown_cell(value: Any) -> str:
     return text.strip()
 
 
+def is_lts(product: dict[str, Any], version: Any) -> bool:
+    return str(version) in {str(v) for v in (product.get("lts_versions") or [])}
+
+
 def category_label(category: str) -> str:
     return CATEGORY_LABELS.get(category, category.replace("-", " ").title())
 

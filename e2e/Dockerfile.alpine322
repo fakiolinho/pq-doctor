@@ -1,0 +1,14 @@
+# PQ index host fixture: alpine-3.22 (Alpine 3.22).
+FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+ARG PQ_DOCTOR_BINARY=dist/pq-doctor
+RUN apk add --no-cache openssl nginx openssh curl ca-certificates \
+    && ssh-keygen -A \
+    && mkdir -p /run/sshd /etc/nginx/http.d /etc/ssl \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+       -keyout /etc/ssl/pq-test.key -out /etc/ssl/pq-test.crt 2>/dev/null \
+    && printf '%s\n' 'server { listen 443 ssl; ssl_certificate /etc/ssl/pq-test.crt; ssl_certificate_key /etc/ssl/pq-test.key; }' \
+       > /etc/nginx/http.d/pq.conf
+COPY ${PQ_DOCTOR_BINARY} /usr/local/bin/pq-doctor
+RUN chmod +x /usr/local/bin/pq-doctor
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief"]

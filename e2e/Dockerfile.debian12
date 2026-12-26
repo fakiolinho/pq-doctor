@@ -1,0 +1,14 @@
+# PQ index host fixture: debian-12 (Debian 12).
+FROM docker.io/library/debian:12@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+ARG PQ_DOCTOR_BINARY=dist/pq-doctor
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      openssl nginx openssh-server curl ca-certificates ssl-cert \
+    && rm -rf /var/lib/apt/lists/* \
+    && ssh-keygen -A && mkdir -p /run/sshd \
+    && printf '%s\n' \
+       'server { listen 443 ssl; ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem; ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key; }' \
+       > /etc/nginx/conf.d/pq.conf
+COPY ${PQ_DOCTOR_BINARY} /usr/local/bin/pq-doctor
+RUN chmod +x /usr/local/bin/pq-doctor
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief"]

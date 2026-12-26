@@ -11,8 +11,29 @@ check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
+- version: '42'
+  platform: docker.io/library/fedora:42
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 - version: '43'
   platform: docker.io/library/fedora:43
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+- version: '44'
+  platform: docker.io/library/fedora:44
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+- version: '45'
+  platform: docker.io/library/fedora:45
   role: server
   harness: host
   layer: System OpenSSL

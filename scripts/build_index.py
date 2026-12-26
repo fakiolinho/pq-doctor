@@ -151,6 +151,8 @@ def make_product_page(
                 if r and r.get("version_exact")
             }
             version_cell = str(version)
+            if lib.is_lts(product, version):
+                version_cell += " **LTS**"
             if versions_exact:
                 version_cell += " (tested as " + ", ".join(sorted(versions_exact)) + ")"
             default_cell = verdict_label(default_result.get("verdict")) if default_result else "Untested"

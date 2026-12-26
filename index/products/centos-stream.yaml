@@ -11,6 +11,13 @@ check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
+- version: '9'
+  platform: quay.io/centos/centos:stream9
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 - version: '10'
   platform: quay.io/centos/centos:stream10
   role: server

@@ -11,6 +11,13 @@ check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
+- version: '12'
+  platform: docker.io/library/debian:12
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 - version: '13'
   platform: docker.io/library/debian:13
   role: server

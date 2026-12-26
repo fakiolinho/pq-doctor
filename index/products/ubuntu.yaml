@@ -18,6 +18,20 @@ cases:
   check: system-openssl
   config: default
   variant: test-image
+- version: '26.04'
+  platform: docker.io/library/ubuntu:26.04
+  role: server
+  harness: host
+  check: system-openssl
+  config: default
+  variant: test-image
+- version: '26.10'
+  platform: docker.io/library/ubuntu:26.10
+  role: server
+  harness: host
+  check: system-openssl
+  config: default
+  variant: test-image
 asserted:
 - claim: Ubuntu 26.04 ships OpenSSL 3.5 and is expected to be PQ ready by default;
     add a host case when its e2e fixture exists.
@@ -27,3 +41,6 @@ cause: The distribution inherits the negotiated group from its system OpenSSL bu
   Check yours with `openssl version`.
 tls_library: OpenSSL
 tls_probe: openssl version
+lts_versions:
+- '24.04'
+- '26.04'

@@ -11,8 +11,22 @@ check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
+- version: '15.6'
+  platform: docker.io/opensuse/leap:15.6
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 - version: '16.0'
   platform: docker.io/opensuse/leap:16.0
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+- version: '16.1'
+  platform: docker.io/opensuse/leap:16.1
   role: server
   harness: host
   layer: System OpenSSL

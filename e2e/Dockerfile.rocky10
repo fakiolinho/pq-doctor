@@ -1,0 +1,15 @@
+# PQ index host fixture: rocky-10 (Rocky Linux 10).
+FROM docker.io/rockylinux/rockylinux:10@sha256:d24beedc58f79b9e0e9289fedaa4fcbcbe692b1438883a86f177fd7c51053ca8
+ARG PQ_DOCTOR_BINARY=dist/pq-doctor
+RUN dnf -y install --setopt=install_weak_deps=False openssl nginx openssh-server ca-certificates \
+    && dnf clean all \
+    && ssh-keygen -A \
+    && mkdir -p /etc/pki/nginx/private \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+       -keyout /etc/pki/nginx/private/server.key -out /etc/pki/nginx/server.crt 2>/dev/null \
+    && printf '%s\n' 'server { listen 443 ssl; ssl_certificate /etc/pki/nginx/server.crt; ssl_certificate_key /etc/pki/nginx/private/server.key; }' \
+       > /etc/nginx/conf.d/pq.conf
+COPY ${PQ_DOCTOR_BINARY} /usr/local/bin/pq-doctor
+RUN chmod +x /usr/local/bin/pq-doctor
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief"]
