@@ -1,0 +1,36 @@
+id: rabbitmq
+name: RabbitMQ
+category: messaging
+homepage: https://www.rabbitmq.com/
+versions_source: https://endoflife.date/api/rabbitmq.json
+security_contact: https://www.rabbitmq.com/security.html
+wave: 4
+usage_rank: 14
+summary: RabbitMQ server, tested from the official image with TLS enabled on 5671
+  and default OpenSSL settings.
+check_command: pq-doctor probe amqps://your-server:5671
+version_command: rabbitmqctl version
+published: true
+artifact_label: The official RabbitMQ {version} Docker image
+cause: RabbitMQ TLS uses Erlang/OTP linked to the OpenSSL library in its image. Check
+  yours with `rabbitmqctl version` and `openssl version`.
+tls_library: OpenSSL
+tls_probe: openssl version
+cases:
+- version: '4.4'
+  platform: docker.io/library/rabbitmq:4.4
+  role: server
+  harness: server-tls
+  target: amqps://subject:5671
+  check: maybe-tls:rabbitmq
+  config: default
+  variant: ubuntu
+- version: '4.3'
+  platform: docker.io/library/rabbitmq:4.3
+  role: server
+  harness: server-tls
+  target: amqps://subject:5671
+  check: maybe-tls:rabbitmq
+  config: default
+  variant: ubuntu
+asserted: []

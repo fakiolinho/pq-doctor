@@ -1,0 +1,68 @@
+id: traefik
+name: Traefik
+category: web
+homepage: https://traefik.io/
+versions_source: https://endoflife.date/api/traefik.json
+security_contact: https://github.com/traefik/traefik/security/policy
+wave: 2
+usage_rank: 7
+summary: Traefik proxy, tested from the official image with a minimal HTTPS entrypoint
+  and default TLS settings.
+check_command: pq-doctor probe https://your-server:443
+version_command: traefik version
+published: true
+artifact_label: The official Traefik {version} Docker image
+cause: Traefik uses Go crypto/tls; the Go release used to build Traefik decides the
+  default groups. Check yours with `traefik version`.
+tls_library: Go crypto/tls
+tls_probe: traefik version 2>/dev/null | grep -oE 'go1\.[0-9.]+' | head -1
+cases:
+- version: '3.8'
+  platform: docker.io/library/traefik:v3.8.3
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: alpine
+- version: '3.7'
+  platform: docker.io/library/traefik:v3.7.23
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: alpine
+- version: '3.6'
+  platform: docker.io/library/traefik:v3.6.25
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: alpine
+- version: '3.5'
+  platform: docker.io/library/traefik:v3.5.6
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: alpine
+- version: '3.4'
+  platform: docker.io/library/traefik:v3.4.5
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: alpine
+- version: '3.3'
+  platform: docker.io/library/traefik:v3.3.7
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: alpine
+asserted: []

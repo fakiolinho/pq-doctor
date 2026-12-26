@@ -1,0 +1,26 @@
+id: gnutls
+name: GnuTLS
+category: crypto-libraries
+homepage: https://www.gnutls.org/
+versions_source: https://www.gnutls.org/download.html
+security_contact: https://www.gnutls.org/security.html
+wave: 1
+usage_rank: 15
+summary: GnuTLS TLS library, tested as a TLS server with gnutls-serv from Alpine Linux and default priorities.
+check_command: pq-doctor probe tls://your-server:4433
+version_command: gnutls-cli --version | head -1
+published: true
+artifact_label: The GnuTLS {version} test image built by pq-doctor
+cause: GnuTLS chooses groups in its own library and system priority configuration. Check yours with `gnutls-cli --version`.
+tls_library: GnuTLS
+tls_probe: gnutls-cli --version | head -1 | awk '{print $2}'
+cases:
+  - version: "3.8"
+    platform: dockerfile:index/harness/server-tls/gnutls/Dockerfile
+    role: server
+    harness: server-tls
+    target: tls://subject:4433
+    check: tls
+    config: default
+    variant: alpine
+asserted: []
