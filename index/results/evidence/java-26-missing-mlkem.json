@@ -2,7 +2,7 @@
   "format": "postquantumindex-report-evidence/1",
   "report": "java-26-missing-mlkem",
   "published_at": "2026-12-26",
-  "claim": "Among the measured Eclipse Temurin JDK images, Java 25 LTS and Java 27 negotiate X25519MLKEM768 by default, while Java 26 does not; Java 26 does not report X25519MLKEM768 as a supported named group.",
+  "claim": "Among the measured Eclipse Temurin JDK images, Java 25 LTS and Java 27 negotiate X25519MLKEM768 by default, while the short-lived Java 26 release never got the group; Java 26 does not report X25519MLKEM768 as a supported named group.",
   "verification_tool": "Java SSLContext supported named groups API and direct OpenSSL 3.6.1 s_server handshakes",
   "measured_cases": [
     "java/25/client/default/temurin-jdk",
@@ -24,7 +24,7 @@
       "method": "HttpClient request from each official Temurin JDK image",
       "observed": [
         "Java 25: kex=proof-offer exit=0",
-        "Java 26: javax.net.ssl.SSLHandshakeException: (handshake_failure) Received fatal alert: handshake_failure exit=1",
+        "Java 26: Exception in thread \"main\" javax.net.ssl.SSLHandshakeException: (handshake_failure) Received fatal alert: handshake_failure exit=1",
         "Java 27: kex=proof-offer exit=0"
       ]
     },
@@ -41,9 +41,20 @@
       "subject": "Java 26 forced group",
       "method": "java -Djdk.tls.namedGroups=X25519MLKEM768",
       "observed": [
-        "IllegalArgumentException: System property jdk.tls.namedGroups(X25519MLKEM768) contains no supported named groups"
+        "Caused by: java.lang.IllegalArgumentException: System property jdk.tls.namedGroups(X25519MLKEM768) contains no supported named groups"
       ]
     }
   ],
-  "limitations": "Measured specific Temurin images above; other vendors or later 26 patch builds were not tested in this report."
+  "limitations": "Measured specific Temurin images above; other vendors or later 26 patch builds were not tested in this report.",
+  "generated_by": "scripts/verify_reports.py",
+  "references": [
+    {
+      "label": "JEP 527: Post-Quantum Hybrid Key Exchange for TLS 1.3",
+      "url": "https://openjdk.org/jeps/527"
+    },
+    {
+      "label": "JDK 25 update backport commit",
+      "url": "https://github.com/openjdk/jdk25u/commit/83e90e7d76e9ca804384d47a4d529e91f79d8981"
+    }
+  ]
 }
