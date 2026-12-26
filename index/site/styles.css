@@ -373,7 +373,11 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .fleet-sponsor-copy { color: var(--fg-muted); }
 .site-footer a { color: var(--fg-muted); }
 .stack-app textarea { width: 100%; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--code-bg); color: var(--fg); font-family: var(--font-mono); font-size: 0.8rem; padding: 0.75rem; resize: vertical; }
-.stack-app input[type="file"] { color: var(--fg-muted); font-size: 0.78rem; align-self: center; }
+.stack-file-button { position: relative; overflow: hidden; }
+.stack-file-button input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.stack-file-button:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stack-file-hint { margin: 0.75rem 0 0; }
+.stack-file-hint code { font-family: var(--font-mono); font-size: 0.78rem; }
 .stack-state { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 9999px; padding: 0.12rem 0.45rem; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
 .stack-state.state-ready { background: var(--ok-bg); color: var(--ok-fg); }
 .stack-state.state-after_config { background: var(--warn-bg); color: var(--warn-fg); }

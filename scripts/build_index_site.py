@@ -404,6 +404,7 @@ def shell(
     site_base: str = "https://postquantumindex.org/",
     page_class: str = "",
     feed_url: str = "",
+    scripts: str = "",
 ) -> str:
     crumbs = []
     for index, (label, href) in enumerate(breadcrumbs):
@@ -493,6 +494,7 @@ def shell(
         "</footer>\n"
         "</div>\n</div>\n"
         '<div class="sidebar-backdrop" id="sidebar-backdrop"></div>\n'
+        f"{scripts}\n"
         '<script src="/assets/app.js" defer></script>\n'
         "</body>\n</html>\n"
     )
@@ -2258,13 +2260,17 @@ def render_stack_page(products: list[dict[str, Any]], base: str) -> str:
     return (
         '<div class="eyebrow">Your own stack</div>'
         '<h1>Check my stack</h1>'
-        '<p class="lede">Paste a Dockerfile, a short list of images, or a pq-doctor fleet report JSON. '
+        '<p class="lede">Paste a Dockerfile, a list of image references, or a pq-doctor report JSON. '
         'The page matches it against the index in your browser. Nothing is uploaded.</p>'
         '<div class="stack-app" id="stack-app">'
-        '<label class="small muted" for="stack-input">Dockerfile, images or pq-doctor JSON</label>'
-        '<textarea id="stack-input" rows="9" placeholder="FROM nginx:1.31.11&#10;FROM python:3.14-slim&#10;# or pq-doctor JSON"></textarea>'
+        '<label class="small muted" for="stack-input">Dockerfile, image list or pq-doctor JSON</label>'
+        '<textarea id="stack-input" rows="9" placeholder="FROM nginx:1.31.11&#10;FROM python:3.14-slim&#10;# or one image per line: redis:8.4.10&#10;# or paste pq-doctor --json output"></textarea>'
         '<div class="button-row"><button class="button" type="button" id="stack-check">Check my stack</button>'
-        '<input type="file" id="stack-file" accept=".txt,.json,Dockerfile*" aria-label="Load a file"></div>'
+        '<label class="button secondary stack-file-button" for="stack-file">Load file'
+        '<input type="file" id="stack-file" accept=".txt,.json,.yaml,.yml,.env,Dockerfile,docker-compose*" aria-label="Load a file"></label></div>'
+        '<p class="small muted stack-file-hint">Accepted files: <code>Dockerfile</code>, <code>docker-compose.yml</code>, '
+        'a plain <code>.txt</code> list with one image reference per line such as <code>nginx:1.31.11</code>, '
+        'or a pq-doctor <code>--json</code> report or fleet report (<code>.json</code>).</p>'
         '<p class="small muted" id="stack-status">Nothing leaves your browser.</p>'
         '<div id="stack-results"></div>'
         '</div>'
@@ -2402,6 +2408,7 @@ def main() -> int:
         products=products, active="stack",
         breadcrumbs=[("Overview", "/"), ("Check my stack", None)],
         body=render_stack_page(products, base), canonical=f"{base}stack/", site_base=base,
+        scripts='<script src="/assets/stack.js" defer></script>',
     ))
     write_file(SITE / "about" / "index.html", shell(
         title="About",
