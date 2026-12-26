@@ -520,9 +520,10 @@ def render_overview(
                 "meta": " · ".join(meta_bits),
                 "latest": version == latest,
                 "search": " ".join([
-                    product["name"], version, category, info["headline"], exact,
+                    product["id"], product["name"], version, category, info["headline"], exact,
                     "lts" if lib.is_lts(product, version) else "",
-                    str(info.get("key_exchange") or ""), str(product.get("summary") or ""),
+                    str(info.get("key_exchange") or ""),
+                    cnsa2_version_summary(product, version, results)["label"],
                 ]).lower(),
             })
 
