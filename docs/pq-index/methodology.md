@@ -36,6 +36,10 @@ Versions that are vendor long-term support (LTS) releases carry an **LTS** label
 
 Evidence level is stored per test case: `negotiated` (a handshake ran and the group was read back), `configured` (read from configuration/version, with no handshake possible), or `asserted` (upstream documentation only; shown as **untested** and not a published verdict).
 
+## Usage-weighted share
+
+Every product page and home row shows the share of measured-version usage that is PQ ready by default, PQ ready after configuration, not ready or unknown. Weights and their provenance live in `index/usage/weights.json`, collected by `scripts/collect_usage.py` with the source URL and capture date. For Python, weights come from PyPI download statistics by Python minor version (`pypistats`, package `pip`). For container images, product definitions declare their Docker Hub repository and the collector reads per-tag `pull_count` when the public API exposes it. When a source does not expose per-version counts, the page labels the figure as an equal-weighted share of measured versions rather than pretending it is exact usage. Pulls and downloads are proxies for deployments, not counts of production servers, and they only rank measured versions—not unmeasured ones.
+
 ## Harness rules
 
 The index reuses pq-doctor's end-to-end infrastructure and never invents a verdict by parsing version strings.

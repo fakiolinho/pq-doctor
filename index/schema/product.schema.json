@@ -115,6 +115,32 @@
         "minLength": 1
       },
       "description": "Version lines that are vendor long-term support (LTS) releases."
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "dockerhub",
+            "pypi",
+            "none"
+          ]
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "package": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "description": "Where per-version usage weights come from. The collector stores fetched counts with provenance in index/usage/weights.json."
     }
   },
   "$defs": {

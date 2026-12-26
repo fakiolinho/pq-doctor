@@ -162,6 +162,26 @@ class IndexTests(unittest.TestCase):
         }
         self.assertEqual(lib.evidence_level_for(handshake, "server-tls", "X25519MLKEM768"), "negotiated")
 
+    def test_usage_shares_and_compact_dataset(self):
+        p = product([case(version="1.0"), case(version="2.0")], pid="demo")
+        results = {
+            "demo/1.0/server/default/docker": {
+                "key": "demo/1.0/server/default/docker", "id": "demo", "version": "1.0",
+                "verdict": "not_ready", "tested_at": "2027-01-04T05:00:00Z",
+            },
+            "demo/2.0/server/default/docker": {
+                "key": "demo/2.0/server/default/docker", "id": "demo", "version": "2.0",
+                "verdict": "ready", "tested_at": "2027-01-04T05:00:00Z", "key_exchange": "X25519MLKEM768",
+            },
+        }
+        entry = {"weights": {"1.0": 3, "2.0": 1}, "source": "dockerhub", "basis": "test"}
+        shares = lib.usage_shares(p, results, entry)["shares"]
+        self.assertEqual(shares["ready"], 25.0)
+        self.assertEqual(shares["not_ready"], 75.0)
+        dataset = lib.build_data_v1([p], {"generated_at": "2027-01-04T05:00:00Z"}, results, {"products": {"demo": entry}})
+        self.assertEqual(dataset["schema_version"], "1.0")
+        self.assertEqual(dataset["products"][0]["versions"][0]["state"], "ready")
+
     def test_stale_threshold(self):
         now = datetime(2027, 2, 10, tzinfo=timezone.utc)
         old = {"tested_at": "2027-01-01T00:00:00Z"}

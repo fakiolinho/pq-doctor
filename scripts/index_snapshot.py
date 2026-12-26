@@ -45,6 +45,10 @@ def published_data_files() -> dict[str, bytes]:
     if evidence_dir.exists():
         for path in sorted(evidence_dir.glob("*.json")):
             files[f"evidence/{path.name}"] = path.read_bytes()
+    usage_dir = lib.INDEX_DIR / "usage"
+    if (usage_dir / "weights.json").exists():
+        files["usage.json"] = (usage_dir / "weights.json").read_bytes()
+    files["v1/index.json"] = (json.dumps(lib.current_data_v1(), indent=2, sort_keys=False) + "\n").encode("utf-8")
     return files
 
 
