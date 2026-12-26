@@ -1,0 +1,26 @@
+id: valkey
+name: Valkey
+category: databases
+homepage: https://valkey.io/
+versions_source: https://endoflife.date/api/valkey.json
+security_contact: https://github.com/valkey-io/valkey/security/policy
+wave: 4
+usage_rank: 11
+summary: Valkey server, tested from the official image with TLS enabled on 6379 and default OpenSSL settings.
+check_command: pq-doctor probe redis://your-server:6379
+version_command: valkey-server --version
+published: true
+artifact_label: The official Valkey {version} Docker image
+cause: Valkey TLS inherits the negotiated group from the OpenSSL build in its image. Check yours with `valkey-server --version` and `openssl version`.
+tls_library: OpenSSL
+tls_probe: dpkg-query -W -f='${Version}' libssl3t64 | cut -d- -f1
+cases:
+  - version: "9.2"
+    platform: docker.io/valkey/valkey:9.2
+    role: server
+    harness: server-tls
+    target: redis://subject:6379
+    check: redis
+    config: default
+    variant: debian
+asserted: []
