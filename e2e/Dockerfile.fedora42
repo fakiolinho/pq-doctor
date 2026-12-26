@@ -1,0 +1,15 @@
+# PQ index host fixture: fedora-42 (Fedora 42).
+FROM docker.io/library/fedora:42@sha256:99e203b80b1c3d8f7e161ec10a68fd02b081ef83a3963553e513c82846b97814
+ARG PQ_DOCTOR_BINARY=dist/pq-doctor
+RUN dnf -y install --setopt=install_weak_deps=False openssl nginx openssh-server ca-certificates \
+    && dnf clean all \
+    && ssh-keygen -A \
+    && mkdir -p /etc/pki/nginx/private \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+       -keyout /etc/pki/nginx/private/server.key -out /etc/pki/nginx/server.crt 2>/dev/null \
+    && printf '%s\n' 'server { listen 443 ssl; ssl_certificate /etc/pki/nginx/server.crt; ssl_certificate_key /etc/pki/nginx/private/server.key; }' \
+       > /etc/nginx/conf.d/pq.conf
+COPY ${PQ_DOCTOR_BINARY} /usr/local/bin/pq-doctor
+RUN chmod +x /usr/local/bin/pq-doctor
+RUN printf '#!/bin/sh\nnginx; /usr/sbin/sshd; sleep 2\n' > /usr/local/bin/start-services && chmod +x /usr/local/bin/start-services
+CMD ["sh", "-c", "start-services && pq-doctor --brief"]

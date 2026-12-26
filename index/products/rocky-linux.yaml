@@ -18,6 +18,13 @@ cases:
   layer: System OpenSSL
   config: default
   variant: test-image
+- version: '10'
+  platform: docker.io/rockylinux/rockylinux:10
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 asserted: []
 artifact_label: The Rocky Linux {version} test image built by pq-doctor
 cause: Rocky Linux uses the system OpenSSL build and the RHEL crypto policy. Check

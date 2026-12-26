@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798278305,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:22",
+  "hostname": "e9e1b3005953",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "ssh:subject-22",
+      "layer": "ssh subject:22",
+      "status": "pq",
+      "detail": "OpenSSH_9.9: offers sntrup761x25519-sha512 (+2 more PQ); host key rsa-sha2-512 (classical)",
+      "check": "ssh",
+      "evidence": {
+        "protocol": "ssh",
+        "endpoint": "subject:22",
+        "version": "2.0",
+        "key_exchange": "sntrup761x25519-sha512",
+        "ssh_kex": [
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com",
+          "mlkem768x25519-sha256",
+          "curve25519-sha256",
+          "curve25519-sha256@libssh.org",
+          "ecdh-sha2-nistp256",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
+          "diffie-hellman-group-exchange-sha256",
+          "diffie-hellman-group16-sha512",
+          "diffie-hellman-group18-sha512",
+          "diffie-hellman-group14-sha256",
+          "ext-info-s",
+          "kex-strict-s-v00@openssh.com"
+        ],
+        "ssh_host_keys": [
+          "rsa-sha2-512",
+          "rsa-sha2-256",
+          "ecdsa-sha2-nistp256",
+          "ssh-ed25519"
+        ]
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-sha2-nistp256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ssh-ed25519",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-512",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 22,
+      "why": "probe"
+    }
+  ]
+}

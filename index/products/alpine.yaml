@@ -11,6 +11,34 @@ check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
 cases:
+- version: '3.21'
+  platform: docker.io/library/alpine:3.21
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+- version: '3.22'
+  platform: docker.io/library/alpine:3.22
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+- version: '3.23'
+  platform: docker.io/library/alpine:3.23
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+- version: '3.24'
+  platform: docker.io/library/alpine:3.24
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 - version: '3.25'
   platform: docker.io/library/alpine:3.25
   role: server

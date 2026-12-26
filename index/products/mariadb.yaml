@@ -6,21 +6,41 @@ versions_source: https://endoflife.date/api/mariadb.json
 security_contact: https://mariadb.org/about/security-policy/
 wave: 4
 usage_rank: 8
-summary: MariaDB server, tested from the official image with TLS enabled on 3306 and default OpenSSL settings.
+summary: MariaDB server, tested from the official image with TLS enabled on 3306 and
+  default OpenSSL settings.
 check_command: pq-doctor probe mysql://your-server:3306
 version_command: mariadbd --version
 published: true
 artifact_label: The official MariaDB {version} Docker image
-cause: MariaDB inherits the negotiated group from the OpenSSL library in its image. Check yours with `mariadbd --version` and `SHOW VARIABLES LIKE 'version_ssl_library';`.
+cause: MariaDB inherits the negotiated group from the OpenSSL library in its image.
+  Check yours with `mariadbd --version` and `SHOW VARIABLES LIKE 'version_ssl_library';`.
 tls_library: OpenSSL
 tls_probe: dpkg-query -W -f='${Version}' libssl3t64 | cut -d- -f1
 cases:
-  - version: "12.3"
-    platform: docker.io/library/mariadb:12.3
-    role: server
-    harness: server-tls
-    target: mysql://subject:3306
-    check: mysql
-    config: default
-    variant: noble
+- version: '13.1'
+  platform: docker.io/library/mariadb:13.1
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubuntu2604
+- version: '13.0'
+  platform: docker.io/library/mariadb:13.0
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubuntu2604
+- version: '12.3'
+  platform: docker.io/library/mariadb:12.3
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: noble
 asserted: []
+lts_versions:
+- '12.3'

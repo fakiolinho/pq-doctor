@@ -132,6 +132,13 @@ class IndexTests(unittest.TestCase):
         stale = lib.headline_for_version(p, "1.0", results)
         self.assertEqual(stale["headline"], lib.HEADLINE_NOT_READY)
 
+    def test_lts_versions_are_flagged_only_when_listed(self):
+        p = product([case(version="1.0"), case(version="2.0")])
+        p["lts_versions"] = ["2.0"]
+        self.assertTrue(lib.is_lts(p, "2.0"))
+        self.assertFalse(lib.is_lts(p, "1.0"))
+        self.assertFalse(lib.is_lts(product([case()]), "1.0"))
+
     def test_stale_threshold(self):
         now = datetime(2027, 2, 10, tzinfo=timezone.utc)
         old = {"tested_at": "2027-01-01T00:00:00Z"}

@@ -90,6 +90,10 @@ def headline_pill(headline: str) -> str:
     return f'<span class="status {headline_class(headline)}">{esc(headline)}</span>'
 
 
+def lts_badge(title: str = "Long-term support release") -> str:
+    return f'<span class="lts-badge" title="{esc(title)}">LTS</span>'
+
+
 def site_url(config: dict[str, Any]) -> str:
     url = str(config.get("site_url") or "https://postquantumindex.org/")
     return url if url.endswith("/") else url + "/"
@@ -434,6 +438,8 @@ def render_overview(
             exact = version_exact_labels(product, version, results)
             category = lib.category_label(product["category"])
             meta_bits = [category]
+            if lib.is_lts(product, version):
+                meta_bits.append("LTS")
             if exact:
                 meta_bits.append(f"tested as {exact}")
             if info.get("key_exchange"):
@@ -448,6 +454,7 @@ def render_overview(
                 "latest": version == latest,
                 "search": " ".join([
                     product["name"], version, category, info["headline"], exact,
+                    "lts" if lib.is_lts(product, version) else "",
                     str(info.get("key_exchange") or ""), str(product.get("summary") or ""),
                 ]).lower(),
             })
@@ -554,7 +561,9 @@ def render_overview(
                 meta_bits.append(cnsa2_version_summary(product, version, results)["label"])
             parts.append(
                 f'<a class="product-row" data-search-item data-product="{esc(product["id"])}" href="{esc(product_latest_url(product))}">'
-                f'<div><div class="product-name">{esc(product["name"])}</div>'
+                f'<div><div class="product-name">{esc(product["name"])}'
+                + (f' {lts_badge("Latest version is LTS")}' if version and lib.is_lts(product, version) else "")
+                + '</div>'
                 f'<div class="product-summary">Measured: {esc(measured_label)}</div></div>'
                 f'<div><div class="product-summary">{esc(first_text)}</div>'
                 f'<div class="product-meta-line">{esc(" · ".join(meta_bits))}</div></div>'
@@ -971,7 +980,9 @@ def render_distro_packaging_table(
         kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
         rows.append(
             f'<tr><td><a class="table-action" href="{esc(version_url(distro, version))}">'
-            f'{esc(distro["name"])} {esc(version)}</a></td>'
+            f'{esc(distro["name"])} {esc(version)}'
+            + (f' {lts_badge()}' if lib.is_lts(distro, version) else "")
+            + '</a></td>'
             f'<td>{esc(lib.tls_library_display(result))}</td><td>{kex_markup}</td>'
             f'<td>{headline_pill(lib.headline_for_version(distro, version, results)["headline"])}</td></tr>'
         )
@@ -1209,8 +1220,12 @@ def render_version(
         ("changes", "Verdict changes"),
     ]
     parts: list[str] = [
-        f'<div class="eyebrow">{esc(lib.category_label(product["category"]))} · version {esc(version)}</div>',
-        f"<h1>Is {esc(name)} {esc(version)} post-quantum ready?</h1>",
+        f'<div class="eyebrow">{esc(lib.category_label(product["category"]))} · version {esc(version)}'
+        + (f' {lts_badge()}' if lib.is_lts(product, version) else "")
+        + "</div>",
+        f"<h1>Is {esc(name)} {esc(version)} post-quantum ready?"
+        + (f" {lts_badge()}" if lib.is_lts(product, version) else "")
+        + "</h1>",
         f'<div class="answer-card"><p class="answer-sentence">{esc(sentence)}</p>'
         '<p class="scope-line"><strong>Scope:</strong> TLS key exchange only. Certificate signatures remain classical and are not counted.</p>'
         '<dl class="fact-grid">'
@@ -1268,6 +1283,7 @@ def render_version(
             link = '<span class="current-page-mark">This page</span>'
         else:
             link = f'<a class="table-action row-link" href="{esc(version_url(product, listed))}">Open →</a>'
+        lts_mark = f' {lts_badge()}' if lib.is_lts(product, listed) else ""
         ready_mark = ' <span class="version-ready-tag">Ready since</span>' if listed == ready_since else ""
         row_class = ' class="is-current-row"' if listed == version else ' class="is-clickable"'
         evidence = evidence_levels_for(product, listed, results)
@@ -1283,7 +1299,7 @@ def render_version(
         listed_cnsa = cnsa2_version_summary(product, listed, results)
         parts.append(
             f'<tr{row_class}><td><div class="version-main">'
-            f'<span class="version-number">{esc(listed)}</span>{ready_mark}{exact_line}</div></td>'
+            f'<span class="version-number">{esc(listed)}</span>{lts_mark}{ready_mark}{exact_line}</div></td>'
             f'<td><div class="status-stack">{headline_pill(listed_info["headline"])}'
             f'<span class="row-evidence">evidence: {esc(evidence)}</span>{effort}'
             f'<span class="cnsa-tag {esc(listed_cnsa["class"])}">{esc(listed_cnsa["label"])}</span></div></td>'
@@ -1483,7 +1499,9 @@ def render_summary(
         for rank, product, info in not_ready[:10]:
             parts.append(
                 f'<tr class="is-clickable"><td><a class="row-link" href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
-                f'<td>{esc(info.get("latest_version") or "—")}</td><td>{headline_pill(info.get("headline", ""))}</td>'
+                f'<td>{esc(info.get("latest_version") or "—")}'
+                + (f' {lts_badge()}' if info.get("latest_version") and lib.is_lts(product, info["latest_version"]) else "")
+                + f'</td><td>{headline_pill(info.get("headline", ""))}</td>'
                 f'<td>{str(rank) if rank < 10**9 else "—"}</td></tr>'
             )
         parts.append("</tbody></table></div>")

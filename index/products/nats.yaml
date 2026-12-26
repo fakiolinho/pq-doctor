@@ -6,20 +6,46 @@ versions_source: https://github.com/nats-io/nats-server/releases
 security_contact: https://github.com/nats-io/nats-server/security/policy
 wave: 4
 usage_rank: 13
-summary: NATS server, tested from the official Alpine image with TLS required on 4222 and default Go TLS settings.
+summary: NATS server, tested from the official Alpine image with TLS required on 4222
+  and default Go TLS settings.
 check_command: pq-doctor probe nats://your-server:4222
 version_command: nats-server --version
 published: true
 artifact_label: The official NATS {version} Docker image
-cause: NATS server uses Go crypto/tls, whose group defaults come from the Go release it was built with. Check yours with `nats-server --version`.
+cause: NATS server uses Go crypto/tls, whose group defaults come from the Go release
+  it was built with. Check yours with `nats-server --version`.
 tls_library: Go crypto/tls
 cases:
-  - version: "2.15"
-    platform: docker.io/library/nats:2.15-alpine
-    role: server
-    harness: server-tls
-    target: nats://subject:4222
-    check: nats
-    config: default
-    variant: alpine
+- version: '2.15'
+  platform: docker.io/library/nats:2.15-alpine
+  role: server
+  harness: server-tls
+  target: nats://subject:4222
+  check: nats
+  config: default
+  variant: alpine
+- version: '2.14'
+  platform: docker.io/library/nats:2.14-alpine
+  role: server
+  harness: server-tls
+  target: nats://subject:4222
+  check: nats
+  config: default
+  variant: alpine
+- version: '2.12'
+  platform: docker.io/library/nats:2.12-alpine
+  role: server
+  harness: server-tls
+  target: nats://subject:4222
+  check: nats
+  config: default
+  variant: alpine
+- version: '2.11'
+  platform: docker.io/library/nats:2.11-alpine
+  role: server
+  harness: server-tls
+  target: nats://subject:4222
+  check: nats
+  config: default
+  variant: alpine
 asserted: []

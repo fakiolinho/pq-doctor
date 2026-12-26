@@ -1,0 +1,198 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798278350,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:22",
+  "hostname": "eccc522c86ef",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "ssh:subject-22",
+      "layer": "ssh subject:22",
+      "status": "not_pq",
+      "detail": "OpenSSH_8.8: only classical key exchange (curve25519-sha256, curve25519-sha256@libssh.org, ...)",
+      "check": "ssh",
+      "fix": {
+        "summary": "The SSH server offers no post-quantum key exchange.",
+        "steps": [
+          {
+            "text": "OpenSSH 8.8 is too old for ML-KEM. Upgrade the server to OpenSSH 9.9 or newer (10.x makes mlkem768x25519-sha256 the default)."
+          },
+          {
+            "text": "Make sure any `KexAlgorithms` line puts the PQ hybrids first, or remove it to use the defaults:",
+            "code": "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256"
+          },
+          {
+            "text": "Test the config and reload (keep your current session open while you test a new login):",
+            "code": "sudo sshd -t && sudo systemctl reload ssh || sudo systemctl reload sshd"
+          }
+        ],
+        "verify": "pq-doctor probe ssh://subject:22"
+      },
+      "evidence": {
+        "protocol": "ssh",
+        "endpoint": "subject:22",
+        "version": "2.0",
+        "ssh_kex": [
+          "curve25519-sha256",
+          "curve25519-sha256@libssh.org",
+          "ecdh-sha2-nistp256",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
+          "diffie-hellman-group-exchange-sha256",
+          "diffie-hellman-group16-sha512",
+          "diffie-hellman-group18-sha512",
+          "diffie-hellman-group14-sha256"
+        ],
+        "ssh_host_keys": [
+          "rsa-sha2-512",
+          "rsa-sha2-256",
+          "ecdsa-sha2-nistp256",
+          "ssh-ed25519"
+        ]
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "key_exchange": [
+      {
+        "family": "ECDH",
+        "algorithm": "ecdh-sha2-nistp256",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "ECDH",
+        "algorithm": "ecdh-sha2-nistp384",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "ECDH",
+        "algorithm": "ecdh-sha2-nistp521",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group-exchange-sha256",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group14-sha256",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group16-sha512",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "FFDH",
+        "algorithm": "diffie-hellman-group18-sha512",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "X25519",
+        "algorithm": "curve25519-sha256",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "X25519",
+        "algorithm": "curve25519-sha256@libssh.org",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-sha2-nistp256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ssh-ed25519",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-256",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "rsa-sha2-512",
+        "role": "SSH host key",
+        "count": 1,
+        "rows": [
+          "ssh:subject-22"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 22,
+      "why": "probe"
+    }
+  ]
+}
