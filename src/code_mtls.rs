@@ -250,7 +250,7 @@ pub(crate) fn code_mtls_row(inv: &Inventory) -> Option<Finding> {
         .map(|u| Item {
             name: u.name(),
             status: Some(Status::Info),
-            detail: format!("{} — {}", u.label, u.detail),
+            detail: format!("{}: {}", u.label, u.detail),
         })
         .collect();
     let fix = remedy(

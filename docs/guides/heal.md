@@ -25,7 +25,7 @@ The plan starts with a short summary: how many actions, how they split between t
 
 ```
 4 actions fix 8 rows. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
-  Do first: 1–4
+  Do first: 1-4
   Fixes the most: 1. Upgrade Ubuntu 24.04 to 26.04 LTS (5 rows)
   Needs root: 1, 4
 ```
@@ -103,7 +103,7 @@ Each action ends with a **More** link to its entry in the [findings glossary](..
 
 ```
 4 actions fix 8 rows. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
-  Do first: 1–4
+  Do first: 1-4
   Fixes the most: 1. Upgrade Ubuntu 24.04 to 26.04 LTS (5 rows)
   Needs root: 1, 4
 

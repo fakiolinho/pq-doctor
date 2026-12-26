@@ -32,7 +32,7 @@ The TLS library most things on the host link against (nginx, curl, PHP, Postfix,
 
 - **PQ ready**: OpenSSL 3.5+ supports ML-KEM and offers it by default, and `[system_default_sect]` doesn't remove it.
 - **partly ready**: it supports ML-KEM, but the defaults don't offer it.
-- **not PQ ready**: the library refuses the group, or a `Groups` line leaves out `X25519MLKEM768`, or `MaxProtocol` is below TLS 1.3. Typical causes are OpenSSL 3.0–3.4, OpenSSL 1.1.1, macOS's LibreSSL, or an `openssl.cnf` override.
+- **not PQ ready**: the library refuses the group, or a `Groups` line leaves out `X25519MLKEM768`, or `MaxProtocol` is below TLS 1.3. Typical causes are OpenSSL 3.0-3.4, OpenSSL 1.1.1, macOS's LibreSSL, or an `openssl.cnf` override.
 - **unknown**: the version or the config could not be read; pq-doctor won't guess.
 - **Fix**: move to a distro release with OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL/Rocky 10, Fedora 42+, Alpine 3.22+), and remove `Groups`/`MaxProtocol` overrides from `openssl.cnf` or `OPENSSL_CONF`. On macOS, use Homebrew's `openssl@3` and Homebrew builds of the tools that matter.
 
@@ -540,11 +540,11 @@ One row per Azure Container Registry from `az acr list`. **PQ ready**: ACR encry
 
 ### Azure Cache for Redis encryption {#azure-redis-encryption}
 
-One row per Azure Cache for Redis cache from `az redis list`. **PQ ready**: Basic/Standard C2+ and Premium/Enterprise SKUs encrypt disks with Microsoft-managed keys by default (inferred); data in memory is not service-encrypted, so encrypt sensitive values in the application. **not PQ ready**: Basic/Standard C0/C1 SKUs have no disk encryption; move to a supported SKU/Azure Managed Redis or encrypt in the application. **info**: a metadata-reported customer-managed key (Enterprise/Enterprise Flash) is configured — verify the Key Vault key (RSA), custody and rotation — or SKU metadata is missing. Azure Cache for Redis is on a retirement timeline; prefer Azure Managed Redis where possible.
+One row per Azure Cache for Redis cache from `az redis list`. **PQ ready**: Basic/Standard C2+ and Premium/Enterprise SKUs encrypt disks with Microsoft-managed keys by default (inferred); data in memory is not service-encrypted, so encrypt sensitive values in the application. **not PQ ready**: Basic/Standard C0/C1 SKUs have no disk encryption; move to a supported SKU/Azure Managed Redis or encrypt in the application. **info**: a metadata-reported customer-managed key (Enterprise/Enterprise Flash) is configured (verify the Key Vault key (RSA), custody and rotation), or SKU metadata is missing. Azure Cache for Redis is on a retirement timeline; prefer Azure Managed Redis where possible.
 
 ### Azure Service Bus namespace encryption {#azure-servicebus-encryption}
 
-One row per Service Bus namespace from `az servicebus namespace list`. **PQ ready**: Premium namespaces use Microsoft-managed keys with Azure Storage Service Encryption for data at rest by default (inferred); verify key custody/rotation and customer-managed key requirements. **info**: customer-managed Key Vault key configured (`properties.encryption.keySource=Microsoft.KeyVault` or `keyVaultProperties`) — data is encrypted with the Microsoft-managed key wrapped by the customer-managed key; verify the Key Vault key type, custody and rotation (infrastructure double encryption is noted when `requireInfrastructureEncryption=true`); non-Premium tiers or missing metadata are also `info` because at-rest encryption metadata is not reported for them.
+One row per Service Bus namespace from `az servicebus namespace list`. **PQ ready**: Premium namespaces use Microsoft-managed keys with Azure Storage Service Encryption for data at rest by default (inferred); verify key custody/rotation and customer-managed key requirements. **info**: customer-managed Key Vault key configured (`properties.encryption.keySource=Microsoft.KeyVault` or `keyVaultProperties`): data is encrypted with the Microsoft-managed key wrapped by the customer-managed key; verify the Key Vault key type, custody and rotation (infrastructure double encryption is noted when `requireInfrastructureEncryption=true`); non-Premium tiers or missing metadata are also `info` because at-rest encryption metadata is not reported for them.
 
 ### Cloud certificates {#cloud-cert}
 

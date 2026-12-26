@@ -321,7 +321,7 @@ pub(crate) fn code_ssh_row(inv: &Inventory) -> Option<Finding> {
         .map(|u| Item {
             name: u.name(),
             status: Some(u.status),
-            detail: format!("{} = {} — {}", u.directive, u.value, u.note),
+            detail: format!("{} = {}: {}", u.directive, u.value, u.note),
         })
         .collect();
     let fix = remedy(

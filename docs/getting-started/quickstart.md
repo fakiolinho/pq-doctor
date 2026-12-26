@@ -108,7 +108,7 @@ pq-doctor heal
     Now: 2 of 10 layers PQ ready (20%).
 
     4 actions fix 8 rows. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
-      Do first: 1–4
+      Do first: 1-4
       Fixes the most: 1. Upgrade Ubuntu 24.04 to 26.04 LTS (5 rows)
       Needs root: 1, 4
 

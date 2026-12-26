@@ -8,7 +8,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - **Report a wrong verdict** with the command, the target or a minimal server config, and `--json` output.
 - **Report a security problem privately.** A false post-quantum, leaked credentials, or crafted input that crashes the tool all count. See [SECURITY.md](SECURITY.md). Please don't open a public issue for these.
-- **Add a check** for a layer you run: a database, broker, PBX, runtime or tunnel. [docs/concepts/coverage.md](docs/concepts/coverage.md) lists what's missing (rows marked "—").
+- **Add a check** for a layer you run: a database, broker, PBX, runtime or tunnel. [docs/concepts/coverage.md](docs/concepts/coverage.md) lists what's missing (rows marked "n/a").
 - **Keep the coverage guide honest.** The ecosystem moves monthly. Corrections with a link to a primary source are very welcome.
 - **Improve the docs.** If something confused you, it will confuse the next person.
 - **Propose a feature** in an issue before writing a large change.

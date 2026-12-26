@@ -879,7 +879,7 @@ mod tests {
                 Item {
                     name: "Dockerfile:11".into(),
                     status: None,
-                    detail: "final runtime stage FROM php:8.3-fpm — official image".into(),
+                    detail: "final runtime stage FROM php:8.3-fpm : official image".into(),
                 },
                 Item {
                     name: "docker-compose.yml:68".into(),

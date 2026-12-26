@@ -363,7 +363,7 @@ pub(crate) fn assess_image(image: &str, build_stage: bool) -> Assessment {
         Assessment {
             status: Status::Info,
             note: format!(
-                "Redis image {image}: TLS depends on redis-server config; config/database.php has no TLS scheme by default — use TLS in production and probe it"
+                "Redis image {image}: TLS depends on redis-server config; config/database.php has no TLS scheme by default; use TLS in production and probe it"
             ),
         }
     } else if repo == "scratch" {

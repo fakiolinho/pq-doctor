@@ -116,7 +116,7 @@ def usage_share_block(product: dict[str, Any], results: dict[str, dict[str, Any]
         basis = f"Usage-weighted by {info['basis']} (captured {info['captured_at'] or 'n/a'})"
     else:
         reason = info.get("note") or "per-version usage counts are not available for every measured line"
-        basis = f"Equal-weighted across measured versions — {reason}"
+        basis = f"Equal-weighted across measured versions ({reason})"
     segments = []
     labels = [
         ("ready", "Ready by default", "var(--ok-bg)", "var(--ok-fg)"),
@@ -254,8 +254,13 @@ def shell_highlight(text: str) -> str:
 def highlight_terminal(lines: list[str]) -> str:
     rendered: list[str] = []
     for line in lines:
+        stripped = line.strip()
         if line.startswith("$ "):
             rendered.append('<span class="o">$</span> ' + shell_highlight(line[2:]))
+            continue
+        if stripped.startswith("#"):
+            indent = line[: len(line) - len(line.lstrip())]
+            rendered.append(f'{esc(indent)}<span class="c1">{esc(stripped)}</span>')
             continue
         match = re.match(r"^\[([^\]]+)\]\s+(.*)$", line)
         if match:
@@ -273,6 +278,20 @@ def highlight_terminal(lines: list[str]) -> str:
                 )
             )
             continue
+        keyval = re.match(r"^([A-Za-z][A-Za-z0-9 _./()-]{0,42}?)(\s*[:=]\s*)(.*)$", line)
+        if keyval and not line.startswith(("New,", "OpenSSL ", "Red Hat ")):
+            rendered.append(
+                f'<span class="na">{esc(keyval.group(1))}</span>'
+                f'<span class="o">{esc(keyval.group(2))}</span>'
+                f'<span class="s2">{esc(keyval.group(3))}</span>'
+            )
+            continue
+        if any(token in stripped.lower() for token in ("alert", "handshake failure", "exception", "error:", "verify error")):
+            rendered.append(f'<span class="ne">{esc(line)}</span>')
+            continue
+        if looks_like_shell(line):
+            rendered.append(shell_highlight(line))
+            continue
         rendered.append(esc(line))
     return "\n".join(rendered)
 
@@ -280,6 +299,8 @@ def highlight_terminal(lines: list[str]) -> str:
 def highlight_code(code: str, language: str | None = None) -> tuple[str, str]:
     """Return (highlighted HTML, language name). Falls back to escaped text."""
     text = code.rstrip()
+    if language in ("console", "terminal", "output", "text"):
+        return highlight_terminal(text.splitlines()), "bash"
     if language in ("bash", "sh", "shell", "zsh") or (language is None and looks_like_shell(text)):
         return shell_highlight(text), "bash"
     if pygments_highlight is None or HtmlFormatter is None or TextLexer is None:
@@ -460,8 +481,10 @@ def shell(
         f'<main class="content" id="main">{content}</main>\n'
         '<div class="fleet-slot" role="complementary" aria-label="Sponsor">'
         '<span class="fleet-label">Sponsor</span>'
-        '<a class="fleet-sponsor" href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=fleet-slot" target="_blank" rel="noopener"><strong>Hammer Control</strong></a>'
-        '<span>— check your own fleet: scan your own hosts and CI.</span>'
+        '<a class="fleet-sponsor" href="https://hammercontrol.com/?utm_source=pq-index&utm_medium=fleet-slot" target="_blank" rel="noopener" aria-label="Hammer Control">'
+        '<img class="fleet-sponsor-logo" src="/assets/hammer-control.svg" alt="" width="30" height="30">'
+        '<span class="fleet-sponsor-name">Hammer <span class="fleet-sponsor-name-sub">Control</span></span></a>'
+        '<span class="fleet-sponsor-copy">Check your own fleet: scan your own hosts and CI.</span>'
         '</div>\n'
         '<footer class="site-footer">'
         '<span>Built and maintained by <a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC</a>.</span>'
@@ -609,7 +632,7 @@ def render_overview(
                 tested_markup = "Untested"
             exact = version_exact_labels(product, version, results) if version else ""
             measured_label = lib.artifact_label(product, version or "", exact) if version else product.get("summary", "")
-            evidence_label = evidence_levels_for(product, version, results) if version else "—"
+            evidence_label = evidence_levels_for(product, version, results) if version else "n/a"
             product_results = [r for r in results.values() if r.get("id") == product["id"]]
             known_results = [r for r in product_results if r.get("verdict") not in ("unknown", None)]
             version_results = [
@@ -617,7 +640,7 @@ def render_overview(
                 for c in (lib.cases_for_version(product, version) if version else [])
             ]
             version_results = [r for r in version_results if r]
-            tls_label = unique_result_values(version_results, lib.tls_library_display) if version_results else "—"
+            tls_label = unique_result_values(version_results, lib.tls_library_display) if version_results else "n/a"
             if first_default:
                 first_text = (
                     "Tested image PQ ready by default"
@@ -633,7 +656,7 @@ def render_overview(
             elif known_results:
                 first_text = "Tested images are not PQ ready"
             elif product_results:
-                first_text = "Could not test — harness failed"
+                first_text = "Could not test: harness failed"
             else:
                 first_text = "Untested"
             kex = str(info.get("key_exchange") or "")
@@ -762,13 +785,13 @@ def render_case_evidence(
     terminal += [
         f"[{verdict_label(verdict)}] {layer}",
         detail,
-        f"protocol={protocol or '—'} version={protocol_version or '—'}",
-        f"key_exchange={key_exchange or '—'} signature={signature or '—'}",
-        f"base_os={base_os or '—'}",
+        f"protocol={protocol or 'n/a'} version={protocol_version or 'n/a'}",
+        f"key_exchange={key_exchange or 'n/a'} signature={signature or 'n/a'}",
+        f"base_os={base_os or 'n/a'}",
         f"tls_library={tls_display}",
         f"platform={platform}",
-        f"digest={digest or '—'}",
-        f"pq_doctor_version={result.get('pq_doctor_version', '—')} tested_at={result.get('tested_at', '—')}",
+        f"digest={digest or 'n/a'}",
+        f"pq_doctor_version={result.get('pq_doctor_version', 'n/a')} tested_at={result.get('tested_at', 'n/a')}",
     ]
     terminal_id = f"term-{key.replace('/', '-')}"
     variant_label = base_os or str(result.get("variant") or lib.case_variant(case)) or "artifact"
@@ -790,21 +813,21 @@ def render_case_evidence(
     ]
     facts = [
         ("Measured artifact", artifact),
-        ("Base OS", base_os or "—"),
+        ("Base OS", base_os or "n/a"),
         ("TLS library", tls_display),
-        ("Key exchange", key_exchange or "—"),
-        ("Protocol", (protocol + (" " + protocol_version if protocol_version else "")).strip() or "—"),
-        ("Handshake signature", f"{signature or '—'} (not part of verdict)"),
+        ("Key exchange", key_exchange or "n/a"),
+        ("Protocol", (protocol + (" " + protocol_version if protocol_version else "")).strip() or "n/a"),
+        ("Handshake signature", f"{signature or 'n/a'} (not part of verdict)"),
         (
             "CNSA 2.0 key exchange",
-            f"{cnsa2_result_summary(result)['label']} — {cnsa2_result_summary(result)['reason']}",
+            f"{cnsa2_result_summary(result)['label']}: {cnsa2_result_summary(result)['reason']}",
         ),
         ("Platform", platform),
         ("Image variant", str(result.get("variant") or lib.case_variant(case))),
-        ("Digest", digest or "—"),
-        ("Evidence level", str(result.get("evidence_level") or "—")),
-        ("Finding id", str(result.get("finding_id") or "—")),
-        ("Tested", str(result.get("tested_at") or "—")),
+        ("Digest", digest or "n/a"),
+        ("Evidence level", str(result.get("evidence_level") or "n/a")),
+        ("Finding id", str(result.get("finding_id") or "n/a")),
+        ("Tested", str(result.get("tested_at") or "n/a")),
     ]
     parts.append('<dl class="evidence-facts">')
     for label, value in facts:
@@ -982,7 +1005,7 @@ def render_glance_grid(product, version, results):
             current = " is-current-grid" if listed == version else ""
             icon = grid_icon(cell["state"])
             if cell.get("key"):
-                aria = label + ((" — " + note) if note else "")
+                aria = label + ((": " + note) if note else "")
                 content = (
                     f'<a href="#case-{esc(cell["key"].replace("/", "-"))}" class="glance-link" '
                     f'aria-label="{esc(aria)}" title="{esc(aria)}">'
@@ -1012,7 +1035,7 @@ def render_glance_grid(product, version, results):
         items = []
         for note in used_notes:
             idx = next((i + 1 for i, (text, _) in enumerate(SHORT_NOTES) if text == note), 0)
-            items.append(f'<li value="{idx}"><strong>{esc(note)}</strong> — {esc(note_map.get(note, ""))}</li>')
+            items.append(f'<li value="{idx}"><strong>{esc(note)}</strong>: {esc(note_map.get(note, ""))}</li>')
         notes_html = '<ol class="glance-notes">' + "".join(items) + "</ol>"
     return (
         '<section class="glance-section" id="glance">'
@@ -1241,7 +1264,7 @@ def render_distro_packaging_table(
         if not result or result.get("verdict") in (None, "unknown"):
             continue
         kex = str(result.get("key_exchange") or "")
-        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
+        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">n/a</span>'
         rows.append(
             f'<tr><td><a class="table-action" href="{esc(version_url(distro, version))}">'
             f'{esc(distro["name"])} {esc(version)}'
@@ -1286,10 +1309,10 @@ def render_product_feed(
         description = version_sentence(product, version, results)
         first = version_results[0]
         contributions = [
-            f"Base OS: {first.get('base_os') or '—'}",
+            f"Base OS: {first.get('base_os') or 'n/a'}",
             f"TLS library: {lib.tls_library_display(first)}",
-            f"Key exchange: {info.get('key_exchange') or '—'}",
-            f"Evidence: {first.get('evidence_level') or '—'}",
+            f"Key exchange: {info.get('key_exchange') or 'n/a'}",
+            f"Evidence: {first.get('evidence_level') or 'n/a'}",
             f"Tested as: {exact or version}",
         ]
         link = f"{site_base}{product['id']}/{version}/"
@@ -1425,7 +1448,7 @@ def evidence_levels_for(
             level = str(result["evidence_level"])
             if level not in levels:
                 levels.append(level)
-    return ", ".join(levels) or "—"
+    return ", ".join(levels) or "n/a"
 
 
 def unique_result_values(version_results: list[dict[str, Any]], getter) -> str:
@@ -1434,7 +1457,7 @@ def unique_result_values(version_results: list[dict[str, Any]], getter) -> str:
         value = str(getter(result) or "").strip()
         if value and value not in values:
             values.append(value)
-    return " / ".join(values) or "—"
+    return " / ".join(values) or "n/a"
 
 
 def render_version(
@@ -1494,7 +1517,7 @@ def render_version(
         f'<div class="fact"><dt>Tested as</dt><dd>{esc(exact or version)}</dd></div>'
         f'<div class="fact"><dt>Base OS</dt><dd>{esc(base_os)}</dd></div>'
         f'<div class="fact"><dt>TLS library</dt><dd>{esc(tls_display)}</dd></div>'
-        f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or "—")}</dd></div>'
+        f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or "n/a")}</dd></div>'
         f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
         f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
         "</dl>"
@@ -1566,7 +1589,7 @@ def render_version(
         listed_exact = version_exact_labels(product, listed, results)
         exact_line = f'<span class="version-exact">tested {esc(listed_exact)}</span>' if listed_exact else ""
         kex = str(listed_info.get("key_exchange") or "")
-        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
+        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">n/a</span>'
         effort = ""
         if listed_info["headline"] == lib.HEADLINE_NOT_READY:
             rem = remediation_info(product, listed, results)
@@ -1615,9 +1638,9 @@ def render_version(
             f'<a class="table-action" href="#{esc(anchor)}">Jump to evidence ↓</a>'
             if result else '<span class="muted">Not run yet</span>'
         )
-        evidence = f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") if result else "—")}</span>'
+        evidence = f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") if result else "n/a")}</span>'
         kex = str((result or {}).get("key_exchange") or "")
-        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">—</span>'
+        kex_markup = f'<code class="kex-value">{esc(kex)}</code>' if kex else '<span class="muted">n/a</span>'
         case_cnsa = cnsa2_result_summary(result)
         parts.append(
             f'<tr><td>{case_label}</td>'
@@ -1653,7 +1676,7 @@ def render_version(
     parts.append(
         '<div class="watch-card"><p>Get notified when a verdict changes or a new version is tested.</p>'
         '<div class="watch-options">'
-        f'<div><strong>RSS</strong><a href="{esc(feed_href)}">{esc(feed_href)}</a> — add it to any feed reader.</div>'
+        f'<div><strong>RSS</strong><a href="{esc(feed_href)}">{esc(feed_href)}</a>. Add it to any feed reader.</div>'
         '<div><strong>Email</strong>Subscribe to the RSS feed with any RSS-to-email service.</div>'
         '<div><strong>Webhook</strong>Watch pushes to <code>index/results/latest.json</code> in the '
         '<a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">repository</a>, '
@@ -1780,10 +1803,10 @@ def render_summary(
         for rank, product, info in shown:
             parts.append(
                 f'<tr class="is-clickable"><td><a class="row-link" href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
-                f'<td>{esc(info.get("latest_version") or "—")}'
+                f'<td>{esc(info.get("latest_version") or "n/a")}'
                 + (f' {lts_badge()}' if info.get("latest_version") and lib.is_lts(product, info["latest_version"]) else "")
                 + f'</td><td>{headline_pill(info.get("headline", ""))}</td>'
-                f'<td>{str(rank) if rank < 10**9 else "—"}</td></tr>'
+                f'<td>{str(rank) if rank < 10**9 else "n/a"}</td></tr>'
             )
         parts.append("</tbody></table></div>")
     else:
@@ -1909,12 +1932,34 @@ def load_reports() -> list[dict[str, Any]]:
     return reports
 
 
-def render_markdown_body(body: str) -> str:
-    md = markdown.Markdown(
-        extensions=["tables", "fenced_code", "toc", "codehilite"],
-        extension_configs={"codehilite": {"guess_lang": True, "css_class": "highlight"}},
+def render_markdown_with_engine(body: str):
+    md = markdown.Markdown(extensions=["tables", "fenced_code", "toc"])
+    rendered = md.convert(body)
+
+    def replace_code(match):
+        lang = match.group(1) or ""
+        code = html.unescape(match.group(2))
+        if lang in ("", "text", "txt", "console", "output", "terminal"):
+            lang = "console"
+        return code_block(code, language=lang)
+
+    rendered = re.sub(
+        r'<pre><code(?:\s+class="language-([^"]+)")?>(.*?)</code></pre>',
+        replace_code,
+        rendered,
+        flags=re.S,
     )
-    return md.convert(body)
+    rendered = re.sub(
+        r'(<table>.*?</table>)',
+        r'<div class="table-wrap">\1</div>',
+        rendered,
+        flags=re.S,
+    )
+    return rendered, md
+
+
+def render_markdown_body(body: str) -> str:
+    return render_markdown_with_engine(body)[0]
 
 
 def render_report_evidence(slug: str, cases: list[str], results: dict[str, dict[str, Any]]) -> str:
@@ -1933,11 +1978,11 @@ def render_report_evidence(slug: str, cases: list[str], results: dict[str, dict[
         if result.get("run_url"):
             links.append(f'<a href="{esc(result["run_url"])}" target="_blank" rel="noopener">CI run</a>')
         kex_value = str(result.get("key_exchange") or "")
-        kex_cell = f'<code class="kex-value">{esc(kex_value)}</code>' if kex_value else '<span class="muted">—</span>'
+        kex_cell = f'<code class="kex-value">{esc(kex_value)}</code>' if kex_value else '<span class="muted">n/a</span>'
         rows.append(
             f'<tr><td><code>{esc(key)}</code></td>'
             f'<td>{status_pill(result.get("verdict"))}'
-            f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") or "—")}</span></td>'
+            f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") or "n/a")}</span></td>'
             f'<td>{kex_cell}</td>'
             f'<td><span class="table-links">{" · ".join(links)}</span></td></tr>'
         )
@@ -2010,7 +2055,7 @@ def render_report(
         f'<h1>{esc(report["title"])}</h1>'
         f'<p class="lede">{esc(report["description"])}</p>'
         '<div class="meta-row">'
-        f'<span class="meta-chip"><span class="status status-ready">{esc(report["status"])}</span></span>'
+        f'<span class="status status-ready">{esc(report["status"])}</span>'
         f'<span class="meta-chip">Verification: <strong>{esc(report["verification"])}</strong></span>'
         '</div>'
         + render_markdown_body(report["body"])
@@ -2033,11 +2078,7 @@ def render_methodology(products: list[dict[str, Any]], site_base: str) -> str:
     source = (ROOT / "docs" / "pq-index" / "methodology.md").read_text(encoding="utf-8")
     if source.startswith("---"):
         source = source.split("---", 2)[2]
-    md = markdown.Markdown(
-        extensions=["tables", "fenced_code", "toc", "codehilite"],
-        extension_configs={"codehilite": {"guess_lang": True, "css_class": "highlight"}},
-    )
-    rendered = md.convert(source)
+    rendered, md = render_markdown_with_engine(source)
     rendered = rendered.replace('href="data.md"', 'href="/data/"')
     rendered = rendered.replace('href="index.md"', 'href="/"')
     rendered = rendered.replace('href="methodology.md"', 'href="/methodology/"')
@@ -2073,13 +2114,13 @@ def signed_snapshot_section(site_base: str) -> str:
     )
     sigs = {item.get("algorithm"): item for item in sig_meta.get("signatures", [])}
     rows = [
-        ("Snapshot generated", esc(manifest.get("generated_at") or "—")),
+        ("Snapshot generated", esc(manifest.get("generated_at") or "n/a")),
         ("Files / bytes", f"{manifest.get('file_count', 0)} files · {manifest.get('total_bytes', 0)} bytes"),
         ("Tree SHA-256", f'<code class="digest-value">{esc(manifest.get("tree_sha256", ""))}</code>'),
     ]
     for algo in ("Ed25519", "ML-DSA-65"):
         item = sigs.get(algo, {})
-        rows.append((algo, f'<code class="digest-value">{esc(item.get("public_key_sha256", "—"))}</code>'))
+        rows.append((algo, f'<code class="digest-value">{esc(item.get("public_key_sha256", "n/a"))}</code>'))
     table = '<div class="table-wrap"><table><thead><tr><th>Signed snapshot</th><th>Value</th></tr></thead><tbody>'
     table += "".join(f"<tr><td>{label}</td><td>{value}</td></tr>" for label, value in rows)
     table += "</tbody></table></div>"
@@ -2162,7 +2203,7 @@ def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], bas
         f'<span class="meta">usage-weighted share: {data_product.get("usage", {}).get("shares", {}).get("ready", 0)}% ready</span></p>'
         f'<table><thead><tr><th>Version</th>{header}</tr></thead><tbody>'
         + "".join(rows) + "</tbody></table>"
-        '<p class="meta">✓ ready · ◐ after configuration · ✕ not ready · ? unknown — '
+        '<p class="meta">✓ ready · ◐ after configuration · ✕ not ready · ? unknown · '
         f'<a href="{esc(base)}" target="_blank" rel="noopener">Post-Quantum Index</a></p>'
         "</body></html>\n"
     )
@@ -2191,7 +2232,7 @@ def render_developers_page(products: list[dict[str, Any]], base: str) -> str:
         '<h2>Versioned JSON API</h2>'
         '<p><a href="/data/v1/index.json"><code>https://postquantumindex.org/data/v1/index.json</code></a> '
         '(<a href="/data/v1/schema.json">JSON Schema</a>). Schema <code>postquantumindex.verdicts</code> version <code>1.0</code>. '
-        'It contains compact verdicts, per-version states, variant grid cells, case keys and usage shares — no raw reports.</p>'
+        'It contains compact verdicts, per-version states, variant grid cells, case keys and usage shares, without raw reports.</p>'
         + code_block(examples, copy_id="developers-examples", language="bash")
         + '<h2>Embed one product</h2>'
         '<p>Iframe any product grid, or link directly to the page. Nothing needs an API key.</p>'
@@ -2205,7 +2246,7 @@ def render_developers_page(products: list[dict[str, Any]], base: str) -> str:
         '<ul>'
         '<li><a href="/data/#signed">Verify the signed snapshot</a> and load <code>/data/v1/index.json</code> in a CI check.</li>'
         '<li><a href="/embed/nginx/">Embed the nginx grid</a> with an iframe.</li>'
-        '<li><a href="/stack/">Check your own stack</a> by pasting a Dockerfile or pq-doctor report — parsed locally in the browser.</li>'
+        '<li><a href="/stack/">Check your own stack</a> by pasting a Dockerfile or pq-doctor report. Everything is parsed locally in the browser.</li>'
         '</ul>'
         '<h2>Usage weights</h2>'
         '<p>Per-product weights and provenance live in <a href="/data/usage.json"><code>usage.json</code></a>. '
@@ -2218,7 +2259,7 @@ def render_stack_page(products: list[dict[str, Any]], base: str) -> str:
         '<div class="eyebrow">Your own stack</div>'
         '<h1>Check my stack</h1>'
         '<p class="lede">Paste a Dockerfile, a short list of images, or a pq-doctor fleet report JSON. '
-        'The page matches it against the index in your browser — nothing is uploaded.</p>'
+        'The page matches it against the index in your browser. Nothing is uploaded.</p>'
         '<div class="stack-app" id="stack-app">'
         '<label class="small muted" for="stack-input">Dockerfile, images or pq-doctor JSON</label>'
         '<textarea id="stack-input" rows="9" placeholder="FROM nginx:1.31.11&#10;FROM python:3.14-slim&#10;# or pq-doctor JSON"></textarea>'
@@ -2241,10 +2282,10 @@ def render_about_page(products: list[dict[str, Any]], base: str) -> str:
         'The index is a long-running public research project: it reports measured facts, never vendor scores.</p>'
         '<h2>How the data works</h2>'
         '<ul>'
-        '<li><a href="/methodology/">Methodology</a> — how verdicts are measured, aged and disputed.</li>'
-        '<li><a href="/data/">Open data</a> — JSON, schemas, usage weights and the signed snapshot.</li>'
-        '<li><a href="/reports/">Verified reports</a> — findings with independent verification transcripts.</li>'
-        '<li><a href="/developers/">Build on this data</a> — versioned API, embed and packages.</li>'
+        '<li><a href="/methodology/">Methodology</a>: how verdicts are measured, aged and disputed.</li>'
+        '<li><a href="/data/">Open data</a>: JSON, schemas, usage weights and the signed snapshot.</li>'
+        '<li><a href="/reports/">Verified reports</a>: findings with independent verification transcripts.</li>'
+        '<li><a href="/developers/">Build on this data</a>: versioned API, embed and packages.</li>'
         '</ul>'
         '<h2>Scope</h2>'
         '<p>Transport key exchange only. Certificate signatures remain classical and are not counted. '
@@ -2335,6 +2376,7 @@ def main() -> int:
     shutil.copy2(ROOT / "index" / "site" / "styles.css", SITE / "assets" / "styles.css")
     shutil.copy2(ROOT / "index" / "site" / "app.js", SITE / "assets" / "app.js")
     shutil.copy2(ROOT / "docs" / "assets" / "mark.svg", SITE / "assets" / "mark.svg")
+    shutil.copy2(ROOT / "docs" / "assets" / "hammer-control.svg", SITE / "assets" / "hammer-control.svg")
     shutil.copy2(ROOT / "docs" / "assets" / "social-card.png", SITE / "assets" / "social-card.png")
 
     overview = render_overview(products, latest, results, config, now, base)

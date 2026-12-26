@@ -83,8 +83,8 @@ pq-doctor probe postgres://mydb.abc123.eu-west-1.rds.amazonaws.com
 ## What the verdict covers
 
 `probe` grades **transport key exchange**. To grade the other half of the
-handshake — certificate public keys, certificate signatures, the TLS handshake
-signature and SSH host-key algorithms — use
+handshake: certificate public keys, certificate signatures, the TLS handshake
+signature and SSH host-key algorithms, use
 [`pq-doctor signatures`](signatures.md). For certificate and SSH key files on
 disk, use [`pq-doctor keys`](keys.md).
 

@@ -528,7 +528,7 @@ v = json.load(open(os.environ["GCP_EMULATOR"], encoding="utf-8"))
 rows = [(f["check"], f["layer"], f["status"]) for f in v["findings"]]
 assert ("gcp-bucket-encryption", "Cloud Storage bucket shop-emulator", "pq") in rows, rows
 assert v.get("notes", []) == [], v.get("notes")
-print("gcp-azure-playground: ok — GCS emulator bucket row verified")
+print("gcp-azure-playground: ok: GCS emulator bucket row verified")
 PY
   docker rm -f "$container" >/dev/null 2>&1 || true
   GCS_CONTAINER=""
@@ -543,4 +543,4 @@ case "$EMULATORS" in
   *) die "unknown EMULATORS=$EMULATORS (use auto, 1 or 0)" ;;
 esac
 
-echo "gcp-azure-playground: ok — GCP/Azure contract replay verified"
+echo "gcp-azure-playground: ok: GCP/Azure contract replay verified"

@@ -1252,7 +1252,7 @@ mod tests {
     const A4_RETRY: &str = "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f\
         0f2496ba";
 
-    // RFC 9369 Appendix A.2–A.4 (QUIC v2), same payloads.
+    // RFC 9369 Appendix A.2-A.4 (QUIC v2), same payloads.
     const V2_A2_PACKET: &str = "d76b3343cf088394c8f03e5157080000449ea0c95e82ffe67b6abcdb4298b485\
         dd04de806071bf03dceebfa162e75d6c96058bdbfb127cdfcbf903388e99ad04\
         9f9a3dd4425ae4d0992cfff18ecf0fdb5a842d09747052f17ac2053d21f57c5d\

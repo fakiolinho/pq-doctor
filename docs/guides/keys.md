@@ -82,15 +82,15 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 | Asset | `pq` | `partial` | `not_pq` | `unknown` |
 |---|---|---|---|---|
 | Certificate | Public key and certificate signature both ML-DSA/SLH-DSA | One of key or signature is PQ | Both classical (RSA, ECDSA, Ed25519, ...) | Unrecognised OID/algorithm |
-| SSH public key | PQ key type (`ssh-mldsa65`, `slh-dsa`, ...) | — | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
-| PEM public key (`pem-key`) | ML-DSA/ML-KEM/SLH-DSA key | — | RSA, EC, Ed25519/Ed448 key | Unrecognised SPKI algorithm |
-| X.509 CRL (`x509-crl`) | CRL signed with ML-DSA/SLH-DSA | — | CRL signed with RSA/ECDSA/Ed25519/... | Unrecognised CRL signature algorithm |
+| SSH public key | PQ key type (`ssh-mldsa65`, `slh-dsa`, ...) | n/a | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
+| PEM public key (`pem-key`) | ML-DSA/ML-KEM/SLH-DSA key | n/a | RSA, EC, Ed25519/Ed448 key | Unrecognised SPKI algorithm |
+| X.509 CRL (`x509-crl`) | CRL signed with ML-DSA/SLH-DSA | n/a | CRL signed with RSA/ECDSA/Ed25519/... | Unrecognised CRL signature algorithm |
 | SSH certificate (`ssh-cert`) | Leaf key and signing CA key are PQ | One of leaf key or CA key is PQ | Leaf and CA keys are classical | Leaf or CA key algorithm unrecognised |
 
 SSH certificate rows also show `CA signature verified` / `CA signature does not verify` / `CA signature not verified (algorithm unsupported)` and expired or not-yet-valid dates; validity/signature findings are informational and do not change the algorithm verdict.
-| JKS private-key entry (`keystore-private-key`) | Leaf certificate public key is ML-DSA/SLH-DSA | — | Leaf certificate public key is classical | Leaf certificate algorithm unknown; no chain present is `info` |
-| Keystore/truststore metadata (`keystore`) | — | — | — | Always `info` (never a verdict): JKS entry counts, or format-only notice for PKCS#12/JCEKS/BCFKS/unparsed files |
-| Private-key header (`private-key`) | — | — | — | Always `info`: PEM/OpenSSH private-key block detected by header only; body never decoded, decrypted, parsed or printed |
+| JKS private-key entry (`keystore-private-key`) | Leaf certificate public key is ML-DSA/SLH-DSA | n/a | Leaf certificate public key is classical | Leaf certificate algorithm unknown; no chain present is `info` |
+| Keystore/truststore metadata (`keystore`) | n/a | n/a | n/a | Always `info` (never a verdict): JKS entry counts, or format-only notice for PKCS#12/JCEKS/BCFKS/unparsed files |
+| Private-key header (`private-key`) | n/a | n/a | n/a | Always `info`: PEM/OpenSSH private-key block detected by header only; body never decoded, decrypted, parsed or printed |
 | JWK key (`jwk-key`) | AKP `ML-DSA*`/`ML-KEM*`/`SLH-DSA` | `partial` is not produced (v1) | RSA, EC, OKP (Ed25519/Ed448/X25519/X448), DSA | Unknown `kty`/algorithm; `oct` symmetric is `info` |
 
 Each row carries its evidence: certificates (including those inside JKS files)

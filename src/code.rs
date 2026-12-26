@@ -4955,7 +4955,7 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
                 name: format!("{}:{}", stage.path, stage.line),
                 status: item_status,
                 detail: format!(
-                    "final runtime stage FROM {}{alias} — {}",
+                    "final runtime stage FROM {}{alias}: {}",
                     stage.image, assessment.note
                 ),
             });
@@ -4964,7 +4964,7 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
                 name: format!("{}:{}", stage.path, stage.line),
                 status: item_status,
                 detail: format!(
-                    "build stage FROM {}{alias} — {}",
+                    "build stage FROM {}{alias}: {}",
                     stage.image, assessment.note
                 ),
             });
@@ -4977,7 +4977,7 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
             name: format!("{}:{}", image.path, image.line),
             status: item_status,
             detail: format!(
-                "compose service '{}' image {} — {}",
+                "compose service '{}' image {}: {}",
                 image.service, image.image, assessment.note
             ),
         });

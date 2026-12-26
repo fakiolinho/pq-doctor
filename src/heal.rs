@@ -2483,12 +2483,12 @@ pub fn plan(findings: &[Finding]) -> Vec<Action> {
     actions
 }
 
-/// `1–3` or `4`.
+/// `1-3` or `4`.
 fn span(nums: &[usize]) -> String {
     match nums {
         [] => String::new(),
         [one] => one.to_string(),
-        [first, .., last] if last - first + 1 == nums.len() => format!("{first}–{last}"),
+        [first, .., last] if last - first + 1 == nums.len() => format!("{first}-{last}"),
         _ => nums
             .iter()
             .map(|n| n.to_string())
@@ -3844,7 +3844,7 @@ mod tests {
             "{s}"
         );
         assert!(
-            lines[1].contains("Do first: 1–")
+            lines[1].contains("Do first: 1-")
                 && lines[1].contains(&format!("Optional: {}", actions.len())),
             "{s}"
         );
@@ -3853,7 +3853,7 @@ mod tests {
             "{s}"
         );
         assert!(lines[3].starts_with("  Needs root: 1"), "{s}");
-        assert_eq!(span(&[1, 2, 3]), "1–3");
+        assert_eq!(span(&[1, 2, 3]), "1-3");
         assert_eq!(span(&[2, 5]), "2, 5");
         assert_eq!(span(&[4]), "4");
         // Nothing needs root: say so.

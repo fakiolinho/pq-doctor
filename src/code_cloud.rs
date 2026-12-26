@@ -1180,7 +1180,7 @@ pub(crate) fn cloud_tls_row(inv: &Inventory) -> Option<Finding> {
         .map(|i| Item {
             name: i.name(),
             status: Some(i.grade.status()),
-            detail: format!("{} — {}", i.label, i.detail),
+            detail: format!("{}: {}", i.label, i.detail),
         })
         .collect();
     let fix = remedy(
@@ -1220,7 +1220,7 @@ pub(crate) fn cloud_storage_row(inv: &Inventory) -> Option<Finding> {
         .map(|i| Item {
             name: i.name(),
             status: Some(i.grade.status()),
-            detail: format!("{} — {}", i.label, i.detail),
+            detail: format!("{}: {}", i.label, i.detail),
         })
         .collect();
     let fix = remedy(

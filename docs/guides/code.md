@@ -61,7 +61,7 @@ warn when the active driver may not be `pgsql`:
 
 ```text
 Safe fix (1):
-  config/database.php:78 — set PostgreSQL sslmode default from prefer to verify-full
+  config/database.php:78: set PostgreSQL sslmode default from prefer to verify-full
     Why: sslmode=prefer tries TLS but silently falls back to plaintext ...
     Before applying: The PostgreSQL server must have TLS enabled and the app must trust its CA certificate (sslrootcert or the system trust store) ...
 How to apply:
@@ -107,7 +107,7 @@ In GitHub Actions:
 | `code-ruby-tls` | not PQ ready | Ruby TLS pins that prevent TLS 1.3 or hybrid ML-KEM: `max_version` / `ssl_version` below TLS 1.3 or `OP_NO_TLSv1_3`. |
 | `code-rust-tls` | not PQ ready | Rust TLS pins that prevent TLS 1.3 or hybrid ML-KEM: rustls `with_protocol_versions` restricted below TLS 1.3, `max_protocol_version` / `max_proto_version` below TLS 1.3, or `NO_TLSV1_3`. |
 | `code-openssl-conf` | not PQ ready | An `openssl*.cnf` in the source tree whose `Groups`/`Curves` override leaves ML-KEM out. |
-| `code-laravel-db` | not PQ ready / info | Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is not PQ ready because it permits plaintext fallback and skips certificate/hostname verification; `require`/`verify-*` is info because TLS is required but the negotiated group still depends on the runtime — probe the real endpoint. Also cross-checks the Dockerfile's `pdo_pgsql`/`pdo_mysql` extensions against the config fallback (for example warning that a `mysql` fallback + `pdo_pgsql` build points to PostgreSQL). |
+| `code-laravel-db` | not PQ ready / info | Laravel's PostgreSQL `sslmode` in `config/database.php`. `disable` is not PQ ready (plaintext); `prefer`/`allow` is not PQ ready because it permits plaintext fallback and skips certificate/hostname verification; `require`/`verify-*` is info because TLS is required but the negotiated group still depends on the runtime; probe the real endpoint. Also cross-checks the Dockerfile's `pdo_pgsql`/`pdo_mysql` extensions against the config fallback (for example warning that a `mysql` fallback + `pdo_pgsql` build points to PostgreSQL). |
 | `code-php-runtime` | info | PHP/Laravel version constraints and outbound HTTP call sites (`Http::`, Guzzle, `curl_init`). PHP's OpenSSL decides outbound HTTPS, mail and database TLS, so source code alone cannot prove ML-KEM; upgrade the runtime (OpenSSL 3.5+) and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-node-runtime` | info | Server-side Node/TypeScript version constraints (or `.nvmrc`/`.node-version`) and outbound HTTP call sites (`fetch()`, `axios`, `http(s).request/get`). Browser/frontend files (`resources/`, `public/`, `.tsx/.jsx`, React/Vue/Svelte, `document`/`window`) and build-tooling files (`vite.config.*`, `eslint.config.*`, `scripts/`, `docs/`, etc.) are not counted as Node runtime; browser TLS depends on the visitor/CDN. Upgrade server Node to a build with OpenSSL 3.5+ and confirm with `pq-doctor scan` or `pq-doctor probe`. |
 | `code-go-runtime` | info | The `go.mod` Go/toolchain version and outbound HTTP/gRPC/TLS call sites (`net/http`, gRPC, `crypto/tls`). Go's `crypto/tls` decides outbound TLS (Go 1.24+ enables X25519MLKEM768 by default), but the deployed build and runtime still need confirming with `pq-doctor scan` and `pq-doctor probe`. |

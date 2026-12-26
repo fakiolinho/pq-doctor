@@ -500,7 +500,7 @@ def artifact_label(product: dict[str, Any], version: str, version_exact: str = "
 
 def tls_library_display(result: dict[str, Any] | None) -> str:
     if not result:
-        return "—"
+        return "n/a"
     library = str(result.get("tls_library") or "").strip()
     version = str(result.get("tls_version") or "").strip()
     version = re.sub(r"\s*\(Library:.*$", "", version)
@@ -511,7 +511,7 @@ def tls_library_display(result: dict[str, Any] | None) -> str:
     )
     version = re.sub(r"\s+\d{4}-\d{2}-\d{2}$", "", version)
     if not version:
-        return library or "—"
+        return library or "n/a"
     if library and not version.lower().startswith(library.lower()):
         return f"{library} {version}"
     return version

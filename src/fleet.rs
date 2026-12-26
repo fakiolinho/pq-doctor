@@ -334,7 +334,7 @@ impl Asset {
         if self.scope == "host" {
             &self.os
         } else {
-            "–"
+            "n/a"
         }
     }
 }
@@ -766,7 +766,7 @@ impl Fleet {
 fn pct(c: &Coverage) -> String {
     c.percent
         .map(|p| format!("{p}%"))
-        .unwrap_or_else(|| "–".into())
+        .unwrap_or_else(|| "n/a".into())
 }
 
 /// At most `n` characters, with `…` when cut.
@@ -1316,14 +1316,14 @@ mod tests {
             } else {
                 assert_eq!(
                     (a.asset_os(), a.group.as_str()),
-                    ("–", "not a host audit"),
+                    ("n/a", "not a host audit"),
                     "{}",
                     a.scope
                 );
             }
         }
         let md = markdown(&f, &GroupBy::Asset);
-        assert!(md.contains("| p-ecs | ecs | unsigned | – |"), "{md}");
+        assert!(md.contains("| p-ecs | ecs | unsigned | n/a |"), "{md}");
     }
 
     #[test]

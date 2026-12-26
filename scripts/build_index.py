@@ -162,7 +162,7 @@ def make_product_page(
                 config_parts.append(
                     f"{lib.markdown_cell(label)}: {verdict_label(r.get('verdict') if r else None)}"
                 )
-            config_cell = "<br>".join(config_parts) if config_parts else "—"
+            config_cell = "<br>".join(config_parts) if config_parts else "n/a"
             seen = default_result or next((r for _, r in named_results if r), None)
             key_exchange = seen.get("key_exchange", "") if seen else ""
             signature = seen.get("signature", "") if seen else ""
@@ -190,15 +190,15 @@ def make_product_page(
                         lib.markdown_cell(role),
                         lib.markdown_cell(default_cell),
                         config_cell,
-                        lib.markdown_cell(key_exchange or "—"),
-                        lib.markdown_cell(signature or "—"),
+                        lib.markdown_cell(key_exchange or "n/a"),
+                        lib.markdown_cell(signature or "n/a"),
                         marker,
                     ]
                 )
                 + " |"
             )
     if not any_rows:
-        lines.append("| Untested | — | Untested | — | — | — | Untested |")
+        lines.append("| Untested | n/a | Untested | n/a | n/a | n/a | Untested |")
     lines.append("")
 
     # Make it ready
@@ -250,7 +250,7 @@ def make_product_page(
         lines.append("These claims come from upstream documentation only and are not measured verdicts.")
         lines.append("")
         for item in asserted:
-            lines.append(f"- {item.get('claim')} — [source]({item.get('source')}) (untested)")
+            lines.append(f"- {item.get('claim')}: [source]({item.get('source')}) (untested)")
         lines.append("")
 
     # Check your own
@@ -283,13 +283,13 @@ def make_product_page(
             digest = str(result["platform_digest"])
             short = digest[:19] + "…" if len(digest) > 20 else digest
             platform = f"{platform}<br>`{short}`"
-        run_cell = "—"
+        run_cell = "n/a"
         if result:
             if result.get("run_url"):
                 run_cell = f"[run]({result['run_url']})"
             raw_url = product_evidence_url(result.get("raw_report"))
             if raw_url:
-                run_cell += f" · [raw]({raw_url})" if run_cell != "—" else f"[raw]({raw_url})"
+                run_cell += f" · [raw]({raw_url})" if run_cell != "n/a" else f"[raw]({raw_url})"
             if result.get("verdict") == "unknown" and result.get("detail"):
                 run_cell += f"<br>{lib.markdown_cell(result['detail'][:200])}"
         lines.append(
@@ -297,7 +297,7 @@ def make_product_page(
             + (
                 f"[raw report]({product_evidence_url(result.get('raw_report'))})"
                 if result and result.get("raw_report")
-                else "—"
+                else "n/a"
             )
             + " |"
         )
@@ -316,7 +316,7 @@ def make_product_page(
         lines.append("| Date | Case | From | To | Cause | Note | Run |")
         lines.append("|---|---|---|---|---|---|---|")
         for entry in product_changes:
-            run = f"[run]({entry['run_url']})" if entry.get("run_url") else "—"
+            run = f"[run]({entry['run_url']})" if entry.get("run_url") else "n/a"
             lines.append(
                 "| "
                 + " | ".join(
@@ -432,10 +432,10 @@ def make_overview_page(
                 + " | ".join(
                     [
                         f"[{lib.markdown_cell(product['name'])}]({product['id']}.md)",
-                        lib.markdown_cell(latest or "—"),
+                        lib.markdown_cell(latest or "n/a"),
                         lib.markdown_cell(info["headline"]),
-                        lib.markdown_cell(first_default or "—"),
-                        lib.markdown_cell(first_any or "—"),
+                        lib.markdown_cell(first_default or "n/a"),
+                        lib.markdown_cell(first_any or "n/a"),
                         marker,
                     ]
                 )
@@ -539,9 +539,9 @@ def make_summary_page(
         lines.append("| Product | Latest version | Headline | Usage rank |")
         lines.append("|---|---|---|---|")
         for rank, product, info in not_ready[:10]:
-            shown_rank = str(rank) if rank < 10**9 else "—"
+            shown_rank = str(rank) if rank < 10**9 else "n/a"
             lines.append(
-                f"| [{lib.markdown_cell(product['name'])}]({product['id']}.md) | {lib.markdown_cell(info.get('latest_version') or '—')} | {lib.markdown_cell(info.get('headline'))} | {shown_rank} |"
+                f"| [{lib.markdown_cell(product['name'])}]({product['id']}.md) | {lib.markdown_cell(info.get('latest_version') or 'n/a')} | {lib.markdown_cell(info.get('headline'))} | {shown_rank} |"
             )
     else:
         lines.append("No ranked non-ready products yet. Add `usage_rank` to product definitions as products are measured.")
@@ -595,13 +595,13 @@ def make_changelog_page(
         for entry in sorted_entries:
             key = str(entry.get("key", ""))
             product_id = key.split("/", 1)[0]
-            run = f"[run]({entry['run_url']})" if entry.get("run_url") else "—"
+            run = f"[run]({entry['run_url']})" if entry.get("run_url") else "n/a"
             lines.append(
                 "| "
                 + " | ".join(
                     [
                         lib.markdown_cell(entry.get("date", "")),
-                        f"[{lib.markdown_cell(product_id)}]({product_id}.md)" if product_id else "—",
+                        f"[{lib.markdown_cell(product_id)}]({product_id}.md)" if product_id else "n/a",
                         f"`{lib.markdown_cell(key)}`",
                         lib.markdown_cell(entry.get("from", "")),
                         lib.markdown_cell(entry.get("to", "")),

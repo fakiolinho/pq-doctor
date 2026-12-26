@@ -38,7 +38,7 @@ Evidence level is stored per test case: `negotiated` (a handshake ran and the gr
 
 ## Usage-weighted share
 
-Every product page and home row shows the share of measured-version usage that is PQ ready by default, PQ ready after configuration, not ready or unknown. Weights and their provenance live in `index/usage/weights.json`, collected by `scripts/collect_usage.py` with the source URL and capture date. For Python, weights come from PyPI download statistics by Python minor version (`pypistats`, package `pip`). For container images, product definitions declare their Docker Hub repository and the collector reads per-tag `pull_count` when the public API exposes it. When a source does not expose per-version counts, the page labels the figure as an equal-weighted share of measured versions rather than pretending it is exact usage. Pulls and downloads are proxies for deployments, not counts of production servers, and they only rank measured versions—not unmeasured ones.
+Every product page and home row shows the share of measured-version usage that is PQ ready by default, PQ ready after configuration, not ready or unknown. Weights and their provenance live in `index/usage/weights.json`, collected by `scripts/collect_usage.py` with the source URL and capture date. For Python, weights come from PyPI download statistics by Python minor version (`pypistats`, package `pip`). For container images, product definitions declare their Docker Hub repository and the collector reads per-tag `pull_count` when the public API exposes it. When a source does not expose per-version counts, the page labels the figure as an equal-weighted share of measured versions rather than pretending it is exact usage. Pulls and downloads are proxies for deployments, not counts of production servers, and they only rank measured versions, not unmeasured ones.
 
 ## Harness rules
 
@@ -100,7 +100,7 @@ When an index pull request is merged to `main`, the docs site is rebuilt and dep
 3. **Disputes.** Use the [Index dispute issue template](https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml). It asks for the product, case, expected result and a reproduction. Disputes are answered before any new product is added. If the index was wrong, the correction is recorded in the changelog with `cause: harness` or `cause: tool`.
 4. **Corrections stay visible.** A corrected verdict keeps its history entry. Nothing is silently edited.
 5. **No paid placement, no exceptions for partners.** Hammer Control and HelloWorld products use the same harness if listed.
-6. **Sponsor slot.** Every page carries one labelled sponsor slot: “Sponsor: Hammer Control — check your own fleet”. It stays outside verdict cards and does not affect measurements.
+6. **Sponsor slot.** Every page carries one labelled sponsor slot: “Sponsor Hammer Control: check your own fleet”. It stays outside verdict cards and does not affect measurements.
 7. **Names and logos.** Products are named in plain text. Vendor logos are not used.
 
 ## Data licence

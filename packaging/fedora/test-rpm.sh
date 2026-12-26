@@ -48,6 +48,6 @@ for image in $IMAGES; do
     test -s /usr/share/fish/vendor_completions.d/pq-doctor.fish
     rpm -ql pq-doctor | grep -qx /usr/share/man/man1/pq-doctor.1.gz
   '
-  echo "test-rpm: ok — $image"
+  echo "test-rpm: ok: $image"
 done
-echo "test-rpm: ok — pq-doctor $VERSION RPM verified in $IMAGES"
+echo "test-rpm: ok: pq-doctor $VERSION RPM verified in $IMAGES"

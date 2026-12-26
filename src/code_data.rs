@@ -982,7 +982,7 @@ pub(crate) fn data_at_rest_row(inv: &Inventory) -> Option<Finding> {
         .map(|u| Item {
             name: u.name(),
             status: Some(u.grade.status()),
-            detail: format!("{} — {}", u.label, u.detail),
+            detail: format!("{}: {}", u.label, u.detail),
         })
         .collect();
     let fix = remedy(
@@ -1035,7 +1035,7 @@ pub(crate) fn key_custody_row(inv: &Inventory) -> Option<Finding> {
         .map(|u| Item {
             name: u.name(),
             status: Some(u.grade.status()),
-            detail: format!("{} — {}", u.label, u.detail),
+            detail: format!("{}: {}", u.label, u.detail),
         })
         .collect();
     let fix = remedy(

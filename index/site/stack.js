@@ -125,10 +125,10 @@
       const link = evidence ? evidence.evidence_url : v.url;
       return '<tr><td><strong>' + product.name + '</strong></td><td><code>' + v.version +
         '</code></td><td><span class="stack-state state-' + v.state + '">' + SYMBOL[v.state] + ' ' +
-        STATUS_LABEL[v.state] + '</span></td><td><code>' + (v.key_exchange || "—") +
+        STATUS_LABEL[v.state] + '</span></td><td><code>' + (v.key_exchange || "n/a") +
         '</code></td><td><a href="' + link + '">Evidence</a></td></tr>';
     }).join("");
-    status.textContent = rows.length + " matching product version(s) — parsed locally in your browser; nothing was uploaded.";
+    status.textContent = rows.length + " matching product version(s). Parsed locally in your browser; nothing was uploaded.";
     results.innerHTML =
       '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Version</th><th>State</th><th>Key exchange</th><th>Evidence</th></tr></thead><tbody>' +
       body + '</tbody></table></div>' +

@@ -1673,7 +1673,7 @@ fn assets_table(report: &Value, fm: &FleetMeta) -> String {
             .get("percent")
             .and_then(Value::as_u64)
             .map(|p| format!("{p}%"))
-            .unwrap_or_else(|| "–".into());
+            .unwrap_or_else(|| "n/a".into());
         let num = |k: &str| {
             a.get("counts")
                 .and_then(|c| c.get(k))
@@ -1717,7 +1717,7 @@ fn assets_table(report: &Value, fm: &FleetMeta) -> String {
             escape(if str_at(a, "scope") == "host" {
                 str_at(a, "os")
             } else {
-                "–"
+                "n/a"
             }),
             num("not_pq"),
             num("partial"),
