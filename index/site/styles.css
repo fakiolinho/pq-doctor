@@ -452,7 +452,10 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .raw-json .code-block pre { padding: 0.85rem 3rem 0.85rem 0.85rem; font-size: 0.72rem; line-height: 1.5; max-height: 24rem; }
 
 .version-boundary-tag { display: inline-block; border: 1px solid var(--border); border-radius: 9999px; padding: 0.05rem 0.4rem; color: var(--fg-muted); font-family: var(--font-ui); font-size: 0.62rem; font-weight: 500; }
-.version-table tbody tr { position: relative; }
+.table-wrap tbody tr { position: relative; }
+.table-wrap tbody tr.is-clickable { cursor: pointer; }
+.table-wrap .row-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.table-wrap tbody tr.is-clickable:hover { background: var(--surface-hover); }
 .version-table tbody tr:nth-child(even) { background: var(--bg-subtle); }
 .version-table tbody tr.is-clickable { cursor: pointer; }
 .version-table .row-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }

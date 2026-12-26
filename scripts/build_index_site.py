@@ -105,9 +105,120 @@ def stale_markup(result: dict[str, Any], stale_days: int, now: datetime) -> str:
     return esc(date)
 
 
+SHELL_COMMANDS = {
+    "uvx", "pq-doctor", "python", "python3", "docker", "node", "deno", "bun",
+    "elixir", "dart", "ruby", "php", "go", "java", "curl", "openssl", "nginx",
+    "httpd", "ssh", "sudo", "update-crypto-policies", "cat", "grep", "sed",
+    "awk", "redis-server", "valkey-server", "haproxy", "caddy", "printf",
+    "echo", "tests", "sh", "bash", "bunx", "npx", "npm", "cargo", "dotnet",
+}
+
+
+def looks_like_shell(text: str) -> bool:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        words = stripped.split()
+        first = words[0]
+        if first in ("$", "#"):
+            return True
+        if first == "sudo" and len(words) > 1:
+            first = words[1]
+        return first in SHELL_COMMANDS or first.startswith("pq-doctor")
+    return False
+
+
+def shell_highlight(text: str) -> str:
+    rendered_lines: list[str] = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        indent = line[: len(line) - len(stripped)]
+        if stripped.startswith("#"):
+            rendered_lines.append(f'{esc(indent)}<span class="c1">{esc(stripped)}</span>')
+            continue
+        parts = re.split(r"(\s+)", line)
+        out: list[str] = []
+        index = 0
+        expect_command = True
+        for part in parts:
+            if not part:
+                continue
+            if part.isspace():
+                out.append(esc(part))
+                continue
+            if part == "\\":
+                out.append('<span class="se">\\</span>')
+                continue
+            if (part.startswith("'") and part.endswith("'")) or (part.startswith('"') and part.endswith('"')):
+                out.append(f'<span class="s2">{esc(part)}</span>')
+                index += 1
+                expect_command = False
+                continue
+            if part.startswith("--") or (part.startswith("-") and len(part) > 1 and not part.isdigit()):
+                out.append(f'<span class="na">{esc(part)}</span>')
+                expect_command = False
+            elif expect_command:
+                if part in ("sudo", "env"):
+                    out.append(f'<span class="k">{esc(part)}</span>')
+                    continue
+                out.append(f'<span class="nf">{esc(part)}</span>')
+                expect_command = False
+                index += 1
+                continue
+            elif part in ("|", "||", "&&", ">", ">>", "<", ";", "="):
+                out.append(f'<span class="o">{esc(part)}</span>')
+            elif part.startswith("$") or part.startswith("http://") or part.startswith("https://"):
+                out.append(f'<span class="s">{esc(part)}</span>')
+            elif any(part.endswith(ext) for ext in (".sh", ".py", ".js", ".ts", ".json", ".txt", ".go", ".rs", ".java", ".rb", ".php", ".exs", ".dart")):
+                out.append(f'<span class="s">{esc(part)}</span>')
+            elif "/" in part and not part.startswith("/"):
+                out.append(f'<span class="s">{esc(part)}</span>')
+            elif part.startswith("/"):
+                out.append(f'<span class="s">{esc(part)}</span>')
+            elif "=" in part and not part.startswith("="):
+                key, _, value = part.partition("=")
+                out.append(f'<span class="na">{esc(key)}</span><span class="o">=</span><span class="s2">{esc(value)}</span>')
+            elif index == 1 and not part.startswith("-"):
+                out.append(f'<span class="nb">{esc(part)}</span>')
+            else:
+                out.append(esc(part))
+            index += 1
+        rendered_lines.append("".join(out))
+    return "\n".join(rendered_lines)
+
+
+def highlight_terminal(lines: list[str]) -> str:
+    rendered: list[str] = []
+    for line in lines:
+        if line.startswith("$ "):
+            rendered.append('<span class="o">$</span> ' + shell_highlight(line[2:]))
+            continue
+        match = re.match(r"^\[([^\]]+)\]\s+(.*)$", line)
+        if match:
+            rendered.append(
+                f'<span class="o">[</span><span class="k">{esc(match.group(1))}</span>'
+                f'<span class="o">]</span> <span class="nb">{esc(match.group(2))}</span>'
+            )
+            continue
+        if re.match(r"^[A-Za-z0-9_]+=", line):
+            rendered.append(
+                re.sub(
+                    r"([A-Za-z0-9_]+)=([^\s]+(?:\s+(?![A-Za-z0-9_]+=)[^\s]+)*)",
+                    r'<span class="na">\1</span><span class="o">=</span><span class="s2">\2</span>',
+                    esc(line),
+                )
+            )
+            continue
+        rendered.append(esc(line))
+    return "\n".join(rendered)
+
+
 def highlight_code(code: str, language: str | None = None) -> tuple[str, str]:
     """Return (highlighted HTML, language name). Falls back to escaped text."""
     text = code.rstrip()
+    if language in ("bash", "sh", "shell", "zsh") or (language is None and looks_like_shell(text)):
+        return shell_highlight(text), "bash"
     if pygments_highlight is None or HtmlFormatter is None or TextLexer is None:
         return esc(text), language or "text"
     try:
@@ -566,7 +677,7 @@ def render_case_evidence(
         f'{(" · " + " · ".join(links)) if links else ""}</div>{status_pill(verdict)}</div>',
         f'<div class="terminal"><div class="terminal-bar">actual command and pq-doctor output</div>'
         f'<button class="copy-btn" type="button" data-copy-target="{esc(terminal_id)}" aria-label="Copy terminal output">Copy</button>'
-        f'<pre><code id="{esc(terminal_id)}">{esc(chr(10).join(terminal))}</code></pre></div>',
+        f'<pre><code id="{esc(terminal_id)}">{highlight_terminal(terminal)}</code></pre></div>',
     ]
     facts = [
         ("Measured artifact", artifact),
@@ -1240,7 +1351,7 @@ def render_version(
     if not command:
         default_case = next((c for c in cases if c.get("config") == "default"), cases[0] if cases else {})
         command = f"pq-doctor probe {default_case['target']}" if default_case.get("target") else "pq-doctor scan"
-    parts.append(code_block(str(command), copy_id=f"cmd-{product['id']}-{version}"))
+    parts.append(code_block(str(command), copy_id=f"cmd-{product['id']}-{version}", language="bash"))
 
     parts.append('<h2 id="watch">Watch this product</h2>')
     feed_href = f"/{product['id']}/feed.xml"
@@ -1371,7 +1482,7 @@ def render_summary(
         parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Latest</th><th>Headline</th><th>Rank</th></tr></thead><tbody>')
         for rank, product, info in not_ready[:10]:
             parts.append(
-                f'<tr><td><a href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
+                f'<tr class="is-clickable"><td><a class="row-link" href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
                 f'<td>{esc(info.get("latest_version") or "—")}</td><td>{headline_pill(info.get("headline", ""))}</td>'
                 f'<td>{str(rank) if rank < 10**9 else "—"}</td></tr>'
             )
