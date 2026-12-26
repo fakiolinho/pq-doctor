@@ -12,6 +12,42 @@ check_command: pq-doctor probe tls://your-server:4433
 version_command: openssl version
 published: true
 cases:
+- version: '3.1'
+  platform: docker.io/alpine/openssl:3.1.4
+  role: server
+  harness: server-tls
+  target: tls://subject:4433
+  check: tls
+  config: default
+  variant: alpine
+- version: '3.1'
+  platform: docker.io/alpine/openssl:3.1.4
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/openssl/request.sh
+  client_command: sh /harness/clients/openssl/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
+- version: '3.3'
+  platform: docker.io/alpine/openssl:3.3.3
+  role: server
+  harness: server-tls
+  target: tls://subject:4433
+  check: tls
+  config: default
+  variant: alpine
+- version: '3.3'
+  platform: docker.io/alpine/openssl:3.3.3
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/openssl/request.sh
+  client_command: sh /harness/clients/openssl/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
 - version: '3.5'
   platform: docker.io/alpine/openssl:3.5.10
   role: server
