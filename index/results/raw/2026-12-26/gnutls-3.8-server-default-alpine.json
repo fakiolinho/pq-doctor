@@ -1,0 +1,242 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798280954,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:4433",
+  "hostname": "e1fabbd8de1f",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "tls:subject-4433",
+      "layer": "tls subject:4433",
+      "status": "not_pq",
+      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_44 (PQ), ML_DSA_65 (PQ), ML_DSA_87 (PQ), SignatureScheme(0x809) (classical), +10 more)",
+      "check": "tls",
+      "fix": {
+        "summary": "This TLS endpoint only negotiates classical key exchange.",
+        "steps": [
+          {
+            "text": "The server's TLS stack decides. Upgrade it to one that offers ML-KEM: OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC build."
+          },
+          {
+            "text": "Then remove pinned group lists (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`, HAProxy `curves`, Java `jdk.tls.namedGroups`) or put X25519MLKEM768 first."
+          },
+          {
+            "text": "If it's a service you don't run (a SaaS API, a payment gateway, a SIP trunk), ask the provider for their PQ TLS timeline."
+          }
+        ],
+        "verify": "pq-doctor probe subject:4433"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "subject:4433",
+        "version": "1.3",
+        "key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA512",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "not_before_unix": 1798280953,
+          "not_after_unix": 1798367353,
+          "sha256": "a9e4f8156dd4fd8fe7b48b6cd4a38d04b4d0235b4b992bf1b87cae2e2a4b2208",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "not_before_unix": 1798280953,
+            "not_after_unix": 1798367353,
+            "sha256": "a9e4f8156dd4fd8fe7b48b6cd4a38d04b4d0235b4b992bf1b87cae2e2a4b2208",
+            "pq": false,
+            "ca": false,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": false,
+        "client_auth_requested": true,
+        "client_auth_signatures": [
+          "ML_DSA_44",
+          "ML_DSA_65",
+          "ML_DSA_87",
+          "SignatureScheme(0x809)",
+          "RSA_PSS_SHA256",
+          "ECDSA_NISTP256_SHA256",
+          "ED25519",
+          "SignatureScheme(0x80a)",
+          "RSA_PSS_SHA384",
+          "ECDSA_NISTP384_SHA384",
+          "ED448",
+          "SignatureScheme(0x80b)",
+          "RSA_PSS_SHA512",
+          "ECDSA_NISTP521_SHA512"
+        ]
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "key_exchange": [
+      {
+        "family": "X25519",
+        "algorithm": "X25519",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP256_SHA256",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP384_SHA384",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP521_SHA512",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ED25519",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ED448",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA384",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-4433"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1798367353,
+        "id": "a9e4f8156dd4fd8fe7b48b6cd4a38d04b4d0235b4b992bf1b87cae2e2a4b2208",
+        "rows": [
+          "tls:subject-4433"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 4433,
+      "why": "probe"
+    }
+  ]
+}

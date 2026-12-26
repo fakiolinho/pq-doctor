@@ -1,0 +1,47 @@
+id: mysql
+name: MySQL
+category: databases
+homepage: https://www.mysql.com/
+versions_source: https://endoflife.date/api/mysql.json
+security_contact: https://www.oracle.com/security-alerts/
+wave: 4
+usage_rank: 7
+summary: MySQL server, tested from the official image with TLS enabled on 3306 and
+  default OpenSSL settings.
+check_command: pq-doctor probe mysql://your-server:3306
+version_command: mysql --version
+published: true
+artifact_label: The official MySQL {version} Docker image
+cause: MySQL inherits the negotiated group from the OpenSSL library in its image.
+  Check yours with `mysql --version` and `SHOW VARIABLES LIKE 'version_ssl_library';`.
+tls_library: OpenSSL
+tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else rpm -q
+  --qf '%{VERSION}\n' openssl-libs 2>/dev/null | cut -d- -f1; fi
+lts_versions:
+- '9.7'
+cases:
+- version: '26.10'
+  platform: docker.io/library/mysql:26.10
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: oraclelinux
+- version: '26.7'
+  platform: docker.io/library/mysql:26.7
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: oraclelinux
+- version: '9.7'
+  platform: docker.io/library/mysql:9.7
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: oraclelinux
+asserted: []

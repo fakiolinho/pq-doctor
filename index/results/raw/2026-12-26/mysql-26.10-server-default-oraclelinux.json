@@ -1,0 +1,205 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798281165,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:3306",
+  "hostname": "b30ad0484e4d",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "mysql:subject-3306",
+      "layer": "mysql subject:3306",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; server 26.10.0; chain: self-signed certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ECDSA_NISTP256_SHA256 (classical), ECDSA_NISTP384_SHA384 (classical), ECDSA_NISTP521_SHA512 (classical), SignatureScheme(0x809) (classical), +6 more)",
+      "check": "mysql",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "subject:3306",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "not_before_unix": 1798281155,
+          "not_after_unix": 1798367555,
+          "sha256": "5677c51f638e332059e85b2dc169d6d6b42953a2811fb00eb3b175682a79d12a",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "not_before_unix": 1798281155,
+            "not_after_unix": 1798367555,
+            "sha256": "5677c51f638e332059e85b2dc169d6d6b42953a2811fb00eb3b175682a79d12a",
+            "pq": false,
+            "ca": false,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": false,
+        "client_auth_requested": true,
+        "client_auth_signatures": [
+          "ECDSA_NISTP256_SHA256",
+          "ECDSA_NISTP384_SHA384",
+          "ECDSA_NISTP521_SHA512",
+          "SignatureScheme(0x809)",
+          "SignatureScheme(0x80a)",
+          "SignatureScheme(0x80b)",
+          "RSA_PSS_SHA256",
+          "RSA_PSS_SHA384",
+          "RSA_PSS_SHA512",
+          "ED25519"
+        ]
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP256_SHA256",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP384_SHA384",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP521_SHA512",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ED25519",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA384",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1798367555,
+        "id": "5677c51f638e332059e85b2dc169d6d6b42953a2811fb00eb3b175682a79d12a",
+        "rows": [
+          "mysql:subject-3306"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 3306,
+      "why": "probe"
+    }
+  ]
+}

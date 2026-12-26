@@ -1,0 +1,156 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798280947,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:443",
+  "hostname": "d11d07801108",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:subject-443",
+      "layer": "tls subject:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: self-signed certificate, hostname does not match certificate",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "subject:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "signature": "RSA_PSS_SHA512",
+        "cert": {
+          "subject": "TRAEFIK DEFAULT CERT",
+          "issuer": "TRAEFIK DEFAULT CERT",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "e0c05c04435e41aa96eea3b63ae258cf.7da3e47eef04b33cec3f1b68b54280cf.traefik.default"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment",
+            "dataEncipherment",
+            "keyAgreement"
+          ],
+          "is_ca": false,
+          "not_before_unix": 1798280946,
+          "not_after_unix": 1829816946,
+          "sha256": "71509c660f4b6a9f5714025feba2aa296b9d42591f6fa6d38d2428110f1ad530",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "TRAEFIK DEFAULT CERT",
+            "issuer": "TRAEFIK DEFAULT CERT",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "e0c05c04435e41aa96eea3b63ae258cf.7da3e47eef04b33cec3f1b68b54280cf.traefik.default"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment",
+              "dataEncipherment",
+              "keyAgreement"
+            ],
+            "is_ca": false,
+            "not_before_unix": 1798280946,
+            "not_after_unix": 1829816946,
+            "sha256": "71509c660f4b6a9f5714025feba2aa296b9d42591f6fa6d38d2428110f1ad530",
+            "pq": false,
+            "ca": false,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": false,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:subject-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "TRAEFIK DEFAULT CERT",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1829816946,
+        "id": "71509c660f4b6a9f5714025feba2aa296b9d42591f6fa6d38d2428110f1ad530",
+        "rows": [
+          "tls:subject-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}
