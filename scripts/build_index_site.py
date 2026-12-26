@@ -1254,10 +1254,14 @@ def render_version(
 
     parts.append('<h2 id="versions">Versions</h2>')
     if boundary and ready_since:
+        ready_lines = [
+            v for v in reversed(versions)
+            if lib.headline_for_version(product, v, results)["headline"] == lib.HEADLINE_READY_DEFAULT
+        ]
         parts.append(
-            f'<div class="callout"><strong>Ready since {esc(ready_since)}.</strong> '
-            f'{esc(boundary)} is the last tested version whose measured image does not negotiate '
-            'post-quantum key exchange by default. Older measured versions stay listed below.</div>'
+            f'<div class="callout"><strong>Ready on measured lines: {esc(", ".join(ready_lines))}.</strong> '
+            f'The newest tested line that is not ready by default is {esc(boundary)}; '
+            'earlier measured versions stay listed below.</div>'
         )
     elif boundary:
         parts.append(
@@ -1487,7 +1491,6 @@ def render_summary(
                  + (f'<br><span class="muted small">{totals["untested"]} untested</span>' if totals["untested"] else "")
                  + f'</td><td><strong>{totals["ready_default"]}</strong></td>'
                  f'<td><strong>{totals["ready_config"]}</strong></td><td><strong>{totals["not_ready"]}</strong></td></tr></tbody></table></div>')
-    parts.append('<h2>Ten most used products not ready by default</h2>')
     not_ready = []
     for product in products:
         info = lib.product_status_summary(product, results)
@@ -1495,8 +1498,11 @@ def render_summary(
             not_ready.append((product.get("usage_rank", 10**9), product, info))
     not_ready.sort(key=lambda item: (item[0], item[1]["name"].lower()))
     if not_ready:
+        shown = not_ready[:10]
+        label = f"{len(shown)} most used product{'s' if len(shown) != 1 else ''} not ready by default"
+        parts.append(f'<h2>{esc(label)}</h2>')
         parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Latest</th><th>Headline</th><th>Rank</th></tr></thead><tbody>')
-        for rank, product, info in not_ready[:10]:
+        for rank, product, info in shown:
             parts.append(
                 f'<tr class="is-clickable"><td><a class="row-link" href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
                 f'<td>{esc(info.get("latest_version") or "—")}'
@@ -1506,6 +1512,7 @@ def render_summary(
             )
         parts.append("</tbody></table></div>")
     else:
+        parts.append('<h2>Most used products not ready by default</h2>')
         parts.append('<div class="empty-state">No ranked non-ready products yet.</div>')
     parts.append('<div class="page-break"></div>')
     parts.append('<h2>Five questions to ask a vendor</h2>')

@@ -522,7 +522,6 @@ def make_summary_page(
     lines.append(
         f"| **Total** | **{totals['ready_default']}** | **{totals['ready_config']}** | **{totals['not_ready']}** | **{totals['untested']}** |"
     )
-    lines.extend(["", "## Ten most used products not ready by default", ""])
     not_ready = []
     for product in products:
         info = lib.product_status_summary(product, results)
@@ -530,6 +529,12 @@ def make_summary_page(
         if headline in (lib.HEADLINE_NOT_READY, lib.HEADLINE_READY_CONFIG):
             not_ready.append((product.get("usage_rank", 10**9), product, info))
     not_ready.sort(key=lambda item: (item[0], item[1]["name"].lower()))
+    shown_count = len(not_ready[:10])
+    lines.extend([
+        "",
+        f"## {shown_count} most used product{'s' if shown_count != 1 else ''} not ready by default",
+        "",
+    ])
     if not_ready:
         lines.append("| Product | Latest version | Headline | Usage rank |")
         lines.append("|---|---|---|---|")
