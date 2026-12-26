@@ -1470,9 +1470,7 @@ def render_version(
         f'<div class="eyebrow">{esc(lib.category_label(product["category"]))} · version {esc(version)}'
         + (f' {lts_badge()}' if lib.is_lts(product, version) else "")
         + "</div>",
-        f"<h1>Is {esc(name)} {esc(version)} post-quantum ready?"
-        + (f" {lts_badge()}" if lib.is_lts(product, version) else "")
-        + "</h1>",
+        f"<h1>Is {esc(name)} {esc(version)} post-quantum ready?</h1>",
         f'<div class="answer-card"><p class="answer-sentence">{esc(sentence)}</p>'
         '<p class="scope-line"><strong>Scope:</strong> TLS key exchange only. Certificate signatures remain classical and are not counted.</p>'
         '<dl class="fact-grid">'
@@ -1560,7 +1558,8 @@ def render_version(
         listed_cnsa = cnsa2_version_summary(product, listed, results)
         parts.append(
             f'<tr{row_class}><td><div class="version-main">'
-            f'<span class="version-number">{esc(listed)}</span>{lts_mark}{ready_mark}{exact_line}</div></td>'
+            f'<div class="version-head"><span class="version-number">{esc(listed)}</span>{lts_mark}</div>'
+            f'{ready_mark}{exact_line}</div></td>'
             f'<td><div class="status-stack">{headline_pill(listed_info["headline"])}'
             f'<span class="row-evidence">evidence: {esc(evidence)}</span>{effort}'
             f'<span class="cnsa-tag {esc(listed_cnsa["class"])}">{esc(listed_cnsa["label"])}</span></div></td>'
