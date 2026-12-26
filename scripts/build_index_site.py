@@ -717,7 +717,7 @@ def render_case_evidence(
     key = lib.case_key(product, case)
     if not result:
         return (
-            f'<div class="evidence-card"><div class="evidence-head"><code>{esc(key)}</code>'
+            f'<div class="evidence-card evidence-empty"><div class="evidence-head"><code>{esc(key)}</code>'
             f'{status_pill(None, "Not run yet")}</div>'
             '<p class="small muted">No pq-doctor report yet. This case appears after the next CI run.</p></div>'
         )
@@ -764,10 +764,19 @@ def render_case_evidence(
         f"pq_doctor_version={result.get('pq_doctor_version', '—')} tested_at={result.get('tested_at', '—')}",
     ]
     terminal_id = f"term-{key.replace('/', '-')}"
+    variant_label = base_os or str(result.get("variant") or lib.case_variant(case)) or "artifact"
+    config_label = "default" if case.get("config") == "default" else str(case.get("config_label") or case.get("config"))
+    role_label = str(case.get("role") or "case")
+    summary_detail = " · ".join(part for part in [role_label, config_label] if part)
+    summary_links = f'<span class="evidence-links">{" · ".join(links)}</span>' if links else ""
     parts = [
         f'<details class="evidence-card" id="case-{esc(key.replace("/", "-"))}">',
-        f'<summary class="evidence-head"><div><code>{esc(layer)}</code>'
-        f'{(" · " + " · ".join(links)) if links else ""}</div>{status_pill(verdict)}</summary>',
+        f'<summary class="evidence-head"><div class="evidence-summary-main">'
+        f'<span class="evidence-variant">{esc(variant_label)}</span>'
+        f'<span class="evidence-config">{esc(summary_detail)}</span>'
+        f'<code class="evidence-layer">{esc(layer)}</code>{summary_links}</div>'
+        f'<div class="evidence-summary-side">{status_pill(verdict)}</div></summary>',
+        '<div class="evidence-body">',
         f'<div class="terminal"><div class="terminal-bar">actual command and pq-doctor output</div>'
         f'<button class="copy-btn" type="button" data-copy-target="{esc(terminal_id)}" aria-label="Copy terminal output">Copy</button>'
         f'<pre><code id="{esc(terminal_id)}">{highlight_terminal(terminal)}</code></pre></div>',
@@ -849,6 +858,7 @@ def render_case_evidence(
             )
             + "</details>"
         )
+    parts.append("</div>")
     parts.append("</details>")
     return "".join(parts)
 
@@ -1616,8 +1626,10 @@ def render_version(
         f'<p class="section-lead">Each card shows the actual harness command, pq-doctor output and raw JSON for {esc(name)} {esc(version)}. '
         'The harness certificate is ephemeral and not part of the verdict.</p>'
     )
+    parts.append('<div class="evidence-list">')
     for case in cases:
         parts.append(render_case_evidence(product, case, results.get(lib.case_key(product, case))))
+    parts.append("</div>")
 
     parts.append('<h2 id="make-it-ready">Make it ready</h2>')
     parts.append(render_make_ready(product, version, results))

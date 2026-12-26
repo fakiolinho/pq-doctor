@@ -325,4 +325,14 @@
       headings.forEach(function (h) { observer.observe(h); });
     }
   });
+
+  function openHashEvidence() {
+    var id = decodeURIComponent((window.location.hash || "").slice(1));
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (el && el.tagName === "DETAILS" && el.classList.contains("evidence-card")) el.open = true;
+  }
+  window.addEventListener("hashchange", openHashEvidence);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openHashEvidence);
+  else openHashEvidence();
 })();
