@@ -1,0 +1,166 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.61.0",
+  "generated_at_unix": 1798245575,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:5432",
+  "hostname": "a6230706b39a",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "postgres:subject-5432",
+      "layer": "postgres subject:5432",
+      "status": "not_pq",
+      "detail": "TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, hostname does not match certificate",
+      "check": "postgres",
+      "fix": {
+        "summary": "PostgreSQL negotiates only classical groups. Before version 18 it can't use PQ groups at all, even on OpenSSL 3.5.",
+        "steps": [
+          {
+            "text": "Check the version first (`ssl_groups`, which can offer the hybrid, needs PostgreSQL 18+) and where the config file is:",
+            "code": "psql -c 'SHOW server_version;'\npsql -c 'SHOW config_file;'"
+          },
+          {
+            "text": "PostgreSQL 17 or older: upgrade to 18 (pg_upgrade or a dump/restore). Before 18, `ssl_ecdh_curve` takes a single classical curve. Some distros backport multi-group support (e.g. AlmaLinux's PostgreSQL 16)."
+          },
+          {
+            "text": "PostgreSQL 18+: list the hybrid first in postgresql.conf (the default doesn't include it):",
+            "code": "ssl_groups = 'X25519MLKEM768:X25519:prime256v1'"
+          },
+          {
+            "text": "Reload:",
+            "code": "sudo systemctl reload postgresql"
+          },
+          {
+            "text": "The server also needs OpenSSL 3.5+. Managed databases (RDS, Cloud SQL, ...): set `ssl_groups` in the parameter group if the engine version allows it (RDS PostgreSQL 18 does)."
+          },
+          {
+            "text": "Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC driver on JDK 27."
+          }
+        ],
+        "verify": "pq-doctor probe postgres://subject:5432"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "subject:5432",
+        "version": "1.3",
+        "key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "not_before_unix": 1798245573,
+          "not_after_unix": 1798331973,
+          "sha256": "d7cc6c0c70e0b72468a8c0663694a4f5e195b79b3a82c746830c4b011c7d3e8e",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "not_before_unix": 1798245573,
+            "not_after_unix": 1798331973,
+            "sha256": "d7cc6c0c70e0b72468a8c0663694a4f5e195b79b3a82c746830c4b011c7d3e8e",
+            "pq": false,
+            "ca": false,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": false,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "key_exchange": [
+      {
+        "family": "X25519",
+        "algorithm": "X25519",
+        "count": 1,
+        "rows": [
+          "postgres:subject-5432"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "postgres:subject-5432"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "postgres:subject-5432"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "postgres:subject-5432"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1798331973,
+        "id": "d7cc6c0c70e0b72468a8c0663694a4f5e195b79b3a82c746830c4b011c7d3e8e",
+        "rows": [
+          "postgres:subject-5432"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 5432,
+      "why": "probe"
+    }
+  ]
+}

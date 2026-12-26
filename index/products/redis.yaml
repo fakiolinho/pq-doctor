@@ -1,0 +1,26 @@
+id: redis
+name: Redis
+category: databases
+homepage: https://redis.io/
+versions_source: https://endoflife.date/api/redis.json
+security_contact: https://redis.io/security/
+wave: 4
+usage_rank: 10
+summary: Redis server, tested from the official image with TLS enabled on 6379 and default OpenSSL settings.
+check_command: pq-doctor probe redis://your-server:6379
+version_command: redis-server --version
+published: true
+artifact_label: The official Redis {version} Docker image
+cause: Redis TLS inherits the negotiated group from the OpenSSL build in its image. Check yours with `redis-server --version` and `openssl version`.
+tls_library: OpenSSL
+tls_probe: dpkg-query -W -f='${Version}' libssl3t64 | cut -d- -f1
+cases:
+  - version: "8.12"
+    platform: docker.io/library/redis:8.12
+    role: server
+    harness: server-tls
+    target: redis://subject:6379
+    check: redis
+    config: default
+    variant: debian
+asserted: []
