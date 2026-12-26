@@ -285,15 +285,16 @@ html[data-theme="dark"] .button:not(.secondary) { background: var(--brand-gradie
 .category-head span { color: var(--fg-faint); font-size: 0.78rem; }
 .product-list { border: 1px solid var(--border); border-radius: 0.75rem; overflow: hidden; background: var(--surface); }
 .product-row {
-  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto; gap: 1rem; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) 16rem; gap: 1rem; align-items: start;
   padding: 0.95rem 1rem; text-decoration: none; color: inherit; border-top: 1px solid var(--border-soft);
 }
+.product-row > div { min-width: 0; }
 .product-row:first-child { border-top: 0; }
 .product-row:hover { background: linear-gradient(90deg, color-mix(in srgb, #9575cd 10%, var(--surface-hover)), color-mix(in srgb, #26c6da 10%, var(--surface-hover))); }
 .product-name { color: var(--fg); font-weight: 600; font-size: 0.94rem; margin-bottom: 0.15rem; }
 .product-summary { color: var(--fg-muted); font-size: 0.8rem; line-height: 1.45; }
 .product-meta-line { color: var(--fg-muted); font-size: 0.74rem; line-height: 1.45; margin-top: 0.2rem; font-family: var(--font-mono); }
-.product-facts { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: flex-end; align-items: center; font-size: 0.76rem; color: var(--fg-muted); }
+.product-facts { display: flex; flex-direction: column; gap: 0.22rem; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; font-size: 0.76rem; color: var(--fg-muted); }
 .product-facts span { white-space: nowrap; }
 
 .status {
@@ -623,7 +624,7 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
   .page-grid { display: block; }
   .toc { display: none; }
   .product-row { grid-template-columns: minmax(0, 1fr); gap: 0.55rem; }
-  .product-facts { justify-content: flex-start; }
+  .product-facts { justify-content: flex-start; flex-direction: row; flex-wrap: wrap; align-items: center; }
   .stats-grid { grid-template-columns: 1fr; }
   .data-grid { grid-template-columns: 1fr; }
   .site-footer { padding: 1rem; }
