@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.62.1",
+  "generated_at_unix": 1798330410,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:500",
+  "hostname": "d4c554da1c22",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "ike:subject-500",
+      "layer": "ike subject:500",
+      "status": "not_pq",
+      "detail": "IKEv2 key exchange ecp256 only: it chose a proposal without the ML-KEM additional key exchanges pq-doctor offered (RFC 9370); aes128, prfsha256",
+      "check": "ike",
+      "fix": {
+        "summary": "This IPsec VPN's IKEv2 key exchange is classical: recorded tunnel traffic could be decrypted later (harvest now, decrypt later).",
+        "steps": [
+          {
+            "text": "strongSwan 6.0+: add ML-KEM as an additional key exchange in swanctl.conf (both ends), then `swanctl --load-all`:",
+            "code": "proposals = aes256gcm16-prfsha384-x25519-ke1_mlkem768"
+          },
+          {
+            "text": "Libreswan 5.4+ (NSS 3.118.1+): in the conn, with IKE_INTERMEDIATE on:",
+            "code": "ike=aes_gcm256-sha2_384;dh31;addke1=ml_kem_768\nintermediate=yes"
+          },
+          {
+            "text": "Appliances: Fortinet FortiOS 7.6 (https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631), Palo Alto PAN-OS 11.2/12.1 (https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features), Cisco IOS XE 26.1 (https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9): upgrade the firmware and add ML-KEM as an additional key exchange."
+          },
+          {
+            "text": "Both ends must support RFC 9370; keep a classical-only proposal for peers that don't until they are upgraded."
+          }
+        ],
+        "verify": "pq-doctor probe ike://subject:500"
+      },
+      "evidence": {
+        "protocol": "ike",
+        "endpoint": "subject:500",
+        "version": "2",
+        "key_exchange": "ecp256"
+      }
+    }
+  ],
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 500,
+      "why": "probe"
+    }
+  ]
+}
