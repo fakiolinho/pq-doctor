@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.62.1",
+  "generated_at_unix": 1798478073,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:9042",
+  "hostname": "0ee06efe1320",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "maybe-tls:cassandra:subject-9042",
+      "layer": "cassandra subject:9042",
+      "status": "not_pq",
+      "detail": "no TLS handshake on this port (plaintext cassandra?)",
+      "check": "maybe-tls:cassandra",
+      "fix": {
+        "summary": "cassandra accepts plaintext connections, with no encryption at all.",
+        "steps": [
+          {
+            "text": "Cassandra/ScyllaDB: turn on client_encryption_options in cassandra.yaml / scylla.yaml (Cassandra on JDK 27+ is PQ by default):",
+            "code": "client_encryption_options:\n  enabled: true\n  keystore: /etc/cassandra/tls/server.p12"
+          },
+          {
+            "text": "If the port never leaves the host (bound to 127.0.0.1 or a Unix socket), plaintext may be acceptable: decide, and document it. On a network, including inside a Kubernetes cluster, encrypt it."
+          },
+          {
+            "text": "Point clients at the TLS port and give them the CA."
+          }
+        ],
+        "verify": "pq-doctor probe cassandra://subject:9042   # once TLS is on, probe the TLS port"
+      }
+    }
+  ],
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 9042,
+      "why": "probe"
+    }
+  ]
+}
