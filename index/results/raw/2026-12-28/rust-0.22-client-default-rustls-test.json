@@ -19,6 +19,10 @@
       "status": "not_pq",
       "detail": "TLS negotiated secp384r1",
       "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: thread 'main' (7) panicked at src/main.rs:51:6: write request: Custom { kind: InvalidData, error: AlertReceived(HandshakeFailure) } note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
       "evidence": {
         "protocol": "tls",
         "key_exchange": "secp384r1"

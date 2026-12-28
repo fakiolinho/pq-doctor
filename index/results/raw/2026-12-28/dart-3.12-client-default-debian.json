@@ -19,6 +19,10 @@
       "status": "not_pq",
       "detail": "TLS negotiated secp384r1",
       "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: ror in client (OS Error: SSLV3_ALERT_HANDSHAKE_FAILURE(tls_record.cc:486)) #0 _SecureFilterImpl._handshake (dart:io-patch/secure_socket_patch.dart:101:46) #1 _SecureFilterImpl.handshake (dart:io-patch/secure_socket_patch.dart:146:25) #2 _RawSecureSocket._secureHandshake (dart:io/secure_socket.dart:995:54) #3 _RawSecureSocket._tryFilter (dart:io/secure_socket.dart:1127:19) <asynchronous suspension>",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
       "evidence": {
         "protocol": "tls",
         "key_exchange": "secp384r1"

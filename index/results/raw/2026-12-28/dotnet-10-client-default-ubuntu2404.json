@@ -19,6 +19,10 @@
       "status": "not_pq",
       "detail": "TLS negotiated secp384r1",
       "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: Token cancellationToken) at System.Net.Http.SocketsHttpHandler.<SendAsync>g__CreateHandlerAndSendAsync|118_0(HttpRequestMessage request, CancellationToken cancellationToken) at System.Net.Http.HttpClient.GetStringAsyncCore(HttpRequestMessage request, CancellationToken cancellationToken) at Program.<Main>$(String[] args) in /harness/clients/dotnet/Request.cs:line 20 at Program.<Main>(String[] args)",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
       "evidence": {
         "protocol": "tls",
         "key_exchange": "secp384r1"
