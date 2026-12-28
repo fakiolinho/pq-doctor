@@ -1,12 +1,12 @@
 {
-  "schema_version": "1.11",
+  "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.62.1",
-  "generated_at_unix": 1798478443,
+  "version": "0.63.0",
+  "generated_at_unix": 1798497040,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:9042",
-  "hostname": "e33e6f30ae4a",
+  "hostname": "4f6124023175",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -45,6 +45,8 @@
         "endpoint": "subject:9042",
         "version": "1.3",
         "key_exchange": "X25519",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
         "signature": "RSA_PSS_SHA256",
         "cert": {
           "subject": "localhost",
@@ -56,10 +58,10 @@
             "localhost",
             "127.0.0.1"
           ],
-          "ski": "1b8d5869d4545f02fdb45f2874b02edcdc373f62",
-          "not_before_unix": 1798478382,
-          "not_after_unix": 1798564782,
-          "sha256": "12e189f66dab673546ff4036d5d1c3617a2b44d82b6bc28ea3015565ebc498fd",
+          "ski": "888d27788101838a4920e41d0a2e9554162376b6",
+          "not_before_unix": 1798496980,
+          "not_after_unix": 1798583380,
+          "sha256": "f7779fbf62b3f8564f6db92933b62257a18c94b6dd2fb11bc5edbaf24e2a240a",
           "pq": false
         },
         "chain": [
@@ -73,10 +75,10 @@
               "localhost",
               "127.0.0.1"
             ],
-            "ski": "1b8d5869d4545f02fdb45f2874b02edcdc373f62",
-            "not_before_unix": 1798478382,
-            "not_after_unix": 1798564782,
-            "sha256": "12e189f66dab673546ff4036d5d1c3617a2b44d82b6bc28ea3015565ebc498fd",
+            "ski": "888d27788101838a4920e41d0a2e9554162376b6",
+            "not_before_unix": 1798496980,
+            "not_after_unix": 1798583380,
+            "sha256": "f7779fbf62b3f8564f6db92933b62257a18c94b6dd2fb11bc5edbaf24e2a240a",
             "pq": false,
             "ca": false,
             "self_signed": true,
@@ -140,8 +142,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798564782,
-        "id": "12e189f66dab673546ff4036d5d1c3617a2b44d82b6bc28ea3015565ebc498fd",
+        "not_after_unix": 1798583380,
+        "id": "f7779fbf62b3f8564f6db92933b62257a18c94b6dd2fb11bc5edbaf24e2a240a",
         "rows": [
           "maybe-tls:cassandra:subject-9042"
         ]
