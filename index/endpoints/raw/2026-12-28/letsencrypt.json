@@ -1,13 +1,13 @@
 {
-  "schema_version": "1.11",
+  "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.62.1",
-  "generated_at_unix": 1798477041,
+  "version": "0.63.0",
+  "generated_at_unix": 1798498917,
   "scope": "probe",
   "profile": "pq",
   "asset": "acme-v02.api.letsencrypt.org:443",
-  "hostname": "ip-10-0-139-16",
-  "machine_id": "f5dfbcbb90fe91859a1758deeff9c5795ba501072a614621d3b1a1d0905cdf8b",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
   "os": "Ubuntu 26.04",
   "counts": {
     "pq": 0,
@@ -52,10 +52,12 @@
         "endpoint": "acme-v02.api.letsencrypt.org:443",
         "version": "1.3",
         "key_exchange": "X25519",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
         "signature": "ECDSA_NISTP384_SHA384",
         "cert": {
           "subject": "acme-v02.api.letsencrypt.org",
-          "issuer": "YE2",
+          "issuer": "YE1",
           "key_algorithm": "EC",
           "key_size": 384,
           "curve": "P-384",
@@ -75,26 +77,26 @@
             "digitalSignature"
           ],
           "is_ca": false,
-          "ski": "621857af781123ade395243706f3ef6ac1ef733c",
-          "aki": "b959f28ecf22f086d33748ff761418ba82d85587",
+          "ski": "da987fbaa2bf27730c92bf171a8824b44b9802bc",
+          "aki": "bb20ca470bfed7e59cf98f092aa38c3745b1bcd8",
           "policies": [
             "2.23.140.1.2.1"
           ],
           "crl_urls": [
-            "http://ye2.c.lencr.org/33.crl"
+            "http://ye1.c.lencr.org/70.crl"
           ],
           "ca_issuer_urls": [
-            "http://ye2.i.lencr.org/"
+            "http://ye1.i.lencr.org/"
           ],
-          "not_before_unix": 1796652525,
-          "not_after_unix": 1804428524,
-          "sha256": "6dce77348f380f83651cd91919904272deba7cd5146f13fd08ff36e7872fb91e",
+          "not_before_unix": 1796652309,
+          "not_after_unix": 1804428308,
+          "sha256": "3eb8e86e853374e2b58a18989c722bafcbe856a51e96b8dfb709fec7c964c9b0",
           "pq": false
         },
         "chain": [
           {
             "subject": "acme-v02.api.letsencrypt.org",
-            "issuer": "YE2",
+            "issuer": "YE1",
             "key_algorithm": "EC",
             "key_size": 384,
             "curve": "P-384",
@@ -114,20 +116,20 @@
               "digitalSignature"
             ],
             "is_ca": false,
-            "ski": "621857af781123ade395243706f3ef6ac1ef733c",
-            "aki": "b959f28ecf22f086d33748ff761418ba82d85587",
+            "ski": "da987fbaa2bf27730c92bf171a8824b44b9802bc",
+            "aki": "bb20ca470bfed7e59cf98f092aa38c3745b1bcd8",
             "policies": [
               "2.23.140.1.2.1"
             ],
             "crl_urls": [
-              "http://ye2.c.lencr.org/33.crl"
+              "http://ye1.c.lencr.org/70.crl"
             ],
             "ca_issuer_urls": [
-              "http://ye2.i.lencr.org/"
+              "http://ye1.i.lencr.org/"
             ],
-            "not_before_unix": 1796652525,
-            "not_after_unix": 1804428524,
-            "sha256": "6dce77348f380f83651cd91919904272deba7cd5146f13fd08ff36e7872fb91e",
+            "not_before_unix": 1796652309,
+            "not_after_unix": 1804428308,
+            "sha256": "3eb8e86e853374e2b58a18989c722bafcbe856a51e96b8dfb709fec7c964c9b0",
             "pq": false,
             "ca": false,
             "self_signed": false,
@@ -137,7 +139,7 @@
             "not_yet_valid": false
           },
           {
-            "subject": "YE2",
+            "subject": "YE1",
             "issuer": "Root YE",
             "key_algorithm": "EC",
             "key_size": 384,
@@ -153,7 +155,7 @@
             ],
             "is_ca": true,
             "path_len": 0,
-            "ski": "b959f28ecf22f086d33748ff761418ba82d85587",
+            "ski": "bb20ca470bfed7e59cf98f092aa38c3745b1bcd8",
             "aki": "a3c8265a8ea14cd03563fc9b23c83aae56f34f56",
             "policies": [
               "2.23.140.1.2.1"
@@ -166,7 +168,7 @@
             ],
             "not_before_unix": 1756857600,
             "not_after_unix": 1851551999,
-            "sha256": "97658de8c68dfa98ace1e5028a63d54a1aae911b3e21471076c6850cd08cbab4",
+            "sha256": "a2372d06431e9716365eeed47ec020351497d182fcc038e457e58168a03cac07",
             "pq": false,
             "ca": true,
             "self_signed": false,
@@ -312,19 +314,19 @@
         "key": "EC P-384",
         "family": "ECDSA",
         "signature_algorithm": "ecdsa-with-SHA384",
-        "not_after_unix": 1804428524,
-        "id": "6dce77348f380f83651cd91919904272deba7cd5146f13fd08ff36e7872fb91e",
+        "not_after_unix": 1804428308,
+        "id": "3eb8e86e853374e2b58a18989c722bafcbe856a51e96b8dfb709fec7c964c9b0",
         "rows": [
           "tls:acme-v02.api.letsencrypt.org-443"
         ]
       },
       {
-        "subject": "YE2",
+        "subject": "YE1",
         "key": "EC P-384",
         "family": "ECDSA",
         "signature_algorithm": "ecdsa-with-SHA384",
         "not_after_unix": 1851551999,
-        "id": "97658de8c68dfa98ace1e5028a63d54a1aae911b3e21471076c6850cd08cbab4",
+        "id": "a2372d06431e9716365eeed47ec020351497d182fcc038e457e58168a03cac07",
         "rows": [
           "tls:acme-v02.api.letsencrypt.org-443"
         ]
