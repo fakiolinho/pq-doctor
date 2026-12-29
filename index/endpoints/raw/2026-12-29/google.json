@@ -1,0 +1,294 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798545576,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "www.google.com:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:www.google.com-443",
+      "layer": "tls www.google.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical); chain: 3 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "www.google.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "ECDSA_NISTP256_SHA256",
+        "cert": {
+          "subject": "www.google.com",
+          "issuer": "WR2",
+          "key_algorithm": "EC",
+          "key_size": 256,
+          "curve": "P-256",
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "www.google.com"
+          ],
+          "key_usage": [
+            "digitalSignature"
+          ],
+          "is_ca": false,
+          "ski": "9e10ae01da09d4db089dcfe855632ccc05d3bf52",
+          "aki": "de1b1eed7915d43e3724c321bbec34396d42b230",
+          "policies": [
+            "2.23.140.1.2.1"
+          ],
+          "crl_urls": [
+            "http://c.pki.goog/wr2/9UVbN0w5E6Y.crl"
+          ],
+          "ca_issuer_urls": [
+            "http://i.pki.goog/wr2.crt"
+          ],
+          "not_before_unix": 1796027824,
+          "not_after_unix": 1803285423,
+          "sha256": "4eb2ea5c51456c1a45f28d17e06f61ae9575e3531077ffdcff7df8c2e50fa922",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "www.google.com",
+            "issuer": "WR2",
+            "key_algorithm": "EC",
+            "key_size": 256,
+            "curve": "P-256",
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "www.google.com"
+            ],
+            "key_usage": [
+              "digitalSignature"
+            ],
+            "is_ca": false,
+            "ski": "9e10ae01da09d4db089dcfe855632ccc05d3bf52",
+            "aki": "de1b1eed7915d43e3724c321bbec34396d42b230",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://c.pki.goog/wr2/9UVbN0w5E6Y.crl"
+            ],
+            "ca_issuer_urls": [
+              "http://i.pki.goog/wr2.crt"
+            ],
+            "not_before_unix": 1796027824,
+            "not_after_unix": 1803285423,
+            "sha256": "4eb2ea5c51456c1a45f28d17e06f61ae9575e3531077ffdcff7df8c2e50fa922",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "WR2",
+            "issuer": "GTS Root R1",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "de1b1eed7915d43e3724c321bbec34396d42b230",
+            "aki": "e4af2b26711a2b4827852f52662ceff08913713e",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://c.pki.goog/r/r1.crl"
+            ],
+            "ca_issuer_urls": [
+              "http://i.pki.goog/r1.crt"
+            ],
+            "not_before_unix": 1702458000,
+            "not_after_unix": 1866290400,
+            "sha256": "e6fe22bf45e4f0d3b85c59e02c0f495418e1eb8d3210f788d48cd5e1cb547cd4",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "GTS Root R1",
+            "issuer": "GlobalSign Root CA",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "e4af2b26711a2b4827852f52662ceff08913713e",
+            "aki": "607b661a450d97ca89502f7d04cd34a8fffcfd4b",
+            "policies": [
+              "2.23.140.1.2.1",
+              "2.23.140.1.2.2",
+              "1.3.6.1.4.1.11129.2.5.3.2",
+              "1.3.6.1.4.1.11129.2.5.3.3"
+            ],
+            "crl_urls": [
+              "http://crl.pki.goog/gsr1/gsr1.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.pki.goog/gsr1"
+            ],
+            "ca_issuer_urls": [
+              "http://pki.goog/gsr1/gsr1.crt"
+            ],
+            "not_before_unix": 1592524842,
+            "not_after_unix": 1832630442,
+            "sha256": "3ee0278df71fa3c125c4cd487f01d774694e6fc57e0cd94c24efd769133918e5",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "EC P-256",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP256_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-4096",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "www.google.com",
+        "key": "EC P-256",
+        "family": "ECDSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1803285423,
+        "id": "4eb2ea5c51456c1a45f28d17e06f61ae9575e3531077ffdcff7df8c2e50fa922",
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      },
+      {
+        "subject": "GTS Root R1",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1832630442,
+        "id": "3ee0278df71fa3c125c4cd487f01d774694e6fc57e0cd94c24efd769133918e5",
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      },
+      {
+        "subject": "WR2",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1866290400,
+        "id": "e6fe22bf45e4f0d3b85c59e02c0f495418e1eb8d3210f788d48cd5e1cb547cd4",
+        "rows": [
+          "tls:www.google.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "www.google.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

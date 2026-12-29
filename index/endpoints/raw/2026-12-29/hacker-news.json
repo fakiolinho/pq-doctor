@@ -1,0 +1,340 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798545622,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "news.ycombinator.com:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:news.ycombinator.com-443",
+      "layer": "tls news.ycombinator.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical); chain: 4 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "news.ycombinator.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "ECDSA_NISTP256_SHA256",
+        "cert": {
+          "subject": "news.ycombinator.com",
+          "issuer": "YE1",
+          "key_algorithm": "EC",
+          "key_size": 256,
+          "curve": "P-256",
+          "signature_algorithm": "ecdsa-with-SHA384",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "news.ycombinator.com"
+          ],
+          "key_usage": [
+            "digitalSignature"
+          ],
+          "is_ca": false,
+          "ski": "8a0b624ab760497a164175d907ed8e360815e409",
+          "aki": "bb20ca470bfed7e59cf98f092aa38c3745b1bcd8",
+          "policies": [
+            "2.23.140.1.2.1"
+          ],
+          "crl_urls": [
+            "http://ye1.c.lencr.org/96.crl"
+          ],
+          "ca_issuer_urls": [
+            "http://ye1.i.lencr.org/"
+          ],
+          "not_before_unix": 1795334542,
+          "not_after_unix": 1803110541,
+          "sha256": "6d8c18360d0fee9dfb5b44ab4e62aecb1691b8fa07f6ae89926fc9f3a2c0343b",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "news.ycombinator.com",
+            "issuer": "YE1",
+            "key_algorithm": "EC",
+            "key_size": 256,
+            "curve": "P-256",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "news.ycombinator.com"
+            ],
+            "key_usage": [
+              "digitalSignature"
+            ],
+            "is_ca": false,
+            "ski": "8a0b624ab760497a164175d907ed8e360815e409",
+            "aki": "bb20ca470bfed7e59cf98f092aa38c3745b1bcd8",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://ye1.c.lencr.org/96.crl"
+            ],
+            "ca_issuer_urls": [
+              "http://ye1.i.lencr.org/"
+            ],
+            "not_before_unix": 1795334542,
+            "not_after_unix": 1803110541,
+            "sha256": "6d8c18360d0fee9dfb5b44ab4e62aecb1691b8fa07f6ae89926fc9f3a2c0343b",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "YE1",
+            "issuer": "Root YE",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "bb20ca470bfed7e59cf98f092aa38c3745b1bcd8",
+            "aki": "a3c8265a8ea14cd03563fc9b23c83aae56f34f56",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://ye.c.lencr.org/"
+            ],
+            "ca_issuer_urls": [
+              "http://ye.i.lencr.org/"
+            ],
+            "not_before_unix": 1756857600,
+            "not_after_unix": 1851551999,
+            "sha256": "a2372d06431e9716365eeed47ec020351497d182fcc038e457e58168a03cac07",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "Root YE",
+            "issuer": "ISRG Root X2",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "a3c8265a8ea14cd03563fc9b23c83aae56f34f56",
+            "aki": "7c4296aede4b483bfa92f89e8ccf6d8ba9723795",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://x2.c.lencr.org/"
+            ],
+            "ca_issuer_urls": [
+              "http://x2.i.lencr.org/"
+            ],
+            "not_before_unix": 1778630400,
+            "not_after_unix": 1977782399,
+            "sha256": "0fc0901cca2bae9e9fdbb02d50d02f1094f7b36672086991b9e897626dc485f0",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "ISRG Root X2",
+            "issuer": "ISRG Root X1",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "7c4296aede4b483bfa92f89e8ccf6d8ba9723795",
+            "aki": "79b459e67bb6e5e40173800888c81a58f6e99b6e",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://x1.c.lencr.org/"
+            ],
+            "ca_issuer_urls": [
+              "http://x1.i.lencr.org/"
+            ],
+            "not_before_unix": 1778630400,
+            "not_after_unix": 1977782399,
+            "sha256": "ee5f7abd6981bb0255632cd8f49283451b4b18844d12040b44ee00f07b8fe2c6",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "EC P-256",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "EC P-384",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP256_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-with-SHA384",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "news.ycombinator.com",
+        "key": "EC P-256",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA384",
+        "not_after_unix": 1803110541,
+        "id": "6d8c18360d0fee9dfb5b44ab4e62aecb1691b8fa07f6ae89926fc9f3a2c0343b",
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      },
+      {
+        "subject": "YE1",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA384",
+        "not_after_unix": 1851551999,
+        "id": "a2372d06431e9716365eeed47ec020351497d182fcc038e457e58168a03cac07",
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      },
+      {
+        "subject": "ISRG Root X2",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1977782399,
+        "id": "ee5f7abd6981bb0255632cd8f49283451b4b18844d12040b44ee00f07b8fe2c6",
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      },
+      {
+        "subject": "Root YE",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA384",
+        "not_after_unix": 1977782399,
+        "id": "0fc0901cca2bae9e9fdbb02d50d02f1094f7b36672086991b9e897626dc485f0",
+        "rows": [
+          "tls:news.ycombinator.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "news.ycombinator.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}
