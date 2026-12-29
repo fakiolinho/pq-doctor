@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor-index-signing",
+  "scope": "signing",
+  "asset": "Bitcoin Core",
+  "findings": [
+    {
+      "id": "signing:bitcoin-core:test-message",
+      "layer": "Bitcoin Core signing",
+      "status": "not_pq",
+      "detail": "Test message signed with ECDSA secp256k1 (classical); not PQ ready.",
+      "check": "transaction-signatures",
+      "evidence": {
+        "protocol": "blockchain",
+        "signature": "ECDSA secp256k1",
+        "signature_verdict": "not_ready",
+        "signature_detail": "Test message signed with ECDSA secp256k1 (classical); not PQ ready.",
+        "signing_test": {
+          "message": "pq index signature test",
+          "public_key": "0397cacc829ed51b48d5778d8cad74f458e84c3e9fc3377e4e61ecc1f97b4d36fa",
+          "signature": "IBaqcoc5vD1YBXk66sstYaDMMEkET1jmVXWhHgtUlv8ZBrxx+FZIcnFBHaLVXUZN0gM9ydHBLWqye6ccmigZp7s=",
+          "address": "mjoxAtNgijMcwGoDaR4d9Zvd3QdEk8FxbN",
+          "verified": true
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor-index-signing",
+  "scope": "signing",
+  "asset": "Ethereum (Geth)",
+  "findings": [
+    {
+      "id": "signing:ethereum-geth:test-message",
+      "layer": "Ethereum (Geth) signing",
+      "status": "not_pq",
+      "detail": "Test message signed with ECDSA secp256k1 (classical); not PQ ready.",
+      "check": "transaction-signatures",
+      "evidence": {
+        "protocol": "blockchain",
+        "signature": "ECDSA secp256k1",
+        "signature_verdict": "not_ready",
+        "signature_detail": "Test message signed with ECDSA secp256k1 (classical); not PQ ready.",
+        "signing_test": {
+          "message": "pq index signature test",
+          "public_key": "04faef6b8e9edfaa9f12fc8ba4d2e8239baf67be89598b6f9b2dc1ba4d83125aa71ac5938cde58cb7779aba96dec42044986b2c40457ddae8696e25acc2213cf26",
+          "signature": "fb256ee76a08c64dacb3ae71da586a6f1da29a2bf1f22aa9d3086130d21a3cec41fdf93ba9b1a8d7ec49f17e9627659b1e5e0eb5abc9e892d0ea09504967bef201",
+          "address": "0x8c801f68A2abE925b5Db3F4e0863cb5394d34133",
+          "verified": true
+        }
+      }
+    }
+  ]
+}
