@@ -20,9 +20,12 @@
       "detail": "TLS negotiated X25519MLKEM768",
       "check": "outbound-tls",
       "signature_verdict": "not_ready",
-      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: ror in client (OS Error: SSLV3_ALERT_HANDSHAKE_FAILURE(tls_record.cc:491)) #0 _SecureFilterImpl._handshake (dart:io-patch/secure_socket_patch.dart:101:46) #1 _SecureFilterImpl.handshake (dart:io-patch/secure_socket_patch.dart:146:25) #2 _RawSecureSocket._secureHandshake (dart:io/secure_socket.dart:995:54) #3 _RawSecureSocket._tryFilter (dart:io/secure_socket.dart:1127:19) <asynchronous suspension>",
+      "signature_detail": "TLS alert: handshake failure.",
       "certificate_key": "ML-DSA-65",
       "certificate_signature": "ML-DSA-65",
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "TLS alert: handshake failure.",
+      "cnsa2_key_exchange": "",
       "evidence": {
         "protocol": "tls",
         "key_exchange": "X25519MLKEM768"

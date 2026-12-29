@@ -20,9 +20,12 @@
       "detail": "TLS negotiated secp384r1",
       "check": "outbound-tls",
       "signature_verdict": "not_ready",
-      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: uest.py\", line 502, in _call_chain result = func(*args) File \"/usr/local/lib/python3.8/urllib/request.py\", line 1397, in https_open return self.do_open(http.client.HTTPSConnection, req, File \"/usr/local/lib/python3.8/urllib/request.py\", line 1357, in do_open raise URLError(err) urllib.error.URLError: <urlopen error [SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] ssl/tls alert handshake failure (_ssl.c:1149)>",
+      "signature_detail": "TLS alert: handshake failure.",
       "certificate_key": "ML-DSA-65",
       "certificate_signature": "ML-DSA-65",
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "TLS alert: handshake failure.",
+      "cnsa2_key_exchange": "",
       "evidence": {
         "protocol": "tls",
         "key_exchange": "secp384r1"

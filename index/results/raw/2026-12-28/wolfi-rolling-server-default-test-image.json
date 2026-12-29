@@ -2,11 +2,11 @@
   "schema_version": "1.13",
   "tool": "pq-doctor",
   "version": "0.63.0",
-  "generated_at_unix": 1798499887,
+  "generated_at_unix": 1798502898,
   "scope": "host",
   "profile": "pq",
-  "asset": "0ae1ef2efb59",
-  "hostname": "0ae1ef2efb59",
+  "asset": "0b0b446029ba",
+  "hostname": "0b0b446029ba",
   "os": "Wolfi 20230201",
   "counts": {
     "pq": 4,
@@ -60,11 +60,11 @@
             "cRLSign"
           ],
           "is_ca": true,
-          "ski": "a95eb1321c9e615dd94c91e9595b510899c179dc",
-          "aki": "a95eb1321c9e615dd94c91e9595b510899c179dc",
-          "not_before_unix": 1798499874,
-          "not_after_unix": 1798672674,
-          "sha256": "7e96cce987f5a622dfc964911f0f5eb09f2faf34cc1e0d385746f81b49b5849e",
+          "ski": "3929a24ed1ab26403a6f4a91df86db3cd8b5cabd",
+          "aki": "3929a24ed1ab26403a6f4a91df86db3cd8b5cabd",
+          "not_before_unix": 1798502886,
+          "not_after_unix": 1798675686,
+          "sha256": "6b9bde70b57457a37393aa3a87b992f4917a667f621b955349dd8e69c546d9fe",
           "pq": false
         },
         "chain": [
@@ -80,11 +80,11 @@
               "cRLSign"
             ],
             "is_ca": true,
-            "ski": "a95eb1321c9e615dd94c91e9595b510899c179dc",
-            "aki": "a95eb1321c9e615dd94c91e9595b510899c179dc",
-            "not_before_unix": 1798499874,
-            "not_after_unix": 1798672674,
-            "sha256": "7e96cce987f5a622dfc964911f0f5eb09f2faf34cc1e0d385746f81b49b5849e",
+            "ski": "3929a24ed1ab26403a6f4a91df86db3cd8b5cabd",
+            "aki": "3929a24ed1ab26403a6f4a91df86db3cd8b5cabd",
+            "not_before_unix": 1798502886,
+            "not_after_unix": 1798675686,
+            "sha256": "6b9bde70b57457a37393aa3a87b992f4917a667f621b955349dd8e69c546d9fe",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -115,7 +115,7 @@
       "id": "ssh-server:ssh-server",
       "layer": "SSH server (:22)",
       "status": "pq",
-      "detail": "OpenSSH_10.6: offers mlkem768x25519-sha256 (+2 more PQ); host key rsa-sha2-512 (classical)",
+      "detail": "OpenSSH_10.7: offers mlkem768x25519-sha256 (+2 more PQ); host key rsa-sha2-512 (classical)",
       "check": "ssh-server",
       "evidence": {
         "protocol": "ssh",
@@ -126,20 +126,21 @@
           "mlkem768x25519-sha256",
           "sntrup761x25519-sha512",
           "sntrup761x25519-sha512@openssh.com",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
           "curve25519-sha256",
           "curve25519-sha256@libssh.org",
           "ecdh-sha2-nistp256",
-          "ecdh-sha2-nistp384",
-          "ecdh-sha2-nistp521",
           "ext-info-s",
           "kex-strict-s-v00@openssh.com"
         ],
         "ssh_host_keys": [
           "rsa-sha2-512",
           "rsa-sha2-256",
-          "ecdsa-sha2-nistp256",
+          "ecdsa-sha2-nistp384",
           "ssh-ed25519",
-          "ssh-mldsa44-ed25519"
+          "ssh-mldsa44-ed25519",
+          "ssh-mldsa87-p384"
         ]
       },
       "section": "machine"
@@ -169,7 +170,7 @@
     "signatures": [
       {
         "family": "ECDSA",
-        "algorithm": "ecdsa-sha2-nistp256",
+        "algorithm": "ecdsa-sha2-nistp384",
         "role": "SSH host key",
         "count": 1,
         "rows": [
@@ -237,8 +238,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798672674,
-        "id": "7e96cce987f5a622dfc964911f0f5eb09f2faf34cc1e0d385746f81b49b5849e",
+        "not_after_unix": 1798675686,
+        "id": "6b9bde70b57457a37393aa3a87b992f4917a667f621b955349dd8e69c546d9fe",
         "rows": [
           "https-local:https-on-this-box"
         ]
