@@ -626,11 +626,11 @@ class IndexTests(unittest.TestCase):
         empty = [r["key"] for r in rows.values() if r.get("role") == "client" and r.get("signature_algorithms_cert") == []]
         self.assertEqual(empty, [])
 
-    def test_http_docs_mark_unreleased_and_package_readme_has_esm(self):
+    def test_http_docs_are_released_and_package_readme_has_esm(self):
         http_ref = (ROOT / "docs" / "reference" / "http.md").read_text()
         guide = (ROOT / "docs" / "guides" / "pq-only-requests.md").read_text()
-        self.assertIn("Unreleased", http_ref)
-        self.assertIn("Unreleased", guide)
+        self.assertNotIn("Unreleased", http_ref)
+        self.assertNotIn("Unreleased", guide)
         self.assertIn("different origin (scheme, host or port)", http_ref)
         self.assertIn("dated claim", guide)
         readme = (ROOT / "packages" / "npm" / "README.md").read_text()
