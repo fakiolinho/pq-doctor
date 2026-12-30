@@ -889,6 +889,23 @@ class IndexTests(unittest.TestCase):
                 "ready": 2, "not_ready": 1, "total": 4, "date": "2027-01-02", "pq_doctor_version": "0.64.0",
             })
 
+    def test_notice_code_is_highlighted_and_notice_heading_has_no_top_gap(self):
+        import build_index_site
+
+        body = build_index_site.render_markdown_body("```text\ngnutls-cli --list 2>&1 | grep '^Groups:'\n```")
+        self.assertIn('<span class="nf">gnutls-cli</span>', body)
+        self.assertIn('<span class="o">|</span>', body)
+        self.assertIn('<span class="nf">grep</span>', body)
+        dockerfile = build_index_site.code_block("# in the Dockerfile\nFROM nginx:1.31.11")
+        self.assertIn('class="language-docker"', dockerfile)
+        self.assertIn('<span', dockerfile)
+        sql = build_index_site.code_block("SET PERSIST tls_version = 'TLSv1.3';\nALTER INSTANCE RELOAD TLS;")
+        self.assertIn('class="language-sql"', sql)
+        self.assertIn('<span', sql)
+        css = (ROOT / "index" / "site" / "styles.css").read_text()
+        self.assertIn(".notice-card .notice-head h2 { margin: 0; padding-top: 0;", css)
+        self.assertIn(".notice-card {", css)
+
     def test_weekly_endpoint_report_is_generated_from_live_data(self):
         import build_weekly_endpoint_report as weekly
 

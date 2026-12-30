@@ -379,10 +379,47 @@ def stale_markup(result: dict[str, Any], stale_days: int, now: datetime) -> str:
 SHELL_COMMANDS = {
     "uvx", "pq-doctor", "python", "python3", "docker", "node", "deno", "bun",
     "elixir", "dart", "ruby", "php", "go", "java", "curl", "openssl", "nginx",
-    "httpd", "ssh", "sudo", "update-crypto-policies", "cat", "grep", "sed",
-    "awk", "redis-server", "valkey-server", "haproxy", "caddy", "printf",
-    "echo", "tests", "sh", "bash", "bunx", "npx", "npm", "cargo", "dotnet",
+    "httpd", "ssh", "sudo", "update-crypto-policies", "update-ca-certificates",
+    "cat", "grep", "sed", "awk", "redis-server", "valkey-server", "haproxy",
+    "caddy", "printf", "echo", "tests", "sh", "bash", "bunx", "npx", "npm",
+    "cargo", "dotnet", "gnutls-cli", "certtool", "psql", "mysql", "mariadb",
+    "sqlite3", "systemctl", "apk", "apt", "apt-get", "dnf", "yum", "tdnf",
+    "zypper", "rpm", "dpkg", "tar", "wget", "jq", "kind", "kubectl", "helm",
+    "nft", "iptables", "ip", "dig", "getent", "hostname", "uname", "lsb_release",
+    "nginx", "apachectl", "httpd", "sshd", "ssh-keygen", "openssl",
 }
+
+
+DOCKERFILE_INSTRUCTIONS = {
+    "FROM", "RUN", "CMD", "LABEL", "MAINTAINER", "EXPOSE", "ENV", "ADD",
+    "COPY", "ENTRYPOINT", "VOLUME", "USER", "WORKDIR", "ARG", "ONBUILD",
+    "STOPSIGNAL", "HEALTHCHECK", "SHELL",
+}
+SQL_START_RE = re.compile(
+    r"^(?:SELECT|SET|ALTER|INSERT|UPDATE|DELETE|CREATE|DROP|SHOW|USE|GRANT|REVOKE|BEGIN|COMMIT|EXPLAIN|WITH)\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_dockerfile(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
+    return bool(lines) and all(line.split()[0].upper() in DOCKERFILE_INSTRUCTIONS for line in lines)
+
+
+def looks_like_sql(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith(("--", "#"))]
+    return bool(lines) and any(SQL_START_RE.match(line) for line in lines) and all(
+        SQL_START_RE.match(line) or line.endswith(";") for line in lines
+    )
+
+
+def looks_like_config(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith(("#", "//", ";"))]
+    if not lines or len(lines) > 40:
+        return False
+    if all(line.startswith("-") and "=" in line for line in lines):
+        return False
+    return all(re.match(r"^[A-Za-z0-9_.-]+\s*(?:=|:)\s*\S", line) for line in lines)
 
 
 def looks_like_shell(text: str) -> bool:
@@ -437,7 +474,11 @@ def shell_highlight(text: str) -> str:
                 expect_command = False
                 index += 1
                 continue
-            elif part in ("|", "||", "&&", ">", ">>", "<", ";", "="):
+            elif part in ("|", "||", "&&", ">", ">>", "<", ";"):
+                out.append(f'<span class="o">{esc(part)}</span>')
+                expect_command = True
+                index = 0
+            elif part == "=":
                 out.append(f'<span class="o">{esc(part)}</span>')
             elif part.startswith("$") or part.startswith("http://") or part.startswith("https://"):
                 out.append(f'<span class="s">{esc(part)}</span>')
@@ -466,7 +507,7 @@ def highlight_terminal(lines: list[str]) -> str:
         if line.startswith("$ "):
             rendered.append('<span class="o">$</span> ' + shell_highlight(line[2:]))
             continue
-        if stripped.startswith("#"):
+        if stripped.startswith(("#", "//")):
             indent = line[: len(line) - len(line.lstrip())]
             rendered.append(f'{esc(indent)}<span class="c1">{esc(stripped)}</span>')
             continue
@@ -500,7 +541,11 @@ def highlight_terminal(lines: list[str]) -> str:
         if looks_like_shell(line):
             rendered.append(shell_highlight(line))
             continue
-        rendered.append(esc(line))
+        if SQL_START_RE.match(stripped):
+            rendered.append(f'<span class="k">{esc(stripped.split()[0])}</span>{esc(stripped[len(stripped.split()[0]):])}')
+            continue
+        escaped_line = esc(line)
+        rendered.append(re.sub(r"(https?://[^\s<]+)", r'<span class="s">\1</span>', escaped_line))
     return "\n".join(rendered)
 
 
@@ -511,8 +556,18 @@ def highlight_code(code: str, language: str | None = None) -> tuple[str, str]:
         return highlight_terminal(text.splitlines()), "bash"
     if language in ("bash", "sh", "shell", "zsh") or (language is None and looks_like_shell(text)):
         return shell_highlight(text), "bash"
+    if language is None or language in ("", "text-only"):
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if looks_like_dockerfile(text):
+            language = "dockerfile"
+        elif looks_like_sql(text):
+            language = "sql"
+        elif lines and all(line.startswith("-") and "=" in line for line in lines):
+            return shell_highlight(text), "bash"
+        elif looks_like_config(text):
+            language = "ini"
     if pygments_highlight is None or HtmlFormatter is None or TextLexer is None:
-        return esc(text), language or "text"
+        return highlight_terminal(text.splitlines()), "bash"
     try:
         if language:
             lexer = get_lexer_by_name(language)
@@ -4477,7 +4532,7 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
     if signed_html:
         parts.append(signed_html)
     parts.append('<h2>Cite</h2>')
-    parts.append(code_block(f"{attribution}. {license_name}. {site_base}data/", copy_id="cite"))
+    parts.append(code_block(f"{attribution}. {license_name}. {site_base}data/", copy_id="cite", language="text"))
     parts.append('<p class="small muted">Raw pq-doctor reports are published with the site under <code>/data/raw/</code>, stored in the repository under <code>index/results/raw/</code>, and linked from every measured version page.</p>')
     return shell(
         title="Data",
