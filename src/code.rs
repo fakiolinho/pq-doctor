@@ -556,13 +556,13 @@ fn node_info(root: &Path) -> NodeInfo {
                 "peerDependencies",
             ] {
                 if let Some(deps) = v.get(key).and_then(Value::as_object) {
-                    if key == "dependencies" || key == "devDependencies" {
-                        if info.types_node.is_none() {
-                            info.types_node = deps
-                                .get("@types/node")
-                                .and_then(Value::as_str)
-                                .map(str::to_string);
-                        }
+                    if (key == "dependencies" || key == "devDependencies")
+                        && info.types_node.is_none()
+                    {
+                        info.types_node = deps
+                            .get("@types/node")
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
                     }
                     for name in deps.keys() {
                         if is_pq_package(name) {

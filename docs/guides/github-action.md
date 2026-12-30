@@ -7,6 +7,12 @@ The job log carries the same pq-doctor wordmark and concrete upgrade targets
 (`Node 24.x / 22.20+ LTS`, `Go 1.24+`, `JDK 27+`, ...) as a local terminal run;
 the same applies to the binary installed in GitLab CI or Bitbucket Pipelines.
 
+The recommended command for a repository workflow is **`audit`**: it checks the
+source and probes the live endpoints you declare, then produces one report, one
+verdict and one fix plan. Source-only `info` rows do not fail `--strict` when
+the live targets have real verdicts; `--strict` exits 2 only when something is
+not PQ ready or coverage is below `--min-coverage`.
+
 The action also writes a tight result to the run's **job summary**: the verdict
 (or an explicit "No PQ verdict" for source-only scans), the rows that need
 attention, and their next step. With `annotations: true` (the default), `code`
@@ -20,11 +26,27 @@ the exact exit status.
 ```yaml
       - uses: actions/checkout@v4
       - id: pq
-        uses: fakiolinho/pq-doctor@v0.64.0
+        uses: fakiolinho/pq-doctor@v0.65.0
         with:
-          command: code
-          args: "."        # tight log + job summary + inline annotations
+          command: audit
+          args: >-
+            . --no-host --strict --fix
+            --target https://shop.example.com
+            --target https://api.example.com
 ```
+
+| Command | Use it for |
+|---|---|
+| `audit` | Source + live endpoints in one gate (recommended in CI) |
+| `scan` | The machine or self-hosted runner itself |
+| `code` | Source only, or SARIF upload to GitHub code scanning |
+| `probe` | A list of endpoints without a repository |
+| `k8s`, `docker`, `cloud`, `image` | Cluster, container, cloud or image audits |
+
+The separate **pq-bot** action (`fakiolinho/pq-doctor/pq-bot`) comments on pull
+requests with Post-Quantum Index verdicts and upgrade PRs; it is not the root
+Marketplace action documented here. The reusable `pq-badge.yml` workflow is the
+other callable workflow documented below.
 
 ```yaml
 name: Post-quantum
@@ -40,7 +62,7 @@ jobs:
   pq:
     runs-on: ubuntu-latest
     steps:
-      - uses: fakiolinho/pq-doctor@v0.64.0
+      - uses: fakiolinho/pq-doctor@v0.65.0
         with:
           command: probe
           args: --format sarif -o pq.sarif --strict https://shop.example.com https://api.example.com
@@ -61,9 +83,9 @@ the job red.
 
 | Input | Default | What it does |
 |---|---|---|
-| `command` | `scan` | The pq-doctor command: `scan`, `code`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
+| `command` | `scan` | The pq-doctor command: `audit`, `scan`, `code`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
 | `args` | `--strict --fix` for `scan`, empty otherwise | Arguments for that command, as one shell string |
-| `version` | action tag | Version to install, for example `0.64.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
+| `version` | action tag | Version to install, for example `0.65.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
 | `install-dir` | runner temp | Where to install the binary |
 | `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
 | `summary` | `true` | Append the compact Markdown result to the GitHub Actions job summary |
@@ -78,11 +100,11 @@ the job red.
 ## Scan this machine on a schedule
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.64.0
+      - uses: fakiolinho/pq-doctor@v0.65.0
         with:
           command: scan
           args: --min-coverage 80 --fix
-          version: 0.64.0
+          version: 0.65.0
 ```
 
 Start with `--min-coverage` and raise it as rows turn green; switch to
@@ -95,7 +117,7 @@ was nothing to judge.
 
 ```yaml
       - uses: actions/checkout@v4
-      - uses: fakiolinho/pq-doctor@v0.64.0
+      - uses: fakiolinho/pq-doctor@v0.65.0
         with:
           command: code
           args: . --strict --format sarif -o pq-code.sarif
@@ -113,7 +135,7 @@ For a non-blocking first run, omit `--strict`, or use `--min-coverage 0`. `--dif
 ## Probe a list of endpoints
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.64.0
+      - uses: fakiolinho/pq-doctor@v0.65.0
         with:
           command: probe
           args: --file endpoints.txt --cbom -o cbom.json
@@ -128,7 +150,7 @@ The action runs one command with arguments; it can't pipe `docker save` into
 `pq-doctor image`. Install first, then use a shell step:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.64.0
+      - uses: fakiolinho/pq-doctor@v0.65.0
         with:
           install-only: "true"
       - run: docker save my-app:${{ github.sha }} | pq-doctor image - --strict
@@ -143,7 +165,7 @@ jobs:
   pq:
     permissions:
       contents: write
-    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.64.0
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.0
     with:
       targets: https://shop.example.com https://api.example.com
 ```
@@ -154,9 +176,9 @@ jobs:
 
 ## Pinning
 
-`uses: fakiolinho/pq-doctor@v0.64.0` pins the action to the release tag. For a
+`uses: fakiolinho/pq-doctor@v0.65.0` pins the action to the release tag. For a
 fully immutable pin, use the tag's commit SHA. `version` pins the binary; it
-defaults to the version in the action ref (`v0.64.0` installs `0.64.0`), so the
+defaults to the version in the action ref (`v0.65.0` installs `0.65.0`), so the
 action ref and the binary stay in lockstep. Set `version` explicitly when the
 action ref isn't a version tag (a branch or a commit SHA).
 

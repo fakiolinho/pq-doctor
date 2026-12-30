@@ -1,8 +1,5 @@
 # Post-quantum-only HTTPS requests
 
-!!! warning "Unreleased"
-    `pq-doctor http` is in `main` and will ship in the next release; the latest published release (0.64.0) does not include this command yet.
-
 `pq-doctor http` sends one HTTPS request that never leaves the machine unless TLS 1.3 completes with a post-quantum key-exchange group and the certificate is verified. No request line, header or body is written before then, and there is no classical fallback. Reference: [`pq-doctor http`](../reference/http.md).
 
 ## Check whether an API accepts a PQ-only client

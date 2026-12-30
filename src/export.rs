@@ -225,7 +225,7 @@ pub fn github_summary(r: &Report) -> String {
     };
     o.push(format!(
         "<sub>pq-doctor {}{} · [How checks work](https://fakiolinho.github.io/pq-doctor/reference/findings/)</sub>",
-        cell(&r.version),
+        cell(r.version),
         asset
     ));
     o.join("\n") + "\n"

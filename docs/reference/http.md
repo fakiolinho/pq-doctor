@@ -1,8 +1,5 @@
 # `pq-doctor http`
 
-!!! warning "Unreleased"
-    `pq-doctor http` is in `main` and will ship in the next release; the latest published release (0.64.0) does not include this command yet.
-
 Send an HTTPS request that requires post-quantum key exchange.
 
 Requires post-quantum key exchange. Certificates and signatures are still classical on almost every public server and are verified as usual.

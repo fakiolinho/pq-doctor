@@ -4,6 +4,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.65.0 - 2026-12-30
+
 ### Added
 
 - **Mobile platforms and clients index category (harness and pages only; no emulator/simulator verdict is published before the physical-device check).** Adds Android, iOS and Flutter client harnesses, weekly emulator/simulator workflow, `emulator`/`simulator`/`device` evidence levels, mobile result fields and `platform_image_id`, `tls_stack_kind` validation from two ClientHello captures, separate mobile summary counts, limits blocks and the "Which of my users negotiate post-quantum?" guide. Adds mobile exclusions to requests.

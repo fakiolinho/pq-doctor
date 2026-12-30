@@ -15,7 +15,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `scan` | Audit this machine from the inside (the default when no command is given) | [Audit this machine](../guides/host-audit.md) |
 | `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
-| `http <URL>` | Send an HTTPS request that requires post-quantum key exchange; nothing is sent before a PQ TLS 1.3 handshake and certificate verification. Unreleased in `main`; not in the latest published release (0.64.0) | [HTTP requests](http.md), [guide](../guides/pq-only-requests.md) |
+| `http <URL>` | Send an HTTPS request that requires post-quantum key exchange; nothing is sent before a PQ TLS 1.3 handshake and certificate verification | [HTTP requests](http.md), [guide](../guides/pq-only-requests.md) |
 | `docker [CONTAINERS]...` | Audit running containers from the host: Docker, Podman, nerdctl (containerd) or Incus (`--engine`); `--no-exec`: without exec'ing into them | [Docker](../guides/docker.md), [Other runtimes](../guides/orchestrators.md#podman-containerd-and-incus) |
 | `image <REF\|FILE\|->` | Audit a container image without running it: a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has | [Container images](../guides/images.md) |
 | `cluster` | Audit the current kubectl context's cluster from here: runs `k8s` there as a short-lived Job and prints its report. Also `kubectl pq-doctor` (krew) | [Kubernetes](../guides/kubernetes.md#kubectl-pq-doctor) |

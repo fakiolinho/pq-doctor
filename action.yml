@@ -1,5 +1,5 @@
 name: pq-doctor
-description: Post-quantum readiness for endpoints, hosts, images and clusters, layer by layer
+description: "Post-quantum readiness for source, endpoints and hosts: one audit report, job summary, annotations and fix plan"
 author: Marios Fakiolas
 
 branding:
@@ -8,7 +8,7 @@ branding:
 
 inputs:
   command:
-    description: The pq-doctor command to run (scan, code, probe, k8s, pcap, ...).
+    description: The pq-doctor command to run (audit, scan, code, probe, k8s, pcap, ...).
     required: false
     default: scan
   args:
@@ -16,7 +16,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: pq-doctor version to install (for example 0.64.0). Defaults to the version in the action ref, or the latest release when the ref isn't a version tag.
+    description: pq-doctor version to install (for example 0.65.0). Defaults to the version in the action ref, or the latest release when the ref isn't a version tag.
     required: false
     default: ""
   install-dir:
