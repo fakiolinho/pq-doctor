@@ -443,6 +443,52 @@
         "verify": { "type": "string" },
         "sudo": { "type": "boolean" }
       }
+    },
+    "http": {
+      "title": "http",
+      "description": "Object printed by `pq-doctor http --json` on stdout, replacing the response body. The exit code is the same as without --json.",
+      "type": "object",
+      "required": ["url", "final_url", "method", "hops", "pq", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "minLength": 1 },
+        "final_url": { "type": "string", "minLength": 1 },
+        "method": { "enum": ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"] },
+        "hops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["host", "method", "group", "tls_version", "cipher", "status", "request_body_bytes"],
+            "additionalProperties": false,
+            "properties": {
+              "host": { "type": "string", "minLength": 1 },
+              "method": { "enum": ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"] },
+              "group": { "type": "string", "minLength": 1 },
+              "tls_version": { "type": "string", "minLength": 1 },
+              "cipher": { "type": "string", "minLength": 1 },
+              "status": { "type": "integer", "minimum": 100, "maximum": 999 },
+              "request_body_bytes": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "pq": { "type": "boolean" },
+        "error": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["kind", "detail", "bytes_sent", "hop"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "enum": ["pq_refused", "tls", "certificate", "network", "timeout", "redirect", "http_status", "usage"] },
+                "detail": { "type": "string" },
+                "bytes_sent": { "type": "integer", "minimum": 0 },
+                "hop": { "type": "integer", "minimum": 1 }
+              }
+            }
+          ]
+        }
+      }
     }
   }
 }

@@ -79,6 +79,91 @@
       "minimum": 1,
       "description": "Optional editorial usage rank (1 = most used) for the decision-maker summary."
     },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scheme", "proposals"],
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Measured signature scheme for transaction-signature products."
+        },
+        "proposals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "status", "source", "checked"],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Proposal that would change the signature scheme."
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Status field of the proposal at the time recorded."
+              },
+              "source": {
+                "type": "string",
+                "format": "uri",
+                "description": "Official source for the proposal and its status."
+              },
+              "checked": {
+                "type": "string",
+                "format": "date",
+                "description": "Date the proposal source and status field were checked."
+              }
+            }
+          }
+        }
+      }
+    },
+    "upstream": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "url"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "description": "Upstream tracker answers or tickets that validate the measured behavior."
+    },
+    "node_transport": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["transport", "scheme", "proposal", "proposal_status", "checked", "source", "evidence", "note"],
+        "properties": {
+          "transport": {"type": "string", "minLength": 1},
+          "scheme": {"type": "string", "minLength": 1},
+          "proposal": {"type": "string", "minLength": 1},
+          "proposal_status": {"type": "string", "minLength": 1},
+          "checked": {"type": "string", "format": "date"},
+          "source": {"type": "string", "format": "uri"},
+          "evidence": {"type": "string", "enum": ["protocol-defined"]},
+          "note": {"type": "string", "minLength": 1}
+        }
+      },
+      "description": "Protocol-defined node transport rows shown in the blockchain category; not handshake measurements."
+    },
     "check_command": {
       "type": "string",
       "minLength": 1,
@@ -221,7 +306,10 @@
             "client-tls",
             "os-runner",
             "cluster",
-            "signing"
+            "signing",
+            "mobile-android",
+            "mobile-ios",
+            "mobile-flutter"
           ]
         },
         "target": {
@@ -249,6 +337,15 @@
           "type": "string",
           "minLength": 1,
           "description": "Repository path (relative to index/ or the repository root) for a non-default configuration."
+        },
+        "build_flags": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Build or configure flags that decide the measured capability."
+        },
+        "mldsa_enabled": {
+          "type": "boolean",
+          "description": "Whether the measured client build enables ML-DSA at compile time."
         },
         "config_doc": {
           "type": "string",
@@ -292,7 +389,13 @@
             "solana"
           ],
           "description": "Local signing probe for the signing harness, run through `pq-doctor blockchain --probe <name>` inside the pinned image."
-        }
+        },
+        "api_level": { "type": "integer", "minimum": 1, "description": "Android API level for a mobile case." },
+        "ios_version": { "type": "string", "minLength": 1, "description": "iOS major version for a mobile case." },
+        "image_flavor": { "enum": ["aosp", "google_apis", "google_play"], "description": "Android system image flavor." },
+        "library_version": { "type": "string", "minLength": 1, "description": "Pinned networking library version for OkHttp, Cronet or Flutter." },
+        "evidence_level": { "enum": ["emulator", "simulator", "device"], "description": "Expected mobile execution environment; results record the actual level." },
+        "device_model": { "type": "string", "minLength": 1, "description": "Optional physical device model for a device run." }
       },
       "allOf": [
         {

@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531455,
+  "version": "0.64.0",
+  "generated_at_unix": 1798572808,
   "scope": "host",
   "profile": "pq",
-  "asset": "ee8f0dfcde95",
-  "hostname": "ee8f0dfcde95",
+  "asset": "1cd93dd3c86e",
+  "hostname": "1cd93dd3c86e",
   "os": "Alpine Linux 3.21.10",
   "counts": {
     "pq": 2,
@@ -85,11 +85,11 @@
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
           "is_ca": true,
-          "ski": "f707e366fc938cadd591c168f4de2360ee97fa0e",
-          "aki": "f707e366fc938cadd591c168f4de2360ee97fa0e",
-          "not_before_unix": 1798531443,
-          "not_after_unix": 1798704243,
-          "sha256": "9153debe02b293304b3bb0a57448d0ae0716e2226cda3d27499ff7bbaf841dad",
+          "ski": "4f080755d383a7076876a176e3faad27d7f9f4e1",
+          "aki": "4f080755d383a7076876a176e3faad27d7f9f4e1",
+          "not_before_unix": 1798572802,
+          "not_after_unix": 1798745602,
+          "sha256": "2a5bdc07b88cb016a11463b7fa2d88c67de7cac3b60f92f8c8586d08de990e33",
           "pq": false
         },
         "chain": [
@@ -100,11 +100,11 @@
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
             "is_ca": true,
-            "ski": "f707e366fc938cadd591c168f4de2360ee97fa0e",
-            "aki": "f707e366fc938cadd591c168f4de2360ee97fa0e",
-            "not_before_unix": 1798531443,
-            "not_after_unix": 1798704243,
-            "sha256": "9153debe02b293304b3bb0a57448d0ae0716e2226cda3d27499ff7bbaf841dad",
+            "ski": "4f080755d383a7076876a176e3faad27d7f9f4e1",
+            "aki": "4f080755d383a7076876a176e3faad27d7f9f4e1",
+            "not_before_unix": 1798572802,
+            "not_after_unix": 1798745602,
+            "sha256": "2a5bdc07b88cb016a11463b7fa2d88c67de7cac3b60f92f8c8586d08de990e33",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -338,12 +338,20 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798704243,
-        "id": "9153debe02b293304b3bb0a57448d0ae0716e2226cda3d27499ff7bbaf841dad",
+        "not_after_unix": 1798745602,
+        "id": "2a5bdc07b88cb016a11463b7fa2d88c67de7cac3b60f92f8c8586d08de990e33",
         "rows": [
           "https-local:https-on-this-box"
         ]
       }
     ]
+  },
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: no. failed (SSL: error:03000072:digital envelope routines::decode error error:0A00018F:SSL routines::ee key too small)",
+    "signature_default": "",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
   }
 }

@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531771,
+  "version": "0.64.0",
+  "generated_at_unix": 1798573222,
   "scope": "host",
   "profile": "pq",
-  "asset": "4d9cab7593d4",
-  "hostname": "4d9cab7593d4",
+  "asset": "c43f139154d4",
+  "hostname": "c43f139154d4",
   "os": "Rocky Linux 9.9",
   "counts": {
     "pq": 3,
@@ -122,11 +122,11 @@
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
           "is_ca": true,
-          "ski": "3829729b5537cb128eaae9906171f747b5efac20",
-          "aki": "3829729b5537cb128eaae9906171f747b5efac20",
-          "not_before_unix": 1798531765,
-          "not_after_unix": 1798704565,
-          "sha256": "0e1e571f2dfadeb67840d4efd43d8aff616b56fecfd833b5405cea0827eea806",
+          "ski": "e503bc174203d63e944085f7b1fc819ecfd297fc",
+          "aki": "e503bc174203d63e944085f7b1fc819ecfd297fc",
+          "not_before_unix": 1798573216,
+          "not_after_unix": 1798746016,
+          "sha256": "d9c52e849a56e04c5724cef9773a1df5df06344eba926ed7355dc5dbfb646ad9",
           "pq": false
         },
         "chain": [
@@ -137,11 +137,11 @@
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
             "is_ca": true,
-            "ski": "3829729b5537cb128eaae9906171f747b5efac20",
-            "aki": "3829729b5537cb128eaae9906171f747b5efac20",
-            "not_before_unix": 1798531765,
-            "not_after_unix": 1798704565,
-            "sha256": "0e1e571f2dfadeb67840d4efd43d8aff616b56fecfd833b5405cea0827eea806",
+            "ski": "e503bc174203d63e944085f7b1fc819ecfd297fc",
+            "aki": "e503bc174203d63e944085f7b1fc819ecfd297fc",
+            "not_before_unix": 1798573216,
+            "not_after_unix": 1798746016,
+            "sha256": "d9c52e849a56e04c5724cef9773a1df5df06344eba926ed7355dc5dbfb646ad9",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -441,12 +441,20 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798704565,
-        "id": "0e1e571f2dfadeb67840d4efd43d8aff616b56fecfd833b5405cea0827eea806",
+        "not_after_unix": 1798746016,
+        "id": "d9c52e849a56e04c5724cef9773a1df5df06344eba926ed7355dc5dbfb646ad9",
         "rows": [
           "https-local:https-on-this-box"
         ]
       }
     ]
+  },
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: no. TLS handshake failed: server refused every PQ group (handshake_failure)",
+    "signature_default": "",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
   }
 }

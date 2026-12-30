@@ -1,7 +1,7 @@
 {
   "schema_version": "1.11",
   "tool": "pq-doctor",
-  "version": "0.63.0",
+  "version": "0.64.0",
   "scope": "probe",
   "profile": "pq",
   "counts": {
@@ -20,16 +20,90 @@
       "detail": "TLS negotiated X25519MLKEM768",
       "check": "outbound-tls",
       "signature_verdict": "not_ready",
-      "signature_detail": "TLS alert: handshake failure.",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm; server: no suitable signature algorithm",
+      "signature_algorithms": [
+        "ecdsa_secp256r1_sha256",
+        "rsa_pss_rsae_sha256",
+        "rsa_pkcs1_sha256",
+        "ecdsa_secp384r1_sha384",
+        "rsa_pss_rsae_sha384",
+        "rsa_pkcs1_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha512",
+        "rsa_pkcs1_sha1"
+      ],
+      "mldsa_signature_algorithms": [],
       "certificate_key": "ML-DSA-65",
       "certificate_signature": "ML-DSA-65",
       "cnsa2_verdict": "not_ready",
       "cnsa2_detail": "TLS alert: handshake failure.",
       "cnsa2_key_exchange": "",
+      "signature_evidence": {
+        "certificate_run": "ML-DSA-65 test certificate",
+        "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+        "client_stdout": "",
+        "client_stderr": "Unhandled exception:\nHandshakeException: Handshake error in client (OS Error: \n\tSSLV3_ALERT_HANDSHAKE_FAILURE(tls_record.cc:491)\n\tHANDSHAKE_FAILURE_ON_CLIENT_HELLO(handshake.cc:590))\n#0      _SecureFilterImpl._handshake (dart:io-patch/secure_socket_patch.dart:101:46)\n#1      _SecureFilterImpl.handshake (dart:io-patch/secure_socket_patch.dart:146:25)\n#2      _RawSecureSocket._secureHandshake (dart:io/secure_socket.dart:995:54)\n#3      _RawSecureSocket._tryFilter (dart:io/secure_socket.dart:1127:19)\n<asynchronous suspension>\n",
+        "client_exit_code": 255,
+        "signature_algorithms": [
+          "ecdsa_secp256r1_sha256",
+          "rsa_pss_rsae_sha256",
+          "rsa_pkcs1_sha256",
+          "ecdsa_secp384r1_sha384",
+          "rsa_pss_rsae_sha384",
+          "rsa_pkcs1_sha384",
+          "rsa_pss_rsae_sha512",
+          "rsa_pkcs1_sha512",
+          "rsa_pkcs1_sha1"
+        ],
+        "mldsa_signature_algorithms": [],
+        "server_error": "no suitable signature algorithm",
+        "server_log": "28FB1269407F0000:error:0A000126:SSL routines::unexpected eof while reading:ssl/record/rec_layer_s3.c:698:\n28FB1269407F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nSent TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Alert (21)\n  Length = 2\n    Level=fatal(2), description=decode error(50)\n\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 1461\n    ClientHello, Length=1457\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xAD5E2899\n        random_bytes (len=28): 913C9019B883727047EC47BFB94D2DA22ADC404BA5598DCBB6C3D5E3\n      session_id (len=32): F897ECE90E7AAFF4E4541D01CF56B713EC9A12065C4E3B100486757E9FB85080\n      cipher_suites (len=34)\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x9C} TLS_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9D} TLS_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x2F} TLS_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x35} TLS_RSA_WITH_AES_256_CBC_SHA\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1350\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=extended_master_secret(23), length=0\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=supported_groups(10), length=10\n          X25519MLKEM768 (4588)\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=session_ticket(35), length=0\n        extension_type=signature_algorithms(13), length=20\n          ecdsa_secp256r1_sha256 (0x0403)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha256 (0x0401)\n          ecdsa_secp384r1_sha384 (0x0503)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha1 (0x0201)\n        extension_type=key_share(51), length=1258\n            NamedGroup: X25519MLKEM768 (4588)\n            key_exchange:  (len=1216): 2331B1DB0C5FC332CEB23C2255250553D5BD6B01158DD76803B4445FFA3CA720985480370A1B963EDA99F4BBCA3F991F4BD5AE43544DD60075DA178C7EE1182A180DDBE47F55836F816C0A01C440BF6A24F1C805AF48CD370340D9508203D69B4ED35E2D5680FE909797D12107D684F78874C1D99DEEEB1E8BD4770C72CABF645044CA8A21E058AFA77E4603CA88B96C9CB671A30BA393D37A6C4C143205C9AA535B293CC5AEB1B34CD90E82106C0A395A8FFBBCA4282F627C2F7DF1923ED7A67F654F0EFB6D5D37C5FA536DA5B9048382A48610BF8E11560475BD70BA284602A455C945E415BA12E92648A84C2FA26C42334F116565983950B6236D76CCC274B130B51A7EC7207BEC165B3D1138D0153C512065C3F46FBF798F374100D129CCA4DAB1855824CB0192F2F3A6B9DCC230141440D7CF8E10A869B9A360B0C30E00140986A376144DC9B515A988024105A099A85763270219559F0DEB98E8494D2C873C47E46AD1DC07E7C494B7572E7B3A198E2A9B84F7B9B50314800C3100613EE614923E103E7DCC057EC794A4B7878E3CAAFAE532FFAB5610585F1E0824EE7558E2C51706906E8BA9B344753605EA27A9FBCC5D713F08D2CB97260E35D193B2F1B089D15051C4CD963A0C5DEA6218351366A1833D88C4E172377193103738412202CC79C542489CC516F96FBA401FE9E29AA27CB14122BD4E02AFE4064D314C9511AAAFF8B5CFFD415EDF7715FD3B29F34BAE1E25AD4C5A372F2174E4FB42C5852D24260A59F664200B59526A7EC8250C861CB10C56765C104407C8B7EF554347BB91C45C659DAA108F84A92F253F62561A9E98A81A18587FE4575F976FA1B4A096E36621384F70B06635161A52DB5F457C0167968663D91E6AC032957C83C5397AFEC10798EC8D90A153B7E78879675330293A83C96308B03D2E320F2967AFA05C3E0A80B4502BC377C8B70236020E119D26DC690870CF5A8080D147BEDCB25CBE68B6B6AA325976217EB33215708F629418A42C991D5139435078852023ACF405584A5AEB372A52E15095A30974A33FCB65A1CCBB9C419382AA38604FC9501AD28673193643D1143D917E2436B1A653BF8A70AC1DD84B63E6A729243D41558760C5BE7AD13317DA8BA00769528C3B4C98B8FD7A68609250D3108D77BBA3B21BB1E00B51BF26C7C61572FDD40512074E05D6180720BD1FF143A8E03E199C645CF269FFB84561A490C754123326A434A2CC1BE720D1902A2C409AA1C37C2EB07F28B2B500D78C7C321F7C60B581E9A55CBBB4FDF96A3DC409E2025486F65EB14C3811A87BBD9338CC8CA592702806028DBED49918C3395557BD7C3B1651E5A317D3754AE2C8ACDAA10DEBA36AD47301956A4F3701DB5AA8CF81099C1A0338772883A952D4E926B3D90DBC86BA1780076E834A34BA723ED91B3BDAA47769790B9056128A31396C23C4E59249297970926B1FB3A6682B0612057FC7CA1A0748A43C5C811E79BB7E989F0F6C4F34334BA529B6D5755FE2F82A2D6B606DD126C0A569C7574146D5C5EE60AE84F8A1EB46953F939AE4A5C30C3338B407C89835B9FBACC803A19FC68CB9F9EC2C75B0B870B9794CFB5AD84134F8D0998E8029DD7BB94DF7FA0025258A265F6B468E5ACF57A5F88E37430609B24FEC42A9C20DAD378449A332480D0E54E0B3D0886F3811FB3170B8A2DA039228C683FBC4A7DA512D05\n            NamedGroup: ecdh_x25519 (29)\n",
+        "build_flags": ""
+      },
       "evidence": {
         "protocol": "tls",
         "key_exchange": "X25519MLKEM768"
       }
     }
-  ]
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Client hello offers no ML-DSA signature algorithm; server: no suitable signature algorithm",
+    "signature_algorithms": [
+      "ecdsa_secp256r1_sha256",
+      "rsa_pss_rsae_sha256",
+      "rsa_pkcs1_sha256",
+      "ecdsa_secp384r1_sha384",
+      "rsa_pss_rsae_sha384",
+      "rsa_pkcs1_sha384",
+      "rsa_pss_rsae_sha512",
+      "rsa_pkcs1_sha512",
+      "rsa_pkcs1_sha1"
+    ],
+    "mldsa_signature_algorithms": [],
+    "certificate_key": "ML-DSA-65",
+    "certificate_signature": "ML-DSA-65"
+  },
+  "signature_evidence": {
+    "certificate_run": "ML-DSA-65 test certificate",
+    "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+    "client_stdout": "",
+    "client_stderr": "Unhandled exception:\nHandshakeException: Handshake error in client (OS Error: \n\tSSLV3_ALERT_HANDSHAKE_FAILURE(tls_record.cc:491)\n\tHANDSHAKE_FAILURE_ON_CLIENT_HELLO(handshake.cc:590))\n#0      _SecureFilterImpl._handshake (dart:io-patch/secure_socket_patch.dart:101:46)\n#1      _SecureFilterImpl.handshake (dart:io-patch/secure_socket_patch.dart:146:25)\n#2      _RawSecureSocket._secureHandshake (dart:io/secure_socket.dart:995:54)\n#3      _RawSecureSocket._tryFilter (dart:io/secure_socket.dart:1127:19)\n<asynchronous suspension>\n",
+    "client_exit_code": 255,
+    "signature_algorithms": [
+      "ecdsa_secp256r1_sha256",
+      "rsa_pss_rsae_sha256",
+      "rsa_pkcs1_sha256",
+      "ecdsa_secp384r1_sha384",
+      "rsa_pss_rsae_sha384",
+      "rsa_pkcs1_sha384",
+      "rsa_pss_rsae_sha512",
+      "rsa_pkcs1_sha512",
+      "rsa_pkcs1_sha1"
+    ],
+    "mldsa_signature_algorithms": [],
+    "server_error": "no suitable signature algorithm",
+    "server_log": "28FB1269407F0000:error:0A000126:SSL routines::unexpected eof while reading:ssl/record/rec_layer_s3.c:698:\n28FB1269407F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nSent TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Alert (21)\n  Length = 2\n    Level=fatal(2), description=decode error(50)\n\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 1461\n    ClientHello, Length=1457\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xAD5E2899\n        random_bytes (len=28): 913C9019B883727047EC47BFB94D2DA22ADC404BA5598DCBB6C3D5E3\n      session_id (len=32): F897ECE90E7AAFF4E4541D01CF56B713EC9A12065C4E3B100486757E9FB85080\n      cipher_suites (len=34)\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x9C} TLS_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9D} TLS_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x2F} TLS_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x35} TLS_RSA_WITH_AES_256_CBC_SHA\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1350\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=extended_master_secret(23), length=0\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=supported_groups(10), length=10\n          X25519MLKEM768 (4588)\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=session_ticket(35), length=0\n        extension_type=signature_algorithms(13), length=20\n          ecdsa_secp256r1_sha256 (0x0403)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha256 (0x0401)\n          ecdsa_secp384r1_sha384 (0x0503)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha1 (0x0201)\n        extension_type=key_share(51), length=1258\n            NamedGroup: X25519MLKEM768 (4588)\n            key_exchange:  (len=1216): 2331B1DB0C5FC332CEB23C2255250553D5BD6B01158DD76803B4445FFA3CA720985480370A1B963EDA99F4BBCA3F991F4BD5AE43544DD60075DA178C7EE1182A180DDBE47F55836F816C0A01C440BF6A24F1C805AF48CD370340D9508203D69B4ED35E2D5680FE909797D12107D684F78874C1D99DEEEB1E8BD4770C72CABF645044CA8A21E058AFA77E4603CA88B96C9CB671A30BA393D37A6C4C143205C9AA535B293CC5AEB1B34CD90E82106C0A395A8FFBBCA4282F627C2F7DF1923ED7A67F654F0EFB6D5D37C5FA536DA5B9048382A48610BF8E11560475BD70BA284602A455C945E415BA12E92648A84C2FA26C42334F116565983950B6236D76CCC274B130B51A7EC7207BEC165B3D1138D0153C512065C3F46FBF798F374100D129CCA4DAB1855824CB0192F2F3A6B9DCC230141440D7CF8E10A869B9A360B0C30E00140986A376144DC9B515A988024105A099A85763270219559F0DEB98E8494D2C873C47E46AD1DC07E7C494B7572E7B3A198E2A9B84F7B9B50314800C3100613EE614923E103E7DCC057EC794A4B7878E3CAAFAE532FFAB5610585F1E0824EE7558E2C51706906E8BA9B344753605EA27A9FBCC5D713F08D2CB97260E35D193B2F1B089D15051C4CD963A0C5DEA6218351366A1833D88C4E172377193103738412202CC79C542489CC516F96FBA401FE9E29AA27CB14122BD4E02AFE4064D314C9511AAAFF8B5CFFD415EDF7715FD3B29F34BAE1E25AD4C5A372F2174E4FB42C5852D24260A59F664200B59526A7EC8250C861CB10C56765C104407C8B7EF554347BB91C45C659DAA108F84A92F253F62561A9E98A81A18587FE4575F976FA1B4A096E36621384F70B06635161A52DB5F457C0167968663D91E6AC032957C83C5397AFEC10798EC8D90A153B7E78879675330293A83C96308B03D2E320F2967AFA05C3E0A80B4502BC377C8B70236020E119D26DC690870CF5A8080D147BEDCB25CBE68B6B6AA325976217EB33215708F629418A42C991D5139435078852023ACF405584A5AEB372A52E15095A30974A33FCB65A1CCBB9C419382AA38604FC9501AD28673193643D1143D917E2436B1A653BF8A70AC1DD84B63E6A729243D41558760C5BE7AD13317DA8BA00769528C3B4C98B8FD7A68609250D3108D77BBA3B21BB1E00B51BF26C7C61572FDD40512074E05D6180720BD1FF143A8E03E199C645CF269FFB84561A490C754123326A434A2CC1BE720D1902A2C409AA1C37C2EB07F28B2B500D78C7C321F7C60B581E9A55CBBB4FDF96A3DC409E2025486F65EB14C3811A87BBD9338CC8CA592702806028DBED49918C3395557BD7C3B1651E5A317D3754AE2C8ACDAA10DEBA36AD47301956A4F3701DB5AA8CF81099C1A0338772883A952D4E926B3D90DBC86BA1780076E834A34BA723ED91B3BDAA47769790B9056128A31396C23C4E59249297970926B1FB3A6682B0612057FC7CA1A0748A43C5C811E79BB7E989F0F6C4F34334BA529B6D5755FE2F82A2D6B606DD126C0A569C7574146D5C5EE60AE84F8A1EB46953F939AE4A5C30C3338B407C89835B9FBACC803A19FC68CB9F9EC2C75B0B870B9794CFB5AD84134F8D0998E8029DD7BB94DF7FA0025258A265F6B468E5ACF57A5F88E37430609B24FEC42A9C20DAD378449A332480D0E54E0B3D0886F3811FB3170B8A2DA039228C683FBC4A7DA512D05\n            NamedGroup: ecdh_x25519 (29)\n",
+    "build_flags": ""
+  }
 }

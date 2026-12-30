@@ -19,9 +19,10 @@ does not merely deprioritise it: it does not report `X25519MLKEM768` as a suppor
 
 JEP 527, **Post-Quantum Hybrid Key Exchange for TLS 1.3**, was targeted at JDK 27
 ([openjdk.org/jeps/527](https://openjdk.org/jeps/527)). The change was backported to the JDK 25
-update line ([jdk25u commit 83e90e7d](https://github.com/openjdk/jdk25u/commit/83e90e7d76e9ca804384d47a4d529e91f79d8981)),
-so the LTS has it in the measured 25.0.5.1 image. Java 26 was a non-LTS feature release that 27
-replaced; its supported-groups list omits the group entirely.
+update line in [JDK-8387671](https://bugs.openjdk.org/browse/JDK-8387671) (fixed in 25.0.5; also
+[jdk25u commit 83e90e7d](https://github.com/openjdk/jdk25u/commit/83e90e7d76e9ca804384d47a4d529e91f79d8981)),
+so the LTS has it in the measured 25.0.5.1 image. Java 26 was a short-term non-LTS feature release
+that was skipped by design; its supported-groups list omits the group entirely.
 
 ## What the index measured
 

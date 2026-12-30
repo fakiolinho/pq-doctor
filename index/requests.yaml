@@ -1,16 +1,283 @@
+sources:
+  db-engines:
+    name: DB-Engines Ranking
+    url: https://db-engines.com/en/ranking
+    metric: Popularity rank among database management systems
+    coverage: 436 database systems ranked, updated monthly
+    captured_at: '2026-12-30'
+  w3techs:
+    name: W3Techs Technology Usage
+    url: https://w3techs.com/technologies
+    metric: Share of websites using the technology
+    coverage: Web-facing software and services across the top 10 million websites,
+      updated daily
+    captured_at: '2026-12-30'
 suggestions:
 - id: sqlserver
   name: Microsoft SQL Server
   category: databases
   homepage: https://www.microsoft.com/sql-server
   reason: TDS TLS defaults and system crypto policy integration.
+  usage_source: db-engines
+  usage_rank: 3
+  usage_detail: score 689.65
+  usage_url: https://db-engines.com/en/system/Microsoft+SQL+Server
 - id: elasticsearch
   name: Elasticsearch
   category: databases
   homepage: https://www.elastic.co/elasticsearch
   reason: Security-layer TLS defaults and bundled JDK groups.
+  usage_source: db-engines
+  usage_rank: 12
+  usage_detail: score 87.83
+  usage_url: https://db-engines.com/en/system/Elasticsearch
 - id: tomcat
   name: Apache Tomcat
   category: web
   homepage: https://tomcat.apache.org/
   reason: Connector TLS defaults and JSSE configuration on supported JDKs.
+- id: oracle-database
+  name: Oracle Database
+  category: databases
+  homepage: https://www.oracle.com/database/
+  reason: TLS listener defaults and Oracle wallet/network encryption configuration.
+  usage_source: db-engines
+  usage_rank: 1
+  usage_detail: score 1068.77
+  usage_url: https://db-engines.com/en/system/Oracle
+- id: ibm-db2
+  name: IBM Db2
+  category: databases
+  homepage: https://www.ibm.com/products/db2
+  reason: TLS listener defaults and SSL/TLS cipher configuration.
+  usage_source: db-engines
+  usage_rank: 9
+  usage_detail: score 101.18
+  usage_url: https://db-engines.com/en/system/IBM+Db2
+- id: splunk
+  name: Splunk
+  category: databases
+  homepage: https://www.splunk.com/
+  reason: Web and forwarder TLS defaults and bundled OpenSSL.
+  usage_source: db-engines
+  usage_rank: 14
+  usage_detail: score 74.35
+  usage_url: https://db-engines.com/en/system/Splunk
+- id: neo4j
+  name: Neo4j
+  category: databases
+  homepage: https://neo4j.com/
+  reason: Bolt and HTTPS connector TLS defaults.
+  usage_source: db-engines
+  usage_rank: 20
+  usage_detail: score 45.15
+  usage_url: https://db-engines.com/en/system/Neo4j
+- id: apache-solr
+  name: Apache Solr
+  category: databases
+  homepage: https://solr.apache.org/
+  reason: Jetty TLS connector defaults and bundled JDK groups.
+  usage_source: db-engines
+  usage_rank: 22
+  usage_detail: score 30.53
+  usage_url: https://db-engines.com/en/system/Apache+Solr
+- id: opensearch
+  name: OpenSearch
+  category: databases
+  homepage: https://opensearch.org/
+  reason: Security plugin TLS defaults and bundled JDK groups.
+  usage_source: db-engines
+  usage_rank: 28
+  usage_detail: score 22.60
+  usage_url: https://db-engines.com/en/system/OpenSearch
+- id: influxdb
+  name: InfluxDB
+  category: databases
+  homepage: https://www.influxdata.com/
+  reason: HTTP API TLS defaults and Go TLS groups.
+  usage_source: db-engines
+  usage_rank: 31
+  usage_detail: score 19.25
+  usage_url: https://db-engines.com/en/system/InfluxDB
+- id: firebird
+  name: Firebird
+  category: databases
+  homepage: https://firebirdsql.org/
+  reason: Wire protocol and HTTPS TLS defaults.
+  usage_source: db-engines
+  usage_rank: 32
+  usage_detail: score 18.73
+  usage_url: https://db-engines.com/en/system/Firebird
+- id: apache-hbase
+  name: Apache HBase
+  category: databases
+  homepage: https://hbase.apache.org/
+  reason: REST and Thrift TLS defaults and bundled JDK groups.
+  usage_source: db-engines
+  usage_rank: 34
+  usage_detail: score 17.16
+  usage_url: https://db-engines.com/en/system/Apache+HBase
+- id: memcached
+  name: Memcached
+  category: databases
+  homepage: https://memcached.org/
+  reason: TLS-enabled listener defaults and official image build.
+  usage_source: db-engines
+  usage_rank: 40
+  usage_detail: score 12.42
+  usage_url: https://db-engines.com/en/system/Memcached
+- id: couchbase
+  name: Couchbase
+  category: databases
+  homepage: https://www.couchbase.com/
+  reason: Cluster and web console TLS defaults.
+  usage_source: db-engines
+  usage_rank: 44
+  usage_detail: score 10.53
+  usage_url: https://db-engines.com/en/system/Couchbase
+- id: qdrant
+  name: Qdrant
+  category: databases
+  homepage: https://qdrant.tech/
+  reason: HTTPS and gRPC TLS defaults and Rust TLS stack.
+  usage_source: db-engines
+  usage_rank: 55
+  usage_detail: score 7.03
+  usage_url: https://db-engines.com/en/system/Qdrant
+- id: cockroachdb
+  name: CockroachDB
+  category: databases
+  homepage: https://www.cockroachlabs.com/
+  reason: SQL and HTTP TLS defaults and Go TLS groups.
+  usage_source: db-engines
+  usage_rank: 68
+  usage_detail: score 4.58
+  usage_url: https://db-engines.com/en/system/CockroachDB
+- id: tidb
+  name: TiDB
+  category: databases
+  homepage: https://www.pingcap.com/tidb/
+  reason: SQL and status HTTPS TLS defaults.
+  usage_source: db-engines
+  usage_rank: 82
+  usage_detail: score 3.27
+  usage_url: https://db-engines.com/en/system/TiDB
+- id: litespeed
+  name: LiteSpeed Web Server
+  category: web
+  homepage: https://www.litespeedtech.com/products/litespeed-web-server
+  reason: Reverse proxy and HTTPS listener defaults.
+  usage_source: w3techs
+  usage_rank: 4
+  usage_detail: 12.7% of websites
+  usage_url: https://w3techs.com/technologies/details/ws-litespeed
+- id: microsoft-iis
+  name: Microsoft IIS
+  category: web
+  homepage: https://www.iis.net/
+  reason: Windows HTTP.sys TLS defaults and system crypto policy.
+  usage_source: w3techs
+  usage_rank: 6
+  usage_detail: 2.7% of websites
+  usage_url: https://w3techs.com/technologies/details/ws-microsoftiis
+- id: uvicorn
+  name: Uvicorn
+  category: web
+  homepage: https://www.uvicorn.org/
+  reason: ASGI TLS defaults and Python ssl configuration.
+  usage_source: w3techs
+  usage_rank: 11
+  usage_detail: 0.1% of websites
+  usage_url: https://w3techs.com/technologies/details/ws-uvicorn
+- id: tengine
+  name: Tengine
+  category: web
+  homepage: https://tengine.taobao.org/
+  reason: nginx-derived TLS defaults and OpenSSL build.
+  usage_source: w3techs
+  usage_rank: 12
+  usage_detail: 0.1% of websites
+  usage_url: https://w3techs.com/technologies/details/ws-tengine
+- id: apisix
+  name: Apache APISIX
+  category: web
+  homepage: https://apisix.apache.org/
+  reason: Gateway TLS defaults and OpenSSL build.
+  usage_source: w3techs
+  usage_rank: 15
+  usage_detail: 0.1% of websites
+  usage_url: https://w3techs.com/technologies/details/ws-apisix
+- id: kestrel
+  name: Kestrel
+  category: web
+  homepage: https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel
+  reason: ASP.NET Core TLS defaults and system crypto policy.
+  usage_source: w3techs
+  usage_rank: 16
+  usage_detail: 0.1% of websites
+  usage_url: https://w3techs.com/technologies/details/ws-kestrel
+- id: gunicorn
+  name: Gunicorn
+  category: web
+  homepage: https://gunicorn.org/
+  reason: WSGI TLS settings and Python ssl configuration.
+  usage_source: w3techs
+  usage_rank: 17
+  usage_detail: 0.1% of websites
+  usage_url: https://w3techs.com/technologies/details/ws-gunicorn
+- id: mobile-usage-share
+  name: Usage share by OS version
+  category: mobile
+  homepage: https://www.apple.com/ios/
+  reason: Device population percentages by mobile OS version (not published in this
+    phase).
+- id: oem-android-builds
+  name: OEM Android builds (Samsung, Xiaomi and others)
+  category: mobile
+  homepage: https://www.android.com/
+  reason: Manufacturer Android builds and their Conscrypt/provider versions.
+- id: react-native
+  name: React Native
+  category: mobile
+  homepage: https://reactnative.dev/
+  reason: React Native networking TLS defaults and bundled libraries.
+- id: ktor
+  name: Ktor
+  category: mobile
+  homepage: https://ktor.io/
+  reason: Ktor client TLS engines on Android and iOS.
+- id: alamofire
+  name: Alamofire
+  category: mobile
+  homepage: https://github.com/Alamofire/Alamofire
+  reason: Alamofire URLSession defaults on iOS.
+- id: grpc-mobile
+  name: gRPC mobile clients
+  category: mobile
+  homepage: https://grpc.io/
+  reason: gRPC transport TLS stacks on Android and iOS.
+- id: push-notification-transports
+  name: Push notification transports
+  category: mobile
+  homepage: https://firebase.google.com/docs/cloud-messaging
+  reason: Push notification transport TLS behaviour.
+- id: app-store-binaries
+  name: App store binaries
+  category: mobile
+  homepage: https://developer.apple.com/app-store/
+  reason: Static inspection of shipped app store binaries.
+- id: mobile-mtls
+  name: mTLS from mobile clients
+  category: mobile
+  homepage: https://developer.android.com/privacy-and-security/security-config
+  reason: Client-certificate authentication from mobile stacks.
+- id: stack-checker-gradle
+  name: Stack checker support for Gradle
+  category: mobile
+  homepage: https://gradle.org/
+  reason: Parse Gradle dependency files in the browser stack checker.
+- id: stack-checker-podfile
+  name: Stack checker support for Podfile
+  category: mobile
+  homepage: https://guides.cocoapods.org/
+  reason: Parse CocoaPods Podfile files in the browser stack checker.

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import urllib.request
@@ -43,6 +44,17 @@ def validate_products(
             location = "/".join(str(p) for p in error.absolute_path) or "(root)"
             errors.append(f"{product.get('id', '?')}: {location}: {error.message}")
         for index, case in enumerate(product.get("cases") or []):
+            if case.get("harness") in lib.MOBILE_HARNESSES:
+                if case.get("harness") == "mobile-android" and not case.get("api_level"):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: api_level is required for Android mobile cases")
+                if case.get("harness") == "mobile-ios" and not case.get("ios_version"):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: ios_version is required for iOS mobile cases")
+                if case.get("harness") == "mobile-flutter" and not (case.get("api_level") or case.get("ios_version")):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: Flutter cases need api_level or ios_version")
+                if case.get("api_level") and not case.get("image_flavor"):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: image_flavor is required for Android mobile cases")
+                if case.get("evidence_level") and case.get("evidence_level") not in lib.MOBILE_EVIDENCE_LEVELS:
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: evidence_level must be emulator, simulator or device")
             if case.get("config") != "default":
                 for field in ("config_file", "config_doc", "config_label"):
                     if not case.get(field):
@@ -73,8 +85,331 @@ def validate_results(
         f"{'/'.join(str(p) for p in error.absolute_path) or '(root)'}: {error.message}"
         for error in sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path))
     ]
+    mobile_errors = validate_mobile_results(data)
+    errors.extend(mobile_errors)
     if errors:
         raise SystemExit("result validation failed:\n  - " + "\n  - ".join(errors))
+
+
+def _raw_strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        out: list[str] = []
+        for item in value.values():
+            out.extend(_raw_strings(item))
+        return out
+    if isinstance(value, list):
+        out = []
+        for item in value:
+            out.extend(_raw_strings(item))
+        return out
+    return []
+
+
+def _signature_evidence(raw: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(raw.get("signature_evidence"), dict):
+        return raw["signature_evidence"]
+    for finding in raw.get("findings") or []:
+        if isinstance(finding, dict) and isinstance(finding.get("signature_evidence"), dict):
+            return finding["signature_evidence"]
+    return {}
+
+
+def _chain_evidence(raw: dict[str, Any], chain_name: str) -> dict[str, Any]:
+    evidence = _signature_evidence(raw)
+    value = evidence.get(chain_name)
+    if isinstance(value, dict):
+        return value
+    if chain_name == "mldsa_chain" and any(
+        key in evidence for key in ("server_log", "client_stdout", "client_stderr", "signature_algorithms")
+    ):
+        return evidence
+    return {}
+
+
+def _evidence_ref_exists(ref: str) -> bool:
+    ref = str(ref or "").strip()
+    if not ref:
+        return False
+    if ref.startswith(("http://", "https://", "/")):
+        return True
+    path = ROOT / ref
+    return path.exists() or (ROOT / "index/results/evidence" / ref).exists()
+
+
+def _clienthello_capture(value: Any) -> dict[str, Any] | None:
+    if not isinstance(value, dict):
+        return None
+    hello = value.get("clienthello") if isinstance(value.get("clienthello"), dict) else value
+    groups = hello.get("supported_groups")
+    if isinstance(groups, list) and any(str(g).strip() for g in groups):
+        return hello
+    return None
+
+
+def validate_mobile_results(data: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    for row in data.get("results", []):
+        key = str(row.get("key") or "?")
+        level = str(row.get("evidence_level") or "")
+        mobile = level in lib.MOBILE_EVIDENCE_LEVELS or str(row.get("key") or "").split("/", 1)[0] in {
+            "android-platform", "okhttp", "cronet", "android-webview",
+            "flutter-android", "ios-platform", "ios-network-fw", "flutter-ios",
+        }
+        if not mobile:
+            continue
+        if level not in lib.MOBILE_EVIDENCE_LEVELS:
+            errors.append(f"{key}: mobile result evidence_level must be emulator, simulator or device")
+        if not str(row.get("platform_image_id") or "").strip():
+            errors.append(f"{key}: mobile result requires platform_image_id")
+        verdict = str(row.get("verdict") or "")
+        hello = _clienthello_capture(row.get("clienthello")) or _clienthello_capture(row)
+        if not hello:
+            raw_rel = row.get("raw_report")
+            raw_path = ROOT / str(raw_rel) if raw_rel else None
+            raw = None
+            if raw_path and raw_path.exists():
+                try:
+                    raw = json.loads(raw_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    raw = None
+            if isinstance(raw, dict):
+                for finding in raw.get("findings") or []:
+                    if not isinstance(finding, dict):
+                        continue
+                    hello = _clienthello_capture(finding) or _clienthello_capture(finding.get("evidence"))
+                    if hello:
+                        break
+                if not hello:
+                    hello = _clienthello_capture(raw.get("clienthello"))
+            if not hello and not (verdict == "unknown" and str(row.get("boot_log") or "").strip()):
+                errors.append(f"{key}: mobile verdict requires a captured ClientHello")
+        if not row.get("run_url"):
+            errors.append(f"{key}: mobile result requires a CI run_url")
+        if not row.get("raw_report") and not (verdict == "unknown" and str(row.get("boot_log") or "").strip()):
+            errors.append(f"{key}: mobile result requires a raw_report")
+        kind = row.get("tls_stack_kind")
+        if kind is not None:
+            if kind not in ("platform", "bundled"):
+                errors.append(f"{key}: tls_stack_kind must be platform or bundled")
+            evidence = row.get("tls_stack_evidence")
+            oldest = _clienthello_capture((evidence or {}).get("oldest") if isinstance(evidence, dict) else None)
+            newest = _clienthello_capture((evidence or {}).get("newest") if isinstance(evidence, dict) else None)
+            if not oldest or not newest:
+                errors.append(f"{key}: tls_stack_kind requires two captured ClientHellos (oldest and newest)")
+            elif kind in ("platform", "bundled"):
+                expected = lib.decide_tls_stack_kind(
+                    [str(x) for x in oldest.get("supported_groups") or []],
+                    [str(x) for x in newest.get("supported_groups") or []],
+                )
+                if kind != expected:
+                    errors.append(f"{key}: tls_stack_kind {kind!r} does not match the two ClientHello captures (expected {expected!r})")
+    return errors
+
+
+def _validate_manual_review(key: str, row: dict[str, Any], raw_path: Path | None, errors: list[str]) -> dict[str, Any] | None:
+    review = row.get("manual_review")
+    if review is None:
+        return None
+    if not isinstance(review, dict):
+        errors.append(f"{key}: manual_review must be an object")
+        return None
+    for field in ("status", "reason", "evidence", "reviewed_at"):
+        if not str(review.get(field) or "").strip():
+            errors.append(f"{key}: manual_review.{field} is required")
+    evidence_ref = str(review.get("evidence") or "").strip()
+    if evidence_ref and not _evidence_ref_exists(evidence_ref):
+        errors.append(f"{key}: manual_review.evidence does not exist: {evidence_ref}")
+    if not raw_path or not raw_path.exists():
+        errors.append(f"{key}: manual_review row has no raw report")
+    return review
+
+
+def _validate_chain_result(
+    key: str,
+    chain_name: str,
+    label: str,
+    chain: Any,
+    evidence: dict[str, Any],
+    errors: list[str],
+    no_mldsa_offered: bool = False,
+) -> None:
+    if not isinstance(chain, dict):
+        errors.append(f"{key}: missing {chain_name} result")
+        return
+    verdict = str(chain.get("signature_verdict") or "")
+    detail = str(chain.get("signature_detail") or "").strip()
+    stop_point = str(chain.get("stop_point") or "")
+    if verdict not in ("ready", "partial", "not_ready", "unknown", "interop_gap", "not_measured"):
+        errors.append(f"{key}: {chain_name} has an invalid signature_verdict {verdict!r}")
+    if not detail:
+        errors.append(f"{key}: {chain_name} has an empty signature_detail")
+    if verdict == "ready":
+        if stop_point != "completed":
+            errors.append(f"{key}: ready {chain_name} has stop_point {stop_point!r}, expected completed")
+    elif stop_point == "before_server_hello":
+        expected_detail = lib.NO_MLDSA_DETAIL if no_mldsa_offered else lib.NO_COMMON_SIGALG_DETAIL
+        if detail != expected_detail:
+            errors.append(f"{key}: {chain_name} before_server_hello wording is invalid")
+    elif stop_point == "after_certificate":
+        if not detail.startswith("Client rejected the ML-DSA certificate: "):
+            errors.append(f"{key}: {chain_name} after_certificate wording is invalid")
+    elif stop_point == "after_certificate_verify":
+        if not detail.startswith("Client rejected the ML-DSA handshake signature: "):
+            errors.append(f"{key}: {chain_name} after_certificate_verify wording is invalid")
+    elif stop_point == "before_client_hello":
+        if not (detail.startswith("Could not test:") or "CA load failed" in detail):
+            errors.append(f"{key}: {chain_name} before_client_hello wording is invalid")
+    else:
+        errors.append(f"{key}: {chain_name} has an unknown stop_point {stop_point!r}")
+    if stop_point in ("before_server_hello", "before_client_hello") and "Cannot verify an ML-DSA certificate" in detail:
+        errors.append(f"{key}: {chain_name} says client cannot verify a certificate the server never sent")
+    if "load an ML-DSA key" in detail.lower():
+        errors.append(f"{key}: {chain_name} uses server load wording")
+    if not evidence:
+        errors.append(f"{key}: {chain_name} has no captured evidence in the raw report")
+    elif not str(evidence.get("server_log") or "").strip():
+        errors.append(f"{key}: {chain_name} has no captured server log in the raw report")
+
+
+def validate_signature_evidence(results_path: Path = lib.LATEST_PATH) -> None:
+    data = lib.load_results(results_path)
+    errors: list[str] = validate_mobile_results(data)
+    for row in data.get("results", []):
+        key = str(row.get("key") or "")
+        role = str(row.get("role") or "")
+        verdict = str(row.get("signature_verdict") or "")
+        detail = str(row.get("signature_detail") or "").strip()
+        raw_rel = row.get("raw_report")
+        raw_path = ROOT / str(raw_rel) if raw_rel else None
+        raw: dict[str, Any] | None = None
+        if raw_path and raw_path.exists():
+            try:
+                loaded = json.loads(raw_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    raw = loaded
+            except (json.JSONDecodeError, OSError):
+                errors.append(f"{key}: raw report is not readable JSON")
+        review = _validate_manual_review(key, row, raw_path, errors)
+        if role == "client":
+            algorithms = row.get("signature_algorithms")
+            mldsa_algorithms = row.get("mldsa_signature_algorithms")
+            if not isinstance(algorithms, list):
+                errors.append(f"{key}: client row has no signature_algorithms list")
+                algorithms_list: list[str] = []
+            else:
+                algorithms_list = [str(item) for item in algorithms if str(item)]
+            if not isinstance(mldsa_algorithms, list):
+                errors.append(f"{key}: client row has no mldsa_signature_algorithms list")
+                mldsa_list: list[str] = []
+            else:
+                mldsa_list = [str(item) for item in mldsa_algorithms if str(item)]
+            if mldsa_list != lib.mldsa_signature_algorithms(algorithms_list):
+                errors.append(f"{key}: mldsa_signature_algorithms does not match the ClientHello list")
+            mldsa_evidence = _chain_evidence(raw or {}, "mldsa_chain")
+            mixed_evidence = _chain_evidence(raw or {}, "mixed_chain")
+            if algorithms_list:
+                evidence_list = mldsa_evidence.get("signature_algorithms") if isinstance(mldsa_evidence.get("signature_algorithms"), list) else []
+                if [str(item) for item in evidence_list] != algorithms_list:
+                    errors.append(f"{key}: signature_algorithms does not match the raw report evidence")
+            if "signature_algorithms_cert" not in row:
+                errors.append(f"{key}: client row has no signature_algorithms_cert field")
+            cert_algorithms = row.get("signature_algorithms_cert")
+            cert_mldsa = row.get("mldsa_signature_algorithms_cert")
+            if cert_algorithms is not None and not isinstance(cert_algorithms, list):
+                errors.append(f"{key}: signature_algorithms_cert must be a list or null")
+            elif cert_algorithms is not None and cert_mldsa != lib.mldsa_signature_algorithms([str(x) for x in cert_algorithms]):
+                errors.append(f"{key}: mldsa_signature_algorithms_cert does not match the extension list")
+            if cert_algorithms is None and cert_mldsa is not None:
+                errors.append(f"{key}: absent signature_algorithms_cert must have null mldsa_signature_algorithms_cert")
+            if mldsa_evidence:
+                if "signature_algorithms_cert" not in mldsa_evidence:
+                    errors.append(f"{key}: raw report evidence has no signature_algorithms_cert field")
+                elif mldsa_evidence.get("signature_algorithms_cert") != cert_algorithms:
+                    errors.append(f"{key}: signature_algorithms_cert does not match the raw report evidence")
+                server_log = str(mldsa_evidence.get("server_log") or "")
+                if cert_algorithms is None and "extension_type=signature_algorithms_cert(50)" in server_log:
+                    errors.append(f"{key}: signature_algorithms_cert is null but the extension is present in the trace")
+                if cert_algorithms is not None and "extension_type=signature_algorithms_cert(50)" not in server_log:
+                    errors.append(f"{key}: signature_algorithms_cert is non-null but the extension is absent from the trace")
+            no_mldsa = not bool(mldsa_list) and bool(algorithms_list or cert_algorithms is not None)
+            _validate_chain_result(key, "mldsa_chain", "ML-DSA chain", row.get("signature_mldsa_chain"), mldsa_evidence, errors, no_mldsa)
+            _validate_chain_result(key, "mixed_chain", "ML-DSA leaf, classical CA", row.get("signature_mixed_chain"), mixed_evidence, errors, no_mldsa)
+            if verdict == "interop_gap":
+                gap = row.get("interop_gap_evidence")
+                if not isinstance(gap, dict):
+                    errors.append(f"{key}: interop_gap requires interop_gap_evidence")
+                else:
+                    completed = gap.get("completed") if isinstance(gap.get("completed"), dict) else {}
+                    failed = gap.get("failed") if isinstance(gap.get("failed"), dict) else {}
+                    for slot, item in (("completed", completed), ("failed", failed)):
+                        if not str(item.get("server") or "").strip():
+                            errors.append(f"{key}: interop_gap_evidence.{slot}.server is required")
+                        if not str(item.get("handshake") or "").strip():
+                            errors.append(f"{key}: interop_gap_evidence.{slot}.handshake is required")
+                        if not _evidence_ref_exists(str(item.get("evidence") or "")):
+                            errors.append(f"{key}: interop_gap_evidence.{slot}.evidence does not exist")
+                    if str(completed.get("server") or "") and completed.get("server") == failed.get("server"):
+                        errors.append(f"{key}: interop_gap requires completed and failed handshakes against different server implementations")
+                chain_verdicts = [
+                    str((row.get("signature_mldsa_chain") or {}).get("signature_verdict") or "")
+                    if isinstance(row.get("signature_mldsa_chain"), dict) else "",
+                    str((row.get("signature_mixed_chain") or {}).get("signature_verdict") or "")
+                    if isinstance(row.get("signature_mixed_chain"), dict) else "",
+                ]
+                if "ready" not in chain_verdicts or not any(v in ("not_ready", "unknown") for v in chain_verdicts):
+                    errors.append(f"{key}: interop_gap requires one completed and one failed chain handshake")
+            if "ML-DSA-65" in mldsa_list and verdict != "ready":
+                if verdict == "interop_gap":
+                    pass
+                elif verdict == "unknown" and detail.startswith("Could not test"):
+                    linked = (
+                        bool(review and _evidence_ref_exists(str(review.get("evidence") or "")))
+                        or bool(row.get("report_url"))
+                    )
+                    if not linked:
+                        errors.append(f"{key}: could not test with offered ML-DSA-65 requires a linked evidence folder or report")
+                else:
+                    errors.append(f"{key}: client offers ML-DSA-65 and did not complete; must be interop_gap or could not test with linked evidence")
+            if "load an ML-DSA key" in detail.lower():
+                errors.append(f"{key}: client signature detail uses server load wording")
+            if verdict == "not_ready":
+                if detail == lib.NO_COMMON_SIGALG_DETAIL and not mldsa_list and (algorithms_list or cert_algorithms is not None):
+                    errors.append(f"{key}: no ML-DSA offered; use {lib.NO_MLDSA_DETAIL!r} instead of the no-common wording")
+                if detail == lib.NO_MLDSA_DETAIL and mldsa_list:
+                    errors.append(f"{key}: hello offers ML-DSA; reserve {lib.NO_MLDSA_DETAIL!r} for hellos that offer none")
+            chain_stops = [
+                str((row.get(name) or {}).get("stop_point") or "")
+                if isinstance(row.get(name), dict) else ""
+                for name in ("signature_mldsa_chain", "signature_mixed_chain")
+            ]
+            if any(stop in ("before_server_hello", "before_client_hello") for stop in chain_stops) and "Cannot verify an ML-DSA certificate" in detail:
+                errors.append(f"{key}: row says client cannot verify a certificate the server never sent")
+        if verdict != "not_ready":
+            continue
+        if not detail:
+            errors.append(f"{key}: not_ready signature row has an empty detail")
+            continue
+        if not raw_path or not raw_path.exists() or raw is None:
+            errors.append(f"{key}: not_ready signature row has no raw report")
+            continue
+        raw_text = raw_path.read_text(encoding="utf-8")
+        if review is not None:
+            continue
+        if role == "client":
+            if "ML-DSA-65" in mldsa_list:
+                errors.append(f"{key}: client offers ML-DSA-65 and must not be auto-classified not_ready")
+            if detail not in _raw_strings(raw) and detail not in raw_text:
+                # Client chain wording is captured in the structured signature_test/evidence; check the raw JSON.
+                errors.append(f"{key}: signature detail not found in raw report")
+        else:
+            if detail not in _raw_strings(raw) and detail not in raw_text:
+                errors.append(f"{key}: signature detail not found in raw report")
+        if "ML-DSA-65 test certificate handshake failed" in detail:
+            errors.append(f"{key}: not_ready usage uses a generic default string")
+    if errors:
+        raise SystemExit("signature evidence validation failed:\n  - " + "\n  - ".join(errors))
 
 
 def parse_products_arg(value: str | None) -> list[str] | None:
@@ -87,6 +422,7 @@ def parse_products_arg(value: str | None) -> list[str] | None:
 def cmd_validate(args: argparse.Namespace) -> int:
     products = validate_products(Path(args.products_dir), Path(args.schema))
     validate_results(Path(args.results), Path(args.result_schema))
+    validate_signature_evidence(Path(args.results))
     print(f"validated {len(products)} product files and {args.results}")
     return 0
 
@@ -131,6 +467,10 @@ def cmd_plan(args: argparse.Namespace) -> int:
     include: list[dict[str, Any]] = []
     for pid in selected_ids:
         product = by_id[pid]
+        # Mobile cases run in the weekly mobile workflow (Android emulator / iOS simulator),
+        # not in the container-based index matrix.
+        if lib.is_mobile_product(product):
+            continue
         for index, case in enumerate(product.get("cases") or []):
             key = lib.case_key(product, case)
             if wanted_keys and key not in wanted_keys:

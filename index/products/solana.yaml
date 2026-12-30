@@ -1,26 +1,44 @@
 id: solana
-name: Solana CLI
+name: Agave
 category: blockchain
 measurement: transaction-signatures
-homepage: https://solana.com/
-versions_source: https://github.com/solana-labs/solana/releases
+homepage: https://github.com/anza-xyz/agave
+versions_source: https://github.com/anza-xyz/agave/releases
 security_contact: https://github.com/anza-xyz/agave/security/policy
 wave: 6
 line_depth: 1
-summary: Solana Labs CLI image with solana-keygen and the Solana CLI, signing an off-chain test message with a throwaway keypair.
+summary: Anza Agave validator release with the Solana CLI, signing an off-chain test message with a throwaway keypair.
 check_command: solana sign-offchain-message "test"
 version_command: solana --version
 published: true
 added_at: '2026-12-29'
+protocol:
+  scheme: Ed25519
+  proposals:
+    - title: "SIMD-0759: Typed Transaction Signers"
+      status: Idea
+      source: https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0759-typed-transaction-signers.md
+      checked: '2026-12-29'
+
+node_transport:
+  - transport: QUIC (TPU)
+    scheme: TLS 1.3 over QUIC
+    proposal: No post-quantum QUIC transport proposal found
+    proposal_status: Not specified
+    checked: '2026-12-29'
+    source: https://docs.anza.xyz/operations/requirements
+    evidence: protocol-defined
+    note: Agave test-validator exposes QUIC TPU sockets; the fresh-VM pq-doctor 0.64.0 QUIC probe timed out waiting for ServerHello, so this row is protocol-defined, not a handshake verdict.
+
 cases:
-- version: '1.18'
-  platform: docker.io/solanalabs/solana:v1.18.26
+- version: '4.5'
+  platform: dockerfile:index/harness/signing/agave/Dockerfile.4.5.2
   role: server
   harness: signing
   probe: solana
   check: blockchain-signature
   config: default
-  variant: cli
+  variant: agave
 asserted: []
-artifact_label: The official Solana Labs CLI {version} Docker image
-cause: The signing probe generates a throwaway keypair with solana-keygen and signs an off-chain test message with the Solana CLI.
+artifact_label: The official Agave {version_exact} release with the Solana CLI
+cause: Agave is the Anza validator release that succeeded the Solana Labs validator. The signing probe generates a throwaway keypair with solana-keygen and signs an off-chain test message with the Solana CLI.

@@ -29,6 +29,7 @@ CATEGORY_LABELS = {
     "crypto-libraries": "Cryptographic libraries",
     "web": "Web servers and proxies",
     "http-clients": "HTTP clients",
+    "mobile": "Mobile platforms and clients",
     "databases": "Databases and caches",
     "secrets": "Secrets management",
     "coordination": "Coordination and service discovery",
@@ -52,7 +53,8 @@ VERDICT_LABELS = {
     "ready": "PQ ready",
     "partial": "Partly PQ ready",
     "not_ready": "Not PQ ready",
-    "unknown": "Could not judge",
+    "unknown": "Could not test",
+    "interop_gap": "Fails with some servers",
     "not_measured": "Not measured",
     "untested": "Untested",
 }
@@ -280,6 +282,21 @@ def case_key(product: dict[str, Any], case: dict[str, Any]) -> str:
     return f"{product['id']}/{case['version']}/{case['role']}/{case['config']}/{case_variant(case)}"
 
 
+def dockerfile_base_image_digest(path: Path) -> str:
+    """Return the upstream base image digest from the final FROM stage of a Dockerfile."""
+    if not path.is_file():
+        return ""
+    digests = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = line.strip()
+        if not stripped.upper().startswith("FROM "):
+            continue
+        match = re.search(r"@(sha256:[0-9a-f]{64})", stripped)
+        if match:
+            digests.append(match.group(1))
+    return digests[-1] if digests else ""
+
+
 def all_case_keys(products: list[dict[str, Any]]) -> dict[str, tuple[str, dict[str, Any]]]:
     keys: dict[str, tuple[str, dict[str, Any]]] = {}
     duplicates: list[str] = []
@@ -366,11 +383,13 @@ def select_finding(report: dict[str, Any], case: dict[str, Any]) -> dict[str, An
 
 
 def evidence_level_for(finding: dict[str, Any], harness: str, key_exchange: str = "") -> str:
+    if harness in MOBILE_HARNESSES:
+        return "simulator" if harness == "mobile-ios" else "emulator"
     detail = str(finding.get("detail", "")).lower()
     if "inferred" in detail and "tested" not in detail:
         return "configured"
     if harness == "signing":
-        return "negotiated"
+        return "protocol-defined"
     if not key_exchange:
         # Library or crypto-policy rows without a negotiated key exchange are configured.
         return "configured"
@@ -508,6 +527,384 @@ def classify_client_failure(raw: str) -> tuple[str, str]:
     return "unknown", f"Could not test: {short}."
 
 
+SIGNATURE_ALGORITHM_LINE_RE = re.compile(r"^\s+([A-Za-z0-9_-]+) \(0x[0-9A-Fa-f]+\)\s*$")
+
+
+def normalize_signature_algorithm(name: str) -> str:
+    """Normalize OpenSSL trace names for ML-DSA while preserving other names."""
+    value = str(name or "").strip()
+    lowered = value.lower().replace("_", "-")
+    mapping = {
+        "mldsa44": "ML-DSA-44",
+        "mldsa65": "ML-DSA-65",
+        "mldsa87": "ML-DSA-87",
+        "ml-dsa-44": "ML-DSA-44",
+        "ml-dsa-65": "ML-DSA-65",
+        "ml-dsa-87": "ML-DSA-87",
+    }
+    return mapping.get(lowered, value)
+
+
+def parse_client_hello_signature_algorithms(log_text: str) -> list[str]:
+    """Read the signature_algorithms list from an OpenSSL -trace ClientHello."""
+    lines = str(log_text or "").splitlines()
+    for index, line in enumerate(lines):
+        if "extension_type=signature_algorithms(13)" not in line:
+            continue
+        algorithms: list[str] = []
+        for candidate in lines[index + 1 :]:
+            match = SIGNATURE_ALGORITHM_LINE_RE.match(candidate)
+            if not match:
+                break
+            algorithm = normalize_signature_algorithm(match.group(1))
+            if algorithm and algorithm not in algorithms:
+                algorithms.append(algorithm)
+        if algorithms:
+            return algorithms
+    return []
+
+
+def _signature_algorithm_code_map(log_text: str) -> dict[str, str]:
+    mapping: dict[str, str] = {}
+    lines = str(log_text or "").splitlines()
+    for index, line in enumerate(lines):
+        if "extension_type=signature_algorithms(13)" not in line:
+            continue
+        for candidate in lines[index + 1 :]:
+            match = re.match(r"^\s+([A-Za-z0-9_-]+) \(0x([0-9A-Fa-f]+)\)\s*$", candidate)
+            if not match:
+                break
+            code = int(match.group(2), 16)
+            mapping[f"{code:04x}"] = normalize_signature_algorithm(match.group(1))
+    return mapping
+
+
+def parse_client_hello_signature_algorithms_cert(log_text: str) -> list[str] | None:
+    """Read extension 50 (signature_algorithms_cert) from an OpenSSL trace.
+
+    Returns None when the extension is absent and a list when it is present.
+    """
+    lines = str(log_text or "").splitlines()
+    for index, line in enumerate(lines):
+        if "extension_type=signature_algorithms_cert(50)" not in line:
+            continue
+        raw_bytes: list[int] = []
+        for candidate in lines[index + 1 :]:
+            match = re.match(r"^\s+[0-9a-fA-F]{4} - ((?:[0-9a-fA-F]{2,4}[ -]*)+)", candidate)
+            if not match:
+                break
+            chunk = match.group(1)
+            # Drop the trailing ASCII preview outside the hex area.
+            hex_part = re.split(r"\s{2,}", chunk)[0]
+            for token in hex_part.split():
+                if re.fullmatch(r"[0-9a-fA-F]{4}", token):
+                    raw_bytes.extend([int(token[0:2], 16), int(token[2:4], 16)])
+                elif re.fullmatch(r"[0-9a-fA-F]{2}", token):
+                    raw_bytes.append(int(token, 16))
+        if len(raw_bytes) < 2:
+            return []
+        length = int.from_bytes(bytes(raw_bytes[:2]), "big")
+        payload = raw_bytes[2 : 2 + length]
+        names: list[str] = []
+        name_map = _signature_algorithm_code_map(log_text)
+        for offset in range(0, len(payload) - 1, 2):
+            code = f"{payload[offset]:02x}{payload[offset + 1]:02x}"
+            name = name_map.get(code)
+            if not name:
+                code_int = int(code, 16)
+                if code_int in (0x0904, 0x0905, 0x0906):
+                    name = {0x0904: "ML-DSA-44", 0x0905: "ML-DSA-65", 0x0906: "ML-DSA-87"}[code_int]
+                else:
+                    name = "0x" + code
+            if name not in names:
+                names.append(name)
+        return names
+    return None
+
+
+def client_handshake_stage(server_log: str, client_detail: str = "") -> str:
+    """Classify where a client signature attempt stopped from captured evidence."""
+    text = str(server_log or "")
+    if "ClientHello," not in text:
+        return "before_client_hello"
+    if str(client_detail or "").startswith("TLS alert:"):
+        return "after_server_response"
+    return "after_client_hello"
+
+
+def client_handshake_stop_point(server_log: str, completed: bool = False) -> str:
+    """Return the server trace stop point for a client certificate handshake."""
+    if completed:
+        return "completed"
+    text = str(server_log or "")
+    if "ClientHello," not in text:
+        return "before_client_hello"
+    if "CertificateVerify" in text:
+        return "after_certificate_verify"
+    if "Certificate," in text or "Certificate:" in text:
+        return "after_certificate"
+    return "before_server_hello"
+
+
+NO_MLDSA_DETAIL = "Client hello offers no ML-DSA signature algorithm"
+NO_COMMON_SIGALG_DETAIL = "Server found no common signature algorithm"
+
+
+def client_failure_detail(stop_point: str, alert: str = "", no_mldsa_offered: bool = False) -> str:
+    """Return the canonical failure wording for the handshake stop point."""
+    if stop_point == "before_server_hello":
+        # Reserve the OpenSSL "no common" wording for hellos that offered
+        # ML-DSA; a hello that offers none says so directly.
+        return NO_MLDSA_DETAIL if no_mldsa_offered else NO_COMMON_SIGALG_DETAIL
+    if stop_point == "after_certificate":
+        return f"Client rejected the ML-DSA certificate: {alert}"
+    if stop_point == "after_certificate_verify":
+        return f"Client rejected the ML-DSA handshake signature: {alert}"
+    return f"Could not test: handshake stopped at {stop_point}"
+
+
+MOBILE_HARNESSES = ("mobile-android", "mobile-ios", "mobile-flutter")
+MOBILE_EVIDENCE_LEVELS = ("emulator", "simulator", "device")
+
+
+def is_mobile_case(case: dict[str, Any]) -> bool:
+    return str(case.get("harness") or "") in MOBILE_HARNESSES
+
+
+def is_mobile_product(product: dict[str, Any]) -> bool:
+    return str(product.get("category") or "") == "mobile" or any(
+        is_mobile_case(case) for case in (product.get("cases") or [])
+    )
+
+
+def mobile_platform_image_id(fields: dict[str, Any]) -> str:
+    """Stable identifier for an Android emulator or iOS simulator image.
+
+    Mobile images are identified by package/revision metadata, not a
+    container registry digest. The same fields are printed on the result
+    and described in the methodology.
+    """
+    if fields.get("api_level") not in (None, ""):
+        parts = [
+            "android",
+            f"api{fields.get('api_level')}",
+            fields.get("android_release") or "",
+            fields.get("image_flavor") or "",
+            fields.get("abi") or "",
+            fields.get("system_image") or "",
+            fields.get("security_patch") or "",
+            fields.get("conscrypt_module_version") or "",
+            fields.get("webview_package") or "",
+            fields.get("webview_version") or "",
+            fields.get("emulator_version") or "",
+            fields.get("library_version") or "",
+        ]
+    else:
+        parts = [
+            "ios",
+            fields.get("ios_version") or fields.get("version") or "",
+            fields.get("runtime_build") or "",
+            fields.get("xcode_version") or "",
+            fields.get("simulator_device_type") or "",
+            fields.get("library_version") or "",
+        ]
+    return "-".join(re.sub(r"[^A-Za-z0-9._-]+", "_", str(p)).strip("_") for p in parts if str(p).strip())
+
+
+def parse_trace_extension_lines(log_text: str, extension: str) -> list[str]:
+    """Read indented name lines following an OpenSSL -trace extension header."""
+    lines = str(log_text or "").splitlines()
+    out: list[str] = []
+    for index, line in enumerate(lines):
+        if f"extension_type={extension}" not in line:
+            continue
+        for candidate in lines[index + 1 :]:
+            if not candidate.startswith("          "):
+                break
+            text = candidate.strip()
+            if not text or candidate.startswith("          0000 -"):
+                break
+            out.append(text)
+        return out
+    return []
+
+
+def parse_client_hello_from_trace(log_text: str) -> dict[str, Any]:
+    """Structured ClientHello fields from OpenSSL -trace output."""
+    groups: list[str] = []
+    for line in parse_trace_extension_lines(log_text, "supported_groups(10)"):
+        match = re.match(r"([A-Za-z0-9_.-]+) \([^)]*\)\s*$", line)
+        if match:
+            name = match.group(1)
+            if name not in groups:
+                groups.append(name)
+    key_share: list[str] = []
+    for line in parse_trace_extension_lines(log_text, "key_share(51)"):
+        match = re.match(r"NamedGroup:\s*([A-Za-z0-9_.-]+)", line)
+        if match and match.group(1) not in key_share:
+            key_share.append(match.group(1))
+    alpn: list[str] = []
+    for line in parse_trace_extension_lines(log_text, "application_layer_protocol_negotiation(16)"):
+        if line and not line.startswith("extension_type"):
+            if line not in alpn:
+                alpn.append(line)
+    sig = parse_client_hello_signature_algorithms(log_text)
+    sig_cert = parse_client_hello_signature_algorithms_cert(log_text)
+    return {
+        "supported_groups": groups,
+        "key_share_groups": key_share,
+        "signature_algorithms": sig,
+        "signature_algorithms_cert": sig_cert,
+        "alpn": alpn,
+    }
+
+
+def parse_server_hello_group(log_text: str) -> str:
+    """Return the key_share NamedGroup selected in an OpenSSL ServerHello."""
+    lines = str(log_text or "").splitlines()
+    in_server_hello = False
+    in_key_share = False
+    for line in lines:
+        if "ServerHello, Length" in line:
+            in_server_hello = True
+            in_key_share = False
+            continue
+        if in_server_hello and ("Sent TLS Record" in line or "Received TLS Record" in line):
+            if not in_key_share:
+                in_server_hello = False
+        if not in_server_hello:
+            continue
+        if "extension_type=key_share(51)" in line:
+            in_key_share = True
+            continue
+        if in_key_share:
+            match = re.search(r"NamedGroup:\s*([A-Za-z0-9_.-]+)", line)
+            if match:
+                return match.group(1)
+            if "extension_type=" in line:
+                in_key_share = False
+    return ""
+
+
+def decide_tls_stack_kind(oldest_groups: list[str], newest_groups: list[str]) -> str:
+    """Decide the label from two ClientHello group lists across OS versions."""
+    old = [normalize_tls_group(g) for g in oldest_groups]
+    new = [normalize_tls_group(g) for g in newest_groups]
+    return "platform" if old != new else "bundled"
+
+
+def normalize_tls_group(name: str) -> str:
+    text = str(name or "").strip()
+    lowered = text.lower().replace("_", "").replace("-", "")
+    aliases = {
+        "x25519mlkem768": "X25519MLKEM768",
+        "x25519mlkem768": "X25519MLKEM768",
+        "secp256r1mlkem768": "SecP256r1MLKEM768",
+        "secp384r1mlkem1024": "SecP384r1MLKEM1024",
+        "mlkem768": "MLKEM768",
+        "mlkem1024": "MLKEM1024",
+        "x25519": "X25519",
+        "secp256r1": "SecP256r1",
+        "secp384r1": "SecP384r1",
+        "p256": "SecP256r1",
+        "p384": "SecP384r1",
+    }
+    if lowered in aliases:
+        return aliases[lowered]
+    upper = text.upper()
+    if "MLKEM" in upper:
+        return text
+    return text
+
+
+def mldsa_signature_algorithms(algorithms: list[str]) -> list[str]:
+    wanted = {"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}
+    return [item for item in algorithms if item in wanted]
+
+
+def extract_server_signature_failure(log_text: str) -> str:
+    """Return an exact captured OpenSSL signature selection error phrase."""
+    for line in str(log_text or "").splitlines():
+        if "no suitable signature algorithm" in line:
+            return "no suitable signature algorithm"
+    return ""
+
+
+def signature_product_load_failure(detail: str) -> bool:
+    """True when the product itself could not parse or load an ML-DSA key/certificate."""
+    lower = str(detail or "").lower()
+    tokens = (
+        "failed to parse private key",
+        "decode error",
+        "failed to load cert/key pair",
+        "failed to load certificate:",
+        "cannot read certificate file",
+        "could not read server certificate private key",
+        "could not find server certificate private key",
+        "keyfactory not available",
+        "signature algorithm is not supported",
+        "unable to parse signature algorithm",
+        "unsupported algorithm",
+        "unable to get certificate",
+        "failed to load certificate chain",
+        "failed to create ssl context",
+        "no available authentication scheme",
+        "ssl_config:group_pairs",
+        "privatekeyinfo",
+        "ca load failed",
+        "no signature schemes in common",
+    )
+    return any(token in lower for token in tokens)
+
+
+def signature_harness_error_is_untestable(detail: str) -> bool:
+    """True when a server ML-DSA certificate test failed on path, permission or connection setup."""
+    lower = str(detail or "").lower()
+    tokens = (
+        "no such file",
+        "permission denied",
+        "connection refused",
+        "connection timed out",
+        "timed out",
+    )
+    return any(token in lower for token in tokens)
+
+
+def signature_product_load_detail(detail: str) -> str:
+    """Return a short, plain detail for an ML-DSA key or certificate load failure."""
+    lower = str(detail or "").lower()
+    if "keyfactory not available" in lower:
+        return "Java KeyFactory not available."
+    if "signature algorithm is not supported" in lower:
+        return "the signature algorithm is not supported."
+    if "unable to parse signature algorithm" in lower:
+        return "unable to parse signature algorithm."
+    if "unsupported algorithm" in lower or "pkey_set_type" in lower:
+        return "OpenSSL does not support ML-DSA."
+    if "decode error" in lower:
+        return "OpenSSL decode error."
+    if "failed to parse private key" in lower or "failed to load cert/key pair" in lower:
+        return "failed to parse private key."
+    if "ssl_config:group_pairs" in lower or "privatekeyinfo" in lower:
+        return "Erlang ssl cannot use the ML-DSA-65 private key."
+    if "ca load failed" in lower:
+        return "CA load failed."
+    if "no signature schemes in common" in lower:
+        return "no signature scheme in common with the ML-DSA-65 test certificate."
+    if "server certificate private key" in lower:
+        return "OpenSSL could not load the ML-DSA-65 private key."
+    if "unable to get certificate" in lower:
+        return "could not load the ML-DSA-65 certificate and key."
+    if "failed to load certificate chain" in lower:
+        return "failed to load the ML-DSA-65 certificate chain."
+    if "failed to create ssl context" in lower:
+        return "failed to create an SSL context with the ML-DSA-65 keystore."
+    if "no available authentication scheme" in lower:
+        return "no available authentication scheme."
+    cleaned = short_error(str(detail or ""), 180).strip(" .:;-")
+    return (cleaned or "could not load the ML-DSA-65 key or certificate") + "."
+
+
 def is_pq_signature_name(name: str) -> bool:
     upper = str(name or "").upper()
     return "ML-DSA" in upper or "ML_DSA" in upper or "SLH-DSA" in upper or "SLH_DSA" in upper
@@ -554,8 +951,43 @@ def signature_measurement(
             "certificate_signature": str(
                 finding.get("certificate_signature") or evidence.get("certificate_signature") or ""
             ),
+            "signature_algorithms": list(
+                finding.get("signature_algorithms") or evidence.get("signature_algorithms") or []
+            ),
+            "mldsa_signature_algorithms": list(
+                finding.get("mldsa_signature_algorithms") or evidence.get("mldsa_signature_algorithms") or []
+            ),
+            "signature_algorithms_cert": (
+                finding["signature_algorithms_cert"]
+                if "signature_algorithms_cert" in finding
+                else evidence.get("signature_algorithms_cert")
+            ),
+            "mldsa_signature_algorithms_cert": (
+                finding["mldsa_signature_algorithms_cert"]
+                if "mldsa_signature_algorithms_cert" in finding
+                else evidence.get("mldsa_signature_algorithms_cert")
+            ),
+            "signature_mldsa_chain": finding.get("signature_mldsa_chain"),
+            "signature_mixed_chain": finding.get("signature_mixed_chain"),
+            "stop_point": finding.get("stop_point") or evidence.get("stop_point") or "",
+            "clienthello": finding.get("clienthello") or evidence.get("clienthello"),
+            "tls_stack_evidence": finding.get("tls_stack_evidence") or evidence.get("tls_stack_evidence"),
             "ssh_host_keys": [],
         }
+    if case.get("harness") == "signing":
+        scheme = str(evidence.get("signature") or "")
+        if scheme:
+            pq = is_pq_signature_name(scheme)
+            return {
+                "signature_verdict": "ready" if pq else "not_ready",
+                "signature_detail": (
+                    f"Test message signed with {scheme} ({'post-quantum' if pq else 'classical'}); "
+                    f"{'PQ ready' if pq else 'not PQ ready'}."
+                ),
+                "certificate_key": "",
+                "certificate_signature": "",
+                "ssh_host_keys": [],
+            }
     if not (evidence.get("cert") or evidence.get("signature") or evidence.get("ssh_host_keys")):
         for candidate in (report or {}).get("findings") or []:
             if not isinstance(candidate, dict):
@@ -705,6 +1137,7 @@ def build_result(
     *,
     version_exact: str,
     platform_digest: str,
+    base_image_digest: str = "",
     tested_at: str,
     run_url: str | None,
     raw_report: str | None,
@@ -719,8 +1152,35 @@ def build_result(
     cnsa2_report: dict[str, Any] | None = None,
     fips_report: dict[str, Any] | None = None,
     signature_override: dict[str, Any] | None = None,
+    extra_fields: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     key = case_key(product, case)
+    mobile = is_mobile_case(case)
+    mobile_extra = dict(extra_fields or {})
+    if mobile:
+        mobile_extra.setdefault(
+            "evidence_level",
+            case.get("evidence_level")
+            or ("simulator" if case.get("harness") == "mobile-ios" else "emulator"),
+        )
+        for field in (
+            "api_level", "android_release", "system_image", "image_flavor",
+            "security_patch", "conscrypt_module_version", "webview_package",
+            "webview_version", "emulator_version", "abi", "ios_version",
+            "runtime_build", "xcode_version", "simulator_device_type",
+            "host_macos_version", "library_version",
+        ):
+            if case.get(field) is not None:
+                mobile_extra.setdefault(field, case.get(field))
+        if isinstance(mobile_extra.get("api_level"), str):
+            try:
+                mobile_extra["api_level"] = int(mobile_extra["api_level"])
+            except ValueError:
+                pass
+        mobile_extra.setdefault(
+            "platform_image_id",
+            mobile_platform_image_id({**mobile_extra, "version": case.get("version")}),
+        )
     result: dict[str, Any] = {
         "key": key,
         "id": product["id"],
@@ -728,6 +1188,7 @@ def build_result(
         "version_exact": version_exact or case["version"],
         "platform": case["platform"],
         "platform_digest": platform_digest or "unrecorded",
+        "base_image_digest": base_image_digest or platform_digest or "unrecorded",
         "variant": case_variant(case),
         "role": case["role"],
         "config": case["config"],
@@ -735,6 +1196,15 @@ def build_result(
         "evidence_level": "negotiated",
         "key_exchange": "",
         "signature": "",
+        "signature_default": "",
+        "signature_mldsa": "",
+        "signature_algorithms": [],
+        "mldsa_signature_algorithms": [],
+        "signature_algorithms_cert": None,
+        "mldsa_signature_algorithms_cert": None,
+        "signature_mldsa_chain": None,
+        "signature_mixed_chain": None,
+        "stop_point": "",
         "signature_verdict": "not_measured",
         "signature_detail": "",
         "certificate_key": "",
@@ -751,6 +1221,7 @@ def build_result(
         "tls_library_version": tls_library_version({"tls_library": tls_library, "tls_version": tls_version}),
         "tls_version": tls_version,
         "command": command,
+        "build_flags": str(case.get("build_flags") or ""),
         "test_certificate": bool(test_certificate),
         "cnsa2_verdict": "not_measured",
         "cnsa2_detail": "",
@@ -761,6 +1232,17 @@ def build_result(
     }
     if runtime_version:
         result["runtime_version"] = runtime_version[:120]
+    if mobile:
+        result.pop("base_image_digest", None)
+        result.update({k: v for k, v in mobile_extra.items() if v not in (None, "")})
+        result["platform_image_id"] = str(
+            mobile_extra.get("platform_image_id")
+            or mobile_platform_image_id({**mobile_extra, "version": case.get("version")})
+        )
+        if result.get("evidence_level") not in MOBILE_EVIDENCE_LEVELS:
+            result["evidence_level"] = str(mobile_extra.get("evidence_level") or "emulator")
+        if result["platform_image_id"]:
+            result["platform_digest"] = result["platform_image_id"]
     if report is None or error:
         result["detail"] = (error or "test did not produce a pq-doctor report")[:2000]
         result["error"] = result["detail"]
@@ -779,14 +1261,40 @@ def build_result(
     signature_info = signature_measurement(finding, report, case, bool(test_certificate))
     if signature_override:
         signature_info.update(signature_override)
+    default_signature = str(evidence.get("signature") or "")
+    mldsa_markers = " ".join(
+        str(signature_info.get(field) or "")
+        for field in ("signature_verdict", "signature_detail", "certificate_key", "certificate_signature")
+    ) + " " + default_signature + " " + detail
+    is_ml_dsa_cert_run = (
+        case.get("harness") in ("server-tls", "client-tls", "host")
+        and not signature_info.get("ssh_host_keys")
+        and (
+            bool(finding.get("signature_verdict") or evidence.get("signature_verdict"))
+            or "ML-DSA" in mldsa_markers
+            or signature_info["signature_verdict"] in ("ready", "partial")
+        )
+    )
+    mldsa_signature = ""
+    if is_ml_dsa_cert_run and signature_info["signature_verdict"] in ("ready", "partial"):
+        mldsa_signature = str(signature_info.get("signature_mldsa") or "") or "ML-DSA-65"
     result.update(
         {
             "verdict": verdict_from_status(str(finding.get("status", "unknown"))),
             "evidence_level": evidence_level_for(finding, case.get("harness", ""), key_exchange),
             "key_exchange": key_exchange,
-            "signature": str(evidence.get("signature") or ""),
+            "signature": default_signature,
+            "signature_default": default_signature,
+            "signature_mldsa": mldsa_signature if is_ml_dsa_cert_run else "",
             "signature_verdict": signature_info["signature_verdict"],
             "signature_detail": signature_info["signature_detail"],
+            "signature_algorithms": list(signature_info.get("signature_algorithms") or []),
+            "mldsa_signature_algorithms": list(signature_info.get("mldsa_signature_algorithms") or []),
+            "signature_algorithms_cert": signature_info.get("signature_algorithms_cert"),
+            "mldsa_signature_algorithms_cert": signature_info.get("mldsa_signature_algorithms_cert"),
+            "signature_mldsa_chain": signature_info.get("signature_mldsa_chain"),
+            "signature_mixed_chain": signature_info.get("signature_mixed_chain"),
+            "stop_point": str(signature_info.get("stop_point") or ""),
             "certificate_key": signature_info["certificate_key"],
             "certificate_signature": signature_info["certificate_signature"],
             "ssh_host_keys": signature_info["ssh_host_keys"],
@@ -794,6 +1302,44 @@ def build_result(
             "finding_id": finding.get("id"),
         }
     )
+    if mobile:
+        for field in ("clienthello", "tls_stack_kind", "tls_stack_evidence", "boot_log"):
+            val = mobile_extra.get(field)
+            if val is None:
+                val = finding.get(field) if field != "tls_stack_kind" else evidence.get(field)
+            if val is None and field == "clienthello":
+                val = evidence.get("clienthello") or signature_info.get("clienthello")
+            if val not in (None, ""):
+                result[field] = val
+        if result.get("evidence_level") not in MOBILE_EVIDENCE_LEVELS:
+            result["evidence_level"] = evidence_level_for(finding, str(case.get("harness") or ""), key_exchange)
+        if mobile_extra.get("evidence_level") in MOBILE_EVIDENCE_LEVELS:
+            result["evidence_level"] = mobile_extra["evidence_level"]
+    if is_ml_dsa_cert_run:
+        if signature_info["signature_verdict"] in ("ready", "partial"):
+            result["signature"] = mldsa_signature or "ML-DSA-65"
+            result["certificate_key"] = signature_info["certificate_key"] or "ML-DSA-65"
+            result["certificate_signature"] = signature_info["certificate_signature"] or "ML-DSA-65"
+        else:
+            result["signature"] = ""
+            result["certificate_key"] = ""
+            result["certificate_signature"] = ""
+    if result["signature_verdict"] == "not_ready":
+        signature_detail = str(result["signature_detail"] or "").strip()
+        generic_handshake = "ML-DSA-65 test certificate handshake failed" in signature_detail
+        captured_tokens = (
+            "alert", "handshake_failure", "handshake failure", "ssl routines", "error:",
+            "no suitable signature algorithm", "client hello offers no ml-dsa", "client hello does not offer ml-dsa-65",
+        )
+        client_wrong_phrase = str(case.get("role") or "") == "client" and "load an ML-DSA key" in signature_detail.lower()
+        if not signature_detail or (generic_handshake and not any(t in signature_detail.lower() for t in captured_tokens)) or client_wrong_phrase:
+            result["signature_verdict"] = "unknown"
+            result["signature_detail"] = "Could not test: no captured signature failure evidence."
+    if result["signature_verdict"] in ("unknown", "interop_gap") or str(result["signature_detail"]).startswith("Could not test"):
+        result["signature"] = ""
+        result["signature_mldsa"] = ""
+        result["certificate_key"] = ""
+        result["certificate_signature"] = ""
     if finding.get("cnsa2_verdict"):
         result["cnsa2_verdict"] = str(finding.get("cnsa2_verdict"))
         result["cnsa2_detail"] = str(finding.get("cnsa2_detail") or "")
@@ -1040,6 +1586,8 @@ def signature_state_for_version(
         return "not_measured"
     if all(v == "ready" for v in verdicts):
         return "ready"
+    if any(v == "interop_gap" for v in verdicts):
+        return "interop_gap"
     if any(v == "partial" for v in verdicts):
         return "partial"
     if any(v == "not_ready" for v in verdicts):
@@ -1058,7 +1606,7 @@ def latest_signature_counts(
     products: list[dict[str, Any]],
     results: dict[str, dict[str, Any]],
 ) -> dict[str, int]:
-    counts = {"ready": 0, "partial": 0, "not_ready": 0, "not_measured": 0, "unknown": 0}
+    counts = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "not_measured": 0, "unknown": 0}
     for product in products:
         version = latest_version(product)
         state = signature_state_for_version(product, version, results) if version else "not_measured"
@@ -1357,7 +1905,11 @@ def build_data_v1(
     base = site_base if site_base.endswith("/") else site_base + "/"
     usage_products = (usage or {}).get("products") or {}
     out_products = []
-    for product in sorted(products, key=category_sort_key):
+    transport_products = [
+        product for product in products
+        if measurement_kind(product) != "transaction-signatures"
+    ]
+    for product in sorted(transport_products, key=category_sort_key):
         versions = list(reversed(product_versions(product)))
         usage_info = usage_shares(product, results, usage_products.get(product["id"]) or {})
         usage_info["captured_at"] = usage_info.get("captured_at") or (usage or {}).get("captured_at", "")
@@ -1396,7 +1948,7 @@ def build_data_v1(
                 if not result:
                     continue
                 k = case_key(product, case)
-                case_rows.append({
+                row = {
                     "key": k,
                     "version": str(version),
                     "role": case.get("role"),
@@ -1407,17 +1959,35 @@ def build_data_v1(
                     "signature": result.get("signature") or "",
                     "signature_verdict": result.get("signature_verdict") or "not_measured",
                     "signature_detail": result.get("signature_detail") or "",
+                    "signature_algorithms": list(result.get("signature_algorithms") or []),
+                    "mldsa_signature_algorithms": list(result.get("mldsa_signature_algorithms") or []),
+                    "signature_algorithms_cert": result.get("signature_algorithms_cert"),
+                    "mldsa_signature_algorithms_cert": result.get("mldsa_signature_algorithms_cert"),
+                    "signature_mldsa_chain": result.get("signature_mldsa_chain"),
+                    "signature_mixed_chain": result.get("signature_mixed_chain"),
                     "certificate_key": result.get("certificate_key") or "",
                     "certificate_signature": result.get("certificate_signature") or "",
                     "tls_library": result.get("tls_library") or "",
                     "tls_library_version": result.get("tls_library_version") or tls_library_version(result),
                     "evidence_level": result.get("evidence_level") or "",
+                    "base_image_digest": result.get("base_image_digest") or "",
                     "cnsa2_verdict": result.get("cnsa2_verdict") or "not_measured",
                     "fips_verdict": result.get("fips_verdict") or "not_measured",
                     "test_certificate": bool(result.get("test_certificate")),
                     "url": f"{base}{product['id']}/{version}/#case-{k.replace('/', '-')}",
                     "receipt_url": f"{base}data/signed/results/{k.replace('/', '-')}.json",
-                })
+                }
+                for field in (
+                    "platform_image_id", "api_level", "android_release", "system_image",
+                    "image_flavor", "security_patch", "conscrypt_module_version",
+                    "webview_package", "webview_version", "emulator_version", "abi",
+                    "ios_version", "runtime_build", "xcode_version",
+                    "simulator_device_type", "host_macos_version", "library_version",
+                    "tls_stack_kind", "clienthello", "tls_stack_evidence",
+                ):
+                    if field in result and result[field] not in (None, ""):
+                        row[field] = result[field]
+                case_rows.append(row)
         out_products.append({
             "id": product["id"],
             "name": product.get("name", product["id"]),
@@ -1429,11 +1999,24 @@ def build_data_v1(
             "versions": version_rows,
             "cases": case_rows,
         })
+    mobile_products = [p for p in transport_products if is_mobile_product(p)]
+    standard_products = [p for p in transport_products if not is_mobile_product(p)]
+    latest_signature = latest_signature_counts(standard_products, results)
+    mobile_signature = latest_signature_counts(mobile_products, results)
+    case_signature = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
+    for row in results.values():
+        if str(row.get("id") or "") in {p["id"] for p in mobile_products}:
+            continue
+        state = str(row.get("signature_verdict") or "not_measured")
+        case_signature[state] = case_signature.get(state, 0) + 1
     return {
         "schema": "postquantumindex.verdicts",
         "schema_version": "1.0",
         "generated_at": latest.get("generated_at", ""),
         "pq_doctor_version": latest.get("pq_doctor_version", ""),
+        "signature_verdicts": latest_signature,
+        **({"mobile_signature_verdicts": mobile_signature} if mobile_products else {}),
+        "signature_case_verdicts": case_signature,
         "products": out_products,
     }
 

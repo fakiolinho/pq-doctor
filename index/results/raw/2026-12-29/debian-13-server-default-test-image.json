@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531521,
+  "version": "0.64.0",
+  "generated_at_unix": 1798572917,
   "scope": "host",
   "profile": "pq",
-  "asset": "d9bb767ea9a4",
-  "hostname": "d9bb767ea9a4",
+  "asset": "cb3ef0d9d59e",
+  "hostname": "cb3ef0d9d59e",
   "os": "Debian GNU/Linux 13",
   "counts": {
     "pq": 6,
@@ -58,10 +58,10 @@
             "localhost"
           ],
           "is_ca": false,
-          "ski": "b5a7e33f77c8959a4ff1aff2121cfda20c76de2b",
-          "not_before_unix": 1798531490,
-          "not_after_unix": 2113891490,
-          "sha256": "aa78bd3ddbdf38131be7a7024072e1336bc66948b27a03e71de35891d1e80379",
+          "ski": "00d8c7a600992e1f1a076cbcbee094879421daa3",
+          "not_before_unix": 1798572889,
+          "not_after_unix": 2113932889,
+          "sha256": "89b263a9ed4280d72d6890ed73c2431ed963a54d7ade850f9493fdec932ae0fd",
           "pq": false
         },
         "chain": [
@@ -75,10 +75,10 @@
               "localhost"
             ],
             "is_ca": false,
-            "ski": "b5a7e33f77c8959a4ff1aff2121cfda20c76de2b",
-            "not_before_unix": 1798531490,
-            "not_after_unix": 2113891490,
-            "sha256": "aa78bd3ddbdf38131be7a7024072e1336bc66948b27a03e71de35891d1e80379",
+            "ski": "00d8c7a600992e1f1a076cbcbee094879421daa3",
+            "not_before_unix": 1798572889,
+            "not_after_unix": 2113932889,
+            "sha256": "89b263a9ed4280d72d6890ed73c2431ed963a54d7ade850f9493fdec932ae0fd",
             "pq": false,
             "ca": false,
             "self_signed": true,
@@ -228,10 +228,10 @@
             "localhost"
           ],
           "is_ca": false,
-          "ski": "b5a7e33f77c8959a4ff1aff2121cfda20c76de2b",
-          "not_before_unix": 1798531490,
-          "not_after_unix": 2113891490,
-          "sha256": "aa78bd3ddbdf38131be7a7024072e1336bc66948b27a03e71de35891d1e80379",
+          "ski": "00d8c7a600992e1f1a076cbcbee094879421daa3",
+          "not_before_unix": 1798572889,
+          "not_after_unix": 2113932889,
+          "sha256": "89b263a9ed4280d72d6890ed73c2431ed963a54d7ade850f9493fdec932ae0fd",
           "pq": false
         },
         "chain": [
@@ -245,10 +245,10 @@
               "localhost"
             ],
             "is_ca": false,
-            "ski": "b5a7e33f77c8959a4ff1aff2121cfda20c76de2b",
-            "not_before_unix": 1798531490,
-            "not_after_unix": 2113891490,
-            "sha256": "aa78bd3ddbdf38131be7a7024072e1336bc66948b27a03e71de35891d1e80379",
+            "ski": "00d8c7a600992e1f1a076cbcbee094879421daa3",
+            "not_before_unix": 1798572889,
+            "not_after_unix": 2113932889,
+            "sha256": "89b263a9ed4280d72d6890ed73c2431ed963a54d7ade850f9493fdec932ae0fd",
             "pq": false,
             "ca": false,
             "self_signed": true,
@@ -268,7 +268,7 @@
       "id": "services:listening-services",
       "layer": "Listening services",
       "status": "info",
-      "detail": "2 listening processes: 2 covered above; 1 listening port with no visible owning process",
+      "detail": "3 listening processes: 3 covered above; 1 listening port with no visible owning process",
       "check": "services",
       "items": [
         {
@@ -278,6 +278,10 @@
         {
           "name": "sshd :22",
           "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 48"
+        },
+        {
+          "name": "sshd :22",
+          "detail": "covered above (the SSH server row) \u00b7 /usr/sbin/sshd \u00b7 pid 62"
         }
       ],
       "section": "services"
@@ -378,8 +382,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 2113891490,
-        "id": "aa78bd3ddbdf38131be7a7024072e1336bc66948b27a03e71de35891d1e80379",
+        "not_after_unix": 2113932889,
+        "id": "89b263a9ed4280d72d6890ed73c2431ed963a54d7ade850f9493fdec932ae0fd",
         "rows": [
           "https-local:https-on-this-box",
           "postgres:postgresql"

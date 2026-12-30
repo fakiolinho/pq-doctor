@@ -1,0 +1,211 @@
+{
+  "format": "postquantumindex-endpoint-region-check/1",
+  "checked_at": "2026-12-29T22:14:10Z",
+  "host": "mainnet.infura.io",
+  "port": 443,
+  "outcome": "classical_confirmed",
+  "summary": "Completed TLS 1.3 handshakes from CI, us-west-2 and us-east-1 negotiated classical X25519; the hybrid-only offer closed on those paths. The Athens path closed TLS 1.3-only probes before ServerHello; curl with default protocol negotiation from Athens completed TLS 1.2 with ECDHE-RSA-AES128-GCM-SHA256 and prime256v1.",
+  "regions": [
+    {
+      "location": "Athens, Greece (local workstation, outside CI)",
+      "egress": {
+        "ip": "2.84.239.67",
+        "city": "Athens",
+        "region": "Attica",
+        "country": "GR",
+        "org": "AS6799 Ote SA (Hellenic Telecommunications Organisation)"
+      },
+      "openssl_version": "OpenSSL 3.6.1 27 Jan 2026 (Library: OpenSSL 3.6.1 27 Jan 2026)",
+      "commands": [
+        {
+          "label": "tls13_default",
+          "command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 3.79.82.127",
+            "CONNECTED(00000006)",
+            "closed",
+            "Negotiated TLS1.3 group: <NULL>",
+            "Verification: OK",
+            "New, (NONE), Cipher is (NONE)",
+            "Protocol: TLSv1.3"
+          ]
+        },
+        {
+          "label": "tls13_hybrid_only",
+          "command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3 -groups X25519MLKEM768",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 63.186.164.118",
+            "CONNECTED(00000006)",
+            "closed",
+            "Negotiated TLS1.3 group: <NULL>",
+            "Verification: OK",
+            "New, (NONE), Cipher is (NONE)",
+            "Protocol: TLSv1.3"
+          ]
+        },
+        {
+          "label": "tls13_x25519_only",
+          "command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3 -groups X25519",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 63.186.164.118",
+            "CONNECTED(00000006)",
+            "closed",
+            "Negotiated TLS1.3 group: <NULL>",
+            "Verification: OK",
+            "New, (NONE), Cipher is (NONE)",
+            "Protocol: TLSv1.3"
+          ]
+        },
+        {
+          "label": "tls13_alpn",
+          "command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3 -alpn h2,http/1.1",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 63.186.164.118",
+            "CONNECTED(00000006)",
+            "closed",
+            "Negotiated TLS1.3 group: <NULL>",
+            "Verification: OK",
+            "New, (NONE), Cipher is (NONE)",
+            "Protocol: TLSv1.3"
+          ]
+        },
+        {
+          "label": "tls12",
+          "command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_2",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 63.186.164.118",
+            "CONNECTED(00000006)",
+            "Peer Temp Key: ECDH, prime256v1, 256 bits",
+            "Verification: OK",
+            "New, TLSv1.2, Cipher is ECDHE-RSA-AES128-GCM-SHA256",
+            "Protocol: TLSv1.2"
+          ]
+        },
+        {
+          "label": "curl_verbose",
+          "command": "curl -v --max-time 20 https://mainnet.infura.io/ -o /dev/null",
+          "exit_code": 0,
+          "observed": [
+            "*   Trying 63.186.164.118:443...",
+            "* ALPN: curl offers h2,http/1.1",
+            "* TLSv1.2 (IN), TLS handshake, Certificate (11):",
+            "* TLSv1.2 (IN), TLS handshake, Server key exchange (12):",
+            "* TLSv1.2 (IN), TLS handshake, Server finished (14):",
+            "* TLSv1.2 (OUT), TLS handshake, Client key exchange (16):",
+            "* TLSv1.2 (OUT), TLS change cipher, Change cipher spec (1):",
+            "* TLSv1.2 (OUT), TLS handshake, Finished (20):",
+            "* TLSv1.2 (IN), TLS change cipher, Change cipher spec (1):",
+            "* TLSv1.2 (IN), TLS handshake, Finished (20):",
+            "* SSL connection using TLSv1.2 / ECDHE-RSA-AES128-GCM-SHA256 / [blank] / UNDEF",
+            "* ALPN: server accepted h2",
+            "*  subject: CN=infura.io",
+            "*  subjectAltName: host \"mainnet.infura.io\" matched cert's \"*.infura.io\"",
+            "*  issuer: C=US; O=Amazon; CN=Amazon RSA 2048 M01",
+            "*  SSL certificate verify ok.",
+            "* using HTTP/2",
+            "* [HTTP/2] [1] OPENED stream for https://mainnet.infura.io/",
+            "* [HTTP/2] [1] [:method: GET]",
+            "* [HTTP/2] [1] [:scheme: https]",
+            "* [HTTP/2] [1] [:authority: mainnet.infura.io]",
+            "* [HTTP/2] [1] [:path: /]",
+            "* [HTTP/2] [1] [user-agent: curl/8.14.1]",
+            "* [HTTP/2] [1] [accept: */*]",
+            "> GET / HTTP/2",
+            "0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0< HTTP/2 404",
+            "< server: awselb/2.0"
+          ]
+        }
+      ]
+    },
+    {
+      "location": "AWS EC2 us-west-2 (Oregon), Ubuntu 24.04.5, Docker alpine:3.25",
+      "aws_region": "us-west-2",
+      "openssl_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "commands": [
+        {
+          "label": "tls13_default",
+          "command": "openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 54.146.195.111",
+            "CONNECTED(00000003)",
+            "Peer Temp Key: X25519, 253 bits",
+            "New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256",
+            "Protocol: TLSv1.3"
+          ]
+        },
+        {
+          "label": "tls13_hybrid_only",
+          "command": "openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3 -groups X25519MLKEM768",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 34.193.37.20",
+            "CONNECTED(00000003)",
+            "closed",
+            "Negotiated TLS1.3 group: <NULL>",
+            "New, (NONE), Cipher is (NONE)",
+            "Protocol: TLSv1.3"
+          ]
+        }
+      ]
+    },
+    {
+      "location": "AWS EC2 us-east-1 (N. Virginia), Ubuntu 24.04.5, Docker alpine:3.25",
+      "aws_region": "us-east-1",
+      "openssl_version": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "commands": [
+        {
+          "label": "default",
+          "command": "openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 54.146.195.111",
+            "CONNECTED(00000003)",
+            "Peer Temp Key: X25519, 253 bits",
+            "New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256",
+            "Protocol: TLSv1.3"
+          ]
+        },
+        {
+          "label": "hybrid_only",
+          "command": "openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3 -groups X25519MLKEM768",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 34.193.37.20",
+            "CONNECTED(00000003)",
+            "closed",
+            "Negotiated TLS1.3 group: <NULL>",
+            "New, (NONE), Cipher is (NONE)",
+            "Protocol: TLSv1.3"
+          ]
+        },
+        {
+          "label": "x25519_only",
+          "command": "openssl s_client -connect mainnet.infura.io:443 -servername mainnet.infura.io -tls1_3 -groups X25519",
+          "exit_code": 0,
+          "observed": [
+            "Connecting to 54.146.195.111",
+            "CONNECTED(00000003)",
+            "Peer Temp Key: X25519, 253 bits",
+            "New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256",
+            "Protocol: TLSv1.3"
+          ]
+        }
+      ]
+    }
+  ],
+  "ci_nightly": {
+    "region": "GitHub Actions hosted runner",
+    "verdict": "not_ready",
+    "key_exchange": "X25519",
+    "detail": "TLS 1.3, classical only: X25519",
+    "raw_report": "endpoints/raw/2026-12-29/infura.json",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52603435705"
+  },
+  "note": "The row remains Not PQ ready based on the completed classical TLS 1.3 handshakes. It is not labelled varies by edge because no completed TLS 1.3 handshake negotiated a different group. The incomplete Athens TLS 1.3 probes are recorded as incomplete checks, not as a different result."
+}

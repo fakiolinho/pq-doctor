@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
@@ -48,7 +48,68 @@ REPORTS_DIR = ROOT / "index" / "reports"
 SOCIAL_CARD_GENERIC = "assets/social-card-generic.png"
 SOCIAL_CARD_HOME = "assets/social-card-home.png"
 SOCIAL_CARD_REPORT_CRYPTO_POLICY = "assets/social-card-report-crypto-policy.png"
+SOCIAL_CARD_REPORT_ENDPOINTS = "assets/social-card-report-endpoints.png"
 CRYPTO_POLICY_REPORT_SLUG = "default-crypto-policy-blocks-mlkem"
+ENDPOINTS_REPORT_SLUG = "public-endpoints-readiness"
+
+
+def endpoint_run_stats() -> dict[str, Any]:
+    path = lib.INDEX_DIR / "endpoints" / "latest.json"
+    if not path.exists():
+        return {"ready": 0, "not_ready": 0, "total": 0, "date": "", "pq_doctor_version": ""}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {"ready": 0, "not_ready": 0, "total": 0, "date": "", "pq_doctor_version": ""}
+    rows = data.get("results") or []
+    return {
+        "ready": sum(1 for row in rows if row.get("verdict") == "ready"),
+        "not_ready": sum(1 for row in rows if row.get("verdict") == "not_ready"),
+        "total": len(rows),
+        "date": str(data.get("generated_at") or "")[:10],
+        "pq_doctor_version": str(data.get("pq_doctor_version") or ""),
+    }
+
+
+def transport_case_counts(results: dict[str, dict[str, Any]]) -> tuple[int, int]:
+    standard = [r for r in results.values() if r.get("evidence_level") != "protocol-defined"]
+    return sum(1 for r in standard if r.get("verdict") == "not_ready"), len(standard)
+
+
+def signature_verdict_totals(products: list[dict[str, Any]], results: dict[str, dict[str, Any]]) -> dict[str, int]:
+    counts = lib.latest_signature_counts(products, results)
+    counts.setdefault("ready", 0)
+    counts.setdefault("partial", 0)
+    counts.setdefault("not_ready", 0)
+    counts.setdefault("interop_gap", 0)
+    counts.setdefault("unknown", 0)
+    counts.setdefault("not_measured", 0)
+    return counts
+
+
+def signature_case_totals(results: dict[str, dict[str, Any]]) -> dict[str, int]:
+    counts = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
+    for row in results.values():
+        state = str(row.get("signature_verdict") or "not_measured")
+        counts[state] = counts.get(state, 0) + 1
+    return counts
+
+
+def signature_counts_text(products: list[dict[str, Any]], results: dict[str, dict[str, Any]], *, include_cases: bool = True) -> str:
+    latest = signature_verdict_totals(products, results)
+    text = (
+        f"Latest-version signature verdicts: {latest['ready']} PQ ready, {latest['partial']} partly PQ ready, "
+        f"{latest['not_ready']} not PQ ready, {latest['interop_gap']} fails with some servers (interop_gap), "
+        f"{latest['unknown']} could not test, {latest['not_measured']} not measured."
+    )
+    if include_cases:
+        cases = signature_case_totals(results)
+        text += (
+            f" Across all measured cases: {cases['ready']} ready, {cases['partial']} partly ready, "
+            f"{cases['not_ready']} not ready, {cases['interop_gap']} interop_gap, "
+            f"{cases['unknown']} unknown, {cases['not_measured']} not measured."
+        )
+    return text
 
 
 def esc(value: Any) -> str:
@@ -103,10 +164,14 @@ def social_card_text(x: int, y: int, text: str, size: int, fill: str = "#f0f6fc"
 
 
 def social_card_svgs(products: list[dict[str, Any]], results: dict[str, dict[str, Any]]) -> dict[str, str]:
-    total = len(results)
-    ready = sum(1 for r in results.values() if r.get("verdict") == "ready")
-    not_ready = sum(1 for r in results.values() if r.get("verdict") == "not_ready")
-    partial = sum(1 for r in results.values() if r.get("verdict") == "partial")
+    standard = {
+        key: result for key, result in results.items()
+        if result.get("evidence_level") != "protocol-defined"
+    }
+    total = len(standard)
+    ready = sum(1 for r in standard.values() if r.get("verdict") == "ready")
+    not_ready = sum(1 for r in standard.values() if r.get("verdict") == "not_ready")
+    partial = sum(1 for r in standard.values() if r.get("verdict") == "partial")
     products_line = f"{len(products)} products."
     cases_line = f"{total} measured cases."
     verdict_line = f"{ready} PQ ready by default. {not_ready} not PQ ready."
@@ -136,10 +201,26 @@ def social_card_svgs(products: list[dict[str, Any]], results: dict[str, dict[str
                            19, "#6e7681", 400, "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"),
         bottom_right=False,
     )
+    ep_stats = endpoint_run_stats()
+    standard_total = len(standard)
+    standard_not_ready = sum(1 for r in standard.values() if r.get("verdict") == "not_ready")
+    ep_date = ep_stats.get("date") or "latest run"
+    endpoints_report = social_card_shell(
+        social_card_text(80, 190, f"VERIFIED REPORT · {ep_date}", 26, "#b39ddb", 700,
+                         "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace")
+        + social_card_text(80, 280, f"{ep_stats['ready']} of {ep_stats['total']}", 84, weight=700)
+        + social_card_text(80, 345, "public TLS services are PQ ready", 38, "#cbd5e1")
+        + social_card_text(80, 455, f"{standard_not_ready} of {standard_total}", 84, weight=700)
+        + social_card_text(80, 520, "measured product cases are not PQ ready", 38, "#cbd5e1")
+        + social_card_text(80, 596, "postquantumindex.org/endpoints/",
+                           19, "#6e7681", 400, "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"),
+        bottom_right=False,
+    )
     return {
         SOCIAL_CARD_GENERIC: generic,
         SOCIAL_CARD_HOME: home,
         SOCIAL_CARD_REPORT_CRYPTO_POLICY: report,
+        SOCIAL_CARD_REPORT_ENDPOINTS: endpoints_report,
     }
 
 
@@ -179,6 +260,7 @@ def status_class(verdict: str | None) -> str:
         "partial": "status-partial",
         "not_ready": "status-not-ready",
         "unknown": "status-unknown",
+        "interop_gap": "status-interop",
         "not_measured": "status-untested",
     }.get(verdict or "", "status-untested")
 
@@ -334,10 +416,47 @@ def stale_markup(result: dict[str, Any], stale_days: int, now: datetime) -> str:
 SHELL_COMMANDS = {
     "uvx", "pq-doctor", "python", "python3", "docker", "node", "deno", "bun",
     "elixir", "dart", "ruby", "php", "go", "java", "curl", "openssl", "nginx",
-    "httpd", "ssh", "sudo", "update-crypto-policies", "cat", "grep", "sed",
-    "awk", "redis-server", "valkey-server", "haproxy", "caddy", "printf",
-    "echo", "tests", "sh", "bash", "bunx", "npx", "npm", "cargo", "dotnet",
+    "httpd", "ssh", "sudo", "update-crypto-policies", "update-ca-certificates",
+    "cat", "grep", "sed", "awk", "redis-server", "valkey-server", "haproxy",
+    "caddy", "printf", "echo", "tests", "sh", "bash", "bunx", "npx", "npm",
+    "cargo", "dotnet", "gnutls-cli", "certtool", "psql", "mysql", "mariadb",
+    "sqlite3", "systemctl", "apk", "apt", "apt-get", "dnf", "yum", "tdnf",
+    "zypper", "rpm", "dpkg", "tar", "wget", "jq", "kind", "kubectl", "helm",
+    "nft", "iptables", "ip", "dig", "getent", "hostname", "uname", "lsb_release",
+    "nginx", "apachectl", "httpd", "sshd", "ssh-keygen", "openssl",
 }
+
+
+DOCKERFILE_INSTRUCTIONS = {
+    "FROM", "RUN", "CMD", "LABEL", "MAINTAINER", "EXPOSE", "ENV", "ADD",
+    "COPY", "ENTRYPOINT", "VOLUME", "USER", "WORKDIR", "ARG", "ONBUILD",
+    "STOPSIGNAL", "HEALTHCHECK", "SHELL",
+}
+SQL_START_RE = re.compile(
+    r"^(?:SELECT|SET|ALTER|INSERT|UPDATE|DELETE|CREATE|DROP|SHOW|USE|GRANT|REVOKE|BEGIN|COMMIT|EXPLAIN|WITH)\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_dockerfile(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
+    return bool(lines) and all(line.split()[0].upper() in DOCKERFILE_INSTRUCTIONS for line in lines)
+
+
+def looks_like_sql(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith(("--", "#"))]
+    return bool(lines) and any(SQL_START_RE.match(line) for line in lines) and all(
+        SQL_START_RE.match(line) or line.endswith(";") for line in lines
+    )
+
+
+def looks_like_config(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith(("#", "//", ";"))]
+    if not lines or len(lines) > 40:
+        return False
+    if all(line.startswith("-") and "=" in line for line in lines):
+        return False
+    return all(re.match(r"^[A-Za-z0-9_.-]+\s*(?:=|:)\s*\S", line) for line in lines)
 
 
 def looks_like_shell(text: str) -> bool:
@@ -392,7 +511,11 @@ def shell_highlight(text: str) -> str:
                 expect_command = False
                 index += 1
                 continue
-            elif part in ("|", "||", "&&", ">", ">>", "<", ";", "="):
+            elif part in ("|", "||", "&&", ">", ">>", "<", ";"):
+                out.append(f'<span class="o">{esc(part)}</span>')
+                expect_command = True
+                index = 0
+            elif part == "=":
                 out.append(f'<span class="o">{esc(part)}</span>')
             elif part.startswith("$") or part.startswith("http://") or part.startswith("https://"):
                 out.append(f'<span class="s">{esc(part)}</span>')
@@ -421,7 +544,7 @@ def highlight_terminal(lines: list[str]) -> str:
         if line.startswith("$ "):
             rendered.append('<span class="o">$</span> ' + shell_highlight(line[2:]))
             continue
-        if stripped.startswith("#"):
+        if stripped.startswith(("#", "//")):
             indent = line[: len(line) - len(line.lstrip())]
             rendered.append(f'{esc(indent)}<span class="c1">{esc(stripped)}</span>')
             continue
@@ -455,7 +578,11 @@ def highlight_terminal(lines: list[str]) -> str:
         if looks_like_shell(line):
             rendered.append(shell_highlight(line))
             continue
-        rendered.append(esc(line))
+        if SQL_START_RE.match(stripped):
+            rendered.append(f'<span class="k">{esc(stripped.split()[0])}</span>{esc(stripped[len(stripped.split()[0]):])}')
+            continue
+        escaped_line = esc(line)
+        rendered.append(re.sub(r"(https?://[^\s<]+)", r'<span class="s">\1</span>', escaped_line))
     return "\n".join(rendered)
 
 
@@ -466,8 +593,18 @@ def highlight_code(code: str, language: str | None = None) -> tuple[str, str]:
         return highlight_terminal(text.splitlines()), "bash"
     if language in ("bash", "sh", "shell", "zsh") or (language is None and looks_like_shell(text)):
         return shell_highlight(text), "bash"
+    if language is None or language in ("", "text-only"):
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if looks_like_dockerfile(text):
+            language = "dockerfile"
+        elif looks_like_sql(text):
+            language = "sql"
+        elif lines and all(line.startswith("-") and "=" in line for line in lines):
+            return shell_highlight(text), "bash"
+        elif looks_like_config(text):
+            language = "ini"
     if pygments_highlight is None or HtmlFormatter is None or TextLexer is None:
-        return esc(text), language or "text"
+        return highlight_terminal(text.splitlines()), "bash"
     try:
         if language:
             lexer = get_lexer_by_name(language)
@@ -521,6 +658,7 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         ("stack", "Check my stack", f"{root}/stack/"),
         ("changelog", "Changelog", f"{root}/changelog/"),
         ("methodology", "Methodology", f"{root}/methodology/"),
+        *(([("mobile-guide", "Which users negotiate PQ", f"{root}/guides/which-users-negotiate-pq/")] if any(lib.is_mobile_product(p) for p in products) else [])),
         ("data", "Data", f"{root}/data/"),
     ]
     parts = ['<aside class="sidebar" id="sidebar" aria-label="Site navigation">']
@@ -795,6 +933,37 @@ def shell(
     )
 
 
+def check_endpoint_history_freshness(
+    history_dir: Path | None = None,
+    now: datetime | None = None,
+    max_age_hours: int = 48,
+) -> str:
+    directory = history_dir or (ROOT / "index" / "endpoints" / "history")
+    newest: datetime | None = None
+    newest_name = ""
+    if directory.exists():
+        for path in sorted(directory.glob("*.json")):
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                payload = {}
+            stamp = str(payload.get("generated_at") or path.stem)
+            parsed = lib.parse_datetime(stamp if "T" in stamp else stamp + "T23:59:59Z")
+            if parsed and (newest is None or parsed > newest):
+                newest = parsed
+                newest_name = path.name
+    current = now or datetime.now(timezone.utc)
+    if newest is None:
+        raise SystemExit("endpoint history check failed: no endpoint history files found")
+    age = current - newest
+    if age > timedelta(hours=max_age_hours):
+        raise SystemExit(
+            f"endpoint history check failed: newest file {newest_name} is {age.total_seconds() / 3600:.1f} hours old "
+            f"(limit {max_age_hours} hours)"
+        )
+    return newest_name
+
+
 def load_endpoints_data() -> dict[str, Any]:
     base = ROOT / "index" / "endpoints"
     latest_path = base / "latest.json"
@@ -835,7 +1004,9 @@ def render_endpoints_page(products: list[dict[str, Any]], base: str) -> str:
         'A different network path, edge, load balancer or region can negotiate a different group.</div>',
         '<div class="callout"><strong>Scope:</strong> the verdict column grades transport key exchange. '
         'The Signatures column reports the presented certificate key, certificate signature and handshake signature separately. '
-        'Results describe the endpoint as reached on the test date, not every edge or region of the service.</div>',
+        'Results describe the endpoint as reached on the test date, not every edge or region of the service. '
+        'A <strong>Varies by edge</strong> label requires at least two completed handshakes negotiating different groups; '
+        'an incomplete handshake is recorded as an incomplete check, not as a different result.</div>',
     ]
     second_path = ROOT / "index" / "results" / "evidence" / "endpoints-second-tool.json"
     if second_path.exists():
@@ -853,10 +1024,32 @@ def render_endpoints_page(products: list[dict[str, Any]], base: str) -> str:
                 f'on {esc(str(second.get("checked_at") or "")[:10])}. '
                 '<a href="/data/evidence/endpoints-second-tool.json">Transcript</a>.</div>'
             )
+    infra_path = ROOT / "index" / "results" / "evidence" / "endpoints-infura-second-tool.json"
+    if infra_path.exists():
+        try:
+            infra = json.loads(infra_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            infra = {}
+        if infra.get("outcome") == "classical_confirmed":
+            parts.append(
+                '<div class="callout"><strong>Infura region check:</strong> '
+                f'<code>{esc(infra.get("host") or "mainnet.infura.io")}</code> completed TLS 1.3 handshakes with '
+                'classical <code>X25519</code> in CI, us-west-2 and us-east-1; the hybrid-only offer closed on those paths. '
+                'TLS 1.3-only probes from Athens closed before ServerHello, while curl from Athens negotiated TLS 1.2 '
+                'with <code>prime256v1</code>. The row remains <strong>Not PQ ready</strong>. '
+                '<a href="/data/evidence/endpoints-infura-second-tool.json">Transcript</a>.</div>'
+            )
+        elif infra.get("outcome") == "varies_by_edge":
+            parts.append(
+                '<div class="callout"><strong>Infura region check:</strong> '
+                f'<code>{esc(infra.get("host") or "mainnet.infura.io")}</code> varies by edge: '
+                'completed handshakes from different locations negotiated different groups. '
+                '<a href="/data/evidence/endpoints-infura-second-tool.json">Transcript</a>.</div>'
+            )
     if not results:
         parts.append('<div class="empty-state">No public endpoint run has been published yet.</div>')
     else:
-        counts = {"ready": 0, "not_ready": 0, "partial": 0, "unknown": 0}
+        counts = {"ready": 0, "not_ready": 0, "partial": 0, "unknown": 0, "varies_by_edge": 0}
         for row in results:
             verdict = str(row.get("verdict") or "unknown")
             counts[verdict] = counts.get(verdict, 0) + 1
@@ -868,7 +1061,12 @@ def render_endpoints_page(products: list[dict[str, Any]], base: str) -> str:
             f'<div class="stat-card"><div class="stat-value">{counts.get("ready", 0)}</div><div class="stat-label">PQ ready</div></div>'
             f'<div class="stat-card"><div class="stat-value">{counts.get("not_ready", 0)}</div><div class="stat-label">Not PQ ready</div></div>'
             f'<div class="stat-card"><div class="stat-value">{counts.get("unknown", 0)}</div><div class="stat-label">Could not test</div></div>'
-            '</div>'
+            + (
+                f'<div class="stat-card"><div class="stat-value">{counts["varies_by_edge"]}</div><div class="stat-label">Varies by edge</div></div>'
+                if counts.get("varies_by_edge")
+                else ""
+            )
+            + '</div>'
         )
         meta = [
             f'<span class="meta-chip">Last run <strong>{esc(generated[:16].replace("T", " ") + " UTC" if generated else "n/a")}</strong></span>',
@@ -879,7 +1077,7 @@ def render_endpoints_page(products: list[dict[str, Any]], base: str) -> str:
             meta.append(f'<span class="meta-chip"><a href="{esc(run_url)}" target="_blank" rel="noopener">CI run</a></span>')
         parts.append('<div class="meta-row">' + "".join(meta) + '</div>')
         parts.append('<h2 id="latest">Latest results</h2>')
-        parts.append('<div class="table-wrap"><table><thead><tr><th>Endpoint</th><th>Category</th><th>Verdict</th><th>Key exchange</th><th>Signatures</th><th>Tested</th><th>Evidence</th></tr></thead><tbody>')
+        parts.append('<div class="table-wrap"><table><thead><tr><th>Endpoint</th><th>Category</th><th>Kind</th><th>Verdict</th><th>Key exchange</th><th>Signatures</th><th>Tested</th><th>Evidence</th></tr></thead><tbody>')
         history_by_id: dict[str, list[dict[str, Any]]] = {}
         for run in history:
             for row in run.get("results") or []:
@@ -905,7 +1103,8 @@ def render_endpoints_page(products: list[dict[str, Any]], base: str) -> str:
                 f'<tr><td><a href="{esc(row.get("target") or "#")}" target="_blank" rel="noopener"><strong>{esc(row.get("name") or row.get("id") or "")}</strong></a>'
                 f'<div class="small muted"><code>{esc(row.get("target") or "")}</code></div></td>'
                 f'<td>{esc(row.get("category") or "")}</td>'
-                f'<td>{status_pill(verdict)}</td>'
+                f'<td>{esc(row.get("kind") or "n/a")}</td>'
+                f'<td>{status_pill(verdict, "Varies by edge" if verdict == "varies_by_edge" else None)}</td>'
                 f'<td>{f"<code>{esc(kex)}</code>" if kex else "<span class=muted>none offered</span>"}</td>'
                 f'<td>{status_pill(row.get("signature_verdict") or "not_measured")}</td>'
                 f'<td>{esc(str(row.get("tested_at") or "")[:10])}</td>'
@@ -929,7 +1128,7 @@ def render_endpoints_page(products: list[dict[str, Any]], base: str) -> str:
                 raw_cell = f'<a href="/data/{esc(raw)}">Raw report</a>' if raw else '<span class="muted">n/a</span>'
                 kex = f'<code>{esc(item["key_exchange"])}</code>' if item["key_exchange"] else '<span class="muted">n/a</span>'
                 history_rows.append(
-                    f'<tr><td>{esc(item["tested_at"][:10])}</td><td>{status_pill(item["verdict"])}</td>'
+                    f'<tr><td>{esc(item["tested_at"][:10])}</td><td>{status_pill(item["verdict"], "Varies by edge" if item["verdict"] == "varies_by_edge" else None)}</td>'
                     f'<td>{kex}</td><td>{raw_cell}</td></tr>'
                 )
             parts.append(
@@ -975,9 +1174,17 @@ def render_overview(
     roadmap = lib.load_roadmap()
 
     search_items: list[dict[str, Any]] = []
+    measured_products: list[dict[str, Any]] = []
     for product in sorted(products, key=lib.category_sort_key):
+        product_cases = product.get("cases") or []
+        if not any(lib.case_key(product, c) in results for c in product_cases):
+            continue
+        measured_products.append(product)
         latest = lib.latest_version(product)
         for version in reversed(lib.product_versions(product)):
+            cases = lib.cases_for_version(product, version)
+            if not any(lib.case_key(product, c) in results for c in cases):
+                continue
             info = lib.headline_for_version(product, version, results)
             exact = version_exact_labels(product, version, results)
             category = lib.category_label(product["category"])
@@ -1022,7 +1229,7 @@ def render_overview(
         '<input id="product-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="product-search-suggestions" aria-expanded="false" aria-haspopup="listbox" placeholder="Try nginx 1.31, Python, PostgreSQL, CentOS, Node.js LTS…" autocomplete="off">'
         '<span class="search-hint">/</span>'
         '<div class="search-suggestions" id="product-search-suggestions" role="listbox" hidden></div></div>'
-        f'<p class="search-hero-hint">{len(search_items)} measured product versions across {len(products)} products · every result links to evidence · '
+        f'<p class="search-hero-hint">{len(search_items)} measured product versions across {len(measured_products)} products · every result links to evidence · '
         '<a href="/requests/">Request a product</a></p>'
         "</section>"
     )
@@ -1030,24 +1237,34 @@ def render_overview(
         '<div class="meta-row">'
         f'<span class="meta-chip">Last complete run <strong>{esc(fmt_datetime(generated) if generated else "Not yet run")}</strong></span>'
         f'<span class="meta-chip">pq-doctor <strong>{esc(pq_version)}</strong></span>'
-        f'<span class="meta-chip"><strong>{len(products)}</strong> products</span>'
+        f'<span class="meta-chip"><strong>{len(measured_products)}</strong> products</span>'
         "</div>"
     )
     parts.append(
         '<div class="button-row">'
         '<a class="button" href="/summary/">Summary for decision makers</a>'
-        '<a class="button secondary" href="/reports/">Verified reports</a>'
+        '<a class="button secondary" href="/reports/">Reports and self-checks</a>'
         '<a class="button secondary" href="/methodology/">How verdicts are measured</a>'
         "</div>"
     )
     featured_reports = [r for r in load_reports() if r.get("featured")]
     if featured_reports:
         lead = featured_reports[0]
-        parts.append(
-            '<div class="callout"><strong>Verified report:</strong> '
-            f'<a href="/reports/{esc(lead["slug"])}/">{esc(lead["title"])}</a> '
-            f'<a class="table-action" href="/reports/{esc(lead["slug"])}/">Read →</a></div>'
-        )
+        if lead["slug"] == ENDPOINTS_REPORT_SLUG:
+            ep_stats = endpoint_run_stats()
+            missing_cases, standard_total = transport_case_counts(results)
+            parts.append(
+                f'<div class="callout"><strong>Public endpoints (latest run {esc(ep_stats["date"]) or "n/a"}):</strong> '
+                f'<a href="/endpoints/">{ep_stats["ready"]} of {ep_stats["total"]} public TLS services are PQ ready</a>; '
+                f'{missing_cases} of {standard_total} measured product cases are not PQ ready. '
+                f'<a class="table-action" href="/reports/{esc(lead["slug"])}/">Dated report →</a></div>'
+            )
+        else:
+            parts.append(
+                f'<div class="callout"><strong>{esc(report_status_label(lead["status"]))}:</strong> '
+                f'<a href="/reports/{esc(lead["slug"])}/">{esc(lead["title"])}</a> '
+                f'<a class="table-action" href="/reports/{esc(lead["slug"])}/">Read →</a></div>'
+            )
     parts.append(
         '<div class="callout"><strong>How to read a verdict.</strong> '
         "PQ ready means a real handshake negotiated hybrid ML-KEM (or sntrup761x25519 for SSH). "
@@ -1081,6 +1298,7 @@ def render_overview(
         added = str(product.get("added_at") or "")
         parts.append(
             f'<li><a class="recent-link" href="{esc(product_latest_url(product))}">'
+            f'<span class="recent-check" aria-hidden="true">✓</span>'
             f'<span class="recent-name">{esc(product["name"])}</span>'
             f'<span class="recent-meta">{esc(added or "recent")}</span></a></li>'
         )
@@ -1091,6 +1309,7 @@ def render_overview(
         url = version_url(product, version) if version else product_latest_url(product)
         parts.append(
             f'<li><a class="recent-link" href="{esc(url)}">'
+            f'<span class="recent-check" aria-hidden="true">✓</span>'
             f'<span class="recent-name">{esc(product["name"])} {esc(version)}</span>'
             f'<span class="recent-meta">{esc(tested[:10])}</span></a></li>'
         )
@@ -1224,9 +1443,13 @@ def render_overview(
     search_json = json.dumps(search_items, separators=(",", ":")).replace("</", "<\\/")
     parts.append(f'<script type="application/json" id="search-index">{search_json}</script>')
     body = "".join(parts)
-    total_cases = len(results)
-    ready_cases = sum(1 for r in results.values() if r.get("verdict") == "ready")
-    not_ready_cases = sum(1 for r in results.values() if r.get("verdict") == "not_ready")
+    standard_results = {
+        key: result for key, result in results.items()
+        if result.get("evidence_level") != "protocol-defined"
+    }
+    total_cases = len(standard_results)
+    ready_cases = sum(1 for r in standard_results.values() if r.get("verdict") == "ready")
+    not_ready_cases = sum(1 for r in standard_results.values() if r.get("verdict") == "not_ready")
     return shell(
         title="Post-Quantum Index",
         description="Measured post-quantum key-exchange readiness for pinned software images and artifacts, naming the base OS and TLS library behind each result.",
@@ -1304,17 +1527,30 @@ def render_case_evidence(
     protocol = evidence.get("protocol") or ("tls" if cnsa_override else "")
     protocol_version = evidence.get("version") or ("1.3" if cnsa_override else "")
     key_exchange = (result.get("key_exchange") if cnsa_override else evidence.get("key_exchange")) or result.get("key_exchange") or ""
-    signature = evidence.get("signature") or result.get("signature") or ""
+    signature = evidence.get("signature") or result.get("signature_default") or result.get("signature") or ""
+    signature_mldsa = result.get("signature_mldsa") or ""
     signature_verdict = result.get("signature_verdict") or "not_measured"
     signature_detail = result.get("signature_detail") or ""
+    signature_algorithms = list(result.get("signature_algorithms") or [])
+    mldsa_signature_algorithms = list(result.get("mldsa_signature_algorithms") or [])
+    signature_algorithms_cert = result.get("signature_algorithms_cert")
+    mldsa_signature_algorithms_cert = result.get("mldsa_signature_algorithms_cert")
+    mldsa_chain = result.get("signature_mldsa_chain")
+    mixed_chain = result.get("signature_mixed_chain")
     certificate_key = result.get("certificate_key") or ""
     certificate_signature = result.get("certificate_signature") or ""
+    if signature_verdict == "unknown" or str(signature_detail).startswith("Could not test"):
+        signature = ""
+        signature_mldsa = ""
+        certificate_key = ""
+        certificate_signature = ""
     command = str(result.get("command") or "").strip() or str(
         product.get("check_command")
         or (f"pq-doctor probe {case.get('target')}" if case.get("target") else "pq-doctor scan")
     )
     platform = str(case.get("platform", ""))
     digest = str(result.get("platform_digest") or "")
+    base_image_digest = str(result.get("base_image_digest") or "")
     base_os = str(result.get("base_os") or "")
     tls_display = lib.tls_library_display(result)
     test_certificate = bool(result.get("test_certificate"))
@@ -1333,6 +1569,8 @@ def render_case_evidence(
         links.append(f'<a href="{esc(raw_url)}" target="_blank" rel="noopener">Raw report</a>')
     receipt_slug = key.replace("/", "-")
     links.append(f'<a href="/data/signed/results/{esc(receipt_slug)}.json">Signed receipt</a>')
+    if result.get("report_url"):
+        links.append(f'<a href="{esc(result["report_url"])}">Report</a>')
 
     signing_product = lib.measurement_kind(product) == "transaction-signatures"
     terminal = [f"$ {line}" for line in command.splitlines() if line.strip()]
@@ -1345,17 +1583,26 @@ def render_case_evidence(
             f"protocol={protocol or 'n/a'} signature={signature or 'n/a'} signature_verdict={signature_verdict}",
             f"base_os={base_os or 'n/a'}",
             f"platform={platform}",
-            f"digest={digest or 'n/a'}",
+            f"platform_image_id={result.get('platform_image_id') or base_image_digest or 'n/a'}",
+            f"tls_stack_kind={result.get('tls_stack_kind') or 'n/a'}",
+            f"tested_fixture={digest or 'n/a'}",
             f"pq_doctor_version={result.get('pq_doctor_version', 'n/a')} tested_at={result.get('tested_at', 'n/a')}",
         ]
     else:
         terminal += [
             f"protocol={protocol or 'n/a'} version={protocol_version or 'n/a'}",
             f"key_exchange={key_exchange or 'n/a'} signature={signature or 'n/a'} signature_verdict={signature_verdict}",
+            *(
+                [f"signature_algorithms={', '.join(signature_algorithms) if signature_algorithms else 'none'}",
+                 "signature_algorithms_cert=" + ("absent" if signature_algorithms_cert is None else (", ".join(str(x) for x in signature_algorithms_cert) or "present (empty)"))]
+                if case.get("role") == "client"
+                else []
+            ),
             f"base_os={base_os or 'n/a'}",
             f"tls_library={tls_display}",
             f"platform={platform}",
-            f"digest={digest or 'n/a'}",
+            f"upstream_image={base_image_digest or 'n/a'}",
+            f"tested_fixture={digest or 'n/a'}",
             f"pq_doctor_version={result.get('pq_doctor_version', 'n/a')} tested_at={result.get('tested_at', 'n/a')}",
         ]
     terminal_id = f"term-{key.replace('/', '-')}"
@@ -1386,7 +1633,8 @@ def render_case_evidence(
             *(([("Signature detail", signature_detail)]) if signature_detail else []),
             ("Platform", platform),
             ("Image variant", str(result.get("variant") or lib.case_variant(case))),
-            ("Digest", digest or "n/a"),
+            ("Upstream image", base_image_digest or "n/a"),
+            ("Tested fixture", digest or "n/a"),
             ("Evidence level", str(result.get("evidence_level") or "n/a")),
             ("Finding id", str(result.get("finding_id") or "n/a")),
             ("Tested", str(result.get("tested_at") or "n/a")),
@@ -1404,25 +1652,103 @@ def render_case_evidence(
             ("Key exchange", key_exchange or "n/a"),
             ("Protocol", (protocol + (" " + protocol_version if protocol_version else "")).strip() or "n/a"),
             ("Signature verdict", verdict_label(signature_verdict)),
-            ("Handshake signature", signature or "n/a"),
+            ("Handshake signature", signature_mldsa or "n/a"),
+            *(
+                [
+                    ("ClientHello ML-DSA offered", ", ".join(mldsa_signature_algorithms) or "none"),
+                    (
+                        "ClientHello signature algorithms",
+                        ", ".join(signature_algorithms) if signature_algorithms else "not captured (no ClientHello)",
+                    ),
+                ]
+                if case.get("role") == "client"
+                else []
+            ),
+            *(
+                [
+                    (
+                        "ClientHello cert signature algorithms",
+                        "absent"
+                        if signature_algorithms_cert is None
+                        else (", ".join(str(x) for x in signature_algorithms_cert) or "present (empty)"),
+                    ),
+                    (
+                        "ClientHello cert ML-DSA algorithms",
+                        "absent"
+                        if mldsa_signature_algorithms_cert is None
+                        else (", ".join(str(x) for x in mldsa_signature_algorithms_cert) or "none"),
+                    ),
+                ]
+                if case.get("role") == "client"
+                else []
+            ),
             ("Certificate key", certificate_key or "n/a"),
             ("Certificate signature", certificate_signature or "n/a"),
             *(([("Signature detail", signature_detail)]) if signature_detail else []),
+            *(
+                [
+                    ("Manual review", str(result["manual_review"].get("status") or "")),
+                    ("Manual review reason", str(result["manual_review"].get("reason") or "")),
+                    ("Manual review evidence", str(result["manual_review"].get("evidence") or "")),
+                ]
+                if isinstance(result.get("manual_review"), dict)
+                else []
+            ),
+            *(
+                [
+                    (
+                        "ML-DSA chain",
+                        f"{verdict_label(mldsa_chain.get('signature_verdict'))}: {mldsa_chain.get('signature_detail') or ''}"
+                        if isinstance(mldsa_chain, dict) else "n/a",
+                    ),
+                    (
+                        "ML-DSA leaf, classical CA",
+                        f"{verdict_label(mixed_chain.get('signature_verdict'))}: {mixed_chain.get('signature_detail') or ''}"
+                        if isinstance(mixed_chain, dict) else "n/a",
+                    ),
+                ]
+                if case.get("role") == "client"
+                else []
+            ),
             (
                 "CNSA 2.0 key exchange",
                 f"{cnsa2_result_summary(result)['label']}: {cnsa2_result_summary(result)['reason']}",
             ),
             ("Platform", platform),
             ("Image variant", str(result.get("variant") or lib.case_variant(case))),
+            *(
+                [
+                    ("Platform image ID", str(result.get("platform_image_id") or "n/a")),
+                    ("TLS stack kind", str(result.get("tls_stack_kind") or "not decided")),
+                    ("Android release", str(result.get("android_release") or "n/a")),
+                    ("System image", str(result.get("system_image") or "n/a")),
+                    ("Image flavor", str(result.get("image_flavor") or "n/a")),
+                    ("Security patch", str(result.get("security_patch") or "n/a")),
+                    ("Conscrypt module", str(result.get("conscrypt_module_version") or "n/a")),
+                    ("WebView", f"{result.get('webview_package') or 'n/a'} {result.get('webview_version') or ''}".strip()),
+                    ("Emulator", str(result.get("emulator_version") or "n/a")),
+                    ("ABI", str(result.get("abi") or "n/a")),
+                    ("iOS version", str(result.get("ios_version") or "n/a")),
+                    ("Runtime build", str(result.get("runtime_build") or "n/a")),
+                    ("Xcode", str(result.get("xcode_version") or "n/a")),
+                    ("Simulator device", str(result.get("simulator_device_type") or "n/a")),
+                    ("Host macOS", str(result.get("host_macos_version") or "n/a")),
+                    ("Library version", str(result.get("library_version") or "n/a")),
+                ]
+                if lib.is_mobile_product(product)
+                else []
+            ),
+            *(([("Build flags", str(result.get("build_flags")))]) if result.get("build_flags") else []),
             *(([("Runtime version", str(result.get("runtime_version")))]) if result.get("runtime_version") else []),
-            ("Digest", digest or "n/a"),
+            ("Upstream image", base_image_digest or "n/a"),
+            ("Tested fixture", digest or "n/a"),
             ("Evidence level", str(result.get("evidence_level") or "n/a")),
             ("Finding id", str(result.get("finding_id") or "n/a")),
             ("Tested", str(result.get("tested_at") or "n/a")),
         ]
     parts.append('<dl class="evidence-facts">')
     for label, value in facts:
-        dd_class = ' class="digest-value"' if label == "Digest" else ""
+        dd_class = ' class="digest-value"' if label in ("Upstream image", "Tested fixture") else ""
         parts.append(f'<div><dt>{esc(label)}</dt><dd{dd_class}>{esc(value)}</dd></div>')
     parts.append("</dl>")
 
@@ -2091,6 +2417,147 @@ def render_distro_packaging_table(
     )
 
 
+MOBILE_LIMITS_TEXT = (
+    "Results come from emulator or simulator images unless marked device. "
+    "Android devices receive Conscrypt updates through Google Play system updates; a real device on the same API level can run a newer module than the image measured, and the measured module version is shown. "
+    "Manufacturer builds (Samsung, Xiaomi and others) are not measured. "
+    "The iOS Simulator runs on macOS; rows are confirmed against one physical device per major version where a device row exists, and are unconfirmed otherwise. "
+    "App level settings (pinned configurations, custom socket factories, minimum TLS versions) can change the result; defaults only. "
+    "Certificates on the public web are classical; signature rows describe client capability against a test certificate."
+)
+
+
+def mobile_limits_html() -> str:
+    return (
+        '<section class="callout mobile-limits" id="limits"><strong>Limits</strong><ul>'
+        "<li>Results come from emulator or simulator images unless marked <code>device</code>.</li>"
+        "<li>Android devices receive Conscrypt updates through Google Play system updates. A real device on the same API level can run a newer module than the image measured. The module version measured is shown.</li>"
+        "<li>Manufacturer builds (Samsung, Xiaomi and others) are not measured.</li>"
+        "<li>The iOS Simulator runs on macOS. Rows are confirmed against one physical device per major version where a <code>device</code> row exists, and are unconfirmed otherwise.</li>"
+        "<li>App level settings (pinned configurations, custom socket factories, minimum TLS versions) can change the result. Defaults only.</li>"
+        "<li>Certificates on the public web are classical. Signature rows describe client capability against a test certificate.</li>"
+        "</ul></section>"
+    )
+
+
+def mobile_decides_html(product: dict[str, Any], results: dict[str, dict[str, Any]]) -> str:
+    kinds: list[str] = []
+    captures = 0
+    for case in product.get("cases") or []:
+        result = results.get(lib.case_key(product, case))
+        if not result:
+            continue
+        kind = str(result.get("tls_stack_kind") or "")
+        if kind and kind not in kinds:
+            kinds.append(kind)
+        if isinstance(result.get("tls_stack_evidence"), dict) and result["tls_stack_evidence"].get("oldest") and result["tls_stack_evidence"].get("newest"):
+            captures += 1
+    if kinds:
+        evidence = f" Decided from {captures} paired ClientHello capture(s)." if captures else ""
+        text = f"<strong>What decides this:</strong> measured stack kind: {', '.join(kinds)}.{evidence} {esc(product.get('cause') or '')}"
+    else:
+        text = (
+            "<strong>What decides this:</strong> platform stack or bundled stack. "
+            "No mobile verdict has been published yet; the label will be decided from two captured ClientHellos "
+            "(oldest and newest OS version for the same library). "
+            + esc(product.get("cause") or "")
+        )
+    return f'<div class="callout mobile-decides"><p>{text}</p></div>'
+
+
+def mobile_family(product: dict[str, Any]) -> str:
+    return "android" if any(c.get("api_level") for c in (product.get("cases") or [])) else "ios"
+
+
+def render_mobile_matrix(
+    product: dict[str, Any],
+    products: list[dict[str, Any]],
+    results: dict[str, dict[str, Any]],
+    site_base: str,
+) -> str:
+    family = mobile_family(product)
+    clients = [p for p in products if lib.is_mobile_product(p) and mobile_family(p) == family]
+    versions = lib.product_versions(product)
+    if not clients or not versions:
+        return ""
+    parts = [
+        '<h2 id="mobile-matrix">At a glance: OS version and client</h2>',
+        '<p class="small muted">Rows are OS versions and columns are clients in this family. A cell is the measured '
+        'default result, or Untested when the weekly mobile run has not measured it yet.</p>',
+        '<div class="table-wrap"><table class="mobile-matrix"><thead><tr><th>OS version</th>',
+    ]
+    for client in clients:
+        parts.append(f'<th><a href="/{esc(client["id"])}/">{esc(client["name"])}</a></th>')
+    parts.append("</tr></thead><tbody>")
+    for version in reversed(versions):
+        parts.append(f"<tr><th>{esc(version)}</th>")
+        for client in clients:
+            match = None
+            for case in client.get("cases") or []:
+                if family == "android":
+                    if str(case.get("api_level") or case.get("version")) == str(version):
+                        match = case
+                        break
+                elif str(case.get("ios_version") or case.get("version")) == str(version):
+                    match = case
+                    break
+            cell = '<span class="status status-untested">Untested</span>'
+            if match:
+                result = results.get(lib.case_key(client, match))
+                link_version = str(match.get("version") or version)
+                if result:
+                    cell = status_pill(result.get("verdict"), verdict_label(result.get("verdict")))
+                    cell += f' <span class="row-evidence">evidence: {esc(result.get("evidence_level") or "n/a")}</span>'
+                cell = f'<a href="/{esc(client["id"])}/{esc(link_version)}/">{cell}</a>'
+            parts.append(f"<td>{cell}</td>")
+        parts.append("</tr>")
+    parts.append("</tbody></table></div>")
+    return "".join(parts)
+
+
+def render_mobile_guide(products: list[dict[str, Any]], results: dict[str, dict[str, Any]], site_base: str) -> str:
+    mobile = [p for p in products if lib.is_mobile_product(p)]
+    rows = []
+    for product in mobile:
+        info = lib.product_status_summary(product, results)
+        rows.append(
+            f'<tr><td><a href="/{esc(product["id"])}/">{esc(product["name"])}</a></td>'
+            f'<td>{esc(lib.category_label(product["category"]))}</td>'
+            f'<td>{headline_pill(info.get("headline") or lib.HEADLINE_UNTESTED)}</td>'
+            f'<td>{esc(product.get("tls_stack_kind") or "")}</td></tr>'
+        )
+    body = (
+        '<div class="eyebrow">Guide</div><h1>Which of my users negotiate post-quantum?</h1>'
+        '<p class="lede">Two users on the same app can get different key exchange: the minimum OS version decides the '
+        'platform TLS stack, and a networking library can replace it with its own bundled stack. Read the measured '
+        'rows for both before estimating coverage.</p>'
+        '<h2>1. Start with the OS version</h2><p>For an app that uses the platform default (HttpsURLConnection on Android, '
+        'URLSession or Network.framework on iOS), the OS version determines the offered groups. Find the lowest OS version '
+        'your users run and check whether its measured row negotiated hybrid ML-KEM.</p>'
+        '<h2>2. Then check the networking library</h2><p>OkHttp, Cronet and Flutter do not automatically follow the same '
+        'path as the platform default. Compare the oldest and newest OS versions for the same library: if the offered '
+        'groups change with the OS the row is labelled <code>platform</code>; if they stay identical across OS versions '
+        'the library carries its own <code>bundled</code> stack. Both ClientHellos are linked as evidence.</p>'
+        '<h2>3. Read the evidence level</h2><p><code>emulator</code> is Android Emulator, <code>simulator</code> is the iOS '
+        'Simulator and <code>device</code> is a physical device. Emulator and simulator rows are not device results. '
+        'Mobile verdicts are only published after the physical-device check for that major version.</p>'
+        '<h2>4. Apply the limits</h2>' + mobile_limits_html() +
+        '<h2>Measured mobile products</h2><div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th>'
+        '<th>Headline</th><th>Stack</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>"
+        '<p><a href="/requests/">Request another mobile library</a> · <a href="/methodology/">Methodology</a></p>'
+    )
+    return shell(
+        title="Which of my users negotiate post-quantum?",
+        description="How minimum OS version and networking library combine for mobile post-quantum key exchange.",
+        products=products,
+        active="mobile-guide",
+        breadcrumbs=[("Overview", "/"), ("Which users negotiate PQ", None)],
+        body=body,
+        canonical=f"{site_base}guides/which-users-negotiate-pq/",
+        site_base=site_base,
+    )
+
+
 def render_product_feed(
     product: dict[str, Any],
     results: dict[str, dict[str, Any]],
@@ -2288,6 +2755,81 @@ def unique_result_values(version_results: list[dict[str, Any]], getter) -> str:
     return " / ".join(values) or "n/a"
 
 
+def protocol_fact_markup(product: dict[str, Any]) -> str:
+    protocol = product.get("protocol") or {}
+    scheme = str(protocol.get("scheme") or "n/a")
+    parts = [f'<div class="fact"><dt>Scheme</dt><dd>{esc(scheme)}</dd></div>']
+    for proposal in protocol.get("proposals") or []:
+        title = str(proposal.get("title") or "n/a")
+        status = str(proposal.get("status") or "n/a")
+        source = str(proposal.get("source") or "")
+        source_html = (
+            f'<a href="{esc(source)}" target="_blank" rel="noopener">{esc(source)}</a>'
+            if source
+            else "n/a"
+        )
+        title_html = (
+            f'<a href="{esc(source)}" target="_blank" rel="noopener">{esc(title)}</a>'
+            if source
+            else esc(title)
+        )
+        checked = str(proposal.get("checked") or "n/a")
+        parts.append(f'<div class="fact"><dt>Proposal</dt><dd>{title_html}</dd></div>')
+        parts.append(f'<div class="fact"><dt>Proposal status</dt><dd>{esc(status)}</dd></div>')
+        parts.append(f'<div class="fact"><dt>Proposal checked</dt><dd>{esc(checked)}</dd></div>')
+        parts.append(f'<div class="fact"><dt>Source</dt><dd>{source_html}</dd></div>')
+    return "".join(parts)
+
+
+def node_transport_callout(product: dict[str, Any]) -> str:
+    rows = product.get("node_transport") or []
+    if not rows:
+        return ""
+    items = []
+    for row in rows:
+        transport = str(row.get("transport") or "n/a")
+        scheme = str(row.get("scheme") or "n/a")
+        proposal = str(row.get("proposal") or "n/a")
+        status = str(row.get("proposal_status") or "n/a")
+        checked = str(row.get("checked") or "n/a")
+        source = str(row.get("source") or "")
+        note = str(row.get("note") or "")
+        source_html = (
+            f'<a href="{esc(source)}" target="_blank" rel="noopener">{esc(source)}</a>'
+            if source else "n/a"
+        )
+        items.append(
+            f'<li><strong>{esc(transport)}</strong>: {esc(scheme)}. Proposal: {esc(proposal)} '
+            f'({esc(status)}), checked {esc(checked)}. Source: {source_html}. {esc(note)}</li>'
+        )
+    return (
+        '<div class="callout node-transport-callout"><strong>Node transport (protocol-defined):</strong>'
+        f'<ul>{"".join(items)}</ul></div>'
+    )
+
+
+def upstream_callout(product: dict[str, Any]) -> str:
+    items = product.get("upstream") or []
+    if not items:
+        return ""
+    rows = []
+    for item in items:
+        label = str(item.get("label") or "Upstream")
+        url = str(item.get("url") or "")
+        note = str(item.get("note") or "")
+        link = (
+            f'<a href="{esc(url)}" target="_blank" rel="noopener">{esc(label)}</a>'
+            if url
+            else esc(label)
+        )
+        suffix = f": {esc(note)}" if note else ""
+        rows.append(f"<li>{link}{suffix}</li>")
+    return (
+        '<div class="callout upstream-callout"><strong>Upstream:</strong>'
+        f'<ul>{"".join(rows)}</ul></div>'
+    )
+
+
 def render_version(
     product: dict[str, Any],
     version: str,
@@ -2369,9 +2911,8 @@ def render_version(
             f'<div class="fact"><dt>Tested as</dt><dd>{esc(exact or version)}</dd></div>'
             f'<div class="fact"><dt>Base OS</dt><dd>{esc(base_os)}</dd></div>'
             f'<div class="fact"><dt>Support</dt><dd>{esc(eol_status["label"] if eol_status["known"] else "not recorded")}</dd></div>'
-            f'<div class="fact"><dt>Signature scheme</dt><dd>{esc(str(info.get("signature") or "n/a"))}</dd></div>'
-            f'<div class="fact"><dt>Verdict</dt><dd>{headline_pill(info["headline"])}</dd></div>'
-            f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
+            + protocol_fact_markup(product)
+            + f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
         )
         extra_strips = ""
     else:
@@ -2388,7 +2929,8 @@ def render_version(
             f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or ("none offered" if info.get("headline") == lib.HEADLINE_NOT_READY else "n/a"))}</dd></div>'
             f'<div class="fact"><dt>Signatures</dt><dd>{esc(verdict_label(lib.signature_state_for_version(product, version, results)))}</dd></div>'
             f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
-            f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
+            + (f'<div class="fact"><dt>Evidence level</dt><dd>{esc(evidence_levels_for(product, version, results))}</dd></div>' if lib.is_mobile_product(product) else "")
+            + f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
         )
         extra_strips = (
             '<div class="cnsa-strip">'
@@ -2424,11 +2966,19 @@ def render_version(
             '<p class="small muted receipt-note">Every measured case on this page has an Ed25519 and ML-DSA-65 '
             'signed receipt. <a href="/data/#verify-result">Verify a result</a>.</p>'
         )
+    if lib.is_mobile_product(product):
+        parts.append(mobile_decides_html(product, results))
+        parts.append(mobile_limits_html())
+        matrix = render_mobile_matrix(product, products, results, site_base)
+        if matrix:
+            parts.append(matrix)
     if product.get("cause"):
         parts.append(
             f'<div class="callout cause-callout"><strong>What decides this:</strong> '
             f'{inline_md(product["cause"])}</div>'
         )
+    parts.append(upstream_callout(product))
+    parts.append(node_transport_callout(product))
     if tls_stack_callout(product):
         parts.append(tls_stack_callout(product))
     related = reports_for_product(product["id"])
@@ -2753,9 +3303,8 @@ def render_product_page(
             facts = (
                 f'<div class="fact"><dt>Latest measured</dt><dd><a href="{esc(version_url(product, latest_version))}">{esc(version_rolling_label(product, latest_version, results))}</a>'
                 + lts_badge_for(product, latest_version, now) + eol_badge_for(product, latest_version, now) + '</dd></div>'
-                f'<div class="fact"><dt>Verdict</dt><dd>{headline_pill(latest_info["headline"])}</dd></div>'
-                f'<div class="fact"><dt>Signature scheme</dt><dd>{esc(str(latest_info.get("signature") or "n/a"))}</dd></div>'
-                f'<div class="fact"><dt>Last tested</dt><dd>{esc(fmt_datetime(last_tested) if last_tested else "Untested")}</dd></div>'
+                + protocol_fact_markup(product)
+                + f'<div class="fact"><dt>Last tested</dt><dd>{esc(fmt_datetime(last_tested) if last_tested else "Untested")}</dd></div>'
             )
         else:
             facts = (
@@ -2766,15 +3315,27 @@ def render_product_page(
                 f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
                 f'<div class="fact"><dt>Last tested</dt><dd>{esc(fmt_datetime(last_tested) if last_tested else "Untested")}</dd></div>'
             )
+        if lib.is_mobile_product(product):
+            facts += (
+                f'<div class="fact"><dt>Evidence level</dt><dd>{esc(evidence_levels_for(product, latest_version, results))}</dd></div>'
+            )
         parts.append(
             '<div class="answer-card">'
             f'<p class="answer-sentence">{esc(sentence)}</p>'
             f'<dl class="fact-grid">{facts}</dl></div>'
         )
+    if lib.is_mobile_product(product):
+        parts.append(mobile_decides_html(product, results))
+        parts.append(mobile_limits_html())
+        matrix = render_mobile_matrix(product, products, results, site_base)
+        if matrix:
+            parts.append(matrix)
     if product.get("cause"):
         parts.append(
             f'<div class="callout cause-callout"><strong>What decides this:</strong> {inline_md(product["cause"])}</div>'
         )
+    parts.append(upstream_callout(product))
+    parts.append(node_transport_callout(product))
     if tls_stack_callout(product):
         parts.append(tls_stack_callout(product))
     related = reports_for_product(product["id"])
@@ -2880,8 +3441,13 @@ def render_summary(
     results: dict[str, dict[str, Any]],
     site_base: str,
 ) -> str:
+    all_standard_products = [
+        p for p in products if lib.measurement_kind(p) != "transaction-signatures"
+    ]
+    mobile_products = [p for p in all_standard_products if lib.is_mobile_product(p)]
+    standard_products = [p for p in all_standard_products if not lib.is_mobile_product(p)]
     rows: dict[str, dict[str, int]] = {}
-    for product in products:
+    for product in standard_products:
         category = product["category"]
         rows.setdefault(category, {"ready_default": 0, "ready_config": 0, "not_ready": 0, "untested": 0})
         info = lib.product_status_summary(product, results)
@@ -2901,14 +3467,14 @@ def render_summary(
     parts: list[str] = []
     parts.append('<div class="eyebrow">For decision makers</div>')
     parts.append("<h1>Post-Quantum Index: summary</h1>")
-    parts.append('<p class="lede">Counts of measured headlines by category for <strong>data in motion</strong>: TLS, SSH and VPN key exchange, plus blockchain transaction signatures. The index reports facts; it does not score or rank vendors by security. The <strong>Usage rank</strong> column below is an editorial usage-frequency rank (1 = most used; ties are allowed), used only to prioritize which products to list; it is not a readiness score.</p>')
-    case_counts = {"ready": 0, "partial": 0, "not_ready": 0, "unknown": 0}
-    signature_counts = {"ready": 0, "partial": 0, "not_ready": 0, "not_measured": 0, "unknown": 0}
+    parts.append('<p class="lede">Counts of measured headlines by category for <strong>data in motion</strong>: TLS, SSH and VPN key exchange. The index reports facts; it does not score or rank vendors by security. The <strong>Usage rank</strong> column below is an editorial usage-frequency rank (1 = most used; ties are allowed), used only to prioritize which products to list; it is not a readiness score.</p>')
+    mobile_ids = {p["id"] for p in mobile_products}
+    case_counts = {"ready": 0, "partial": 0, "not_ready": 0, "unknown": 0, "interop_gap": 0}
     for result in results.values():
+        if result.get("evidence_level") == "protocol-defined" or str(result.get("id") or "") in mobile_ids:
+            continue
         verdict = str(result.get("verdict") or "unknown")
         case_counts[verdict] = case_counts.get(verdict, 0) + 1
-        sig_verdict = str(result.get("signature_verdict") or "not_measured")
-        signature_counts[sig_verdict] = signature_counts.get(sig_verdict, 0) + 1
     case_total = sum(case_counts.values())
     parts.append(
         '<div class="stats-grid">'
@@ -2919,36 +3485,19 @@ def render_summary(
     )
     parts.append(
         '<div class="callout"><strong>Latest version vs all measured cases:</strong> '
-        f'The cards above count one latest version for each of the {len(products)} products. '
+        f'The cards above count one latest version for each of the {len(standard_products)} transport products. '
         f'Across all {case_total} measured cases (every measured version, configuration and image variant), '
         f'<strong>{case_counts.get("ready", 0)}</strong> are PQ ready, <strong>{case_counts.get("partial", 0)}</strong> partly ready, '
-        f'<strong>{case_counts.get("not_ready", 0)}</strong> not ready and <strong>{case_counts.get("unknown", 0)}</strong> could not be judged. '
-        'Use the case counts when judging the installed base rather than the product headline.</div>'
+        f'<strong>{case_counts.get("not_ready", 0)}</strong> not ready, '
+        f'<strong>{case_counts.get("interop_gap", 0)}</strong> fails with some servers (interop_gap) and '
+        f'<strong>{case_counts.get("unknown", 0)}</strong> could not be judged. '
+        'Use the case counts when judging the installed base rather than the product headline. Blockchain transaction signatures are reported separately below and are excluded from these counts; mobile platforms and clients are counted separately below so these totals do not move silently.</div>'
     )
-    latest_sig = lib.latest_signature_counts(products, results)
-    latest_sig_parts = [
-        f'{latest_sig.get("ready", 0)} PQ ready',
-        f'{latest_sig.get("partial", 0)} partly ready',
-        f'{latest_sig.get("not_ready", 0)} not ready',
-        f'{latest_sig.get("not_measured", 0)} not measured',
-    ]
-    if latest_sig.get("unknown", 0):
-        latest_sig_parts.append(f'{latest_sig["unknown"]} could not be judged')
-    sig_parts = [
-        f'{signature_counts.get("ready", 0)} PQ ready',
-        f'{signature_counts.get("partial", 0)} partly ready',
-        f'{signature_counts.get("not_ready", 0)} not ready',
-        f'{signature_counts.get("not_measured", 0)} not measured',
-    ]
-    if signature_counts.get("unknown", 0):
-        sig_parts.append(f'{signature_counts["unknown"]} could not be judged')
     parts.append(
-        '<div class="callout"><strong>Signatures:</strong> On the latest measured version of each of '
-        f'{len(products)} products: {", ".join(latest_sig_parts)}. '
-        f'Across all {case_total} cases: {", ".join(sig_parts)}. '
-        'Signatures are measured separately from the key-exchange verdicts above, and many measured products still present classical certificates or classical transaction signatures. '
-        'Server TLS rows use an ML-DSA-65 test certificate, client TLS rows use an ML-DSA-65 test server, host-image rows test nginx with an ML-DSA-65 certificate, and SSH rows use the offered host-key algorithms. '
-        'Cases where the harness cannot present an ML-DSA certificate are marked not measured.</div>'
+        '<div class="callout"><strong>Signature verdicts:</strong> '
+        f'{esc(signature_counts_text(standard_products, results))} '
+        'A client that fails against one server implementation but completes against another is counted separately as '
+        '<strong>Fails with some servers</strong> and is neither ready nor not ready.</div>'
     )
     parts.append('<h2>Readiness by category</h2><div class="table-wrap"><table><thead><tr>'
                  '<th>Category</th><th>PQ ready by default</th><th>PQ ready after configuration</th><th>Not PQ ready</th></tr></thead><tbody>')
@@ -2964,8 +3513,40 @@ def render_summary(
                  + (f'<br><span class="muted small">{totals["untested"]} untested</span>' if totals["untested"] else "")
                  + f'</td><td><strong>{totals["ready_default"]}</strong></td>'
                  f'<td><strong>{totals["ready_config"]}</strong></td><td><strong>{totals["not_ready"]}</strong></td></tr></tbody></table></div>')
+    if mobile_products:
+        mobile_counts = {"ready_default": 0, "ready_config": 0, "not_ready": 0, "untested": 0}
+        for product in mobile_products:
+            info = lib.product_status_summary(product, results)
+            headline = info.get("headline", lib.HEADLINE_UNTESTED)
+            if headline == lib.HEADLINE_READY_DEFAULT:
+                mobile_counts["ready_default"] += 1
+            elif headline == lib.HEADLINE_READY_CONFIG:
+                mobile_counts["ready_config"] += 1
+            elif headline == lib.HEADLINE_NOT_READY:
+                mobile_counts["not_ready"] += 1
+            else:
+                mobile_counts["untested"] += 1
+        parts.append(
+            '<h2 id="mobile">Mobile platforms and clients (counted separately)</h2>'
+            '<div class="callout"><strong>Separate from the transport totals above.</strong> '
+            f'{len(mobile_products)} mobile products: {mobile_counts["ready_default"]} PQ ready by default, '
+            f'{mobile_counts["ready_config"]} ready after configuration, {mobile_counts["not_ready"]} not PQ ready, '
+            f'{mobile_counts["untested"]} untested. Emulator and simulator results are not device results and are '
+            'not published until the physical-device check for the major version is complete. '
+            '<a href="/guides/which-users-negotiate-pq/">Read the mobile guide</a>.</div>'
+        )
+        parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Headline</th><th>Evidence</th></tr></thead><tbody>')
+        for product in mobile_products:
+            info = lib.product_status_summary(product, results)
+            levels = evidence_levels_for(product, lib.latest_version(product), results) if lib.latest_version(product) else "n/a"
+            parts.append(
+                f'<tr><td><a href="/{esc(product["id"])}/">{esc(product["name"])}</a></td>'
+                f'<td>{headline_pill(info.get("headline") or lib.HEADLINE_UNTESTED)}</td>'
+                f'<td>{esc(levels)}</td></tr>'
+            )
+        parts.append("</tbody></table></div>")
     not_ready = []
-    for product in products:
+    for product in standard_products:
         info = lib.product_status_summary(product, results)
         if info.get("headline") in (lib.HEADLINE_NOT_READY, lib.HEADLINE_READY_CONFIG):
             not_ready.append((product.get("usage_rank", 10**9), product, info))
@@ -2990,6 +3571,54 @@ def render_summary(
     else:
         parts.append('<h2>Most used products not ready by default</h2>')
         parts.append('<div class="empty-state">No ranked non-ready products yet.</div>')
+    blockchain_products = [
+        p for p in products if lib.measurement_kind(p) == "transaction-signatures"
+    ]
+    if blockchain_products:
+        parts.append('<div class="page-break"></div>')
+        parts.append('<h2 id="blockchain">Blockchain transaction signatures</h2>')
+        parts.append(
+            '<p class="section-lead">Separate from the key-exchange counts above: each row is a local signing probe '
+            'in which the product signs a fixed test message with a throwaway key. These rows use evidence level '
+            '<code>protocol-defined</code> and are excluded from the transport summary cards and totals.</p>'
+        )
+        parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Version</th><th>Signature scheme</th><th>Signature verdict</th><th>Detail</th></tr></thead><tbody>')
+        for product in sorted(blockchain_products, key=lambda p: p.get("name", p["id"]).lower()):
+            for case in product.get("cases") or []:
+                result = results.get(lib.case_key(product, case))
+                if not result:
+                    continue
+                parts.append(
+                    f'<tr><td><a href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
+                    f'<td>{esc(str(case.get("version") or ""))}</td>'
+                    f'<td><code>{esc(str(result.get("signature") or "n/a"))}</code></td>'
+                    f'<td>{status_pill(result.get("signature_verdict") or "not_measured")}</td>'
+                    f'<td>{esc(str(result.get("signature_detail") or result.get("detail") or ""))}</td></tr>'
+                )
+        parts.append('</tbody></table></div>')
+        transport_rows = []
+        for product in sorted(blockchain_products, key=lambda p: p.get("name", p["id"]).lower()):
+            for row in product.get("node_transport") or []:
+                source = str(row.get("source") or "")
+                source_html = (
+                    f'<a href="{esc(source)}" target="_blank" rel="noopener">source</a>'
+                    if source else "n/a"
+                )
+                transport_rows.append(
+                    f'<tr><td><a href="{esc(product_latest_url(product))}"><strong>{esc(product["name"])}</strong></a></td>'
+                    f'<td>{esc(str(row.get("transport") or "n/a"))}</td>'
+                    f'<td><code>{esc(str(row.get("scheme") or "n/a"))}</code></td>'
+                    f'<td>{esc(str(row.get("proposal") or "n/a"))}</td>'
+                    f'<td>{esc(str(row.get("proposal_status") or "n/a"))}</td>'
+                    f'<td>{esc(str(row.get("checked") or "n/a"))}</td>'
+                    f'<td>{source_html}</td></tr>'
+                )
+        if transport_rows:
+            parts.append('<h3>Node transports (protocol-defined)</h3>')
+            parts.append('<p class="section-lead">Protocol-defined rows from linked specifications, checked on the shown date. They are not handshake measurements and are excluded from the transport totals.</p>')
+            parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Transport</th><th>Scheme</th><th>Proposal</th><th>Proposal status</th><th>Checked</th><th>Source</th></tr></thead><tbody>')
+            parts.extend(transport_rows)
+            parts.append('</tbody></table></div>')
     parts.append('<div class="page-break"></div>')
     parts.append('<h2>Five questions to ask a vendor</h2>')
     parts.append(
@@ -3164,6 +3793,7 @@ def render_sector_page(
         f'<div class="stat-card"><div class="stat-value">{counts["ready_config"]}</div><div class="stat-label">PQ ready after configuration</div></div>'
         f'<div class="stat-card"><div class="stat-value">{counts["not_ready"]}</div><div class="stat-label">Not PQ ready</div></div>'
         '</div>',
+        f'<div class="callout"><strong>Signature verdicts:</strong> {esc(signature_counts_text([by_id[pid] for pid in table_ids], results, include_cases=False))}</div>',
         '<h2 id="typical">Typical stack measured readiness</h2>',
         '<p class="section-lead">Rows use an LTS version where the product defines one, otherwise a conservative supported line. LTS badges follow the product definition. Click a product version for evidence and signed receipt.</p>',
         '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Typical version</th><th>Headline</th><th>Key exchange</th></tr></thead><tbody>'
@@ -3271,6 +3901,9 @@ def render_changelog(products: list[dict[str, Any]], entries: list[dict[str, Any
         "<h1>Every verdict change, with its cause</h1>",
         '<p class="lede">Corrections stay visible. A software change, a pq-doctor fix and a harness correction are recorded separately. '
         '<a class="button secondary" href="/changelog.xml">RSS feed</a></p>',
+        '<div class="callout"><strong>Why case dates differ on 2026-12-30:</strong> 170 server cases kept their '
+        '2026-12-29 results because server images and configuration did not change; 126 client cases were rerun on '
+        '2026-12-30 to add the ML-DSA chain controls and certificate-extension capture. The two dates are intentional.</div>',
     ]
     if not sorted_entries:
         parts.append('<div class="empty-state">No verdict changes recorded yet.</div>')
@@ -3361,6 +3994,16 @@ def load_reports() -> list[dict[str, Any]]:
     return reports
 
 
+REPORT_STATUS_LABELS = {
+    "verified": "Verified report",
+    "self-check": "Self-check",
+}
+
+
+def report_status_label(status: str) -> str:
+    return REPORT_STATUS_LABELS.get(str(status or "verified"), str(status or "verified").replace("-", " ").capitalize())
+
+
 def render_markdown_with_engine(body: str):
     md = markdown.Markdown(extensions=["tables", "fenced_code", "toc"])
     rendered = md.convert(body)
@@ -3437,36 +4080,42 @@ def render_reports_index(
     base: str,
 ) -> str:
     parts = [
-        '<div class="eyebrow">Verified reports</div>',
-        '<h1>Findings backed by measurements</h1>',
-        '<p class="lede">Each report starts from measured index cases, links the raw pq-doctor reports, '
-        'and adds an independent verification with a second tool where applicable. '
-        'Reports describe the exact pinned artifacts tested, not every build of the software.</p>',
+        '<div class="eyebrow">Reports</div>',
+        '<h1>Verified reports and developer self-checks</h1>',
+        '<p class="lede">Verified reports start from measured index cases, link the raw pq-doctor reports, '
+        'and add an independent verification with a second tool where applicable. Self-checks are run by the '
+        'pq-doctor developers against external datasets and carry their own label. Reports describe the exact '
+        'pinned artifacts tested, not every build of the software.</p>',
     ]
     if not reports:
         parts.append('<div class="empty-state">No reports published yet.</div>')
     else:
-        parts.append('<div class="report-list">')
-        for report in reports:
-            product_names = []
-            for pid in report["products"]:
-                product = next((p for p in products if p["id"] == pid), None)
-                product_names.append(product["name"] if product else pid)
-            featured = ' <span class="lts-badge">Featured</span>' if report.get("featured") else ""
-            meta_parts = [str(report["published_at"])]
-            if product_names:
-                meta_parts.append(", ".join(product_names))
-            meta_parts.append(str(report["status"]))
-            parts.append(
-                f'<a class="report-card" href="/reports/{esc(report["slug"])}/">'
-                f'<div class="report-title">{esc(report["title"])}{featured}</div>'
-                f'<div class="report-summary">{esc(report["description"])}</div>'
-                f'<div class="report-meta">{esc(" · ".join(meta_parts))}</div></a>'
-            )
-        parts.append('</div>')
+        verified = [r for r in reports if str(r.get("status") or "verified") == "verified"]
+        selfchecks = [r for r in reports if str(r.get("status") or "verified") != "verified"]
+        for label, group in (("Verified reports", verified), ("Self-checks by the pq-doctor developers", selfchecks)):
+            if not group:
+                continue
+            parts.append(f'<h2>{esc(label)}</h2><div class="report-list">')
+            for report in group:
+                product_names = []
+                for pid in report["products"]:
+                    product = next((p for p in products if p["id"] == pid), None)
+                    product_names.append(product["name"] if product else pid)
+                featured = ' <span class="lts-badge">Featured</span>' if report.get("featured") else ""
+                meta_parts = [str(report["published_at"])]
+                if product_names:
+                    meta_parts.append(", ".join(product_names))
+                meta_parts.append(report_status_label(str(report.get("status") or "verified")))
+                parts.append(
+                    f'<a class="report-card" href="/reports/{esc(report["slug"])}/">'
+                    f'<div class="report-title">{esc(report["title"])}{featured}</div>'
+                    f'<div class="report-summary">{esc(report["description"])}</div>'
+                    f'<div class="report-meta">{esc(" · ".join(meta_parts))}</div></a>'
+                )
+            parts.append('</div>')
     return shell(
         title="Reports",
-        description="Verified post-quantum findings backed by measured cases, raw reports and independent verification.",
+        description="Verified post-quantum findings backed by measured cases, raw reports and independent verification, plus developer self-checks labelled separately.",
         products=products,
         active="reports",
         breadcrumbs=[("Overview", "/"), ("Reports", None)],
@@ -3479,6 +4128,7 @@ def render_reports_index(
 def render_requests(products: list[dict[str, Any]], base: str) -> str:
     data = yaml.safe_load((ROOT / "index" / "requests.yaml").read_text(encoding="utf-8")) or {}
     suggestions = data.get("suggestions") or []
+    sources = data.get("sources") or {}
     new_issue = "https://github.com/fakiolinho/pq-doctor/issues/new?template=7_product_request.yml"
     parts = [
         '<div class="eyebrow">Product requests</div>',
@@ -3494,25 +4144,65 @@ def render_requests(products: list[dict[str, Any]], base: str) -> str:
         'The list is loaded from GitHub in your browser.</p>',
         '<div id="request-issues"><p class="small muted">Loading requests from GitHub…</p></div>',
         '<h2>Suggested products not measured yet</h2>',
-        '<div class="request-list">',
+        '<p class="small muted">Candidates from public usage rankings where available. These are usage signals for '
+        'prioritizing coverage, not readiness verdicts or security scores.</p>',
     ]
+    if sources:
+        parts.append('<ul class="request-sources">')
+        for source_id, source in sources.items():
+            if not isinstance(source, dict):
+                continue
+            name = str(source.get("name") or source_id)
+            url = str(source.get("url") or "")
+            metric = str(source.get("metric") or "")
+            coverage = str(source.get("coverage") or "")
+            captured = str(source.get("captured_at") or "")
+            link = f'<a href="{esc(url)}" target="_blank" rel="noopener"><strong>{esc(name)}</strong></a>' if url else f'<strong>{esc(name)}</strong>'
+            detail = " ".join(part for part in (metric, coverage) if part)
+            captured_html = f' <span class="recent-meta">captured {esc(captured)}</span>' if captured else ""
+            parts.append(f'<li>{link}: {esc(detail)}{captured_html}</li>')
+        parts.append('</ul>')
+        popularity_path = ROOT / "index" / "popularity.json"
+        if popularity_path.exists():
+            parts.append(
+                '<p class="small muted">Full source snapshot with ranked entries: '
+                '<a href="/data/popularity.json"><code>/data/popularity.json</code></a>. '
+                'Use the source rankings to expand the backlog toward the top 500 products and services.</p>'
+            )
+    parts.append('<div class="request-list">')
     for item in suggestions:
         name = str(item.get("name") or item.get("id") or "")
         category = str(item.get("category") or "")
         reason = str(item.get("reason") or "")
         homepage = str(item.get("homepage") or "")
         title = f"[Product request] {name}"
-        body = f"Product and version line: {name}\n" + (f"Artifact to measure: \n" if False else "")
+        body = f"Product and version line: {name}\n"
         link = new_issue + "&" + urlencode({"title": title, "body": body})
         home_html = (
             f'<a href="{esc(homepage)}" target="_blank" rel="noopener">Project site</a>'
             if homepage
             else ""
         )
+        usage_html = ""
+        usage_source_id = str(item.get("usage_source") or "")
+        source = sources.get(usage_source_id) if isinstance(sources, dict) else None
+        if usage_source_id and isinstance(source, dict):
+            source_name = str(source.get("name") or usage_source_id)
+            rank = item.get("usage_rank")
+            detail = str(item.get("usage_detail") or "")
+            label = f"{source_name} #{rank}" if rank is not None else source_name
+            usage_url = str(item.get("usage_url") or source.get("url") or "")
+            label_html = (
+                f'<a href="{esc(usage_url)}" target="_blank" rel="noopener">{esc(label)}</a>'
+                if usage_url
+                else esc(label)
+            )
+            detail_html = f' <span class="muted">({esc(detail)})</span>' if detail else ""
+            usage_html = f' <span class="request-rank">{label_html}{detail_html}</span>'
         parts.append(
             '<div class="request-item request-suggestion">'
             f'<div class="request-main"><strong>{esc(name)}</strong> '
-            f'<span class="recent-meta">{esc(category)}</span>'
+            f'<span class="recent-meta">{esc(category)}{usage_html}</span>'
             f'<span class="request-excerpt">{esc(reason)}</span></div>'
             f'<div class="request-actions">{home_html}'
             f'<a href="{esc(link)}" target="_blank" rel="noopener">Open request</a></div></div>'
@@ -3598,12 +4288,15 @@ def render_report(
     results: dict[str, dict[str, Any]],
     base: str,
 ) -> str:
+    status = str(report.get("status") or "verified")
+    status_label = report_status_label(status)
+    status_class = "status-ready" if status == "verified" else "status-unknown"
     body = (
-        f'<div class="eyebrow">Verified report · {esc(report["published_at"])}</div>'
+        f'<div class="eyebrow">{esc(status_label)} · {esc(report["published_at"])}</div>'
         f'<h1>{esc(report["title"])}</h1>'
         f'<p class="lede">{esc(report["description"])}</p>'
         '<div class="meta-row">'
-        f'<span class="status status-ready">{esc(report["status"])}</span>'
+        f'<span class="status {status_class}">{esc(status_label)}</span>'
         f'<span class="meta-chip">Verification: <strong>{esc(report["verification"])}</strong></span>'
         '</div>'
         + (
@@ -3628,11 +4321,22 @@ def render_report(
         article_published=report["published_at"],
         article_modified=report["published_at"],
         og_type="article",
-        og_image=(SOCIAL_CARD_REPORT_CRYPTO_POLICY if report["slug"] == CRYPTO_POLICY_REPORT_SLUG else ""),
+        og_image=(
+            SOCIAL_CARD_REPORT_CRYPTO_POLICY
+            if report["slug"] == CRYPTO_POLICY_REPORT_SLUG
+            else (SOCIAL_CARD_REPORT_ENDPOINTS if report["slug"] == ENDPOINTS_REPORT_SLUG else "")
+        ),
         og_image_alt=(
             "Verified report: Amazon Linux 2023, CentOS Stream 9 and Rocky Linux 9 leave ML-KEM off by default in the crypto policy."
             if report["slug"] == CRYPTO_POLICY_REPORT_SLUG
-            else "Post-Quantum Index verified report"
+            else (
+                (lambda stats, counts: (
+                    f"Verified report: {stats['ready']} of {stats['total']} public TLS services are PQ ready "
+                    f"in the {stats['date']} run; {counts[0]} of {counts[1]} measured product cases are not."
+                ))(endpoint_run_stats(), transport_case_counts(results))
+                if report["slug"] == ENDPOINTS_REPORT_SLUG
+                else ("Post-Quantum Index self-check" if status == "self-check" else "Post-Quantum Index verified report")
+            )
         ),
         structured_data=[{
             "@type": "TechArticle",
@@ -3877,7 +4581,7 @@ def render_stack_page(products: list[dict[str, Any]], base: str) -> str:
         '<code>go.mod</code>, <code>Cargo.lock</code>, <code>composer.json</code>, <code>Gemfile</code>, '
         'a plain list with one image reference per line such as <code>nginx:1.31.11</code>, '
         'or a pq-doctor <code>--json</code> report. You can also drag a file onto this area.</p>'
-        '<p class="small muted" id="stack-status">Nothing leaves your browser.</p>'
+        '<p class="small muted" id="stack-status" aria-live="polite">Nothing leaves your browser.</p>'
         '<div id="stack-results"></div>'
         '</div>'
     )
@@ -3900,7 +4604,7 @@ def render_about_page(products: list[dict[str, Any]], base: str) -> str:
         '<ul>'
         '<li><a href="/methodology/">Methodology</a>: how verdicts are measured, aged and disputed.</li>'
         '<li><a href="/data/">Open data</a>: JSON, schemas, usage weights and the signed snapshot.</li>'
-        '<li><a href="/reports/">Verified reports</a>: findings with independent verification transcripts.</li>'
+        '<li><a href="/reports/">Reports and self-checks</a>: verified findings with independent verification transcripts, plus developer self-checks.</li>'
         '<li><a href="/developers/">Build on this data</a>: versioned API, embed and packages.</li>'
         '</ul>'
         '<h2>For agents and machines</h2>'
@@ -3988,12 +4692,14 @@ def render_llms_txt(
         "",
         f"Updated: {str(latest.get('generated_at') or '')[:10]} · pq-doctor {latest.get('pq_doctor_version') or ''} · {len(products)} products · {len(results)} measured cases",
         "",
+        signature_counts_text(products, results),
+        "",
         "## Start here",
         "",
         f"- [Overview]({base}): searchable at-a-glance verdict grid and product list",
         f"- [Summary for decision makers]({base}summary/): share of measured versions and upgrade boundaries",
         f"- [Methodology]({base}methodology/): evidence levels, version history, usage-share limits and dispute process",
-        f"- [Verified reports]({base}reports/): findings with independent verification transcripts",
+        f"- [Reports and self-checks]({base}reports/): verified findings with independent verification transcripts, plus developer self-checks",
         f"- [Deadlines]({base}deadlines/): post-quantum deadlines with primary sources and dates checked",
         f"- [By sector]({base}sectors/): measured readiness of typical stacks for six sectors",
         f"- [Appliances]({base}appliances/): documented vendor statements shown apart from measured rows",
@@ -4008,7 +4714,7 @@ def render_llms_txt(
         f"- [JSON Schema]({base}data/v1/schema.json): schema for the compact v1 dataset",
         f"- [Signed snapshot]({base}data/signed/snapshot.json): manifest of every published data file; Ed25519 and ML-DSA-65 signatures",
         f"- [pqstatus cross-check]({base}reports/pqstatus-cross-check/): independent comparison dataset",
-        f"- [Verified reports dataset]({base}data/reports.json): report metadata and Markdown bodies",
+        f"- [Reports and self-checks dataset]({base}data/reports.json): report metadata and Markdown bodies",
         f"- [Remote MCP endpoint]({base}mcp): JSON-RPC 2.0 tools for agents (Streamable HTTP, no API key)",
         f"- [Build on this data]({base}developers/#mcp): JSON API, embed, MCP and CLI examples",
         "",
@@ -4060,6 +4766,8 @@ def render_llms_full(
         f"Generated: {latest.get('generated_at') or ''} · pq-doctor {latest.get('pq_doctor_version') or ''}",
         f"Methodology: {base}methodology/ · Machine-readable data: {base}data/v1/index.json · License: CC BY 4.0",
         "",
+        signature_counts_text(products, results),
+        "",
         "## Products",
         "",
     ]
@@ -4089,12 +4797,15 @@ def render_llms_full(
                 verdict = result.get("verdict") or "unknown"
                 kex = result.get("key_exchange") or "n/a"
                 case_anchor = f"#case-{lib.case_key(product, case).replace('/', '-')}"
+                sig_verdict = result.get("signature_verdict") or "not_measured"
+                sig_detail = markdown_label(result.get("signature_detail") or "")
                 lines.append(
                     f"  - {role}/{config}/{lib.case_variant(case)}: {verdict} ({kex}); "
-                    f"evidence {version_url}{case_anchor}"
+                    f"signature {sig_verdict}" + (f" ({sig_detail})" if sig_detail else "") +
+                    f"; evidence {version_url}{case_anchor}"
                 )
         lines.append("")
-    lines += ["## Verified reports", ""]
+    lines += ["## Reports and self-checks", ""]
     for report in reports:
         lines.append(f"- [{markdown_label(report['title'])}]({base}reports/{report['slug']}/): {markdown_label(report['description'])}")
     lines += [
@@ -4131,7 +4842,7 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
         '<a class="data-card" href="/data/usage.json"><strong>usage.json</strong><span>Per-version usage weights with sources and dates</span></a>',
         '<a class="data-card" href="/data/v1/index.json"><strong>v1/index.json</strong><span>Compact versioned verdict API for tools</span></a>',
         '<a class="data-card" href="/data/notices.json"><strong>notices.json</strong><span>Prepared notices and public contacts</span></a>',
-        '<a class="data-card" href="/data/reports.json"><strong>reports.json</strong><span>Verified reports with Markdown bodies</span></a>',
+        '<a class="data-card" href="/data/reports.json"><strong>reports.json</strong><span>Reports and self-checks with Markdown bodies</span></a>',
         '<a class="data-card" href="/data/endpoints.json"><strong>endpoints.json</strong><span>Nightly public endpoint probes and dated history</span></a>',
         '<a class="data-card" href="/data/crosscheck/pqstatus.json"><strong>pqstatus cross-check</strong><span>Independent comparison dataset</span></a>',
         '<a class="data-card" href="/developers/"><strong>Build on this data</strong><span>API, embed, packages and examples</span></a>',
@@ -4164,7 +4875,7 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
     if signed_html:
         parts.append(signed_html)
     parts.append('<h2>Cite</h2>')
-    parts.append(code_block(f"{attribution}. {license_name}. {site_base}data/", copy_id="cite"))
+    parts.append(code_block(f"{attribution}. {license_name}. {site_base}data/", copy_id="cite", language="text"))
     parts.append('<p class="small muted">Raw pq-doctor reports are published with the site under <code>/data/raw/</code>, stored in the repository under <code>index/results/raw/</code>, and linked from every measured version page.</p>')
     return shell(
         title="Data",
@@ -4228,6 +4939,7 @@ def write_file(path: Path, content: str) -> None:
 
 def main() -> int:
     now = datetime.now(timezone.utc)
+    check_endpoint_history_freshness(now=now)
     config = lib.load_config()
     products = [p for p in lib.load_products() if p.get("published", True) is not False]
     lib.all_case_keys(products)
@@ -4268,6 +4980,8 @@ def main() -> int:
     write_file(SITE / "appliances" / "submit" / "index.html", render_appliance_submit(products, base))
     write_file(SITE / "notices" / "index.html", render_notices(products, base))
     write_file(SITE / "requests" / "index.html", render_requests(products, base))
+    if any(lib.is_mobile_product(p) for p in products):
+        write_file(SITE / "guides" / "which-users-negotiate-pq" / "index.html", render_mobile_guide(products, results, base))
     write_file(SITE / "developers" / "index.html", shell(
         title="Build on this data",
         description="Versioned JSON API, embeddable grids and a browser-only stack checker for the Post-Quantum Index.",
@@ -4371,6 +5085,9 @@ def main() -> int:
     usage_src = ROOT / "index" / "usage" / "weights.json"
     if usage_src.exists():
         shutil.copy2(usage_src, SITE / "data" / "usage.json")
+    popularity_src = ROOT / "index" / "popularity.json"
+    if popularity_src.exists():
+        shutil.copy2(popularity_src, SITE / "data" / "popularity.json")
     raw_src = lib.RESULTS_DIR / "raw"
     if raw_src.exists():
         for path in sorted(raw_src.rglob("*.json")):
@@ -4381,7 +5098,7 @@ def main() -> int:
         evidence_dst = SITE / "data" / "evidence"
         evidence_dst.mkdir(parents=True, exist_ok=True)
         for path in sorted(evidence_src.rglob("*")):
-            if path.is_file() and path.suffix in (".json", ".md"):
+            if path.is_file():
                 target = evidence_dst / path.relative_to(evidence_src)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, target)
@@ -4419,7 +5136,10 @@ def main() -> int:
     write_file(SITE / "llms-full.txt", render_llms_full(products, results, reports, latest, base))
     latest_date = str(latest.get("generated_at") or now.isoformat())[:10]
     sitemap_entries: list[tuple[str, str]] = []
-    for path in ("", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/"):
+    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/"]
+    if any(lib.is_mobile_product(p) for p in products):
+        sitemap_paths.append("guides/which-users-negotiate-pq/")
+    for path in sitemap_paths:
         sitemap_entries.append((f"{base}{path}", latest_date))
     for slug in (load_sectors_data().get("sectors") or {}):
         sitemap_entries.append((f"{base}sectors/{slug}/", latest_date))

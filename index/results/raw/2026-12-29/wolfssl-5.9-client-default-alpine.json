@@ -1,7 +1,7 @@
 {
   "schema_version": "1.11",
   "tool": "pq-doctor",
-  "version": "0.63.0",
+  "version": "0.64.0",
   "scope": "probe",
   "profile": "pq",
   "counts": {
@@ -19,17 +19,51 @@
       "status": "pq",
       "detail": "TLS negotiated X25519MLKEM768",
       "check": "outbound-tls",
-      "signature_verdict": "unknown",
-      "signature_detail": "Could not test: CA load failed.",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Cannot verify an ML-DSA certificate: CA load failed; default build does not include ML-DSA.",
+      "signature_algorithms": [],
+      "mldsa_signature_algorithms": [],
       "certificate_key": "ML-DSA-65",
       "certificate_signature": "ML-DSA-65",
       "cnsa2_verdict": "unknown",
       "cnsa2_detail": "Could not test: handshake failed.",
       "cnsa2_key_exchange": "",
+      "signature_evidence": {
+        "certificate_run": "ML-DSA-65 test certificate",
+        "client_command": "/usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace",
+        "client_stdout": "",
+        "client_stderr": "CA load failed\n",
+        "client_exit_code": 1,
+        "signature_algorithms": [],
+        "mldsa_signature_algorithms": [],
+        "server_error": "",
+        "server_log": "286B38A0067F0000:error:0A000126:SSL routines::unexpected eof while reading:ssl/record/rec_layer_s3.c:698:\n\nUsing default temp DH parameters\nACCEPT\n",
+        "build_flags": "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium"
+      },
       "evidence": {
         "protocol": "tls",
         "key_exchange": "X25519MLKEM768"
       }
     }
-  ]
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Cannot verify an ML-DSA certificate: CA load failed; default build does not include ML-DSA.",
+    "signature_algorithms": [],
+    "mldsa_signature_algorithms": [],
+    "certificate_key": "ML-DSA-65",
+    "certificate_signature": "ML-DSA-65"
+  },
+  "signature_evidence": {
+    "certificate_run": "ML-DSA-65 test certificate",
+    "client_command": "/usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace",
+    "client_stdout": "",
+    "client_stderr": "CA load failed\n",
+    "client_exit_code": 1,
+    "signature_algorithms": [],
+    "mldsa_signature_algorithms": [],
+    "server_error": "",
+    "server_log": "286B38A0067F0000:error:0A000126:SSL routines::unexpected eof while reading:ssl/record/rec_layer_s3.c:698:\n\nUsing default temp DH parameters\nACCEPT\n",
+    "build_flags": "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium"
+  }
 }

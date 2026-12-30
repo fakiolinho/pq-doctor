@@ -22,6 +22,9 @@
     "pq_doctor_version": {
       "type": "string"
     },
+    "signature_verdicts": { "type": "object", "description": "Latest-version signature verdicts for non-mobile transport products." },
+    "mobile_signature_verdicts": { "type": "object", "description": "Latest-version signature verdicts for mobile products, counted separately." },
+    "signature_case_verdicts": { "type": "object", "description": "All measured non-mobile case signature verdicts." },
     "products": {
       "type": "array",
       "items": {
@@ -92,7 +95,8 @@
                     "partial",
                     "not_ready",
                     "unknown",
-                    "not_measured"
+                    "not_measured",
+                    "interop_gap"
                   ]
                 }
               }

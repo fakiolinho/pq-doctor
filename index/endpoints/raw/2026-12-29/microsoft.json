@@ -1,0 +1,313 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798574917,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "www.microsoft.com:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:www.microsoft.com-443",
+      "layer": "tls www.microsoft.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 18 days; chain: 3 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "www.microsoft.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "www.microsoft.com",
+          "issuer": "Microsoft TLS G2 RSA CA OCSP 04",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha384WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "wwwqa.microsoft.com",
+            "www.microsoft.com",
+            "staticview.microsoft.com",
+            "i.s-microsoft.com",
+            "microsoft.com",
+            "c.s-microsoft.com",
+            "privacy.microsoft.com"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "52c8583a1d6912533da5b7b08b5c79b934cf8e64",
+          "aki": "540cbcec18f77df103e284be34644467cf751f65",
+          "policies": [
+            "1.3.6.1.4.1.311.76.509.1.1",
+            "2.23.140.1.2.2"
+          ],
+          "crl_urls": [
+            "http://www.microsoft.com/pkiops/crl/partition/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004_Partition00093.crl",
+            "http://crl2.microsoft.com/pkiops/crl/partition/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004_Partition00093.crl"
+          ],
+          "ocsp_urls": [
+            "http://oneocsp.microsoft.com/ocsp"
+          ],
+          "ca_issuer_urls": [
+            "http://www.microsoft.com/pkiops/certs/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004.crt",
+            "http://caissuers.microsoft.com/pkiops/certs/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004.crt"
+          ],
+          "not_before_unix": 1769111721,
+          "not_after_unix": 1800215721,
+          "sha256": "9f17b548f7d24f309dbcaab571576c0ca73b80559ce69f27fe295f6408cc57bf",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "www.microsoft.com",
+            "issuer": "Microsoft TLS G2 RSA CA OCSP 04",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "wwwqa.microsoft.com",
+              "www.microsoft.com",
+              "staticview.microsoft.com",
+              "i.s-microsoft.com",
+              "microsoft.com",
+              "c.s-microsoft.com",
+              "privacy.microsoft.com"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "52c8583a1d6912533da5b7b08b5c79b934cf8e64",
+            "aki": "540cbcec18f77df103e284be34644467cf751f65",
+            "policies": [
+              "1.3.6.1.4.1.311.76.509.1.1",
+              "2.23.140.1.2.2"
+            ],
+            "crl_urls": [
+              "http://www.microsoft.com/pkiops/crl/partition/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004_Partition00093.crl",
+              "http://crl2.microsoft.com/pkiops/crl/partition/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004_Partition00093.crl"
+            ],
+            "ocsp_urls": [
+              "http://oneocsp.microsoft.com/ocsp"
+            ],
+            "ca_issuer_urls": [
+              "http://www.microsoft.com/pkiops/certs/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004.crt",
+              "http://caissuers.microsoft.com/pkiops/certs/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2004.crt"
+            ],
+            "not_before_unix": 1769111721,
+            "not_after_unix": 1800215721,
+            "sha256": "9f17b548f7d24f309dbcaab571576c0ca73b80559ce69f27fe295f6408cc57bf",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "Microsoft TLS G2 RSA CA OCSP 04",
+            "issuer": "Microsoft TLS RSA Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "540cbcec18f77df103e284be34644467cf751f65",
+            "aki": "de918648b7a1315931f14b5f07a9dc8879daa876",
+            "policies": [
+              "2.23.140.1.2.2"
+            ],
+            "crl_urls": [
+              "http://www.microsoft.com/pkiops/crl/Microsoft%20TLS%20RSA%20Root%20G2.crl",
+              "http://crl2.microsoft.com/pkiops/crl/Microsoft%20TLS%20RSA%20Root%20G2.crl"
+            ],
+            "ocsp_urls": [
+              "http://oneocsp.microsoft.com/ocsp"
+            ],
+            "ca_issuer_urls": [
+              "http://www.microsoft.com/pkiops/certs/Microsoft%20TLS%20RSA%20Root%20G2%20-%20xsign.crt",
+              "http://caissuers.microsoft.com/pkiops/certs/Microsoft%20TLS%20RSA%20Root%20G2%20-%20xsign.crt"
+            ],
+            "not_before_unix": 1754078579,
+            "not_after_unix": 1875211379,
+            "sha256": "ac8ea9f2874fd368a3e778b1a0b165ee898db9b9687c17edcdc76908ab58c82c",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "Microsoft TLS RSA Root G2",
+            "issuer": "DigiCert Global Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "de918648b7a1315931f14b5f07a9dc8879daa876",
+            "aki": "4e2254201895e6e36ee60ffafab912ed06178f39",
+            "policies": [
+              "2.23.140.1.2.2"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertGlobalRootG2.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertGlobalRootG2.crt"
+            ],
+            "not_before_unix": 1747785600,
+            "not_after_unix": 1876607999,
+            "sha256": "ddcd1e8a20638d4aaff7201bb1d56452acd2c759f1686bdc38f73dd15732bdc2",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.microsoft.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-4096",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.microsoft.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:www.microsoft.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha384WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:www.microsoft.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "www.microsoft.com",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 1800215721,
+        "id": "9f17b548f7d24f309dbcaab571576c0ca73b80559ce69f27fe295f6408cc57bf",
+        "rows": [
+          "tls:www.microsoft.com-443"
+        ]
+      },
+      {
+        "subject": "Microsoft TLS G2 RSA CA OCSP 04",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 1875211379,
+        "id": "ac8ea9f2874fd368a3e778b1a0b165ee898db9b9687c17edcdc76908ab58c82c",
+        "rows": [
+          "tls:www.microsoft.com-443"
+        ]
+      },
+      {
+        "subject": "Microsoft TLS RSA Root G2",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 1876607999,
+        "id": "ddcd1e8a20638d4aaff7201bb1d56452acd2c759f1686bdc38f73dd15732bdc2",
+        "rows": [
+          "tls:www.microsoft.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "www.microsoft.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

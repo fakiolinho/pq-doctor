@@ -128,8 +128,19 @@ def make_product_page(
     if signing_product:
         latest = lib.latest_version(product)
         latest_info = lib.headline_for_version(product, latest, results) if latest else {"headline": lib.HEADLINE_UNTESTED, "signature": ""}
-        lines.append(f"**Latest signature verdict:** {verdict_label(latest_info['headline'])}  ")
-        lines.append(f"**Signature scheme:** {escape_code_inline(str(latest_info.get('signature') or 'n/a'))}  ")
+        protocol = product.get("protocol") or {}
+        lines.append(f"**Scheme:** {escape_code_inline(str(protocol.get('scheme') or latest_info.get('signature') or 'n/a'))}  ")
+        for proposal in protocol.get("proposals") or []:
+            title = str(proposal.get("title") or "n/a")
+            source = str(proposal.get("source") or "")
+            status = str(proposal.get("status") or "status n/a")
+            lines.append(
+                f"**Proposal:** [{title}]({source}) ({status}, checked {proposal.get('checked') or 'n/a'})  "
+                if source
+                else f"**Proposal:** {title} ({status}, checked {proposal.get('checked') or 'n/a'})  "
+            )
+            if source:
+                lines.append(f"**Source:** {source}  ")
     else:
         lines.append(f"**First ready by default:** {first_default or not_ready_text}  ")
         lines.append(f"**First ready after configuration:** {first_any or not_ready_text}  ")
@@ -146,6 +157,14 @@ def make_product_page(
 
     if product.get("summary"):
         lines.append(str(product["summary"]))
+        lines.append("")
+    if product.get("upstream"):
+        for item in product["upstream"]:
+            label = str(item.get("label") or "Upstream")
+            url = str(item.get("url") or "")
+            note = str(item.get("note") or "")
+            link = f"[{label}]({url})" if url else label
+            lines.append(f"**Upstream:** {link}" + (f": {note}" if note else "") + "  ")
         lines.append("")
 
     # Version table, grouped by version and role.
@@ -315,7 +334,13 @@ def make_product_page(
         if result and result.get("platform_digest"):
             digest = str(result["platform_digest"])
             short = digest[:19] + "…" if len(digest) > 20 else digest
-            platform = f"{platform}<br>`{short}`"
+            base_digest = str(result.get("base_image_digest") or "")
+            base_short = base_digest[:19] + "…" if len(base_digest) > 20 else base_digest
+            platform = (
+                f"{platform}<br>Upstream image `{base_short}`<br>Tested fixture `{short}`"
+                if base_digest
+                else f"{platform}<br>Tested fixture `{short}`"
+            )
         run_cell = "n/a"
         if result:
             if result.get("run_url"):
@@ -520,8 +545,13 @@ def make_summary_page(
     results: dict[str, dict[str, Any]],
     config: dict[str, Any],
 ) -> str:
+    all_standard_products = [
+        p for p in products if lib.measurement_kind(p) != "transaction-signatures"
+    ]
+    mobile_products = [p for p in all_standard_products if lib.is_mobile_product(p)]
+    standard_products = [p for p in all_standard_products if not lib.is_mobile_product(p)]
     rows: dict[str, dict[str, int]] = {}
-    for product in products:
+    for product in standard_products:
         category = product["category"]
         rows.setdefault(
             category,
@@ -554,6 +584,14 @@ def make_summary_page(
         "| Category | PQ ready by default | PQ ready after configuration | Not PQ ready | Untested |",
         "|---|---:|---:|---:|---:|",
     ]
+    sig_latest = lib.latest_signature_counts(standard_products, results)
+    mobile_ids = {p["id"] for p in mobile_products}
+    sig_cases = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
+    for row in results.values():
+        if str(row.get("id") or "") in mobile_ids:
+            continue
+        state = str(row.get("signature_verdict") or "not_measured")
+        sig_cases[state] = sig_cases.get(state, 0) + 1
     totals = {"ready_default": 0, "ready_config": 0, "not_ready": 0, "untested": 0}
     for category in sorted(
         rows,
@@ -568,6 +606,34 @@ def make_summary_page(
     lines.append(
         f"| **Total** | **{totals['ready_default']}** | **{totals['ready_config']}** | **{totals['not_ready']}** | **{totals['untested']}** |"
     )
+    lines.extend([
+        "",
+        "### Signature verdicts",
+        "",
+        f"Latest version: {sig_latest.get('ready', 0)} PQ ready, {sig_latest.get('partial', 0)} partly PQ ready, "
+        f"{sig_latest.get('not_ready', 0)} not PQ ready, {sig_latest.get('interop_gap', 0)} fails with some servers (interop_gap), "
+        f"{sig_latest.get('unknown', 0)} could not test, {sig_latest.get('not_measured', 0)} not measured.",
+        "",
+        f"All measured cases: {sig_cases['ready']} ready, {sig_cases['partial']} partly ready, "
+        f"{sig_cases['not_ready']} not ready, {sig_cases['interop_gap']} interop_gap, "
+        f"{sig_cases['unknown']} unknown, {sig_cases['not_measured']} not measured.",
+    ])
+    if mobile_products:
+        lines.extend([
+            "",
+            "## Mobile platforms and clients (counted separately)",
+            "",
+            "Separate from the transport totals above so existing totals do not move without explanation. "
+            "Emulator and simulator results are not device results and are not published until the physical-device check for the major version is complete.",
+            "",
+            "| Product | Headline | Evidence |",
+            "|---|---|---|",
+        ])
+        for product in mobile_products:
+            info = lib.product_status_summary(product, results)
+            lines.append(
+                f"| [{lib.markdown_cell(product['name'])}]({product['id']}.md) | {lib.markdown_cell(info.get('headline') or lib.HEADLINE_UNTESTED)} | not measured |"
+            )
     roadmap = lib.load_roadmap()
     pending_all = [
         (category, entry)
@@ -585,36 +651,46 @@ def make_summary_page(
                 if note
                 else f"- **{name}** ({lib.category_label(category)})"
             )
-    signature_counts = {"ready": 0, "partial": 0, "not_ready": 0, "not_measured": 0, "unknown": 0}
-    for result in results.values():
-        verdict = str(result.get("signature_verdict") or "not_measured")
-        signature_counts[verdict] = signature_counts.get(verdict, 0) + 1
-    case_total = sum(signature_counts.values())
-    latest_sig = lib.latest_signature_counts(products, results)
-    latest_sig_parts = [
-        f"{latest_sig.get('ready', 0)} PQ ready",
-        f"{latest_sig.get('partial', 0)} partly ready",
-        f"{latest_sig.get('not_ready', 0)} not ready",
-        f"{latest_sig.get('not_measured', 0)} not measured",
+    blockchain_products = [
+        product for product in products if lib.measurement_kind(product) == "transaction-signatures"
     ]
-    if latest_sig.get("unknown", 0):
-        latest_sig_parts.append(f"{latest_sig['unknown']} could not be judged")
-    sig_parts = [
-        f"{signature_counts.get('ready', 0)} PQ ready",
-        f"{signature_counts.get('partial', 0)} partly ready",
-        f"{signature_counts.get('not_ready', 0)} not ready",
-        f"{signature_counts.get('not_measured', 0)} not measured",
-    ]
-    if signature_counts.get("unknown", 0):
-        sig_parts.append(f"{signature_counts['unknown']} could not be judged")
-    lines.extend([
-        "",
-        "## Signatures",
-        "",
-        f"On the latest measured version of each of {len(products)} products: {', '.join(latest_sig_parts)}. Across all {case_total} cases: {', '.join(sig_parts)}. Signatures are measured separately from the key-exchange verdicts above, and many measured products still present classical certificates or classical transaction signatures. Server TLS rows use an ML-DSA-65 test certificate, client TLS rows use an ML-DSA-65 test server, host-image rows test nginx with an ML-DSA-65 certificate, and SSH rows use the offered host-key algorithms. Cases where the harness cannot present an ML-DSA certificate are marked not measured.",
-    ])
+    if blockchain_products:
+        lines.extend([
+            "",
+            "## Blockchain transaction signatures",
+            "",
+            "Separate from the key-exchange counts above: each row is a local signing probe in which the product signs a fixed test message with a throwaway key. These rows use evidence level `protocol-defined` and are excluded from the transport summary cards and totals.",
+            "",
+            "| Product | Version | Signature scheme | Signature verdict |",
+            "|---|---|---|---|",
+        ])
+        for product in sorted(blockchain_products, key=lambda item: str(item.get("name") or item["id"]).lower()):
+            for case in product.get("cases") or []:
+                result = results.get(lib.case_key(product, case))
+                if not result:
+                    continue
+                lines.append(
+                    f"| [{lib.markdown_cell(product['name'])}]({product['id']}.md) | {lib.markdown_cell(case.get('version', ''))} | {lib.markdown_cell(result.get('signature') or 'n/a')} | {lib.markdown_cell(lib.VERDICT_LABELS.get(str(result.get('signature_verdict') or 'not_measured'), 'Not measured'))} |"
+                )
+        transport_rows = []
+        for product in sorted(blockchain_products, key=lambda item: str(item.get("name") or item["id"]).lower()):
+            for row in product.get("node_transport") or []:
+                transport_rows.append(
+                    f"| [{lib.markdown_cell(product['name'])}]({product['id']}.md) | {lib.markdown_cell(row.get('transport', ''))} | {lib.markdown_cell(row.get('scheme', ''))} | {lib.markdown_cell(row.get('proposal', ''))} | {lib.markdown_cell(row.get('proposal_status', ''))} | {lib.markdown_cell(row.get('checked', ''))} | {lib.markdown_cell(row.get('source', ''))} |"
+                )
+        if transport_rows:
+            lines.extend([
+                "",
+                "### Node transports (protocol-defined)",
+                "",
+                "Protocol-defined rows from linked specifications, checked on the shown date. They are not handshake measurements and are excluded from the transport totals.",
+                "",
+                "| Product | Transport | Scheme | Proposal | Proposal status | Checked | Source |",
+                "|---|---|---|---|---|---|---|",
+                *transport_rows,
+            ])
     not_ready = []
-    for product in products:
+    for product in standard_products:
         info = lib.product_status_summary(product, results)
         headline = info.get("headline", lib.HEADLINE_UNTESTED)
         if headline in (lib.HEADLINE_NOT_READY, lib.HEADLINE_READY_CONFIG):
@@ -676,6 +752,8 @@ def make_changelog_page(
         "# Post-Quantum Index changelog",
         "",
         "Every change to a published verdict is recorded here with its cause. [RSS feed](changelog.xml)",
+        "",
+        "**Why case dates differ on 2026-12-30:** 170 server cases kept their 2026-12-29 results because server images and configuration did not change; 126 client cases were rerun on 2026-12-30 to add the ML-DSA chain controls and certificate-extension capture. The two dates are intentional.",
         "",
     ]
     if not sorted_entries:
@@ -787,7 +865,9 @@ def make_data_page(
             "`latest.json` has `schema_version`, `generated_at`, `pq_doctor_version`, `run_url` and `results[]`. "
             "Each result records the case key, product id, version line and exact tested version, platform and digest, "
             "role, configuration, verdict (`ready`, `partial`, `not_ready`, `unknown`), evidence level, key exchange, "
-            "signature, detail, finding id, pq-doctor version, tested timestamp, run URL and raw report path.",
+            "signature verdict (`ready`, `partial`, `not_ready`, `unknown`, `interop_gap`, `not_measured`), signature detail, "
+            "signature_mldsa_chain and signature_mixed_chain results, ClientHello `signature_algorithms` and "
+            "`signature_algorithms_cert` (null when absent), finding id, pq-doctor version, tested timestamp, run URL and raw report path.",
             "",
             "## Cite",
             "",

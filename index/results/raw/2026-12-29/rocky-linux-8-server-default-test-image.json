@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531859,
+  "version": "0.64.0",
+  "generated_at_unix": 1798573269,
   "scope": "host",
   "profile": "pq",
-  "asset": "f2433ca1d98b",
-  "hostname": "f2433ca1d98b",
+  "asset": "583ea2bef9b4",
+  "hostname": "583ea2bef9b4",
   "os": "Rocky Linux 8.10",
   "counts": {
     "pq": 0,
@@ -85,11 +85,11 @@
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
           "is_ca": true,
-          "ski": "c5f33d8c9c6a874ba86225457731c2a177b40c6c",
-          "aki": "c5f33d8c9c6a874ba86225457731c2a177b40c6c",
-          "not_before_unix": 1798531851,
-          "not_after_unix": 1798704651,
-          "sha256": "491e8e4c40113ab4c2ead37de6ff198f3b5ed900ce5e40c3c88c84bebba1729e",
+          "ski": "d1d316c1f5ba65776292febc52345f88c90ada0e",
+          "aki": "d1d316c1f5ba65776292febc52345f88c90ada0e",
+          "not_before_unix": 1798573261,
+          "not_after_unix": 1798746061,
+          "sha256": "ccb128a0cc54fae0766555d3a7b19d3e1a4f205a1da94871ce68f06a3fa535c6",
           "pq": false
         },
         "chain": [
@@ -100,11 +100,11 @@
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
             "is_ca": true,
-            "ski": "c5f33d8c9c6a874ba86225457731c2a177b40c6c",
-            "aki": "c5f33d8c9c6a874ba86225457731c2a177b40c6c",
-            "not_before_unix": 1798531851,
-            "not_after_unix": 1798704651,
-            "sha256": "491e8e4c40113ab4c2ead37de6ff198f3b5ed900ce5e40c3c88c84bebba1729e",
+            "ski": "d1d316c1f5ba65776292febc52345f88c90ada0e",
+            "aki": "d1d316c1f5ba65776292febc52345f88c90ada0e",
+            "not_before_unix": 1798573261,
+            "not_after_unix": 1798746061,
+            "sha256": "ccb128a0cc54fae0766555d3a7b19d3e1a4f205a1da94871ce68f06a3fa535c6",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -412,12 +412,20 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798704651,
-        "id": "491e8e4c40113ab4c2ead37de6ff198f3b5ed900ce5e40c3c88c84bebba1729e",
+        "not_after_unix": 1798746061,
+        "id": "ccb128a0cc54fae0766555d3a7b19d3e1a4f205a1da94871ce68f06a3fa535c6",
         "rows": [
           "https-local:https-on-this-box"
         ]
       }
     ]
+  },
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: no. failed (SSL: error:0609E09C:digital envelope routines:pkey_set_type:unsupported algorithm error:0B09406F:x509 certificate routines:x509_pubkey_decode:unsupported algorithm error:14",
+    "signature_default": "",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
   }
 }

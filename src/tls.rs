@@ -21,10 +21,11 @@ use rustls::crypto::aws_lc_rs::{self, kx_group};
 use rustls::crypto::{
     ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SharedSecret, SupportedKxGroup,
 };
+use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{
     ClientConfig, ClientConnection, DigitallySignedStruct, NamedGroup, ProtocolVersion,
-    SignatureScheme,
+    RootCertStore, SignatureScheme,
 };
 
 static ENUMERATE_GROUPS: AtomicBool = AtomicBool::new(false);
@@ -370,6 +371,68 @@ fn config(
     )
 }
 
+/// The one place a rustls client provider with an explicit group list is
+/// built. `probe --enumerate-groups`, the HTTP command and the other TLS
+/// probes all go through this, so their group ordering never diverges.
+fn provider_for(groups: Vec<&'static dyn SupportedKxGroup>) -> Arc<CryptoProvider> {
+    let mut provider = aws_lc_rs::default_provider();
+    provider.kx_groups = groups;
+    Arc::new(provider)
+}
+
+/// The allowed post-quantum group names for `pq-doctor http`, in the order
+/// the probe enumerates them.
+pub(crate) const HTTP_GROUPS: [&str; 5] = [
+    "X25519MLKEM768",
+    "SecP256r1MLKEM768",
+    "SecP384r1MLKEM1024",
+    "MLKEM768",
+    "MLKEM1024",
+];
+
+/// Resolve allowed HTTP group names through the same table the probe's
+/// per-group enumeration uses. `None` for anything classical or unknown.
+pub(crate) fn http_group(name: &str) -> Option<&'static dyn SupportedKxGroup> {
+    enumeration_group_sets()
+        .into_iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, groups)| groups[0])
+}
+
+/// `pq-doctor http`'s TLS 1.3-only, verified client config. It reuses
+/// [`provider_for`] with the same group table as `--enumerate-groups`; with
+/// `ca` the PEM anchors replace the web roots instead of adding to them.
+pub(crate) fn http_client_config(
+    groups: Vec<&'static dyn SupportedKxGroup>,
+    ca: Option<&std::path::Path>,
+) -> Result<Arc<ClientConfig>> {
+    let roots = if let Some(ca) = ca {
+        let mut roots = RootCertStore::empty();
+        let certs = CertificateDer::pem_file_iter(ca)
+            .with_context(|| format!("reading {}", ca.display()))?
+            .collect::<Result<Vec<_>, _>>()
+            .with_context(|| format!("parsing {}", ca.display()))?;
+        if certs.is_empty() {
+            bail!("{} holds no PEM certificate", ca.display());
+        }
+        for cert in certs {
+            roots
+                .add(cert)
+                .with_context(|| format!("a certificate in {}", ca.display()))?;
+        }
+        roots
+    } else {
+        RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned())
+    };
+    let mut cfg = ClientConfig::builder_with_provider(provider_for(groups))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .context("building the TLS 1.3 config")?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(Arc::new(cfg))
+}
+
 fn config_versions(
     groups: Vec<&'static dyn SupportedKxGroup>,
     tls_versions: TlsVersions,
@@ -379,9 +442,7 @@ fn config_versions(
     Arc<RecordingVerifier>,
     Arc<RecordingClientAuth>,
 )> {
-    let mut provider = aws_lc_rs::default_provider();
-    provider.kx_groups = groups;
-    let provider = Arc::new(provider);
+    let provider = provider_for(groups);
     let verifier = Arc::new(RecordingVerifier {
         provider: provider.clone(),
         scheme: Mutex::new(None),

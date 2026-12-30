@@ -26,7 +26,7 @@ mkdir -p "$out/completions" "$out/man"
 
 for f in "$out"/completions/pq-doctor.bash "$out"/completions/pq-doctor.zsh \
     "$out"/completions/pq-doctor.fish "$out"/completions/pq-doctor.ps1 "$out"/man/pq-doctor.1; do
-    for word in scan probe heal pcap app; do
+    for word in scan probe heal pcap app http; do
         grep -q "$word" "$f" || { echo "shell_files.sh: $f does not mention '$word'" >&2; exit 1; }
     done
 done

@@ -54,5 +54,13 @@ with a Java 25 update that contains the hybrid group (the measured Temurin 25 LT
 GnuTLS needs a build with its ML-KEM provider (leancrypto) or a newer upstream release, and
 Java 21 LTS callers need a newer JDK line or a different TLS provider.
 
+## Upstream
+
+Apache Kafka tracks the wider PQC TLS work in [KAFKA-20728](https://issues.apache.org/jira/browse/KAFKA-20728):
+adding `SSLParameters.setNamedGroups()` support and an `ssl.named.groups` setting. The ticket
+comments record a drafted KIP-1376 and proposed PR #22865; it remains open. That matches the
+measured default: the bundled JDK supplies the available named groups, and this Kafka image does
+not add ML-KEM groups itself.
+
 **Scope:** measured the pinned images above; newer Kafka images, distributions that build GnuTLS
 with leancrypto, and other Java 21 vendors were not part of this check.

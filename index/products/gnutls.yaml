@@ -14,7 +14,7 @@ version_command: gnutls-cli --version | head -1
 published: true
 added_at: '2026-12-26'
 artifact_label: The GnuTLS {version} test image built by pq-doctor
-cause: GnuTLS chooses groups in its own library. The measured Alpine 3.8.14 build has no ML-KEM groups, so adding `+X25519MLKEM768` to the priority string fails; a build with leancrypto is needed. Check yours with `gnutls-cli --version`.
+cause: GnuTLS chooses groups in its own library. The measured Alpine Linux gnutls 3.8.14 package is built without ML-KEM groups, so adding `+X25519MLKEM768` to the priority string fails; a build with leancrypto is needed. Check yours with `gnutls-cli --version`.
 tls_library: GnuTLS
 tls_probe: gnutls-cli --version | head -1 | awk '{print $2}'
 cases:

@@ -1,0 +1,72 @@
+id: okhttp
+name: OkHttp
+category: mobile
+homepage: https://square.github.io/okhttp/
+security_contact: https://github.com/fakiolinho/pq-doctor/security/policy
+wave: 6
+line_depth: 2
+summary: OkHttp default client configuration, latest release lines, on the oldest
+  and newest measured Android API levels.
+published: false
+added_at: '2026-12-30'
+check_command: pq-doctor scan --online
+tls_stack_kind: Decided from two captured ClientHellos after measurement.
+tls_library: OkHttp
+cause: Whether this client follows the operating system stack or carries a bundled
+  TLS stack is decided from two captured ClientHellos across the oldest and newest
+  measured OS versions; no cause is assumed before measurement.
+cases:
+- version: '5.5'
+  platform: system-images;android-29;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/OkHttpTest.java
+  api_level: 29
+  image_flavor: google_apis
+  library_version: 5.5.1
+  evidence_level: emulator
+  config: default
+  variant: api-29-google-apis
+- version: '5.5'
+  platform: system-images;android-36;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/OkHttpTest.java
+  api_level: 36
+  image_flavor: google_apis
+  library_version: 5.5.1
+  evidence_level: emulator
+  config: default
+  variant: api-36-google-apis
+- version: '5.4'
+  platform: system-images;android-29;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/OkHttpTest.java
+  api_level: 29
+  image_flavor: google_apis
+  library_version: 5.4.0
+  evidence_level: emulator
+  config: default
+  variant: api-29-google-apis
+- version: '5.4'
+  platform: system-images;android-36;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/OkHttpTest.java
+  api_level: 36
+  image_flavor: google_apis
+  library_version: 5.4.0
+  evidence_level: emulator
+  config: default
+  variant: api-36-google-apis
+asserted: []
+artifact_label: The {name} {version} mobile test case

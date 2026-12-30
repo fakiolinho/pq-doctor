@@ -55,6 +55,20 @@ classical `X25519` group complete normally. Neither server can negotiate a hybri
 a client offering only `X25519MLKEM768` is rejected with a fatal alert. The original Not PQ ready
 verdict is confirmed.
 
+## Upstream
+
+[RabbitMQ issue 16748](https://github.com/rabbitmq/rabbitmq-server/issues/16748) is closed. RabbitMQ
+maintainer `michaelklishin` wrote:
+
+> RabbitMQ does not implement TLS and we explicitly state that Erlang 28 is not fully supported at the moment.
+
+In a later comment on the same issue he added:
+
+> `ssl` app's default list of supported groups already lists `x25519mlkem768`, `secp256r1mlkem768`, `secp384r1mlkem1024`, so unless a good enough reason to exclude some specific groups, a RabbitMQ user would not need to do anything beyond running on Erlang 28.5.x with TLS support enabled at compilation time.
+
+This confirms the index's deciding component: RabbitMQ's TLS comes from Erlang/OTP, so the
+measured RabbitMQ 4.3 result follows its OTP 27 runtime and RabbitMQ 4.4 follows OTP 29.
+
 The rerunnable script is at
 [index/reports/verify-kafka-rabbitmq-fatal-alerts.sh](https://github.com/fakiolinho/pq-doctor/blob/main/index/reports/verify-kafka-rabbitmq-fatal-alerts.sh).
 
