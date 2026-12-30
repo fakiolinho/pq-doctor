@@ -1640,8 +1640,7 @@ fn code_without_declared_node_shows_logo_and_target_versions() {
     assert!(text.contains("█▀▀▄ ▄▀▀█"), "{text}");
     assert!(text.contains("Node version not declared"), "{text}");
     assert!(text.contains("@types/node ^24.1.0"), "{text}");
-    assert!(text.contains("Node 24.x LTS"), "{text}");
-    assert!(text.contains("22.20+ LTS"), "{text}");
+    assert!(text.contains("Node 22.20+ or 24+"), "{text}");
     assert!(text.contains("engines.node"), "{text}");
     assert!(text.contains("src/server.ts:1"), "{text}");
     assert!(text.contains("Nothing to judge (exit 3)"), "{text}");
@@ -1686,7 +1685,7 @@ fn code_writes_github_summary_and_annotations() {
         err.contains("::notice file=src/server.ts,line=1,title=pq-doctor · Node runtime TLS::"),
         "{err}"
     );
-    assert!(err.contains("Node 24.x LTS"), "{err}");
+    assert!(err.contains("Node 22.20+ or 24+"), "{err}");
     let md = fs::read_to_string(&summary).unwrap();
     assert!(md.starts_with("## pq-doctor · code\n"), "{md}");
     assert!(
@@ -1695,7 +1694,7 @@ fn code_writes_github_summary_and_annotations() {
     );
     assert!(md.contains("source scan only"), "{md}");
     assert!(md.contains("| info | Node runtime TLS |"), "{md}");
-    assert!(md.contains("Node 24.x LTS"), "{md}");
+    assert!(md.contains("Node 22.20+ or 24+"), "{md}");
     assert!(md.contains("engines.node"), "{md}");
     assert!(md.contains("node-github-summary"), "{md}");
 

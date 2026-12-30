@@ -639,6 +639,32 @@ class IndexTests(unittest.TestCase):
         script = (ROOT / "scripts" / "check_http_docs.py").read_text()
         self.assertIn('"--live"', script)
 
+    def test_version_table_generator_rejects_line_conflicts(self):
+        import importlib.util, subprocess, sys, tempfile
+        spec = importlib.util.spec_from_file_location("genvt", lib.ROOT / "scripts/generate_version_table.py")
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        cfg = __import__("yaml").safe_load((lib.ROOT / "index/version_thresholds.yaml").read_text())
+        rows = [
+            {"key": "java/25/client/default/a", "version": "25", "role": "client", "config": "default", "verdict": "ready", "version_exact": "25.0.5"},
+            {"key": "java/25/client/default/b", "version": "25", "role": "client", "config": "default", "verdict": "not_ready", "version_exact": "25.0.5"},
+        ]
+        with self.assertRaises(SystemExit) as cm:
+            mod.build_table(rows, cfg)
+        self.assertNotEqual(cm.exception.code, 0)
+        # The PHP 8.1 alpine/debian-cli conflict is expected for base_image products.
+        rows = [
+            {"key": "php/8.1/client/default/alpine", "version": "8.1", "role": "client", "config": "default", "verdict": "not_ready", "version_exact": "8.1.34", "tls_library_version": "3.3.5"},
+            {"key": "php/8.1/client/default/debian-cli", "version": "8.1", "role": "client", "config": "default", "verdict": "ready", "version_exact": "8.1.34", "tls_library_version": "3.5.4"},
+        ]
+        rules, base = mod.build_table(rows, cfg)
+        self.assertEqual(rules, [])
+        self.assertEqual(len(base), 2)
+
+    def test_workflow_versions_have_matching_tags(self):
+        import subprocess, sys
+        r = subprocess.run([sys.executable, str(lib.ROOT / "scripts/check_workflow_versions.py")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_unpublished_mobile_is_hidden_and_home_counts_only_measured(self):
         all_products = lib.load_products()
         mobile = [p for p in all_products if p.get("category") == "mobile"]

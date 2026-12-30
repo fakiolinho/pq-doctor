@@ -4,6 +4,12 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## Unreleased
+
+### Added
+
+- Workflow release-version check tied to tags (`scripts/check_workflow_versions.py`), version threshold file `index/version_thresholds.yaml` with documented/measured evidence and generator conflict checks, base-image `decided_by` lookup, Node/Go verdicts from the version table, and mobile workflow version checks.
+
 ## 0.65.3 - 2026-12-30
 
 ### Added

@@ -1,0 +1,26 @@
+# First-ready thresholds for version-decided products in the Post-Quantum Index.
+# `decided_by`: runtime (java, go), bundled_library (node), library (openssl),
+# base_image (python, ruby, php; the image's OpenSSL decides, no version line threshold).
+products:
+  java: runtime
+  go: runtime
+  node: bundled_library
+  openssl: library
+  python: base_image
+  ruby: base_image
+  php: base_image
+thresholds:
+  - {product: java, line: "25", first_ready: "25.0.5", source: "https://bugs.openjdk.org/browse/JDK-8387671", checked: 2026-12-30, evidence: documented}
+  - {product: java, line: "27", first_ready: "27", source: "https://openjdk.org/jeps/527", checked: 2026-12-30, evidence: documented}
+  - {product: go, line: "1.24", first_ready: "1.24", source: "https://go.dev/doc/go1.24", checked: 2026-12-30, evidence: documented}
+  - {product: go, line: "1.25", first_ready: "1.25", source: "https://go.dev/doc/go1.25", checked: 2026-12-30, evidence: documented}
+  - {product: go, line: "1.26", first_ready: "1.26", source: "https://go.dev/doc/go1.26", checked: 2026-12-30, evidence: documented}
+  - {product: go, line: "1.27", first_ready: "1.27", source: "https://go.dev/doc/go1.27", checked: 2026-12-30, evidence: documented}
+  - {product: node, line: "22", first_ready: "22.20", source: "https://nodejs.org/en/blog/release/v22.20.0", checked: 2026-12-30, evidence: documented}
+  - {product: node, line: "24", first_ready: "24.0", source: "https://nodejs.org/en/blog/release/v24.0.0", checked: 2026-12-30, evidence: documented}
+  - {product: node, line: "25", first_ready: "25.0", source: "https://nodejs.org/en/blog/release/v25.0.0", checked: 2026-12-30, evidence: documented}
+  - {product: node, line: "26", first_ready: "26.0", source: "https://nodejs.org/en/blog/release/v26.0.0", checked: 2026-12-30, evidence: documented}
+  - {product: openssl, line: "3.5", first_ready: "3.5", source: "https://openssl-library.org/news/openssl-3.5-notes/", checked: 2026-12-30, evidence: documented}
+  - {product: openssl, line: "3.6", first_ready: "3.6", source: "https://github.com/openssl/openssl/blob/master/CHANGES.md", checked: 2026-12-30, evidence: documented}
+  - {product: openssl, line: "4.0", first_ready: "4.0", source: "https://github.com/openssl/openssl/blob/master/CHANGES.md", checked: 2026-12-30, evidence: documented}
+  - {product: openssl, line: "4.1", first_ready: "4.1", source: "https://github.com/openssl/openssl/blob/master/CHANGES.md", checked: 2026-12-30, evidence: documented}

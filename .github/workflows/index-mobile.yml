@@ -3,6 +3,9 @@
 # methodology is complete. Failed boots become "could not test" with boot.log.
 name: PQ readiness index — mobile
 
+env:
+  PQ_DOCTOR_VERSION: "0.65.3"
+
 on:
   schedule:
     - cron: "0 6 * * 2"
@@ -50,6 +53,10 @@ jobs:
           - api_level: 36
             image_flavor: google_play
     steps:
+      - name: Check release exists
+        run: |
+          curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" >/dev/null \
+            || { echo "release v${PQ_DOCTOR_VERSION} not found" >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -60,8 +67,8 @@ jobs:
         run: |
           mkdir -p dist
           asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
-          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.3/${asset}"
-          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.3/SHA256SUMS"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${PQ_DOCTOR_VERSION}/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${PQ_DOCTOR_VERSION}/SHA256SUMS"
           (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
           tar -xzf "dist/$asset" -C dist pq-doctor
           chmod +x dist/pq-doctor
@@ -123,12 +130,12 @@ jobs:
               cp out/boot/boot.log "$case_dir/boot.log" 2>/dev/null || true
               uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
                 --product "$product" --case-key "$key" --out-dir "$case_dir" \
-                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.3 \
+                --pq-doctor-bin dist/pq-doctor --pq-doctor-version "$PQ_DOCTOR_VERSION" \
                 --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
             else
               uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
                 --product "$product" --case-key "$key" --out-dir "$case_dir" \
-                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.3 \
+                --pq-doctor-bin dist/pq-doctor --pq-doctor-version "$PQ_DOCTOR_VERSION" \
                 --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
             fi
           done < /tmp/mobile-cases.txt
@@ -161,6 +168,10 @@ jobs:
           - ios_version: "26"
             runner: macos-26
     steps:
+      - name: Check release exists
+        run: |
+          curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" >/dev/null \
+            || { echo "release v${PQ_DOCTOR_VERSION} not found" >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -173,8 +184,6 @@ jobs:
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
           "$(brew --prefix openssl@3)/bin/openssl" version
       - name: Download released pq-doctor binary
-        env:
-          PQ_DOCTOR_VERSION: "0.65.3"
         run: |
           mkdir -p dist
           case "$RUNNER_OS-$RUNNER_ARCH" in
@@ -249,7 +258,7 @@ jobs:
             fi
             uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
               --product "$product" --case-key "$key" --out-dir "$case_dir" \
-              --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.3 \
+              --pq-doctor-bin dist/pq-doctor --pq-doctor-version "$PQ_DOCTOR_VERSION" \
               --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
           done < /tmp/mobile-cases.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

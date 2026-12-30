@@ -197,49 +197,35 @@ pub fn version_support(version: &str) -> (Status, String) {
     let line = m.to_string();
     let rule = crate::version_table::for_line("java", &line);
     let advice = crate::version_table::JAVA_ADVICE;
-    if m >= 27 {
+    let Some(rule) = rule else {
         return (
-            Status::Pq,
-            "X25519MLKEM768 on by default (JEP 527; index Java 27 line ready)".into(),
+            Status::NotPq,
+            format!("no ML-KEM in JSSE in JDK {m}; {advice} is ready"),
         );
-    }
-    if m == 25 {
-        let first = rule.and_then(|r| r.first_ready_patch).unwrap_or("25.0.5");
-        let patch = version
-            .trim_start_matches("1.")
-            .split(['.', '-', '+', '_'])
-            .nth(2)
-            .and_then(|p| p.parse::<u32>().ok());
-        match patch {
-            None => {
-                return (
-                    Status::Unknown,
-                    format!("JDK {line} is ready from {first}; the patch level was not found"),
-                )
-            }
-            Some(p) if p >= 5 => {
-                return (
-                    Status::Pq,
-                    format!("X25519MLKEM768 available from JDK {first} (index Java {line} line ready; backport)"),
-                )
-            }
-            Some(p) => {
-                return (
-                    Status::NotPq,
-                    format!("JDK {line} is ready from {first}; this patch is {line}.0.{p} (index Java {line} line)"),
-                )
-            }
+    };
+    if rule.default_on {
+        let first = rule.first_ready_patch.unwrap_or("");
+        if m >= 27 {
+            return (Status::Pq, format!("X25519MLKEM768 on by default (JEP 527; index Java {line} line ready from {first})"));
         }
+        // Patch-level backport: 25.0.5+.
+        let a = crate::version_table::parse_parts_for_java(version);
+        let b = crate::version_table::parse_parts_for_java(first);
+        if a.len() < b.len() {
+            return (
+                Status::Unknown,
+                format!("JDK {line} is ready from {first}; the patch level was not found"),
+            );
+        }
+        if a >= b {
+            return (Status::Pq, format!("X25519MLKEM768 available from JDK {first} (index Java {line} line ready; backport)"));
+        }
+        return (Status::NotPq, format!("JDK {line} is ready from {first}; this version is {version} (index Java {line} line)"));
     }
-    if rule.is_some_and(|r| r.default_on) {
-        return (
-            Status::Pq,
-            format!("X25519MLKEM768 on by default (index Java {line} line ready)"),
-        );
-    }
-    let what = match m {
-        26 => "JDK 26 is not ML-KEM ready in the index; ".to_string(),
-        _ => format!("no ML-KEM in JSSE in JDK {m}; "),
+    let what = if m == 26 {
+        "JDK 26 is not ML-KEM ready in the index; ".to_string()
+    } else {
+        format!("no ML-KEM in JSSE in JDK {m}; ")
     };
     (Status::NotPq, format!("{what}{advice} is ready"))
 }

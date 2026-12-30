@@ -5644,11 +5644,23 @@ mod tests {
             if !products.contains(&product) || r["role"] != "client" || r["config"] != "default" {
                 continue;
             }
-            let rule = version_table::for_case(key)
-                .unwrap_or_else(|| panic!("no version table rule for {key}"));
             let measured_ready = r["verdict"] == "ready";
+            let line = r["version"].as_str().unwrap_or("");
+            let decided = version_table::for_line(product, line)
+                .map(|rule| {
+                    let exact = r["version_exact"].as_str().unwrap_or("");
+                    version_table::evaluate(product, line, exact).unwrap_or(rule.default_on)
+                })
+                .unwrap_or_else(|| {
+                    // base_image products follow the image's OpenSSL version.
+                    version_table::evaluate_version(
+                        "openssl",
+                        r["tls_library_version"].as_str().unwrap_or(""),
+                    )
+                    .unwrap_or(false)
+                });
             assert_eq!(
-                rule.default_on, measured_ready,
+                decided, measured_ready,
                 "version table disagrees with index row {key}"
             );
             checked += 1;
@@ -5657,6 +5669,29 @@ mod tests {
         let java25 = version_table::for_line("java", "25").unwrap();
         assert_eq!(java25.first_ready_patch, Some("25.0.5"));
         assert!(java25.default_on);
+    }
+
+    #[test]
+    fn node_version_table_verdicts_and_advice() {
+        for (engine, ready) in [
+            ("23", false),
+            (">=23", false),
+            ("^23.1.0", false),
+            ("22.20.0", true),
+            ("24", true),
+        ] {
+            assert_eq!(
+                version_table::evaluate_version("node", engine).unwrap_or(false),
+                ready,
+                "{engine}"
+            );
+        }
+        assert!(version_table::NODE_ADVICE.contains("22.20+"));
+        assert!(version_table::base_image_note("php", "8.1")
+            .unwrap()
+            .contains("PHP 8.1 follows the image's OpenSSL: ready on OpenSSL 3.5+"));
+        assert!(version_table::for_line("php", "8.1").is_none());
+        assert!(version_table::GO_ADVICE.contains("1.24+"));
     }
 
     #[test]

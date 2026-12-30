@@ -971,9 +971,9 @@ impl Stack {
                 format!("{rt}: uses {rt}'s TLS library, see the {rt} outbound and versions rows"),
             ),
             Stack::Go { version: (a, b), off } => match off {
-                _ if (*a, *b) < (1, 24) => (
+                _ if !crate::version_table::evaluate_version("go", &format!("{a}.{b}")).unwrap_or(false) => (
                     Some(Status::NotPq),
-                    format!("Go: built with go{a}.{b}, no ML-KEM before Go 1.24"),
+                    format!("Go: built with go{a}.{b}, no ML-KEM by default; needs {}", crate::version_table::GO_ADVICE),
                 ),
                 Some(why) => (
                     Some(Status::NotPq),

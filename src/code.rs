@@ -826,14 +826,11 @@ fn leading_version(v: &str) -> Option<(u32, Option<u32>)> {
 /// Whether a declared Node line is known to bundle OpenSSL 3.5+ (Node 22.20+
 /// or Node 24+). Unpinned ranges like `>=22` do not guarantee the patch.
 fn node_line_is_ready(engine: &str) -> bool {
-    match leading_version(engine) {
-        Some((major, minor)) => major >= 24 || (major == 22 && minor.is_some_and(|m| m >= 20)),
-        None => false,
-    }
+    crate::version_table::evaluate_version("node", engine).unwrap_or(false)
 }
 
 fn node_upgrade_advice(engine: Option<&str>) -> String {
-    let target = "Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS";
+    let target = crate::version_table::NODE_ADVICE;
     match engine {
         None => format!(
             "Upgrade and pin {target}: add \"engines\": {{\"node\": \">=24.0.0\"}} (or \">=22.20.0\") to package.json, or put 24 in .nvmrc."
@@ -843,6 +840,9 @@ fn node_upgrade_advice(engine: Option<&str>) -> String {
         ),
         Some(v) if leading_version(v).is_some_and(|(maj, _)| maj == 22) => format!(
             "Node {v} permits 22.0 to 22.19, which bundle OpenSSL without ML-KEM; pin >=22.20.0 or >=24."
+        ),
+        Some(v) if leading_version(v).is_some_and(|(maj, _)| maj == 23) => format!(
+            "Node 23 bundles OpenSSL without ML-KEM; move to 24 ({target})."
         ),
         Some(v) => format!(
             "Node {v} is below a PQ-ready line; upgrade to {target} and pin >=24.0.0 or >=22.20.0."
@@ -4192,12 +4192,14 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
         Some(v) if node_line_is_ready(v) => node_steps.push(step(
             "Pin the exact Node patch in package.json engines.node and .nvmrc; verify with `node -p process.versions.openssl`.",
         )),
-        Some(_) => node_steps.push(step(
-            "Upgrade to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS, and pin it: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest.",
-        )),
-        None => node_steps.push(step(
-            "Pin Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20).",
-        )),
+        Some(_) => node_steps.push(step(format!(
+            "Upgrade to {}, and pin it: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest.",
+            crate::version_table::NODE_ADVICE
+        ))),
+        None => node_steps.push(step(format!(
+            "Pin {}: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20).",
+            crate::version_table::NODE_ADVICE
+        ))),
     }
     node_steps.push(step(
         "Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime.",
