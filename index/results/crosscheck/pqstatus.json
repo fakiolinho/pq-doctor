@@ -1,20 +1,22 @@
 {
   "format": "postquantumindex-pqstatus-crosscheck/1",
-  "generated_at": "2026-12-26T21:39:38Z",
-  "our_results_generated": "2026-12-26T21:39:38Z",
+  "generated_at": "2026-12-29T13:04:25Z",
+  "our_results_generated": "2026-12-29T08:22:19Z",
   "pqstatus_api": "https://getpqstatus.github.io/pqstatus/api/v1",
-  "pqstatus_generated": "2026-12-26T20:55:40+00:00",
+  "pqstatus_generated": "2026-12-29T13:04:25+00:00",
   "pqstatus_generator": "pqstatus/0.0.0.dev0",
-  "compared": 117,
-  "agree": 117,
-  "disagree": 0,
-  "skipped": 67,
+  "compared": 161,
+  "agree": 160,
+  "disagree": 1,
+  "skipped": 134,
   "products_compared": [
     "alpine",
     "amazon-linux",
     "apache-httpd",
     "bun",
     "caddy",
+    "cassandra",
+    "consul",
     "curl",
     "dart",
     "debian",
@@ -39,9 +41,31 @@
     "rust",
     "traefik",
     "ubuntu",
-    "valkey"
+    "valkey",
+    "vault"
   ],
-  "disagreements": [],
+  "disagreements": [
+    {
+      "key": "mongodb/8.3/server/default/ubuntu2604",
+      "product": "mongodb",
+      "pqstatus_product": "mongodb",
+      "pqstatus_version": "8.3.18",
+      "match": "version line",
+      "ours": "ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": false,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-10T02:26:02+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "dockerfile:index/harness/server-tls/mongodb/Dockerfile.ubuntu2604",
+      "pqstatus_image": "mongo:8.3.18"
+    }
+  ],
   "cases": [
     {
       "key": "alpine/3.21/server/default/test-image",
@@ -59,7 +83,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:33:09+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/alpine:3.21",
       "pqstatus_image": "alpine:3.21.10"
     },
@@ -79,7 +103,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:30:37+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/alpine:3.22",
       "pqstatus_image": "alpine:3.22.8"
     },
@@ -99,7 +123,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:30:34+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/alpine:3.23",
       "pqstatus_image": "alpine:3.23.8"
     },
@@ -119,7 +143,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:30:32+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/alpine:3.24",
       "pqstatus_image": "alpine:3.24.4"
     },
@@ -139,7 +163,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:52:56+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/alpine:3.25",
       "pqstatus_image": "alpine:3.25.1"
     },
@@ -159,7 +183,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T12:37:42+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/amazonlinux:2023",
       "pqstatus_image": "amazonlinux:2023.9.20251208.0"
     },
@@ -179,7 +203,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T17:56:33+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/httpd:2.4.72-alpine",
       "pqstatus_image": "httpd:2.4.72-alpine"
     },
@@ -199,7 +223,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T17:56:37+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/httpd:2.4.72",
       "pqstatus_image": "httpd:2.4.72"
     },
@@ -219,7 +243,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-06T08:30:06+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/oven/bun:1.3.14",
       "pqstatus_image": "oven/bun:1.3.14"
     },
@@ -239,7 +263,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-06T08:30:02+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/oven/bun:1.4.5",
       "pqstatus_image": "oven/bun:1.4.5"
     },
@@ -259,7 +283,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:43:55+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/oven/bun:1.5.0",
       "pqstatus_image": "oven/bun:1.5.0"
     },
@@ -279,7 +303,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:45:43+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/caddy:2.10.2",
       "pqstatus_image": "caddy:2.10.2"
     },
@@ -299,7 +323,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:45:37+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/caddy:2.11.9",
       "pqstatus_image": "caddy:2.11.9"
     },
@@ -319,9 +343,129 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:45:56+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/caddy:2.9.1",
       "pqstatus_image": "caddy:2.9.1"
+    },
+    {
+      "key": "cassandra/4.0/server/default/debian",
+      "product": "cassandra",
+      "pqstatus_product": "cassandra",
+      "pqstatus_version": "4.0.21",
+      "match": "image tag 4.0.21",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-09T04:41:23+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/cassandra:4.0.21",
+      "pqstatus_image": "cassandra:4.0.21"
+    },
+    {
+      "key": "cassandra/4.1/server/default/debian",
+      "product": "cassandra",
+      "pqstatus_product": "cassandra",
+      "pqstatus_version": "4.1.12",
+      "match": "image tag 4.1.12",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-09T04:41:09+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/cassandra:4.1.12",
+      "pqstatus_image": "cassandra:4.1.12"
+    },
+    {
+      "key": "cassandra/5.0/server/default/debian",
+      "product": "cassandra",
+      "pqstatus_product": "cassandra",
+      "pqstatus_version": "5.0.9",
+      "match": "image tag 5.0.9",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "supported_not_default",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-09T04:40:54+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/cassandra:5.0.9",
+      "pqstatus_image": "cassandra:5.0.9"
+    },
+    {
+      "key": "consul/1.21/server/default/alpine",
+      "product": "consul",
+      "pqstatus_product": "consul",
+      "pqstatus_version": "1.21.5",
+      "match": "image tag 1.21.5",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-07T00:26:16+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/hashicorp/consul:1.21.5",
+      "pqstatus_image": "hashicorp/consul:1.21.5"
+    },
+    {
+      "key": "consul/2.0/server/default/alpine",
+      "product": "consul",
+      "pqstatus_product": "consul",
+      "pqstatus_version": "2.0.4",
+      "match": "image tag 2.0.4",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-07T00:26:07+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/hashicorp/consul:2.0.4",
+      "pqstatus_image": "hashicorp/consul:2.0.4"
+    },
+    {
+      "key": "consul/2.1/server/default/alpine",
+      "product": "consul",
+      "pqstatus_product": "consul",
+      "pqstatus_version": "2.1.1",
+      "match": "image tag 2.1.1",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-07T00:26:02+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/hashicorp/consul:2.1.1",
+      "pqstatus_image": "hashicorp/consul:2.1.1"
     },
     {
       "key": "curl/8.13/client/default/alpine",
@@ -339,7 +483,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:23+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.13.0",
       "pqstatus_image": "curlimages/curl:8.13.0"
     },
@@ -359,7 +503,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:21+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.14.1",
       "pqstatus_image": "curlimages/curl:8.14.1"
     },
@@ -379,7 +523,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:19+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.15.0",
       "pqstatus_image": "curlimages/curl:8.15.0"
     },
@@ -399,7 +543,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:17+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.16.0",
       "pqstatus_image": "curlimages/curl:8.16.0"
     },
@@ -419,7 +563,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:16+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.17.0",
       "pqstatus_image": "curlimages/curl:8.17.0"
     },
@@ -439,7 +583,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:14+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.18.0",
       "pqstatus_image": "curlimages/curl:8.18.0"
     },
@@ -459,7 +603,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:12+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.19.0",
       "pqstatus_image": "curlimages/curl:8.19.0"
     },
@@ -479,7 +623,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:10+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.20.0",
       "pqstatus_image": "curlimages/curl:8.20.0"
     },
@@ -499,7 +643,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:09+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.21.0",
       "pqstatus_image": "curlimages/curl:8.21.0"
     },
@@ -519,7 +663,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:07+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.22.0",
       "pqstatus_image": "curlimages/curl:8.22.0"
     },
@@ -539,7 +683,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:05+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.23.0",
       "pqstatus_image": "curlimages/curl:8.23.0"
     },
@@ -559,7 +703,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-16T04:32:04+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/curlimages/curl:8.24.0",
       "pqstatus_image": "curlimages/curl:8.24.0"
     },
@@ -579,7 +723,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T18:32:11+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/dart:3.12.2",
       "pqstatus_image": "dart:3.12.2"
     },
@@ -599,7 +743,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T18:31:22+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/dart:3.13.7",
       "pqstatus_image": "dart:3.13.7"
     },
@@ -619,7 +763,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T11:10:58+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/dart:3.14.5",
       "pqstatus_image": "dart:3.14.4"
     },
@@ -639,7 +783,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:33:27+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/debian:12",
       "pqstatus_image": "debian:12.15"
     },
@@ -659,7 +803,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:30:51+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/debian:13",
       "pqstatus_image": "debian:13.8"
     },
@@ -679,7 +823,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:55+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/denoland/deno:2.3.7",
       "pqstatus_image": "denoland/deno:2.3.7"
     },
@@ -699,7 +843,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:50+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/denoland/deno:2.4.5",
       "pqstatus_image": "denoland/deno:2.4.5"
     },
@@ -719,7 +863,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:45+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/denoland/deno:2.5.7",
       "pqstatus_image": "denoland/deno:2.5.7"
     },
@@ -739,7 +883,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:41+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/denoland/deno:2.6.10",
       "pqstatus_image": "denoland/deno:2.6.10"
     },
@@ -759,7 +903,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:36+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/denoland/deno:2.7.14",
       "pqstatus_image": "denoland/deno:2.7.14"
     },
@@ -779,7 +923,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:31+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/denoland/deno:2.8.3",
       "pqstatus_image": "denoland/deno:2.8.3"
     },
@@ -799,12 +943,52 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:54:50+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/denoland/deno:2.9.10",
       "pqstatus_image": "denoland/deno:2.9.9"
     },
     {
-      "key": "envoy/1.39/server/default/ubuntu",
+      "key": "envoy/1.37/server/default/ubuntu2204",
+      "product": "envoy",
+      "pqstatus_product": "envoy",
+      "pqstatus_version": "v1.37.11",
+      "match": "image tag v1.37.11",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "supported_not_default",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T08:31:01+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/envoyproxy/envoy:v1.37.11",
+      "pqstatus_image": "envoyproxy/envoy:v1.37.11"
+    },
+    {
+      "key": "envoy/1.38/server/default/ubuntu2204",
+      "product": "envoy",
+      "pqstatus_product": "envoy",
+      "pqstatus_version": "v1.38.9",
+      "match": "image tag v1.38.9",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "supported_not_default",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T08:30:56+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/envoyproxy/envoy:v1.38.9",
+      "pqstatus_image": "envoyproxy/envoy:v1.38.9"
+    },
+    {
+      "key": "envoy/1.39/server/default/ubuntu2204",
       "product": "envoy",
       "pqstatus_product": "envoy",
       "pqstatus_version": "v1.39.6",
@@ -819,12 +1003,12 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T08:30:51+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/envoyproxy/envoy:v1.39.6",
       "pqstatus_image": "envoyproxy/envoy:v1.39.6"
     },
     {
-      "key": "envoy/1.40/server/default/ubuntu",
+      "key": "envoy/1.40/server/default/ubuntu2204",
       "product": "envoy",
       "pqstatus_product": "envoy",
       "pqstatus_version": "v1.40.2",
@@ -839,9 +1023,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T08:30:46+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/envoyproxy/envoy:v1.40.2",
       "pqstatus_image": "envoyproxy/envoy:v1.40.2"
+    },
+    {
+      "key": "erlang/27/client/default/alpine325",
+      "product": "erlang",
+      "pqstatus_product": "erlang",
+      "pqstatus_version": "27.3.4.21-slim",
+      "match": "version line",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "secp384r1",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-13T18:01:36+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/erlang:27-alpine",
+      "pqstatus_image": "erlang:27.3.4.21-slim"
     },
     {
       "key": "erlang/27/client/default/debian",
@@ -859,7 +1063,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T18:01:36+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/erlang:27",
       "pqstatus_image": "erlang:27.3.4.21-slim"
     },
@@ -879,7 +1083,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T05:05:33+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/erlang:28",
       "pqstatus_image": "erlang:28.5.0.9-slim"
     },
@@ -899,7 +1103,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T18:01:17+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/erlang:29",
       "pqstatus_image": "erlang:29.2.0.0-slim"
     },
@@ -919,7 +1123,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T14:29:05+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/fedora:42",
       "pqstatus_image": "fedora:42"
     },
@@ -939,7 +1143,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T14:26:26+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/fedora:43",
       "pqstatus_image": "fedora:43"
     },
@@ -959,7 +1163,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T14:26:15+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/fedora:44",
       "pqstatus_image": "fedora:44"
     },
@@ -979,9 +1183,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T14:26:06+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/fedora:45",
       "pqstatus_image": "fedora:45"
+    },
+    {
+      "key": "go/1.23/client/default/alpine",
+      "product": "go",
+      "pqstatus_product": "go",
+      "pqstatus_version": "1.23.12-alpine",
+      "match": "version line alpine",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": null,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "secp384r1",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T05:47:54+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/golang:1.23-alpine",
+      "pqstatus_image": "golang:1.23.12-alpine"
     },
     {
       "key": "go/1.23/client/default/debian",
@@ -999,9 +1223,29 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:47:54+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/golang:1.23",
       "pqstatus_image": "golang:1.23.12-alpine"
+    },
+    {
+      "key": "go/1.24/client/default/alpine",
+      "product": "go",
+      "pqstatus_product": "go",
+      "pqstatus_version": "1.24.13-alpine",
+      "match": "version line alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T05:47:38+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/golang:1.24-alpine",
+      "pqstatus_image": "golang:1.24.13-alpine"
     },
     {
       "key": "go/1.24/client/default/debian",
@@ -1019,9 +1263,29 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:47:38+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/golang:1.24",
       "pqstatus_image": "golang:1.24.13-alpine"
+    },
+    {
+      "key": "go/1.25/client/default/alpine",
+      "product": "go",
+      "pqstatus_product": "go",
+      "pqstatus_version": "1.25.14-alpine",
+      "match": "version line alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T05:47:17+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/golang:1.25-alpine",
+      "pqstatus_image": "golang:1.25.14-alpine"
     },
     {
       "key": "go/1.25/client/default/debian",
@@ -1039,9 +1303,29 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:47:17+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/golang:1.25",
       "pqstatus_image": "golang:1.25.14-alpine"
+    },
+    {
+      "key": "go/1.26/client/default/alpine",
+      "product": "go",
+      "pqstatus_product": "go",
+      "pqstatus_version": "1.26.12-alpine",
+      "match": "version line alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-09T16:56:14+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/golang:1.26-alpine",
+      "pqstatus_image": "golang:1.26.12-alpine"
     },
     {
       "key": "go/1.26/client/default/debian",
@@ -1059,9 +1343,29 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:56:14+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/golang:1.26",
       "pqstatus_image": "golang:1.26.12-alpine"
+    },
+    {
+      "key": "go/1.27/client/default/alpine",
+      "product": "go",
+      "pqstatus_product": "go",
+      "pqstatus_version": "1.27.5-alpine",
+      "match": "version line alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-09T16:55:55+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/golang:1.27-alpine",
+      "pqstatus_image": "golang:1.27.5-alpine"
     },
     {
       "key": "go/1.27/client/default/debian",
@@ -1079,9 +1383,29 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:55:55+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/golang:1.27",
       "pqstatus_image": "golang:1.27.5-alpine"
+    },
+    {
+      "key": "haproxy/2.8/server/default/alpine",
+      "product": "haproxy",
+      "pqstatus_product": "haproxy",
+      "pqstatus_version": "2.8.34-alpine",
+      "match": "image tag 2.8.34-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-21T10:53:52+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/haproxy:2.8.34-alpine",
+      "pqstatus_image": "haproxy:2.8.34-alpine"
     },
     {
       "key": "haproxy/2.8/server/default/debian",
@@ -1099,9 +1423,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:53:55+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/haproxy:2.8.34-trixie",
       "pqstatus_image": "haproxy:2.8.34"
+    },
+    {
+      "key": "haproxy/3.0/server/default/alpine",
+      "product": "haproxy",
+      "pqstatus_product": "haproxy",
+      "pqstatus_version": "3.0.33-alpine",
+      "match": "image tag 3.0.33-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-21T10:53:45+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/haproxy:3.0.33-alpine",
+      "pqstatus_image": "haproxy:3.0.33-alpine"
     },
     {
       "key": "haproxy/3.0/server/default/debian",
@@ -1119,9 +1463,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:53:49+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/haproxy:3.0.33-trixie",
       "pqstatus_image": "haproxy:3.0.33"
+    },
+    {
+      "key": "haproxy/3.1/server/default/alpine",
+      "product": "haproxy",
+      "pqstatus_product": "haproxy",
+      "pqstatus_version": "3.1.17-alpine",
+      "match": "image tag 3.1.17-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T05:48:40+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/haproxy:3.1.17-alpine",
+      "pqstatus_image": "haproxy:3.1.17-alpine"
     },
     {
       "key": "haproxy/3.1/server/default/debian",
@@ -1139,9 +1503,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:48:44+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/haproxy:3.1.17-trixie",
       "pqstatus_image": "haproxy:3.1.17"
+    },
+    {
+      "key": "haproxy/3.2/server/default/alpine",
+      "product": "haproxy",
+      "pqstatus_product": "haproxy",
+      "pqstatus_version": "3.2.29-alpine",
+      "match": "image tag 3.2.29-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-21T10:53:38+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/haproxy:3.2.29-alpine",
+      "pqstatus_image": "haproxy:3.2.29-alpine"
     },
     {
       "key": "haproxy/3.2/server/default/debian",
@@ -1159,9 +1543,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:53:42+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/haproxy:3.2.29-trixie",
       "pqstatus_image": "haproxy:3.2.29"
+    },
+    {
+      "key": "haproxy/3.3/server/default/alpine",
+      "product": "haproxy",
+      "pqstatus_product": "haproxy",
+      "pqstatus_version": "3.3.20-alpine",
+      "match": "image tag 3.3.20-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-21T10:53:32+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/haproxy:3.3.20-alpine",
+      "pqstatus_image": "haproxy:3.3.20-alpine"
     },
     {
       "key": "haproxy/3.3/server/default/debian",
@@ -1179,9 +1583,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:53:36+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/haproxy:3.3.20-trixie",
       "pqstatus_image": "haproxy:3.3.20"
+    },
+    {
+      "key": "haproxy/3.4/server/default/alpine",
+      "product": "haproxy",
+      "pqstatus_product": "haproxy",
+      "pqstatus_version": "3.4.10-alpine",
+      "match": "image tag 3.4.10-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-21T10:53:25+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/haproxy:3.4.10-alpine",
+      "pqstatus_image": "haproxy:3.4.10-alpine"
     },
     {
       "key": "haproxy/3.4/server/default/debian",
@@ -1199,9 +1623,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:53:29+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/haproxy:3.4.10-trixie",
       "pqstatus_image": "haproxy:3.4.10"
+    },
+    {
+      "key": "haproxy/3.5/server/default/alpine",
+      "product": "haproxy",
+      "pqstatus_product": "haproxy",
+      "pqstatus_version": "3.5.1-alpine",
+      "match": "image tag 3.5.1-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-21T10:53:18+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/haproxy:3.5.1-alpine",
+      "pqstatus_image": "haproxy:3.5.1-alpine"
     },
     {
       "key": "haproxy/3.5/server/default/debian",
@@ -1219,9 +1663,49 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:53:22+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/haproxy:3.5.1-trixie",
       "pqstatus_image": "haproxy:3.5.1"
+    },
+    {
+      "key": "kafka/4.2/server/default/alpine",
+      "product": "kafka",
+      "pqstatus_product": "kafka",
+      "pqstatus_version": "4.2.2",
+      "match": "image tag 4.2.2",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-09T04:37:00+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/apache/kafka:4.2.2",
+      "pqstatus_image": "apache/kafka:4.2.2"
+    },
+    {
+      "key": "kafka/4.3/server/default/alpine",
+      "product": "kafka",
+      "pqstatus_product": "kafka",
+      "pqstatus_version": "4.3.2",
+      "match": "image tag 4.3.2",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-09T04:36:44+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/apache/kafka:4.3.2",
+      "pqstatus_image": "apache/kafka:4.3.2"
     },
     {
       "key": "kafka/4.4/server/default/alpine",
@@ -1239,12 +1723,52 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T04:36:27+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/apache/kafka:4.4.0",
       "pqstatus_image": "apache/kafka:4.4.0"
     },
     {
-      "key": "mongodb/8.3/server/default/ubuntu",
+      "key": "mongodb/7.0/server/default/ubuntu2204",
+      "product": "mongodb",
+      "pqstatus_product": "mongodb",
+      "pqstatus_version": "7.0.50",
+      "match": "version line",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-10T02:28:39+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/mongo:7.0",
+      "pqstatus_image": "mongo:7.0.50"
+    },
+    {
+      "key": "mongodb/8.0/server/default/ubuntu2404",
+      "product": "mongodb",
+      "pqstatus_product": "mongodb",
+      "pqstatus_version": "8.0.40",
+      "match": "version line",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-10T02:27:48+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/mongo:8.0",
+      "pqstatus_image": "mongo:8.0.40"
+    },
+    {
+      "key": "mongodb/8.3/server/default/ubuntu2404",
       "product": "mongodb",
       "pqstatus_product": "mongodb",
       "pqstatus_version": "8.3.18",
@@ -1259,12 +1783,32 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-10T02:26:02+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/mongo:8.3",
       "pqstatus_image": "mongo:8.3.18"
     },
     {
-      "key": "mongodb/9.0/server/default/ubuntu",
+      "key": "mongodb/8.3/server/default/ubuntu2604",
+      "product": "mongodb",
+      "pqstatus_product": "mongodb",
+      "pqstatus_version": "8.3.18",
+      "match": "version line",
+      "ours": "ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": false,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-10T02:26:02+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "dockerfile:index/harness/server-tls/mongodb/Dockerfile.ubuntu2604",
+      "pqstatus_image": "mongo:8.3.18"
+    },
+    {
+      "key": "mongodb/9.0/server/default/ubuntu2604",
       "product": "mongodb",
       "pqstatus_product": "mongodb",
       "pqstatus_version": "9.0.9",
@@ -1279,9 +1823,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-10T02:25:49+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/mongo:9.0",
       "pqstatus_image": "mongo:9.0.9"
+    },
+    {
+      "key": "nginx/1.27/server/default/alpine",
+      "product": "nginx",
+      "pqstatus_product": "nginx",
+      "pqstatus_version": "1.27.5-alpine",
+      "match": "image tag 1.27.5-alpine",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T05:50:47+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/nginx:1.27.5-alpine",
+      "pqstatus_image": "nginx:1.27.5-alpine"
     },
     {
       "key": "nginx/1.27/server/default/debian",
@@ -1299,9 +1863,29 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:50:55+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/nginx:1.27.5",
       "pqstatus_image": "nginx:1.27.5"
+    },
+    {
+      "key": "nginx/1.28/server/default/alpine",
+      "product": "nginx",
+      "pqstatus_product": "nginx",
+      "pqstatus_version": "1.28.1-alpine",
+      "match": "image tag 1.28.1-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T05:55:17+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/nginx:1.28.1-alpine",
+      "pqstatus_image": "nginx:1.28.1-alpine"
     },
     {
       "key": "nginx/1.28/server/default/debian",
@@ -1319,9 +1903,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:55:13+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/nginx:1.28.1",
       "pqstatus_image": "nginx:1.28.1"
+    },
+    {
+      "key": "nginx/1.29/server/default/alpine",
+      "product": "nginx",
+      "pqstatus_product": "nginx",
+      "pqstatus_version": "1.29.8-alpine",
+      "match": "image tag 1.29.8-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T05:50:26+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/nginx:1.29.8-alpine",
+      "pqstatus_image": "nginx:1.29.8-alpine"
     },
     {
       "key": "nginx/1.29/server/default/debian",
@@ -1339,9 +1943,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T05:50:31+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/nginx:1.29.8",
       "pqstatus_image": "nginx:1.29.8"
+    },
+    {
+      "key": "nginx/1.30/server/default/alpine",
+      "product": "nginx",
+      "pqstatus_product": "nginx",
+      "pqstatus_version": "1.30.9-alpine",
+      "match": "image tag 1.30.9-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-13T17:55:08+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/nginx:1.30.9-alpine",
+      "pqstatus_image": "nginx:1.30.9-alpine"
     },
     {
       "key": "nginx/1.30/server/default/debian",
@@ -1359,9 +1983,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T17:55:13+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/nginx:1.30.9",
       "pqstatus_image": "nginx:1.30.9"
+    },
+    {
+      "key": "nginx/1.31/server/default/alpine",
+      "product": "nginx",
+      "pqstatus_product": "nginx",
+      "pqstatus_version": "1.31.11-alpine",
+      "match": "image tag 1.31.11-alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-13T17:55:00+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/nginx:1.31.11-alpine",
+      "pqstatus_image": "nginx:1.31.11-alpine"
     },
     {
       "key": "nginx/1.31/server/default/debian",
@@ -1379,9 +2023,49 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T17:55:05+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/nginx:1.31.11",
       "pqstatus_image": "nginx:1.31.11"
+    },
+    {
+      "key": "node/22/client/default/alpine",
+      "product": "node",
+      "pqstatus_product": "nodejs",
+      "pqstatus_version": "22.24.0-alpine",
+      "match": "version line alpine",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-13T17:59:44+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/node:22-alpine",
+      "pqstatus_image": "node:22.24.0-alpine"
+    },
+    {
+      "key": "node/22/client/default/debian",
+      "product": "node",
+      "pqstatus_product": "nodejs",
+      "pqstatus_version": "22.24.0-alpine",
+      "match": "version line any variant",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-13T17:59:44+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/node:22",
+      "pqstatus_image": "node:22.24.0-alpine"
     },
     {
       "key": "node/23/client/default/alpine",
@@ -1399,8 +2083,28 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T16:58:43+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/node:23-alpine",
+      "pqstatus_image": "node:23.11.1-alpine"
+    },
+    {
+      "key": "node/23/client/default/debian",
+      "product": "node",
+      "pqstatus_product": "nodejs",
+      "pqstatus_version": "23.11.1-alpine",
+      "match": "version line any variant",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": null,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "secp384r1",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-05T16:58:43+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/node:23",
       "pqstatus_image": "node:23.11.1-alpine"
     },
     {
@@ -1419,8 +2123,28 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T17:59:39+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/node:24-alpine",
+      "pqstatus_image": "node:24.24.0-alpine"
+    },
+    {
+      "key": "node/24/client/default/debian",
+      "product": "node",
+      "pqstatus_product": "nodejs",
+      "pqstatus_version": "24.24.0-alpine",
+      "match": "version line any variant",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-13T17:59:39+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/node:24",
       "pqstatus_image": "node:24.24.0-alpine"
     },
     {
@@ -1439,8 +2163,28 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T16:56:52+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/node:25-alpine",
+      "pqstatus_image": "node:25.9.0-alpine"
+    },
+    {
+      "key": "node/25/client/default/debian",
+      "product": "node",
+      "pqstatus_product": "nodejs",
+      "pqstatus_version": "25.9.0-alpine",
+      "match": "version line any variant",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-05T16:56:52+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/node:25",
       "pqstatus_image": "node:25.9.0-alpine"
     },
     {
@@ -1459,8 +2203,28 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:52:51+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/node:26-alpine",
+      "pqstatus_image": "node:26.15.1-alpine"
+    },
+    {
+      "key": "node/26/client/default/debian",
+      "product": "node",
+      "pqstatus_product": "nodejs",
+      "pqstatus_version": "26.15.1-alpine",
+      "match": "version line any variant",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-21T10:52:51+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/node:26",
       "pqstatus_image": "node:26.15.1-alpine"
     },
     {
@@ -1479,7 +2243,7 @@
       "pqstatus_negotiated": "mlkem768x25519-sha256",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T09:07:33+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "dockerfile:index/harness/server-ssh/openssh/Dockerfile",
       "pqstatus_image": null
     },
@@ -1499,7 +2263,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T12:38:20+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/opensuse/leap:15.6",
       "pqstatus_image": "opensuse/leap:15.6"
     },
@@ -1519,7 +2283,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T12:37:16+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/opensuse/leap:16.0",
       "pqstatus_image": "opensuse/leap:16.0"
     },
@@ -1539,7 +2303,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T12:37:12+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/opensuse/leap:16.1",
       "pqstatus_image": "opensuse/leap:16.1"
     },
@@ -1559,7 +2323,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:32:26+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/php:8.1-cli",
       "pqstatus_image": "php:8.1.34-cli"
     },
@@ -1579,7 +2343,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:52:45+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/php:8.2-cli",
       "pqstatus_image": "php:8.2.37-cli"
     },
@@ -1599,7 +2363,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:52:36+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/php:8.3-cli",
       "pqstatus_image": "php:8.3.38-cli"
     },
@@ -1619,7 +2383,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:52:28+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/php:8.4-cli",
       "pqstatus_image": "php:8.4.29-cli"
     },
@@ -1639,7 +2403,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:52:19+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/php:8.5-cli",
       "pqstatus_image": "php:8.5.14-cli"
     },
@@ -1659,7 +2423,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T10:52:09+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/php:8.6-cli",
       "pqstatus_image": "php:8.6.1-cli"
     },
@@ -1679,7 +2443,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T04:47:27+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/python:3.10-slim",
       "pqstatus_image": "python:3.10.22-slim"
     },
@@ -1699,7 +2463,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T04:47:26+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/python:3.11-slim",
       "pqstatus_image": "python:3.11.18-slim"
     },
@@ -1719,7 +2483,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T04:47:24+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/python:3.12-slim",
       "pqstatus_image": "python:3.12.16-slim"
     },
@@ -1739,7 +2503,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T04:47:22+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/python:3.13-slim",
       "pqstatus_image": "python:3.13.18-slim"
     },
@@ -1759,7 +2523,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:59:07+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/python:3.14-slim",
       "pqstatus_image": "python:3.14.11-slim"
     },
@@ -1779,12 +2543,12 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:59:02+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/python:3.15-slim",
       "pqstatus_image": "python:3.15.3-slim"
     },
     {
-      "key": "rabbitmq/4.3/server/default/ubuntu",
+      "key": "rabbitmq/4.3/server/default/ubuntu2404",
       "product": "rabbitmq",
       "pqstatus_product": "rabbitmq",
       "pqstatus_version": "4.3.9",
@@ -1799,12 +2563,12 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T11:21:39+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/rabbitmq:4.3",
       "pqstatus_image": "rabbitmq:4.3.9"
     },
     {
-      "key": "rabbitmq/4.4/server/default/ubuntu",
+      "key": "rabbitmq/4.4/server/default/ubuntu2604",
       "product": "rabbitmq",
       "pqstatus_product": "rabbitmq",
       "pqstatus_version": "4.4.2",
@@ -1819,9 +2583,49 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T11:21:29+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/rabbitmq:4.4",
       "pqstatus_image": "rabbitmq:4.4.2"
+    },
+    {
+      "key": "redis/7.2/server/default/debian",
+      "product": "redis",
+      "pqstatus_product": "redis",
+      "pqstatus_version": "7.2.17",
+      "match": "version line",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T09:14:50+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/redis:7.2",
+      "pqstatus_image": "redis:7.2.17"
+    },
+    {
+      "key": "redis/7.4/server/default/debian",
+      "product": "redis",
+      "pqstatus_product": "redis",
+      "pqstatus_version": "7.4.12",
+      "match": "version line",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "X25519",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-04T09:14:44+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/redis:7.4",
+      "pqstatus_image": "redis:7.4.12"
     },
     {
       "key": "redis/8.10/server/default/debian",
@@ -1839,7 +2643,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:58:03+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/redis:8.10",
       "pqstatus_image": "redis:8.10.5"
     },
@@ -1859,7 +2663,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:57:54+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/redis:8.12",
       "pqstatus_image": "redis:8.12.2"
     },
@@ -1879,7 +2683,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:58:36+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/redis:8.2",
       "pqstatus_image": "redis:8.2.13"
     },
@@ -1899,7 +2703,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:58:28+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/redis:8.4",
       "pqstatus_image": "redis:8.4.10"
     },
@@ -1919,7 +2723,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:58:20+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/redis:8.6",
       "pqstatus_image": "redis:8.6.10"
     },
@@ -1939,7 +2743,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:58:11+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/redis:8.8",
       "pqstatus_image": "redis:8.8.6"
     },
@@ -1959,9 +2763,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T12:40:13+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/rockylinux/rockylinux:10",
       "pqstatus_image": "rockylinux/rockylinux:10.3"
+    },
+    {
+      "key": "rocky-linux/8/server/default/test-image",
+      "product": "rocky-linux",
+      "pqstatus_product": "rockylinux",
+      "pqstatus_version": "8.10",
+      "match": "version line",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-05T12:42:42+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/rockylinux/rockylinux:8",
+      "pqstatus_image": "rockylinux/rockylinux:8.10"
     },
     {
       "key": "rocky-linux/9/server/default/test-image",
@@ -1979,7 +2803,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T12:40:20+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/rockylinux/rockylinux:9",
       "pqstatus_image": "rockylinux/rockylinux:9.9"
     },
@@ -1999,7 +2823,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:32:20+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/ruby:3.1",
       "pqstatus_image": "ruby:3.1.7-slim"
     },
@@ -2019,7 +2843,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:36+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/ruby:3.2",
       "pqstatus_image": "ruby:3.2.11-slim"
     },
@@ -2039,7 +2863,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:32+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/ruby:3.3",
       "pqstatus_image": "ruby:3.3.14-slim"
     },
@@ -2059,7 +2883,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:28+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/ruby:3.4",
       "pqstatus_image": "ruby:3.4.13-slim"
     },
@@ -2079,7 +2903,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T22:31:24+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/ruby:4.0",
       "pqstatus_image": "ruby:4.0.10-slim"
     },
@@ -2099,7 +2923,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-13T18:02:24+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "dockerfile:index/harness/clients/rust/Dockerfile",
       "pqstatus_image": null
     },
@@ -2119,7 +2943,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T08:28:11+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/traefik:v3.3.7",
       "pqstatus_image": "traefik:v3.3.7"
     },
@@ -2139,7 +2963,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T08:26:18+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/traefik:v3.4.5",
       "pqstatus_image": "traefik:v3.4.5"
     },
@@ -2159,7 +2983,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T08:26:13+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/traefik:v3.5.6",
       "pqstatus_image": "traefik:v3.5.6"
     },
@@ -2179,7 +3003,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-04T08:26:08+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/traefik:v3.6.25",
       "pqstatus_image": "traefik:v3.6.25"
     },
@@ -2199,7 +3023,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T11:18:18+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/traefik:v3.7.23",
       "pqstatus_image": "traefik:v3.7.23"
     },
@@ -2219,9 +3043,29 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-21T11:18:14+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/traefik:v3.8.3",
       "pqstatus_image": "traefik:v3.8.3"
+    },
+    {
+      "key": "ubuntu/22.04/server/default/test-image",
+      "product": "ubuntu",
+      "pqstatus_product": "ubuntu",
+      "pqstatus_version": "22.04",
+      "match": "image tag 22.04",
+      "ours": "not_ready",
+      "pqstatus": "not_ready",
+      "pqstatus_state": "unsupported",
+      "pqstatus_default": false,
+      "agree": true,
+      "our_verdict": "not_ready",
+      "our_key_exchange": "",
+      "pqstatus_negotiated": null,
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-05T09:35:52+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/library/ubuntu:22.04",
+      "pqstatus_image": "ubuntu:22.04"
     },
     {
       "key": "ubuntu/24.04/server/default/test-image",
@@ -2239,7 +3083,7 @@
       "pqstatus_negotiated": null,
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:33:15+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/ubuntu:24.04",
       "pqstatus_image": "ubuntu:24.04"
     },
@@ -2259,7 +3103,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-05T09:30:37+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/library/ubuntu:26.04",
       "pqstatus_image": "ubuntu:26.04"
     },
@@ -2279,7 +3123,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:57:45+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/valkey/valkey:7.2",
       "pqstatus_image": "valkey/valkey:7.2.17"
     },
@@ -2299,7 +3143,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:57:38+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/valkey/valkey:8.0",
       "pqstatus_image": "valkey/valkey:8.0.14"
     },
@@ -2319,7 +3163,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:57:31+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/valkey/valkey:8.1",
       "pqstatus_image": "valkey/valkey:8.1.13"
     },
@@ -2339,7 +3183,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:57:23+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/valkey/valkey:9.0",
       "pqstatus_image": "valkey/valkey:9.0.9"
     },
@@ -2359,7 +3203,7 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:57:16+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/valkey/valkey:9.1",
       "pqstatus_image": "valkey/valkey:9.1.5"
     },
@@ -2379,12 +3223,76 @@
       "pqstatus_negotiated": "X25519MLKEM768",
       "pqstatus_method": "certified",
       "pqstatus_checked_at": "2026-12-09T16:57:08+00:00",
-      "our_tested_at": "2026-12-26T21:39:38Z",
+      "our_tested_at": "2026-12-29T08:02:28Z",
       "our_platform": "docker.io/valkey/valkey:9.2",
       "pqstatus_image": "valkey/valkey:9.2.2"
+    },
+    {
+      "key": "vault/1.21/server/default/alpine",
+      "product": "vault",
+      "pqstatus_product": "vault",
+      "pqstatus_version": "1.21.4",
+      "match": "image tag 1.21.4",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-06T22:27:59+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/hashicorp/vault:1.21.4",
+      "pqstatus_image": "hashicorp/vault:1.21.4"
+    },
+    {
+      "key": "vault/2.0/server/default/alpine",
+      "product": "vault",
+      "pqstatus_product": "vault",
+      "pqstatus_version": "2.0.4",
+      "match": "image tag 2.0.4",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-06T22:27:49+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/hashicorp/vault:2.0.4",
+      "pqstatus_image": "hashicorp/vault:2.0.4"
+    },
+    {
+      "key": "vault/2.1/server/default/alpine",
+      "product": "vault",
+      "pqstatus_product": "vault",
+      "pqstatus_version": "2.1.2",
+      "match": "image tag 2.1.2",
+      "ours": "ready",
+      "pqstatus": "ready",
+      "pqstatus_state": "supported_by_default",
+      "pqstatus_default": true,
+      "agree": true,
+      "our_verdict": "ready",
+      "our_key_exchange": "X25519MLKEM768",
+      "pqstatus_negotiated": "X25519MLKEM768",
+      "pqstatus_method": "certified",
+      "pqstatus_checked_at": "2026-12-06T22:27:40+00:00",
+      "our_tested_at": "2026-12-29T08:02:28Z",
+      "our_platform": "docker.io/hashicorp/vault:2.1.2",
+      "pqstatus_image": "hashicorp/vault:2.1.2"
     }
   ],
   "skipped_cases": [
+    {
+      "key": "amazon-linux/2023/server/policy-pq/test-image",
+      "reason": "configured case; pqstatus compares stock behavior"
+    },
     {
       "key": "apache-httpd/2.4/server/cnsa2/alpine",
       "reason": "configured case; pqstatus compares stock behavior"
@@ -2406,6 +3314,22 @@
       "reason": "product not in pqstatus"
     },
     {
+      "key": "aws-lc/5.14/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "bitcoin-core/31.3/server/default/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "bitcoin-core/32.1/server/default/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "boringssl/f24cd3c/client/default/source",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
       "key": "centos-stream/10/server/default/test-image",
       "reason": "artifact not found in pqstatus (not found)"
     },
@@ -2414,12 +3338,40 @@
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
-      "key": "dotnet/10/client/default/ubuntu",
+      "key": "centos-stream/9/server/policy-pq/test-image",
+      "reason": "configured case; pqstatus compares stock behavior"
+    },
+    {
+      "key": "clickhouse/26.10/server/default/alpine",
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
-      "key": "dotnet/11/client/default/ubuntu",
+      "key": "clickhouse/26.12/server/default/alpine",
       "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "clickhouse/26.8/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "dotnet/10/client/default/ubuntu2404",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "dotnet/10/client/default/ubuntu2604",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "dotnet/11/client/default/ubuntu2604",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "dotnet/8/client/default/debian12",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "elixir/1.16/client/default/debian-slim",
+      "reason": "product not in pqstatus"
     },
     {
       "key": "elixir/1.17/client/default/debian-slim",
@@ -2438,7 +3390,27 @@
       "reason": "product not in pqstatus"
     },
     {
+      "key": "etcd/3.5/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "etcd/3.6/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "etcd/3.7/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "ethereum-geth/1.17/server/default/alltools",
+      "reason": "product not in pqstatus"
+    },
+    {
       "key": "gnutls/3.8/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "haproxy/2.4/server/default/alpine",
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
@@ -2446,8 +3418,16 @@
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
+      "key": "haproxy/2.6/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
       "key": "haproxy/2.6/server/default/debian",
       "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "java/17/client/default/temurin-jdk",
+      "reason": "product not in pqstatus"
     },
     {
       "key": "java/21/client/default/temurin-jdk",
@@ -2466,7 +3446,27 @@
       "reason": "product not in pqstatus"
     },
     {
+      "key": "libressl/4.4/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "mariadb/10.11/server/default/ubuntu2204",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "mariadb/11.4/server/default/ubuntu2404",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "mariadb/11.8/server/default/ubuntu2404",
+      "reason": "product not in pqstatus"
+    },
+    {
       "key": "mariadb/12.3/server/default/noble",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "mariadb/12.3/server/default/ubi10",
       "reason": "product not in pqstatus"
     },
     {
@@ -2483,6 +3483,10 @@
     },
     {
       "key": "mysql/26.7/server/default/oraclelinux",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "mysql/8.4/server/default/oraclelinux",
       "reason": "product not in pqstatus"
     },
     {
@@ -2503,6 +3507,14 @@
     },
     {
       "key": "nats/2.15/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "node/20/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "node/20/client/default/debian",
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
@@ -2622,11 +3634,87 @@
       "reason": "product not in pqstatus"
     },
     {
+      "key": "perl/5.44/client/default/debian-trixie",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "php/8.0/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
       "key": "php/8.0/client/default/debian-cli",
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
+      "key": "php/8.1/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "php/8.2/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "php/8.3/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "php/8.4/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "php/8.5/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "php/8.6/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "postgresql/15/server/default/alpine",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/15/server/default/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/16/server/default/alpine",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/16/server/default/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/17/server/default/alpine",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/17/server/default/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/18/server/default/alpine",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/18/server/default/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/18/server/ssl_groups/alpine",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/18/server/ssl_groups/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
       "key": "postgresql/19/server/default/alpine",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "postgresql/19/server/default/debian",
       "reason": "product not in pqstatus"
     },
     {
@@ -2634,7 +3722,43 @@
       "reason": "product not in pqstatus"
     },
     {
+      "key": "postgresql/19/server/ssl_groups/debian",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "python/3.10/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "python/3.11/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "python/3.12/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "python/3.13/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "python/3.14/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "python/3.15/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "python/3.8/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
       "key": "python/3.8/client/default/debian-slim",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "python/3.9/client/default/alpine",
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
@@ -2642,16 +3766,64 @@
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
+      "key": "redis/6.2/server/default/debian",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "rocky-linux/9/server/policy-pq/test-image",
+      "reason": "configured case; pqstatus compares stock behavior"
+    },
+    {
+      "key": "ruby/3.1/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "ruby/3.2/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "ruby/3.3/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "ruby/3.4/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "ruby/4.0/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
       "key": "rust/0.22/client/default/rustls-test",
       "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "solana/1.18/server/default/cli",
+      "reason": "product not in pqstatus"
+    },
+    {
+      "key": "strongswan/6.1/server/default/alpine",
+      "reason": "product not in pqstatus"
     },
     {
       "key": "ubuntu/26.10/server/default/test-image",
       "reason": "artifact not found in pqstatus (not found)"
     },
     {
+      "key": "vault/2.2/server/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
+    },
+    {
+      "key": "wireguard/1.0/server/default/test-image",
+      "reason": "product not in pqstatus"
+    },
+    {
       "key": "wolfi/rolling/server/default/test-image",
       "reason": "product not in pqstatus"
+    },
+    {
+      "key": "wolfssl/5.9/client/default/alpine",
+      "reason": "artifact not found in pqstatus (not found)"
     }
   ]
 }
