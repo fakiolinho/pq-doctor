@@ -43,9 +43,27 @@ Go client: exit 0, kex=ML-DSA-65
 Curl control: exit 0, kex=ML-DSA-65
 ```
 
-This shows that Go 1.27 supports ML-DSA certificate authentication, but has an interoperability gap with the OpenSSL 3.5.10 test server in this configuration. The index records both Go 1.27 rows as **Could not test** with manual review status `interop_gap`, not as a client refusal.
+This shows that Go 1.27 supports ML-DSA certificate authentication, but has an interoperability gap with the OpenSSL 3.5.10 test server in this configuration. The index records both Go 1.27 rows as **Fails with some servers** (`interop_gap`), not as a client refusal.
 
-**Scope:** measured Go 1.27.5 (`golang:1.27` and `golang:1.27-alpine`) against OpenSSL 3.5.10 and Go 1.27.5 servers with the repository ML-DSA-65 test certificate on 2026-12-30. Other Go patch releases, other certificate chains and other TLS servers were not part of this check.
+**Scope:** one Go release (1.27.5), one OpenSSL release (3.5.10), one certificate profile. Not tested: other Go releases, other OpenSSL or TLS server releases, other CAs, other key sizes, real certificate chains, or middlebox behaviour.
+
+## Prior discussion
+
+The Go source points to [go.dev/issue/82536](https://go.dev/issue/82536).
+
+Summary of the issue: to be filled by the maintainer after reading.
+
+## Behaviour
+
+Go 1.27 omits ML-DSA from `signature_algorithms_cert` on purpose, as documented in its `crypto/tls` source. OpenSSL 3.5.10 enforces the extension when selecting the certificate signature algorithm, so it stops before ServerHello when the extension excludes the leaf certificate's ML-DSA signature. A Go 1.27.5 server does not apply that restriction and completes the same all-ML-DSA chain.
+
+## Mixed chain control
+
+The second test chain has the same ML-DSA-65 leaf key and subject, signed by a classical ECDSA P-256 CA. Go 1.27.5 completes this mixed chain against the same OpenSSL 3.5.10 server, which shows that the failure is tied to the certificate signature algorithm and the `signature_algorithms_cert` extension, not to ML-DSA key support.
+
+- Mixed run transcript: [go-1.27-mixed-run.txt](/data/evidence/go-1.27-mldsa-clienthello/go-1.27-mixed-run.txt)
+- Mixed run ClientHello bytes: [go-1.27-mixed-clienthello.hex](/data/evidence/go-1.27-mldsa-clienthello/go-1.27-mixed-clienthello.hex)
+- Mixed run ClientHello summary: [go-1.27-mixed-clienthello.json](/data/evidence/go-1.27-mldsa-clienthello/go-1.27-mixed-clienthello.json)
 
 ## Evidence links
 
@@ -53,5 +71,5 @@ This shows that Go 1.27 supports ML-DSA certificate authentication, but has an i
 - [Go raw ClientHello bytes](/data/evidence/go-1.27-mldsa-clienthello/go-1.27-debian-clienthello.hex)
 - [curl raw ClientHello bytes](/data/evidence/go-1.27-mldsa-clienthello/curl-clienthello.hex)
 - [Go server control transcript](/data/evidence/go-1.27-mldsa-clienthello/go-server-control.txt)
-- [Go raw report: Alpine](/data/raw/2026-12-29/go-1.27-client-default-alpine.json)
-- [Go raw report: Debian](/data/raw/2026-12-29/go-1.27-client-default-debian.json)
+- [Go raw report: Alpine](/data/raw/2026-12-30/go-1.27-client-default-alpine.json)
+- [Go raw report: Debian](/data/raw/2026-12-30/go-1.27-client-default-debian.json)

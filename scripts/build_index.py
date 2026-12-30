@@ -842,7 +842,9 @@ def make_data_page(
             "`latest.json` has `schema_version`, `generated_at`, `pq_doctor_version`, `run_url` and `results[]`. "
             "Each result records the case key, product id, version line and exact tested version, platform and digest, "
             "role, configuration, verdict (`ready`, `partial`, `not_ready`, `unknown`), evidence level, key exchange, "
-            "signature, detail, finding id, pq-doctor version, tested timestamp, run URL and raw report path.",
+            "signature verdict (`ready`, `partial`, `not_ready`, `unknown`, `interop_gap`, `not_measured`), signature detail, "
+            "signature_mldsa_chain and signature_mixed_chain results, ClientHello `signature_algorithms` and "
+            "`signature_algorithms_cert` (null when absent), finding id, pq-doctor version, tested timestamp, run URL and raw report path.",
             "",
             "## Cite",
             "",

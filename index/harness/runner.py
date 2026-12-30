@@ -1195,6 +1195,7 @@ def harness_client_tls(
                     timeout=60,
                     check=False,
                 )
+                time.sleep(0.3)
                 chain_logs = docker("logs", server, check=False, timeout=30)
                 chain_log_text = chain_logs.stderr + "\n" + chain_logs.stdout
                 algorithms = lib.parse_client_hello_signature_algorithms(chain_log_text)

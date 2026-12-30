@@ -3385,7 +3385,18 @@
       "signature": "",
       "signature_default": "",
       "signature_mldsa": "",
-      "signature_algorithms": [],
+      "signature_algorithms": [
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp256r1_sha256",
+        "ecdsa_secp521r1_sha512",
+        "ed25519",
+        "rsa_pss_rsae_sha512",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha256",
+        "rsa_pkcs1_sha512",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha256"
+      ],
       "mldsa_signature_algorithms": [],
       "signature_algorithms_cert": null,
       "mldsa_signature_algorithms_cert": null,
@@ -6062,7 +6073,7 @@
       },
       "stop_point": "before_server_hello",
       "signature_verdict": "interop_gap",
-      "signature_detail": "ML-DSA chain: Server found no common signature algorithm. ML-DSA leaf, classical CA: TLS handshake completed with an ML-DSA-65 leaf certificate signed by a classical ECDSA P-256 CA.",
+      "signature_detail": "Offers ML-DSA-44/65/87 in signature_algorithms but omits ML-DSA from signature_algorithms_cert. Completes with a Go 1.27.5 server. OpenSSL 3.5.10 stops before ServerHello: no suitable signature algorithm.",
       "certificate_key": "",
       "certificate_signature": "",
       "ssh_host_keys": [],
@@ -6085,7 +6096,26 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "report_url": "/reports/go-1.27-mldsa-interop-gap/",
+      "interop_gap_evidence": {
+        "completed": {
+          "server": "Go 1.27.5 crypto/tls server",
+          "handshake": "all-ML-DSA chain: ML-DSA-65 leaf and ML-DSA CA",
+          "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-server-control.txt"
+        },
+        "failed": {
+          "server": "OpenSSL 3.5.10 s_server",
+          "handshake": "all-ML-DSA chain: ML-DSA-65 leaf and ML-DSA CA",
+          "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-1.27-debian-clienthello.hex"
+        }
+      },
+      "manual_review": {
+        "status": "interop_gap",
+        "reason": "Go 1.27.5 omits ML-DSA from signature_algorithms_cert; OpenSSL 3.5.10 stops before ServerHello. A Go 1.27.5 server completes the same all-ML-DSA chain.",
+        "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md",
+        "reviewed_at": "2026-12-30"
+      }
     },
     {
       "key": "go/1.27/client/default/debian",
@@ -6153,7 +6183,7 @@
       },
       "stop_point": "before_server_hello",
       "signature_verdict": "interop_gap",
-      "signature_detail": "ML-DSA chain: Server found no common signature algorithm. ML-DSA leaf, classical CA: TLS handshake completed with an ML-DSA-65 leaf certificate signed by a classical ECDSA P-256 CA.",
+      "signature_detail": "Offers ML-DSA-44/65/87 in signature_algorithms but omits ML-DSA from signature_algorithms_cert. Completes with a Go 1.27.5 server. OpenSSL 3.5.10 stops before ServerHello: no suitable signature algorithm.",
       "certificate_key": "",
       "certificate_signature": "",
       "ssh_host_keys": [],
@@ -6176,7 +6206,26 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "report_url": "/reports/go-1.27-mldsa-interop-gap/",
+      "interop_gap_evidence": {
+        "completed": {
+          "server": "Go 1.27.5 crypto/tls server",
+          "handshake": "all-ML-DSA chain: ML-DSA-65 leaf and ML-DSA CA",
+          "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-server-control.txt"
+        },
+        "failed": {
+          "server": "OpenSSL 3.5.10 s_server",
+          "handshake": "all-ML-DSA chain: ML-DSA-65 leaf and ML-DSA CA",
+          "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-1.27-debian-clienthello.hex"
+        }
+      },
+      "manual_review": {
+        "status": "interop_gap",
+        "reason": "Go 1.27.5 omits ML-DSA from signature_algorithms_cert; OpenSSL 3.5.10 stops before ServerHello. A Go 1.27.5 server completes the same all-ML-DSA chain.",
+        "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md",
+        "reviewed_at": "2026-12-30"
+      }
     },
     {
       "key": "haproxy/2.4/server/default/alpine",

@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
@@ -930,6 +930,37 @@ def shell(
         '<script src="/assets/app.js" defer></script>\n'
         "</body>\n</html>\n"
     )
+
+
+def check_endpoint_history_freshness(
+    history_dir: Path | None = None,
+    now: datetime | None = None,
+    max_age_hours: int = 48,
+) -> str:
+    directory = history_dir or (ROOT / "index" / "endpoints" / "history")
+    newest: datetime | None = None
+    newest_name = ""
+    if directory.exists():
+        for path in sorted(directory.glob("*.json")):
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                payload = {}
+            stamp = str(payload.get("generated_at") or path.stem)
+            parsed = lib.parse_datetime(stamp if "T" in stamp else stamp + "T23:59:59Z")
+            if parsed and (newest is None or parsed > newest):
+                newest = parsed
+                newest_name = path.name
+    current = now or datetime.now(timezone.utc)
+    if newest is None:
+        raise SystemExit("endpoint history check failed: no endpoint history files found")
+    age = current - newest
+    if age > timedelta(hours=max_age_hours):
+        raise SystemExit(
+            f"endpoint history check failed: newest file {newest_name} is {age.total_seconds() / 3600:.1f} hours old "
+            f"(limit {max_age_hours} hours)"
+        )
+    return newest_name
 
 
 def load_endpoints_data() -> dict[str, Any]:
@@ -4678,6 +4709,7 @@ def write_file(path: Path, content: str) -> None:
 
 def main() -> int:
     now = datetime.now(timezone.utc)
+    check_endpoint_history_freshness(now=now)
     config = lib.load_config()
     products = [p for p in lib.load_products() if p.get("published", True) is not False]
     lib.all_case_keys(products)

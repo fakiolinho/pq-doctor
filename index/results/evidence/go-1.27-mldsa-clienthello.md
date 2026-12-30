@@ -47,8 +47,12 @@ Curl control stdout: 'kex=ML-DSA-65\n'
 
 Transcript: `go-1.27-mldsa-clienthello/go-server-control.txt`.
 
+## Mixed chain control
+
+The same Go 1.27.5 client completed the handshake against the mixed chain (ML-DSA-65 leaf signed by a classical ECDSA P-256 CA) on the same OpenSSL 3.5.10 server. The mixed ClientHello bytes are saved in `go-1.27-mixed-clienthello.hex` and the run transcript in `go-1.27-mixed-run.txt`.
+
 ## Classification
 
-This is an interop gap between Go 1.27.5 and OpenSSL 3.5.10 when the server presents an ML-DSA certificate signed by an ML-DSA CA. Go 1.27.5 offers ML-DSA-65 in `signature_algorithms` and completes the handshake with a Go 1.27.5 server. Its ClientHello omits ML-DSA from `signature_algorithms_cert`, and the OpenSSL 3.5.10 server stops after ClientHello before ServerHello with `no suitable signature algorithm`.
+This is an interop gap between Go 1.27.5 and OpenSSL 3.5.10 when the server presents an all-ML-DSA certificate chain. Go 1.27.5 offers ML-DSA-65 in `signature_algorithms` and completes the handshake with a Go 1.27.5 server. Its ClientHello omits ML-DSA from `signature_algorithms_cert`; OpenSSL 3.5.10 enforces that extension and stops before ServerHello with `no suitable signature algorithm`. A Go 1.27.5 server does not enforce that restriction and completes.
 
-Both Go 1.27 rows are recorded as **Could not test** with manual review status `interop_gap`, not as a client refusal. The raw ClientHello bytes, the server trace and the second-server transcript are the evidence.
+Both Go 1.27 rows are recorded as **Fails with some servers** (`interop_gap`), not as a client refusal. The raw ClientHello bytes, the server trace, the mixed-chain capture and the second-server transcript are the evidence.

@@ -283,13 +283,12 @@ class IndexTests(unittest.TestCase):
             self.assertNotIn("load an ML-DSA key", detail, row.get("key"))
             if row.get("signature_verdict") == "not_ready":
                 self.assertTrue(
-                    detail.startswith(
-                        (
-                            "Cannot verify an ML-DSA certificate:",
-                            "Client hello offers no ML-DSA signature algorithm",
-                            "Client hello does not offer ML-DSA-65",
-                        )
-                    ),
+                    detail in (
+                        "Server found no common signature algorithm",
+                        "CA load failed: default build does not include ML-DSA.",
+                    )
+                    or detail.startswith("Client rejected the ML-DSA certificate:")
+                    or detail.startswith("Client rejected the ML-DSA handshake signature:"),
                     row.get("key"),
                 )
 
@@ -344,139 +343,160 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(lib.mldsa_signature_algorithms(algorithms), [])
         self.assertEqual(lib.extract_server_signature_failure(trace_14), "no suitable signature algorithm")
         self.assertEqual(lib.extract_server_signature_failure("peer is incompatible: NoSignatureSchemesInCommon"), "")
-        exact_detail = "Client hello offers no ML-DSA signature algorithm; server: no suitable signature algorithm"
-
-        def write_case(tmp: Path, detail: str, server_error: str = "no suitable signature algorithm") -> Path:
-            raw_path = tmp / "bun-1.3.json"
-            raw = {
-                "findings": [{
-                    "id": "tls:subject-8443",
-                    "check": "outbound-tls",
-                    "signature_verdict": "not_ready",
-                    "signature_detail": detail,
-                    "signature_evidence": {
-                        "client_stderr": "ConnectionRefused",
-                        "server_log": "282D08B3FFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:",
-                        "signature_algorithms": algorithms,
-                        "mldsa_signature_algorithms": [],
-                        "server_error": server_error,
-                    },
-                }],
-                "signature_test": {
-                    "signature_verdict": "not_ready",
-                    "signature_detail": detail,
-                    "signature_algorithms": algorithms,
-                    "mldsa_signature_algorithms": [],
-                },
-            }
-            raw_path.write_text(json.dumps(raw))
-            results_path = tmp / "latest.json"
-            results_path.write_text(json.dumps({
-                "schema_version": "1",
-                "generated_at": "2026-12-30T00:00:00Z",
-                "pq_doctor_version": "0.64.0",
-                "results": [{
-                    "key": "bun/1.3/client/default/debian",
-                    "role": "client",
-                    "signature_verdict": "not_ready",
-                    "signature_detail": detail,
-                    "signature_algorithms": algorithms,
-                    "mldsa_signature_algorithms": [],
-                    "raw_report": str(raw_path),
-                    "build_flags": "",
-                }],
-            }))
-            return results_path
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            index_ci.validate_signature_evidence(write_case(tmp_path, exact_detail))
-            with self.assertRaises(SystemExit) as exc:
-                index_ci.validate_signature_evidence(write_case(
-                    tmp_path,
-                    "Client hello offers no ML-DSA signature algorithm; server: peer is incompatible: NoSignatureSchemesInCommon",
-                ))
-            self.assertIn("does not exactly match captured evidence", str(exc.exception))
-            with self.assertRaises(SystemExit) as exc:
-                index_ci.validate_signature_evidence(write_case(
-                    tmp_path,
-                    "Client hello offers no ML-DSA signature algorithm; server: signature algorithm",
-                ))
-            self.assertIn("does not exactly match captured evidence", str(exc.exception))
 
     def test_go_127_interop_gap_manual_review_and_stage_wording(self):
         rows = {row["key"]: row for row in lib.load_results()["results"]}
+        exact = (
+            "Offers ML-DSA-44/65/87 in signature_algorithms but omits ML-DSA from signature_algorithms_cert. "
+            "Completes with a Go 1.27.5 server. OpenSSL 3.5.10 stops before ServerHello: no suitable signature algorithm."
+        )
         for key in ("go/1.27/client/default/alpine", "go/1.27/client/default/debian"):
             row = rows[key]
-            self.assertEqual(row["signature_verdict"], "unknown")
-            self.assertTrue(row["signature_detail"].startswith(
-                "Could not test: handshake stopped after ClientHello before ServerHello;"
-            ))
+            self.assertEqual(row["signature_verdict"], "interop_gap")
+            self.assertEqual(row["signature_detail"], exact)
+            self.assertEqual(row["report_url"], "/reports/go-1.27-mldsa-interop-gap/")
             self.assertIn("ML-DSA-65", row["signature_algorithms"])
             self.assertNotIn("ML-DSA-65", row["signature_algorithms_cert"])
-            self.assertEqual(row["manual_review"]["status"], "interop_gap")
-            self.assertTrue((ROOT / row["manual_review"]["evidence"]).exists())
-        go_raw = json.loads((ROOT / "index/results/raw/2026-12-29/go-1.27-client-default-alpine.json").read_text())
-        go_log = go_raw["findings"][0]["signature_evidence"]["server_log"]
-        cert_algorithms = lib.parse_client_hello_signature_algorithms_cert(go_log)
-        self.assertNotIn("ML-DSA-65", cert_algorithms)
-        curl_raw = json.loads((ROOT / "index/results/raw/2026-12-29/curl-8.13-client-default-alpine.json").read_text())
-        curl_log = curl_raw["findings"][0]["signature_evidence"]["server_log"]
-        self.assertIsNone(lib.parse_client_hello_signature_algorithms_cert(curl_log))
+            self.assertEqual(row["signature_mldsa_chain"]["signature_verdict"], "unknown")
+            self.assertEqual(row["signature_mldsa_chain"]["stop_point"], "before_server_hello")
+            self.assertEqual(row["signature_mixed_chain"]["signature_verdict"], "ready")
+            self.assertEqual(row["signature_mixed_chain"]["stop_point"], "completed")
+            gap = row["interop_gap_evidence"]
+            self.assertNotEqual(gap["completed"]["server"], gap["failed"]["server"])
+            self.assertTrue((ROOT / gap["completed"]["evidence"]).exists())
+            self.assertTrue((ROOT / gap["failed"]["evidence"]).exists())
+        go_raw = json.loads((ROOT / "index/results/raw/2026-12-30/go-1.27-client-default-alpine.json").read_text())
+        go_chain = go_raw["findings"][0]["signature_evidence"]["mldsa_chain"]
+        self.assertNotIn("ML-DSA-65", lib.parse_client_hello_signature_algorithms_cert(go_chain["server_log"]))
+        self.assertEqual(go_raw["findings"][0]["signature_detail"], exact)
+        curl_raw = json.loads((ROOT / "index/results/raw/2026-12-30/curl-8.13-client-default-alpine.json").read_text())
+        curl_chain = curl_raw["findings"][0]["signature_evidence"]["mldsa_chain"]
+        self.assertIsNone(lib.parse_client_hello_signature_algorithms_cert(curl_chain["server_log"]))
+        self.assertIsNone(curl_chain["signature_algorithms_cert"])
         self.assertEqual(lib.client_handshake_stage("", "TLS alert: handshake failure."), "before_client_hello")
-        self.assertEqual(lib.client_handshake_stage(go_log, ""), "after_client_hello")
+        self.assertEqual(lib.client_handshake_stage(go_chain["server_log"], ""), "after_client_hello")
 
-    def test_manual_review_rule_for_client_offering_mldsa(self):
+    def _client_validation_fixture(self, tmp: Path, **overrides: object) -> Path:
         algorithms = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
-        detail = "Cannot verify an ML-DSA certificate: handshake failure."
-
-        def write_case(tmp: Path, manual: dict | None) -> Path:
-            raw_path = tmp / "raw.json"
-            raw_path.write_text(json.dumps({
-                "findings": [{
-                    "signature_verdict": "not_ready",
-                    "signature_detail": detail,
-                    "signature_evidence": {
+        cert_algorithms = out = overrides.get("signature_algorithms_cert") if "signature_algorithms_cert" in overrides else None
+        mldsa_cert = overrides.get("mldsa_signature_algorithms_cert") if "mldsa_signature_algorithms_cert" in overrides else (
+            None if cert_algorithms is None else lib.mldsa_signature_algorithms(cert_algorithms)
+        )
+        mldsa_chain = overrides.get("signature_mldsa_chain") if "signature_mldsa_chain" in overrides else {
+            "signature_verdict": "unknown",
+            "signature_detail": "Server found no common signature algorithm",
+            "stop_point": "before_server_hello",
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ML-DSA-65",
+        }
+        mixed_chain = overrides.get("signature_mixed_chain") if "signature_mixed_chain" in overrides else {
+            "signature_verdict": "ready",
+            "signature_detail": "TLS handshake completed with an ML-DSA-65 leaf certificate signed by a classical ECDSA P-256 CA.",
+            "stop_point": "completed",
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ecdsa-with-SHA256",
+        }
+        gap = overrides.get("interop_gap_evidence") if "interop_gap_evidence" in overrides else {
+            "completed": {
+                "server": "Go 1.27.5 server",
+                "handshake": "all-ML-DSA",
+                "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-server-control.txt",
+            },
+            "failed": {
+                "server": "OpenSSL 3.5.10 s_server",
+                "handshake": "all-ML-DSA",
+                "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-1.27-debian-clienthello.hex",
+            },
+        }
+        row = {
+            "key": "go/1.27/client/default/debian",
+            "role": "client",
+            "signature_verdict": "interop_gap",
+            "signature_detail": "Offers ML-DSA-44/65/87 in signature_algorithms but omits ML-DSA from signature_algorithms_cert.",
+            "signature_algorithms": algorithms,
+            "mldsa_signature_algorithms": algorithms,
+            "signature_algorithms_cert": cert_algorithms,
+            "mldsa_signature_algorithms_cert": mldsa_cert,
+            "signature_mldsa_chain": mldsa_chain,
+            "signature_mixed_chain": mixed_chain,
+            "interop_gap_evidence": gap,
+            "build_flags": "",
+        }
+        row.update({k: v for k, v in overrides.items() if k in ("signature_verdict", "signature_detail", "report_url")})
+        server_log_extra = "" if cert_algorithms is None else (
+            "        extension_type=signature_algorithms_cert(50), length=4\n"
+            "          0000 - 00 02 04 03                                    ....\n"
+        )
+        raw_path = tmp / "raw.json"
+        raw = {
+            "findings": [{
+                "signature_verdict": row["signature_verdict"],
+                "signature_detail": row["signature_detail"],
+                "signature_evidence": {
+                    "mldsa_chain": {
+                        "client_stdout": "",
                         "client_stderr": "remote error: tls: handshake failure",
-                        "server_log": "no suitable signature algorithm",
+                        "client_exit_code": 1,
+                        "server_log": "ClientHello, Length=10\nno suitable signature algorithm\n" + server_log_extra,
                         "signature_algorithms": algorithms,
-                        "signature_algorithms_cert": [],
+                        "signature_algorithms_cert": cert_algorithms,
                     },
-                }],
-                "signature_test": {"signature_verdict": "not_ready", "signature_detail": detail},
-            }))
-            row = {
-                "key": "go/1.27/client/default/debian",
-                "role": "client",
-                "signature_verdict": "not_ready",
-                "signature_detail": detail,
-                "signature_algorithms": algorithms,
-                "mldsa_signature_algorithms": algorithms,
-                "signature_algorithms_cert": [],
-                "raw_report": str(raw_path),
-                "build_flags": "",
-            }
-            if manual is not None:
-                row["manual_review"] = manual
-            results_path = tmp / "latest.json"
-            results_path.write_text(json.dumps({
-                "schema_version": "1",
-                "generated_at": "2026-12-30T00:00:00Z",
-                "pq_doctor_version": "0.64.0",
-                "results": [row],
-            }))
-            return results_path
+                    "mixed_chain": {
+                        "client_stdout": "kex=ML-DSA-65\n",
+                        "client_stderr": "",
+                        "client_exit_code": 0,
+                        "server_log": "ClientHello, Length=10\nCertificateVerify, Length=10\n" + server_log_extra,
+                        "signature_algorithms": algorithms,
+                        "signature_algorithms_cert": cert_algorithms,
+                    },
+                },
+            }],
+            "signature_test": {"signature_verdict": row["signature_verdict"], "signature_detail": row["signature_detail"]},
+        }
+        raw_path.write_text(json.dumps(raw))
+        row["raw_report"] = str(raw_path)
+        results_path = tmp / "latest.json"
+        results_path.write_text(json.dumps({
+            "schema_version": "1",
+            "generated_at": "2026-12-30T00:00:00Z",
+            "pq_doctor_version": "0.64.0",
+            "results": [row],
+        }))
+        return results_path
+
+    def test_validation_interop_gap_rules_and_manual_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
+            index_ci.validate_signature_evidence(self._client_validation_fixture(tmp_path))
             with self.assertRaises(SystemExit) as exc:
-                index_ci.validate_signature_evidence(write_case(tmp_path, None))
-            self.assertIn("requires manual_review", str(exc.exception))
-            manual = {
-                "status": "interop_gap",
-                "reason": "Go 1.27 omits ML-DSA from signature_algorithms_cert.",
-                "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md",
-                "reviewed_at": "2026-12-30",
+                index_ci.validate_signature_evidence(self._client_validation_fixture(
+                    tmp_path, signature_verdict="not_ready", signature_detail="Server found no common signature algorithm"
+                ))
+            self.assertIn("must be interop_gap or could not test", str(exc.exception))
+            same_gap = {
+                "completed": {"server": "OpenSSL", "handshake": "all-ML-DSA", "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md"},
+                "failed": {"server": "OpenSSL", "handshake": "all-ML-DSA", "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md"},
             }
-            index_ci.validate_signature_evidence(write_case(tmp_path, manual))
+            with self.assertRaises(SystemExit) as exc:
+                index_ci.validate_signature_evidence(self._client_validation_fixture(tmp_path, interop_gap_evidence=same_gap))
+            self.assertIn("different server implementations", str(exc.exception))
+            # Absent versus empty signature_algorithms_cert remains distinct.
+            index_ci.validate_signature_evidence(self._client_validation_fixture(tmp_path, signature_algorithms_cert=[]))
+            failed_chain = {
+                "signature_verdict": "unknown",
+                "signature_detail": "Server found no common signature algorithm",
+                "stop_point": "before_server_hello",
+            }
+            with tempfile.TemporaryDirectory() as tmp2:
+                path = self._client_validation_fixture(
+                    Path(tmp2),
+                    signature_verdict="unknown",
+                    signature_detail="Could not test: under investigation",
+                    signature_mldsa_chain=failed_chain,
+                    signature_mixed_chain=failed_chain,
+                    report_url="/reports/go-1.27-mldsa-interop-gap/",
+                )
+                index_ci.validate_signature_evidence(path)
 
     def test_requests_page_uses_usage_ranking_sources(self):
         import build_index_site
@@ -503,15 +523,19 @@ class IndexTests(unittest.TestCase):
             algorithms = row.get("signature_algorithms") or []
             mldsa = row.get("mldsa_signature_algorithms") or []
             self.assertEqual(mldsa, lib.mldsa_signature_algorithms(algorithms), key)
+            self.assertIn("signature_algorithms_cert", row, key)
+            cert_algorithms = row.get("signature_algorithms_cert")
+            self.assertTrue(cert_algorithms is None or isinstance(cert_algorithms, list), key)
+            if cert_algorithms is not None:
+                self.assertEqual(row.get("mldsa_signature_algorithms_cert"), lib.mldsa_signature_algorithms(cert_algorithms), key)
+            else:
+                self.assertIsNone(row.get("mldsa_signature_algorithms_cert"), key)
+            self.assertIsInstance(row.get("signature_mldsa_chain"), dict, key)
+            self.assertIsInstance(row.get("signature_mixed_chain"), dict, key)
             if row.get("signature_verdict") == "ready":
                 self.assertIn("ML-DSA-65", algorithms, key)
             if not algorithms:
-                detail = str(row.get("signature_detail") or "")
-                self.assertTrue(
-                    "default build does not include ML-DSA" in detail
-                    or detail.startswith("Client hello offers no ML-DSA signature algorithm"),
-                    key,
-                )
+                self.assertIn(row["signature_mldsa_chain"]["stop_point"], ("before_client_hello", "before_server_hello"), key)
 
     def test_no_mldsa_certificate_with_classical_handshake_signature(self):
         results = lib.load_results()["results"]
@@ -889,6 +913,49 @@ class IndexTests(unittest.TestCase):
                 "ready": 2, "not_ready": 1, "total": 4, "date": "2027-01-02", "pq_doctor_version": "0.64.0",
             })
 
+    def test_signature_algorithms_cert_absent_vs_empty_and_stop_point_wordings(self):
+        absent = "extension_type=signature_algorithms(13), length=4\n" \
+                 "          ecdsa_secp256r1_sha256 (0x0403)\n" \
+                 "          rsa_pss_rsae_sha256 (0x0804)\n"
+        self.assertIsNone(lib.parse_client_hello_signature_algorithms_cert(absent))
+        empty_trace = absent + (
+            "        extension_type=signature_algorithms_cert(50), length=2\n"
+            "          0000 - 00 00                                             ..\n"
+        )
+        self.assertEqual(lib.parse_client_hello_signature_algorithms_cert(empty_trace), [])
+        self.assertEqual(lib.client_failure_detail("before_server_hello"),
+                         "Server found no common signature algorithm")
+        self.assertEqual(lib.client_failure_detail("after_certificate", "handshake failure"),
+                         "Client rejected the ML-DSA certificate: handshake failure")
+        self.assertEqual(lib.client_failure_detail("after_certificate_verify", "decrypt error"),
+                         "Client rejected the ML-DSA handshake signature: decrypt error")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\nCertificate, Length=10\nCertificateVerify", False),
+                         "after_certificate_verify")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\nCertificate, Length=10\n", False),
+                         "after_certificate")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\n", False),
+                         "before_server_hello")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\n", True), "completed")
+
+    def test_endpoint_history_freshness_check(self):
+        import build_index_site
+        from datetime import datetime, timezone
+
+        with tempfile.TemporaryDirectory() as tmp:
+            history = Path(tmp)
+            (history / "2026-12-30.json").write_text(json.dumps({"generated_at": "2026-12-30T04:00:00Z"}))
+            self.assertEqual(
+                build_index_site.check_endpoint_history_freshness(
+                    history_dir=history, now=datetime(2026, 12, 31, 12, tzinfo=timezone.utc)
+                ),
+                "2026-12-30.json",
+            )
+            with self.assertRaises(SystemExit) as exc:
+                build_index_site.check_endpoint_history_freshness(
+                    history_dir=history, now=datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
+                )
+            self.assertIn("newest file 2026-12-30.json", str(exc.exception))
+
     def test_notice_code_is_highlighted_and_notice_heading_has_no_top_gap(self):
         import build_index_site
 
@@ -1020,12 +1087,12 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.0.9")
+        self.assertEqual(npm_pkg["version"], "1.1.0")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.0.9"', pyproject)
+        self.assertIn('version = "1.1.0"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.0.9"', init)
+        self.assertIn('__version__ = "1.1.0"', init)
         self.assertIn("def get(", init)
 
     def test_plan_chunks_matrix_under_github_job_limit(self):
