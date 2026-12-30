@@ -1,5 +1,8 @@
 # `pq-doctor http`
 
+!!! warning "Unreleased"
+    `pq-doctor http` is in `main` and will ship in the next release; the latest published release (0.64.0) does not include this command yet.
+
 Send an HTTPS request that requires post-quantum key exchange.
 
 Requires post-quantum key exchange. Certificates and signatures are still classical on almost every public server and are verified as usual.
@@ -75,7 +78,7 @@ Any other name, including every classical group, is rejected at parse time with 
 | Any redirect to `http://` | Fail with exit 1 and name the hop. | Every hop must use HTTPS and reach the verified post-quantum state before its request is written. |
 | More than 10 hops | Fail with exit 1. | Bound the chain and avoid loops. |
 
-Every hop is verified independently. When the next hop is a different host, `Authorization`, `Cookie` and `Proxy-Authorization` are dropped. A request is never retried automatically.
+Every hop is verified independently. When the next hop is a different origin (scheme, host or port), `Authorization`, `Cookie` and `Proxy-Authorization` are dropped. A request is never retried automatically.
 
 ## Exit codes
 

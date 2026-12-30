@@ -1,0 +1,53 @@
+id: ios-network-fw
+name: iOS Network.framework
+category: mobile
+homepage: https://developer.apple.com/documentation/network
+security_contact: https://github.com/fakiolinho/pq-doctor/security/policy
+wave: 6
+line_depth: 1
+summary: Network.framework NWConnection with default TLS options on each measured
+  iOS simulator runtime.
+published: true
+added_at: '2026-12-30'
+check_command: pq-doctor scan --online
+tls_stack_kind: Follows the iOS platform TLS stack through Network.framework, measured
+  per iOS version.
+tls_library: iOS platform TLS
+cause: Network.framework is the platform networking stack; the iOS runtime decides
+  its TLS behavior.
+cases:
+- version: '18'
+  platform: ios-simulator-18
+  role: client
+  harness: mobile-ios
+  target: https://localhost:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/ios/Tests/MobileTests/NetworkFrameworkTests.swift
+  ios_version: '18'
+  evidence_level: simulator
+  config: default
+  variant: simulator
+- version: '26'
+  platform: ios-simulator-26
+  role: client
+  harness: mobile-ios
+  target: https://localhost:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/ios/Tests/MobileTests/NetworkFrameworkTests.swift
+  ios_version: '26'
+  evidence_level: simulator
+  config: default
+  variant: simulator
+- version: '27'
+  platform: ios-simulator-27
+  role: client
+  harness: mobile-ios
+  target: https://localhost:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/ios/Tests/MobileTests/NetworkFrameworkTests.swift
+  ios_version: '27'
+  evidence_level: simulator
+  config: default
+  variant: simulator
+asserted: []
+artifact_label: The {name} {version} mobile test case

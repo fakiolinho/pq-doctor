@@ -306,7 +306,10 @@
             "client-tls",
             "os-runner",
             "cluster",
-            "signing"
+            "signing",
+            "mobile-android",
+            "mobile-ios",
+            "mobile-flutter"
           ]
         },
         "target": {
@@ -386,7 +389,13 @@
             "solana"
           ],
           "description": "Local signing probe for the signing harness, run through `pq-doctor blockchain --probe <name>` inside the pinned image."
-        }
+        },
+        "api_level": { "type": "integer", "minimum": 1, "description": "Android API level for a mobile case." },
+        "ios_version": { "type": "string", "minLength": 1, "description": "iOS major version for a mobile case." },
+        "image_flavor": { "enum": ["aosp", "google_apis", "google_play"], "description": "Android system image flavor." },
+        "library_version": { "type": "string", "minLength": 1, "description": "Pinned networking library version for OkHttp, Cronet or Flutter." },
+        "evidence_level": { "enum": ["emulator", "simulator", "device"], "description": "Expected mobile execution environment; results record the actual level." },
+        "device_model": { "type": "string", "minLength": 1, "description": "Optional physical device model for a device run." }
       },
       "allOf": [
         {

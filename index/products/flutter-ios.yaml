@@ -1,0 +1,44 @@
+id: flutter-ios
+name: Flutter on iOS (dart:io)
+category: mobile
+homepage: https://docs.flutter.dev/
+security_contact: https://github.com/fakiolinho/pq-doctor/security/policy
+wave: 6
+line_depth: 2
+summary: Flutter dart:io HttpClient integration test on the newest measured iOS simulator
+  runtime, latest two stable Flutter releases.
+published: true
+added_at: '2026-12-30'
+check_command: pq-doctor scan --online
+version_command: flutter --version
+tls_stack_kind: Bundles the Dart SDK TLS stack in the Flutter app.
+tls_library: Dart SDK TLS stack
+cause: Flutter dart:io uses the Dart SDK TLS stack in the app; the Flutter release
+  decides the implementation.
+cases:
+- version: '3.50'
+  platform: ios-simulator-27
+  role: client
+  harness: mobile-flutter
+  target: https://localhost:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/flutter/integration_test/client_test.dart
+  ios_version: '27'
+  library_version: '3.50'
+  evidence_level: simulator
+  config: default
+  variant: ios-27-simulator
+- version: '3.47'
+  platform: ios-simulator-27
+  role: client
+  harness: mobile-flutter
+  target: https://localhost:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/flutter/integration_test/client_test.dart
+  ios_version: '27'
+  library_version: '3.47'
+  evidence_level: simulator
+  config: default
+  variant: ios-27-simulator
+asserted: []
+artifact_label: The {name} {version} mobile test case

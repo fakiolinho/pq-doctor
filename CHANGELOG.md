@@ -6,6 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Mobile platforms and clients index category (harness and pages only; no emulator/simulator verdict is published before the physical-device check).** Adds Android, iOS and Flutter client harnesses, weekly emulator/simulator workflow, `emulator`/`simulator`/`device` evidence levels, mobile result fields and `platform_image_id`, `tls_stack_kind` validation from two ClientHello captures, separate mobile summary counts, limits blocks and the "Which of my users negotiate post-quantum?" guide. Adds mobile exclusions to requests.
 - **`pq-doctor http` command.** Sends an HTTPS request that requires post-quantum key exchange: no request line, header or body leaves the machine until TLS 1.3 completes with an allowed post-quantum group and the certificate is verified, with no classical fallback and no retries. Supports body input, custom headers, redirects with per-hop verification, stable exit codes, JSON output, `--cacert`/`--sni`, and reference/guide docs with failure texts generated from the same message source as the binary.
 - **JavaScript stack coverage in `pq-doctor scan`.** Adds outbound rows for `npm`, `Yarn` and `pnpm` (using the Node.js TLS runtime they run on), plus `Bun` (BoringSSL) and `Deno` (Rust TLS), with `--online` handshake testing, heal plans and docs.
 

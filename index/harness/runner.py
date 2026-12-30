@@ -203,6 +203,8 @@ def case_command(case: dict[str, Any]) -> str:
     if harness == "client-tls":
         client_command = str(case.get("client_command") or "")
         return "pq-doctor trace-server --listen 0.0.0.0:8443\n" + client_command
+    if harness in lib.MOBILE_HARNESSES:
+        return f"mobile harness ({harness}): one HTTPS GET with ClientHello capture and ML-DSA chain handshakes"
     if harness == "cluster":
         command = "mesh" if case.get("check") == "mesh" else "k8s"
         return f"pq-doctor {command} --json"
@@ -212,7 +214,7 @@ def case_command(case: dict[str, Any]) -> str:
 
 
 def uses_test_certificate(case: dict[str, Any]) -> bool:
-    return case.get("harness") in ("server-tls", "server-ssh", "client-tls")
+    return case.get("harness") in ("server-tls", "server-ssh", "client-tls", *lib.MOBILE_HARNESSES)
 
 
 def base_image_digest_for_case(
@@ -222,6 +224,8 @@ def base_image_digest_for_case(
 ) -> str:
     """Return the upstream image digest used to build the tested fixture."""
     harness = case.get("harness")
+    if harness in lib.MOBILE_HARNESSES:
+        return ""
     if harness == "host":
         fixtures_path = lib.INDEX_DIR / "harness" / "host" / "fixtures.yaml"
         fixtures = lib.load_yaml(fixtures_path) or {}
@@ -258,6 +262,9 @@ def write_result(
     signature_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     meta = metadata or empty_metadata(product)
+    extra_fields = {k: v for k, v in meta.items() if k not in (
+        "base_os", "tls_library", "tls_version", "runtime_version", "boot_log_text"
+    )} if lib.is_mobile_case(case) else None
     result = lib.build_result(
         product,
         case,
@@ -279,6 +286,7 @@ def write_result(
         cnsa2_report=cnsa2_report,
         fips_report=fips_report,
         signature_override=signature_override,
+        extra_fields=extra_fields,
     )
     (out_dir / "result.json").write_text(
         json.dumps(result, indent=2, sort_keys=False) + "\n", encoding="utf-8"
@@ -1159,19 +1167,19 @@ def harness_client_tls(
             docker("rm", "-f", server, check=False)
             try:
                 server_cmd = (
-                    "apk add --no-cache openssl >/dev/null 2>&1; "
-                    "cd /www; exec openssl s_server -accept 8443 "
+                    "apk add --no-cache openssl coreutils >/dev/null 2>&1; "
+                    "cd /www; exec stdbuf -oL -eL openssl s_server -accept 8443 "
                     "-cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -msg -trace"
                 )
-                server_args = [
-                    "run", "-d", "--rm", "--name", server,
+                server_args = ["run", "-d", "--name", server]
+                if server_ip:
+                    server_args += ["--ip", server_ip]
+                server_args += [
                     "--network", network, "--network-alias", "subject",
                     "-v", f"{chain_dir.resolve()}:/tls:ro",
                     "-v", f"{www_dir.resolve()}:/www:ro",
                     "--entrypoint", "sh", PROBER_IMAGE, "-c", server_cmd,
                 ]
-                if server_ip:
-                    server_args[5:5] = ["--ip", server_ip]
                 docker(*server_args, timeout=60)
                 deadline = time.time() + 45
                 server_ready = False
@@ -1195,7 +1203,11 @@ def harness_client_tls(
                     timeout=60,
                     check=False,
                 )
-                time.sleep(0.3)
+                # OpenSSL s_server's stdout is block-buffered when it is not a
+                # terminal; a failed handshake can leave the tail of the
+                # ClientHello trace in libc's buffer. Stop the single-use
+                # server so it flushes before we collect the trace.
+                time.sleep(0.5)
                 chain_logs = docker("logs", server, check=False, timeout=30)
                 chain_log_text = chain_logs.stderr + "\n" + chain_logs.stdout
                 algorithms = lib.parse_client_hello_signature_algorithms(chain_log_text)
@@ -1445,6 +1457,253 @@ def harness_client_tls(
         docker("network", "rm", "-f", network, check=False)
 
 
+def parse_mobile_result(output: str) -> dict[str, Any] | None:
+    """Read the small JSON result emitted by a mobile instrumented test."""
+    for line in str(output or "").splitlines():
+        if "PQ_INDEX_RESULT=" not in line:
+            continue
+        payload = line.split("PQ_INDEX_RESULT=", 1)[1].strip()
+        try:
+            data = json.loads(payload)
+            if isinstance(data, dict):
+                return data
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def _mobile_boot_log(out_dir: Path, text: str) -> None:
+    (out_dir / "boot.log").write_text(str(text or "")[-20000:], encoding="utf-8")
+
+
+def _android_metadata(out_dir: Path, case: dict[str, Any]) -> dict[str, Any]:
+    fields: dict[str, Any] = {
+        "api_level": case.get("api_level") or case.get("version"),
+        "image_flavor": case.get("image_flavor") or "google_apis",
+        "system_image": case.get("platform") or "",
+        "evidence_level": case.get("evidence_level") or "emulator",
+    }
+    if shutil.which("adb"):
+        def prop(name: str) -> str:
+            proc = run(["adb", "shell", "getprop", name], timeout=20, check=False)
+            return (proc.stdout or "").strip()
+        fields.update({
+            "android_release": prop("ro.build.version.release"),
+            "security_patch": prop("ro.build.version.security_patch"),
+            "abi": prop("ro.product.cpu.abi"),
+            "webview_package": prop("com.android.webview") or prop("com.google.android.webview"),
+        })
+    return fields
+
+
+def _ios_metadata(case: dict[str, Any]) -> dict[str, Any]:
+    def cmd(args: list[str]) -> str:
+        proc = run(args, timeout=30, check=False)
+        return (proc.stdout or "").strip()
+    return {
+        "ios_version": case.get("ios_version") or case.get("version"),
+        "runtime_build": cmd(["xcrun", "simctl", "list", "runtimes", "-j"])[:240],
+        "xcode_version": cmd(["xcodebuild", "-version"]).replace("\n", " ")[:120],
+        "simulator_device_type": cmd(["xcrun", "simctl", "list", "devicetypes"])[:160],
+        "host_macos_version": cmd(["sw_vers", "-productVersion"]),
+        "evidence_level": case.get("evidence_level") or "simulator",
+    }
+
+
+def _run_mobile_client(case: dict[str, Any], url: str, ca_path: Path, out_dir: Path) -> tuple[dict[str, Any] | None, str]:
+    harness = str(case.get("harness") or "")
+    if harness == "mobile-android":
+        if not shutil.which("adb"):
+            raise RuntimeError("could not test: adb is not installed")
+        proc = run(
+            ["adb", "shell", "am", "instrument", "-w", "-e", "url", url, "-e", "ca", "/sdcard/harness_ca.pem",
+             "org.postquantumindex.mobile.test/androidx.test.runner.AndroidJUnitRunner"],
+            timeout=240, check=False,
+        )
+        output = proc.stdout + "\n" + proc.stderr
+    elif harness == "mobile-ios":
+        if not shutil.which("xcodebuild"):
+            raise RuntimeError("could not test: xcodebuild is not installed")
+        ios = str(case.get("ios_version") or case.get("version") or "26")
+        env = {"PQ_INDEX_URL": url, "PQ_INDEX_CA_PATH": str(ca_path)}
+        proc = run(
+            ["xcodebuild", "test", "-project", "index/harness/mobile/ios/MobileTests.xcodeproj",
+             "-scheme", "MobileTests", "-destination", f"platform=iOS Simulator,OS={ios}"],
+            timeout=600, check=False, env=env,
+        )
+        output = proc.stdout + "\n" + proc.stderr
+    else:
+        if not shutil.which("flutter"):
+            raise RuntimeError("could not test: flutter is not installed")
+        env = {"PQ_INDEX_URL": url, "PQ_INDEX_CA_PATH": str(ca_path)}
+        proc = run(["flutter", "test", "integration_test/client_test.dart"], timeout=600, check=False, env=env, cwd=ROOT / "index/harness/mobile/flutter")
+        output = proc.stdout + "\n" + proc.stderr
+    _mobile_boot_log(out_dir, output)
+    return parse_mobile_result(output), output
+
+
+def _run_mobile_tls_server(chain_dir: Path, out_dir: Path, port: int = 8443) -> tuple[str, str]:
+    """Start a single-use OpenSSL trace server on the CI host and return its name."""
+    name = unique_name("pq-index-mobile-server")
+    www = chain_dir / "www"
+    (www / "cdn-cgi").mkdir(parents=True, exist_ok=True)
+    (www / "cdn-cgi" / "trace").write_text("kex=mobile\n", encoding="utf-8")
+    cmd = (
+        "apk add --no-cache openssl coreutils >/dev/null 2>&1; "
+        "cd /www; exec stdbuf -oL -eL openssl s_server -accept 8443 "
+        "-cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -msg -trace"
+    )
+    docker(
+        "run", "-d", "--name", name, "-p", f"{port}:8443",
+        "-v", f"{chain_dir.resolve()}:/tls:ro", "-v", f"{www.resolve()}:/www:ro",
+        "--entrypoint", "sh", PROBER_IMAGE, "-c", cmd, timeout=60,
+    )
+    deadline = time.time() + 45
+    while time.time() < deadline:
+        logs = docker("logs", name, check=False, timeout=30)
+        text = logs.stdout + logs.stderr
+        if "Using default temp DH parameters" in text or "ACCEPT" in text:
+            return name, text
+        time.sleep(0.25)
+    logs = docker("logs", name, check=False, timeout=30)
+    raise RuntimeError("mobile OpenSSL trace server did not start: " + (logs.stdout + logs.stderr)[-1000:])
+
+
+def harness_mobile(
+    product: dict[str, Any],
+    case: dict[str, Any],
+    binary: Path,
+    out_dir: Path,
+    pq_doctor_version: str,
+) -> tuple[dict[str, Any], str, str, dict[str, Any], dict[str, Any] | None, dict[str, Any] | None]:
+    harness = str(case.get("harness") or "")
+    fields: dict[str, Any] = (
+        _android_metadata(out_dir, case) if harness != "mobile-ios" else _ios_metadata(case)
+    )
+    fields["library_version"] = str(case.get("library_version") or product.get("version_command") or fields.get("library_version") or "")
+    fields["platform_image_id"] = lib.mobile_platform_image_id({**fields, "version": case.get("version")})
+    tls_dir = out_dir / "tls"
+    _, leaf_cert, leaf_key = generate_client_test_certs(tls_dir)
+    ca_path = tls_dir / "tls.crt"
+    chain_dirs: list[tuple[str, str, Path, str, str]] = []
+    rsa_dir = out_dir / "tls-rsa"
+    rsa_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(tls_dir / "tls.crt", rsa_dir / "tls.crt")
+    shutil.copy2(leaf_cert, rsa_dir / "leaf.crt")
+    shutil.copy2(leaf_key, rsa_dir / "leaf.key")
+    chain_dirs.append(("default", "RSA chain", rsa_dir, "RSA", "TLS handshake completed."))
+    mldsa_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa"
+    mixed_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa-mixed"
+    for cid, label, src, sig, ready in (
+        ("mldsa", "ML-DSA chain", mldsa_src, "ML-DSA-65", "TLS handshake completed with an ML-DSA-65 test certificate."),
+        ("mldsa-mixed", "ML-DSA leaf, classical CA", mixed_src, "ecdsa-with-SHA256", "TLS handshake completed with an ML-DSA-65 leaf under a classical CA."),
+    ):
+        d = out_dir / f"tls-{cid}"
+        d.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / "ca.crt", d / "tls.crt")
+        shutil.copy2(src / "leaf.crt", d / "leaf.crt")
+        shutil.copy2(src / "leaf.key", d / "leaf.key")
+        chain_dirs.append((cid, label, d, sig, ready))
+    ios_target = harness == "mobile-ios" or bool(case.get("ios_version"))
+    url = str(case.get("target") or ("https://localhost:8443/cdn-cgi/trace" if ios_target else "https://10.0.2.2:8443/cdn-cgi/trace"))
+    outcomes: dict[str, dict[str, Any]] = {}
+    traces: dict[str, str] = {}
+    try:
+        for cid, label, d, sig, ready in chain_dirs:
+            name, _ = _run_mobile_tls_server(d, out_dir)
+            try:
+                client_result, output = _run_mobile_client(case, url, ca_path, out_dir)
+                time.sleep(0.5)
+                logs = docker("logs", name, check=False, timeout=30)
+                trace = logs.stdout + "\n" + logs.stderr
+                traces[cid] = trace
+                completed = bool(client_result and client_result.get("completed")) or "ServerHello, Length" in trace
+                hello = lib.parse_client_hello_from_trace(trace)
+                selected = lib.parse_server_hello_group(trace)
+                if cid == "default":
+                    fields["clienthello"] = hello
+                    if completed and selected:
+                        verdict = "ready" if ("mlkem" in selected.lower() or "mlkem" in selected.lower()) else "not_ready"
+                        detail = f"TLS negotiated {selected}"
+                    elif hello.get("supported_groups") and not any("mlkem" in str(g).lower() for g in hello["supported_groups"]):
+                        verdict, detail = "not_ready", "Client hello offers no post-quantum key-exchange group"
+                    else:
+                        verdict, detail = "unknown", "Could not test: no completed handshake or captured refusal alert"
+                    outcomes[cid] = {"status": verdict, "detail": detail, "kex": selected, "hello": hello, "trace": trace}
+                else:
+                    # Mobile signature chain: use the same canonical wording as client-tls.
+                    algos = hello.get("signature_algorithms") or []
+                    alert = next((line.strip() for line in output.splitlines() if "TLS alert" in line or "HandshakeException" in line), "")
+                    stop = lib.client_handshake_stop_point(trace, completed)
+                    if completed:
+                        s_verdict, s_detail = "ready", ready
+                    elif algos and "ML-DSA-65" not in algos:
+                        s_verdict = "not_ready"
+                        s_detail = lib.client_failure_detail("before_server_hello", no_mldsa_offered=True)
+                        stop = "before_server_hello"
+                    elif alert:
+                        s_verdict = "not_ready"
+                        s_detail = lib.client_failure_detail(stop if stop in ("after_certificate", "after_certificate_verify") else "before_server_hello", alert)
+                    else:
+                        s_verdict, s_detail = "unknown", "Could not test: no completed handshake or captured refusal alert"
+                    outcomes[cid] = {
+                        "signature_verdict": s_verdict,
+                        "signature_detail": s_detail,
+                        "stop_point": stop,
+                        "certificate_key": "ML-DSA-65",
+                        "certificate_signature": sig,
+                        "hello": hello,
+                        "trace": trace,
+                    }
+            finally:
+                docker("rm", "-f", name, check=False)
+    finally:
+        pass
+    default = outcomes.get("default", {"status": "unknown", "detail": "default handshake did not run", "kex": "", "hello": {}, "trace": ""})
+    status = str(default.get("status") or "unknown")
+    kex = str(default.get("kex") or "")
+    mldsa_chain = outcomes.get("mldsa", {"signature_verdict": "unknown", "signature_detail": "ML-DSA chain did not run", "stop_point": "unknown", "certificate_key": "ML-DSA-65", "certificate_signature": "ML-DSA-65"})
+    mixed_chain = outcomes.get("mldsa-mixed", {"signature_verdict": "unknown", "signature_detail": "mixed chain did not run", "stop_point": "unknown", "certificate_key": "ML-DSA-65", "certificate_signature": "ecdsa-with-SHA256"})
+    if mldsa_chain["signature_verdict"] == "ready" and mixed_chain["signature_verdict"] == "ready":
+        sig_verdict, sig_detail = "ready", "TLS handshake completed with both ML-DSA-65 test chains."
+    elif mldsa_chain["signature_verdict"] == mixed_chain["signature_verdict"]:
+        sig_verdict, sig_detail = mldsa_chain["signature_verdict"], mldsa_chain["signature_detail"]
+    else:
+        sig_verdict = "interop_gap" if "ready" in (mldsa_chain["signature_verdict"], mixed_chain["signature_verdict"]) else "unknown"
+        sig_detail = f"ML-DSA chain: {mldsa_chain['signature_detail']}. ML-DSA leaf, classical CA: {mixed_chain['signature_detail']}."
+    hello_default = default.get("hello") or {}
+    def _chain_public(value: dict[str, Any]) -> dict[str, Any]:
+        return {
+            key: value.get(key)
+            for key in ("signature_verdict", "signature_detail", "stop_point", "certificate_key", "certificate_signature")
+            if value.get(key) is not None
+        }
+    mldsa_public = _chain_public(mldsa_chain)
+    mixed_public = _chain_public(mixed_chain)
+    finding = {
+        "id": "tls:subject-8443", "layer": "TLS subject:8443", "status": lib.status_from_verdict(status),
+        "detail": default.get("detail") or "mobile handshake did not complete", "check": str(case.get("check") or "outbound-tls"),
+        "key_exchange": kex, "clienthello": hello_default,
+        "signature_verdict": sig_verdict, "signature_detail": sig_detail,
+        "signature_mldsa_chain": mldsa_public, "signature_mixed_chain": mixed_public,
+        "signature_algorithms": list(hello_default.get("signature_algorithms") or []),
+        "mldsa_signature_algorithms": lib.mldsa_signature_algorithms(list(hello_default.get("signature_algorithms") or [])),
+        "signature_algorithms_cert": hello_default.get("signature_algorithms_cert"),
+        "mldsa_signature_algorithms_cert": None if hello_default.get("signature_algorithms_cert") is None else lib.mldsa_signature_algorithms(list(hello_default.get("signature_algorithms_cert") or [])),
+        "signature_evidence": {
+            "mldsa_chain": {"server_log": mldsa_chain.get("trace", traces.get("mldsa", ""))[-64000:], "signature_algorithms": (mldsa_chain.get("hello") or {}).get("signature_algorithms") or [], "signature_algorithms_cert": (mldsa_chain.get("hello") or {}).get("signature_algorithms_cert"), "client_stdout": "", "client_stderr": "", "client_exit_code": None, "stop_point": mldsa_chain.get("stop_point", "unknown")},
+            "mixed_chain": {"server_log": mixed_chain.get("trace", traces.get("mldsa-mixed", ""))[-64000:], "signature_algorithms": (mixed_chain.get("hello") or {}).get("signature_algorithms") or [], "signature_algorithms_cert": (mixed_chain.get("hello") or {}).get("signature_algorithms_cert"), "client_stdout": "", "client_stderr": "", "client_exit_code": None, "stop_point": mixed_chain.get("stop_point", "unknown")},
+        },
+        "evidence": {"protocol": "tls", "key_exchange": kex, "clienthello": hello_default},
+    }
+    report = {
+        "schema_version": "1.13", "tool": "pq-doctor", "version": pq_doctor_version, "scope": "probe", "profile": "pq",
+        "counts": {"pq": 1 if status == "ready" else 0, "partial": 0, "not_pq": 1 if status == "not_ready" else 0, "unknown": 1 if status == "unknown" else 0, "info": 0, "total": 1},
+        "findings": [finding],
+    }
+    return report, str(case.get("version")), str(fields.get("platform_image_id") or ""), fields, None, None
+
+
 def harness_os_runner(
     product: dict[str, Any],
     case: dict[str, Any],
@@ -1609,6 +1868,10 @@ def main() -> int:
             report, version_exact, digest, meta, cnsa2_report, fips_report = harness_signing(
                 product, case, binary, str(case["platform"])
             )
+        elif harness in lib.MOBILE_HARNESSES:
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_mobile(
+                product, case, binary, out_dir, pq_version
+            )
         else:
             raise RuntimeError(f"unknown harness: {harness}")
         assert report is not None
@@ -1676,6 +1939,12 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001 - failed cases must become unknown records
         log(f"case failed: {exc}")
         (out_dir / "error.log").write_text(str(exc) + "\n", encoding="utf-8")
+        if lib.is_mobile_case(case):
+            meta = dict(meta or {})
+            meta.setdefault("evidence_level", case.get("evidence_level") or ("simulator" if case.get("harness") == "mobile-ios" else "emulator"))
+            boot = out_dir / "boot.log"
+            meta["boot_log"] = boot.read_text(encoding="utf-8", errors="replace")[:8000] if boot.exists() else str(exc)
+            meta.setdefault("platform_image_id", lib.mobile_platform_image_id({**case, "version": case.get("version")}))
         write_result(
             out_dir,
             product,

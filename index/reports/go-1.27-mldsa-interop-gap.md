@@ -51,8 +51,6 @@ This shows that Go 1.27 supports ML-DSA certificate authentication, but has an i
 
 The Go source points to [go.dev/issue/82536](https://go.dev/issue/82536).
 
-Summary of the issue: to be filled by the maintainer after reading.
-
 ## Behaviour
 
 Go 1.27 omits ML-DSA from `signature_algorithms_cert` on purpose, as documented in its `crypto/tls` source. OpenSSL 3.5.10 enforces the extension when selecting the certificate signature algorithm, so it stops before ServerHello when the extension excludes the leaf certificate's ML-DSA signature. A Go 1.27.5 server does not apply that restriction and completes the same all-ML-DSA chain.

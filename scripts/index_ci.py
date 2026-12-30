@@ -44,6 +44,17 @@ def validate_products(
             location = "/".join(str(p) for p in error.absolute_path) or "(root)"
             errors.append(f"{product.get('id', '?')}: {location}: {error.message}")
         for index, case in enumerate(product.get("cases") or []):
+            if case.get("harness") in lib.MOBILE_HARNESSES:
+                if case.get("harness") == "mobile-android" and not case.get("api_level"):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: api_level is required for Android mobile cases")
+                if case.get("harness") == "mobile-ios" and not case.get("ios_version"):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: ios_version is required for iOS mobile cases")
+                if case.get("harness") == "mobile-flutter" and not (case.get("api_level") or case.get("ios_version")):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: Flutter cases need api_level or ios_version")
+                if case.get("api_level") and not case.get("image_flavor"):
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: image_flavor is required for Android mobile cases")
+                if case.get("evidence_level") and case.get("evidence_level") not in lib.MOBILE_EVIDENCE_LEVELS:
+                    errors.append(f"{product.get('id', '?')}: cases[{index}]: evidence_level must be emulator, simulator or device")
             if case.get("config") != "default":
                 for field in ("config_file", "config_doc", "config_label"):
                     if not case.get(field):
@@ -74,6 +85,8 @@ def validate_results(
         f"{'/'.join(str(p) for p in error.absolute_path) or '(root)'}: {error.message}"
         for error in sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path))
     ]
+    mobile_errors = validate_mobile_results(data)
+    errors.extend(mobile_errors)
     if errors:
         raise SystemExit("result validation failed:\n  - " + "\n  - ".join(errors))
 
@@ -125,6 +138,76 @@ def _evidence_ref_exists(ref: str) -> bool:
     return path.exists() or (ROOT / "index/results/evidence" / ref).exists()
 
 
+def _clienthello_capture(value: Any) -> dict[str, Any] | None:
+    if not isinstance(value, dict):
+        return None
+    hello = value.get("clienthello") if isinstance(value.get("clienthello"), dict) else value
+    groups = hello.get("supported_groups")
+    if isinstance(groups, list) and any(str(g).strip() for g in groups):
+        return hello
+    return None
+
+
+def validate_mobile_results(data: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    for row in data.get("results", []):
+        key = str(row.get("key") or "?")
+        level = str(row.get("evidence_level") or "")
+        mobile = level in lib.MOBILE_EVIDENCE_LEVELS or str(row.get("key") or "").split("/", 1)[0] in {
+            "android-platform", "okhttp", "cronet", "android-webview",
+            "flutter-android", "ios-platform", "ios-network-fw", "flutter-ios",
+        }
+        if not mobile:
+            continue
+        if level not in lib.MOBILE_EVIDENCE_LEVELS:
+            errors.append(f"{key}: mobile result evidence_level must be emulator, simulator or device")
+        if not str(row.get("platform_image_id") or "").strip():
+            errors.append(f"{key}: mobile result requires platform_image_id")
+        verdict = str(row.get("verdict") or "")
+        hello = _clienthello_capture(row.get("clienthello")) or _clienthello_capture(row)
+        if not hello:
+            raw_rel = row.get("raw_report")
+            raw_path = ROOT / str(raw_rel) if raw_rel else None
+            raw = None
+            if raw_path and raw_path.exists():
+                try:
+                    raw = json.loads(raw_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    raw = None
+            if isinstance(raw, dict):
+                for finding in raw.get("findings") or []:
+                    if not isinstance(finding, dict):
+                        continue
+                    hello = _clienthello_capture(finding) or _clienthello_capture(finding.get("evidence"))
+                    if hello:
+                        break
+                if not hello:
+                    hello = _clienthello_capture(raw.get("clienthello"))
+            if not hello and not (verdict == "unknown" and str(row.get("boot_log") or "").strip()):
+                errors.append(f"{key}: mobile verdict requires a captured ClientHello")
+        if not row.get("run_url"):
+            errors.append(f"{key}: mobile result requires a CI run_url")
+        if not row.get("raw_report") and not (verdict == "unknown" and str(row.get("boot_log") or "").strip()):
+            errors.append(f"{key}: mobile result requires a raw_report")
+        kind = row.get("tls_stack_kind")
+        if kind is not None:
+            if kind not in ("platform", "bundled"):
+                errors.append(f"{key}: tls_stack_kind must be platform or bundled")
+            evidence = row.get("tls_stack_evidence")
+            oldest = _clienthello_capture((evidence or {}).get("oldest") if isinstance(evidence, dict) else None)
+            newest = _clienthello_capture((evidence or {}).get("newest") if isinstance(evidence, dict) else None)
+            if not oldest or not newest:
+                errors.append(f"{key}: tls_stack_kind requires two captured ClientHellos (oldest and newest)")
+            elif kind in ("platform", "bundled"):
+                expected = lib.decide_tls_stack_kind(
+                    [str(x) for x in oldest.get("supported_groups") or []],
+                    [str(x) for x in newest.get("supported_groups") or []],
+                )
+                if kind != expected:
+                    errors.append(f"{key}: tls_stack_kind {kind!r} does not match the two ClientHello captures (expected {expected!r})")
+    return errors
+
+
 def _validate_manual_review(key: str, row: dict[str, Any], raw_path: Path | None, errors: list[str]) -> dict[str, Any] | None:
     review = row.get("manual_review")
     if review is None:
@@ -150,6 +233,7 @@ def _validate_chain_result(
     chain: Any,
     evidence: dict[str, Any],
     errors: list[str],
+    no_mldsa_offered: bool = False,
 ) -> None:
     if not isinstance(chain, dict):
         errors.append(f"{key}: missing {chain_name} result")
@@ -165,7 +249,8 @@ def _validate_chain_result(
         if stop_point != "completed":
             errors.append(f"{key}: ready {chain_name} has stop_point {stop_point!r}, expected completed")
     elif stop_point == "before_server_hello":
-        if detail != "Server found no common signature algorithm":
+        expected_detail = lib.NO_MLDSA_DETAIL if no_mldsa_offered else lib.NO_COMMON_SIGALG_DETAIL
+        if detail != expected_detail:
             errors.append(f"{key}: {chain_name} before_server_hello wording is invalid")
     elif stop_point == "after_certificate":
         if not detail.startswith("Client rejected the ML-DSA certificate: "):
@@ -190,7 +275,7 @@ def _validate_chain_result(
 
 def validate_signature_evidence(results_path: Path = lib.LATEST_PATH) -> None:
     data = lib.load_results(results_path)
-    errors: list[str] = []
+    errors: list[str] = validate_mobile_results(data)
     for row in data.get("results", []):
         key = str(row.get("key") or "")
         role = str(row.get("role") or "")
@@ -248,8 +333,9 @@ def validate_signature_evidence(results_path: Path = lib.LATEST_PATH) -> None:
                     errors.append(f"{key}: signature_algorithms_cert is null but the extension is present in the trace")
                 if cert_algorithms is not None and "extension_type=signature_algorithms_cert(50)" not in server_log:
                     errors.append(f"{key}: signature_algorithms_cert is non-null but the extension is absent from the trace")
-            _validate_chain_result(key, "mldsa_chain", "ML-DSA chain", row.get("signature_mldsa_chain"), mldsa_evidence, errors)
-            _validate_chain_result(key, "mixed_chain", "ML-DSA leaf, classical CA", row.get("signature_mixed_chain"), mixed_evidence, errors)
+            no_mldsa = not bool(mldsa_list) and bool(algorithms_list or cert_algorithms is not None)
+            _validate_chain_result(key, "mldsa_chain", "ML-DSA chain", row.get("signature_mldsa_chain"), mldsa_evidence, errors, no_mldsa)
+            _validate_chain_result(key, "mixed_chain", "ML-DSA leaf, classical CA", row.get("signature_mixed_chain"), mixed_evidence, errors, no_mldsa)
             if verdict == "interop_gap":
                 gap = row.get("interop_gap_evidence")
                 if not isinstance(gap, dict):
@@ -288,6 +374,11 @@ def validate_signature_evidence(results_path: Path = lib.LATEST_PATH) -> None:
                     errors.append(f"{key}: client offers ML-DSA-65 and did not complete; must be interop_gap or could not test with linked evidence")
             if "load an ML-DSA key" in detail.lower():
                 errors.append(f"{key}: client signature detail uses server load wording")
+            if verdict == "not_ready":
+                if detail == lib.NO_COMMON_SIGALG_DETAIL and not mldsa_list and (algorithms_list or cert_algorithms is not None):
+                    errors.append(f"{key}: no ML-DSA offered; use {lib.NO_MLDSA_DETAIL!r} instead of the no-common wording")
+                if detail == lib.NO_MLDSA_DETAIL and mldsa_list:
+                    errors.append(f"{key}: hello offers ML-DSA; reserve {lib.NO_MLDSA_DETAIL!r} for hellos that offer none")
             chain_stops = [
                 str((row.get(name) or {}).get("stop_point") or "")
                 if isinstance(row.get(name), dict) else ""
@@ -376,6 +467,10 @@ def cmd_plan(args: argparse.Namespace) -> int:
     include: list[dict[str, Any]] = []
     for pid in selected_ids:
         product = by_id[pid]
+        # Mobile cases run in the weekly mobile workflow (Android emulator / iOS simulator),
+        # not in the container-based index matrix.
+        if lib.is_mobile_product(product):
+            continue
         for index, case in enumerate(product.get("cases") or []):
             key = lib.case_key(product, case)
             if wanted_keys and key not in wanted_keys:

@@ -43,10 +43,17 @@ def examples(text: str):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", default=str(ROOT / "target/debug/pq-doctor"))
+    parser.add_argument("--live", action="store_true", help="run live documentation examples against real hosts (opt-in)")
     parser.add_argument("--skip-live", action="store_true")
     args = parser.parse_args()
-    if args.skip_live:
+    if args.skip_live or not args.live:
         subprocess.run([sys.executable, str(ROOT / "scripts/generate_http_docs.py"), "--check"], check=True)
+        test_source = (ROOT / "tests/http.rs").read_text(encoding="utf-8")
+        for path in [docs.REFERENCE, docs.GUIDE]:
+            for test_name in re.findall(r"<!-- http-local-example:\s*(.*?)\s*-->", path.read_text(encoding="utf-8")):
+                if f"fn {test_name}(" not in test_source:
+                    raise SystemExit(f"{path.name}: local example test {test_name} is missing")
+        print("live HTTP docs examples skipped (pass --live to run them)")
         return 0
     binary = Path(args.bin).resolve()
     env = dict(os.environ)

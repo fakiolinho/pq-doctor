@@ -1,0 +1,115 @@
+id: android-webview
+name: Android System WebView
+category: mobile
+homepage: https://developer.android.com/about/versions
+security_contact: https://github.com/fakiolinho/pq-doctor/security/policy
+wave: 6
+line_depth: 1
+summary: Android System WebView loading the test URL through a JavaScript bridge on
+  each measured API level.
+published: true
+added_at: '2026-12-30'
+check_command: pq-doctor scan --online
+tls_stack_kind: Uses the system WebView package on the Android system image.
+tls_library: Android System WebView
+cause: System WebView updates independently of the OS; the measured WebView package
+  version is recorded with the result.
+cases:
+- version: '29'
+  platform: system-images;android-29;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 29
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+- version: '30'
+  platform: system-images;android-30;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 30
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+- version: '31'
+  platform: system-images;android-31;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 31
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+- version: '32'
+  platform: system-images;android-32;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 32
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+- version: '33'
+  platform: system-images;android-33;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 33
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+- version: '34'
+  platform: system-images;android-34;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 34
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+- version: '35'
+  platform: system-images;android-35;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 35
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+- version: '36'
+  platform: system-images;android-36;google_apis;x86_64
+  role: client
+  harness: mobile-android
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/android/app/src/androidTest/java/org/postquantumindex/mobile/WebViewTest.java
+  api_level: 36
+  image_flavor: google_apis
+  evidence_level: emulator
+  config: default
+  variant: google-apis
+asserted: []
+artifact_label: The {name} {version} mobile test case

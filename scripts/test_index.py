@@ -20,6 +20,7 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_index  # noqa: E402
+import build_index_site  # noqa: E402
 import index_ci  # noqa: E402
 import index_lib as lib  # noqa: E402
 
@@ -285,6 +286,7 @@ class IndexTests(unittest.TestCase):
                 self.assertTrue(
                     detail in (
                         "Server found no common signature algorithm",
+                        "Client hello offers no ML-DSA signature algorithm",
                         "CA load failed: default build does not include ML-DSA.",
                     )
                     or detail.startswith("Client rejected the ML-DSA certificate:")
@@ -498,6 +500,145 @@ class IndexTests(unittest.TestCase):
                 )
                 index_ci.validate_signature_evidence(path)
 
+    def test_mobile_schema_limits_and_validation(self):
+        p = product([case(
+            version="36",
+            platform="system-images;android-36;google_apis;x86_64",
+            role="client",
+            harness="mobile-android",
+            target="https://10.0.2.2:8443/cdn-cgi/trace",
+            check="outbound-tls",
+            api_level=36,
+            image_flavor="google_apis",
+            evidence_level="emulator",
+            variant="google-apis",
+        )], pid="android-platform")
+        p["category"] = "mobile"
+        c = p["cases"][0]
+        evidence = {
+            "protocol": "tls",
+            "key_exchange": "X25519MLKEM768",
+        }
+        report = {
+            "findings": [{
+                "id": "tls:subject-8443", "check": "outbound-tls", "status": "pq",
+                "detail": "TLS negotiated X25519MLKEM768",
+                "key_exchange": "X25519MLKEM768",
+                "evidence": evidence,
+                "clienthello": {
+                    "supported_groups": ["X25519MLKEM768", "X25519"],
+                    "key_share_groups": ["X25519MLKEM768"],
+                    "signature_algorithms": ["ML-DSA-65", "ecdsa_secp256r1_sha256"],
+                    "signature_algorithms_cert": ["ML-DSA-65"],
+                    "alpn": ["http/1.1"],
+                },
+                "signature_verdict": "ready",
+                "signature_detail": "completed",
+            }]
+        }
+        extra = {
+            "platform_image_id": lib.mobile_platform_image_id({
+                "api_level": 36, "image_flavor": "google_apis", "abi": "x86_64",
+                "system_image": c["platform"], "security_patch": "2026-12-01",
+                "conscrypt_module_version": "1.2.3",
+            }),
+            "android_release": "16",
+            "security_patch": "2026-12-01",
+            "conscrypt_module_version": "1.2.3",
+            "abi": "x86_64",
+            "clienthello": report["findings"][0]["clienthello"],
+            "tls_stack_kind": "platform",
+            "tls_stack_evidence": {
+                "oldest": {"clienthello": {"supported_groups": ["X25519"]}},
+                "newest": {"clienthello": {"supported_groups": ["X25519MLKEM768", "X25519"]}},
+            },
+        }
+        result = lib.build_result(
+            p, c, report,
+            version_exact="36",
+            platform_digest="unused",
+            tested_at="2026-12-30T00:00:00Z",
+            run_url="https://example.invalid/run",
+            raw_report="index/results/raw/2026-12-30/android.json",
+            pq_doctor_version="0.64.0",
+            extra_fields=extra,
+        )
+        self.assertEqual(result["evidence_level"], "emulator")
+        self.assertNotIn("base_image_digest", result)
+        self.assertTrue(result["platform_image_id"])
+        self.assertEqual(result["tls_stack_kind"], "platform")
+        validator = index_ci.load_validator(lib.INDEX_DIR / "schema" / "result.schema.json")
+        payload = {"schema_version": "1", "generated_at": "2026-12-30T00:00:00Z", "results": [result]}
+        schema_errors = list(validator.iter_errors(payload))
+        self.assertEqual(schema_errors, [])
+        self.assertEqual(lib.decide_tls_stack_kind(["X25519"], ["X25519MLKEM768", "X25519"]), "platform")
+        self.assertEqual(lib.decide_tls_stack_kind(["X25519MLKEM768"], ["X25519MLKEM768"]), "bundled")
+
+        # Validation fails without a captured ClientHello.
+        bad = dict(result)
+        bad.pop("clienthello", None)
+        raw = json.loads(json.dumps(report))
+        raw["findings"][0].pop("clienthello", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_path = Path(tmp) / "raw.json"
+            raw_path.write_text(json.dumps(raw))
+            bad["raw_report"] = str(raw_path)
+            errors = index_ci.validate_mobile_results({"results": [bad]})
+            self.assertTrue(any("captured ClientHello" in e for e in errors), errors)
+            # tls_stack_kind needs both captures.
+            one_capture = dict(result)
+            one_capture["tls_stack_evidence"] = {"oldest": {"clienthello": {"supported_groups": ["X25519"]}}}
+            errors = index_ci.validate_mobile_results({"results": [one_capture]})
+            self.assertTrue(any("two captured ClientHellos" in e for e in errors), errors)
+
+        # Emulator/simulator rows render the limits block and mobile totals are separate.
+        results = {lib.case_key(p, c): result}
+        now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+        page = build_index_site.render_product_page(p, [p], results, {"stale_days": 30, "pq_doctor_version": "0.64.0"}, now, "https://postquantumindex.org/")
+        self.assertIn("Results come from emulator or simulator images unless marked", page)
+        self.assertIn("What decides this", page)
+        self.assertIn("At a glance: OS version and client", page)
+        summary = build_index_site.render_summary([p], results, "https://postquantumindex.org/")
+        self.assertIn("Mobile platforms and clients (counted separately)", summary)
+        self.assertIn("fails with some servers", summary)
+
+    def test_go_126_wording_and_java_cert_extension_capture(self):
+        rows = {r["key"]: r for r in lib.load_results()["results"]}
+        for key in ("go/1.26/client/default/alpine", "go/1.26/client/default/debian"):
+            row = rows[key]
+            self.assertEqual(row["mldsa_signature_algorithms"], [])
+            self.assertEqual(row["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+            self.assertEqual(row["signature_mldsa_chain"]["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+            self.assertEqual(row["signature_mixed_chain"]["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+        for key in ("go/1.27/client/default/alpine", "go/1.27/client/default/debian"):
+            row = rows[key]
+            self.assertTrue(row["mldsa_signature_algorithms"])
+            self.assertNotEqual(row["signature_mldsa_chain"]["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+        java_keys = [k for k in rows if k.startswith("java/") and rows[k].get("role") == "client"]
+        self.assertTrue(java_keys)
+        for key in java_keys:
+            row = rows[key]
+            self.assertIsInstance(row["signature_algorithms_cert"], list, key)
+            self.assertTrue(row["signature_algorithms_cert"], key)
+            raw = json.loads((ROOT / row["raw_report"]).read_text())
+            log = raw["findings"][0]["signature_evidence"]["mldsa_chain"]["server_log"]
+            self.assertIn("signature_algorithms_cert(50), length=44", log, key)
+        empty = [r["key"] for r in rows.values() if r.get("role") == "client" and r.get("signature_algorithms_cert") == []]
+        self.assertEqual(empty, [])
+
+    def test_http_docs_mark_unreleased_and_package_readme_has_esm(self):
+        http_ref = (ROOT / "docs" / "reference" / "http.md").read_text()
+        guide = (ROOT / "docs" / "guides" / "pq-only-requests.md").read_text()
+        self.assertIn("Unreleased", http_ref)
+        self.assertIn("Unreleased", guide)
+        self.assertIn("different origin (scheme, host or port)", http_ref)
+        self.assertIn("dated claim", guide)
+        readme = (ROOT / "packages" / "npm" / "README.md").read_text()
+        self.assertIn("require('postquantumindex-data')", readme)
+        self.assertIn("import index from 'postquantumindex-data'", readme)
+        script = (ROOT / "scripts" / "check_http_docs.py").read_text()
+        self.assertIn('"--live"', script)
+
     def test_requests_page_uses_usage_ranking_sources(self):
         import build_index_site
 
@@ -683,7 +824,7 @@ class IndexTests(unittest.TestCase):
 
     def test_line_depth_is_declared_per_product(self):
         products = {p["id"]: p for p in lib.load_products()}
-        self.assertEqual(len(products), 57)
+        self.assertEqual(len(products), 65)
         for pid, p in products.items():
             self.assertIn(p.get("line_depth"), (1, 2), pid)
         for pid in ("python", "alpine", "go", "ruby", "erlang", "php"):

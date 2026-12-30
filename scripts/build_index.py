@@ -545,9 +545,11 @@ def make_summary_page(
     results: dict[str, dict[str, Any]],
     config: dict[str, Any],
 ) -> str:
-    standard_products = [
+    all_standard_products = [
         p for p in products if lib.measurement_kind(p) != "transaction-signatures"
     ]
+    mobile_products = [p for p in all_standard_products if lib.is_mobile_product(p)]
+    standard_products = [p for p in all_standard_products if not lib.is_mobile_product(p)]
     rows: dict[str, dict[str, int]] = {}
     for product in standard_products:
         category = product["category"]
@@ -583,8 +585,11 @@ def make_summary_page(
         "|---|---:|---:|---:|---:|",
     ]
     sig_latest = lib.latest_signature_counts(standard_products, results)
+    mobile_ids = {p["id"] for p in mobile_products}
     sig_cases = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
     for row in results.values():
+        if str(row.get("id") or "") in mobile_ids:
+            continue
         state = str(row.get("signature_verdict") or "not_measured")
         sig_cases[state] = sig_cases.get(state, 0) + 1
     totals = {"ready_default": 0, "ready_config": 0, "not_ready": 0, "untested": 0}
@@ -613,6 +618,22 @@ def make_summary_page(
         f"{sig_cases['not_ready']} not ready, {sig_cases['interop_gap']} interop_gap, "
         f"{sig_cases['unknown']} unknown, {sig_cases['not_measured']} not measured.",
     ])
+    if mobile_products:
+        lines.extend([
+            "",
+            "## Mobile platforms and clients (counted separately)",
+            "",
+            "Separate from the transport totals above so existing totals do not move without explanation. "
+            "Emulator and simulator results are not device results and are not published until the physical-device check for the major version is complete.",
+            "",
+            "| Product | Headline | Evidence |",
+            "|---|---|---|",
+        ])
+        for product in mobile_products:
+            info = lib.product_status_summary(product, results)
+            lines.append(
+                f"| [{lib.markdown_cell(product['name'])}]({product['id']}.md) | {lib.markdown_cell(info.get('headline') or lib.HEADLINE_UNTESTED)} | not measured |"
+            )
     roadmap = lib.load_roadmap()
     pending_all = [
         (category, entry)
@@ -731,6 +752,8 @@ def make_changelog_page(
         "# Post-Quantum Index changelog",
         "",
         "Every change to a published verdict is recorded here with its cause. [RSS feed](changelog.xml)",
+        "",
+        "**Why case dates differ on 2026-12-30:** 170 server cases kept their 2026-12-29 results because server images and configuration did not change; 126 client cases were rerun on 2026-12-30 to add the ML-DSA chain controls and certificate-extension capture. The two dates are intentional.",
         "",
     ]
     if not sorted_entries:

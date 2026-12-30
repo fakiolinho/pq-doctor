@@ -1565,3 +1565,42 @@ fn uses_in_repo_trace_server_fixture() {
     assert!(body.contains("kex=X25519MLKEM768"), "{body}");
     assert!(err.contains("GET 200"), "{err}");
 }
+
+#[test]
+fn redirect_to_same_host_different_port_drops_credentials() {
+    let second = simple_server("different port\n");
+    let location = second.url();
+    let first = server(Arc::new(move |_, _| {
+        Reply::status(302).header("Location", &location)
+    }));
+    let ca = combined_ca(&first.ca, &second.ca);
+    let o = http_get(
+        &first.url(),
+        &ca,
+        &[
+            "-H",
+            "Authorization: Bearer SECRET",
+            "-H",
+            "Cookie: sid=SECRET",
+            "-H",
+            "Proxy-Authorization: Basic SECRET",
+            "-L",
+        ],
+    );
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert_eq!(
+        first.seen()[0].header("authorization"),
+        Some("Bearer SECRET")
+    );
+    let seen = second.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].host, format!("127.0.0.1:{}", second.port));
+    assert_eq!(seen[0].header("authorization"), None);
+    assert_eq!(seen[0].header("cookie"), None);
+    assert_eq!(seen[0].header("proxy-authorization"), None);
+}

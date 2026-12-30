@@ -1,5 +1,8 @@
 # Post-quantum-only HTTPS requests
 
+!!! warning "Unreleased"
+    `pq-doctor http` is in `main` and will ship in the next release; the latest published release (0.64.0) does not include this command yet.
+
 `pq-doctor http` sends one HTTPS request that never leaves the machine unless TLS 1.3 completes with a post-quantum key-exchange group and the certificate is verified. No request line, header or body is written before then, and there is no classical fallback. Reference: [`pq-doctor http`](../reference/http.md).
 
 ## Check whether an API accepts a PQ-only client
@@ -52,7 +55,7 @@ pq-doctor http https://10.0.0.7:8443/health \
   --cacert internal-ca.pem --sni api.internal.example
 ```
 
-`--cacert` replaces the built-in web roots with the PEM anchors in that file; certificate verification cannot be disabled. `--sni` sets the SNI and the name checked against the certificate without changing the host connected to. The certificate name must match either the URL host or `--sni`.
+`--cacert` replaces the built-in web roots with the PEM anchors in that file; certificate verification cannot be disabled. On a redirect, `Authorization`, `Cookie` and `Proxy-Authorization` are dropped when the next hop has a different origin (scheme, host or port). `--sni` sets the SNI and the name checked against the certificate without changing the host connected to. The certificate name must match either the URL host or `--sni`.
 
 ## What to do when a host refuses
 
@@ -98,7 +101,7 @@ A retry after a request was written could duplicate an action such as a payment 
 
 ## Check a public host now
 
-The index's own site negotiates post-quantum key exchange, so a HEAD request succeeds. GitHub is measured as classical-only in the index, so a PQ-only request exits 2 and leaves everything on this machine:
+The index's own site negotiates post-quantum key exchange, so a HEAD request succeeds. GitHub was measured as classical-only in the index on 2026-12-30, so a PQ-only request exits 2 and leaves everything on this machine (dated claim; the live check is opt-in with `scripts/check_http_docs.py --live`):
 
 <!-- http-live-example: exit=0; json_schema=http -->
 ```bash

@@ -2089,9 +2089,13 @@ pub fn run(opts: &Options) -> std::process::ExitCode {
                     }
                     hops.push(completed);
                     total_bytes = previous_bytes + out.bytes_total;
-                    let old_host = current_url.host.to_ascii_lowercase();
-                    let new_host = next.host.to_ascii_lowercase();
-                    if old_host != new_host {
+                    let old_origin = (
+                        current_url.https,
+                        current_url.host.to_ascii_lowercase(),
+                        current_url.port,
+                    );
+                    let new_origin = (next.https, next.host.to_ascii_lowercase(), next.port);
+                    if old_origin != new_origin {
                         user_headers.retain(|(name, _)| {
                             !name.eq_ignore_ascii_case("authorization")
                                 && !name.eq_ignore_ascii_case("cookie")

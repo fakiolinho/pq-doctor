@@ -658,6 +658,7 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         ("stack", "Check my stack", f"{root}/stack/"),
         ("changelog", "Changelog", f"{root}/changelog/"),
         ("methodology", "Methodology", f"{root}/methodology/"),
+        ("mobile-guide", "Which users negotiate PQ", f"{root}/guides/which-users-negotiate-pq/"),
         ("data", "Data", f"{root}/data/"),
     ]
     parts = ['<aside class="sidebar" id="sidebar" aria-label="Site navigation">']
@@ -1574,7 +1575,8 @@ def render_case_evidence(
             f"protocol={protocol or 'n/a'} signature={signature or 'n/a'} signature_verdict={signature_verdict}",
             f"base_os={base_os or 'n/a'}",
             f"platform={platform}",
-            f"upstream_image={base_image_digest or 'n/a'}",
+            f"platform_image_id={result.get('platform_image_id') or base_image_digest or 'n/a'}",
+            f"tls_stack_kind={result.get('tls_stack_kind') or 'n/a'}",
             f"tested_fixture={digest or 'n/a'}",
             f"pq_doctor_version={result.get('pq_doctor_version', 'n/a')} tested_at={result.get('tested_at', 'n/a')}",
         ]
@@ -1706,6 +1708,28 @@ def render_case_evidence(
             ),
             ("Platform", platform),
             ("Image variant", str(result.get("variant") or lib.case_variant(case))),
+            *(
+                [
+                    ("Platform image ID", str(result.get("platform_image_id") or "n/a")),
+                    ("TLS stack kind", str(result.get("tls_stack_kind") or "not decided")),
+                    ("Android release", str(result.get("android_release") or "n/a")),
+                    ("System image", str(result.get("system_image") or "n/a")),
+                    ("Image flavor", str(result.get("image_flavor") or "n/a")),
+                    ("Security patch", str(result.get("security_patch") or "n/a")),
+                    ("Conscrypt module", str(result.get("conscrypt_module_version") or "n/a")),
+                    ("WebView", f"{result.get('webview_package') or 'n/a'} {result.get('webview_version') or ''}".strip()),
+                    ("Emulator", str(result.get("emulator_version") or "n/a")),
+                    ("ABI", str(result.get("abi") or "n/a")),
+                    ("iOS version", str(result.get("ios_version") or "n/a")),
+                    ("Runtime build", str(result.get("runtime_build") or "n/a")),
+                    ("Xcode", str(result.get("xcode_version") or "n/a")),
+                    ("Simulator device", str(result.get("simulator_device_type") or "n/a")),
+                    ("Host macOS", str(result.get("host_macos_version") or "n/a")),
+                    ("Library version", str(result.get("library_version") or "n/a")),
+                ]
+                if lib.is_mobile_product(product)
+                else []
+            ),
             *(([("Build flags", str(result.get("build_flags")))]) if result.get("build_flags") else []),
             *(([("Runtime version", str(result.get("runtime_version")))]) if result.get("runtime_version") else []),
             ("Upstream image", base_image_digest or "n/a"),
@@ -2385,6 +2409,147 @@ def render_distro_packaging_table(
     )
 
 
+MOBILE_LIMITS_TEXT = (
+    "Results come from emulator or simulator images unless marked device. "
+    "Android devices receive Conscrypt updates through Google Play system updates; a real device on the same API level can run a newer module than the image measured, and the measured module version is shown. "
+    "Manufacturer builds (Samsung, Xiaomi and others) are not measured. "
+    "The iOS Simulator runs on macOS; rows are confirmed against one physical device per major version where a device row exists, and are unconfirmed otherwise. "
+    "App level settings (pinned configurations, custom socket factories, minimum TLS versions) can change the result; defaults only. "
+    "Certificates on the public web are classical; signature rows describe client capability against a test certificate."
+)
+
+
+def mobile_limits_html() -> str:
+    return (
+        '<section class="callout mobile-limits" id="limits"><strong>Limits</strong><ul>'
+        "<li>Results come from emulator or simulator images unless marked <code>device</code>.</li>"
+        "<li>Android devices receive Conscrypt updates through Google Play system updates. A real device on the same API level can run a newer module than the image measured. The module version measured is shown.</li>"
+        "<li>Manufacturer builds (Samsung, Xiaomi and others) are not measured.</li>"
+        "<li>The iOS Simulator runs on macOS. Rows are confirmed against one physical device per major version where a <code>device</code> row exists, and are unconfirmed otherwise.</li>"
+        "<li>App level settings (pinned configurations, custom socket factories, minimum TLS versions) can change the result. Defaults only.</li>"
+        "<li>Certificates on the public web are classical. Signature rows describe client capability against a test certificate.</li>"
+        "</ul></section>"
+    )
+
+
+def mobile_decides_html(product: dict[str, Any], results: dict[str, dict[str, Any]]) -> str:
+    kinds: list[str] = []
+    captures = 0
+    for case in product.get("cases") or []:
+        result = results.get(lib.case_key(product, case))
+        if not result:
+            continue
+        kind = str(result.get("tls_stack_kind") or "")
+        if kind and kind not in kinds:
+            kinds.append(kind)
+        if isinstance(result.get("tls_stack_evidence"), dict) and result["tls_stack_evidence"].get("oldest") and result["tls_stack_evidence"].get("newest"):
+            captures += 1
+    if kinds:
+        evidence = f" Decided from {captures} paired ClientHello capture(s)." if captures else ""
+        text = f"<strong>What decides this:</strong> measured stack kind: {', '.join(kinds)}.{evidence} {esc(product.get('cause') or '')}"
+    else:
+        text = (
+            "<strong>What decides this:</strong> platform stack or bundled stack. "
+            "No mobile verdict has been published yet; the label will be decided from two captured ClientHellos "
+            "(oldest and newest OS version for the same library). "
+            + esc(product.get("cause") or "")
+        )
+    return f'<div class="callout mobile-decides"><p>{text}</p></div>'
+
+
+def mobile_family(product: dict[str, Any]) -> str:
+    return "android" if any(c.get("api_level") for c in (product.get("cases") or [])) else "ios"
+
+
+def render_mobile_matrix(
+    product: dict[str, Any],
+    products: list[dict[str, Any]],
+    results: dict[str, dict[str, Any]],
+    site_base: str,
+) -> str:
+    family = mobile_family(product)
+    clients = [p for p in products if lib.is_mobile_product(p) and mobile_family(p) == family]
+    versions = lib.product_versions(product)
+    if not clients or not versions:
+        return ""
+    parts = [
+        '<h2 id="mobile-matrix">At a glance: OS version and client</h2>',
+        '<p class="small muted">Rows are OS versions and columns are clients in this family. A cell is the measured '
+        'default result, or Untested when the weekly mobile run has not measured it yet.</p>',
+        '<div class="table-wrap"><table class="mobile-matrix"><thead><tr><th>OS version</th>',
+    ]
+    for client in clients:
+        parts.append(f'<th><a href="/{esc(client["id"])}/">{esc(client["name"])}</a></th>')
+    parts.append("</tr></thead><tbody>")
+    for version in reversed(versions):
+        parts.append(f"<tr><th>{esc(version)}</th>")
+        for client in clients:
+            match = None
+            for case in client.get("cases") or []:
+                if family == "android":
+                    if str(case.get("api_level") or case.get("version")) == str(version):
+                        match = case
+                        break
+                elif str(case.get("ios_version") or case.get("version")) == str(version):
+                    match = case
+                    break
+            cell = '<span class="status status-untested">Untested</span>'
+            if match:
+                result = results.get(lib.case_key(client, match))
+                link_version = str(match.get("version") or version)
+                if result:
+                    cell = status_pill(result.get("verdict"), verdict_label(result.get("verdict")))
+                    cell += f' <span class="row-evidence">evidence: {esc(result.get("evidence_level") or "n/a")}</span>'
+                cell = f'<a href="/{esc(client["id"])}/{esc(link_version)}/">{cell}</a>'
+            parts.append(f"<td>{cell}</td>")
+        parts.append("</tr>")
+    parts.append("</tbody></table></div>")
+    return "".join(parts)
+
+
+def render_mobile_guide(products: list[dict[str, Any]], results: dict[str, dict[str, Any]], site_base: str) -> str:
+    mobile = [p for p in products if lib.is_mobile_product(p)]
+    rows = []
+    for product in mobile:
+        info = lib.product_status_summary(product, results)
+        rows.append(
+            f'<tr><td><a href="/{esc(product["id"])}/">{esc(product["name"])}</a></td>'
+            f'<td>{esc(lib.category_label(product["category"]))}</td>'
+            f'<td>{headline_pill(info.get("headline") or lib.HEADLINE_UNTESTED)}</td>'
+            f'<td>{esc(product.get("tls_stack_kind") or "")}</td></tr>'
+        )
+    body = (
+        '<div class="eyebrow">Guide</div><h1>Which of my users negotiate post-quantum?</h1>'
+        '<p class="lede">Two users on the same app can get different key exchange: the minimum OS version decides the '
+        'platform TLS stack, and a networking library can replace it with its own bundled stack. Read the measured '
+        'rows for both before estimating coverage.</p>'
+        '<h2>1. Start with the OS version</h2><p>For an app that uses the platform default (HttpsURLConnection on Android, '
+        'URLSession or Network.framework on iOS), the OS version determines the offered groups. Find the lowest OS version '
+        'your users run and check whether its measured row negotiated hybrid ML-KEM.</p>'
+        '<h2>2. Then check the networking library</h2><p>OkHttp, Cronet and Flutter do not automatically follow the same '
+        'path as the platform default. Compare the oldest and newest OS versions for the same library: if the offered '
+        'groups change with the OS the row is labelled <code>platform</code>; if they stay identical across OS versions '
+        'the library carries its own <code>bundled</code> stack. Both ClientHellos are linked as evidence.</p>'
+        '<h2>3. Read the evidence level</h2><p><code>emulator</code> is Android Emulator, <code>simulator</code> is the iOS '
+        'Simulator and <code>device</code> is a physical device. Emulator and simulator rows are not device results. '
+        'Mobile verdicts are only published after the physical-device check for that major version.</p>'
+        '<h2>4. Apply the limits</h2>' + mobile_limits_html() +
+        '<h2>Measured mobile products</h2><div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th>'
+        '<th>Headline</th><th>Stack</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>"
+        '<p><a href="/requests/">Request another mobile library</a> · <a href="/methodology/">Methodology</a></p>'
+    )
+    return shell(
+        title="Which of my users negotiate post-quantum?",
+        description="How minimum OS version and networking library combine for mobile post-quantum key exchange.",
+        products=products,
+        active="mobile-guide",
+        breadcrumbs=[("Overview", "/"), ("Which users negotiate PQ", None)],
+        body=body,
+        canonical=f"{site_base}guides/which-users-negotiate-pq/",
+        site_base=site_base,
+    )
+
+
 def render_product_feed(
     product: dict[str, Any],
     results: dict[str, dict[str, Any]],
@@ -2756,7 +2921,8 @@ def render_version(
             f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or ("none offered" if info.get("headline") == lib.HEADLINE_NOT_READY else "n/a"))}</dd></div>'
             f'<div class="fact"><dt>Signatures</dt><dd>{esc(verdict_label(lib.signature_state_for_version(product, version, results)))}</dd></div>'
             f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
-            f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
+            + (f'<div class="fact"><dt>Evidence level</dt><dd>{esc(evidence_levels_for(product, version, results))}</dd></div>' if lib.is_mobile_product(product) else "")
+            + f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
         )
         extra_strips = (
             '<div class="cnsa-strip">'
@@ -2792,6 +2958,12 @@ def render_version(
             '<p class="small muted receipt-note">Every measured case on this page has an Ed25519 and ML-DSA-65 '
             'signed receipt. <a href="/data/#verify-result">Verify a result</a>.</p>'
         )
+    if lib.is_mobile_product(product):
+        parts.append(mobile_decides_html(product, results))
+        parts.append(mobile_limits_html())
+        matrix = render_mobile_matrix(product, products, results, site_base)
+        if matrix:
+            parts.append(matrix)
     if product.get("cause"):
         parts.append(
             f'<div class="callout cause-callout"><strong>What decides this:</strong> '
@@ -3135,11 +3307,21 @@ def render_product_page(
                 f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
                 f'<div class="fact"><dt>Last tested</dt><dd>{esc(fmt_datetime(last_tested) if last_tested else "Untested")}</dd></div>'
             )
+        if lib.is_mobile_product(product):
+            facts += (
+                f'<div class="fact"><dt>Evidence level</dt><dd>{esc(evidence_levels_for(product, latest_version, results))}</dd></div>'
+            )
         parts.append(
             '<div class="answer-card">'
             f'<p class="answer-sentence">{esc(sentence)}</p>'
             f'<dl class="fact-grid">{facts}</dl></div>'
         )
+    if lib.is_mobile_product(product):
+        parts.append(mobile_decides_html(product, results))
+        parts.append(mobile_limits_html())
+        matrix = render_mobile_matrix(product, products, results, site_base)
+        if matrix:
+            parts.append(matrix)
     if product.get("cause"):
         parts.append(
             f'<div class="callout cause-callout"><strong>What decides this:</strong> {inline_md(product["cause"])}</div>'
@@ -3251,9 +3433,11 @@ def render_summary(
     results: dict[str, dict[str, Any]],
     site_base: str,
 ) -> str:
-    standard_products = [
+    all_standard_products = [
         p for p in products if lib.measurement_kind(p) != "transaction-signatures"
     ]
+    mobile_products = [p for p in all_standard_products if lib.is_mobile_product(p)]
+    standard_products = [p for p in all_standard_products if not lib.is_mobile_product(p)]
     rows: dict[str, dict[str, int]] = {}
     for product in standard_products:
         category = product["category"]
@@ -3276,9 +3460,10 @@ def render_summary(
     parts.append('<div class="eyebrow">For decision makers</div>')
     parts.append("<h1>Post-Quantum Index: summary</h1>")
     parts.append('<p class="lede">Counts of measured headlines by category for <strong>data in motion</strong>: TLS, SSH and VPN key exchange. The index reports facts; it does not score or rank vendors by security. The <strong>Usage rank</strong> column below is an editorial usage-frequency rank (1 = most used; ties are allowed), used only to prioritize which products to list; it is not a readiness score.</p>')
-    case_counts = {"ready": 0, "partial": 0, "not_ready": 0, "unknown": 0}
+    mobile_ids = {p["id"] for p in mobile_products}
+    case_counts = {"ready": 0, "partial": 0, "not_ready": 0, "unknown": 0, "interop_gap": 0}
     for result in results.values():
-        if result.get("evidence_level") == "protocol-defined":
+        if result.get("evidence_level") == "protocol-defined" or str(result.get("id") or "") in mobile_ids:
             continue
         verdict = str(result.get("verdict") or "unknown")
         case_counts[verdict] = case_counts.get(verdict, 0) + 1
@@ -3295,8 +3480,10 @@ def render_summary(
         f'The cards above count one latest version for each of the {len(standard_products)} transport products. '
         f'Across all {case_total} measured cases (every measured version, configuration and image variant), '
         f'<strong>{case_counts.get("ready", 0)}</strong> are PQ ready, <strong>{case_counts.get("partial", 0)}</strong> partly ready, '
-        f'<strong>{case_counts.get("not_ready", 0)}</strong> not ready and <strong>{case_counts.get("unknown", 0)}</strong> could not be judged. '
-        'Use the case counts when judging the installed base rather than the product headline. Blockchain transaction signatures are reported separately below and are excluded from these counts.</div>'
+        f'<strong>{case_counts.get("not_ready", 0)}</strong> not ready, '
+        f'<strong>{case_counts.get("interop_gap", 0)}</strong> fails with some servers (interop_gap) and '
+        f'<strong>{case_counts.get("unknown", 0)}</strong> could not be judged. '
+        'Use the case counts when judging the installed base rather than the product headline. Blockchain transaction signatures are reported separately below and are excluded from these counts; mobile platforms and clients are counted separately below so these totals do not move silently.</div>'
     )
     parts.append(
         '<div class="callout"><strong>Signature verdicts:</strong> '
@@ -3318,6 +3505,38 @@ def render_summary(
                  + (f'<br><span class="muted small">{totals["untested"]} untested</span>' if totals["untested"] else "")
                  + f'</td><td><strong>{totals["ready_default"]}</strong></td>'
                  f'<td><strong>{totals["ready_config"]}</strong></td><td><strong>{totals["not_ready"]}</strong></td></tr></tbody></table></div>')
+    if mobile_products:
+        mobile_counts = {"ready_default": 0, "ready_config": 0, "not_ready": 0, "untested": 0}
+        for product in mobile_products:
+            info = lib.product_status_summary(product, results)
+            headline = info.get("headline", lib.HEADLINE_UNTESTED)
+            if headline == lib.HEADLINE_READY_DEFAULT:
+                mobile_counts["ready_default"] += 1
+            elif headline == lib.HEADLINE_READY_CONFIG:
+                mobile_counts["ready_config"] += 1
+            elif headline == lib.HEADLINE_NOT_READY:
+                mobile_counts["not_ready"] += 1
+            else:
+                mobile_counts["untested"] += 1
+        parts.append(
+            '<h2 id="mobile">Mobile platforms and clients (counted separately)</h2>'
+            '<div class="callout"><strong>Separate from the transport totals above.</strong> '
+            f'{len(mobile_products)} mobile products: {mobile_counts["ready_default"]} PQ ready by default, '
+            f'{mobile_counts["ready_config"]} ready after configuration, {mobile_counts["not_ready"]} not PQ ready, '
+            f'{mobile_counts["untested"]} untested. Emulator and simulator results are not device results and are '
+            'not published until the physical-device check for the major version is complete. '
+            '<a href="/guides/which-users-negotiate-pq/">Read the mobile guide</a>.</div>'
+        )
+        parts.append('<div class="table-wrap"><table><thead><tr><th>Product</th><th>Headline</th><th>Evidence</th></tr></thead><tbody>')
+        for product in mobile_products:
+            info = lib.product_status_summary(product, results)
+            levels = evidence_levels_for(product, lib.latest_version(product), results) if lib.latest_version(product) else "n/a"
+            parts.append(
+                f'<tr><td><a href="/{esc(product["id"])}/">{esc(product["name"])}</a></td>'
+                f'<td>{headline_pill(info.get("headline") or lib.HEADLINE_UNTESTED)}</td>'
+                f'<td>{esc(levels)}</td></tr>'
+            )
+        parts.append("</tbody></table></div>")
     not_ready = []
     for product in standard_products:
         info = lib.product_status_summary(product, results)
@@ -3674,6 +3893,9 @@ def render_changelog(products: list[dict[str, Any]], entries: list[dict[str, Any
         "<h1>Every verdict change, with its cause</h1>",
         '<p class="lede">Corrections stay visible. A software change, a pq-doctor fix and a harness correction are recorded separately. '
         '<a class="button secondary" href="/changelog.xml">RSS feed</a></p>',
+        '<div class="callout"><strong>Why case dates differ on 2026-12-30:</strong> 170 server cases kept their '
+        '2026-12-29 results because server images and configuration did not change; 126 client cases were rerun on '
+        '2026-12-30 to add the ML-DSA chain controls and certificate-extension capture. The two dates are intentional.</div>',
     ]
     if not sorted_entries:
         parts.append('<div class="empty-state">No verdict changes recorded yet.</div>')
@@ -4750,6 +4972,7 @@ def main() -> int:
     write_file(SITE / "appliances" / "submit" / "index.html", render_appliance_submit(products, base))
     write_file(SITE / "notices" / "index.html", render_notices(products, base))
     write_file(SITE / "requests" / "index.html", render_requests(products, base))
+    write_file(SITE / "guides" / "which-users-negotiate-pq" / "index.html", render_mobile_guide(products, results, base))
     write_file(SITE / "developers" / "index.html", shell(
         title="Build on this data",
         description="Versioned JSON API, embeddable grids and a browser-only stack checker for the Post-Quantum Index.",
@@ -4904,7 +5127,7 @@ def main() -> int:
     write_file(SITE / "llms-full.txt", render_llms_full(products, results, reports, latest, base))
     latest_date = str(latest.get("generated_at") or now.isoformat())[:10]
     sitemap_entries: list[tuple[str, str]] = []
-    for path in ("", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/"):
+    for path in ("", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/", "guides/which-users-negotiate-pq/"):
         sitemap_entries.append((f"{base}{path}", latest_date))
     for slug in (load_sectors_data().get("sectors") or {}):
         sitemap_entries.append((f"{base}sectors/{slug}/", latest_date))

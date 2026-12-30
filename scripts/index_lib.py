@@ -29,6 +29,7 @@ CATEGORY_LABELS = {
     "crypto-libraries": "Cryptographic libraries",
     "web": "Web servers and proxies",
     "http-clients": "HTTP clients",
+    "mobile": "Mobile platforms and clients",
     "databases": "Databases and caches",
     "secrets": "Secrets management",
     "coordination": "Coordination and service discovery",
@@ -382,6 +383,8 @@ def select_finding(report: dict[str, Any], case: dict[str, Any]) -> dict[str, An
 
 
 def evidence_level_for(finding: dict[str, Any], harness: str, key_exchange: str = "") -> str:
+    if harness in MOBILE_HARNESSES:
+        return "simulator" if harness == "mobile-ios" else "emulator"
     detail = str(finding.get("detail", "")).lower()
     if "inferred" in detail and "tested" not in detail:
         return "configured"
@@ -643,15 +646,175 @@ def client_handshake_stop_point(server_log: str, completed: bool = False) -> str
     return "before_server_hello"
 
 
-def client_failure_detail(stop_point: str, alert: str = "") -> str:
+NO_MLDSA_DETAIL = "Client hello offers no ML-DSA signature algorithm"
+NO_COMMON_SIGALG_DETAIL = "Server found no common signature algorithm"
+
+
+def client_failure_detail(stop_point: str, alert: str = "", no_mldsa_offered: bool = False) -> str:
     """Return the canonical failure wording for the handshake stop point."""
     if stop_point == "before_server_hello":
-        return "Server found no common signature algorithm"
+        # Reserve the OpenSSL "no common" wording for hellos that offered
+        # ML-DSA; a hello that offers none says so directly.
+        return NO_MLDSA_DETAIL if no_mldsa_offered else NO_COMMON_SIGALG_DETAIL
     if stop_point == "after_certificate":
         return f"Client rejected the ML-DSA certificate: {alert}"
     if stop_point == "after_certificate_verify":
         return f"Client rejected the ML-DSA handshake signature: {alert}"
     return f"Could not test: handshake stopped at {stop_point}"
+
+
+MOBILE_HARNESSES = ("mobile-android", "mobile-ios", "mobile-flutter")
+MOBILE_EVIDENCE_LEVELS = ("emulator", "simulator", "device")
+
+
+def is_mobile_case(case: dict[str, Any]) -> bool:
+    return str(case.get("harness") or "") in MOBILE_HARNESSES
+
+
+def is_mobile_product(product: dict[str, Any]) -> bool:
+    return str(product.get("category") or "") == "mobile" or any(
+        is_mobile_case(case) for case in (product.get("cases") or [])
+    )
+
+
+def mobile_platform_image_id(fields: dict[str, Any]) -> str:
+    """Stable identifier for an Android emulator or iOS simulator image.
+
+    Mobile images are identified by package/revision metadata, not a
+    container registry digest. The same fields are printed on the result
+    and described in the methodology.
+    """
+    if fields.get("api_level") not in (None, ""):
+        parts = [
+            "android",
+            f"api{fields.get('api_level')}",
+            fields.get("android_release") or "",
+            fields.get("image_flavor") or "",
+            fields.get("abi") or "",
+            fields.get("system_image") or "",
+            fields.get("security_patch") or "",
+            fields.get("conscrypt_module_version") or "",
+            fields.get("webview_package") or "",
+            fields.get("webview_version") or "",
+            fields.get("emulator_version") or "",
+            fields.get("library_version") or "",
+        ]
+    else:
+        parts = [
+            "ios",
+            fields.get("ios_version") or fields.get("version") or "",
+            fields.get("runtime_build") or "",
+            fields.get("xcode_version") or "",
+            fields.get("simulator_device_type") or "",
+            fields.get("library_version") or "",
+        ]
+    return "-".join(re.sub(r"[^A-Za-z0-9._-]+", "_", str(p)).strip("_") for p in parts if str(p).strip())
+
+
+def parse_trace_extension_lines(log_text: str, extension: str) -> list[str]:
+    """Read indented name lines following an OpenSSL -trace extension header."""
+    lines = str(log_text or "").splitlines()
+    out: list[str] = []
+    for index, line in enumerate(lines):
+        if f"extension_type={extension}" not in line:
+            continue
+        for candidate in lines[index + 1 :]:
+            if not candidate.startswith("          "):
+                break
+            text = candidate.strip()
+            if not text or candidate.startswith("          0000 -"):
+                break
+            out.append(text)
+        return out
+    return []
+
+
+def parse_client_hello_from_trace(log_text: str) -> dict[str, Any]:
+    """Structured ClientHello fields from OpenSSL -trace output."""
+    groups: list[str] = []
+    for line in parse_trace_extension_lines(log_text, "supported_groups(10)"):
+        match = re.match(r"([A-Za-z0-9_.-]+) \([^)]*\)\s*$", line)
+        if match:
+            name = match.group(1)
+            if name not in groups:
+                groups.append(name)
+    key_share: list[str] = []
+    for line in parse_trace_extension_lines(log_text, "key_share(51)"):
+        match = re.match(r"NamedGroup:\s*([A-Za-z0-9_.-]+)", line)
+        if match and match.group(1) not in key_share:
+            key_share.append(match.group(1))
+    alpn: list[str] = []
+    for line in parse_trace_extension_lines(log_text, "application_layer_protocol_negotiation(16)"):
+        if line and not line.startswith("extension_type"):
+            if line not in alpn:
+                alpn.append(line)
+    sig = parse_client_hello_signature_algorithms(log_text)
+    sig_cert = parse_client_hello_signature_algorithms_cert(log_text)
+    return {
+        "supported_groups": groups,
+        "key_share_groups": key_share,
+        "signature_algorithms": sig,
+        "signature_algorithms_cert": sig_cert,
+        "alpn": alpn,
+    }
+
+
+def parse_server_hello_group(log_text: str) -> str:
+    """Return the key_share NamedGroup selected in an OpenSSL ServerHello."""
+    lines = str(log_text or "").splitlines()
+    in_server_hello = False
+    in_key_share = False
+    for line in lines:
+        if "ServerHello, Length" in line:
+            in_server_hello = True
+            in_key_share = False
+            continue
+        if in_server_hello and ("Sent TLS Record" in line or "Received TLS Record" in line):
+            if not in_key_share:
+                in_server_hello = False
+        if not in_server_hello:
+            continue
+        if "extension_type=key_share(51)" in line:
+            in_key_share = True
+            continue
+        if in_key_share:
+            match = re.search(r"NamedGroup:\s*([A-Za-z0-9_.-]+)", line)
+            if match:
+                return match.group(1)
+            if "extension_type=" in line:
+                in_key_share = False
+    return ""
+
+
+def decide_tls_stack_kind(oldest_groups: list[str], newest_groups: list[str]) -> str:
+    """Decide the label from two ClientHello group lists across OS versions."""
+    old = [normalize_tls_group(g) for g in oldest_groups]
+    new = [normalize_tls_group(g) for g in newest_groups]
+    return "platform" if old != new else "bundled"
+
+
+def normalize_tls_group(name: str) -> str:
+    text = str(name or "").strip()
+    lowered = text.lower().replace("_", "").replace("-", "")
+    aliases = {
+        "x25519mlkem768": "X25519MLKEM768",
+        "x25519mlkem768": "X25519MLKEM768",
+        "secp256r1mlkem768": "SecP256r1MLKEM768",
+        "secp384r1mlkem1024": "SecP384r1MLKEM1024",
+        "mlkem768": "MLKEM768",
+        "mlkem1024": "MLKEM1024",
+        "x25519": "X25519",
+        "secp256r1": "SecP256r1",
+        "secp384r1": "SecP384r1",
+        "p256": "SecP256r1",
+        "p384": "SecP384r1",
+    }
+    if lowered in aliases:
+        return aliases[lowered]
+    upper = text.upper()
+    if "MLKEM" in upper:
+        return text
+    return text
 
 
 def mldsa_signature_algorithms(algorithms: list[str]) -> list[str]:
@@ -807,6 +970,8 @@ def signature_measurement(
             "signature_mldsa_chain": finding.get("signature_mldsa_chain"),
             "signature_mixed_chain": finding.get("signature_mixed_chain"),
             "stop_point": finding.get("stop_point") or evidence.get("stop_point") or "",
+            "clienthello": finding.get("clienthello") or evidence.get("clienthello"),
+            "tls_stack_evidence": finding.get("tls_stack_evidence") or evidence.get("tls_stack_evidence"),
             "ssh_host_keys": [],
         }
     if case.get("harness") == "signing":
@@ -987,8 +1152,35 @@ def build_result(
     cnsa2_report: dict[str, Any] | None = None,
     fips_report: dict[str, Any] | None = None,
     signature_override: dict[str, Any] | None = None,
+    extra_fields: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     key = case_key(product, case)
+    mobile = is_mobile_case(case)
+    mobile_extra = dict(extra_fields or {})
+    if mobile:
+        mobile_extra.setdefault(
+            "evidence_level",
+            case.get("evidence_level")
+            or ("simulator" if case.get("harness") == "mobile-ios" else "emulator"),
+        )
+        for field in (
+            "api_level", "android_release", "system_image", "image_flavor",
+            "security_patch", "conscrypt_module_version", "webview_package",
+            "webview_version", "emulator_version", "abi", "ios_version",
+            "runtime_build", "xcode_version", "simulator_device_type",
+            "host_macos_version", "library_version",
+        ):
+            if case.get(field) is not None:
+                mobile_extra.setdefault(field, case.get(field))
+        if isinstance(mobile_extra.get("api_level"), str):
+            try:
+                mobile_extra["api_level"] = int(mobile_extra["api_level"])
+            except ValueError:
+                pass
+        mobile_extra.setdefault(
+            "platform_image_id",
+            mobile_platform_image_id({**mobile_extra, "version": case.get("version")}),
+        )
     result: dict[str, Any] = {
         "key": key,
         "id": product["id"],
@@ -1040,6 +1232,17 @@ def build_result(
     }
     if runtime_version:
         result["runtime_version"] = runtime_version[:120]
+    if mobile:
+        result.pop("base_image_digest", None)
+        result.update({k: v for k, v in mobile_extra.items() if v not in (None, "")})
+        result["platform_image_id"] = str(
+            mobile_extra.get("platform_image_id")
+            or mobile_platform_image_id({**mobile_extra, "version": case.get("version")})
+        )
+        if result.get("evidence_level") not in MOBILE_EVIDENCE_LEVELS:
+            result["evidence_level"] = str(mobile_extra.get("evidence_level") or "emulator")
+        if result["platform_image_id"]:
+            result["platform_digest"] = result["platform_image_id"]
     if report is None or error:
         result["detail"] = (error or "test did not produce a pq-doctor report")[:2000]
         result["error"] = result["detail"]
@@ -1099,6 +1302,19 @@ def build_result(
             "finding_id": finding.get("id"),
         }
     )
+    if mobile:
+        for field in ("clienthello", "tls_stack_kind", "tls_stack_evidence", "boot_log"):
+            val = mobile_extra.get(field)
+            if val is None:
+                val = finding.get(field) if field != "tls_stack_kind" else evidence.get(field)
+            if val is None and field == "clienthello":
+                val = evidence.get("clienthello") or signature_info.get("clienthello")
+            if val not in (None, ""):
+                result[field] = val
+        if result.get("evidence_level") not in MOBILE_EVIDENCE_LEVELS:
+            result["evidence_level"] = evidence_level_for(finding, str(case.get("harness") or ""), key_exchange)
+        if mobile_extra.get("evidence_level") in MOBILE_EVIDENCE_LEVELS:
+            result["evidence_level"] = mobile_extra["evidence_level"]
     if is_ml_dsa_cert_run:
         if signature_info["signature_verdict"] in ("ready", "partial"):
             result["signature"] = mldsa_signature or "ML-DSA-65"
@@ -1732,7 +1948,7 @@ def build_data_v1(
                 if not result:
                     continue
                 k = case_key(product, case)
-                case_rows.append({
+                row = {
                     "key": k,
                     "version": str(version),
                     "role": case.get("role"),
@@ -1760,7 +1976,18 @@ def build_data_v1(
                     "test_certificate": bool(result.get("test_certificate")),
                     "url": f"{base}{product['id']}/{version}/#case-{k.replace('/', '-')}",
                     "receipt_url": f"{base}data/signed/results/{k.replace('/', '-')}.json",
-                })
+                }
+                for field in (
+                    "platform_image_id", "api_level", "android_release", "system_image",
+                    "image_flavor", "security_patch", "conscrypt_module_version",
+                    "webview_package", "webview_version", "emulator_version", "abi",
+                    "ios_version", "runtime_build", "xcode_version",
+                    "simulator_device_type", "host_macos_version", "library_version",
+                    "tls_stack_kind", "clienthello", "tls_stack_evidence",
+                ):
+                    if field in result and result[field] not in (None, ""):
+                        row[field] = result[field]
+                case_rows.append(row)
         out_products.append({
             "id": product["id"],
             "name": product.get("name", product["id"]),
@@ -1772,9 +1999,14 @@ def build_data_v1(
             "versions": version_rows,
             "cases": case_rows,
         })
-    latest_signature = latest_signature_counts(transport_products, results)
+    mobile_products = [p for p in transport_products if is_mobile_product(p)]
+    standard_products = [p for p in transport_products if not is_mobile_product(p)]
+    latest_signature = latest_signature_counts(standard_products, results)
+    mobile_signature = latest_signature_counts(mobile_products, results)
     case_signature = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
     for row in results.values():
+        if str(row.get("id") or "") in {p["id"] for p in mobile_products}:
+            continue
         state = str(row.get("signature_verdict") or "not_measured")
         case_signature[state] = case_signature.get(state, 0) + 1
     return {
@@ -1783,6 +2015,7 @@ def build_data_v1(
         "generated_at": latest.get("generated_at", ""),
         "pq_doctor_version": latest.get("pq_doctor_version", ""),
         "signature_verdicts": latest_signature,
+        "mobile_signature_verdicts": mobile_signature,
         "signature_case_verdicts": case_signature,
         "products": out_products,
     }
