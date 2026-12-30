@@ -799,6 +799,35 @@ class IndexTests(unittest.TestCase):
                 "ready": 2, "not_ready": 1, "total": 4, "date": "2027-01-02", "pq_doctor_version": "0.64.0",
             })
 
+    def test_weekly_endpoint_report_is_generated_from_live_data(self):
+        import build_weekly_endpoint_report as weekly
+
+        endpoints = {
+            "generated_at": "2027-01-04T04:00:00Z",
+            "pq_doctor_version": "0.64.0",
+            "vantage": "GitHub Actions hosted runner (linux x64)",
+            "results": [
+                {"id": "one", "name": "One", "target": "https://one.example", "verdict": "ready", "key_exchange": "X25519MLKEM768"},
+                {"id": "two", "name": "Two", "target": "https://two.example", "verdict": "ready", "key_exchange": "X25519MLKEM768"},
+                {"id": "three", "name": "Three", "target": "https://three.example", "verdict": "not_ready", "key_exchange": "X25519"},
+            ],
+        }
+        results = {
+            "results": [
+                {"verdict": "ready", "evidence_level": "negotiated"},
+                {"verdict": "not_ready", "evidence_level": "negotiated"},
+                {"verdict": "ready", "evidence_level": "protocol-defined"},
+            ]
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            text = weekly.build_report(endpoints, results, "2027-01-05", Path(tmp))
+        self.assertIn('title: "On 4 January, 2 of 3 public TLS services are PQ ready; 1 of 2 measured cases are not"', text)
+        self.assertIn('published_at: "2027-01-05"', text)
+        self.assertIn("featured: true", text)
+        self.assertIn("| Three | `https://three.example` | Not PQ ready | X25519 |", text)
+        self.assertIn("1 of 2 measured transport cases are not PQ ready", text)
+        self.assertNotIn("\u2014", text)
+
     def test_social_cards_use_index_branding_and_counts(self):
         import build_index_site
 

@@ -121,6 +121,7 @@ The Blockchain and cryptocurrency category measures the signature produced by a 
 - **diff:** lists changed verdicts, new cases and cases that became unknown.
 - **propose:** opens a pull request `index: weekly run <date>` with the result files and those lists in the description. A verdict change adds the `verdict-change` label and a draft changelog entry whose `cause` is empty until a reviewer sets `software`, `tool` or `harness`. A check fails while a `cause` is empty.
 - **stale:** marks cases older than `stale_days` in `index/config.yaml`.
+- **weekly report:** every Tuesday at 06:00 UTC, `scripts/build_weekly_endpoint_report.py` regenerates `/reports/public-endpoints-readiness/` from the latest merged endpoint run and index results and opens a pull request for review.
 
 If more than 20% of cases in a run are unknown, the workflow does not open a pull request; it opens an issue labelled `index-run-failed` with the logs.
 
