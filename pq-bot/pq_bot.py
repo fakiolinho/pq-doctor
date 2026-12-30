@@ -1015,6 +1015,19 @@ def evidence_for(index: Index, artifact: Artifact) -> tuple[str, str]:
     return evidence_url, receipt_url
 
 
+def suggested_upgrade(index: Index, artifact: Artifact) -> str:
+    """Nearest measured PQ-ready version above a not-ready artifact, if any."""
+    if not artifact.product or not artifact.match or artifact.state == "ready":
+        return ""
+    found = find_upgrade(index, artifact)
+    if found:
+        return found[1].version
+    major = find_major_target(index, artifact)
+    if major:
+        return major[1].version
+    return ""
+
+
 def render_comment(index: Index, rows: list[dict[str, Any]], gate_failed: bool, fail_on: str) -> str:
     if not rows:
         return ""
@@ -1029,8 +1042,8 @@ def render_comment(index: Index, rows: list[dict[str, Any]], gate_failed: bool, 
         f"**{len(rows)} artifact(s) checked** · {improved} improved · {regressed} regressed · "
         f"{not_ready} not ready · {unmeasured} not in index",
         "",
-        "| File | Artifact | Before | After | Key exchange | Evidence |",
-        "|---|---|---|---|---|---|",
+        "| File | Artifact | Before | After | Upgrade | Key exchange | Evidence |",
+        "|---|---|---|---|---|---|---|",
     ]
     for row in rows:
         before = STATE_LABELS.get(row["before_state"], row["before_state"])
@@ -1039,6 +1052,14 @@ def render_comment(index: Index, rows: list[dict[str, Any]], gate_failed: bool, 
             after = f"**{after}** (improved)"
         elif row["change"] == "regressed":
             after = f"**{after}** (regressed)"
+        if row["after_state"] == "ready":
+            upgrade = "none needed"
+        elif row.get("upgrade"):
+            upgrade = f"`{row['upgrade']}`"
+        elif row["after_state"] == "not_ready":
+            upgrade = "no measured ready target"
+        else:
+            upgrade = "n/a"
         kex = f"`{row['key_exchange']}`" if row["key_exchange"] else "n/a"
         links = []
         if row["evidence_url"]:
@@ -1048,7 +1069,7 @@ def render_comment(index: Index, rows: list[dict[str, Any]], gate_failed: bool, 
         evidence = " · ".join(links) if links else "not in index"
         lines.append(
             f"| `{row['file']}:{row['line']}` | `{row['artifact']}` | {before} | {after} | "
-            f"{kex} | {evidence} |"
+            f"{upgrade} | {kex} | {evidence} |"
         )
     lines.extend(
         [
@@ -1109,6 +1130,7 @@ def build_comment_rows(
                     "before_state": before_state,
                     "after_state": after_state,
                     "change": change,
+                    "upgrade": suggested_upgrade(index, artifact),
                     "key_exchange": artifact.match.key_exchange if artifact.match else "",
                     "evidence_url": evidence_url,
                     "receipt_url": receipt_url,

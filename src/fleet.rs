@@ -797,16 +797,8 @@ pub fn table(f: &Fleet, by: &GroupBy, skipped: usize, st: &ui::Style) -> String 
         plural(f.assets.len(), "asset", "assets"),
         plural(f.read, "report", "reports")
     );
-    if st.color {
-        out.push_str(&st.banner(&sub));
-        out.push('\n');
-    } else {
-        out.push_str(&format!(
-            "{} {}\n\n",
-            st.bold("pq-doctor"),
-            st.dim(&format!("· {sub}"))
-        ));
-    }
+    out.push_str(&st.banner(&sub));
+    out.push('\n');
     if f.assets.is_empty() {
         out.push_str("  Nothing to merge.\n");
         return out;

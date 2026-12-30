@@ -50,8 +50,11 @@ The workflow posts one sticky comment per pull request with:
 - file and line
 - artifact and version
 - before and after verdicts
+- the nearest measured PQ-ready **upgrade** version when the artifact is not ready (or `no measured ready target`)
 - key exchange
 - index evidence and signed receipt links
+
+The same comment renderer is used by the GitHub Action, the GitLab component and the Bitbucket Pipe, so all three show the same upgrade guidance.
 
 A second run updates the same comment instead of adding another. Fork pull requests get a read-only token; the check still runs, and the bot skips writing the comment if GitHub refuses it.
 

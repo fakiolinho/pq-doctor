@@ -497,16 +497,8 @@ fn show_asset(d: &Diff) -> bool {
 pub fn table(d: &Diff, st: &ui::Style) -> String {
     let mut out = String::new();
     let sub = format!("diff · {}", title(d));
-    if st.color {
-        out.push_str(&st.banner(&sub));
-        out.push('\n');
-    } else {
-        out.push_str(&format!(
-            "{} {}\n\n",
-            st.bold("pq-doctor"),
-            st.dim(&format!("· {sub}"))
-        ));
-    }
+    out.push_str(&st.banner(&sub));
+    out.push('\n');
     if d.changes.is_empty() {
         out.push_str("  No changes between the reports.\n");
     } else {

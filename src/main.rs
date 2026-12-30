@@ -1974,6 +1974,7 @@ fn strict_status(
 fn fix_hint(scope: &str, _os: &heal::Os) -> &'static str {
     match scope {
         "host" => "pq-doctor heal",
+        "code" => "pq-doctor code . --fix",
         _ => "add --fix",
     }
 }
@@ -2048,6 +2049,15 @@ fn table(
         for line in footer.lines() {
             out.push_str(&ui::note(line, &st));
         }
+    }
+    let cov = Coverage::of(findings);
+    if strict_status(cli.strict, cli.min_coverage, findings, &cov) == 3 {
+        let msg = if scope == "code" {
+            "Nothing to judge (exit 3): source-only rows have no PQ verdict. Run pq-doctor scan/probe on the deployed runtime for a verdict, or omit --strict for a source-only check."
+        } else {
+            "Nothing to judge (exit 3): no row has a PQ verdict. This gate needs at least one judged row."
+        };
+        out.push_str(&ui::note(msg, &st));
     }
     if cli.fix {
         out.push_str(&format!("\n{}\n", heal::render(findings, &st, cli.brief)));

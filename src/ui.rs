@@ -289,19 +289,12 @@ pub fn subtitle(scope: &str, n: usize) -> String {
     sub
 }
 
-/// The logo banner on a color terminal, or one plain pq-doctor line otherwise.
+/// The logo banner, colored on a color terminal and monochrome otherwise.
+/// Always shown so CI logs and piped reports still carry the pq-doctor mark.
 pub fn header(sub: &str, st: &Style) -> String {
-    if st.color {
-        let mut out = st.banner(sub);
-        out.push('\n');
-        out
-    } else {
-        format!(
-            "{} {}\n\n",
-            st.bold("pq-doctor"),
-            st.dim(&format!("· {sub}"))
-        )
-    }
+    let mut out = st.banner(sub);
+    out.push('\n');
+    out
 }
 
 /// The findings as aligned rows with a header, a verdict block and a
@@ -646,20 +639,12 @@ pub fn verbose_hint(findings: &[Finding], st: &Style) -> Option<String> {
     })
 }
 
-/// The header above `pq-doctor heal`: the logo on a color terminal, like the
-/// audit, or one plain line otherwise.
+/// The header above `pq-doctor heal`: the same logo as the audit, colored on
+/// a color terminal and monochrome otherwise.
 pub fn heal_header(findings: &[Finding], coverage: &Coverage, st: &Style) -> String {
     let n = findings.len();
     let sub = format!("heal · {n} layer{} checked", if n == 1 { "" } else { "s" });
-    let mut out = if st.color {
-        format!("{}\n", st.banner(&sub))
-    } else {
-        format!(
-            "{} {}\n\n",
-            st.bold("pq-doctor"),
-            st.dim(&format!("· {sub}"))
-        )
-    };
+    let mut out = format!("{}\n", st.banner(&sub));
     // Where the plan starts from.
     if let Some(c) = coverage_text(coverage, st) {
         out.push_str(&format!("{} {c}.\n\n", st.bold("Now:")));
@@ -952,16 +937,23 @@ mod tests {
     #[test]
     fn heal_has_a_header() {
         let plain = heal_header(&rows(), &Coverage::of(&rows()), &Style::plain(80));
-        assert!(
-            plain.starts_with("pq-doctor · heal · 3 layers checked"),
-            "{plain}"
-        );
+        assert!(plain.trim_start().starts_with(MARK[0]), "{plain}");
+        assert!(plain.contains("heal · 3 layers checked"), "{plain}");
+        assert!(!plain.contains('\x1b'), "{plain}");
         let st = Style {
             color: true,
             ..Style::plain(80)
         };
         assert!(heal_header(&rows(), &Coverage::of(&rows()), &st)
             .contains(MARK[0].split(' ').next().unwrap().chars().next().unwrap()));
+    }
+
+    #[test]
+    fn plain_header_shows_the_logo_without_color() {
+        let out = header("code · 1 layer checked", &Style::plain(100));
+        assert!(out.trim_start().starts_with(MARK[0]), "{out}");
+        assert!(out.contains("code · 1 layer checked"), "{out}");
+        assert!(!out.contains('\x1b'), "{out}");
     }
 
     #[test]

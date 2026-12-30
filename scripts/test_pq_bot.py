@@ -185,7 +185,10 @@ class PqBotTests(unittest.TestCase):
             self.assertIn(pq_bot.COMMENT_MARKER, body)
             self.assertIn("improved", body)
             self.assertIn("X25519MLKEM768", body)
+            self.assertIn("none needed", body)
             self.assertFalse(pq_bot.gate_failed(rows, "not-ready"))
+            # A not-ready row names the nearest measured ready target.
+            self.assertEqual(pq_bot.suggested_upgrade(self.index, pq_bot.parse_file(self.index, "Dockerfile", "FROM nginx:1.27\n")[0]), "1.30")
         finally:
             tmp.cleanup()
 

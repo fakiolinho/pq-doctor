@@ -1614,3 +1614,37 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "data" {
         "{checks:?}"
     );
 }
+
+#[test]
+fn code_without_declared_node_shows_logo_and_target_versions() {
+    let root = tmp("node-undeclared");
+    fs::create_dir_all(root.join("src")).unwrap();
+    write(
+        &root,
+        "package.json",
+        r#"{"name":"site","private":true,"devDependencies":{"@types/node":"^24.1.0"}}"#,
+    );
+    write(
+        &root,
+        "src/server.ts",
+        "export async function load() { return fetch('https://example.com'); }\n",
+    );
+    let out = bin()
+        .args(["code", root.to_str().unwrap(), "--strict", "--fix"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("█▀▀▄ ▄▀▀█"), "{text}");
+    assert!(text.contains("Node version not declared"), "{text}");
+    assert!(text.contains("@types/node ^24.1.0"), "{text}");
+    assert!(text.contains("Node 24.x LTS"), "{text}");
+    assert!(text.contains("22.20+ LTS"), "{text}");
+    assert!(text.contains("engines.node"), "{text}");
+    assert!(text.contains("src/server.ts:1"), "{text}");
+    assert!(text.contains("Nothing to judge (exit 3)"), "{text}");
+    assert!(
+        text.contains("pq-doctor code . --fix") || text.contains("node -p"),
+        "{text}"
+    );
+}

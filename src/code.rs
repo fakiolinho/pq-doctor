@@ -227,6 +227,10 @@ struct RustSource {
 struct NodeInfo {
     /// `engines.node` from package.json, or `.nvmrc` / `.node-version`.
     engine: Option<String>,
+    /// `@types/node` range from package.json. Types only: it does not pin
+    /// the deployed Node runtime, but it is useful context when the runtime
+    /// version is not declared.
+    types_node: Option<String>,
     /// Direct post-quantum packages listed in package.json.
     pq_packages: Vec<String>,
     present: bool,
@@ -552,6 +556,14 @@ fn node_info(root: &Path) -> NodeInfo {
                 "peerDependencies",
             ] {
                 if let Some(deps) = v.get(key).and_then(Value::as_object) {
+                    if key == "dependencies" || key == "devDependencies" {
+                        if info.types_node.is_none() {
+                            info.types_node = deps
+                                .get("@types/node")
+                                .and_then(Value::as_str)
+                                .map(str::to_string);
+                        }
+                    }
                     for name in deps.keys() {
                         if is_pq_package(name) {
                             packages.insert(name.clone());
@@ -757,6 +769,51 @@ fn is_pq_package(name: &str) -> bool {
         || l.contains("mldsa")
         || l.contains("kyber")
         || l.contains("pqcrypto")
+}
+
+/// First source location behind an outbound-call summary, so the row points
+/// at a real file without requiring `--verbose`.
+fn first_at(locs: &[Loc]) -> String {
+    locs.first()
+        .map(|l| format!(" (first: {})", l.label()))
+        .unwrap_or_default()
+}
+
+fn leading_version(v: &str) -> Option<(u32, Option<u32>)> {
+    let digits: String = v
+        .trim_start_matches(|c: char| !c.is_ascii_digit())
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    let mut parts = digits.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next().and_then(|p| p.parse().ok());
+    Some((major, minor))
+}
+
+/// Whether a declared Node line is known to bundle OpenSSL 3.5+ (Node 22.20+
+/// or Node 24+). Unpinned ranges like `>=22` do not guarantee the patch.
+fn node_line_is_ready(engine: &str) -> bool {
+    match leading_version(engine) {
+        Some((major, _)) if major >= 24 => true,
+        Some((22, Some(minor))) => minor >= 20,
+        _ => false,
+    }
+}
+
+fn node_upgrade_advice(engine: Option<&str>) -> String {
+    let target = "Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS";
+    match engine {
+        None => format!(
+            "Upgrade and pin {target}: add \"engines\": {{\"node\": \">=24.0.0\"}} (or \">=22.20.0\") to package.json, or put 24 in .nvmrc."
+        ),
+        Some(v) if node_line_is_ready(v) => format!(
+            "Node {v} should bundle OpenSSL 3.5+; pin the exact patch and verify with `node -p process.versions.openssl`."
+        ),
+        Some(v) => format!(
+            "Upgrade Node {v} to {target}: set engines.node to >=24.0.0 (or >=22.20.0) in package.json and update .nvmrc or the Dockerfile base image."
+        ),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3833,8 +3890,9 @@ fn php_runtime_row(composer: &Composer, src: &Source) -> Option<Finding> {
         "no outbound HTTP call sites found".to_string()
     } else {
         format!(
-            "{} outbound HTTP call site(s) use Laravel Http::/Guzzle/curl",
-            src.http_calls.len()
+            "{} outbound HTTP call site(s) use Laravel Http::/Guzzle/curl{}",
+            src.http_calls.len(),
+            first_at(&src.http_calls)
         )
     };
     let pins = if src.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -3843,10 +3901,10 @@ fn php_runtime_row(composer: &Composer, src: &Source) -> Option<Finding> {
         "TLS protocol/group pins were also found in code (see PHP TLS configuration). "
     };
     let detail = format!(
-        "{stack}; {http}. Outbound HTTP, mail and other PHP clients use PHP's OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
+        "{stack}; {http}. Outbound HTTP, mail and other PHP clients use PHP's OpenSSL. Upgrade to PHP on OpenSSL 3.5+ (for example php:*-trixie / Debian 13 or Ubuntu 26.04 base). {pins}run pq-doctor scan in the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
-        "PHP's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded.",
+        "PHP's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded to OpenSSL 3.5+.",
         vec![
             code(
                 "Check the PHP runtime's OpenSSL and upgrade it to 3.5+ (or rebuild the image on a distro that ships it):",
@@ -3969,7 +4027,7 @@ fn php_pins_row(src: &Source) -> Option<Finding> {
         "PHP code pins TLS below 1.3 or groups without ML-KEM, so those connections cannot negotiate hybrid ML-KEM.",
         vec![
             step("Remove the CURLOPT_SSLVERSION / STREAM_CRYPTO_METHOD_TLSv1_2_* / CURLOPT_SSL_EC_CURVES pin listed under the row, or include TLS 1.3 and X25519MLKEM768 explicitly."),
-            step("Upgrade the PHP runtime and libcurl's OpenSSL to 3.5+."),
+            step("Upgrade the PHP runtime and libcurl's OpenSSL to 3.5+ (for example a php:*-trixie / Debian 13 or Ubuntu 26.04 base image)."),
             step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
         ],
         "pq-doctor code . --fix",
@@ -3997,7 +4055,7 @@ fn node_pins_row(src: &Source) -> Option<Finding> {
         "Node/TypeScript code pins TLS below 1.3 or groups without ML-KEM, so those connections cannot negotiate hybrid ML-KEM.",
         vec![
             step("Remove the maxVersion / secureProtocol / ecdhCurve pin listed under the row, or include TLS 1.3 and X25519MLKEM768 explicitly."),
-            step("Upgrade the Node runtime to a build with OpenSSL 3.5+."),
+            step("Upgrade the Node runtime to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS."),
             step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
         ],
         "pq-doctor code . --fix",
@@ -4047,14 +4105,24 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
     if src.node.files > 0 && src.node.server_files == 0 {
         return None;
     }
-    let version = node.engine.as_deref().unwrap_or("unknown");
-    let stack = format!("Node {version}");
+    let stack = match node.engine.as_deref() {
+        Some(version) => format!("Node {version}"),
+        None => {
+            let mut s =
+                "Node version not declared (no package.json engines.node or .nvmrc)".to_string();
+            if let Some(types) = &node.types_node {
+                s.push_str(&format!("; @types/node {types} only types the runtime"));
+            }
+            s
+        }
+    };
     let http = if src.node.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
         format!(
-            "{} outbound HTTP call site(s) use fetch()/axios/http(s)",
-            src.node.http_calls.len()
+            "{} outbound HTTP call site(s) use fetch()/axios/http(s){}",
+            src.node.http_calls.len(),
+            first_at(&src.node.http_calls)
         )
     };
     let pins = if src.node.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4062,8 +4130,9 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
     } else {
         "TLS protocol/group pins were also found in code (see Node TLS configuration). "
     };
+    let advice = node_upgrade_advice(node.engine.as_deref());
     let mut detail = format!(
-        "{stack}; {http}. Outbound HTTPS, mail and other Node TLS clients use Node's OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
+        "{stack}; {http}. Outbound HTTPS, mail and other Node TLS clients use Node's OpenSSL. {advice} {pins}run pq-doctor scan in the deployed runtime and probe the upstream endpoint."
     );
     if src.node.browser_files > 0 || src.node.tooling_files > 0 {
         detail.push_str(&format!(
@@ -4072,12 +4141,13 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
         ));
     }
     let fix = remedy(
-        "Node's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded.",
+        "Node's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded to Node 24.x LTS or Node 22.20+ LTS.",
         vec![
             code(
-                "Check the Node runtime's OpenSSL and upgrade to a build with OpenSSL 3.5+ (or rebuild the image on a newer Node base image):",
-                "node -p \"process.versions.openssl\"",
+                "Check the Node runtime's OpenSSL and upgrade to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS:",
+                "node -p \"process.version + ' ' + process.versions.openssl\"",
             ),
+            step("Pin the target in package.json (\"engines\": {\"node\": \">=24.0.0\"} or \">=22.20.0\") and .nvmrc (24 or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest."),
             step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
             step("No code change is needed if the runtime negotiates X25519MLKEM768; use `pq-doctor probe` or `--online` to confirm."),
         ],
@@ -4101,8 +4171,9 @@ fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
         "no outbound HTTP/gRPC/TLS call sites found".to_string()
     } else {
         format!(
-            "{} outbound HTTP/gRPC/TLS call site(s) use net/http/gRPC/crypto/tls",
-            src.go.http_calls.len()
+            "{} outbound HTTP/gRPC/TLS call site(s) use net/http/gRPC/crypto/tls{}",
+            src.go.http_calls.len(),
+            first_at(&src.go.http_calls)
         )
     };
     let pins = if src.go.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4111,7 +4182,7 @@ fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
         "TLS protocol/group pins were also found in code (see Go TLS configuration). "
     };
     let detail = format!(
-        "{stack}; {http}. Go's crypto/tls decides outbound TLS; Go 1.24+ enables X25519MLKEM768 by default. {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
+        "{stack}; {http}. Go's crypto/tls decides outbound TLS; Go 1.24+ enables X25519MLKEM768 by default (set `go 1.24` in go.mod and build with Go 1.24+). {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
         "Go's crypto/tls decides outbound TLS; source code cannot prove the deployed build's negotiated group.",
@@ -4120,7 +4191,7 @@ fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
                 "Check the Go toolchain used to build the deployed binary (Go 1.24+ enables X25519MLKEM768 by default):",
                 "go version",
             ),
-            step("Upgrade builds to Go 1.24+ and remove any MaxVersion / CurvePreferences / tlsmlkem=0 pin listed under the row."),
+            step("Upgrade builds to Go 1.24+ (go.mod `go 1.24` or newer) and remove any MaxVersion / CurvePreferences / tlsmlkem=0 pin listed under the row."),
             step("Run `pq-doctor scan` on the deployed runtime and probe the upstream endpoint."),
         ],
         "pq-doctor scan   # Go outbound; pq-doctor probe <upstream>",
@@ -4204,7 +4275,7 @@ fn rust_pins_row(src: &Source) -> Option<Finding> {
         "Rust code restricts TLS below 1.3 or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
         vec![
             step("Remove the with_protocol_versions / max_protocol_version / max_proto_version / NO_TLSV1_3 pin listed under the row, or include TLS 1.3 explicitly."),
-            step("Use rustls 0.23+ with aws-lc-rs/ML-KEM enabled, or OpenSSL 3.5+ for native-tls/openssl."),
+            step("Use rustls 0.23.27+ with aws-lc-rs/ML-KEM enabled, or OpenSSL 3.5+ for native-tls/openssl."),
             step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
         ],
         "pq-doctor code . --fix",
@@ -4227,8 +4298,9 @@ fn python_runtime_row(python: &PythonInfo, src: &Source) -> Option<Finding> {
         "no outbound HTTP call sites found".to_string()
     } else {
         format!(
-            "{} outbound HTTP call site(s) use requests/httpx/urllib/aiohttp/pycurl",
-            src.python.http_calls.len()
+            "{} outbound HTTP call site(s) use requests/httpx/urllib/aiohttp/pycurl{}",
+            src.python.http_calls.len(),
+            first_at(&src.python.http_calls)
         )
     };
     let pins = if src.python.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4237,13 +4309,13 @@ fn python_runtime_row(python: &PythonInfo, src: &Source) -> Option<Finding> {
         "TLS protocol/group pins were also found in code (see Python TLS configuration). "
     };
     let detail = format!(
-        "{stack}; {http}. Outbound HTTPS, mail and other Python TLS clients use Python's ssl/OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
+        "{stack}; {http}. Outbound HTTPS, mail and other Python TLS clients use Python's ssl/OpenSSL. Upgrade to Python 3.14.6+ official builds (OpenSSL 3.5+) or a distro build linked to OpenSSL 3.5+ (Debian 13/trixie, Ubuntu 26.04). {pins}run pq-doctor scan in the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
-        "Python's ssl module uses the runtime OpenSSL; source code cannot prove ML-KEM until the runtime is upgraded.",
+        "Python's ssl module uses the runtime OpenSSL; source code cannot prove ML-KEM until the runtime is upgraded to Python 3.14.6+ (official builds) or OpenSSL 3.5+.",
         vec![
             code(
-                "Check the Python runtime's OpenSSL and upgrade it to 3.5+ (or rebuild the image on a distro/Python build that ships it):",
+                "Check the Python runtime's OpenSSL and upgrade to Python 3.14.6+ official builds or OpenSSL 3.5+:",
                 "python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'",
             ),
             step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
@@ -4269,8 +4341,9 @@ fn ruby_runtime_row(ruby: &RubyInfo, src: &Source) -> Option<Finding> {
         "no outbound HTTP call sites found".to_string()
     } else {
         format!(
-            "{} outbound HTTP call site(s) use Net::HTTP/Faraday/HTTParty/RestClient/Excon",
-            src.ruby.http_calls.len()
+            "{} outbound HTTP call site(s) use Net::HTTP/Faraday/HTTParty/RestClient/Excon{}",
+            src.ruby.http_calls.len(),
+            first_at(&src.ruby.http_calls)
         )
     };
     let pins = if src.ruby.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4279,10 +4352,10 @@ fn ruby_runtime_row(ruby: &RubyInfo, src: &Source) -> Option<Finding> {
         "TLS protocol/group pins were also found in code (see Ruby TLS configuration). "
     };
     let detail = format!(
-        "{stack}; {http}. Outbound HTTPS, mail and other Ruby TLS clients use Ruby's OpenSSL. {pins}run pq-doctor scan in the deployed runtime (OpenSSL 3.5+) and probe the upstream endpoint."
+        "{stack}; {http}. Outbound HTTPS, mail and other Ruby TLS clients use Ruby's OpenSSL. Upgrade Ruby's OpenSSL to 3.5+ (or LibreSSL 4.3+). {pins}run pq-doctor scan in the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
-        "Ruby's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded.",
+        "Ruby's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded to OpenSSL 3.5+ (or LibreSSL 4.3+).",
         vec![
             code(
                 "Check the Ruby runtime's OpenSSL and upgrade it to 3.5+ (or rebuild the image on a newer Ruby base image):",
@@ -4311,8 +4384,9 @@ fn rust_runtime_row(rust: &RustInfo, src: &Source) -> Option<Finding> {
         "no outbound HTTP call sites found".to_string()
     } else {
         format!(
-            "{} outbound HTTP call site(s) use reqwest/hyper/ureq/surf/isahc/curl",
-            src.rust.http_calls.len()
+            "{} outbound HTTP call site(s) use reqwest/hyper/ureq/surf/isahc/curl{}",
+            src.rust.http_calls.len(),
+            first_at(&src.rust.http_calls)
         )
     };
     let pins = if src.rust.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4321,13 +4395,13 @@ fn rust_runtime_row(rust: &RustInfo, src: &Source) -> Option<Finding> {
         "TLS protocol/group pins were also found in code (see Rust TLS configuration). "
     };
     let detail = format!(
-        "{stack}; {http}. Rust TLS comes from crates such as rustls, native-tls or openssl; source code alone cannot prove ML-KEM. {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
+        "{stack}; {http}. Rust TLS comes from crates such as rustls, native-tls or openssl; use rustls 0.23.27+ with aws-lc-rs or OpenSSL 3.5+. {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
-        "Rust's TLS stack comes from the linked crate or OpenSSL; source code cannot prove the deployed build's negotiated group.",
+        "Rust's TLS stack comes from the linked crate or OpenSSL; source code cannot prove the deployed build's negotiated group until it uses rustls 0.23.27+ with aws-lc-rs or OpenSSL 3.5+.",
         vec![
             code(
-                "Check the TLS stack in Cargo.lock and the deployed binary; use rustls 0.23+ with aws-lc-rs/ML-KEM enabled or OpenSSL 3.5+:",
+                "Check the TLS stack in Cargo.lock and the deployed binary; use rustls 0.23.27+ with aws-lc-rs/ML-KEM enabled or OpenSSL 3.5+:",
                 "cargo tree -i rustls   # or: cargo tree -i openssl",
             ),
             step("Remove any protocol-version or curve pins listed under the row."),
@@ -4381,8 +4455,9 @@ fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
         "no outbound HTTP call sites found".to_string()
     } else {
         format!(
-            "{} outbound HTTP call site(s) use java.net.http/HttpURLConnection/RestTemplate/WebClient/OkHttp/Apache HttpClient/Feign",
-            src.java.http_calls.len()
+            "{} outbound HTTP call site(s) use java.net.http/HttpURLConnection/RestTemplate/WebClient/OkHttp/Apache HttpClient/Feign{}",
+            src.java.http_calls.len(),
+            first_at(&src.java.http_calls)
         )
     };
     let pins = if src.java.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4391,7 +4466,7 @@ fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
         "TLS protocol/group pins were also found in code (see Java TLS configuration). "
     };
     let detail = format!(
-        "{stack}; {http}. Java TLS clients use the JVM's JSSE (SunJSSE or a third-party provider); JDK 27+ enables X25519MLKEM768 by default (JEP 527). {pins}run pq-doctor scan on the deployed JVM/JRE and probe the upstream endpoint."
+        "{stack}; {http}. Java TLS clients use the JVM's JSSE (SunJSSE or a third-party provider); JDK 27+ enables X25519MLKEM768 by default (JEP 527). Upgrade to JDK 27+ (or add a JSSE provider with hybrid ML-KEM). {pins}run pq-doctor scan on the deployed JVM/JRE and probe the upstream endpoint."
     );
     let fix = remedy(
         "Java TLS depends on the deployed JVM/JRE and JSSE provider; source code cannot prove ML-KEM until the runtime is upgraded and unpinned.",
@@ -4624,8 +4699,9 @@ fn bash_runtime_row(src: &Source) -> Option<Finding> {
         "no outbound TLS CLI call sites found".to_string()
     } else {
         format!(
-            "{} outbound TLS CLI call site(s) use curl/wget/openssl s_client",
-            src.bash.http_calls.len()
+            "{} outbound TLS CLI call site(s) use curl/wget/openssl s_client{}",
+            src.bash.http_calls.len(),
+            first_at(&src.bash.http_calls)
         )
     };
     let lead = format!(
@@ -4662,8 +4738,9 @@ fn c_runtime_row(src: &Source) -> Option<Finding> {
         "no outbound TLS call sites found".to_string()
     } else {
         format!(
-            "{} outbound TLS call site(s) use libcurl/OpenSSL/GnuTLS/mbedTLS",
-            src.c_lang.http_calls.len()
+            "{} outbound TLS call site(s) use libcurl/OpenSSL/GnuTLS/mbedTLS{}",
+            src.c_lang.http_calls.len(),
+            first_at(&src.c_lang.http_calls)
         )
     };
     let lead = format!(
@@ -5396,10 +5473,10 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
             ));
         }
         if has_node {
-            stacks.push(format!(
-                "Node: {}",
-                node.engine.as_deref().unwrap_or("unknown")
-            ));
+            stacks.push(match node.engine.as_deref() {
+                Some(v) => format!("Node: {v}"),
+                None => "Node: not declared (pin 24.x or 22.20+)".to_string(),
+            });
         }
         if has_go {
             stacks.push(format!(

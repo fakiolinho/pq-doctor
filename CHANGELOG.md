@@ -12,6 +12,8 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **Clearer `code` output and logo in CI logs.** Table output now always prints the pq-doctor wordmark, colored on a terminal and monochrome when piped or in CI. Runtime rows spell out concrete upgrade targets (`Node 24.x LTS` or `22.20+ LTS`, `Go 1.24+`, `JDK 27+`, `Python 3.14.6+`, `rustls 0.23.27+` or `OpenSSL 3.5+`), identify the first outbound call site inline, and explain when `--strict` exits 3 because source-only rows have no PQ verdict. pq-bot comments (GitHub Action, GitLab component, Bitbucket Pipe) list the nearest measured PQ-ready upgrade target, and the CI guide documents GitLab and Bitbucket pipeline examples.
+
 ## 0.64.0 - 2026-12-29
 
 ### Added

@@ -3,6 +3,9 @@
 The composite action installs a pinned pq-doctor and runs one command, so a
 workflow doesn't need its own install step. It works on Linux, macOS and
 Windows runners. It is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/pq-doctor); the `uses:` line is the same either way.
+The job log carries the same pq-doctor wordmark and concrete upgrade targets
+(`Node 24.x / 22.20+ LTS`, `Go 1.24+`, `JDK 27+`, ...) as a local terminal run;
+the same applies to the binary installed in GitLab CI or Bitbucket Pipelines.
 
 ```yaml
 name: Post-quantum

@@ -50,6 +50,53 @@ jobs:
 
 `install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.64.0` (put it before `sh`) so a new release can't change a build by itself.
 
+### GitLab CI and Bitbucket Pipelines
+
+The same binary runs in GitLab CI and Bitbucket Pipelines, with the same
+wordmark and actionable upgrade targets in the job log. Download the checked
+release binary in a step that has a shell (the distroless `pq-doctor` image has
+no shell for a pipeline script):
+
+```yaml
+# GitLab CI
+pq-doctor-code:
+  image: debian:bookworm-slim
+  variables:
+    PQ_DOCTOR_VERSION: "0.64.0"
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tar
+  script:
+    - asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+    - base="https://github.com/fakiolinho/pq-doctor/releases/download/v${PQ_DOCTOR_VERSION}"
+    - curl -fsSL -o "/tmp/${asset}" "${base}/${asset}"
+    - curl -fsSL -o /tmp/SHA256SUMS "${base}/SHA256SUMS"
+    - (cd /tmp && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+    - tar -xzf "/tmp/${asset}" -C /tmp pq-doctor
+    - /tmp/pq-doctor code . --fix
+```
+
+```yaml
+# bitbucket-pipelines.yml
+pipelines:
+  default:
+    - step:
+        image: debian:bookworm-slim
+        script:
+          - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tar
+          - export PQ_DOCTOR_VERSION=0.64.0
+          - asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          - base="https://github.com/fakiolinho/pq-doctor/releases/download/v${PQ_DOCTOR_VERSION}"
+          - curl -fsSL -o "/tmp/${asset}" "${base}/${asset}"
+          - curl -fsSL -o /tmp/SHA256SUMS "${base}/SHA256SUMS"
+          - (cd /tmp && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          - tar -xzf "/tmp/${asset}" -C /tmp pq-doctor
+          - /tmp/pq-doctor code . --fix
+```
+
+`--fix` shows the ordered plan; omit `--strict` for a source-only report where
+runtime rows are `info`, or pair it with `pq-doctor scan`/`probe` that has a
+real verdict (see the exit-status table above).
+
 To download the binary yourself, check it the same way. Never install a tarball you haven't checked:
 
 ```yaml
