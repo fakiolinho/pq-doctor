@@ -133,6 +133,16 @@ struct Cli {
     #[arg(short = 'o', long, global = true, value_name = "FILE")]
     output: Option<PathBuf>,
 
+    /// Append a compact Markdown summary to FILE (GitHub Actions:
+    /// $GITHUB_STEP_SUMMARY). The table or chosen format still prints as usual.
+    #[arg(long, global = true, value_name = "FILE")]
+    github_summary: Option<PathBuf>,
+
+    /// Emit GitHub Actions workflow annotations on stderr: inline file/line
+    /// annotations for `code` findings, job-level errors/warnings for other rows.
+    #[arg(long, global = true)]
+    github_annotations: bool,
+
     /// Color: auto (only on a terminal, and not when NO_COLOR is set), always or never.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     color: ui::ColorChoice,
@@ -265,6 +275,24 @@ struct Cli {
     scope_labels: std::cell::OnceCell<Vec<(String, String)>>,
     #[arg(skip)]
     domains: Vec<String>,
+}
+
+/// Append a Markdown block to `$GITHUB_STEP_SUMMARY`, separated from any
+/// previous step's summary by a blank line.
+fn append_step_summary(path: &std::path::Path, text: &str) -> Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .with_context(|| format!("opening GitHub step summary {}", path.display()))?;
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    if len > 0 {
+        f.write_all(b"\n")?;
+    }
+    f.write_all(text.as_bytes())
+        .with_context(|| format!("writing GitHub step summary {}", path.display()))?;
+    Ok(())
 }
 
 /// Write a report file readable only by its owner (0600 on unix): reports
@@ -432,7 +460,11 @@ impl Cli {
     /// Whether the output carries the report's identity and `--asset` leaves
     /// the asset to the command: only then is a scope's default worked out.
     fn wants_default_asset(&self) -> bool {
-        self.asset.is_none() && !self.cbom && self.format() != Format::Table
+        self.asset.is_none()
+            && !self.cbom
+            && (self.format() != Format::Table
+                || self.github_summary.is_some()
+                || self.github_annotations)
     }
 
     /// Set the scope's default asset (`k8s`, single-target `probe`): `None`,
@@ -1895,6 +1927,16 @@ fn emit_with_opts(
     } else {
         None
     };
+    let github_report = if cli.github_summary.is_some() || cli.github_annotations {
+        Some(cli.report(
+            scope,
+            findings.clone(),
+            coverage,
+            summary.as_ref().map(|s| s.json.clone()),
+        ))
+    } else {
+        None
+    };
     let out = if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
         format!("{}\n", serde_json::to_string_pretty(&bom)?)
@@ -1922,6 +1964,14 @@ fn emit_with_opts(
             ),
         }
     };
+    if let Some(rep) = &github_report {
+        if cli.github_annotations {
+            eprint!("{}", export::github_annotations(rep));
+        }
+        if let Some(path) = &cli.github_summary {
+            append_step_summary(path, &export::github_summary(rep))?;
+        }
+    }
     cli.deliver(&out)?;
     if let Some(rep) = otel_report {
         otlp::export_report(

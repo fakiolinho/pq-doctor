@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use crate::report::{glossary_link, Report, Status};
+use crate::report::{glossary_link, Finding, Report, Status};
 
 /// A Markdown table cell: `|` and `\` escaped, line breaks folded.
 fn cell(s: &str) -> String {
@@ -88,6 +88,235 @@ pub fn markdown(r: &Report) -> String {
         ));
     }
     o.join("\n") + "\n"
+}
+
+/// How many rows the GitHub step summary shows before saying "more".
+const GITHUB_SUMMARY_ROWS: usize = 10;
+/// Most workflow annotations one run emits, so a huge repo can't flood a PR.
+const GITHUB_ANNOTATIONS_MAX: usize = 30;
+/// Most locations annotated for one non-info code finding.
+const GITHUB_ANNOTATIONS_PER_ROW: usize = 10;
+
+fn status_order(s: Status) -> u8 {
+    match s {
+        Status::NotPq => 0,
+        Status::Partial => 1,
+        Status::Unknown => 2,
+        Status::Info => 3,
+        Status::Pq => 4,
+    }
+}
+
+/// First sentence of a row's detail, whitespace-collapsed and capped so a
+/// GitHub summary stays readable.
+fn first_sentence(text: &str) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let end = flat.find(". ").map(|i| i + 1).unwrap_or(flat.len());
+    let sentence = flat[..end].trim();
+    if sentence.chars().count() <= 260 {
+        return sentence.to_string();
+    }
+    let mut out: String = sentence.chars().take(257).collect();
+    out.push_str("...");
+    out
+}
+
+/// The shortest actionable fix line for a row: its first step (plus a short
+/// command when there is one), else the remedy summary, else the detail.
+fn action_text(f: &Finding) -> String {
+    if let Some(fix) = &f.fix {
+        if let Some(step) = fix.steps.first() {
+            let text = step.text.trim().trim_end_matches(':');
+            if let Some(code) = step.code.as_deref() {
+                let first = code.lines().next().unwrap_or("").trim();
+                if !first.is_empty() && first.chars().count() <= 90 {
+                    return format!("{text} (`{first}`)");
+                }
+            }
+            if !text.is_empty() {
+                return text.to_string();
+            }
+        }
+        if !fix.summary.is_empty() {
+            return fix.summary.clone();
+        }
+    }
+    first_sentence(&f.detail)
+}
+
+/// Compact Markdown for `$GITHUB_STEP_SUMMARY`: the verdict or no-verdict
+/// state, then the rows that need attention with their concrete next step.
+pub fn github_summary(r: &Report) -> String {
+    let mut o = vec![format!("## pq-doctor · {}", cell(&r.scope)), String::new()];
+    let c = &r.counts;
+    if let Some(p) = r.coverage.percent {
+        let mut parts = Vec::new();
+        if c.not_pq > 0 {
+            parts.push(format!("{} {}", c.not_pq, Status::NotPq.word()));
+        }
+        if c.partial > 0 {
+            parts.push(format!("{} {}", c.partial, Status::Partial.word()));
+        }
+        if c.unknown > 0 {
+            parts.push(format!("{} {}", c.unknown, Status::Unknown.word()));
+        }
+        if c.info > 0 {
+            parts.push(format!("{} {}", c.info, Status::Info.word()));
+        }
+        let suffix = if parts.is_empty() {
+            String::new()
+        } else {
+            format!(" · {}", parts.join(" · "))
+        };
+        o.push(format!(
+            "**{} of {} layers PQ ready ({p}%)**{suffix}",
+            r.coverage.pq, r.coverage.total
+        ));
+    } else if r.findings.is_empty() {
+        o.push("**No rows** · nothing to report".into());
+    } else {
+        let mut head = format!("**No PQ verdict** · {} {}", c.info, Status::Info.word());
+        if r.scope == "code" {
+            head.push_str(
+                " · source scan only; verify the deployed runtime with `pq-doctor scan` or `pq-doctor probe`.",
+            );
+        } else {
+            head.push_str(" · no row has a post-quantum verdict yet.");
+        }
+        o.push(head);
+    }
+    o.push(String::new());
+    if r.findings.is_empty() {
+        o.push("No known services, ports or runtimes found.".into());
+    } else {
+        let mut rows: Vec<&Finding> = r
+            .findings
+            .iter()
+            .filter(|f| f.status != Status::Pq)
+            .collect();
+        rows.sort_by_key(|f| status_order(f.status));
+        let total = rows.len();
+        o.push("| | Layer | Finding | Next step |".into());
+        o.push("| --- | --- | --- | --- |".into());
+        for f in rows.iter().take(GITHUB_SUMMARY_ROWS) {
+            let next = action_text(f);
+            o.push(format!(
+                "| {} | {} | {} | {} |",
+                cell(f.status.word()),
+                cell(&f.layer),
+                cell(&first_sentence(&f.detail)),
+                cell(&next)
+            ));
+        }
+        if total > GITHUB_SUMMARY_ROWS {
+            o.push(String::new());
+            o.push(format!(
+                "_{} more row(s); run `pq-doctor {} --fix` for the full plan._",
+                total - GITHUB_SUMMARY_ROWS,
+                cell(&r.scope)
+            ));
+        }
+    }
+    o.push(String::new());
+    let asset = if r.identity.asset.is_empty() {
+        String::new()
+    } else {
+        format!(" · {}", cell(&r.identity.asset))
+    };
+    o.push(format!(
+        "<sub>pq-doctor {}{} · [How checks work](https://fakiolinho.github.io/pq-doctor/reference/findings/)</sub>",
+        cell(&r.version),
+        asset
+    ));
+    o.join("\n") + "\n"
+}
+
+/// Escape a workflow-command property (`file=`, `title=`, ...).
+fn gh_property(s: &str) -> String {
+    s.replace('%', "%25")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+        .replace(':', "%3A")
+        .replace(',', "%2C")
+}
+
+/// Escape workflow-command message data.
+fn gh_data(s: &str) -> String {
+    s.replace('%', "%25")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+}
+
+fn code_locations(f: &Finding) -> Vec<(String, u32)> {
+    let mut locs: Vec<(String, u32)> = Vec::new();
+    for item in &f.items {
+        if let Some(loc) = code_location(&item.name) {
+            if !locs.contains(&loc) {
+                locs.push(loc);
+            }
+        }
+    }
+    locs
+}
+
+/// GitHub Actions workflow commands: inline annotations at source locations
+/// for `code` rows, and job-level annotations for other judged rows. Info
+/// rows annotate only their first source location, or stay silent.
+pub fn github_annotations(r: &Report) -> String {
+    let mut out = String::new();
+    let mut emitted = 0usize;
+    for f in &r.findings {
+        if emitted >= GITHUB_ANNOTATIONS_MAX || f.status == Status::Pq {
+            continue;
+        }
+        let cmd = match f.status {
+            Status::NotPq => "error",
+            Status::Partial | Status::Unknown => "warning",
+            Status::Info => "notice",
+            Status::Pq => continue,
+        };
+        let action = action_text(f);
+        let message = if action.is_empty() {
+            first_sentence(&f.detail)
+        } else {
+            format!("{} ({}) · {}", f.layer, f.status.word(), action)
+        };
+        let title = format!("pq-doctor · {}", f.layer);
+        let locs = code_locations(f);
+        if locs.is_empty() {
+            if f.status == Status::Info {
+                continue;
+            }
+            out.push_str(&format!(
+                "::{} title={}::{}\n",
+                cmd,
+                gh_property(&title),
+                gh_data(&message)
+            ));
+            emitted += 1;
+            continue;
+        }
+        let limit = if f.status == Status::Info {
+            1
+        } else {
+            GITHUB_ANNOTATIONS_PER_ROW
+        };
+        for (path, line) in locs.into_iter().take(limit) {
+            if emitted >= GITHUB_ANNOTATIONS_MAX {
+                break;
+            }
+            out.push_str(&format!(
+                "::{} file={},line={},title={}::{}\n",
+                cmd,
+                gh_property(&path),
+                line,
+                gh_property(&title),
+                gh_data(&message)
+            ));
+            emitted += 1;
+        }
+    }
+    out
 }
 
 /// The SARIF level for a status; `None` for rows that are not results
@@ -313,6 +542,114 @@ mod tests {
                 .count();
             assert_eq!(pipes, 7, "{line}");
         }
+    }
+
+    #[test]
+    fn github_summary_is_tight_and_actionable() {
+        let md = github_summary(&report());
+        assert!(md.starts_with("## pq-doctor · probe\n\n"), "{md}");
+        assert!(md.contains("**1 of 4 layers PQ ready (25%)**"), "{md}");
+        assert!(
+            md.contains("| not PQ ready | a \\| b | line one line two \\| \\\\ end |"),
+            "{md}"
+        );
+        assert!(
+            md.contains("| partly ready | tls y.example:443 | only some | only some |"),
+            "{md}"
+        );
+        assert!(md.contains("| info | SSH keys | 2 keys | 2 keys |"), "{md}");
+        assert!(md.contains("<sub>pq-doctor "), "{md}");
+        // A code-only info report says there is no verdict and points to runtime checks.
+        let mut code = report();
+        code.scope = "code".into();
+        code.findings = vec![
+            Finding::new("Node runtime TLS", Status::Info, "Node >=22.0.0")
+                .with_check("code-node-runtime"),
+        ];
+        code.counts = crate::report::Counts::of(&code.findings);
+        code.coverage = Coverage::of(&code.findings);
+        let md = github_summary(&code);
+        assert!(md.contains("**No PQ verdict** · 1 info"), "{md}");
+        assert!(md.contains("source scan only"), "{md}");
+        assert!(md.contains("Node runtime TLS"), "{md}");
+    }
+
+    #[test]
+    fn github_annotations_are_located_and_escaped() {
+        use crate::report::Item;
+        let mut code = report();
+        code.scope = "code".into();
+        let mut info = Finding::new("Node runtime TLS", Status::Info, "Node >=22.0.0")
+            .with_check("code-node-runtime")
+            .with_items(vec![
+                Item {
+                    name: "src/lib/a.ts:7".into(),
+                    status: None,
+                    detail: String::new(),
+                },
+                Item {
+                    name: "src/lib/a.ts:7".into(),
+                    status: None,
+                    detail: String::new(),
+                },
+                Item {
+                    name: "src/lib/b.ts:9".into(),
+                    status: None,
+                    detail: String::new(),
+                },
+            ]);
+        info.fix = Some(crate::heal::Remedy {
+            summary: "Upgrade Node.".into(),
+            steps: vec![crate::heal::Step {
+                text: "Upgrade to Node 24.x LTS, or 22.20+:".into(),
+                code: None,
+            }],
+            verify: None,
+        });
+        let mut error = Finding::new(
+            "Node TLS pin",
+            Status::NotPq,
+            "maxVersion pins TLS below 1.3",
+        )
+        .with_check("code-node-tls")
+        .with_items(vec![Item {
+            name: "src/tls.ts:2".into(),
+            status: None,
+            detail: "maxVersion".into(),
+        }]);
+        error.fix = Some(crate::heal::Remedy {
+            summary: "Remove the pin.".into(),
+            steps: vec![],
+            verify: None,
+        });
+        code.findings = vec![info, error];
+        let out = github_annotations(&code);
+        assert_eq!(
+            out.matches("::notice file=src/lib/a.ts,line=7").count(),
+            1,
+            "{out}"
+        );
+        assert!(!out.contains("src/lib/b.ts"), "{out}");
+        assert!(
+            out.contains("::error file=src/tls.ts,line=2,title=pq-doctor · Node TLS pin::"),
+            "{out}"
+        );
+        assert!(out.contains("Upgrade to Node 24.x LTS, or 22.20+"), "{out}");
+        // Non-code rows become job-level annotations, with escaped properties.
+        let annotations = github_annotations(&report());
+        assert!(
+            annotations.contains("::error title=pq-doctor · a | b::"),
+            "{annotations}"
+        );
+        assert!(
+            annotations.contains("::warning title=pq-doctor · tls y.example%3A443::"),
+            "{annotations}"
+        );
+        assert!(
+            annotations.contains("::warning title=pq-doctor · Tailscale::"),
+            "{annotations}"
+        );
+        assert!(!annotations.contains("SSH keys"), "{annotations}");
     }
 
     #[test]

@@ -4143,11 +4143,11 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
     let fix = remedy(
         "Node's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded to Node 24.x LTS or Node 22.20+ LTS.",
         vec![
+            step("Upgrade to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS, and pin it: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest."),
             code(
-                "Check the Node runtime's OpenSSL and upgrade to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS:",
+                "Check the deployed runtime's OpenSSL:",
                 "node -p \"process.version + ' ' + process.versions.openssl\"",
             ),
-            step("Pin the target in package.json (\"engines\": {\"node\": \">=24.0.0\"} or \">=22.20.0\") and .nvmrc (24 or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest."),
             step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
             step("No code change is needed if the runtime negotiates X25519MLKEM768; use `pq-doctor probe` or `--online` to confirm."),
         ],

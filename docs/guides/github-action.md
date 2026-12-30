@@ -7,6 +7,25 @@ The job log carries the same pq-doctor wordmark and concrete upgrade targets
 (`Node 24.x / 22.20+ LTS`, `Go 1.24+`, `JDK 27+`, ...) as a local terminal run;
 the same applies to the binary installed in GitLab CI or Bitbucket Pipelines.
 
+The action also writes a tight result to the run's **job summary**: the verdict
+(or an explicit "No PQ verdict" for source-only scans), the rows that need
+attention, and their next step. With `annotations: true` (the default), `code`
+findings appear inline on the changed files as errors/warnings (and info rows
+as a single notice at their first call site); other rows become job-level
+errors/warnings. A full repo of findings is capped, not flooded. Set
+`summary: "false"` or `annotations: "false"` to turn either off, or use
+`${{ steps.pq.outputs.exit-code }}` (give the step an `id: pq`) to branch on
+the exact exit status.
+
+```yaml
+      - uses: actions/checkout@v4
+      - id: pq
+        uses: fakiolinho/pq-doctor@v0.64.0
+        with:
+          command: code
+          args: "."        # tight log + job summary + inline annotations
+```
+
 ```yaml
 name: Post-quantum
 on:
@@ -47,6 +66,14 @@ the job red.
 | `version` | action tag | Version to install, for example `0.64.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
 | `install-dir` | runner temp | Where to install the binary |
 | `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
+| `summary` | `true` | Append the compact Markdown result to the GitHub Actions job summary |
+| `annotations` | `true` | Emit GitHub annotations: inline for `code`, job-level for other rows |
+
+## Outputs
+
+| Output | What it is |
+|---|---|
+| `exit-code` | The pq-doctor exit status: `0` ok, `2` gate failed, `3` nothing to judge, `1` error |
 
 ## Scan this machine on a schedule
 

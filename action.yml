@@ -27,6 +27,19 @@ inputs:
     description: Install pq-doctor and skip running a command (for a later shell step).
     required: false
     default: "false"
+  summary:
+    description: Write a compact Markdown result to the GitHub Actions job summary.
+    required: false
+    default: "true"
+  annotations:
+    description: Emit GitHub annotations: inline errors/warnings/notices for code findings, and job-level errors/warnings for other rows.
+    required: false
+    default: "true"
+
+outputs:
+  exit-code:
+    description: The pq-doctor exit status (0 ok, 2 gate failed, 3 nothing to judge, 1 error).
+    value: ${{ steps.run.outputs.exit-code }}
 
 runs:
   using: composite
@@ -84,20 +97,54 @@ runs:
         $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
     - name: Run pq-doctor
+      id: run
       shell: bash
       env:
         INPUT_COMMAND: ${{ inputs.command }}
         INPUT_ARGS: ${{ inputs.args }}
         INPUT_INSTALL_ONLY: ${{ inputs['install-only'] }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_ANNOTATIONS: ${{ inputs.annotations }}
       run: |
         set -euo pipefail
         install_only=$(printf '%s' "$INPUT_INSTALL_ONLY" | tr '[:upper:]' '[:lower:]')
         if [ "$install_only" = "true" ] || [ "$install_only" = "1" ]; then
+          echo "exit-code=0" >> "$GITHUB_OUTPUT"
           exit 0
         fi
         if [ "$INPUT_COMMAND" = "scan" ] && [ -z "$INPUT_ARGS" ]; then
           INPUT_ARGS="--strict --fix"
         fi
+        extra=()
+        # The installed release may predate the GitHub Actions flags (for
+        # example when the action is used at @main with an older release).
+        case "$INPUT_COMMAND" in
+          --version|-V|--help|-h|completions|man|mcp) ;;
+          *)
+            help="$(pq-doctor --help 2>/dev/null || true)"
+            case "$help" in
+              *--github-summary*)
+                case "$INPUT_SUMMARY" in
+                  false|FALSE|False|0|no|NO) ;;
+                  *) extra+=(--github-summary "$GITHUB_STEP_SUMMARY") ;;
+                esac
+                case "$INPUT_ANNOTATIONS" in
+                  false|FALSE|False|0|no|NO) ;;
+                  *) extra+=(--github-annotations) ;;
+                esac
+                ;;
+            esac
+            ;;
+        esac
+        set +e
         # INPUT_ARGS is intentionally unquoted: one input, split into arguments.
         # shellcheck disable=SC2086
-        pq-doctor "$INPUT_COMMAND" $INPUT_ARGS
+        if [ ${#extra[@]} -eq 0 ]; then
+          pq-doctor "$INPUT_COMMAND" $INPUT_ARGS
+        else
+          pq-doctor "$INPUT_COMMAND" $INPUT_ARGS "${extra[@]}"
+        fi
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"

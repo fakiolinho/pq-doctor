@@ -22,7 +22,19 @@ Partial, unknown and info rows don't fail `--strict`: they need a human decision
 ## GitHub Actions
 
 The [composite action](github-action.md) installs a pinned version and runs one
-command, so the workflow doesn't need its own install step:
+command, so the workflow doesn't need its own install step. It also writes a
+compact job summary and inline code annotations, so a reviewer sees the verdict
+or concrete next step without opening the raw log:
+
+```yaml
+      - uses: actions/checkout@v4
+      - uses: fakiolinho/pq-doctor@v0.64.0
+        with:
+          command: code
+          args: "."
+```
+
+Or probe a running endpoint:
 
 ```yaml
       - uses: fakiolinho/pq-doctor@v0.64.0

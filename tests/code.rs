@@ -1648,3 +1648,63 @@ fn code_without_declared_node_shows_logo_and_target_versions() {
         "{text}"
     );
 }
+
+#[test]
+fn code_writes_github_summary_and_annotations() {
+    let root = tmp("node-github-summary");
+    fs::create_dir_all(root.join("src")).unwrap();
+    write(
+        &root,
+        "package.json",
+        r#"{"engines":{"node":">=22"},"devDependencies":{"@types/node":"^24.1.0"}}"#,
+    );
+    write(
+        &root,
+        "src/server.ts",
+        "export async function load() { return fetch('https://example.com'); }\n",
+    );
+    let summary = root.join("summary.md");
+    let out = bin()
+        .args([
+            "code",
+            root.to_str().unwrap(),
+            "--color",
+            "never",
+            "--github-summary",
+            summary.to_str().unwrap(),
+            "--github-annotations",
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let log = String::from_utf8_lossy(&out.stdout);
+    assert!(log.contains("█▀▀▄ ▄▀▀█"), "{log}");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("::notice file=src/server.ts,line=1,title=pq-doctor · Node runtime TLS::"),
+        "{err}"
+    );
+    assert!(err.contains("Node 24.x LTS"), "{err}");
+    let md = fs::read_to_string(&summary).unwrap();
+    assert!(md.starts_with("## pq-doctor · code\n"), "{md}");
+    assert!(md.contains("**No PQ verdict** · 1 info"), "{md}");
+    assert!(md.contains("source scan only"), "{md}");
+    assert!(md.contains("| info | Node runtime TLS |"), "{md}");
+    assert!(md.contains("Node 24.x LTS"), "{md}");
+    assert!(md.contains("engines.node"), "{md}");
+    assert!(md.contains("node-github-summary"), "{md}");
+
+    // A second run appends a separate block.
+    let out = bin()
+        .args([
+            "code",
+            root.to_str().unwrap(),
+            "--github-summary",
+            summary.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let md = fs::read_to_string(&summary).unwrap();
+    assert_eq!(md.matches("## pq-doctor · code").count(), 2, "{md}");
+}
