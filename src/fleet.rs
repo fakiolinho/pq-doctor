@@ -1225,7 +1225,7 @@ mod tests {
         let t = table(&f, &by, 0, &st);
         assert!(t.contains("env=prod (2 assets)"), "{t}");
         assert!(t.contains("Fix first"), "{t}");
-        assert!(t.contains("2 of 5 layers PQ ready (40%)"), "{t}");
+        assert!(t.contains("2 of 5 judged rows PQ ready (40%)"), "{t}");
         let md = markdown(&f, &by);
         assert!(md.contains("| label:env | asset |"), "{md}");
     }

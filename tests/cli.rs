@@ -278,10 +278,10 @@ fn coverage_is_in_the_table_and_html() {
     let from = saved_report();
     let from = from.to_str().unwrap();
     let (_, out, _) = code(&["heal", "--from", from]);
-    assert!(out.contains("1 of 2 layers PQ ready (50%)"), "{out}");
+    assert!(out.contains("1 of 2 judged rows PQ ready (50%)"), "{out}");
     let (_, html, _) = code(&["heal", "--from", from, "--format", "html"]);
     assert!(html.contains("id=\"coverage\""), "no coverage line");
-    assert!(html.contains("1 of 2 layers PQ ready (50%)"));
+    assert!(html.contains("1 of 2 judged rows PQ ready (50%)"));
 }
 
 #[test]
@@ -521,12 +521,12 @@ fn airgapped(args: &[&str]) -> (Option<i32>, String, String, std::time::Duration
 fn air_gapped_probe_is_refused_without_dns() {
     let (code, out, err, took) = airgapped(&["probe", "example.com", "ssh://192.0.2.1"]);
     assert_eq!(code, Some(1), "{err}");
-    assert!(out.is_empty());
     assert!(
         err.contains("air-gapped by PQ_DOCTOR_NETWORK=off: refusing to contact example.com:443, 192.0.2.1:22 (probe)"),
         "{err}"
     );
     assert!(err.contains("look up no names"), "{err}");
+    assert!(out.is_empty());
     assert!(
         err.contains(
             "Contacted: nothing outside this machine (air-gapped by PQ_DOCTOR_NETWORK=off)"

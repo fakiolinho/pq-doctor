@@ -5,12 +5,14 @@
 # Options (environment variables):
 #   PQ_DOCTOR_VERSION   a version like 0.6.0 (default: the latest release)
 #   PQ_DOCTOR_DIR       where to install (default: %LOCALAPPDATA%\pq-doctor\bin)
+#   PQ_DOCTOR_INSTALL_QUIET set to 1 to keep only downloading, checksum, installed
 #
 # The download is checked against the release's SHA256SUMS before anything is
 # installed. The install directory is added to your user PATH.
 
 $ErrorActionPreference = 'Stop'
 $repo = 'fakiolinho/pq-doctor'
+$quiet = $env:PQ_DOCTOR_INSTALL_QUIET -in @('1', 'true', 'TRUE', 'yes', 'YES')
 
 function Say($msg) { Write-Host "pq-doctor: $msg" }
 
@@ -49,11 +51,11 @@ try {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (($userPath -split ';') -contains $dir)) {
         [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ";$dir").TrimStart(';'), 'User')
-        Say "added $dir to your user PATH (open a new terminal to use it)"
+        if (-not $quiet) { Say "added $dir to your user PATH (open a new terminal to use it)" }
     }
     $ver = & (Join-Path $dir 'pq-doctor.exe') --version
     Say "installed $ver to $dir"
-    Say 'next: pq-doctor probe example.com   (and: pq-doctor docker, if you use Docker Desktop)'
+    if (-not $quiet) { Say 'next: pq-doctor probe example.com   (and: pq-doctor docker, if you use Docker Desktop)' }
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }

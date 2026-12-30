@@ -22,9 +22,9 @@ You get a verdict, then one row per layer it found, grouped by area with the red
     ```
       █▀▀▄ ▄▀▀█   pq-doctor  0.65.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
-      █       █   host · 11 layers checked
+      █       █   host · 11 rows checked
 
-      Verdict: 2 of 10 layers PQ ready (20%); 8 need action (8 not PQ ready).
+      Verdict: 2 of 10 judged rows PQ ready (20%); 8 need action (8 not PQ ready).
       Fix first: System OpenSSL, HTTPS on this box (:443), nginx config, Asterisk SIP signalling (+4
       more)
 
@@ -103,9 +103,9 @@ pq-doctor heal
     ```
       █▀▀▄ ▄▀▀█   pq-doctor  0.65.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
-      █       █   heal · 11 layers checked
+      █       █   heal · 11 rows checked
 
-    Now: 2 of 10 layers PQ ready (20%).
+    Now: 2 of 10 judged rows PQ ready (20%).
 
     4 actions fix 8 rows. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
       Do first: 1-4

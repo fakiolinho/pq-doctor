@@ -384,7 +384,7 @@ fn homebrew_upgrade() -> Step {
 /// openssl, curl, git over HTTPS and nvm downloads rows at once.
 fn mac_homebrew_tools() -> Step {
     code(
-        "Install Homebrew's OpenSSL, curl and git, and put them first on PATH (macOS's own use LibreSSL, which has no ML-KEM):",
+        "Install Homebrew's OpenSSL, curl and git (macOS's own use LibreSSL, which has no ML-KEM):",
         "brew install openssl curl git\necho 'export PATH=\"$(brew --prefix openssl)/bin:$(brew --prefix curl)/bin:$(brew --prefix)/bin:$PATH\"' >> ~/.zshrc\nexec zsh   # or open a new terminal",
     )
 }
@@ -2186,17 +2186,11 @@ pub enum Priority {
 impl Priority {
     pub fn heading(self) -> &'static str {
         match self {
-            Priority::First => "Do first",
-            Priority::Then => "Then",
-            Priority::Optional => "Optional",
-        }
-    }
-
-    fn about(self) -> &'static str {
-        match self {
-            Priority::First => "network-facing services, the TLS library they link, plaintext",
-            Priority::Then => "outbound clients, runtimes, local databases",
-            Priority::Optional => "developer tools, installed versions, browsers, local-only",
+            Priority::First => "First: servers and system settings",
+            Priority::Then => "Then: outbound clients, runtimes, local databases",
+            Priority::Optional => {
+                "Optional: developer tools, installed versions, browsers, local-only"
+            }
         }
     }
 }
@@ -2301,6 +2295,9 @@ pub struct Action {
     pub verify: Option<String>,
     /// Some command in it runs with sudo.
     pub sudo: bool,
+    /// This action is a follow-up check for info rows, not a fix.
+    #[serde(skip)]
+    follow_up: bool,
     /// Indices into the findings: the row the action is named after first.
     #[serde(skip)]
     rows: Vec<usize>,
@@ -2360,10 +2357,10 @@ fn short(text: &str) -> String {
         .join(" ")
         .trim_end_matches([':', '.', ',', ' '])
         .to_string();
-    if out.chars().count() > 90 {
-        let cut: String = out.chars().take(88).collect();
+    if out.chars().count() > 60 {
+        let cut: String = out.chars().take(60).collect();
         let at = cut.rfind(' ').unwrap_or(cut.len());
-        out = format!("{}…", cut[..at].trim_end_matches([',', ':', ' ']));
+        out = cut[..at].trim_end_matches([',', ':', ' ', ';']).to_string();
     }
     out
 }
@@ -2453,6 +2450,7 @@ fn build(findings: &[Finding], rows: Vec<usize>) -> Action {
         sudo: steps
             .iter()
             .any(|s| s.code.as_deref().is_some_and(|c| c.contains("sudo "))),
+        follow_up: rows.iter().all(|&i| findings[i].status == Status::Info),
         steps,
         verify,
         rows,
@@ -2545,15 +2543,31 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// The lines above the plan: how many actions, how they're ranked, which
 /// one fixes the most rows, what needs root.
 pub fn summary(actions: &[Action], st: &Style) -> String {
-    let rows: usize = actions.iter().map(|a| a.fixes.len()).sum();
+    let fixes: Vec<&Action> = actions.iter().filter(|a| !a.follow_up).collect();
+    let checks: Vec<&Action> = actions.iter().filter(|a| a.follow_up).collect();
+    let rows: usize = fixes.iter().map(|a| a.fixes.len()).sum();
+    let mut head = if fixes.is_empty() {
+        format!(
+            "Nothing to fix. {} suggested.",
+            plural(checks.len(), "follow-up check", "follow-up checks")
+        )
+    } else {
+        format!(
+            "{} {} {}.",
+            plural(fixes.len(), "action", "actions"),
+            if fixes.len() == 1 { "fixes" } else { "fix" },
+            plural(rows, "row", "rows"),
+        )
+    };
+    if !fixes.is_empty() && !checks.is_empty() {
+        head.push_str(&format!(
+            " {}.",
+            plural(checks.len(), "follow-up check", "follow-up checks")
+        ));
+    }
     let mut out = format!(
         "{} {}\n",
-        st.bold(&format!(
-            "{} {} {}.",
-            plural(actions.len(), "action", "actions"),
-            if actions.len() == 1 { "fixes" } else { "fix" },
-            plural(rows, "row", "rows"),
-        )),
+        st.bold(&head),
         st.dim("pq-doctor changes nothing: run these yourself, then run pq-doctor again.")
     );
     let groups: Vec<String> = [Priority::First, Priority::Then, Priority::Optional]
@@ -2564,11 +2578,14 @@ pub fn summary(actions: &[Action], st: &Style) -> String {
                 .filter(|a| a.priority == *p)
                 .map(|a| a.number)
                 .collect();
-            (!nums.is_empty()).then(|| format!("{}: {}", p.heading(), span(&nums)))
+            (!nums.is_empty())
+                .then(|| format!("{} · Steps in this group: {}", p.heading(), span(&nums)))
         })
         .collect();
-    out.push_str(&format!("  {}\n", groups.join(" · ")));
-    if let Some(top) = actions
+    for group in groups {
+        out.push_str(&format!("  {group}\n"));
+    }
+    if let Some(top) = fixes
         .iter()
         .filter(|a| a.fixes.len() > 1)
         .max_by_key(|a| (a.fixes.len(), std::cmp::Reverse(a.number)))
@@ -2585,14 +2602,9 @@ pub fn summary(actions: &[Action], st: &Style) -> String {
         .filter(|a| a.sudo)
         .map(|a| a.number)
         .collect();
-    out.push_str(&format!(
-        "  Needs root: {}\n",
-        if root.is_empty() {
-            "none".to_string()
-        } else {
-            span(&root)
-        }
-    ));
+    if !root.is_empty() {
+        out.push_str(&format!("  Needs root: {}\n", span(&root)));
+    }
     out
 }
 
@@ -2622,15 +2634,7 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
     for a in &actions {
         if group != Some(a.priority) {
             group = Some(a.priority);
-            if brief {
-                out.push_str(&format!("\n{}\n", st.bold(a.priority.heading())));
-            } else {
-                out.push_str(&format!(
-                    "\n{}  {}\n",
-                    st.bold(a.priority.heading()),
-                    st.dim(a.priority.about())
-                ));
-            }
+            out.push_str(&format!("\n{}\n", st.bold(a.priority.heading())));
         }
         let names: Vec<String> = {
             let mut rows = a.rows.clone();
@@ -2642,7 +2646,11 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
                 "  {} {}  {}\n",
                 st.bold(&format!("{}.", a.number)),
                 a.title,
-                st.dim(&format!("→ fixes {}", names.join(", ")))
+                st.dim(&format!(
+                    "→ {} {}",
+                    if a.follow_up { "checks" } else { "fixes" },
+                    names.join(", ")
+                ))
             ));
             continue;
         }
@@ -2662,7 +2670,11 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
                 out.push_str(&format!("   {}  {}\n", st.dim(l), line));
             }
         };
-        label(&mut out, "Fixes", &names.join(", "));
+        label(
+            &mut out,
+            if a.follow_up { "Checks" } else { "Fixes" },
+            &names.join(", "),
+        );
         let multi = a.rows.len() > 1;
         let mut rows = a.rows.clone();
         rows.sort_unstable();
@@ -3770,8 +3782,8 @@ mod tests {
         let last = actions.last().unwrap();
         assert_eq!(last.priority, Priority::Optional);
         assert_eq!(last.fixes, ["Google Chrome (browser)"]);
-        let first = out.find("Do first").unwrap();
-        let optional = out.find("\nOptional").unwrap();
+        let first = out.find("First: servers and system settings").unwrap();
+        let optional = out.find("\nOptional:").unwrap();
         assert!(
             first < out.find("Upgrade Ubuntu").unwrap()
                 && optional > out.find("PostgreSQL 17").unwrap()
@@ -3855,10 +3867,8 @@ mod tests {
         let a = &actions[0];
         assert_eq!(a.fixes.len(), 4);
         assert_eq!(a.priority, Priority::Then);
-        assert_eq!(
-            a.title,
-            "Install Homebrew's OpenSSL, curl and git, and put them first on PATH"
-        );
+        assert_eq!(a.title, "Install Homebrew's OpenSSL, curl and git");
+        assert!(a.title.chars().count() <= 60 && !a.title.ends_with('…'));
         assert!(!a.sudo);
         // git's own alternatives are still there, and say which row they're for.
         let out = render(&fs, &Style::plain(100), false);
@@ -3879,30 +3889,33 @@ mod tests {
         let actions = plan(&fs);
         let s = summary(&actions, &Style::plain(100));
         let lines: Vec<&str> = s.lines().collect();
-        assert!((3..=5).contains(&lines.len()), "{s}");
+        assert!((4..=6).contains(&lines.len()), "{s}");
         assert!(
             lines[0].starts_with(&format!("{} actions fix 7 rows.", actions.len())),
             "{s}"
         );
         assert!(
-            lines[1].contains("Do first: 1-")
-                && lines[1].contains(&format!("Optional: {}", actions.len())),
+            lines[1].contains("First: servers and system settings · Steps in this group: 1-")
+                && s.contains(&format!(
+                    "Optional: developer tools, installed versions, browsers, local-only · Steps in this group: {}",
+                    actions.len()
+                )),
             "{s}"
         );
         assert!(
-            lines[2].contains("Fixes the most: 1. Upgrade Ubuntu 24.04 to 26.04 LTS (5 rows)"),
+            s.contains("Fixes the most: 1. Upgrade Ubuntu 24.04 to 26.04 LTS (5 rows)"),
             "{s}"
         );
-        assert!(lines[3].starts_with("  Needs root: 1"), "{s}");
+        assert!(s.contains("  Needs root: 1"), "{s}");
         assert_eq!(span(&[1, 2, 3]), "1-3");
         assert_eq!(span(&[2, 5]), "2, 5");
         assert_eq!(span(&[4]), "4");
-        // Nothing needs root: say so.
+        // Nothing needs root: omit the line.
         let mut mac = vec![f("Safari (browser)", Status::NotPq, "x").with_check("browser")];
         attach(&mut mac, &Os::Mac);
         let s = summary(&plan(&mac), &Style::plain(100));
         assert!(
-            s.contains("Needs root: none") && !s.contains("Fixes the most"),
+            !s.contains("Needs root") && !s.contains("Fixes the most"),
             "{s}"
         );
     }
@@ -3932,7 +3945,10 @@ mod tests {
             "{out}"
         );
         assert!(
-            out.contains("\nDo first\n") && out.contains("\nOptional\n"),
+            out.contains("\nFirst: servers and system settings\n")
+                && out.contains(
+                    "\nOptional: developer tools, installed versions, browsers, local-only\n"
+                ),
             "{out}"
         );
     }
@@ -3954,7 +3970,39 @@ mod tests {
         // A `;` inside parentheses doesn't end the sentence.
         assert_eq!(short("Turn it on (`a`; b) now. More"), "Turn it on now");
         let long = short(&"word ".repeat(40));
-        assert!(long.chars().count() <= 90 && long.ends_with('…'), "{long}");
+        assert!(long.chars().count() <= 60 && !long.ends_with('…'), "{long}");
+    }
+
+    #[test]
+    fn info_rows_are_follow_up_checks_not_fixes() {
+        let mut row =
+            f("Node runtime TLS", Status::Info, "Node >=22").with_check("code-node-runtime");
+        row.fix = Some(Remedy {
+            summary: "Measure the deployed Node runtime.".into(),
+            steps: vec![step("Measure the deployed Node runtime")],
+            verify: None,
+        });
+        let mut fs = vec![row];
+        attach(&mut fs, &Os::Remote);
+        let out = render(&fs, &Style::plain(100), false);
+        assert!(
+            out.starts_with("Nothing to fix. 1 follow-up check suggested."),
+            "{out}"
+        );
+        assert!(out.contains("Checks  Node runtime TLS (info)"), "{out}");
+        assert!(!out.contains("Fixes  Node runtime TLS"), "{out}");
+        let mut both = fs.clone();
+        both.push(f(
+            "System OpenSSL",
+            Status::NotPq,
+            "OpenSSL 3.0.13 has no ML-KEM",
+        ));
+        attach(&mut both, &Os::Debian(13));
+        let s = summary(&plan(&both), &Style::plain(100));
+        assert!(
+            s.contains("1 action fixes 1 row. 1 follow-up check."),
+            "{s}"
+        );
     }
 
     #[test]

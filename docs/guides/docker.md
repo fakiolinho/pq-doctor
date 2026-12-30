@@ -13,7 +13,7 @@ pq-doctor docker --fix           # with the fix plan
 ```
 
 ```
-pq-doctor · docker · 17 layers checked
+pq-doctor · docker · 17 rows checked
 
   x app · System OpenSSL            not PQ ready
   x app · HTTPS on this box (:443)  not PQ ready

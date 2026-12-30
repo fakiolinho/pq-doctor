@@ -90,7 +90,7 @@ pq-doctor logs /var/log/nginx/access.log           # what real visitors actually
 ```bash
 pq-doctor scan --format html -o host.html          # a self-contained report: export to PDF, CSV or Markdown
 pq-doctor probe --file endpoints.txt --format html -o endpoints.html
-pq-doctor scan --json | jq .coverage               # "N of M layers PQ ready", for tracking over time
+pq-doctor scan --json | jq .coverage               # "N of M judged rows PQ ready", for tracking over time
 pq-doctor probe --file endpoints.txt --cbom > cbom.json   # an inventory for your crypto register
 ```
 

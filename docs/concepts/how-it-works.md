@@ -82,7 +82,7 @@ Behind Cloudflare, your origin's clients are Cloudflare's edge (which prefers PQ
 
 ## Coverage
 
-The verdict line counts how much of what pq-doctor judged is PQ ready: "17 of 31 layers PQ ready (54%)". It is in the terminal verdict, the HTML report and `--json` (`coverage`), and `--min-coverage` gates on it.
+The verdict line counts how much of what pq-doctor judged is PQ ready: "17 of 31 judged rows PQ ready (54%)". It is in the terminal verdict, the HTML report and `--json` (`coverage`), and `--min-coverage` gates on it.
 
 - **What counts:** every row with a verdict: `pq`, `partial`, `not_pq` and `unknown`. Info rows (SSH keys, containers not looked inside yet, notes) are left out.
 - **Partly ready (`partial`) counts as not yet PQ ready.** Only `pq` rows are in the numerator.

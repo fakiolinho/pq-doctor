@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Fixed
+
+- **CI output accuracy and readability.** The verdict no longer claims "nothing classical found": it reports that key exchange is PQ ready and, when classical certificates or signatures are present, points to the Classical public-key exposure section. Counts say rows (judged rows in the denominator) and explain excluded info rows. Node declarations name their source (`package.json engines.node`, `.nvmrc`, `.node-version`), ranges such as `>=22.0.0` call out that 22.0 to 22.19 lack ML-KEM, and code scans include scanned/excluded file counts in both the footer and JSON `summary`. Fix plans split info rows into follow-up checks, use short untruncated titles, full group headings, clear step counts, omit `Needs root` when none need it, and state the runtime measurement limit without presuming an upgrade is needed. Hidden row items are shown inline up to five (and say "and N more, add -v" above that). The installer has a quiet mode used by the action. In text reports the `Contacted:` line prints on stdout as the last line; machine formats keep it on stderr. Certificate-signature exposure names the certificate, issuer and leaf/intermediate/root/cross-signed role and groups rows per certificate. Docs now cover the GitHub Action workflow, a GitLab CI guide, strict/fix semantics, third-party target jobs and measured runtime.
+
 ## 0.65.0 - 2026-12-30
 
 ### Added

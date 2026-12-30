@@ -68,6 +68,8 @@ pub struct Scan {
     pub source_files: usize,
     /// Data-at-rest and key-custody inventory collected during the scan.
     pub data: crate::code_data::Inventory,
+    /// Compact scan counts (also in JSON `summary`) for comparing runs.
+    pub counts: serde_json::Value,
 }
 
 /// A mechanical, safe edit: one source line changed to another.
@@ -227,6 +229,8 @@ struct RustSource {
 struct NodeInfo {
     /// `engines.node` from package.json, or `.nvmrc` / `.node-version`.
     engine: Option<String>,
+    /// Which file declared `engine`.
+    engine_source: Option<String>,
     /// `@types/node` range from package.json. Types only: it does not pin
     /// the deployed Node runtime, but it is useful context when the runtime
     /// version is not declared.
@@ -548,6 +552,9 @@ fn node_info(root: &Path) -> NodeInfo {
                 .and_then(|e| e.get("node"))
                 .and_then(Value::as_str)
                 .map(str::to_string);
+            if info.engine.is_some() {
+                info.engine_source = Some("package.json engines.node".into());
+            }
             let mut packages = BTreeSet::new();
             for key in [
                 "dependencies",
@@ -581,6 +588,7 @@ fn node_info(root: &Path) -> NodeInfo {
                 if !version.is_empty() {
                     info.present = true;
                     info.engine = Some(version.to_string());
+                    info.engine_source = Some(name.into());
                     break;
                 }
             }
@@ -795,9 +803,8 @@ fn leading_version(v: &str) -> Option<(u32, Option<u32>)> {
 /// or Node 24+). Unpinned ranges like `>=22` do not guarantee the patch.
 fn node_line_is_ready(engine: &str) -> bool {
     match leading_version(engine) {
-        Some((major, _)) if major >= 24 => true,
-        Some((22, Some(minor))) => minor >= 20,
-        _ => false,
+        Some((major, minor)) => major >= 24 || (major == 22 && minor.is_some_and(|m| m >= 20)),
+        None => false,
     }
 }
 
@@ -808,10 +815,13 @@ fn node_upgrade_advice(engine: Option<&str>) -> String {
             "Upgrade and pin {target}: add \"engines\": {{\"node\": \">=24.0.0\"}} (or \">=22.20.0\") to package.json, or put 24 in .nvmrc."
         ),
         Some(v) if node_line_is_ready(v) => format!(
-            "Node {v} should bundle OpenSSL 3.5+; pin the exact patch and verify with `node -p process.versions.openssl`."
+            "Node {v} targets a PQ-ready line; pin the exact patch and verify with `node -p process.versions.openssl`."
+        ),
+        Some(v) if leading_version(v).is_some_and(|(maj, _)| maj == 22) => format!(
+            "Node {v} permits 22.0 to 22.19, which bundle OpenSSL without ML-KEM; pin >=22.20.0 or >=24."
         ),
         Some(v) => format!(
-            "Upgrade Node {v} to {target}: set engines.node to >=24.0.0 (or >=22.20.0) in package.json and update .nvmrc or the Dockerfile base image."
+            "Node {v} is below a PQ-ready line; upgrade to {target} and pin >=24.0.0 or >=22.20.0."
         ),
     }
 }
@@ -3904,7 +3914,7 @@ fn php_runtime_row(composer: &Composer, src: &Source) -> Option<Finding> {
         "{stack}; {http}. Outbound HTTP, mail and other PHP clients use PHP's OpenSSL. Upgrade to PHP on OpenSSL 3.5+ (for example php:*-trixie / Debian 13 or Ubuntu 26.04 base). {pins}run pq-doctor scan in the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
-        "PHP's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded to OpenSSL 3.5+.",
+        "PHP's OpenSSL decides outbound TLS. Source code cannot show which group the runtime negotiates, in either direction. Measure the deployed runtime.",
         vec![
             code(
                 "Check the PHP runtime's OpenSSL and upgrade it to 3.5+ (or rebuild the image on a distro that ships it):",
@@ -4106,7 +4116,10 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
         return None;
     }
     let stack = match node.engine.as_deref() {
-        Some(version) => format!("Node {version}"),
+        Some(version) => match node.engine_source.as_deref() {
+            Some(source) => format!("Node {version} ({source})"),
+            None => format!("Node {version}"),
+        },
         None => {
             let mut s =
                 "Node version not declared (no package.json engines.node or .nvmrc)".to_string();
@@ -4140,17 +4153,30 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
             src.node.browser_files, src.node.tooling_files
         ));
     }
+    let mut node_steps = vec![code(
+        "Measure the deployed Node runtime:",
+        "node -p \"process.version + ' ' + process.versions.openssl\"",
+    )];
+    match node.engine.as_deref() {
+        Some(v) if node_line_is_ready(v) => node_steps.push(step(
+            "Pin the exact Node patch in package.json engines.node and .nvmrc; verify with `node -p process.versions.openssl`.",
+        )),
+        Some(_) => node_steps.push(step(
+            "Upgrade to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS, and pin it: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest.",
+        )),
+        None => node_steps.push(step(
+            "Pin Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20).",
+        )),
+    }
+    node_steps.push(step(
+        "Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime.",
+    ));
+    node_steps.push(step(
+        "No code change is needed if the runtime negotiates X25519MLKEM768; use `pq-doctor probe` or `--online` to confirm.",
+    ));
     let fix = remedy(
-        "Node's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded to Node 24.x LTS or Node 22.20+ LTS.",
-        vec![
-            step("Upgrade to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS, and pin it: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest."),
-            code(
-                "Check the deployed runtime's OpenSSL:",
-                "node -p \"process.version + ' ' + process.versions.openssl\"",
-            ),
-            step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
-            step("No code change is needed if the runtime negotiates X25519MLKEM768; use `pq-doctor probe` or `--online` to confirm."),
-        ],
+        "Node's OpenSSL decides outbound TLS. Source code cannot show which group the runtime negotiates, in either direction. Measure the deployed runtime.",
+        node_steps,
         "pq-doctor scan   # Node outbound; pq-doctor probe <upstream>",
     );
     Some(
@@ -4312,7 +4338,7 @@ fn python_runtime_row(python: &PythonInfo, src: &Source) -> Option<Finding> {
         "{stack}; {http}. Outbound HTTPS, mail and other Python TLS clients use Python's ssl/OpenSSL. Upgrade to Python 3.14.6+ official builds (OpenSSL 3.5+) or a distro build linked to OpenSSL 3.5+ (Debian 13/trixie, Ubuntu 26.04). {pins}run pq-doctor scan in the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
-        "Python's ssl module uses the runtime OpenSSL; source code cannot prove ML-KEM until the runtime is upgraded to Python 3.14.6+ (official builds) or OpenSSL 3.5+.",
+        "Python's ssl module uses the runtime OpenSSL. Source code cannot show which group the runtime negotiates, in either direction. Measure the deployed runtime.",
         vec![
             code(
                 "Check the Python runtime's OpenSSL and upgrade to Python 3.14.6+ official builds or OpenSSL 3.5+:",
@@ -4355,7 +4381,7 @@ fn ruby_runtime_row(ruby: &RubyInfo, src: &Source) -> Option<Finding> {
         "{stack}; {http}. Outbound HTTPS, mail and other Ruby TLS clients use Ruby's OpenSSL. Upgrade Ruby's OpenSSL to 3.5+ (or LibreSSL 4.3+). {pins}run pq-doctor scan in the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
-        "Ruby's OpenSSL decides outbound TLS; source code cannot prove ML-KEM until the runtime is upgraded to OpenSSL 3.5+ (or LibreSSL 4.3+).",
+        "Ruby's OpenSSL decides outbound TLS. Source code cannot show which group the runtime negotiates, in either direction. Measure the deployed runtime.",
         vec![
             code(
                 "Check the Ruby runtime's OpenSSL and upgrade it to 3.5+ (or rebuild the image on a newer Ruby base image):",
@@ -5474,7 +5500,10 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
         }
         if has_node {
             stacks.push(match node.engine.as_deref() {
-                Some(v) => format!("Node: {v}"),
+                Some(v) => match node.engine_source.as_deref() {
+                    Some(source) => format!("Node: {v} ({source})"),
+                    None => format!("Node: {v}"),
+                },
                 None => "Node: not declared (pin 24.x or 22.20+)".to_string(),
             });
         }
@@ -5543,10 +5572,17 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
         } else {
             stacks.join("; ")
         };
-        format!(
+        let mut text = format!(
             "Scanned {scanned_text} under {} ({mode}); {stacks_text}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
             root.display()
-        )
+        );
+        if has_node {
+            text.push_str(&format!(
+                " Node/TypeScript files: {} scanned, {} browser/frontend excluded, {} build-tooling excluded.",
+                src.node.files, src.node.browser_files, src.node.tooling_files
+            ));
+        }
+        text
     } else {
         format!(
             "Scanned {} PHP file(s) under {} ({mode}); Laravel: {}, PHP: {}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
@@ -5556,6 +5592,15 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
             composer.php.as_deref().unwrap_or("unknown"),
         )
     };
+    let counts = serde_json::json!({
+        "scanned_source_files": source_files,
+        "node": {
+            "scanned": src.node.files,
+            "server": src.node.server_files,
+            "browser_excluded": src.node.browser_files,
+            "tooling_excluded": src.node.tooling_files,
+        }
+    });
     Ok(Scan {
         findings,
         footer,
@@ -5563,6 +5608,7 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
         root,
         source_files,
         data: src.data,
+        counts,
     })
 }
 
@@ -5942,6 +5988,11 @@ const key = crypto.generateKeyPairSync('ml-kem-768');
             .unwrap();
         assert!(runtime.detail.contains("Node >=22"), "{}", runtime.detail);
         assert!(
+            runtime.detail.contains("package.json engines.node"),
+            "{}",
+            runtime.detail
+        );
+        assert!(
             runtime.detail.contains("1 outbound HTTP call site"),
             "{}",
             runtime.detail
@@ -5961,7 +6012,46 @@ const key = crypto.generateKeyPairSync('ml-kem-768');
             scan.footer
         );
         assert!(scan.footer.contains("Node: >=22"), "{}", scan.footer);
+        assert!(
+            scan.footer.contains("package.json engines.node"),
+            "{}",
+            scan.footer
+        );
+        assert!(
+            scan.footer
+                .contains("Node/TypeScript files: 1 scanned, 0 browser/frontend excluded, 0 build-tooling excluded"),
+            "{}",
+            scan.footer
+        );
+        assert_eq!(scan.counts["node"]["scanned"], 1);
         assert_eq!(scan.source_files, 1);
+    }
+
+    #[test]
+    fn node_upgrade_advice_tracks_the_declared_lower_bound() {
+        for (engine, permits) in [
+            (">=22.0.0", true),
+            (">=22", true),
+            ("22", true),
+            ("^22.3.0", true),
+            (">=22.20.0", false),
+            (">=24", false),
+        ] {
+            let advice = node_upgrade_advice(Some(engine));
+            assert_eq!(
+                advice.contains("permits 22.0 to 22.19"),
+                permits,
+                "{engine}: {advice}"
+            );
+            if permits {
+                assert!(
+                    advice.contains("pin >=22.20.0 or >=24"),
+                    "{engine}: {advice}"
+                );
+            } else {
+                assert!(advice.contains("PQ-ready line"), "{engine}: {advice}");
+            }
+        }
     }
 
     #[test]

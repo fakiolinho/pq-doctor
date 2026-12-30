@@ -8,7 +8,7 @@ Not there yet? Gate on progress instead: `--min-coverage <PERCENT>` exits **2** 
 pq-doctor scan --min-coverage 80
 ```
 
-Coverage is the verdict line's "17 of 31 layers PQ ready (54%)": partly ready counts as not yet PQ ready, info rows are left out, and the percentage is rounded down. It is a count, not a score ([why](../concepts/how-it-works.md#why-coverage-and-not-a-score)). Raise the threshold as you fix rows, and switch to `--strict` when you reach zero red rows; the two work together too.
+Coverage is the verdict line's "17 of 31 judged rows PQ ready (54%)": partly ready counts as not yet PQ ready, info rows are left out, and the percentage is rounded down. It is a count, not a score ([why](../concepts/how-it-works.md#why-coverage-and-not-a-score)). Raise the threshold as you fix rows, and switch to `--strict` when you reach zero red rows; the two work together too.
 
 | Exit status | Meaning |
 |---|---|
@@ -17,7 +17,9 @@ Coverage is the verdict line's "17 of 31 layers PQ ready (54%)": partly ready co
 | 2 | `--strict` and at least one row is not PQ ready, or coverage below `--min-coverage` |
 | 3 | `--strict` or `--min-coverage`, and nothing to judge: no row has a verdict (a log without `$ssl_curve`, a capture without handshakes) |
 
-Partial, unknown and info rows don't fail `--strict`: they need a human decision, not a red build. A typo in a flag exits 1, never 2, and a gate that saw nothing exits 3 instead of passing; treat anything but 0 as a failed gate.
+`--strict` exits **2** when a judged row is not PQ ready, **3** when nothing was judged, and ignores `info` rows. Partial and unknown rows need a human decision and do not fail a red build by themselves. `--fix` prints the step-by-step plan and changes nothing. A typo in a flag exits 1, never 2; treat anything but 0 as a failed gate.
+
+A host you do not control can fail the pipeline when its TLS changes. Keep third-party probes in a separate job with `allow_failure: true` (GitLab) or `continue-on-error: true` (GitHub), and gate only your own source and endpoints.
 
 ## GitHub Actions
 

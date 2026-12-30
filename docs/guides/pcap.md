@@ -7,7 +7,7 @@ pq-doctor pcap phone.pcap
 ```
 
 ```
-pq-doctor · pcap · 4 layers checked
+pq-doctor · pcap · 4 rows checked
 
   Clients holding PQ back (they offered only classical key exchange; fix the client):
     - likely Go (crypto/tls), JA4 t13d1906h1_9dc949149365_89f0fdc2cee7: 7 connections to

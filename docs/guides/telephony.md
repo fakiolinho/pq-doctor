@@ -39,7 +39,7 @@ So for SDES the order of work is: get every SIP hop onto TLS 1.3 with ML-KEM, an
 ## Example
 
 ```
-pq-doctor · host · 9 layers checked
+pq-doctor · host · 9 rows checked
 
   + System OpenSSL           PQ ready      OpenSSL 3.5.10 offers X25519MLKEM768 by default (inferred)
   x Asterisk SIP signalling  not PQ ready  TLS pinned below 1.3, so no PQ is possible: transport-tls (method=tlsv1_2)

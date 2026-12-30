@@ -20,9 +20,9 @@ Measure a product's out-of-the-box readiness in the **[Post-Quantum Index](pq-in
     ```
       █▀▀▄ ▄▀▀█   pq-doctor  0.65.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
-      █       █   host · 11 layers checked
+      █       █   host · 11 rows checked
 
-      Verdict: 2 of 10 layers PQ ready (20%); 8 need action (8 not PQ ready).
+      Verdict: 2 of 10 judged rows PQ ready (20%); 8 need action (8 not PQ ready).
       Fix first: System OpenSSL, HTTPS on this box (:443), nginx config, Asterisk SIP signalling (+4
       more)
 

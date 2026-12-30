@@ -152,7 +152,7 @@ If two rows of one report still get the same id, the later ones get `-2`, `-3`, 
 | `statement` | string | The ONCD/NSA/CISA joint statement of 2 December 2026 |
 | `key_exchange[]` | array | Rows whose key exchange is classical only, with no ML-KEM accepted: the TLS group negotiated, or every method an SSH server offers. Each entry: `family` (`ECDH`, `X25519`, `X448`, `FFDH`), `algorithm` (the name as the evidence and the CBOM give it), `count` (rows) and `rows` (their ids) |
 | `signatures[]` | array | Classical signatures and keys: `family` (`RSA`, `ECDSA`, `EdDSA`, `DSA`), `algorithm`, `role` (`certificate key`, `certificate signature`, `handshake signature`, `SSH host key`, `client certificate signature`, `JWK key`, `public key`), `count`, `rows` |
-| `certificates[]` | array | Each certificate behind those, soonest to expire first: `subject`, `key` (`RSA-2048`, `EC P-256`, ...), `family`, `signature_algorithm`, `not_after_unix`, `id` (SHA-256 fingerprint, or `<provider>:<id>` for a cloud certificate without one), `rows` |
+| `certificates[]` | array | Each certificate behind those, soonest to expire first: `subject`, `issuer`, `role` (`leaf`, `intermediate`, `root` or `root/cross-signed`), `key` (`RSA-2048`, `EC P-256`, ...), `family`, `signature_algorithm`, `not_after_unix`, `id` (SHA-256 fingerprint, or `<provider>:<id>` for a cloud certificate without one), `rows` |
 
 ```json
 "exposure": {

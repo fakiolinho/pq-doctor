@@ -126,7 +126,7 @@ fn readme(inp: &Inputs, signer: &PackSigner) -> String {
     out.push_str("\nSummary\n-------\n");
     if let Some(pct) = cov.percent {
         out.push_str(&format!(
-            "Coverage: {} of {} layers PQ ready ({pct}%)\n",
+            "Coverage: {} of {} judged rows PQ ready ({pct}%)\n",
             cov.pq, cov.total
         ));
     } else {

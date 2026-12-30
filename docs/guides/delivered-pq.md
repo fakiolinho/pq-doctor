@@ -7,7 +7,7 @@ pq-doctor logs /var/log/nginx/pq.log
 ```
 
 ```
-pq-doctor · logs · 4 layers checked
+pq-doctor · logs · 4 rows checked
 
   ~ Post-quantum share  partly ready  91.4% of 182330 TLS connections
   x   P-256             not PQ ready  2114 connections

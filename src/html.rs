@@ -870,14 +870,18 @@ fn verdict(c: &[usize; 5]) -> (String, Status) {
     let judged = not_pq + partial + unknown + pq;
     if judged == 0 {
         return (
-            "Nothing to judge: no layer here has a post-quantum verdict.".into(),
+            "Nothing to judge: no row here has a post-quantum verdict.".into(),
             Status::Info,
         );
     }
     if not_pq > 0 {
         let mut s = format!(
             "{not_pq} of {judged} {} {} not PQ ready.",
-            if judged == 1 { "layer" } else { "layers" },
+            if judged == 1 {
+                "judged row"
+            } else {
+                "judged rows"
+            },
             if not_pq == 1 { "is" } else { "are" }
         );
         if partial > 0 {
@@ -892,7 +896,7 @@ fn verdict(c: &[usize; 5]) -> (String, Status) {
     if partial > 0 {
         return (
             format!(
-                "No layer is classical-only, but {} only partly ready.",
+                "No judged row is classical-only, but {} only partly ready.",
                 plural(partial, "is", "are")
             ),
             Status::Partial,
@@ -901,14 +905,14 @@ fn verdict(c: &[usize; 5]) -> (String, Status) {
     if unknown > 0 {
         return (
             format!(
-                "Every layer pq-doctor could judge is PQ ready; {} unknown.",
+                "Every judged row pq-doctor could judge is PQ ready; {} unknown.",
                 plural(unknown, "is", "are")
             ),
             Status::Unknown,
         );
     }
     (
-        "Every layer pq-doctor checked is PQ ready.".into(),
+        "Every judged row pq-doctor checked is PQ ready.".into(),
         Status::Pq,
     )
 }
@@ -1107,7 +1111,7 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
     let unit = if scope == "logs" {
         "connections"
     } else {
-        "layers"
+        "judged rows"
     };
     let cov = coverage(report, c)
         .line(unit)
@@ -1543,8 +1547,17 @@ fn exposure_html(x: &Value) -> String {
                 .and_then(Value::as_i64)
                 .map(|t| format!("expires {}", crate::cert::date(t)))
                 .unwrap_or_else(|| "expiry not given".into());
+            let role = str_at(c, "role");
+            let issuer = str_at(c, "issuer");
+            let mut who = str_at(c, "subject").to_string();
+            if !role.is_empty() {
+                who.push_str(&format!(" ({role})"));
+            }
+            if !issuer.is_empty() && role != "root" {
+                who.push_str(&format!(", signed by {issuer}"));
+            }
             (
-                format!("{} · {}", str_at(c, "subject"), str_at(c, "key")),
+                format!("{} · {}", who, str_at(c, "key")),
                 format!("{} · {}", escape(&exp), rows(c)),
             )
         })
@@ -1808,7 +1821,9 @@ fn tables(rows: &[Row], scope: &str, heal: bool) -> String {
         if heal { "mt-10 " } else { "mt-4 " }
     );
     if heal {
-        out.push_str("<h2 class=\"text-lg font-semibold tracking-tight\">Every layer checked</h2>");
+        out.push_str(
+            "<h2 class=\"text-lg font-semibold tracking-tight\">Every judged row checked</h2>",
+        );
     }
     for (k, name) in order.iter().enumerate() {
         let in_sec: Vec<&Row> = rows.iter().filter(|r| r.section == *name).collect();
@@ -2190,7 +2205,10 @@ mod tests {
         ] {
             assert!(html.contains(&format!(">{sec}<")), "{sec}");
         }
-        assert!(html.contains("1 of 5 layers is not PQ ready."), "verdict");
+        assert!(
+            html.contains("1 of 5 judged rows is not PQ ready."),
+            "verdict"
+        );
     }
 
     #[test]

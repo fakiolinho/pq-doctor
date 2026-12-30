@@ -70,6 +70,7 @@ runs:
         fi
         export PQ_DOCTOR_DIR="$install_dir"
         export PQ_DOCTOR_NO_EXTRAS=1
+        export PQ_DOCTOR_INSTALL_QUIET=1
         sh "$GITHUB_ACTION_PATH/install.sh"
         printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
 
@@ -93,6 +94,7 @@ runs:
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $env:PQ_DOCTOR_DIR = $dir
         $env:PQ_DOCTOR_NO_EXTRAS = "1"
+        $env:PQ_DOCTOR_INSTALL_QUIET = "1"
         & "$env:GITHUB_ACTION_PATH/install.ps1"
         $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 

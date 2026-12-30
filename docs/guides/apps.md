@@ -7,7 +7,7 @@ pq-doctor app tusky.apk
 ```
 
 ```
-pq-doctor · app · 6 layers checked
+pq-doctor · app · 6 rows checked
 
   i app com.keylesspalace.tusky (Android)  info          version 33.1 · min SDK 24 (Android 7.0) ·
                                                          target SDK 36 · 3 TLS findings: 1 partly

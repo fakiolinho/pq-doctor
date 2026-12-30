@@ -164,7 +164,7 @@ fn ecs_policy_rows_without_a_connection() {
         out.contains("--ssl-policy ELBSecurityPolicy-TLS13-1-0-PQ-2025-09"),
         "{out}"
     );
-    assert!(String::from_utf8_lossy(&o.stderr).contains("Contacted: nothing outside this machine"));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("Contacted: nothing outside this machine"));
     // Probing the load balancer air-gapped is refused.
     let o = bin()
         .env("PQ_DOCTOR_NETWORK", "off")

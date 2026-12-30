@@ -37,9 +37,9 @@
 ```
   █▀▀▄ ▄▀▀█   pq-doctor  0.65.0
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
-  █       █   host · 11 layers checked
+  █       █   host · 11 rows checked
 
-  Verdict: 2 of 10 layers PQ ready (20%); 8 need action (8 not PQ ready).
+  Verdict: 2 of 10 judged rows PQ ready (20%); 8 need action (8 not PQ ready).
   Fix first: System OpenSSL, HTTPS on this box (:443), nginx config, Asterisk SIP signalling (+4
   more)
 
@@ -242,7 +242,7 @@ pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
 | `--strict` | Exit status 2 if any row is not PQ ready, 3 if there was nothing to judge: drop it into CI, cron or a deploy gate. Usage errors exit 1. |
-| `--min-coverage <PERCENT>` | Exit status 2 if fewer than PERCENT of the judged rows are PQ ready (the verdict's "17 of 31 layers PQ ready (54%)"), 3 if there was nothing to judge: gate on progress before you reach zero red rows. A count, not a score. |
+| `--min-coverage <PERCENT>` | Exit status 2 if fewer than PERCENT of the judged rows are PQ ready (the verdict's "17 of 31 judged rows PQ ready (54%)"), 3 if there was nothing to judge: gate on progress before you reach zero red rows. A count, not a score. |
 | `--profile cnsa2` | Judge strictly against CNSA 2.0 key establishment, as NSA's TLS and SSH profiles state it: TLS servers must select pure ML-KEM-1024, SSH servers must list `mlkem1024-sha384` first. Everything else is not PQ ready, with the fix, so `--strict` is the CI gate. Not a certification. [Guide](https://fakiolinho.github.io/pq-doctor/guides/cnsa2/). |
 | `--brief` | Row and status only: hide the detail column. |
 | `--style boxed` | A bordered table instead of plain rows. |
@@ -303,7 +303,9 @@ The [composite action](https://fakiolinho.github.io/pq-doctor/guides/github-acti
 ```
 
 `audit` combines source checks and live endpoint probes into one report, one
-verdict, a job summary and inline code annotations.
+verdict, a job summary and inline code annotations. On a GitHub-hosted runner,
+the `audit` step of this workflow took **272 ms** (three endpoint probes and a
+68-source-file scan).
 
 Or install it yourself:
 

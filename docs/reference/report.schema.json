@@ -111,6 +111,8 @@
             "required": ["subject", "key", "family", "id", "rows"],
             "properties": {
               "subject": { "type": "string" },
+              "issuer": { "type": "string" },
+              "role": { "description": "leaf, intermediate, root or root/cross-signed", "type": "string" },
               "key": { "description": "RSA-2048, EC P-256, Ed25519, ...", "type": "string" },
               "family": { "enum": ["RSA", "ECDSA", "EdDSA", "DSA"] },
               "signature_algorithm": { "type": "string" },

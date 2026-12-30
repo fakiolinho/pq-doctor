@@ -165,7 +165,7 @@ frontend assets and developer tooling:
 PHP/Laravel:
 
 ```text
-pq-doctor · code · 3 layers checked
+pq-doctor · code · 3 rows checked
 
   i Post-quantum crypto use           info          Uses ML-DSA-65 in 10 PHP location(s) via
                                                     paragonie/pqcrypto_compat v0.4.0. ...
@@ -173,13 +173,13 @@ pq-doctor · code · 3 layers checked
   i PHP runtime TLS                   info          Laravel v13.46.0 (PHP ^8.3); 12 outbound
                                                     HTTP call site(s) use Laravel Http::/Guzzle/curl ...
 
-  1 not PQ ready · 2 info · 0 of 1 layers PQ ready (0%)
+  1 not PQ ready · 2 info · 0 of 1 judged rows PQ ready (0%)
 ```
 
 Node/TypeScript:
 
 ```text
-pq-doctor · code · 3 layers checked
+pq-doctor · code · 3 rows checked
 
   i Post-quantum crypto use  info          Uses ML-KEM in 1 location(s) (1 Node/TypeScript); Node
                                            packages: @noble/post-quantum. ...
@@ -193,14 +193,14 @@ pq-doctor · code · 3 layers checked
 Go:
 
 ```text
-pq-doctor · code · 2 layers checked
+pq-doctor · code · 2 rows checked
 
   x Go TLS configuration  not PQ ready  1 TLS pin(s) in Go code prevent TLS 1.3 or hybrid ML-KEM
                                         (first: MaxVersion caps TLS below 1.3 at main.go:10); ...
   i Go runtime TLS        info          Go 1.24.0; 1 outbound HTTP/gRPC/TLS call site(s) use
                                         net/http/gRPC/crypto/tls. ...
 
-  1 not PQ ready · 1 info · 0 of 1 layers PQ ready (0%)
+  1 not PQ ready · 1 info · 0 of 1 judged rows PQ ready (0%)
 ```
 
 Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform and CloudFormation produce the same row shapes (`code-<stack>-tls` / `code-<stack>-runtime`) with the same `info` PQ-use row.

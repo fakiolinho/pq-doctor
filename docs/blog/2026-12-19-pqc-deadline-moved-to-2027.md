@@ -33,7 +33,7 @@ pq-doctor is a free, MIT-licensed, single static binary that runs where the soft
 A real run on a stock Ubuntu 24.04 server with nginx, PHP, PostgreSQL and Asterisk starts like this:
 
 ```text
-Verdict: 2 of 10 layers PQ ready (20%); 8 need action.
+Verdict: 2 of 10 judged rows PQ ready (20%); 8 need action.
 Fix first: System OpenSSL, HTTPS on this box (:443), nginx config, Asterisk SIP signalling (+4 more)
 
 This machine

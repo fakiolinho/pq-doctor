@@ -81,6 +81,8 @@ These go before or after the command name.
 | `-h, --help` | | Help: the command's own options, then these |
 | `-V, --version` | | Version |
 
+Coverage counts **judged rows**: rows with a verdict (`pq`, `partial` or `not_pq`). `info` rows are shown in the table but excluded from the denominator; when any exist the coverage line says `; N info row(s) not judged`. Partly ready counts as not yet PQ ready, and `logs` counts connections instead of rows.
+
 ## Options per command
 
 Each command takes only the options that mean something for it; any other is an error (exit 1) that names the commands it belongs to, e.g. `heal --cbom` or `pcap --ssh-port`. `pq-doctor <command> --help` lists the command's own options.

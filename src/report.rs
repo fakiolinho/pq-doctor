@@ -728,7 +728,7 @@ impl Coverage {
         )
     }
 
-    /// "17 of 31 layers PQ ready (54%)", or None when nothing was
+    /// "17 of 31 judged rows PQ ready (54%)", or None when nothing was
     /// judged. `unit` is the plural noun: "layers", or "connections" for
     /// `logs`.
     pub fn line(&self, unit: &str) -> Option<String> {
@@ -1150,7 +1150,7 @@ mod coverage_tests {
                 percent: Some(40),
             }
         );
-        assert_eq!(c.line("layers").unwrap(), "2 of 5 layers PQ ready (40%)");
+        assert_eq!(c.line("rows").unwrap(), "2 of 5 rows PQ ready (40%)");
     }
 
     #[test]
@@ -1183,10 +1183,10 @@ mod coverage_tests {
     }
 
     #[test]
-    fn one_layer_is_singular() {
+    fn one_row_is_singular() {
         assert_eq!(
-            Coverage::new(1, 0, 0, 0).line("layers").unwrap(),
-            "1 of 1 layer PQ ready (100%)"
+            Coverage::new(1, 0, 0, 0).line("rows").unwrap(),
+            "1 of 1 row PQ ready (100%)"
         );
     }
 }

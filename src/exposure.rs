@@ -59,6 +59,11 @@ pub struct Use {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cert {
     pub subject: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub issuer: String,
+    /// leaf, intermediate, root or root/cross-signed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub role: String,
     /// "RSA-2048", "EC P-256", "Ed25519".
     pub key: String,
     pub family: String,
@@ -232,6 +237,8 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
             }
             let entry = certs.entry(c.sha256.clone()).or_insert_with(|| Cert {
                 subject: c.subject.clone(),
+                issuer: c.issuer.clone(),
+                role: "leaf".into(),
                 key: key.clone(),
                 family: fam.to_string(),
                 signature_algorithm: Some(c.signature_algorithm.clone()),
@@ -243,7 +250,8 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 entry.rows.push(row.to_string());
             }
         }
-        for c in &e.chain {
+        let chain_len = e.chain.len();
+        for (ci, c) in e.chain.iter().enumerate() {
             let key = c.info.key_label();
             let Some(fam) = sig_family(&key).or_else(|| sig_family(&c.info.key_algorithm)) else {
                 continue;
@@ -257,8 +265,19 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                     row,
                 );
             }
+            let role = if !c.ca || ci == 0 {
+                "leaf"
+            } else if c.self_signed || c.info.issuer == c.info.subject {
+                "root"
+            } else if ci + 1 == chain_len {
+                "root/cross-signed"
+            } else {
+                "intermediate"
+            };
             let entry = certs.entry(c.info.sha256.clone()).or_insert_with(|| Cert {
                 subject: c.info.subject.clone(),
+                issuer: c.info.issuer.clone(),
+                role: role.into(),
                 key: key.clone(),
                 family: fam.to_string(),
                 signature_algorithm: Some(c.info.signature_algorithm.clone()),
@@ -266,6 +285,12 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 id: c.info.sha256.clone(),
                 rows: Vec::new(),
             });
+            if entry.role.is_empty() {
+                entry.role = role.into();
+            }
+            if entry.issuer.is_empty() {
+                entry.issuer = c.info.issuer.clone();
+            }
             if !entry.rows.iter().any(|r| r == row) {
                 entry.rows.push(row.to_string());
             }
@@ -297,6 +322,8 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 .unwrap_or_else(|| format!("{}:{}", c.provider, c.id));
             let entry = certs.entry(id.clone()).or_insert_with(|| Cert {
                 subject: c.domain.clone(),
+                issuer: String::new(),
+                role: "leaf".into(),
                 key: key.clone(),
                 family: fam.to_string(),
                 signature_algorithm: None,
@@ -366,12 +393,47 @@ fn cert_line(c: &Cert, now: i64) -> String {
         }
         None => "expiry not given".into(),
     };
+    let role = if c.role.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", c.role)
+    };
+    let issuer = if c.issuer.is_empty() || c.role == "root" {
+        String::new()
+    } else {
+        format!(" · signed by {}", c.issuer)
+    };
     format!(
-        "{} · {} · {exp}: {}",
+        "{}{role} · {} · {exp}{issuer}: {}",
         c.subject,
         c.key,
         rows_text(&c.rows, 3)
     )
+}
+
+fn cert_signature_lines(x: &Exposure) -> Vec<String> {
+    x.certificates
+        .iter()
+        .filter_map(|c| {
+            let alg = c.signature_algorithm.as_deref()?;
+            sig_family(alg)?;
+            let role = if c.role.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", c.role)
+            };
+            let issuer = if c.issuer.is_empty() {
+                String::new()
+            } else {
+                format!(", signed by {}", c.issuer)
+            };
+            Some(format!(
+                "{alg}: on {}{role}{issuer}: {}",
+                c.subject,
+                rows_text(&c.rows, 3)
+            ))
+        })
+        .collect()
 }
 
 /// The summary as plain lines (heading first), for the table and Markdown.
@@ -383,9 +445,19 @@ pub fn lines(x: &Exposure, now: i64) -> Vec<(u8, String)> {
         out.push((1, "Key exchange, classical only (no ML-KEM):".into()));
         out.extend(x.key_exchange.iter().map(|u| (2, use_line(u, 3))));
     }
-    if !x.signatures.is_empty() {
+    let non_cert_sigs: Vec<&Use> = x
+        .signatures
+        .iter()
+        .filter(|u| u.role != "certificate signature")
+        .collect();
+    if !non_cert_sigs.is_empty() {
         out.push((1, "Signatures and keys:".into()));
-        out.extend(x.signatures.iter().map(|u| (2, use_line(u, 3))));
+        out.extend(non_cert_sigs.iter().map(|u| (2, use_line(u, 3))));
+    }
+    let cert_sigs = cert_signature_lines(x);
+    if !cert_sigs.is_empty() {
+        out.push((1, "Certificate signatures:".into()));
+        out.extend(cert_sigs.iter().map(|l| (2, l.clone())));
     }
     if !x.certificates.is_empty() {
         out.push((1, "Certificates:".into()));
@@ -406,20 +478,37 @@ pub fn markdown(x: &Exposure, now: i64, cell: &dyn Fn(&str) -> String) -> Vec<St
             x.note, x.statement
         ),
     ];
-    for (title, uses) in [
-        ("Key exchange, classical only (no ML-KEM)", &x.key_exchange),
-        ("Signatures and keys", &x.signatures),
-    ] {
-        if uses.is_empty() {
-            continue;
-        }
+    if !x.key_exchange.is_empty() {
         o.push(String::new());
-        o.push(format!("### {title}"));
+        o.push("### Key exchange, classical only (no ML-KEM)".into());
         o.push(String::new());
         o.extend(
-            uses.iter()
+            x.key_exchange
+                .iter()
                 .map(|u| format!("- {}", cell(&use_line(u, usize::MAX)))),
         );
+    }
+    let non_cert_sigs: Vec<&Use> = x
+        .signatures
+        .iter()
+        .filter(|u| u.role != "certificate signature")
+        .collect();
+    if !non_cert_sigs.is_empty() {
+        o.push(String::new());
+        o.push("### Signatures and keys".into());
+        o.push(String::new());
+        o.extend(
+            non_cert_sigs
+                .iter()
+                .map(|u| format!("- {}", cell(&use_line(u, usize::MAX)))),
+        );
+    }
+    let cert_sigs = cert_signature_lines(x);
+    if !cert_sigs.is_empty() {
+        o.push(String::new());
+        o.push("### Certificate signatures".into());
+        o.push(String::new());
+        o.extend(cert_sigs.iter().map(|l| format!("- {}", cell(l))));
     }
     if !x.certificates.is_empty() {
         o.push(String::new());
@@ -578,6 +667,14 @@ pub(crate) mod tests {
             )
             .family,
             "RSA"
+        );
+        let rsa_cert = x.certificates.iter().find(|c| c.id == "cc").unwrap();
+        assert_eq!(rsa_cert.issuer, "CA");
+        assert_eq!(rsa_cert.role, "root/cross-signed");
+        let text: String = lines(&x, 0).into_iter().map(|(_, l)| l + "\n").collect();
+        assert!(
+            text.contains("sha256WithRSAEncryption: on cc.example (root/cross-signed), signed by CA: tls:a-443"),
+            "{text}"
         );
     }
 

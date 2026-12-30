@@ -79,6 +79,20 @@ The action step exits **2** when a gate fails (`--strict`, or coverage below
 `--min-coverage`), so upload the SARIF with `if: always()` and let the gate mark
 the job red.
 
+
+A third-party endpoint you do not control can fail your pipeline when its TLS
+changes. Put those probes in a separate step with `continue-on-error: true`,
+and keep the blocking `audit` to your own source and endpoints:
+
+```yaml
+      - name: Third-party feed (non-blocking)
+        continue-on-error: true
+        uses: fakiolinho/pq-doctor@v0.65.0
+        with:
+          command: probe
+          args: --strict https://third-party.example.com
+```
+
 ## Inputs
 
 | Input | Default | What it does |

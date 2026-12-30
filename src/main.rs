@@ -1873,18 +1873,6 @@ fn emit_with(
     emit_with_opts(cli, scope, findings, footer, os, summary, coverage, true)
 }
 
-/// `code --write` prints the logo header on stderr before its notes, then
-/// emits the table without repeating the header on stdout.
-fn emit_no_header(
-    cli: &Cli,
-    scope: &str,
-    findings: Vec<Finding>,
-    footer: &str,
-    os: &heal::Os,
-) -> Result<ExitCode> {
-    emit_with_opts(cli, scope, findings, footer, os, None, None, false)
-}
-
 #[allow(clippy::too_many_arguments)]
 fn emit_with_opts(
     cli: &Cli,
@@ -1973,6 +1961,7 @@ fn emit_with_opts(
         }
     }
     cli.deliver(&out)?;
+    REPORT_DELIVERED.store(true, std::sync::atomic::Ordering::Relaxed);
     if let Some(rep) = otel_report {
         otlp::export_report(
             cli.otel_endpoint.as_deref(),
@@ -2080,7 +2069,7 @@ fn table(
             None => out.push_str(&table),
         }
         if let Some(h) = ui::verbose_hint(findings, &st) {
-            out.push_str(&ui::note(&h, &st));
+            out.push_str(&h);
         }
         let mut with_ids = findings.to_vec();
         report::assign_ids(&mut with_ids);
@@ -2915,6 +2904,8 @@ fn paths(v: &[PathBuf]) -> Vec<&std::path::Path> {
 /// Set once a command that may contact anything starts: the run then ends
 /// with the contact line, error or not.
 static CONTACT_LINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CONTACT_STDOUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static REPORT_DELIVERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn main() -> ExitCode {
     let code = match real_main() {
@@ -2931,9 +2922,16 @@ fn main() -> ExitCode {
     };
     if CONTACT_LINE.load(std::sync::atomic::Ordering::Relaxed) {
         let line = net::gate().contact_line();
-        match redact::active() {
-            Some(r) => eprintln!("{}", r.text(&line)),
-            None => eprintln!("{line}"),
+        let line = match redact::active() {
+            Some(r) => r.text(&line),
+            None => line,
+        };
+        if CONTACT_STDOUT.load(std::sync::atomic::Ordering::Relaxed)
+            && REPORT_DELIVERED.load(std::sync::atomic::Ordering::Relaxed)
+        {
+            println!("{line}");
+        } else {
+            eprintln!("{line}");
         }
     }
     code
@@ -3033,6 +3031,10 @@ fn real_main() -> Result<ExitCode> {
     if let Err(e) = cli.resolve(&matches) {
         return Ok(usage_error(e));
     }
+    CONTACT_STDOUT.store(
+        cli.format() == Format::Table && !cli.cbom && cli.output.is_none(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     profile::set(cli.profile);
     tls::set_enumerate_groups(cli.enumerate_groups);
     let timeout = Duration::from_secs(cli.timeout.max(1));
@@ -4837,11 +4839,20 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 footer.push('\n');
                 footer.push_str(&note);
             }
-            if header_printed {
-                emit_no_header(&cli, "code", scan.findings, &footer, &heal::Os::Remote)
-            } else {
-                emit(&cli, "code", scan.findings, &footer, &heal::Os::Remote)
-            }
+            let summary = Some(Summary {
+                lines: Vec::new(),
+                json: scan.counts.clone(),
+            });
+            emit_with_opts(
+                &cli,
+                "code",
+                scan.findings,
+                &footer,
+                &heal::Os::Remote,
+                summary,
+                None,
+                !header_printed,
+            )
         }
         Some(Cmd::Audit {
             path,

@@ -168,7 +168,7 @@ fn image_from_a_file() {
         .output()
         .unwrap();
     assert_eq!(o.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("Contacted: nothing outside this machine"));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("Contacted: nothing outside this machine"));
 }
 
 #[test]

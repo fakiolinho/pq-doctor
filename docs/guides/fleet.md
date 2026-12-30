@@ -27,7 +27,7 @@ pq-doctor · fleet · 3 assets from 3 reports
       Turn TLS on, then make it post-quantum · web-01 · 3 rows
    ...
 
-  Fleet: 3 assets · 17 of 38 layers PQ ready (44%)
+  Fleet: 3 assets · 17 of 38 judged rows PQ ready (44%)
   17 PQ ready · 3 partly ready · 14 not PQ ready · 4 unknown · 3 info
 ```
 

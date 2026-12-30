@@ -448,6 +448,8 @@ fn code_node_fixture_matches_schema_and_sarif() {
     let root = node_fixture();
     let v = validate(&["code", root.to_str().unwrap(), "--json"]);
     assert_eq!(v["scope"], "code");
+    assert_eq!(v["summary"]["node"]["scanned"], 1, "{v}");
+    assert_eq!(v["summary"]["node"]["browser_excluded"], 0, "{v}");
     let checks: Vec<(&str, &str)> = v["findings"]
         .as_array()
         .unwrap()

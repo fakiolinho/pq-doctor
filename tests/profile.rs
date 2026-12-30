@@ -248,7 +248,7 @@ fn table_names_the_profile_and_lists_exposure() {
     let o = run(&["probe", "--timeout", "5", "--profile", "cnsa2", &mlkem768]);
     let out = String::from_utf8(o.stdout).unwrap();
     assert!(
-        out.contains("probe · 1 layer checked · CNSA 2.0 profile"),
+        out.contains("probe · 1 row checked · CNSA 2.0 profile"),
         "{out}"
     );
     assert!(out.contains("Verdict (CNSA 2.0):"), "{out}");

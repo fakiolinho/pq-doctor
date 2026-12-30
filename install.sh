@@ -18,6 +18,8 @@
 set -eu
 
 REPO="fakiolinho/pq-doctor"
+quiet="${PQ_DOCTOR_INSTALL_QUIET:-0}"
+case "$quiet" in 1|true|TRUE|yes|YES) quiet=1 ;; *) quiet=0 ;; esac
 
 say() { printf 'pq-doctor: %s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
@@ -121,8 +123,10 @@ if [ "${PQ_DOCTOR_NO_EXTRAS:-0}" != 1 ] && [ -d "$tmp/completions" ] && [ "$(bas
     put "$tmp/man/pq-doctor.1" "$share/man/man1" pq-doctor.1 && got="$got man"
     if [ -n "$got" ]; then say "shell completions and man page (${got# }) in $share"; fi
 fi
-case ":$PATH:" in
-    *":$dir:"*) ;;
-    *) say "note: $dir is not on your PATH" ;;
-esac
-say "next: pq-doctor scan   (then: pq-doctor heal)"
+if [ "$quiet" != 1 ]; then
+    case ":$PATH:" in
+        *":$dir:"*) ;;
+        *) say "note: $dir is not on your PATH" ;;
+    esac
+    say "next: pq-doctor scan   (then: pq-doctor heal)"
+fi

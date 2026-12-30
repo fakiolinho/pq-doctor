@@ -12,7 +12,7 @@ docker save myimg | pq-doctor image -      # an archive on stdin
 ```
 
 ```
-pq-doctor · image · 4 layers checked
+pq-doctor · image · 4 rows checked
 
   This machine
   x System OpenSSL          not PQ ready*  OpenSSL 3.0.17 has no ML-KEM; needs OpenSSL 3.5+; /usr/lib/aarch64-linux-gnu/libcrypto.so.3 (inferred)

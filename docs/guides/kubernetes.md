@@ -5,7 +5,7 @@
 To run it once from your laptop, with the kubectl context you already use, see [From your laptop: `kubectl pq-doctor`](#kubectl-pq-doctor). To run it on a schedule, install it with Helm or kubectl.
 
 ```
-pq-doctor · k8s · 6 layers checked
+pq-doctor · k8s · 6 rows checked
 
   + svc default/kubernetes:443  PQ ready      TLS 1.3, negotiates X25519MLKEM768
   x svc shop/cache:6379         not PQ ready  no TLS handshake on this port (plaintext redis?)

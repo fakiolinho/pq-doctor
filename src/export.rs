@@ -43,15 +43,23 @@ pub fn markdown(r: &Report) -> String {
         }
         _ => {}
     }
+    let c = &r.counts;
     if let Some(p) = r.coverage.percent {
-        o.push(format!(
-            "Coverage: {} of {} {} ({p}%)  ",
+        let mut cov = format!(
+            "Coverage: {} of {} judged rows {} ({p}%)",
             r.coverage.pq,
             r.coverage.total,
             Status::Pq.word()
-        ));
+        );
+        if c.info > 0 {
+            cov.push_str(&format!(
+                "; {} info row{} not judged",
+                c.info,
+                if c.info == 1 { "" } else { "s" }
+            ));
+        }
+        o.push(format!("{cov}  "));
     }
-    let c = &r.counts;
     o.push(format!(
         "Rows: {} {}, {} {}, {} {}, {} {}, {} {}",
         c.not_pq,
@@ -127,14 +135,24 @@ fn action_text(f: &Finding) -> String {
     if let Some(fix) = &f.fix {
         if let Some(step) = fix.steps.first() {
             let text = step.text.trim().trim_end_matches(':');
-            if let Some(code) = step.code.as_deref() {
+            let command = step.code.as_deref().and_then(|code| {
                 let first = code.lines().next().unwrap_or("").trim();
-                if !first.is_empty() && first.chars().count() <= 90 {
-                    return format!("{text} (`{first}`)");
-                }
-            }
+                (!first.is_empty() && first.chars().count() <= 90).then(|| format!("(`{first}`)"))
+            });
             if !text.is_empty() {
-                return text.to_string();
+                let first = match command {
+                    Some(cmd) => format!("{text} {cmd}"),
+                    None => text.to_string(),
+                };
+                if first.starts_with("Measure ") {
+                    if let Some(next) = fix.steps.get(1) {
+                        let next_text = next.text.trim().trim_end_matches(':');
+                        if !next_text.is_empty() {
+                            return format!("{first}; {next_text}");
+                        }
+                    }
+                }
+                return first;
             }
         }
         if !fix.summary.is_empty() {
@@ -163,13 +181,22 @@ pub fn github_summary(r: &Report) -> String {
         if c.info > 0 {
             parts.push(format!("{} {}", c.info, Status::Info.word()));
         }
+        let info = if c.info > 0 {
+            format!(
+                "; {} info row{} not judged",
+                c.info,
+                if c.info == 1 { "" } else { "s" }
+            )
+        } else {
+            String::new()
+        };
         let suffix = if parts.is_empty() {
             String::new()
         } else {
             format!(" · {}", parts.join(" · "))
         };
         o.push(format!(
-            "**{} of {} layers PQ ready ({p}%)**{suffix}",
+            "**{} of {} judged rows PQ ready ({p}%)**{info}{suffix}",
             r.coverage.pq, r.coverage.total
         ));
     } else if r.findings.is_empty() {
@@ -526,7 +553,7 @@ mod tests {
     #[test]
     fn markdown_has_a_summary_and_escaped_rows() {
         let md = markdown(&report());
-        assert!(md.starts_with("# pq-doctor report\n\nScope: probe  \nAsset: web 01  \nCoverage: 1 of 4 PQ ready (25%)  \nRows: 1 not PQ ready, 1 partly ready, 1 unknown, 1 PQ ready, 1 info\n\n| section | layer | status | detail | check | fix |\n| --- | --- | --- | --- | --- | --- |\n"), "{md}");
+        assert!(md.starts_with("# pq-doctor report\n\nScope: probe  \nAsset: web 01  \nCoverage: 1 of 4 judged rows PQ ready (25%); 1 info row not judged  \nRows: 1 not PQ ready, 1 partly ready, 1 unknown, 1 PQ ready, 1 info\n\n| section | layer | status | detail | check | fix |\n| --- | --- | --- | --- | --- | --- |\n"), "{md}");
         assert!(
             md.contains(
                 "| machine | a \\| b | not PQ ready | line one line two \\| \\\\ end | tls |"
@@ -548,7 +575,10 @@ mod tests {
     fn github_summary_is_tight_and_actionable() {
         let md = github_summary(&report());
         assert!(md.starts_with("## pq-doctor · probe\n\n"), "{md}");
-        assert!(md.contains("**1 of 4 layers PQ ready (25%)**"), "{md}");
+        assert!(
+            md.contains("**1 of 4 judged rows PQ ready (25%)**; 1 info row not judged"),
+            "{md}"
+        );
         assert!(
             md.contains("| not PQ ready | a \\| b | line one line two \\| \\\\ end |"),
             "{md}"
