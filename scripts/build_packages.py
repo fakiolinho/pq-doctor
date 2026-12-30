@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import index_lib as lib  # noqa: E402
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 
 def main() -> int:
@@ -56,7 +56,10 @@ def main() -> int:
     (npm / "README.md").write_text(
         "# postquantumindex-data\n\nCompact verdict data for the [Post-Quantum Index](https://postquantumindex.org/developers/). Published on npm.\n\n"
         "```sh\nnpm install postquantumindex-data\n```\n\n"
+        "## CommonJS\n\n"
         "```js\nconst index = require('postquantumindex-data');\nconsole.log(index.get('nginx', '1.31'));\n```\n\n"
+        "## ES modules (ES6)\n\n"
+        "```js\nimport index from 'postquantumindex-data';\nconsole.log(index.get('nginx', '1.31'));\n```\n\n"
         "Schema: `postquantumindex.verdicts` version `1.0`. License: CC BY 4.0.\n", encoding="utf-8")
 
     pypi = ROOT / "packages" / "pypi"

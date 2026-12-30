@@ -6,8 +6,17 @@ Compact verdict data for the [Post-Quantum Index](https://postquantumindex.org/d
 npm install postquantumindex-data
 ```
 
+## CommonJS
+
 ```js
 const index = require('postquantumindex-data');
+console.log(index.get('nginx', '1.31'));
+```
+
+## ES modules (ES6)
+
+```js
+import index from 'postquantumindex-data';
 console.log(index.get('nginx', '1.31'));
 ```
 
