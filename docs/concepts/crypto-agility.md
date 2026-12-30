@@ -13,7 +13,7 @@ Microsoft moved its target for critical products and services to hybrid PQC from
 
 | Good | Brittle |
 |---|---|
-| TLS 1.3 allowed, modern library defaults (OpenSSL 3.5+, Go 1.24+, JDK 27+, OpenSSH 10+) | `ssl_ecdh_curve` / `SSLOpenSSLConfCmd Curves` / `curves` / `jdk.tls.namedGroups` pinned to a classical-only list |
+| TLS 1.3 allowed, modern library defaults (OpenSSL 3.5+, Go 1.24+, JDK 25.0.5+ or 27+, OpenSSH 10+) | `ssl_ecdh_curve` / `SSLOpenSSLConfCmd Curves` / `curves` / `jdk.tls.namedGroups` pinned to a classical-only list |
 | No TLS protocol pin below 1.3 for PQ, no `KexAlgorithms` removing ML-KEM | `KexAlgorithms curve25519-sha256` or a crypto policy that drops ML-KEM |
 | Upgrade by updating the library/package and reloading the service | Custom patches or hand-maintained cipher strings per service |
 | Track changes over time and keep an inventory | One-off spreadsheet with no evidence of what was negotiated |

@@ -35,7 +35,7 @@
 <details><summary>Text version</summary>
 
 ```
-  █▀▀▄ ▄▀▀█   pq-doctor  0.65.2
+  █▀▀▄ ▄▀▀█   pq-doctor  0.65.3
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
   █       █   host · 11 rows checked
 
@@ -151,7 +151,7 @@ scoop install fakiolinho/pq-doctor
 
 winget's first package is still in Microsoft's review ([#498206](https://github.com/microsoft/winget-pkgs/pull/498206)); Scoop and `install.ps1` work today.
 
-For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.65.2` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
+For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.65.3` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
 
 There are also signed apt and dnf repositories (`apt-get install pq-doctor`, `dnf install pq-doctor`), a Fedora COPR repository (`sudo dnf copr enable fakiolinho/pq-doctor`), an openSUSE OBS repository for Tumbleweed and Leap 16.0 (`zypper addrepo`), `.deb` and `.rpm` packages, static binaries (Linux, macOS, Windows, FreeBSD) and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). For the repository setup commands, see [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
@@ -176,7 +176,7 @@ pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://
 pq-doctor logs /var/log/nginx/pq.log
 
 # 5. Audit a whole Kubernetes cluster (or kubectl apply -f deploy/k8s/pq-doctor.yaml)
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.65.2 -n pq-doctor --create-namespace
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.65.3 -n pq-doctor --create-namespace
 
 # 6. Vendor/bank handoff: one signed evidence zip with report, HTML, CBOM and labels
 pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Security" \
@@ -282,7 +282,7 @@ The labels are for people; `--json`, CSV and SARIF levels keep the values in bra
 
 Within that, weigh long-lived data: health, financial or legal records, anything that must stay secret for 10+ years, are what "harvest now, decrypt later" targets.
 
-Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), PostgreSQL 18 with `ssl_groups`, JDK 27, or OpenSSH 10. Then remove old `ssl_ecdh_curve`, `KexAlgorithms` or `namedGroups` overrides.
+Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), PostgreSQL 18 with `ssl_groups`, JDK 25.0.5+ or 27+, or OpenSSH 10. Then remove old `ssl_ecdh_curve`, `KexAlgorithms` or `namedGroups` overrides.
 
 ## Your stack
 
@@ -294,7 +294,7 @@ The [composite action](https://fakiolinho.github.io/pq-doctor/guides/github-acti
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: fakiolinho/pq-doctor@v0.65.2
+- uses: fakiolinho/pq-doctor@v0.65.3
   with:
     command: audit
     args: >-

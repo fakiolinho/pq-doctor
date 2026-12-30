@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "Version of this shape: \"1.14\" (1.14 added the optional gate object and findings[].declared; 1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
+      "description": "Version of this shape: \"1.15\" (1.15 added gate.failed_rows; 1.14 added the optional gate object and findings[].declared; 1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
       "type": "string",
       "pattern": "^1\\.[0-9]+$"
     },
@@ -85,7 +85,7 @@
     "gate": {
       "description": "Present when --strict, --strict-partial or --min-coverage was used: the gate decision and why.",
       "type": "object",
-      "required": ["flags", "result", "exit_code", "min_coverage", "unreachable", "allowed_unreachable", "partly_ready_rows"],
+      "required": ["flags", "result", "exit_code", "min_coverage", "unreachable", "allowed_unreachable", "partly_ready_rows", "failed_rows"],
       "properties": {
         "flags": {
           "type": "array",
@@ -108,7 +108,8 @@
           }
         },
         "allowed_unreachable": { "type": "boolean" },
-        "partly_ready_rows": { "$ref": "#/$defs/count" }
+        "partly_ready_rows": { "$ref": "#/$defs/count" },
+        "failed_rows": { "description": "Rows that made the gate fail with exit 2 (empty otherwise).", "type": "array", "items": { "type": "string" } }
       }
     },
     "findings": {

@@ -71,6 +71,8 @@ pub enum StartTls {
 pub enum HandshakeOutcome {
     /// The peer sent this TLS alert (snake_case name).
     Alert(String),
+    /// The same TLS alert came back to both the PQ-only and the mixed hello.
+    AlertEveryHello(String),
     /// EOF with zero TLS bytes received.
     ClosedBeforeReply,
     /// RST/connection abort with zero TLS bytes received.
@@ -98,6 +100,9 @@ impl HandshakeOutcome {
                 "server sent handshake_failure to a hello offering only PQ groups".into()
             }
             HandshakeOutcome::Alert(name) => format!("server sent {name}"),
+            HandshakeOutcome::AlertEveryHello(name) => {
+                format!("server sent {name} to every hello, classical included")
+            }
             HandshakeOutcome::ClosedBeforeReply => "connection closed before any TLS reply".into(),
             HandshakeOutcome::ResetBeforeReply => "connection reset before any TLS reply".into(),
             HandshakeOutcome::ClosedAfterBytes(n) => {
@@ -126,7 +131,9 @@ impl HandshakeOutcome {
     /// tls_alert or other.
     pub fn reason_code(&self) -> &'static str {
         match self {
-            HandshakeOutcome::Alert(_) | HandshakeOutcome::WrongVersion => "tls_alert",
+            HandshakeOutcome::Alert(_)
+            | HandshakeOutcome::AlertEveryHello(_)
+            | HandshakeOutcome::WrongVersion => "tls_alert",
             HandshakeOutcome::ClosedBeforeReply | HandshakeOutcome::ClosedAfterBytes(_) => "closed",
             HandshakeOutcome::ResetBeforeReply | HandshakeOutcome::ResetAfterBytes(_) => "reset",
             HandshakeOutcome::NotTls(_) => "not_tls",
@@ -2361,7 +2368,15 @@ fn probe_impl(
         && !matches!(mlkem768, Some(Ok(_)))
     {
         if let Err(e) = mixed {
-            let outcome = outcome_of_error(&e, timeout);
+            let mut outcome = outcome_of_error(&e, timeout);
+            if let Err(pq_out) = &pq_only {
+                if let (HandshakeOutcome::Alert(a), HandshakeOutcome::Alert(b)) = (pq_out, &outcome)
+                {
+                    if a == b {
+                        outcome = HandshakeOutcome::AlertEveryHello(a.clone());
+                    }
+                }
+            }
             return Err(anyhow::Error::new(HandshakeFailure {
                 outcome,
                 tls_version: 13,

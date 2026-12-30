@@ -449,14 +449,20 @@ pub fn cause_of(f: &Finding) -> (String, String, String) {
         let action = if unclear {
             "Check the third-party TLS provider's ML-KEM support, or remove the override pq-doctor could not read"
         } else if d.contains("jdk.tls.namedGroups") {
-            "Include X25519MLKEM768 in jdk.tls.namedGroups, or upgrade the runtime to JDK 27"
+            &format!(
+                "Include X25519MLKEM768 in jdk.tls.namedGroups, or upgrade the runtime to {}",
+                crate::version_table::JAVA_ADVICE
+            )
         } else if d.contains("jdk.tls.disabledAlgorithms")
             || d.contains("jdk.tls.server.protocols")
             || d.contains("jdk.tls.client.protocols")
         {
             "Remove the setting that disables ML-KEM or TLS 1.3, or upgrade the runtime"
         } else {
-            "Upgrade the runtime to JDK 27, or set jdk.tls.namedGroups to include X25519MLKEM768"
+            &format!(
+                "Upgrade the runtime to {}, or set jdk.tls.namedGroups to include X25519MLKEM768",
+                crate::version_table::JAVA_ADVICE
+            )
         };
         return ("java-runtime".into(), title.into(), action.into());
     }

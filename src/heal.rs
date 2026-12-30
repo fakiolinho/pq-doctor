@@ -268,7 +268,7 @@ impl Os {
                 "Windows has no system OpenSSL: each program ships its own. Update the program to a release built with OpenSSL 3.5+ (Windows' own TLS, Schannel, has a row of its own).",
             ),
             Os::Remote => step(
-                "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), Go 1.24+, JDK 27+, or rustls with aws-lc-rs.",
+                "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), Go 1.24+, JDK 25.0.5+ or 27+, or rustls with aws-lc-rs.",
             ),
             other => step(format!(
                 "Upgrade {} to a release that ships OpenSSL 3.5 or newer. Check what it has with `openssl version`.",
@@ -785,8 +785,8 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                         ));
                         steps.push(step("The same keys can be -D system properties, @argfiles or JVM environment variables; a -D wins over java.security."));
                     }
-                    steps.push(code("Install JDK 27 or newer (ML-KEM on by default in TLS, JEP 527) and make it the default:", "sdk install java 27-tem   # or: brew install openjdk"));
-                    steps.push(step("Before JDK 27, JSSE has no ML-KEM. Bouncy Castle's JSSE provider adds it if you can't move up yet."));
+                    steps.push(code(format!("Install {} (ML-KEM on by default from those versions in the index table) and make it the default:", crate::version_table::JAVA_ADVICE), "sdk install java 25-tem   # or: brew install openjdk"));
+                    steps.push(step(format!("Before {}, JSSE has no ML-KEM in the index table. Bouncy Castle's JSSE provider adds it if you can't move up yet.", crate::version_table::JAVA_ADVICE)));
                     if provider_unknown(&text) {
                         steps.push(step("A third-party provider is ahead of SunJSSE (or on the classpath). pq-doctor can't tell what it offers: check its version and ML-KEM support, or move SunJSSE back to the front."));
                     }
@@ -1127,7 +1127,7 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "java" => Remedy {
             summary: "This JDK doesn't offer ML-KEM in TLS by default.".into(),
             steps: vec![
-                step("Upgrade to JDK 27 or newer: X25519MLKEM768 is on by default (JEP 527). JDK 27 isn't an LTS; if you must stay on an LTS, Bouncy Castle's JSSE provider adds ML-KEM."),
+                step(format!("Upgrade to {}: X25519MLKEM768 is ready from the index table (JEP 527 backport). If you must stay on an older LTS, Bouncy Castle's JSSE provider adds ML-KEM.", crate::version_table::JAVA_ADVICE)),
                 step("Check that nothing overrides the groups: the `jdk.tls.namedGroups` system property, `SSLParameters.setNamedGroups`, or a framework's TLS settings (Spring Boot `server.ssl`, Netty `SslContextBuilder`)."),
                 step("Netty with netty-tcnative uses BoringSSL/OpenSSL instead of JSSE: update netty-tcnative too."),
             ],
@@ -1324,7 +1324,12 @@ fn tls_remedy(f: &Finding, os: &Os, check: &str) -> Remedy {
             format!("ssl_ecdh_curve {PQ_GROUPS};"),
         ));
     } else {
-        steps.push(step("The server's TLS stack decides. Upgrade it to one that offers ML-KEM: OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC build."));
+        steps.push(step(format!(
+            "Use a TLS stack that offers ML-KEM: {}, {}, {}, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC build.",
+            crate::version_table::OPENSSL_ADVICE,
+            crate::version_table::GO_ADVICE,
+            crate::version_table::JAVA_ADVICE
+        )));
         steps.push(step(format!(
             "Then remove pinned group lists (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`, HAProxy `curves`, Java `jdk.tls.namedGroups`) or put {} first.",
             "X25519MLKEM768"
@@ -1395,7 +1400,7 @@ fn pcap_remedy(f: &Finding, os: &Os) -> Remedy {
         } else {
             steps.push(step("The client side: the device offered only classical groups, so no server could have made this connection post-quantum. Update the device's OS and the app that made the connection. Chrome, Edge and other Chromium browsers 131+, Firefox 132+, and Apple's system networking (Safari and most iOS/macOS apps) from iOS/macOS 26 offer X25519MLKEM768; older OS versions and apps that bring their own TLS library often don't."));
             steps.push(step("Smart TVs, IoT devices, consoles and payment terminals: install the latest firmware, capture again, and if it still offers only classical groups, ask the vendor for their post-quantum TLS timeline."));
-            steps.push(step("If the client is your own software: upgrade its TLS stack (OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC) and remove pinned group lists."));
+            steps.push(step("If the client is your own software: upgrade its TLS stack (OpenSSL 3.5+, Go 1.24+, JDK 25.0.5+ or 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC) and remove pinned group lists."));
         }
         verify.push("sudo tcpdump -i <interface> -w after.pcap 'tcp port 443 or tcp port 22 or udp port 443'\npq-doctor pcap after.pcap".into());
     }
@@ -1805,7 +1810,7 @@ fn jvm_step(who: &str, d: &str) -> Step {
         ))
     } else {
         step(format!(
-            "{who}: runs on a JDK before 27. Move it to JDK 27+ (X25519MLKEM768 on by default, JEP 527), or add Bouncy Castle's JSSE provider if it must stay on an LTS. Apps that bundle their own runtime (Elasticsearch, IDEs) get it from a release that ships JDK 27."
+            "{who}: runs on a JDK without ML-KEM readiness. Move it to JDK 25.0.5+ or 27+ (JEP 527), or add Bouncy Castle's JSSE provider if it must stay on an LTS. Apps that bundle their own runtime (Elasticsearch, IDEs) get it from a release that ships JDK 27."
         ))
     }
 }
@@ -1864,7 +1869,7 @@ fn postgres_remedy(f: &Finding, os: &Os) -> Remedy {
             } else {
                 os.openssl_upgrade()
             },
-            step("Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC driver on JDK 27."),
+            step("Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC driver on JDK 25.0.5+ or 27+."),
         ],
         verify: Some(probe_cmd(f)),
     }
@@ -1970,7 +1975,7 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "net:\n  tls:\n    mode: requireTLS\n    certificateKeyFile: /etc/mongodb/tls/mongod.pem",
         ),
         "elasticsearch" => (
-            "Elasticsearch: in elasticsearch.yml (and run it on a JDK 27+ for PQ by default):",
+            "Elasticsearch: in elasticsearch.yml (and run it on a JDK 25.0.5+ or 27+ for PQ by default):",
             "xpack.security.http.ssl.enabled: true\nxpack.security.http.ssl.keystore.path: certs/http.p12",
         ),
         "kibana" => (
@@ -1986,7 +1991,7 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "receivers:\n  otlp:\n    protocols:\n      grpc:\n        tls:\n          cert_file: /etc/otel/tls/server.crt\n          key_file: /etc/otel/tls/server.key",
         ),
         "kafka" => (
-            "Kafka: add an SSL listener (brokers on JDK 27+ are PQ by default):",
+            "Kafka: add an SSL listener (brokers on JDK 25.0.5+ or 27+ are PQ by default):",
             "listeners=SSL://:9093\nssl.keystore.location=/etc/kafka/tls/broker.p12\nssl.enabled.protocols=TLSv1.3",
         ),
         "meilisearch" => (
@@ -1998,7 +2003,7 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "LISTENER =\n  (DESCRIPTION_LIST =\n    (DESCRIPTION = (ADDRESS = (PROTOCOL = TCPS)(HOST = db.example.com)(PORT = 2484))))",
         ),
         "cassandra" => (
-            "Cassandra/ScyllaDB: turn on client_encryption_options in cassandra.yaml / scylla.yaml (Cassandra on JDK 27+ is PQ by default):",
+            "Cassandra/ScyllaDB: turn on client_encryption_options in cassandra.yaml / scylla.yaml (Cassandra on JDK 25.0.5+ or 27+ is PQ by default):",
             "client_encryption_options:\n  enabled: true\n  keystore: /etc/cassandra/tls/server.p12",
         ),
         "clickhouse" => (
@@ -2006,7 +2011,7 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "<tcp_port_secure>9440</tcp_port_secure>\n<https_port>8443</https_port>",
         ),
         "neo4j" => (
-            "Neo4j: require TLS on Bolt in neo4j.conf (on JDK 27+, PQ by default):",
+            "Neo4j: require TLS on Bolt in neo4j.conf (on JDK 25.0.5+ or 27+, PQ by default):",
             "server.bolt.tls_level=REQUIRED\ndbms.ssl.policy.bolt.enabled=true",
         ),
         "couchdb" => (
@@ -2097,7 +2102,7 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
 /// exchange. Only facts checked in each project's docs or source.
 fn service_stack(name: &str) -> Option<Step> {
     let go = "It's written in Go: builds with Go 1.24+ offer X25519MLKEM768 by default when nothing sets the curve list. Upgrade to a release built with Go 1.24+ (`<binary> version` usually prints the Go version).";
-    let jvm = "Its TLS is Java's (JSSE): run it on JDK 27+ (X25519MLKEM768 on by default), and make sure `jdk.tls.namedGroups` doesn't override the list.";
+    let jvm = "Its TLS is Java's (JSSE): run it on JDK 25.0.5+ or 27+ (X25519MLKEM768 on by default), and make sure `jdk.tls.namedGroups` doesn't override the list.";
     let otp = "Its TLS is Erlang/OTP `ssl`: OTP 28.3+ supports X25519MLKEM768 and OTP 29+ prefers it by default. Upgrade Erlang (and the product release that bundles it).";
     let ring = "Its built-in TLS uses rustls with the ring crypto provider, which has no ML-KEM, so no setting makes it PQ. Terminate TLS in a reverse proxy that is (nginx on OpenSSL 3.5+, or a Go 1.24+ proxy).";
     Some(step(match name {
@@ -2105,7 +2110,7 @@ fn service_stack(name: &str) -> Option<Step> {
         "consul" => "Consul is Go: Go 1.24+ builds offer X25519MLKEM768 by default. Upgrade Consul, and remove any explicit curve list from its TLS settings (Consul only sets curves when configured to).",
         "vault" => "Vault 1.19.4+ and 1.20+ use the hybrid X25519MLKEM768 for TLS 1.3 when the client offers it. Upgrade Vault.",
         "weaviate" => "Weaviate's gRPC TLS uses Go's defaults (PQ in Go 1.24+ builds). Its built-in REST TLS pins P-256, so put a PQ TLS proxy in front of the REST port.",
-        "kafka" => "Kafka brokers use Java's TLS (JSSE) unless configured otherwise: run them on JDK 27+ (X25519MLKEM768 on by default), keep `ssl.enabled.protocols` including TLSv1.3, and check that `jdk.tls.namedGroups` isn't set. librdkafka clients need OpenSSL 3.5+.",
+        "kafka" => "Kafka brokers use Java's TLS (JSSE) unless configured otherwise: run them on JDK 25.0.5+ or 27+ (X25519MLKEM768 on by default), keep `ssl.enabled.protocols` including TLSv1.3, and check that `jdk.tls.namedGroups` isn't set. librdkafka clients need OpenSSL 3.5+.",
         "cassandra" | "neo4j" | "elasticsearch" => jvm,
         "rabbitmq" => "RabbitMQ's TLS is Erlang/OTP `ssl`: OTP 28.3+ supports X25519MLKEM768 and OTP 29+ prefers it by default. Upgrade Erlang, and if `ssl_options.supported_groups` is set (RabbitMQ 4.3.7+), include x25519mlkem768.",
         "couchdb" => otp,
@@ -2197,7 +2202,7 @@ fn cockroach_remedy(f: &Finding) -> Remedy {
         summary: "CockroachDB negotiates only classical key exchange.".into(),
         steps: vec![
             step("CockroachDB is Go and doesn't set a curve list, so Go's defaults apply: releases built with Go 1.24+ offer X25519MLKEM768. Upgrade CockroachDB (`cockroach version` shows the Go version it was built with)."),
-            step("Clients connect with PostgreSQL drivers: libpq-based ones need OpenSSL 3.5+, the pgx Go driver needs Go 1.24+, JDBC needs JDK 27."),
+            step("Clients connect with PostgreSQL drivers: libpq-based ones need OpenSSL 3.5+, the pgx Go driver needs Go 1.24+, JDBC needs JDK 25.0.5+ or 27+."),
         ],
         verify,
     }
@@ -2497,6 +2502,14 @@ fn short(text: &str) -> String {
 }
 
 fn title_for(f: &Finding, lead: Option<&Step>) -> String {
+    if f.check == "tls"
+        && f.fix
+            .as_ref()
+            .and_then(|r| r.steps.first())
+            .is_some_and(|s| s.text.starts_with("Use a TLS stack that offers ML-KEM"))
+    {
+        return "Upgrade the server's TLS stack to one with ML-KEM".into();
+    }
     if f.status == Status::Unknown && f.failure_reason.is_some() {
         return match f.failure_reason.as_deref() {
             Some("dns") => "Check the hostname".into(),
@@ -2790,6 +2803,33 @@ fn row_name(f: &Finding) -> String {
 /// One factual clause for the plan's "Found" line: what triggered it,
 /// without repeating the whole row paragraph.
 fn found_clause(f: &Finding) -> String {
+    if f.check == "tls" {
+        let d = f.display_detail();
+        if let Some(pos) = d.find("classical only:") {
+            let rest = &d[pos..];
+            let mut out = rest.split(';').next().unwrap_or(rest).trim().to_string();
+            if let Some(pq) = d.find("PQ-only hello:") {
+                let pq_rest = &d[pq + "PQ-only hello:".len()..];
+                let clause = pq_rest.split(';').next().unwrap_or(pq_rest).trim();
+                let trigger = if clause.contains("handshake_failure") {
+                    "handshake_failure".to_string()
+                } else if clause.contains("illegal_parameter") {
+                    "illegal_parameter".to_string()
+                } else {
+                    clause.to_string()
+                };
+                out.push_str("; PQ-only hello got ");
+                out.push_str(&trigger);
+            }
+            return out;
+        }
+        if let Some(pos) = d.find("accepts ") {
+            if d[pos..].contains("but chose ") {
+                let rest = &d[pos..];
+                return rest.split(';').next().unwrap_or(rest).trim().to_string();
+            }
+        }
+    }
     if f.check == "code-node-runtime" {
         let stack = f.detail.split(';').next().unwrap_or("").trim();
         if f.detail.contains("permits 22.0 to 22.19") {
@@ -2809,11 +2849,14 @@ fn found_clause(f: &Finding) -> String {
         .collect::<Vec<_>>()
         .join(" ");
     let end = flat.find(". ").map(|i| i + 1).unwrap_or(flat.len());
-    let mut out = flat[..end].trim().to_string();
+    let out = flat[..end].trim().to_string();
     if out.chars().count() > 180 {
-        let cut: String = out.chars().take(180).collect();
-        let at = cut.rfind(' ').unwrap_or(cut.len());
-        out = cut[..at].trim_end_matches([',', ':', ' ', ';']).to_string();
+        if let Some(semi) = out.rfind(';') {
+            return out[..semi].trim().to_string();
+        }
+        if let Some(comma) = out.rfind(", ") {
+            return out[..comma].trim().to_string();
+        }
     }
     out
 }

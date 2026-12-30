@@ -60,8 +60,8 @@ jobs:
         run: |
           mkdir -p dist
           asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
-          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.2/${asset}"
-          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.2/SHA256SUMS"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.3/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.3/SHA256SUMS"
           (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
           tar -xzf "dist/$asset" -C dist pq-doctor
           chmod +x dist/pq-doctor
@@ -123,12 +123,12 @@ jobs:
               cp out/boot/boot.log "$case_dir/boot.log" 2>/dev/null || true
               uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
                 --product "$product" --case-key "$key" --out-dir "$case_dir" \
-                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.2 \
+                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.3 \
                 --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
             else
               uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
                 --product "$product" --case-key "$key" --out-dir "$case_dir" \
-                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.2 \
+                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.3 \
                 --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
             fi
           done < /tmp/mobile-cases.txt
@@ -167,13 +167,28 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.1"
+      - name: Install OpenSSL 3.5+
+        run: |
+          brew install openssl@3 || brew upgrade openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+          "$(brew --prefix openssl@3)/bin/openssl" version
       - name: Download released pq-doctor binary
+        env:
+          PQ_DOCTOR_VERSION: "0.65.3"
         run: |
           mkdir -p dist
-          asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
-          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.2/${asset}"
-          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.65.2/SHA256SUMS"
-          (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            macOS-ARM64) suffix="aarch64-apple-darwin.tar.gz" ;;
+            macOS-X64) suffix="x86_64-apple-darwin.tar.gz" ;;
+            Linux-X64) suffix="x86_64-unknown-linux-musl.tar.gz" ;;
+            *) echo "unsupported runner $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
+          esac
+          asset=$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" \
+            | python3 -c 'import json,sys; s=sys.argv[1]; print(next(a["name"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(s)))' "$suffix")
+          test -n "$asset"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${PQ_DOCTOR_VERSION}/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${PQ_DOCTOR_VERSION}/SHA256SUMS"
+          (cd dist && grep " ${asset}$" SHA256SUMS | if command -v sha256sum >/dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi)
           tar -xzf "dist/$asset" -C dist pq-doctor
           chmod +x dist/pq-doctor
       - name: Boot iOS Simulator
@@ -234,7 +249,7 @@ jobs:
             fi
             uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
               --product "$product" --case-key "$key" --out-dir "$case_dir" \
-              --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.2 \
+              --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.65.3 \
               --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
           done < /tmp/mobile-cases.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

@@ -71,6 +71,7 @@ mod transparency;
 mod ui;
 mod verify;
 mod version;
+mod version_table;
 mod vpn;
 mod windows;
 mod workstation;
@@ -1998,7 +1999,7 @@ fn emit_with_opts(
     };
     let is_table = cli.format() == Format::Table && !cli.cbom;
     let lines: Vec<String> = if gate_requested(cli) && !cli.cbom {
-        gate_lines(&gate, &unreachable, &findings, scope)
+        gate_lines(&gate, &unreachable, &findings, &coverage, scope)
     } else {
         Vec::new()
     };
@@ -2202,6 +2203,10 @@ fn unreachable_targets(declared: &[DeclaredTarget], findings: &[Finding]) -> Vec
         .collect()
 }
 
+fn reason_waived_by_allow(reason: &str) -> bool {
+    matches!(reason, "dns" | "refused" | "timeout")
+}
+
 fn gate_requested(cli: &Cli) -> bool {
     cli.strict || cli.strict_partial || cli.min_coverage.is_some()
 }
@@ -2243,14 +2248,46 @@ fn evaluate_gate(
             unreachable: Vec::new(),
             allowed_unreachable: allow_unreachable,
             partly_ready_rows,
+            failed_rows: Vec::new(),
         };
     }
-    let fail = (strict_like && findings.iter().any(|f| f.status == Status::NotPq))
-        || (strict_partial && partly_ready_rows > 0)
-        || min_coverage.is_some_and(|m| coverage.below(m));
+    let not_ready: Vec<&Finding> = findings
+        .iter()
+        .filter(|f| f.status == Status::NotPq)
+        .collect();
+    let partial: Vec<&Finding> = findings
+        .iter()
+        .filter(|f| f.status == Status::Partial)
+        .collect();
+    let strict_fail = strict_like && !not_ready.is_empty();
+    let strict_partial_fail = strict_partial && !partial.is_empty();
+    let coverage_fail = min_coverage.is_some_and(|m| coverage.below(m));
+    let fail = strict_fail || strict_partial_fail || coverage_fail;
+    let mut failed_rows: Vec<String> = Vec::new();
+    if fail {
+        if strict_partial && (strict_fail || strict_partial_fail) {
+            failed_rows = findings
+                .iter()
+                .filter(|f| matches!(f.status, Status::NotPq | Status::Partial))
+                .map(|f| f.layer.clone())
+                .collect();
+        } else if strict_fail {
+            failed_rows = not_ready.iter().map(|f| f.layer.clone()).collect();
+        } else if coverage_fail {
+            failed_rows = findings
+                .iter()
+                .filter(|f| matches!(f.status, Status::NotPq | Status::Partial))
+                .map(|f| f.layer.clone())
+                .collect();
+        }
+    }
+    let answered_blocked = allow_unreachable
+        && unreachable
+            .iter()
+            .any(|u| !reason_waived_by_allow(&u.reason));
     let (result, exit_code) = if fail {
         ("fail", 2)
-    } else if !allow_unreachable && !unreachable.is_empty() {
+    } else if (!allow_unreachable && !unreachable.is_empty()) || answered_blocked {
         ("could_not_test", 3)
     } else if coverage.total == 0 {
         ("nothing_judged", 3)
@@ -2272,6 +2309,7 @@ fn evaluate_gate(
             .collect(),
         allowed_unreachable: allow_unreachable,
         partly_ready_rows,
+        failed_rows,
     }
 }
 
@@ -2312,15 +2350,92 @@ fn could_not_test_message(unreachable: &[Unreachable], flags: &[String]) -> Stri
     )
 }
 
+fn list_failed_rows(rows: &[String]) -> String {
+    let shown: Vec<&str> = rows.iter().take(5).map(String::as_str).collect();
+    let mut out = shown.join(", ");
+    if rows.len() > 5 {
+        out.push_str(&format!(" and {} more", rows.len() - 5));
+    }
+    out
+}
+
 fn gate_lines(
     gate: &crate::report::Gate,
     unreachable: &[Unreachable],
     findings: &[Finding],
+    coverage: &Coverage,
     scope: &str,
 ) -> Vec<String> {
     let mut lines = Vec::new();
     match gate.result.as_str() {
-        "could_not_test" => lines.push(could_not_test_message(unreachable, &gate.flags)),
+        "fail" => {
+            let not_ready = findings
+                .iter()
+                .filter(|f| f.status == Status::NotPq)
+                .count();
+            let partial = findings
+                .iter()
+                .filter(|f| f.status == Status::Partial)
+                .count();
+            if gate.flags.iter().any(|f| f == "strict-partial") && (not_ready > 0 || partial > 0) {
+                let mut counts = Vec::new();
+                if not_ready > 0 {
+                    counts.push(format!("{not_ready} not ready"));
+                }
+                if partial > 0 {
+                    counts.push(format!("{partial} partly ready"));
+                }
+                lines.push(format!(
+                    "Not PQ ready (exit 2): {}: {}. --strict-partial fails on both.",
+                    counts.join(", "),
+                    list_failed_rows(&gate.failed_rows)
+                ));
+            } else if gate.failed_rows.is_empty()
+                && gate.min_coverage.is_some_and(|m| coverage.below(m))
+            {
+                let p = coverage.percent.unwrap_or(0);
+                lines.push(format!(
+                    "Coverage {p}% is below --min-coverage {} (exit 2): {} of {} judged rows PQ ready.",
+                    gate.min_coverage.unwrap_or(0),
+                    coverage.pq,
+                    coverage.total
+                ));
+            } else if gate.flags.iter().any(|f| f == "strict") && not_ready > 0 {
+                lines.push(format!(
+                    "Not PQ ready (exit 2): {} row{}: {}. --strict fails on rows that are not PQ ready.",
+                    gate.failed_rows.len(),
+                    if gate.failed_rows.len() == 1 { "" } else { "s" },
+                    list_failed_rows(&gate.failed_rows)
+                ));
+            } else if let Some(m) = gate.min_coverage.filter(|m| coverage.below(*m)) {
+                let p = coverage.percent.unwrap_or(0);
+                lines.push(format!(
+                    "Coverage {p}% is below --min-coverage {m} (exit 2): {} of {} judged rows PQ ready.",
+                    coverage.pq, coverage.total
+                ));
+            }
+        }
+        "could_not_test" => {
+            if gate.allowed_unreachable
+                && unreachable
+                    .iter()
+                    .any(|u| !reason_waived_by_allow(&u.reason))
+            {
+                let blocked: Vec<&Unreachable> = unreachable
+                    .iter()
+                    .filter(|u| !reason_waived_by_allow(&u.reason))
+                    .collect();
+                let names: Vec<&str> = blocked.iter().map(|u| u.name.as_str()).collect();
+                let reasons: Vec<&str> = blocked.iter().map(|u| u.reason.as_str()).collect();
+                lines.push(format!(
+                    "Could not test (exit 3): {} answered but gave no verdict ({}). --allow-unreachable does not cover hosts that answered.",
+                    names.join(", "),
+                    reasons.join(", ")
+                ));
+            } else {
+                lines.push(could_not_test_message(unreachable, &gate.flags));
+            }
+        }
         "nothing_judged" => {
             if gate.allowed_unreachable && !unreachable.is_empty() {
                 lines.push("Nothing to judge (exit 3): every declared target was unreachable and no other row has a verdict.".into());
@@ -4966,7 +5081,7 @@ fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 0
             });
             let gate_lines = if gate_requested(&cli) && cli.format() == Format::Table {
-                gate_lines(&gate, &unreachable, &findings, "heal")
+                gate_lines(&gate, &unreachable, &findings, &coverage, "heal")
             } else {
                 Vec::new()
             };
@@ -5485,22 +5600,105 @@ mod tests {
             ];
             assert_eq!(got, want, "{name}");
         }
-        // Zero judged rows exit 3 for every gate, even with --allow-unreachable.
+        // Zero judged rows exit 3 for every gate, even with --allow-unreachable
+        // when the unreachable reason is covered (dns/refused/timeout).
         let only_info = vec![Finding::new("SSH keys", Status::Info, "note")];
         let cov = Coverage::of(&only_info);
-        let g = evaluate_gate(true, false, None, true, &unreachable, &only_info, &cov);
+        let dns_unreachable = vec![Unreachable {
+            name: "bad.example:443".into(),
+            reason: "dns".into(),
+            text: "DNS lookup failed".into(),
+            detail: "resolving bad.example: failed".into(),
+        }];
+        let g = evaluate_gate(true, false, None, true, &dns_unreachable, &only_info, &cov);
         assert_eq!((g.result.as_str(), g.exit_code), ("nothing_judged", 3));
+        let g = evaluate_gate(true, false, None, true, &unreachable, &only_info, &cov);
+        assert_eq!((g.result.as_str(), g.exit_code), ("could_not_test", 3));
         // One ready row plus an allowed unreachable target passes.
         let mixed = vec![
             Finding::new("tls a:443", Status::Pq, "ok"),
             declared_unknown(),
         ];
         let cov = Coverage::of(&mixed);
-        let g = evaluate_gate(true, false, None, true, &unreachable, &mixed, &cov);
+        let g = evaluate_gate(true, false, None, true, &dns_unreachable, &mixed, &cov);
         assert_eq!((g.result.as_str(), g.exit_code), ("pass", 0));
         assert!(g.allowed_unreachable);
-        assert_eq!(g.unreachable[0].reason, "closed");
+        assert_eq!(g.unreachable[0].reason, "dns");
         assert_eq!(g.flags, ["strict"]);
+        assert!(g.failed_rows.is_empty());
+    }
+
+    #[test]
+    fn version_table_matches_index_measured_rows() {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/index/results/latest.json"
+        ))
+        .expect("index/results/latest.json");
+        let data: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let products = ["java", "go", "node", "openssl", "python", "ruby", "php"];
+        let mut checked = 0;
+        for r in data["results"].as_array().unwrap() {
+            let key = r["key"].as_str().unwrap_or("");
+            let product = key.split('/').next().unwrap_or("");
+            if !products.contains(&product) || r["role"] != "client" || r["config"] != "default" {
+                continue;
+            }
+            let rule = version_table::for_case(key)
+                .unwrap_or_else(|| panic!("no version table rule for {key}"));
+            let measured_ready = r["verdict"] == "ready";
+            assert_eq!(
+                rule.default_on, measured_ready,
+                "version table disagrees with index row {key}"
+            );
+            checked += 1;
+        }
+        assert!(checked >= 70, "checked only {checked} index rows");
+        let java25 = version_table::for_line("java", "25").unwrap();
+        assert_eq!(java25.first_ready_patch, Some("25.0.5"));
+        assert!(java25.default_on);
+    }
+
+    #[test]
+    fn allow_unreachable_reason_table() {
+        use crate::report::Status;
+        let baseline = vec![Finding::new("tls a:443", Status::Pq, "ok")];
+        let cov = Coverage::of(&baseline);
+        for (reason, waived) in [
+            ("dns", true),
+            ("refused", true),
+            ("timeout", true),
+            ("closed", false),
+            ("reset", false),
+            ("not_tls", false),
+            ("tls_alert", false),
+            ("other", false),
+        ] {
+            let un = vec![Unreachable {
+                name: "bad.example:443".into(),
+                reason: reason.into(),
+                text: "reason".into(),
+                detail: "detail".into(),
+            }];
+            let no_flag = evaluate_gate(true, false, None, false, &un, &baseline, &cov);
+            assert_eq!(no_flag.exit_code, 3, "{reason} without flag");
+            assert_eq!(no_flag.result, "could_not_test", "{reason}");
+            let flag = evaluate_gate(true, false, None, true, &un, &baseline, &cov);
+            let want = if waived { 0 } else { 3 };
+            assert_eq!(flag.exit_code, want, "{reason} with flag");
+            if waived {
+                assert_eq!(flag.result, "pass", "{reason}");
+            } else {
+                assert_eq!(flag.result, "could_not_test", "{reason}");
+                let lines = gate_lines(&flag, &un, &baseline, &cov, "probe");
+                assert!(
+                    lines[0].contains("answered but gave no verdict")
+                        && lines[0]
+                            .contains("--allow-unreachable does not cover hosts that answered."),
+                    "{reason}: {lines:?}"
+                );
+            }
+        }
     }
 
     #[cfg(unix)]

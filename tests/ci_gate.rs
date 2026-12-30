@@ -141,6 +141,25 @@ fn listener_illegal_parameter() -> u16 {
     port
 }
 
+/// A raw listener that answers every hello with fatal handshake_failure.
+fn listener_alert_every_hello() -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else { return };
+            std::thread::spawn(move || {
+                let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf);
+                let _ = s.write_all(&[0x15, 0x03, 0x03, 0x00, 0x02, 0x02, 0x28]);
+                let _ = s.flush();
+            });
+        }
+    });
+    port
+}
+
 fn tls_server(groups: Vec<&'static dyn SupportedKxGroup>) -> String {
     let made = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     let mut provider = default_provider();
@@ -567,4 +586,179 @@ fn gate_json_covers_all_four_results_and_schema() {
         s["runs"][0]["properties"]["gate"]["result"],
         "could_not_test"
     );
+}
+
+#[test]
+fn alert_on_every_hello_is_described_as_such() {
+    let port = listener_alert_every_hello();
+    let target = format!("https://127.0.0.1:{port}");
+    let out = audit_target(&target, &[]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(3), "{stdout}");
+    let flat = stdout.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat.contains("server sent handshake_failure to every hello, classical included"),
+        "{flat}"
+    );
+    let json = run(&[
+        "audit",
+        &repo(),
+        "--no-host",
+        "--strict",
+        "--json",
+        "--target",
+        &target,
+    ]);
+    let v = validate(&json);
+    let row = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["declared"] == true)
+        .unwrap();
+    assert_eq!(row["status"], "unknown");
+    assert!(row["detail"]
+        .as_str()
+        .unwrap()
+        .contains("server sent handshake_failure to every hello, classical included"));
+}
+
+#[test]
+fn allow_unreachable_does_not_cover_hosts_that_answered() {
+    for (port, reason) in [
+        (listener_close(), "closed"),
+        (listener_http(), "not_tls"),
+        (listener_illegal_parameter(), "tls_alert"),
+    ] {
+        let target = format!("https://127.0.0.1:{port}");
+        let out = audit_target(&target, &["--allow-unreachable"]);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(3), "{reason}: {stdout}");
+        assert!(
+            stdout.contains("answered but gave no verdict")
+                && stdout.contains(&format!("({reason})"))
+                && stdout.contains("--allow-unreachable does not cover hosts that answered."),
+            "{reason}: {stdout}"
+        );
+    }
+}
+
+#[test]
+fn exit2_strict_and_coverage_have_closing_lines() {
+    let classical = tls_server(vec![kx_group::X25519]);
+    let out = run(&[
+        "probe",
+        &classical,
+        "--strict",
+        "--color",
+        "never",
+        "--timeout",
+        "5",
+    ]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(2), "{stdout}");
+    assert!(
+        stdout.contains("Not PQ ready (exit 2): 1 row: tls ")
+            && stdout.contains("--strict fails on rows that are not PQ ready."),
+        "{stdout}"
+    );
+    assert!(
+        stdout.find("Not PQ ready (exit 2)").unwrap() < stdout.find("Contacted:").unwrap(),
+        "{stdout}"
+    );
+    let json = run(&["probe", &classical, "--strict", "--json", "--timeout", "5"]);
+    let v = validate(&json);
+    assert_eq!(v["gate"]["result"], "fail");
+    assert_eq!(v["gate"]["failed_rows"].as_array().unwrap().len(), 1);
+
+    let report = tmp("fully-reason.json");
+    std::fs::write(
+        &report,
+        r#"{"findings":[
+            {"layer":"tls a:443","status":"not_pq","detail":"classical","check":"tls"},
+            {"layer":"tls b:443","status":"partial","detail":"partly","check":"tls"},
+            {"layer":"tls c:443","status":"partial","detail":"partly","check":"tls"}
+        ]}"#,
+    )
+    .unwrap();
+    let out = run(&[
+        "heal",
+        "--from",
+        report.to_str().unwrap(),
+        "--strict",
+        "--strict-partial",
+        "--color",
+        "never",
+    ]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(2), "{stdout}");
+    assert!(
+        stdout.contains("Not PQ ready (exit 2): 1 not ready, 2 partly ready:")
+            && stdout.contains("--strict-partial fails on both."),
+        "{stdout}"
+    );
+
+    let coverage = tmp("coverage.json");
+    std::fs::write(
+        &coverage,
+        r#"{"findings":[
+            {"layer":"tls a:443","status":"pq","detail":"ok","check":"tls"},
+            {"layer":"tls b:443","status":"pq","detail":"ok","check":"tls"},
+            {"layer":"tls c:443","status":"not_pq","detail":"classical","check":"tls"},
+            {"layer":"tls d:443","status":"not_pq","detail":"classical","check":"tls"},
+            {"layer":"tls e:443","status":"partial","detail":"partly","check":"tls"}
+        ]}"#,
+    )
+    .unwrap();
+    let out = run(&[
+        "heal",
+        "--from",
+        coverage.to_str().unwrap(),
+        "--min-coverage",
+        "80",
+        "--color",
+        "never",
+    ]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(2), "{stdout}");
+    assert!(
+        stdout.contains(
+            "Coverage 40% is below --min-coverage 80 (exit 2): 2 of 5 judged rows PQ ready."
+        ),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn plan_title_is_an_action_and_found_is_the_trigger_only() {
+    let classical = tls_server(vec![kx_group::X25519]);
+    let out = run(&[
+        "probe",
+        &classical,
+        "--fix",
+        "--color",
+        "never",
+        "--timeout",
+        "5",
+    ]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("1. Upgrade the server's TLS stack to one with ML-KEM"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("a. Use a TLS stack that offers ML-KEM"),
+        "{stdout}"
+    );
+    let found: Vec<&str> = stdout
+        .lines()
+        .filter(|l| l.trim_start().starts_with("Found"))
+        .collect();
+    assert!(!found.is_empty(), "{stdout}");
+    let found = found.join(" ");
+    assert!(
+        found.contains("classical only: X25519; PQ-only hello got handshake_failure"),
+        "{stdout}"
+    );
+    assert!(!found.contains("chain:"), "{stdout}");
 }

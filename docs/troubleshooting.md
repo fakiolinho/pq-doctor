@@ -23,7 +23,7 @@ That is deliberate: pq-doctor won't call a JVM post-quantum when it can't see a 
 - **`could not be read`**: run with `sudo`, or fix the file's permissions (another user's `java.security`, a relative `-Djava.security.properties`, an `@argfile`).
 - **`environment not read`**: on macOS and Windows pq-doctor doesn't read another process's JVM environment, so `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` or `JDK_JAVA_OPTIONS` could restrict it ([#146](https://github.com/fakiolinho/pq-doctor/issues/146)).
 
-A JDK 27+ service with none of these caveats is post-quantum. An older JDK needs JDK 27+ or a provider.
+A JDK 25.0.5+ or JDK 25.0.5+ or 27+ service with none of these caveats is post-quantum (JDK 26 is not ML-KEM ready). An older JDK needs JDK 25.0.5+ or JDK 25.0.5+ or 27+, or a provider.
 
 ## A runtime has OpenSSL 3.5 but negotiated X25519
 

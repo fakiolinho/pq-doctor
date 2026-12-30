@@ -8,10 +8,12 @@
 //! - each listening JVM process, from the runtime it actually ran
 //!   (`/proc/<pid>/exe`), plus the `-D` overrides on its command line.
 //!
-//! JDK 27 turns `X25519MLKEM768` on by default (JEP 527). A
-//! `jdk.tls.namedGroups` line that leaves ML-KEM out turns it off again, and a
-//! third-party provider ahead of SunJSSE can change the answer in a way
-//! pq-doctor can't infer; those rows say unknown.
+//! The version verdicts come from `src/version_table.rs` (generated from the
+//! Post-Quantum Index): JDK 25 is ready from 25.0.5, JDK 26 is not ready in
+//! the measured index, and JDK 25.0.5+ or 27+ is ready by default. A `jdk.tls.namedGroups`
+//! line that leaves ML-KEM out turns it off again, and a third-party provider
+//! ahead of SunJSSE can change the answer in a way pq-doctor can't infer;
+//! those rows say unknown.
 
 use std::io::{Cursor, Read as _};
 use std::path::{Path, PathBuf};
@@ -184,6 +186,62 @@ fn takes_value(arg: &str) -> bool {
 
 fn is_home(dir: &Path) -> bool {
     dir.join("release").is_file() && dir.join("bin").join("java").is_file()
+}
+
+/// Version-only verdict from the generated index table. Returns the status
+/// and the reason clause; callers add the runtime label and path.
+pub fn version_support(version: &str) -> (Status, String) {
+    let Some(m) = major(version) else {
+        return (Status::Unknown, "no version in its release file".into());
+    };
+    let line = m.to_string();
+    let rule = crate::version_table::for_line("java", &line);
+    let advice = crate::version_table::JAVA_ADVICE;
+    if m >= 27 {
+        return (
+            Status::Pq,
+            "X25519MLKEM768 on by default (JEP 527; index Java 27 line ready)".into(),
+        );
+    }
+    if m == 25 {
+        let first = rule.and_then(|r| r.first_ready_patch).unwrap_or("25.0.5");
+        let patch = version
+            .trim_start_matches("1.")
+            .split(['.', '-', '+', '_'])
+            .nth(2)
+            .and_then(|p| p.parse::<u32>().ok());
+        match patch {
+            None => {
+                return (
+                    Status::Unknown,
+                    format!("JDK {line} is ready from {first}; the patch level was not found"),
+                )
+            }
+            Some(p) if p >= 5 => {
+                return (
+                    Status::Pq,
+                    format!("X25519MLKEM768 available from JDK {first} (index Java {line} line ready; backport)"),
+                )
+            }
+            Some(p) => {
+                return (
+                    Status::NotPq,
+                    format!("JDK {line} is ready from {first}; this patch is {line}.0.{p} (index Java {line} line)"),
+                )
+            }
+        }
+    }
+    if rule.is_some_and(|r| r.default_on) {
+        return (
+            Status::Pq,
+            format!("X25519MLKEM768 on by default (index Java {line} line ready)"),
+        );
+    }
+    let what = match m {
+        26 => "JDK 26 is not ML-KEM ready in the index; ".to_string(),
+        _ => format!("no ML-KEM in JSSE in JDK {m}; "),
+    };
+    (Status::NotPq, format!("{what}{advice} is ready"))
 }
 
 impl Runtime {
@@ -701,20 +759,21 @@ impl Runtime {
             if let Some(reason) = self.limits_reason() {
                 return (Status::NotPq, format!("{label}: {reason}{at}"));
             }
-            return match self.major {
-                Some(m) if m >= 27 => (
+            let (support, why) = version_support(&self.version);
+            return match support {
+                Status::Pq => (
                     Status::Pq,
-                    format!("{label}: {shown} includes X25519MLKEM768{at}"),
+                    format!("{label}: {shown} includes X25519MLKEM768; {why}{at}"),
                 ),
-                Some(_) => (
+                Status::NotPq => (
                     Status::Unknown,
                     format!(
-                        "{label}: {shown}, but this JDK is older than 27; whether it supports the group is unknown{at}"
+                        "{label}: {shown}, but this JDK's version support is not established ({why}); whether it supports the group is unknown{at}"
                     ),
                 ),
-                None => (
+                _ => (
                     Status::Unknown,
-                    format!("{label}: {shown}; JDK version unknown{at}"),
+                    format!("{label}: {shown}, but {why}{at}"),
                 ),
             };
         }
@@ -741,20 +800,8 @@ impl Runtime {
         if let Some(reason) = self.limits_reason() {
             return (Status::NotPq, format!("{label}: {reason}{at}"));
         }
-        match self.major {
-            Some(m) if m >= 27 => (
-                Status::Pq,
-                format!("{label}: X25519MLKEM768 on by default (JEP 527){at}"),
-            ),
-            Some(_) => (
-                Status::NotPq,
-                format!("{label}: no ML-KEM in JSSE before JDK 27{at}"),
-            ),
-            None => (
-                Status::Unknown,
-                format!("{label}: no version in its release file{at}"),
-            ),
-        }
+        let (support, why) = version_support(&self.version);
+        (support, format!("{label}: {why}{at}"))
     }
 }
 
@@ -1390,6 +1437,32 @@ mod tests {
             fs::write(p.join("java.security"), s).unwrap();
         }
         d
+    }
+
+    #[test]
+    fn version_table_matches_index_java_verdicts() {
+        for (v, want) in [
+            ("25.0.4", Status::NotPq),
+            ("25.0.5", Status::Pq),
+            ("25.0.5.1", Status::Pq),
+            ("26.0.1", Status::NotPq),
+            ("27", Status::Pq),
+        ] {
+            let d = home("table", &format!("JAVA_VERSION=\"{v}\"\n"), None);
+            let got = Runtime::at_home(&d).unwrap().judge();
+            assert_eq!(got.0, want, "{v}: {}", got.1);
+            fs::remove_dir_all(d).ok();
+        }
+        let d = home("table-25", "JAVA_VERSION=\"25\"\n", None);
+        let got = Runtime::at_home(&d).unwrap().judge();
+        assert_eq!(got.0, Status::Unknown, "{}", got.1);
+        assert!(
+            got.1
+                .contains("JDK 25 is ready from 25.0.5; the patch level was not found"),
+            "{}",
+            got.1
+        );
+        fs::remove_dir_all(d).ok();
     }
 
     #[test]

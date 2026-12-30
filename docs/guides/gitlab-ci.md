@@ -13,7 +13,7 @@ stages:
 pq-doctor:
   stage: validate
   image:
-    name: ghcr.io/fakiolinho/pq-doctor:0.65.2-alpine
+    name: ghcr.io/fakiolinho/pq-doctor:0.65.3-alpine
     entrypoint: [""]
   script:
     - >-
@@ -39,7 +39,7 @@ third-party:
   stage: validate
   allow_failure: true
   image:
-    name: ghcr.io/fakiolinho/pq-doctor:0.65.2-alpine
+    name: ghcr.io/fakiolinho/pq-doctor:0.65.3-alpine
     entrypoint: [""]
   script:
     - pq-doctor probe --strict --color always https://status.example.net

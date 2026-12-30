@@ -157,7 +157,7 @@ Do first  network-facing services, the TLS library they link, plaintext
         sudo systemctl reload postgresql
    e. Same as step 1a above.
    f. Clients need OpenSSL 3.5+ too: libpq, PHP's pdo_pgsql, psycopg, node-postgres, and the JDBC
-      driver on JDK 27.
+      driver on JDK 25.0.5+ or 27+.
    Check
         pq-doctor scan
    More   https://fakiolinho.github.io/pq-doctor/reference/findings/#postgres

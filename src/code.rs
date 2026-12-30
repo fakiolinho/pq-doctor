@@ -4493,7 +4493,7 @@ fn java_pins_row(src: &Source) -> Option<Finding> {
         "Java code or config pins TLS below 1.3, groups without ML-KEM or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
         vec![
             step("Remove the jdk.tls.client.protocols / jdk.tls.server.protocols / https.protocols / jdk.tls.namedGroups / jdk.tls.disabledAlgorithms / SSLContext / setProtocols pin listed under the row."),
-            step("Upgrade the deployed JVM/JRE to JDK 27+ (JEP 527) or use a JSSE provider with hybrid ML-KEM."),
+            step("Upgrade the deployed JVM/JRE to JDK 25.0.5+ or 27+ (JEP 527) or use a JSSE provider with hybrid ML-KEM."),
             step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
         ],
         "pq-doctor code . --fix",
@@ -4528,7 +4528,7 @@ fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
         "TLS protocol/group pins were also found in code (see Java TLS configuration). "
     };
     let detail = format!(
-        "{stack}; {http}. Java TLS clients use the JVM's JSSE (SunJSSE or a third-party provider); JDK 27+ enables X25519MLKEM768 by default (JEP 527). Upgrade to JDK 27+ (or add a JSSE provider with hybrid ML-KEM). {pins}run pq-doctor scan on the deployed JVM/JRE and probe the upstream endpoint."
+        "{stack}; {http}. Java TLS clients use the JVM's JSSE (SunJSSE or a third-party provider); JDK 25.0.5+ or 27+ enables X25519MLKEM768 by default (JEP 527). Upgrade to JDK 25.0.5+ or 27+ (or add a JSSE provider with hybrid ML-KEM). {pins}run pq-doctor scan on the deployed JVM/JRE and probe the upstream endpoint."
     );
     let fix = remedy(
         "Java TLS depends on the deployed JVM/JRE and JSSE provider; source code cannot prove ML-KEM until the runtime is upgraded and unpinned.",
@@ -4537,7 +4537,7 @@ fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
                 "Check the deployed JVM/JRE version (an app that bundles a JRE uses that runtime, not the java on PATH):",
                 "java -version",
             ),
-            step("Upgrade to JDK 27+ (JEP 527) or a JSSE provider with hybrid ML-KEM, and remove the protocol/group pins listed under the row."),
+            step("Upgrade to JDK 25.0.5+ or 27+ (JEP 527) or a JSSE provider with hybrid ML-KEM, and remove the protocol/group pins listed under the row."),
             step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime, and `pq-doctor probe` against the upstream endpoint."),
         ],
         "pq-doctor scan   # Java outbound; pq-doctor probe <upstream>",
@@ -4695,7 +4695,7 @@ fn kotlin_pins_row(src: &Source) -> Option<Finding> {
             "Kotlin code pins TLS below 1.3 or disables TLS 1.3, so those connections cannot negotiate hybrid ML-KEM.",
             vec![
                 step("Remove the JSSE protocol/group pin or OkHttp tlsVersions pin listed under the row, or include TLS 1.3 and X25519MLKEM768."),
-                step("Upgrade the deployed JVM/JRE to JDK 27+ (JEP 527) or a provider with hybrid ML-KEM."),
+                step("Upgrade the deployed JVM/JRE to JDK 25.0.5+ or 27+ (JEP 527) or a provider with hybrid ML-KEM."),
                 step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
             ],
             "pq-doctor code . --fix",
@@ -4895,7 +4895,7 @@ fn kotlin_runtime_row(kotlin: &KotlinInfo, src: &Source) -> Option<Finding> {
         )
     };
     let lead = format!(
-        "{stack}; {http}. Kotlin/JVM TLS uses JSSE (JDK 27+ enables X25519MLKEM768 by default, JEP 527) or a client library's stack."
+        "{stack}; {http}. Kotlin/JVM TLS uses JSSE (JDK 25.0.5+ or 27+ enables X25519MLKEM768 by default, JEP 527) or a client library's stack."
     );
     runtime_note_row(
         "Kotlin runtime TLS",
@@ -4913,7 +4913,7 @@ fn kotlin_runtime_row(kotlin: &KotlinInfo, src: &Source) -> Option<Finding> {
                     "Check the deployed JVM/JRE version (an app that bundles a JRE uses that runtime, not the java on PATH):",
                     "java -version",
                 ),
-                step("Upgrade to JDK 27+ (JEP 527) or a JSSE provider with hybrid ML-KEM, and remove the pins listed under the row."),
+                step("Upgrade to JDK 25.0.5+ or 27+ (JEP 527) or a JSSE provider with hybrid ML-KEM, and remove the pins listed under the row."),
                 step("Run `pq-doctor scan` on the host or `pq-doctor docker` / `pq-doctor k8s` on the deployed runtime."),
             ],
             "pq-doctor scan   # Kotlin outbound; pq-doctor probe <upstream>",

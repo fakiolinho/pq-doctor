@@ -1506,6 +1506,8 @@ def _ios_metadata(case: dict[str, Any]) -> dict[str, Any]:
         "xcode_version": cmd(["xcodebuild", "-version"]).replace("\n", " ")[:120],
         "simulator_device_type": cmd(["xcrun", "simctl", "list", "devicetypes"])[:160],
         "host_macos_version": cmd(["sw_vers", "-productVersion"]),
+        "openssl_version": cmd(["openssl", "version"]),
+        "server_address": "127.0.0.1:8443",
         "evidence_level": case.get("evidence_level") or "simulator",
     }
 
@@ -1542,12 +1544,58 @@ def _run_mobile_client(case: dict[str, Any], url: str, ca_path: Path, out_dir: P
     return parse_mobile_result(output), output
 
 
+_NATIVE_MOBILE_SERVERS: dict[str, tuple[subprocess.Popen, Path]] = {}
+
+
+def _mobile_server_logs(handle: str) -> str:
+    if handle.startswith("native:"):
+        _, proc_path = _NATIVE_MOBILE_SERVERS[handle]
+        return proc_path.read_text(encoding="utf-8", errors="replace") if proc_path.exists() else ""
+    logs = docker("logs", handle, check=False, timeout=30)
+    return logs.stdout + logs.stderr
+
+
+def _mobile_server_stop(handle: str) -> None:
+    if handle.startswith("native:"):
+        proc, _ = _NATIVE_MOBILE_SERVERS.pop(handle)
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+    else:
+        docker("rm", "-f", handle, check=False)
+
+
 def _run_mobile_tls_server(chain_dir: Path, out_dir: Path, port: int = 8443) -> tuple[str, str]:
-    """Start a single-use OpenSSL trace server on the CI host and return its name."""
-    name = unique_name("pq-index-mobile-server")
+    """Start a single-use OpenSSL trace server on the CI host and return its handle."""
     www = chain_dir / "www"
     (www / "cdn-cgi").mkdir(parents=True, exist_ok=True)
     (www / "cdn-cgi" / "trace").write_text("kex=mobile\n", encoding="utf-8")
+    if sys.platform == "darwin" and shutil.which("openssl"):
+        # Simulators share the host loopback. Run OpenSSL natively (no Docker,
+        # no stdbuf) and record the exact version for the evidence file.
+        openssl = shutil.which("openssl") or "openssl"
+        log_path = out_dir / f"server-trace-{unique_name('native')}.log"
+        logf = log_path.open("w", encoding="utf-8")
+        cmd = [
+            openssl, "s_server", "-accept", str(port),
+            "-cert", str(chain_dir / "leaf.crt"), "-key", str(chain_dir / "leaf.key"),
+            "-tls1_3", "-WWW", "-msg", "-trace",
+        ]
+        proc = subprocess.Popen(cmd, cwd=www, stdout=logf, stderr=subprocess.STDOUT, text=True)
+        handle = "native:" + unique_name("mobile")
+        _NATIVE_MOBILE_SERVERS[handle] = (proc, log_path)
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+            if "ACCEPT" in text or "Using default temp DH parameters" in text:
+                return handle, text
+            if proc.poll() is not None:
+                break
+            time.sleep(0.25)
+        raise RuntimeError("native mobile OpenSSL trace server did not start: " + log_path.read_text(encoding="utf-8", errors="replace")[-1000:])
+    name = unique_name("pq-index-mobile-server")
     cmd = (
         "apk add --no-cache openssl coreutils >/dev/null 2>&1; "
         "cd /www; exec stdbuf -oL -eL openssl s_server -accept 8443 "
@@ -1560,13 +1608,11 @@ def _run_mobile_tls_server(chain_dir: Path, out_dir: Path, port: int = 8443) -> 
     )
     deadline = time.time() + 45
     while time.time() < deadline:
-        logs = docker("logs", name, check=False, timeout=30)
-        text = logs.stdout + logs.stderr
+        text = _mobile_server_logs(name)
         if "Using default temp DH parameters" in text or "ACCEPT" in text:
             return name, text
         time.sleep(0.25)
-    logs = docker("logs", name, check=False, timeout=30)
-    raise RuntimeError("mobile OpenSSL trace server did not start: " + (logs.stdout + logs.stderr)[-1000:])
+    raise RuntimeError("mobile OpenSSL trace server did not start: " + _mobile_server_logs(name)[-1000:])
 
 
 def harness_mobile(
@@ -1605,7 +1651,7 @@ def harness_mobile(
         shutil.copy2(src / "leaf.key", d / "leaf.key")
         chain_dirs.append((cid, label, d, sig, ready))
     ios_target = harness == "mobile-ios" or bool(case.get("ios_version"))
-    url = str(case.get("target") or ("https://localhost:8443/cdn-cgi/trace" if ios_target else "https://10.0.2.2:8443/cdn-cgi/trace"))
+    url = "https://127.0.0.1:8443/cdn-cgi/trace" if ios_target else str(case.get("target") or "https://10.0.2.2:8443/cdn-cgi/trace")
     outcomes: dict[str, dict[str, Any]] = {}
     traces: dict[str, str] = {}
     try:
@@ -1614,8 +1660,7 @@ def harness_mobile(
             try:
                 client_result, output = _run_mobile_client(case, url, ca_path, out_dir)
                 time.sleep(0.5)
-                logs = docker("logs", name, check=False, timeout=30)
-                trace = logs.stdout + "\n" + logs.stderr
+                trace = _mobile_server_logs(name)
                 traces[cid] = trace
                 completed = bool(client_result and client_result.get("completed")) or "ServerHello, Length" in trace
                 hello = lib.parse_client_hello_from_trace(trace)
@@ -1656,7 +1701,7 @@ def harness_mobile(
                         "trace": trace,
                     }
             finally:
-                docker("rm", "-f", name, check=False)
+                _mobile_server_stop(name)
     finally:
         pass
     default = outcomes.get("default", {"status": "unknown", "detail": "default handshake did not run", "kex": "", "hello": {}, "trace": ""})
