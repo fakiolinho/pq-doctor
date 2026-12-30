@@ -639,6 +639,40 @@ class IndexTests(unittest.TestCase):
         script = (ROOT / "scripts" / "check_http_docs.py").read_text()
         self.assertIn('"--live"', script)
 
+    def test_unpublished_mobile_is_hidden_and_home_counts_only_measured(self):
+        all_products = lib.load_products()
+        mobile = [p for p in all_products if p.get("category") == "mobile"]
+        self.assertTrue(mobile)
+        for product in mobile:
+            self.assertIs(product.get("published"), False, product["id"])
+            text = (str(product.get("cause") or "") + " " + str(product.get("tls_stack_kind") or "")).lower()
+            for guess in ("conscrypt module decide", "uses its own tls configuration", "bundles chromium", "uses the dart sdk tls stack"):
+                self.assertNotIn(guess, text, product["id"])
+        products = [p for p in all_products if p.get("published", True) is not False]
+        latest = lib.load_results()
+        results = lib.result_map(latest.get("results", []))
+        overview = build_index_site.render_overview(
+            products, latest, results, {"stale_days": 30, "pq_doctor_version": "0.64.0"},
+            datetime(2026, 12, 30, tzinfo=timezone.utc), "https://postquantumindex.org/",
+        )
+        measured_versions = sum(
+            1 for product in products for version in lib.product_versions(product)
+            if any(lib.case_key(product, c) in results for c in lib.cases_for_version(product, version))
+        )
+        measured_products = sum(
+            1 for product in products if any(lib.case_key(product, c) in results for c in (product.get("cases") or []))
+        )
+        self.assertIn(f"{measured_versions} measured product versions across {measured_products} products", overview)
+        self.assertNotIn("Mobile platforms and clients", overview)
+        self.assertNotIn("Android platform TLS", overview)
+        summary = build_index_site.render_summary(products, results, "https://postquantumindex.org/")
+        self.assertNotIn("Mobile platforms and clients", summary)
+        data_v1 = lib.current_data_v1()
+        self.assertFalse(any(p.get("category") == "mobile" for p in data_v1["products"]))
+        self.assertNotIn("mobile_signature_verdicts", data_v1)
+        self.assertEqual(len(data_v1["products"]), 54)
+        self.assertEqual(data_v1["signature_verdicts"].get("not_measured"), 1)
+
     def test_requests_page_uses_usage_ranking_sources(self):
         import build_index_site
 
@@ -1228,12 +1262,12 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.1.2")
+        self.assertEqual(npm_pkg["version"], "1.1.3")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.1.2"', pyproject)
+        self.assertIn('version = "1.1.3"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.1.2"', init)
+        self.assertIn('__version__ = "1.1.3"', init)
         self.assertIn("def get(", init)
 
     def test_plan_chunks_matrix_under_github_job_limit(self):

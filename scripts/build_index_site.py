@@ -658,7 +658,7 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         ("stack", "Check my stack", f"{root}/stack/"),
         ("changelog", "Changelog", f"{root}/changelog/"),
         ("methodology", "Methodology", f"{root}/methodology/"),
-        ("mobile-guide", "Which users negotiate PQ", f"{root}/guides/which-users-negotiate-pq/"),
+        *(([("mobile-guide", "Which users negotiate PQ", f"{root}/guides/which-users-negotiate-pq/")] if any(lib.is_mobile_product(p) for p in products) else [])),
         ("data", "Data", f"{root}/data/"),
     ]
     parts = ['<aside class="sidebar" id="sidebar" aria-label="Site navigation">']
@@ -1174,9 +1174,17 @@ def render_overview(
     roadmap = lib.load_roadmap()
 
     search_items: list[dict[str, Any]] = []
+    measured_products: list[dict[str, Any]] = []
     for product in sorted(products, key=lib.category_sort_key):
+        product_cases = product.get("cases") or []
+        if not any(lib.case_key(product, c) in results for c in product_cases):
+            continue
+        measured_products.append(product)
         latest = lib.latest_version(product)
         for version in reversed(lib.product_versions(product)):
+            cases = lib.cases_for_version(product, version)
+            if not any(lib.case_key(product, c) in results for c in cases):
+                continue
             info = lib.headline_for_version(product, version, results)
             exact = version_exact_labels(product, version, results)
             category = lib.category_label(product["category"])
@@ -1221,7 +1229,7 @@ def render_overview(
         '<input id="product-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="product-search-suggestions" aria-expanded="false" aria-haspopup="listbox" placeholder="Try nginx 1.31, Python, PostgreSQL, CentOS, Node.js LTS…" autocomplete="off">'
         '<span class="search-hint">/</span>'
         '<div class="search-suggestions" id="product-search-suggestions" role="listbox" hidden></div></div>'
-        f'<p class="search-hero-hint">{len(search_items)} measured product versions across {len(products)} products · every result links to evidence · '
+        f'<p class="search-hero-hint">{len(search_items)} measured product versions across {len(measured_products)} products · every result links to evidence · '
         '<a href="/requests/">Request a product</a></p>'
         "</section>"
     )
@@ -1229,7 +1237,7 @@ def render_overview(
         '<div class="meta-row">'
         f'<span class="meta-chip">Last complete run <strong>{esc(fmt_datetime(generated) if generated else "Not yet run")}</strong></span>'
         f'<span class="meta-chip">pq-doctor <strong>{esc(pq_version)}</strong></span>'
-        f'<span class="meta-chip"><strong>{len(products)}</strong> products</span>'
+        f'<span class="meta-chip"><strong>{len(measured_products)}</strong> products</span>'
         "</div>"
     )
     parts.append(
@@ -4972,7 +4980,8 @@ def main() -> int:
     write_file(SITE / "appliances" / "submit" / "index.html", render_appliance_submit(products, base))
     write_file(SITE / "notices" / "index.html", render_notices(products, base))
     write_file(SITE / "requests" / "index.html", render_requests(products, base))
-    write_file(SITE / "guides" / "which-users-negotiate-pq" / "index.html", render_mobile_guide(products, results, base))
+    if any(lib.is_mobile_product(p) for p in products):
+        write_file(SITE / "guides" / "which-users-negotiate-pq" / "index.html", render_mobile_guide(products, results, base))
     write_file(SITE / "developers" / "index.html", shell(
         title="Build on this data",
         description="Versioned JSON API, embeddable grids and a browser-only stack checker for the Post-Quantum Index.",
@@ -5127,7 +5136,10 @@ def main() -> int:
     write_file(SITE / "llms-full.txt", render_llms_full(products, results, reports, latest, base))
     latest_date = str(latest.get("generated_at") or now.isoformat())[:10]
     sitemap_entries: list[tuple[str, str]] = []
-    for path in ("", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/", "guides/which-users-negotiate-pq/"):
+    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/"]
+    if any(lib.is_mobile_product(p) for p in products):
+        sitemap_paths.append("guides/which-users-negotiate-pq/")
+    for path in sitemap_paths:
         sitemap_entries.append((f"{base}{path}", latest_date))
     for slug in (load_sectors_data().get("sectors") or {}):
         sitemap_entries.append((f"{base}sectors/{slug}/", latest_date))

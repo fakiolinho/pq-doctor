@@ -7,13 +7,14 @@ wave: 6
 line_depth: 2
 summary: Embedded Cronet default client on the oldest and newest measured Android
   API levels.
-published: true
+published: false
 added_at: '2026-12-30'
 check_command: pq-doctor scan --online
-tls_stack_kind: Bundles Cronet/Chromium networking, measured against the platform
-  API levels.
+tls_stack_kind: Decided from two captured ClientHellos after measurement.
 tls_library: Cronet
-cause: Cronet bundles Chromium networking; the embedded release decides its TLS stack.
+cause: Whether this client follows the operating system stack or carries a bundled
+  TLS stack is decided from two captured ClientHellos across the oldest and newest
+  measured OS versions; no cause is assumed before measurement.
 cases:
 - version: '500.1'
   platform: system-images;android-29;google_apis;x86_64

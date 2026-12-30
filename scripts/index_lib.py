@@ -2015,7 +2015,7 @@ def build_data_v1(
         "generated_at": latest.get("generated_at", ""),
         "pq_doctor_version": latest.get("pq_doctor_version", ""),
         "signature_verdicts": latest_signature,
-        "mobile_signature_verdicts": mobile_signature,
+        **({"mobile_signature_verdicts": mobile_signature} if mobile_products else {}),
         "signature_case_verdicts": case_signature,
         "products": out_products,
     }

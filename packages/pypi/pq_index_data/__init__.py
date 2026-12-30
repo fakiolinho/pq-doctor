@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 SignatureVerdict = Literal["ready", "partial", "not_ready", "unknown", "interop_gap", "not_measured"]
 StopPoint = Literal["before_client_hello", "before_server_hello", "after_certificate", "after_certificate_verify", "completed", "unknown"]
 

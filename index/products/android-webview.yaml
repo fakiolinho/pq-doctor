@@ -7,13 +7,14 @@ wave: 6
 line_depth: 1
 summary: Android System WebView loading the test URL through a JavaScript bridge on
   each measured API level.
-published: true
+published: false
 added_at: '2026-12-30'
 check_command: pq-doctor scan --online
-tls_stack_kind: Uses the system WebView package on the Android system image.
+tls_stack_kind: Decided from two captured ClientHellos after measurement.
 tls_library: Android System WebView
-cause: System WebView updates independently of the OS; the measured WebView package
-  version is recorded with the result.
+cause: Whether this client follows the operating system stack or carries a bundled
+  TLS stack is decided from two captured ClientHellos across the oldest and newest
+  measured OS versions; no cause is assumed before measurement.
 cases:
 - version: '29'
   platform: system-images;android-29;google_apis;x86_64

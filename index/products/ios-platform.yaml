@@ -6,14 +6,14 @@ security_contact: https://github.com/fakiolinho/pq-doctor/security/policy
 wave: 6
 line_depth: 1
 summary: URLSession with default configuration on each measured iOS simulator runtime.
-published: true
+published: false
 added_at: '2026-12-30'
 check_command: pq-doctor scan --online
-tls_stack_kind: Follows the iOS platform TLS stack (Apple Secure Transport/Network
-  stack), measured per iOS version.
+tls_stack_kind: Decided from two captured ClientHellos after measurement.
 tls_library: iOS platform TLS
-cause: iOS URLSession is the platform networking stack; the iOS runtime decides its
-  TLS behavior.
+cause: Whether this client follows the operating system stack or carries a bundled
+  TLS stack is decided from two captured ClientHellos across the oldest and newest
+  measured OS versions; no cause is assumed before measurement.
 cases:
 - version: '18'
   platform: ios-simulator-18
@@ -34,17 +34,6 @@ cases:
   check: outbound-tls
   client_file: harness/mobile/ios/Tests/MobileTests/PlatformTests.swift
   ios_version: '26'
-  evidence_level: simulator
-  config: default
-  variant: simulator
-- version: '27'
-  platform: ios-simulator-27
-  role: client
-  harness: mobile-ios
-  target: https://localhost:8443/cdn-cgi/trace
-  check: outbound-tls
-  client_file: harness/mobile/ios/Tests/MobileTests/PlatformTests.swift
-  ios_version: '27'
   evidence_level: simulator
   config: default
   variant: simulator

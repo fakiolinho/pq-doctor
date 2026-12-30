@@ -49,7 +49,7 @@ This shows that Go 1.27 supports ML-DSA certificate authentication, but has an i
 
 ## Prior discussion
 
-The Go source points to [go.dev/issue/82536](https://go.dev/issue/82536).
+The Go source points to [go.dev/issue/82536](https://go.dev/issue/82536), read on 2026-12-30. Summary: some non-compliant middleboxes reject ML-DSA in `signature_algorithms_cert` because of a rule targeting an old OpenSSL denial-of-service issue, causing widespread connection failures. The Go 1.27 workaround keeps ML-DSA in `signature_algorithms` but restores the Go 1.26 contents of `signature_algorithms_cert` (without ML-DSA); Go 1.28 is planned to drop the extension entirely. The issue was fixed on the Go 1.27 release branch by CL 854185.
 
 ## Behaviour
 

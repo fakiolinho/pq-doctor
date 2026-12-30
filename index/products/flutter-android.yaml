@@ -7,14 +7,15 @@ wave: 6
 line_depth: 2
 summary: Flutter dart:io HttpClient integration test on the newest measured Android
   API level, latest two stable Flutter releases.
-published: true
+published: false
 added_at: '2026-12-30'
 check_command: pq-doctor scan --online
 version_command: flutter --version
-tls_stack_kind: Bundles the Dart SDK TLS stack in the Flutter app.
+tls_stack_kind: Decided from two captured ClientHellos after measurement.
 tls_library: Dart SDK TLS stack
-cause: Flutter dart:io uses the Dart SDK TLS stack in the app; the Flutter release
-  decides the implementation.
+cause: Whether this client follows the operating system stack or carries a bundled
+  TLS stack is decided from two captured ClientHellos across the oldest and newest
+  measured OS versions; no cause is assumed before measurement.
 cases:
 - version: '3.50'
   platform: system-images;android-36;google_apis;x86_64

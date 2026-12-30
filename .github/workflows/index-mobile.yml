@@ -12,6 +12,19 @@ on:
         description: "Optional space-separated mobile case keys (empty for all)"
         required: false
         type: string
+      api_level:
+        description: "Optional single Android API level to boot (empty for all)"
+        required: false
+        type: string
+      image_flavor:
+        description: "Optional Android image flavor for the single API level run"
+        required: false
+        type: string
+        default: google_apis
+      ios_version:
+        description: "Optional single iOS major version to boot (empty for all)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -23,6 +36,7 @@ concurrency:
 jobs:
   android:
     name: Android emulator API ${{ matrix.api_level }} ${{ matrix.image_flavor }}
+    if: ${{ !inputs.api_level || (matrix.api_level == fromJSON(inputs.api_level) && matrix.image_flavor == inputs.image_flavor) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -134,13 +148,18 @@ jobs:
           retention-days: 30
 
   ios:
-    name: iOS Simulator ${{ matrix.ios_version }}
-    runs-on: macos-15
+    name: iOS Simulator ${{ matrix.ios_version }} (${{ matrix.runner }})
+    if: ${{ !inputs.ios_version || matrix.ios_version == inputs.ios_version }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        ios_version: ["18", "26", "27"]
+        include:
+          - ios_version: "18"
+            runner: macos-15
+          - ios_version: "26"
+            runner: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
