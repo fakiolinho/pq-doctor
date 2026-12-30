@@ -11,6 +11,10 @@ on:
         description: "Space- or comma-separated product ids (empty for all)"
         required: false
         type: string
+      cases:
+        description: "Optional space-separated exact case keys to run (empty for all cases of selected products)"
+        required: false
+        type: string
   pull_request:
     paths:
       - "index/**"
@@ -85,6 +89,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           PRODUCTS: ${{ inputs.products }}
+          CASES: ${{ inputs.cases }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -93,7 +98,7 @@ jobs:
             git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- index/products > changed-files.txt || true
           fi
           uvx --with-requirements docs/requirements.txt python scripts/index_ci.py plan \
-            --event "$EVENT" --products "$PRODUCTS" --changed-files changed-files.txt \
+            --event "$EVENT" --products "$PRODUCTS" --cases "$CASES" --changed-files changed-files.txt \
             --github-output "$GITHUB_OUTPUT"
 
   versions:
@@ -184,26 +189,40 @@ jobs:
           VERSION: ${{ needs.plan.outputs.pq_doctor_version }}
       - name: Run harness
         env:
-          PRODUCT: ${{ matrix.product }}
-          CASE_KEY: ${{ matrix.key }}
-          CASE_INDEX: ${{ matrix.case }}
+          CASES_JSON: ${{ matrix.cases }}
           VERSION: ${{ needs.plan.outputs.pq_doctor_version }}
           TESTED_AT: ${{ needs.plan.outputs.tested_at }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
-            --product "$PRODUCT" --case-key "$CASE_KEY" --out-dir "out/$CASE_INDEX" \
-            --pq-doctor-bin dist/pq-doctor --pq-doctor-version "$VERSION" \
-            --run-url "$RUN_URL" --tested-at "$TESTED_AT"
+          set -uo pipefail
+          python3 - <<'PY' > /tmp/pq-cases.tsv
+          import json, os
+          for case in json.loads(os.environ["CASES_JSON"]):
+              print(case["product"], case["case"], case["key"], sep="\t")
+          PY
+          status=0
+          while IFS=$'\t' read -r product case_index key; do
+            [ -z "$product" ] && continue
+            case_dir="out/${product}-${case_index}"
+            echo "::group::Run $key"
+            if ! uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
+              --product "$product" --case-key "$key" --out-dir "$case_dir" \
+              --pq-doctor-bin dist/pq-doctor --pq-doctor-version "$VERSION" \
+              --run-url "$RUN_URL" --tested-at "$TESTED_AT"; then
+              status=1
+            fi
+            echo "::endgroup::"
+          done < /tmp/pq-cases.tsv
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: index-result-${{ matrix.product }}-${{ matrix.case }}
+          name: index-result-${{ matrix.key }}
           path: |
-            out/${{ matrix.case }}/result.json
-            out/${{ matrix.case }}/raw.json
-            out/${{ matrix.case }}/error.log
-            out/${{ matrix.case }}/service.log
+            out/*/result.json
+            out/*/raw.json
+            out/*/error.log
+            out/*/service.log
           if-no-files-found: error
           retention-days: 30
 

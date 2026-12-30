@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -19,6 +20,7 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_index  # noqa: E402
+import build_index_site  # noqa: E402
 import index_ci  # noqa: E402
 import index_lib as lib  # noqa: E402
 
@@ -90,7 +92,729 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "ready")
         self.assertEqual(result["key_exchange"], "X25519MLKEM768")
         self.assertEqual(result["signature"], "RSA_PSS_SHA256")
+        self.assertEqual(result["signature_verdict"], "not_ready")
         self.assertEqual(result["evidence_level"], "negotiated")
+
+    def test_signature_measurement_tls_and_ssh(self):
+        p = product([case()])
+        base = dict(
+            version_exact="1.0.1",
+            platform_digest="sha256:abc",
+            tested_at="2027-01-04T05:00:00Z",
+            run_url="https://example.invalid/run",
+            raw_report="index/results/raw/2027-01-04/demo.json",
+            pq_doctor_version="0.64.0",
+        )
+        classical = lib.build_result(
+            p,
+            p["cases"][0],
+            {
+                "findings": [{
+                    "id": "tls:subject-443", "check": "tls", "status": "pq",
+                    "detail": "TLS 1.3, X25519MLKEM768",
+                    "evidence": {
+                        "key_exchange": "X25519MLKEM768",
+                        "signature": "RSA_PSS_SHA256",
+                        "cert": {
+                            "key_algorithm": "RSA", "key_size": 2048,
+                            "signature_algorithm": "sha256WithRSAEncryption",
+                        },
+                        "chain": [{
+                            "key_algorithm": "RSA", "signature_algorithm": "sha256WithRSAEncryption",
+                        }],
+                    },
+                }]
+            },
+            **base,
+        )
+        self.assertEqual(classical["signature_verdict"], "not_ready")
+        self.assertEqual(classical["certificate_key"], "RSA-2048")
+        self.assertEqual(classical["certificate_signature"], "sha256WithRSAEncryption")
+        pq = lib.build_result(
+            p,
+            p["cases"][0],
+            {
+                "findings": [{
+                    "id": "tls:subject-443", "check": "tls", "status": "pq",
+                    "detail": "TLS 1.3, X25519MLKEM768",
+                    "evidence": {
+                        "key_exchange": "X25519MLKEM768",
+                        "signature": "ML_DSA_65",
+                        "cert": {
+                            "key_algorithm": "ML-DSA-65",
+                            "signature_algorithm": "ML-DSA-65",
+                        },
+                    },
+                }]
+            },
+            **base,
+        )
+        self.assertEqual(pq["signature_verdict"], "ready")
+        ssh_product = product([case(check="ssh-host-key")])
+        ssh = lib.build_result(
+            ssh_product,
+            ssh_product["cases"][0],
+            {
+                "findings": [{
+                    "id": "ssh:subject:22", "check": "ssh-host-key", "status": "not_pq",
+                    "detail": "SSH",
+                    "evidence": {"ssh_host_keys": ["ssh-ed25519", "rsa-sha2-512"]},
+                }]
+            },
+            **base,
+        )
+        self.assertEqual(ssh["signature_verdict"], "not_ready")
+        self.assertEqual(ssh["ssh_host_keys"], ["ssh-ed25519", "rsa-sha2-512"])
+        signing_product = product([case(harness="signing", check="blockchain-signature")])
+        signing = lib.build_result(
+            signing_product,
+            signing_product["cases"][0],
+            {
+                "findings": [{
+                    "id": "blockchain-signature:demo", "check": "blockchain-signature", "status": "not_pq",
+                    "detail": "Demo test message signed with Ed25519",
+                    "evidence": {"protocol": "blockchain", "signature": "Ed25519"},
+                }]
+            },
+            **base,
+        )
+        self.assertEqual(signing["signature_verdict"], "not_ready")
+        self.assertEqual(signing["signature_detail"], "Test message signed with Ed25519 (classical); not PQ ready.")
+        override = lib.build_result(
+            p,
+            p["cases"][0],
+            {
+                "findings": [{
+                    "id": "tls:subject-8443", "check": "tls", "status": "pq",
+                    "detail": "TLS negotiated X25519MLKEM768",
+                    "signature_verdict": "ready",
+                    "signature_detail": "ML-DSA handshake completed",
+                    "certificate_key": "ML-DSA-65",
+                    "certificate_signature": "ML-DSA-65",
+                    "evidence": {"key_exchange": "X25519MLKEM768"},
+                }]
+            },
+            **base,
+        )
+        self.assertEqual(override["signature_verdict"], "ready")
+        self.assertEqual(override["certificate_key"], "ML-DSA-65")
+        host_case = case(harness="host", check="https-local")
+        host_product = product([host_case])
+        host_result = lib.build_result(
+            host_product,
+            host_product["cases"][0],
+            {
+                "findings": [{
+                    "id": "https-local:https-on-this-box", "check": "https-local", "status": "pq",
+                    "detail": "https local",
+                    "evidence": {
+                        "signature": "RSA_PSS_SHA256",
+                        "cert": {"key_algorithm": "RSA", "key_size": 2048, "signature_algorithm": "sha256WithRSAEncryption"},
+                    },
+                }]
+            },
+            **base,
+        )
+        self.assertEqual(host_result["signature_verdict"], "not_measured")
+        self.assertIn("harness test certificate is RSA", host_result["signature_detail"])
+        cnsa_override = lib.build_result(
+            p,
+            p["cases"][0],
+            {
+                "findings": [{
+                    "id": "tls:subject-8443", "check": "tls", "status": "pq",
+                    "detail": "TLS negotiated X25519MLKEM768",
+                    "cnsa2_verdict": "ready",
+                    "cnsa2_detail": "pure ML-KEM-1024 handshake completed",
+                    "cnsa2_key_exchange": "MLKEM1024",
+                    "evidence": {"key_exchange": "X25519MLKEM768"},
+                }]
+            },
+            **base,
+        )
+        self.assertEqual(cnsa_override["cnsa2_verdict"], "ready")
+        self.assertEqual(cnsa_override["cnsa2_key_exchange"], "MLKEM1024")
+
+    def test_client_failure_classification_and_sanitization(self):
+        verdict, detail = lib.classify_client_failure(
+            "curl: (35) TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure"
+        )
+        self.assertEqual(verdict, "not_ready")
+        self.assertEqual(detail, "TLS alert: handshake failure.")
+        verdict, detail = lib.classify_client_failure(
+            "Unable to connect: ConnectionRefused https://subject:8443/cdn-cgi/trace"
+        )
+        self.assertEqual(verdict, "unknown")
+        self.assertTrue(detail.startswith("Could not test:"))
+        self.assertNotIn("/cdn-cgi/trace", detail)
+        self.assertNotIn("subject:8443", detail)
+        verdict, detail = lib.classify_client_failure("CA load failed")
+        self.assertEqual(verdict, "unknown")
+        self.assertEqual(detail, "Could not test: CA load failed.")
+        verdict, detail = lib.classify_client_failure(
+            "\x1b[31mSSLV3_ALERT_HANDSHAKE_FAILURE\x1b[0m at /harness/clients/deno/request.js"
+        )
+        self.assertEqual(verdict, "not_ready")
+        self.assertEqual(detail, "TLS alert: handshake failure.")
+        self.assertNotIn("\x1b", detail)
+        detail = lib.short_error(
+            '{"level":"error","ts":123,"msg":"loading initial config: failed to parse private key: x509: unsupported"}'
+        )
+        self.assertEqual(detail, "failed to parse private key: x509: unsupported")
+        detail = lib.short_error(
+            'Error: Cannot read certificate file {"attr":{"error":"digital envelope routines::decode error"}}'
+        )
+        self.assertEqual(detail, "Cannot read certificate file")
+        self.assertNotIn("{", detail)
+        self.assertEqual(
+            lib.short_error("Error: The signature algorithm is not supported"),
+            "Error: The signature algorithm is not supported",
+        )
+        self.assertEqual(lib.short_error("[Warning] Failed to validate certificate"), "no error output")
+        self.assertEqual(
+            lib.extract_probe_detail('service did not become probeable: {"detail": "TLS handshake failed: handshake_failure"}'),
+            "TLS handshake failed: handshake_failure",
+        )
+
+    def test_no_client_row_says_load_an_mldsa_key(self):
+        for row in lib.load_results()["results"]:
+            if row.get("role") != "client":
+                continue
+            detail = str(row.get("signature_detail") or "")
+            self.assertNotIn("load an ML-DSA key", detail, row.get("key"))
+            if row.get("signature_verdict") == "not_ready":
+                self.assertTrue(
+                    detail in (
+                        "Server found no common signature algorithm",
+                        "Client hello offers no ML-DSA signature algorithm",
+                        "CA load failed: default build does not include ML-DSA.",
+                    )
+                    or detail.startswith("Client rejected the ML-DSA certificate:")
+                    or detail.startswith("Client rejected the ML-DSA handshake signature:"),
+                    row.get("key"),
+                )
+
+    def test_signature_not_ready_requires_captured_evidence(self):
+        p = product([case()])
+        base = dict(
+            version_exact="1.0.1",
+            platform_digest="sha256:abc",
+            tested_at="2027-01-04T05:00:00Z",
+            run_url="https://example.invalid/run",
+            raw_report="index/results/raw/2027-01-04/demo.json",
+            pq_doctor_version="0.64.0",
+        )
+        for detail in ("", "   ", "ML-DSA-65 test certificate handshake failed."):
+            result = lib.build_result(
+                p,
+                p["cases"][0],
+                {"findings": [{
+                    "id": "tls:subject-443", "check": "tls", "status": "not_pq",
+                    "detail": "TLS 1.3, X25519",
+                    "signature_verdict": "not_ready",
+                    "signature_detail": detail,
+                    "evidence": {"key_exchange": "X25519"},
+                }]},
+                **base,
+            )
+            self.assertEqual(result["signature_verdict"], "unknown")
+            self.assertTrue(result["signature_detail"].startswith("Could not test:"))
+        client_product = product([case(role="client", harness="client-tls", check="outbound-tls")])
+        client = lib.build_result(
+            client_product,
+            client_product["cases"][0],
+            {"findings": [{
+                "id": "tls:subject-443", "check": "outbound-tls", "status": "not_pq",
+                "detail": "TLS 1.3, X25519",
+                "signature_verdict": "not_ready",
+                "signature_detail": "Cannot load an ML-DSA key: ML-DSA-65 test certificate handshake failed.",
+                "evidence": {"key_exchange": "X25519"},
+            }]},
+            **base,
+        )
+        self.assertEqual(client["signature_verdict"], "unknown")
+        self.assertNotIn("load an ML-DSA key", client["signature_detail"])
+
+    def test_client_hello_signature_algorithm_parsing_and_validation_gap(self):
+        trace_13 = (ROOT / "index/results/evidence/bun-mldsa-trace/mldsa-bun-1.3.14/server.log").read_text()
+        trace_14 = (ROOT / "index/results/evidence/bun-mldsa-trace/mldsa-bun-1.4.5/server.log").read_text()
+        self.assertEqual(len(lib.parse_client_hello_signature_algorithms(trace_13)), 9)
+        algorithms = lib.parse_client_hello_signature_algorithms(trace_14)
+        self.assertEqual(len(algorithms), 11)
+        self.assertNotIn("ML-DSA-65", algorithms)
+        self.assertEqual(lib.mldsa_signature_algorithms(algorithms), [])
+        self.assertEqual(lib.extract_server_signature_failure(trace_14), "no suitable signature algorithm")
+        self.assertEqual(lib.extract_server_signature_failure("peer is incompatible: NoSignatureSchemesInCommon"), "")
+
+    def test_go_127_interop_gap_manual_review_and_stage_wording(self):
+        rows = {row["key"]: row for row in lib.load_results()["results"]}
+        exact = (
+            "Offers ML-DSA-44/65/87 in signature_algorithms but omits ML-DSA from signature_algorithms_cert. "
+            "Completes with a Go 1.27.5 server. OpenSSL 3.5.10 stops before ServerHello: no suitable signature algorithm."
+        )
+        for key in ("go/1.27/client/default/alpine", "go/1.27/client/default/debian"):
+            row = rows[key]
+            self.assertEqual(row["signature_verdict"], "interop_gap")
+            self.assertEqual(row["signature_detail"], exact)
+            self.assertEqual(row["report_url"], "/reports/go-1.27-mldsa-interop-gap/")
+            self.assertIn("ML-DSA-65", row["signature_algorithms"])
+            self.assertNotIn("ML-DSA-65", row["signature_algorithms_cert"])
+            self.assertEqual(row["signature_mldsa_chain"]["signature_verdict"], "unknown")
+            self.assertEqual(row["signature_mldsa_chain"]["stop_point"], "before_server_hello")
+            self.assertEqual(row["signature_mixed_chain"]["signature_verdict"], "ready")
+            self.assertEqual(row["signature_mixed_chain"]["stop_point"], "completed")
+            gap = row["interop_gap_evidence"]
+            self.assertNotEqual(gap["completed"]["server"], gap["failed"]["server"])
+            self.assertTrue((ROOT / gap["completed"]["evidence"]).exists())
+            self.assertTrue((ROOT / gap["failed"]["evidence"]).exists())
+        go_raw = json.loads((ROOT / "index/results/raw/2026-12-30/go-1.27-client-default-alpine.json").read_text())
+        go_chain = go_raw["findings"][0]["signature_evidence"]["mldsa_chain"]
+        self.assertNotIn("ML-DSA-65", lib.parse_client_hello_signature_algorithms_cert(go_chain["server_log"]))
+        self.assertEqual(go_raw["findings"][0]["signature_detail"], exact)
+        curl_raw = json.loads((ROOT / "index/results/raw/2026-12-30/curl-8.13-client-default-alpine.json").read_text())
+        curl_chain = curl_raw["findings"][0]["signature_evidence"]["mldsa_chain"]
+        self.assertIsNone(lib.parse_client_hello_signature_algorithms_cert(curl_chain["server_log"]))
+        self.assertIsNone(curl_chain["signature_algorithms_cert"])
+        self.assertEqual(lib.client_handshake_stage("", "TLS alert: handshake failure."), "before_client_hello")
+        self.assertEqual(lib.client_handshake_stage(go_chain["server_log"], ""), "after_client_hello")
+
+    def _client_validation_fixture(self, tmp: Path, **overrides: object) -> Path:
+        algorithms = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
+        cert_algorithms = out = overrides.get("signature_algorithms_cert") if "signature_algorithms_cert" in overrides else None
+        mldsa_cert = overrides.get("mldsa_signature_algorithms_cert") if "mldsa_signature_algorithms_cert" in overrides else (
+            None if cert_algorithms is None else lib.mldsa_signature_algorithms(cert_algorithms)
+        )
+        mldsa_chain = overrides.get("signature_mldsa_chain") if "signature_mldsa_chain" in overrides else {
+            "signature_verdict": "unknown",
+            "signature_detail": "Server found no common signature algorithm",
+            "stop_point": "before_server_hello",
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ML-DSA-65",
+        }
+        mixed_chain = overrides.get("signature_mixed_chain") if "signature_mixed_chain" in overrides else {
+            "signature_verdict": "ready",
+            "signature_detail": "TLS handshake completed with an ML-DSA-65 leaf certificate signed by a classical ECDSA P-256 CA.",
+            "stop_point": "completed",
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ecdsa-with-SHA256",
+        }
+        gap = overrides.get("interop_gap_evidence") if "interop_gap_evidence" in overrides else {
+            "completed": {
+                "server": "Go 1.27.5 server",
+                "handshake": "all-ML-DSA",
+                "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-server-control.txt",
+            },
+            "failed": {
+                "server": "OpenSSL 3.5.10 s_server",
+                "handshake": "all-ML-DSA",
+                "evidence": "index/results/evidence/go-1.27-mldsa-clienthello/go-1.27-debian-clienthello.hex",
+            },
+        }
+        row = {
+            "key": "go/1.27/client/default/debian",
+            "role": "client",
+            "signature_verdict": "interop_gap",
+            "signature_detail": "Offers ML-DSA-44/65/87 in signature_algorithms but omits ML-DSA from signature_algorithms_cert.",
+            "signature_algorithms": algorithms,
+            "mldsa_signature_algorithms": algorithms,
+            "signature_algorithms_cert": cert_algorithms,
+            "mldsa_signature_algorithms_cert": mldsa_cert,
+            "signature_mldsa_chain": mldsa_chain,
+            "signature_mixed_chain": mixed_chain,
+            "interop_gap_evidence": gap,
+            "build_flags": "",
+        }
+        row.update({k: v for k, v in overrides.items() if k in ("signature_verdict", "signature_detail", "report_url")})
+        server_log_extra = "" if cert_algorithms is None else (
+            "        extension_type=signature_algorithms_cert(50), length=4\n"
+            "          0000 - 00 02 04 03                                    ....\n"
+        )
+        raw_path = tmp / "raw.json"
+        raw = {
+            "findings": [{
+                "signature_verdict": row["signature_verdict"],
+                "signature_detail": row["signature_detail"],
+                "signature_evidence": {
+                    "mldsa_chain": {
+                        "client_stdout": "",
+                        "client_stderr": "remote error: tls: handshake failure",
+                        "client_exit_code": 1,
+                        "server_log": "ClientHello, Length=10\nno suitable signature algorithm\n" + server_log_extra,
+                        "signature_algorithms": algorithms,
+                        "signature_algorithms_cert": cert_algorithms,
+                    },
+                    "mixed_chain": {
+                        "client_stdout": "kex=ML-DSA-65\n",
+                        "client_stderr": "",
+                        "client_exit_code": 0,
+                        "server_log": "ClientHello, Length=10\nCertificateVerify, Length=10\n" + server_log_extra,
+                        "signature_algorithms": algorithms,
+                        "signature_algorithms_cert": cert_algorithms,
+                    },
+                },
+            }],
+            "signature_test": {"signature_verdict": row["signature_verdict"], "signature_detail": row["signature_detail"]},
+        }
+        raw_path.write_text(json.dumps(raw))
+        row["raw_report"] = str(raw_path)
+        results_path = tmp / "latest.json"
+        results_path.write_text(json.dumps({
+            "schema_version": "1",
+            "generated_at": "2026-12-30T00:00:00Z",
+            "pq_doctor_version": "0.64.0",
+            "results": [row],
+        }))
+        return results_path
+
+    def test_validation_interop_gap_rules_and_manual_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            index_ci.validate_signature_evidence(self._client_validation_fixture(tmp_path))
+            with self.assertRaises(SystemExit) as exc:
+                index_ci.validate_signature_evidence(self._client_validation_fixture(
+                    tmp_path, signature_verdict="not_ready", signature_detail="Server found no common signature algorithm"
+                ))
+            self.assertIn("must be interop_gap or could not test", str(exc.exception))
+            same_gap = {
+                "completed": {"server": "OpenSSL", "handshake": "all-ML-DSA", "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md"},
+                "failed": {"server": "OpenSSL", "handshake": "all-ML-DSA", "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md"},
+            }
+            with self.assertRaises(SystemExit) as exc:
+                index_ci.validate_signature_evidence(self._client_validation_fixture(tmp_path, interop_gap_evidence=same_gap))
+            self.assertIn("different server implementations", str(exc.exception))
+            # Absent versus empty signature_algorithms_cert remains distinct.
+            index_ci.validate_signature_evidence(self._client_validation_fixture(tmp_path, signature_algorithms_cert=[]))
+            failed_chain = {
+                "signature_verdict": "unknown",
+                "signature_detail": "Server found no common signature algorithm",
+                "stop_point": "before_server_hello",
+            }
+            with tempfile.TemporaryDirectory() as tmp2:
+                path = self._client_validation_fixture(
+                    Path(tmp2),
+                    signature_verdict="unknown",
+                    signature_detail="Could not test: under investigation",
+                    signature_mldsa_chain=failed_chain,
+                    signature_mixed_chain=failed_chain,
+                    report_url="/reports/go-1.27-mldsa-interop-gap/",
+                )
+                index_ci.validate_signature_evidence(path)
+
+    def test_mobile_schema_limits_and_validation(self):
+        p = product([case(
+            version="36",
+            platform="system-images;android-36;google_apis;x86_64",
+            role="client",
+            harness="mobile-android",
+            target="https://10.0.2.2:8443/cdn-cgi/trace",
+            check="outbound-tls",
+            api_level=36,
+            image_flavor="google_apis",
+            evidence_level="emulator",
+            variant="google-apis",
+        )], pid="android-platform")
+        p["category"] = "mobile"
+        c = p["cases"][0]
+        evidence = {
+            "protocol": "tls",
+            "key_exchange": "X25519MLKEM768",
+        }
+        report = {
+            "findings": [{
+                "id": "tls:subject-8443", "check": "outbound-tls", "status": "pq",
+                "detail": "TLS negotiated X25519MLKEM768",
+                "key_exchange": "X25519MLKEM768",
+                "evidence": evidence,
+                "clienthello": {
+                    "supported_groups": ["X25519MLKEM768", "X25519"],
+                    "key_share_groups": ["X25519MLKEM768"],
+                    "signature_algorithms": ["ML-DSA-65", "ecdsa_secp256r1_sha256"],
+                    "signature_algorithms_cert": ["ML-DSA-65"],
+                    "alpn": ["http/1.1"],
+                },
+                "signature_verdict": "ready",
+                "signature_detail": "completed",
+            }]
+        }
+        extra = {
+            "platform_image_id": lib.mobile_platform_image_id({
+                "api_level": 36, "image_flavor": "google_apis", "abi": "x86_64",
+                "system_image": c["platform"], "security_patch": "2026-12-01",
+                "conscrypt_module_version": "1.2.3",
+            }),
+            "android_release": "16",
+            "security_patch": "2026-12-01",
+            "conscrypt_module_version": "1.2.3",
+            "abi": "x86_64",
+            "clienthello": report["findings"][0]["clienthello"],
+            "tls_stack_kind": "platform",
+            "tls_stack_evidence": {
+                "oldest": {"clienthello": {"supported_groups": ["X25519"]}},
+                "newest": {"clienthello": {"supported_groups": ["X25519MLKEM768", "X25519"]}},
+            },
+        }
+        result = lib.build_result(
+            p, c, report,
+            version_exact="36",
+            platform_digest="unused",
+            tested_at="2026-12-30T00:00:00Z",
+            run_url="https://example.invalid/run",
+            raw_report="index/results/raw/2026-12-30/android.json",
+            pq_doctor_version="0.64.0",
+            extra_fields=extra,
+        )
+        self.assertEqual(result["evidence_level"], "emulator")
+        self.assertNotIn("base_image_digest", result)
+        self.assertTrue(result["platform_image_id"])
+        self.assertEqual(result["tls_stack_kind"], "platform")
+        validator = index_ci.load_validator(lib.INDEX_DIR / "schema" / "result.schema.json")
+        payload = {"schema_version": "1", "generated_at": "2026-12-30T00:00:00Z", "results": [result]}
+        schema_errors = list(validator.iter_errors(payload))
+        self.assertEqual(schema_errors, [])
+        self.assertEqual(lib.decide_tls_stack_kind(["X25519"], ["X25519MLKEM768", "X25519"]), "platform")
+        self.assertEqual(lib.decide_tls_stack_kind(["X25519MLKEM768"], ["X25519MLKEM768"]), "bundled")
+
+        # Validation fails without a captured ClientHello.
+        bad = dict(result)
+        bad.pop("clienthello", None)
+        raw = json.loads(json.dumps(report))
+        raw["findings"][0].pop("clienthello", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_path = Path(tmp) / "raw.json"
+            raw_path.write_text(json.dumps(raw))
+            bad["raw_report"] = str(raw_path)
+            errors = index_ci.validate_mobile_results({"results": [bad]})
+            self.assertTrue(any("captured ClientHello" in e for e in errors), errors)
+            # tls_stack_kind needs both captures.
+            one_capture = dict(result)
+            one_capture["tls_stack_evidence"] = {"oldest": {"clienthello": {"supported_groups": ["X25519"]}}}
+            errors = index_ci.validate_mobile_results({"results": [one_capture]})
+            self.assertTrue(any("two captured ClientHellos" in e for e in errors), errors)
+
+        # Emulator/simulator rows render the limits block and mobile totals are separate.
+        results = {lib.case_key(p, c): result}
+        now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+        page = build_index_site.render_product_page(p, [p], results, {"stale_days": 30, "pq_doctor_version": "0.64.0"}, now, "https://postquantumindex.org/")
+        self.assertIn("Results come from emulator or simulator images unless marked", page)
+        self.assertIn("What decides this", page)
+        self.assertIn("At a glance: OS version and client", page)
+        summary = build_index_site.render_summary([p], results, "https://postquantumindex.org/")
+        self.assertIn("Mobile platforms and clients (counted separately)", summary)
+        self.assertIn("fails with some servers", summary)
+
+    def test_go_126_wording_and_java_cert_extension_capture(self):
+        rows = {r["key"]: r for r in lib.load_results()["results"]}
+        for key in ("go/1.26/client/default/alpine", "go/1.26/client/default/debian"):
+            row = rows[key]
+            self.assertEqual(row["mldsa_signature_algorithms"], [])
+            self.assertEqual(row["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+            self.assertEqual(row["signature_mldsa_chain"]["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+            self.assertEqual(row["signature_mixed_chain"]["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+        for key in ("go/1.27/client/default/alpine", "go/1.27/client/default/debian"):
+            row = rows[key]
+            self.assertTrue(row["mldsa_signature_algorithms"])
+            self.assertNotEqual(row["signature_mldsa_chain"]["signature_detail"], "Client hello offers no ML-DSA signature algorithm")
+        java_keys = [k for k in rows if k.startswith("java/") and rows[k].get("role") == "client"]
+        self.assertTrue(java_keys)
+        for key in java_keys:
+            row = rows[key]
+            self.assertIsInstance(row["signature_algorithms_cert"], list, key)
+            self.assertTrue(row["signature_algorithms_cert"], key)
+            raw = json.loads((ROOT / row["raw_report"]).read_text())
+            log = raw["findings"][0]["signature_evidence"]["mldsa_chain"]["server_log"]
+            self.assertIn("signature_algorithms_cert(50), length=44", log, key)
+        empty = [r["key"] for r in rows.values() if r.get("role") == "client" and r.get("signature_algorithms_cert") == []]
+        self.assertEqual(empty, [])
+
+    def test_http_docs_mark_unreleased_and_package_readme_has_esm(self):
+        http_ref = (ROOT / "docs" / "reference" / "http.md").read_text()
+        guide = (ROOT / "docs" / "guides" / "pq-only-requests.md").read_text()
+        self.assertIn("Unreleased", http_ref)
+        self.assertIn("Unreleased", guide)
+        self.assertIn("different origin (scheme, host or port)", http_ref)
+        self.assertIn("dated claim", guide)
+        readme = (ROOT / "packages" / "npm" / "README.md").read_text()
+        self.assertIn("require('postquantumindex-data')", readme)
+        self.assertIn("import index from 'postquantumindex-data'", readme)
+        script = (ROOT / "scripts" / "check_http_docs.py").read_text()
+        self.assertIn('"--live"', script)
+
+    def test_unpublished_mobile_is_hidden_and_home_counts_only_measured(self):
+        all_products = lib.load_products()
+        mobile = [p for p in all_products if p.get("category") == "mobile"]
+        self.assertTrue(mobile)
+        for product in mobile:
+            self.assertIs(product.get("published"), False, product["id"])
+            text = (str(product.get("cause") or "") + " " + str(product.get("tls_stack_kind") or "")).lower()
+            for guess in ("conscrypt module decide", "uses its own tls configuration", "bundles chromium", "uses the dart sdk tls stack"):
+                self.assertNotIn(guess, text, product["id"])
+        products = [p for p in all_products if p.get("published", True) is not False]
+        latest = lib.load_results()
+        results = lib.result_map(latest.get("results", []))
+        overview = build_index_site.render_overview(
+            products, latest, results, {"stale_days": 30, "pq_doctor_version": "0.64.0"},
+            datetime(2026, 12, 30, tzinfo=timezone.utc), "https://postquantumindex.org/",
+        )
+        measured_versions = sum(
+            1 for product in products for version in lib.product_versions(product)
+            if any(lib.case_key(product, c) in results for c in lib.cases_for_version(product, version))
+        )
+        measured_products = sum(
+            1 for product in products if any(lib.case_key(product, c) in results for c in (product.get("cases") or []))
+        )
+        self.assertIn(f"{measured_versions} measured product versions across {measured_products} products", overview)
+        self.assertNotIn("Mobile platforms and clients", overview)
+        self.assertNotIn("Android platform TLS", overview)
+        summary = build_index_site.render_summary(products, results, "https://postquantumindex.org/")
+        self.assertNotIn("Mobile platforms and clients", summary)
+        data_v1 = lib.current_data_v1()
+        self.assertFalse(any(p.get("category") == "mobile" for p in data_v1["products"]))
+        self.assertNotIn("mobile_signature_verdicts", data_v1)
+        self.assertEqual(len(data_v1["products"]), 54)
+        self.assertEqual(data_v1["signature_verdicts"].get("not_measured"), 1)
+
+    def test_requests_page_uses_usage_ranking_sources(self):
+        import build_index_site
+
+        page = build_index_site.render_requests([], "https://postquantumindex.org/")
+        self.assertIn("DB-Engines Ranking", page)
+        self.assertIn("W3Techs Technology Usage", page)
+        self.assertIn("DB-Engines Ranking #3", page)
+        self.assertIn("LiteSpeed Web Server", page)
+        self.assertIn("top 500", page)
+        self.assertIn("/data/popularity.json", page)
+        popularity = json.loads((lib.INDEX_DIR / "popularity.json").read_text())
+        counts = {source["id"]: source["entry_count"] for source in popularity["sources"]}
+        self.assertGreaterEqual(counts["db-engines"], 400)
+        self.assertGreaterEqual(counts["w3techs"], 500)
+
+    def test_client_rows_record_hello_signature_algorithms(self):
+        for row in lib.load_results()["results"]:
+            if row.get("role") != "client":
+                continue
+            key = row.get("key")
+            self.assertIsInstance(row.get("signature_algorithms"), list, key)
+            self.assertIsInstance(row.get("mldsa_signature_algorithms"), list, key)
+            algorithms = row.get("signature_algorithms") or []
+            mldsa = row.get("mldsa_signature_algorithms") or []
+            self.assertEqual(mldsa, lib.mldsa_signature_algorithms(algorithms), key)
+            self.assertIn("signature_algorithms_cert", row, key)
+            cert_algorithms = row.get("signature_algorithms_cert")
+            self.assertTrue(cert_algorithms is None or isinstance(cert_algorithms, list), key)
+            if cert_algorithms is not None:
+                self.assertEqual(row.get("mldsa_signature_algorithms_cert"), lib.mldsa_signature_algorithms(cert_algorithms), key)
+            else:
+                self.assertIsNone(row.get("mldsa_signature_algorithms_cert"), key)
+            self.assertIsInstance(row.get("signature_mldsa_chain"), dict, key)
+            self.assertIsInstance(row.get("signature_mixed_chain"), dict, key)
+            if row.get("signature_verdict") == "ready":
+                self.assertIn("ML-DSA-65", algorithms, key)
+            if not algorithms:
+                self.assertIn(row["signature_mldsa_chain"]["stop_point"], ("before_client_hello", "before_server_hello"), key)
+
+    def test_no_mldsa_certificate_with_classical_handshake_signature(self):
+        results = lib.load_results()["results"]
+        self.assertEqual(len(results), 296)
+        for row in results:
+            if row.get("certificate_key") == "ML-DSA-65":
+                handshake = str(row.get("signature") or "")
+                mldsa = str(row.get("signature_mldsa") or "")
+                self.assertTrue(
+                    not handshake or lib.is_pq_signature_name(handshake),
+                    f"{row.get('key')}: classical handshake signature {handshake!r} with ML-DSA certificate",
+                )
+                self.assertTrue(
+                    not mldsa or lib.is_pq_signature_name(mldsa),
+                    f"{row.get('key')}: classical ML-DSA handshake signature {mldsa!r}",
+                )
+            self.assertIn("signature_default", row)
+            self.assertIn("signature_mldsa", row)
+
+    def test_signature_load_failure_classification(self):
+        for detail in (
+            "failed to parse private key",
+            "tls: failed to parse private key",
+            "Cannot read certificate file: error:03000072:digital envelope routines::decode error",
+            "Unable to get certificate from '/tmp/pq-tls/tls.crt'",
+            "Failed to load certificate chain from /harness/tls/tls.crt",
+            "Failed to create SSL context using Native transport",
+            "failed: 2.16.840.1.101.3.4.3.18 KeyFactory not available",
+        ):
+            self.assertTrue(lib.signature_product_load_failure(detail), detail)
+        for detail in ("No such file or directory", "permission denied", "connection refused", "timed out"):
+            self.assertFalse(lib.signature_product_load_failure(detail), detail)
+            self.assertTrue(lib.signature_harness_error_is_untestable(detail), detail)
+        self.assertEqual(lib.signature_product_load_detail("tls: failed to parse private key"), "failed to parse private key.")
+        self.assertEqual(
+            lib.signature_product_load_detail("Cannot read certificate file: error:03000072:digital envelope routines::decode error"),
+            "OpenSSL decode error.",
+        )
+        self.assertEqual(
+            lib.signature_product_load_detail("Unable to get certificate from '/tmp/pq-tls/tls.crt'"),
+            "could not load the ML-DSA-65 certificate and key.",
+        )
+        self.assertEqual(
+            lib.signature_product_load_detail("Failed to load certificate chain from /harness/tls/tls.crt"),
+            "failed to load the ML-DSA-65 certificate chain.",
+        )
+        self.assertEqual(
+            lib.signature_product_load_detail("Failed to create SSL context using Native transport"),
+            "failed to create an SSL context with the ML-DSA-65 keystore.",
+        )
+
+    def test_blockchain_protocol_block_replaces_verdict_box(self):
+        import build_index_site
+
+        p = product([case(version="1.0", harness="signing", check="blockchain-signature")], pid="chain")
+        p["measurement"] = "transaction-signatures"
+        p["protocol"] = {
+            "scheme": "ECDSA secp256k1",
+            "proposals": [
+                {
+                    "title": "BIP-360: Pay-to-Merkle-Root (P2MR)",
+                    "status": "Draft",
+                    "source": "https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki",
+                    "checked": "2026-12-29",
+                },
+                {
+                    "title": "BIP-361: Post Quantum Migration and Legacy Signature Sunset",
+                    "status": "Draft",
+                    "source": "https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki",
+                    "checked": "2026-12-29",
+                },
+            ],
+        }
+        p["upstream"] = [{
+            "label": "Example tracker issue",
+            "url": "https://example.invalid/issues/1",
+            "note": "Maintainer confirmed the measured behavior.",
+        }]
+        markup = build_index_site.protocol_fact_markup(p)
+        self.assertIn("Scheme", markup)
+        self.assertIn("ECDSA secp256k1", markup)
+        self.assertIn("BIP-360", markup)
+        self.assertIn("BIP-361", markup)
+        self.assertIn("Proposal status", markup)
+        self.assertIn("Proposal checked", markup)
+        self.assertIn("2026-12-29", markup)
+        self.assertIn("https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki", markup)
+        self.assertIn("https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki", markup)
+        upstream = build_index_site.upstream_callout(p)
+        self.assertIn("Example tracker issue", upstream)
+        self.assertIn("https://example.invalid/issues/1", upstream)
+        self.assertIn("Maintainer confirmed the measured behavior.", upstream)
+        page = build_index.make_product_page(
+            p,
+            {},
+            [],
+            {"pq_doctor_version": "0.63.0", "stale_days": 30},
+            datetime(2026, 12, 29, tzinfo=timezone.utc),
+        )
+        self.assertIn("**Scheme:** `ECDSA secp256k1`", page)
+        self.assertIn("BIP-360", page)
+        self.assertIn("BIP-361", page)
+        self.assertIn("Example tracker issue", page)
+        self.assertNotIn("**Latest signature verdict:**", page)
 
     def test_headlines_and_first_ready_versions(self):
         p = product(
@@ -132,6 +856,66 @@ class IndexTests(unittest.TestCase):
         stale = lib.headline_for_version(p, "1.0", results)
         self.assertEqual(stale["headline"], lib.HEADLINE_NOT_READY)
 
+    def test_line_depth_is_declared_per_product(self):
+        products = {p["id"]: p for p in lib.load_products()}
+        self.assertEqual(len(products), 65)
+        for pid, p in products.items():
+            self.assertIn(p.get("line_depth"), (1, 2), pid)
+        for pid in ("python", "alpine", "go", "ruby", "erlang", "php"):
+            self.assertEqual(products[pid]["line_depth"], 2, pid)
+        self.assertEqual(products["nginx"]["line_depth"], 1)
+        self.assertEqual(products["node"]["line_depth"], 1)
+
+    def test_lts_versions_are_flagged_only_when_listed(self):
+        p = product([case(version="1.0"), case(version="2.0")])
+        p["lts_versions"] = ["2.0"]
+        self.assertTrue(lib.is_lts(p, "2.0"))
+        self.assertFalse(lib.is_lts(p, "1.0"))
+        self.assertFalse(lib.is_lts(product([case()]), "1.0"))
+
+    def test_snapshot_manifest_hashes_every_published_file(self):
+        import index_snapshot as snapshot
+        files = {
+            "latest.json": b'{"generated_at":"2027-01-04T05:00:00Z","pq_doctor_version":"0.61.0"}\n',
+            "raw/2027-01-04/demo.json": b'{"findings":[]}\n',
+        }
+        manifest = snapshot.build_manifest(files)
+        self.assertEqual(manifest["file_count"], 2)
+        self.assertEqual([f["path"] for f in manifest["files"]], ["latest.json", "raw/2027-01-04/demo.json"])
+        self.assertEqual(manifest, snapshot.build_manifest(dict(reversed(list(files.items())))))
+
+    def test_evidence_level_without_key_exchange_is_configured(self):
+        policy = {"detail": "DEFAULT: OpenSSL group list has no ML-KEM", "status": "not_pq"}
+        self.assertEqual(lib.evidence_level_for(policy, "host", ""), "configured")
+        inferred = {"detail": "OpenSSL 3.5 supports X25519MLKEM768 (inferred)", "status": "pq"}
+        self.assertEqual(lib.evidence_level_for(inferred, "host", "X25519MLKEM768"), "configured")
+        handshake = {
+            "detail": "TLS 1.3, negotiates X25519MLKEM768",
+            "status": "pq",
+            "evidence": {"protocol": "tls", "key_exchange": "X25519MLKEM768"},
+        }
+        self.assertEqual(lib.evidence_level_for(handshake, "server-tls", "X25519MLKEM768"), "negotiated")
+
+    def test_usage_shares_and_compact_dataset(self):
+        p = product([case(version="1.0"), case(version="2.0")], pid="demo")
+        results = {
+            "demo/1.0/server/default/docker": {
+                "key": "demo/1.0/server/default/docker", "id": "demo", "version": "1.0",
+                "verdict": "not_ready", "tested_at": "2027-01-04T05:00:00Z",
+            },
+            "demo/2.0/server/default/docker": {
+                "key": "demo/2.0/server/default/docker", "id": "demo", "version": "2.0",
+                "verdict": "ready", "tested_at": "2027-01-04T05:00:00Z", "key_exchange": "X25519MLKEM768",
+            },
+        }
+        entry = {"weights": {"1.0": 3, "2.0": 1}, "source": "dockerhub", "basis": "test"}
+        shares = lib.usage_shares(p, results, entry)["shares"]
+        self.assertEqual(shares["ready"], 25.0)
+        self.assertEqual(shares["not_ready"], 75.0)
+        dataset = lib.build_data_v1([p], {"generated_at": "2027-01-04T05:00:00Z"}, results, {"products": {"demo": entry}})
+        self.assertEqual(dataset["schema_version"], "1.0")
+        self.assertEqual(dataset["products"][0]["versions"][0]["state"], "ready")
+
     def test_stale_threshold(self):
         now = datetime(2027, 2, 10, tzinfo=timezone.utc)
         old = {"tested_at": "2027-01-01T00:00:00Z"}
@@ -171,6 +955,7 @@ class IndexTests(unittest.TestCase):
                         "version_exact": "1.0.4",
                         "platform": "docker.io/library/demo:1.0",
                         "platform_digest": "sha256:aaaa",
+                        "base_image_digest": "sha256:aaaa",
                         "role": "server",
                         "config": "default",
                         "verdict": "not_ready",
@@ -191,6 +976,7 @@ class IndexTests(unittest.TestCase):
                         "version_exact": "2.0.1",
                         "platform": "docker.io/library/demo:1.0",
                         "platform_digest": "sha256:bbbb",
+                        "base_image_digest": "sha256:bbbb",
                         "role": "server",
                         "config": "hybrid",
                         "verdict": "ready",
@@ -234,7 +1020,7 @@ class IndexTests(unittest.TestCase):
                         "stale_days": 30,
                         "notice_days": 0,
                         "data_license": "CC BY 4.0",
-                        "attribution": "Post-Quantum Index, pq-doctor, Marios Fakiolas and HelloWorld",
+                        "attribution": "Post-Quantum Index, pq-doctor and HelloWorld PC",
                     }
                 )
             )
@@ -267,6 +1053,300 @@ class IndexTests(unittest.TestCase):
             methodology = (out_dir / "methodology.md").read_text()
             self.assertEqual(methodology, "# Methodology\n")
 
+    def test_endpoint_rows_have_kind_and_stats_follow_data(self):
+        import build_index_site
+
+        endpoints = yaml.safe_load((lib.INDEX_DIR / "endpoints.yaml").read_text())["endpoints"]
+        self.assertGreaterEqual(len(endpoints), 40)
+        for endpoint in endpoints:
+            self.assertTrue(str(endpoint.get("kind") or "").strip(), endpoint.get("id"))
+        latest = json.loads((lib.INDEX_DIR / "endpoints" / "latest.json").read_text())
+        for row in latest["results"]:
+            self.assertTrue(str(row.get("kind") or "").strip(), row.get("id"))
+        rows = {str(row.get("id")): row for row in latest["results"]}
+        self.assertEqual(rows["infura"]["verdict"], "not_ready")
+        for row in latest["results"]:
+            self.assertNotEqual(row.get("verdict"), "varies_by_edge", row.get("id"))
+        rendered = build_index_site.render_endpoints_page([], "https://postquantumindex.org/")
+        self.assertIn("<th>Kind</th>", rendered)
+        self.assertIn("Infura region check", rendered)
+        self.assertIn("requires at least two completed handshakes negotiating different groups", rendered)
+        with tempfile.TemporaryDirectory() as tmp:
+            index_dir = Path(tmp)
+            (index_dir / "endpoints").mkdir()
+            (index_dir / "endpoints" / "latest.json").write_text(json.dumps({
+                "generated_at": "2027-01-02T00:00:00Z",
+                "pq_doctor_version": "0.64.0",
+                "results": [
+                    {"verdict": "ready"}, {"verdict": "ready"},
+                    {"verdict": "not_ready"}, {"verdict": "varies_by_edge"},
+                ],
+            }))
+            with mock.patch.object(lib, "INDEX_DIR", index_dir):
+                stats = build_index_site.endpoint_run_stats()
+            self.assertEqual(stats, {
+                "ready": 2, "not_ready": 1, "total": 4, "date": "2027-01-02", "pq_doctor_version": "0.64.0",
+            })
+
+    def test_signature_algorithms_cert_absent_vs_empty_and_stop_point_wordings(self):
+        absent = "extension_type=signature_algorithms(13), length=4\n" \
+                 "          ecdsa_secp256r1_sha256 (0x0403)\n" \
+                 "          rsa_pss_rsae_sha256 (0x0804)\n"
+        self.assertIsNone(lib.parse_client_hello_signature_algorithms_cert(absent))
+        empty_trace = absent + (
+            "        extension_type=signature_algorithms_cert(50), length=2\n"
+            "          0000 - 00 00                                             ..\n"
+        )
+        self.assertEqual(lib.parse_client_hello_signature_algorithms_cert(empty_trace), [])
+        self.assertEqual(lib.client_failure_detail("before_server_hello"),
+                         "Server found no common signature algorithm")
+        self.assertEqual(lib.client_failure_detail("after_certificate", "handshake failure"),
+                         "Client rejected the ML-DSA certificate: handshake failure")
+        self.assertEqual(lib.client_failure_detail("after_certificate_verify", "decrypt error"),
+                         "Client rejected the ML-DSA handshake signature: decrypt error")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\nCertificate, Length=10\nCertificateVerify", False),
+                         "after_certificate_verify")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\nCertificate, Length=10\n", False),
+                         "after_certificate")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\n", False),
+                         "before_server_hello")
+        self.assertEqual(lib.client_handshake_stop_point("ClientHello, Length=10\n", True), "completed")
+
+    def test_endpoint_history_freshness_check(self):
+        import build_index_site
+        from datetime import datetime, timezone
+
+        with tempfile.TemporaryDirectory() as tmp:
+            history = Path(tmp)
+            (history / "2026-12-30.json").write_text(json.dumps({"generated_at": "2026-12-30T04:00:00Z"}))
+            self.assertEqual(
+                build_index_site.check_endpoint_history_freshness(
+                    history_dir=history, now=datetime(2026, 12, 31, 12, tzinfo=timezone.utc)
+                ),
+                "2026-12-30.json",
+            )
+            with self.assertRaises(SystemExit) as exc:
+                build_index_site.check_endpoint_history_freshness(
+                    history_dir=history, now=datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
+                )
+            self.assertIn("newest file 2026-12-30.json", str(exc.exception))
+
+    def test_notice_code_is_highlighted_and_notice_heading_has_no_top_gap(self):
+        import build_index_site
+
+        body = build_index_site.render_markdown_body("```text\ngnutls-cli --list 2>&1 | grep '^Groups:'\n```")
+        self.assertIn('<span class="nf">gnutls-cli</span>', body)
+        self.assertIn('<span class="o">|</span>', body)
+        self.assertIn('<span class="nf">grep</span>', body)
+        dockerfile = build_index_site.code_block("# in the Dockerfile\nFROM nginx:1.31.11")
+        self.assertIn('class="language-docker"', dockerfile)
+        self.assertIn('<span', dockerfile)
+        sql = build_index_site.code_block("SET PERSIST tls_version = 'TLSv1.3';\nALTER INSTANCE RELOAD TLS;")
+        self.assertIn('class="language-sql"', sql)
+        self.assertIn('<span', sql)
+        css = (ROOT / "index" / "site" / "styles.css").read_text()
+        self.assertIn(".notice-card .notice-head h2 { margin: 0; padding-top: 0;", css)
+        self.assertIn(".notice-card {", css)
+
+    def test_weekly_endpoint_report_is_generated_from_live_data(self):
+        import build_weekly_endpoint_report as weekly
+
+        endpoints = {
+            "generated_at": "2027-01-04T04:00:00Z",
+            "pq_doctor_version": "0.64.0",
+            "vantage": "GitHub Actions hosted runner (linux x64)",
+            "results": [
+                {"id": "one", "name": "One", "target": "https://one.example", "verdict": "ready", "key_exchange": "X25519MLKEM768"},
+                {"id": "two", "name": "Two", "target": "https://two.example", "verdict": "ready", "key_exchange": "X25519MLKEM768"},
+                {"id": "three", "name": "Three", "target": "https://three.example", "verdict": "not_ready", "key_exchange": "X25519"},
+            ],
+        }
+        results = {
+            "results": [
+                {"verdict": "ready", "evidence_level": "negotiated"},
+                {"verdict": "not_ready", "evidence_level": "negotiated"},
+                {"verdict": "ready", "evidence_level": "protocol-defined"},
+            ]
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            text = weekly.build_report(endpoints, results, "2027-01-05", Path(tmp))
+        self.assertIn('title: "On 4 January, 2 of 3 public TLS services are PQ ready; 1 of 2 measured cases are not"', text)
+        self.assertIn('published_at: "2027-01-05"', text)
+        self.assertIn("featured: true", text)
+        self.assertIn("| Three | `https://three.example` | Not PQ ready | X25519 |", text)
+        self.assertIn("1 of 2 measured transport cases are not PQ ready", text)
+        self.assertNotIn("\u2014", text)
+
+    def test_social_cards_use_index_branding_and_counts(self):
+        import build_index_site
+
+        p = product([case()])
+        results = {
+            "demo/1.0/server/default/docker": {"verdict": "ready"},
+            "demo/2.0/server/default/docker": {"verdict": "not_ready"},
+        }
+        with mock.patch.object(
+            build_index_site,
+            "endpoint_run_stats",
+            return_value={"ready": 7, "not_ready": 1, "total": 8, "date": "2027-01-01", "pq_doctor_version": "0.64.0"},
+        ):
+            cards = build_index_site.social_card_svgs([p], results)
+        self.assertIn("1 products.", cards[build_index_site.SOCIAL_CARD_HOME])
+        self.assertIn("2 measured cases.", cards[build_index_site.SOCIAL_CARD_HOME])
+        self.assertIn("1 PQ ready by default. 1 not PQ ready.", cards[build_index_site.SOCIAL_CARD_HOME])
+        self.assertIn("leave ML-KEM off", cards[build_index_site.SOCIAL_CARD_REPORT_CRYPTO_POLICY])
+        self.assertIn("7 of 8", cards[build_index_site.SOCIAL_CARD_REPORT_ENDPOINTS])
+        self.assertIn("2027-01-01", cards[build_index_site.SOCIAL_CARD_REPORT_ENDPOINTS])
+        self.assertIn("1 of 2", cards[build_index_site.SOCIAL_CARD_REPORT_ENDPOINTS])
+        for svg in cards.values():
+            self.assertNotIn("fakiolinho.github.io/pq-doctor", svg)
+            self.assertIn("POST-QUANTUM INDEX", svg)
+
+    def test_shell_social_metadata_uses_post_quantum_index_cards(self):
+        import build_index_site
+
+        page = build_index_site.shell(
+            title="Post-Quantum Index",
+            description="Measured.",
+            products=[],
+            active="overview",
+            breadcrumbs=[("Overview", None)],
+            body="<p>Body</p>",
+            canonical="https://postquantumindex.org/",
+            site_base="https://postquantumindex.org/",
+            og_image=build_index_site.SOCIAL_CARD_HOME,
+            og_image_alt="Post-Quantum Index: 1 product.",
+        )
+        self.assertIn('property="og:image" content="https://postquantumindex.org/assets/social-card-home.png"', page)
+        self.assertIn('name="twitter:image" content="https://postquantumindex.org/assets/social-card-home.png"', page)
+        self.assertNotIn("fakiolinho.github.io/pq-doctor", page.split("</head>", 1)[0])
+
+    def test_about_discloses_sponsor_ownership_and_sector_labels_are_accurate(self):
+        import build_index_site
+
+        about = build_index_site.render_about_page([], "https://postquantumindex.org/")
+        self.assertIn("Hammer Control</strong> is a HelloWorld product.", about)
+        self.assertIn("no say in measurements, verdicts", about)
+
+        p = product([case(version="1.0")])
+        results = {
+            "demo/1.0/server/default/docker": {
+                "key": "demo/1.0/server/default/docker",
+                "id": "demo",
+                "version": "1.0",
+                "verdict": "not_ready",
+                "tested_at": "2027-01-04T05:00:00Z",
+            }
+        }
+        sector = build_index_site.render_sector_page(
+            "demo",
+            {
+                "name": "Demo sector",
+                "summary": "Demo.",
+                "products": ["demo"],
+                "sector_note": "Sector-specific rows: Demo deadline applies.",
+            },
+            [p],
+            results,
+            "https://postquantumindex.org/",
+        )
+        self.assertIn("<th>Typical version</th>", sector)
+        self.assertIn("<strong>Sector note:</strong> Demo deadline applies.", sector)
+        self.assertNotIn("Sector note:</strong> Sector-specific rows:", sector)
+
+    def test_package_sources_match_current_index_and_versions(self):
+        npm_dir = ROOT / "packages" / "npm"
+        pypi_dir = ROOT / "packages" / "pypi"
+        expected = lib.current_data_v1()
+        self.assertEqual(json.loads((npm_dir / "index.json").read_text()), expected)
+        self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
+        npm_pkg = json.loads((npm_dir / "package.json").read_text())
+        self.assertEqual(npm_pkg["name"], "postquantumindex-data")
+        self.assertEqual(npm_pkg["version"], "1.1.3")
+        pyproject = (pypi_dir / "pyproject.toml").read_text()
+        self.assertIn('name = "postquantumindex-data"', pyproject)
+        self.assertIn('version = "1.1.3"', pyproject)
+        init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
+        self.assertIn('__version__ = "1.1.3"', init)
+        self.assertIn("def get(", init)
+
+    def test_plan_chunks_matrix_under_github_job_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "github-output.txt"
+            args = argparse.Namespace(
+                event="workflow_dispatch",
+                products="",
+                changed_files="",
+                changed_products="",
+                cases="",
+                chunk_size=8,
+                products_dir=str(lib.PRODUCTS_DIR),
+                schema=str(lib.INDEX_DIR / "schema" / "product.schema.json"),
+                github_output=str(out),
+            )
+            self.assertEqual(index_ci.cmd_plan(args), 0)
+            values = dict(
+                line.split("=", 1) for line in out.read_text().splitlines()
+            )
+            self.assertEqual(values["count"], "296")
+            self.assertEqual(values["has_cases"], "true")
+            matrix = json.loads(values["matrix"])
+            self.assertLessEqual(len(matrix["include"]), 256)
+            cases = [
+                item
+                for chunk in matrix["include"]
+                for item in json.loads(chunk["cases"])
+            ]
+            self.assertEqual(len(cases), 296)
+            self.assertEqual(len({item["key"] for item in cases}), 296)
+
+    def test_home_featured_report_is_public_endpoints(self):
+        import build_index_site
+
+        reports = build_index_site.load_reports()
+        featured = [r["slug"] for r in reports if r.get("featured")]
+        self.assertEqual(featured, ["public-endpoints-readiness"])
+        self.assertNotIn("pqc-tls-lab-selfcheck", featured)
+        self.assertNotIn("default-crypto-policy-blocks-mlkem", featured)
+
+    def test_selfcheck_report_has_its_own_label(self):
+        import build_index_site
+
+        reports = build_index_site.load_reports()
+        selfcheck = next(r for r in reports if r["slug"] == "pqc-tls-lab-selfcheck")
+        self.assertEqual(build_index_site.report_status_label("self-check"), "Self-check")
+        self.assertEqual(build_index_site.report_status_label("verified"), "Verified report")
+        selfcheck_page = build_index_site.render_report([], selfcheck, {}, "https://postquantumindex.org/")
+        self.assertIn("Self-check · 2026-12-28", selfcheck_page)
+        self.assertNotIn("Verified report · 2026-12-28", selfcheck_page)
+        index_page = build_index_site.render_reports_index([], reports, "https://postquantumindex.org/")
+        self.assertIn("Self-checks by the pq-doctor developers", index_page)
+        self.assertIn("Verified reports and developer self-checks", index_page)
+
+    def test_stack_picker_accepts_extensionless_dockerfile(self):
+        import build_index_site
+
+        html = build_index_site.render_stack_page([], "https://postquantumindex.org/")
+        self.assertIn('type="file"', html)
+        self.assertNotIn("accept=", html)
+        self.assertIn("Dockerfile", html)
+        for name in ("package.json", "package-lock.json", "requirements.txt", "pyproject.toml", "go.mod", "Cargo.lock", "composer.json", "Gemfile"):
+            self.assertIn(name, html)
+
+    def test_every_shell_page_has_signature_scope_line(self):
+        import build_index_site
+
+        page = build_index_site.shell(
+            title="Test",
+            description="Test.",
+            products=[],
+            active="",
+            breadcrumbs=[("Overview", None)],
+            body="<p>Body</p>",
+            site_base="https://postquantumindex.org/",
+        )
+        self.assertIn("Key-exchange verdicts; presented certificate and handshake signatures are measured separately per case.", page)
+
     def test_collect_preserves_last_confirmed_verdict_and_drafts_changelog(self):
         with tempfile.TemporaryDirectory() as tmp_name:
             tmp = Path(tmp_name)
@@ -284,6 +1364,7 @@ class IndexTests(unittest.TestCase):
                         "version_exact": "1.0.1",
                         "platform": "docker.io/library/demo:1.0",
                         "platform_digest": "sha256:aaaa",
+                        "base_image_digest": "sha256:aaaa",
                         "role": "server",
                         "config": "default",
                         "verdict": "not_ready",
@@ -304,6 +1385,7 @@ class IndexTests(unittest.TestCase):
                         "version_exact": "1.0.1",
                         "platform": "docker.io/library/demo:1.0",
                         "platform_digest": "sha256:aaaa",
+                        "base_image_digest": "sha256:aaaa",
                         "role": "client",
                         "config": "default",
                         "verdict": "not_ready",
@@ -335,6 +1417,7 @@ class IndexTests(unittest.TestCase):
                     "version_exact": "1.0.1",
                     "platform": "docker.io/library/demo:1.0",
                     "platform_digest": "sha256:aaaa",
+                    "base_image_digest": "sha256:aaaa",
                     "role": name,
                     "config": "default",
                     "verdict": verdict,

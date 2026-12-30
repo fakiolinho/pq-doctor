@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.63.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "not_pq",
+      "detail": "TLS negotiated secp384r1",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: gen_server.erl\", line: 1183]}, {:proc_lib, :init_p_do_apply, 3, [file: ~c\"proc_lib.erl\", line: 241]}]}}} harness/clients/elixir/request.exs:15: (file) (elixir 1.16.3) lib/code.ex:1489: Code.require_file/2 23:12:38.171 [notice] SSL WARNING: Ignoring a CA cert as it could not be correctly decoded.~n 23:12:38.219 [notice] TLS :client: In state :wait_ee received SERVER ALERT: Fatal - Handshake Failure",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "secp384r1"
+      }
+    }
+  ]
+}

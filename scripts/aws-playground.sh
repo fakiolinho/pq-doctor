@@ -255,5 +255,5 @@ assert len(by["aws-ebs-snapshot-encryption"]) == 2, "foreign/default snapshots l
 no_fix = [f["layer"] for f in rows if f["status"] == "not_pq" and not (f.get("fix") and f["fix"].get("steps"))]
 assert not no_fix, f"not_pq rows without fixes: {no_fix}"
 assert d.get("contacted"), "expected the cloud contact line"
-print(f"aws-playground: ok — {len(rows)} rows verified across {len(by)} checks")
+print(f"aws-playground: ok: {len(rows)} rows verified across {len(by)} checks")
 PY

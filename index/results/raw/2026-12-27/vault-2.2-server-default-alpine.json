@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.62.1",
+  "generated_at_unix": 1798410854,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "subject:8200",
+  "hostname": "d166bfe4a242",
+  "os": "Alpine Linux 3.22.8",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8200",
+      "layer": "tls subject:8200",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: ML_DSA_44 (PQ), ML_DSA_65 (PQ), ML_DSA_87 (PQ), RSA_PSS_SHA256 (classical), +6 more)",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "subject:8200",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "signature": "RSA_PSS_SHA512",
+        "cert": {
+          "subject": "localhost",
+          "issuer": "localhost",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "is_ca": true,
+          "ski": "90ffb3ca4981d36a8a31c0ba625ccc59ef7c83a6",
+          "aki": "90ffb3ca4981d36a8a31c0ba625ccc59ef7c83a6",
+          "not_before_unix": 1798410853,
+          "not_after_unix": 1798497253,
+          "sha256": "a6086d8d0ff8f78066bc19d77637588ec44809ad735f08003ddf8f179a13a3b0",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "localhost",
+            "issuer": "localhost",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "is_ca": true,
+            "ski": "90ffb3ca4981d36a8a31c0ba625ccc59ef7c83a6",
+            "aki": "90ffb3ca4981d36a8a31c0ba625ccc59ef7c83a6",
+            "not_before_unix": 1798410853,
+            "not_after_unix": 1798497253,
+            "sha256": "a6086d8d0ff8f78066bc19d77637588ec44809ad735f08003ddf8f179a13a3b0",
+            "pq": false,
+            "ca": true,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": false,
+        "chain_issues": [
+          "leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate"
+        ],
+        "hostname_matches": false,
+        "client_auth_requested": true,
+        "client_auth_signatures": [
+          "ML_DSA_44",
+          "ML_DSA_65",
+          "ML_DSA_87",
+          "RSA_PSS_SHA256",
+          "ECDSA_NISTP256_SHA256",
+          "ED25519",
+          "RSA_PSS_SHA384",
+          "RSA_PSS_SHA512",
+          "ECDSA_NISTP384_SHA384",
+          "ECDSA_NISTP521_SHA512"
+        ]
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP256_SHA256",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP384_SHA384",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP521_SHA512",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "EdDSA",
+        "algorithm": "ED25519",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA384",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "client certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA512",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:subject-8200"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "localhost",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1798497253,
+        "id": "a6086d8d0ff8f78066bc19d77637588ec44809ad735f08003ddf8f179a13a3b0",
+        "rows": [
+          "tls:subject-8200"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "subject",
+      "port": 8200,
+      "why": "probe"
+    }
+  ]
+}

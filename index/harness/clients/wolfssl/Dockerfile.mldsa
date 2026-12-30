@@ -1,0 +1,18 @@
+# wolfSSL 5.9.4 built from the official stable source with ML-DSA enabled.
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS build
+RUN apk add --no-cache build-base autoconf automake libtool linux-headers curl ca-certificates
+WORKDIR /src
+RUN curl -fsSL https://github.com/wolfSSL/wolfssl/archive/v5.9.4-stable/wolfssl-5.9.4-stable.tar.gz \
+      | tar xz --strip-components=1 \
+    && ./autogen.sh \
+    && ./configure --prefix=/usr/local --disable-shared --enable-static \
+      --disable-opensslall --disable-opensslextra --enable-aescbc-length-checks --enable-curve25519 --enable-ed25519 --enable-ed25519-stream --disable-oldtls --enable-base64encode --enable-tlsx --enable-scrypt --enable-keygen --enable-mlkem --enable-mldsa \
+    && make -j"$(nproc)" \
+    && make install
+COPY index/harness/clients/wolfssl/client.c /src/client.c
+RUN gcc -O2 -I/usr/local/include -o /usr/local/bin/pq-wolfssl-client /src/client.c /usr/local/lib/libwolfssl.a -lpthread \
+    && /usr/local/bin/wolfssl-config --version
+
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+COPY --from=build /usr/local/bin/pq-wolfssl-client /usr/local/bin/pq-wolfssl-client
+COPY --from=build /usr/local/bin/wolfssl-config /usr/local/bin/wolfssl-config

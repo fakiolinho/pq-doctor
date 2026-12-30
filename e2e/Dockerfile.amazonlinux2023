@@ -18,7 +18,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
     fi
 
 FROM amazonlinux:2023@sha256:386e13524bda53c8d004bb94298afa46ed683b5af2ffbda75f73912de14d6fb9
-RUN dnf -y install --setopt=install_weak_deps=False openssl nginx openssh-server \
+RUN dnf -y install --setopt=install_weak_deps=False openssl nginx openssh-server crypto-policies-scripts \
     && dnf clean all \
     && ssh-keygen -A \
     && mkdir -p /etc/pki/nginx/private \

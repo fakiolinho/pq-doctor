@@ -1,0 +1,74 @@
+# Nightly TLS probes of public service endpoints listed in index/endpoints.yaml.
+# Results are proposed as a pull request, like the product index runs.
+name: Public endpoints
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe public endpoints
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Download and verify released pq-doctor binary
+        id: binary
+        run: |
+          version="$(uvx --with-requirements docs/requirements.txt python -c 'import yaml; print(yaml.safe_load(open("index/config.yaml"))["pq_doctor_version"])')"
+          mkdir -p dist
+          asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/SHA256SUMS"
+          (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          tar -xzf "dist/$asset" -C dist pq-doctor
+          chmod +x dist/pq-doctor
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Probe endpoints
+        env:
+          VERSION: ${{ steps.binary.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          tested_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          uvx --with-requirements docs/requirements.txt python scripts/probe_endpoints.py \
+            --binary dist/pq-doctor --out-dir index/endpoints \
+            --pq-doctor-version "$VERSION" --tested-at "$tested_at" \
+            --run-url "$RUN_URL" --summary-out endpoints-summary.md \
+            --vantage "GitHub Actions hosted runner (linux x64)"
+      - name: Open or update results pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          stamp="$(date -u +%Y-%m-%d)"
+          branch="endpoints/nightly-$stamp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add index/endpoints
+          if git diff --cached --quiet; then
+            echo "No endpoint changes to propose"
+            exit 0
+          fi
+          git commit -m "endpoints: nightly run $stamp"
+          git push --force-with-lease origin "$branch"
+          title="endpoints: nightly run $stamp"
+          existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file endpoints-summary.md
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body-file endpoints-summary.md
+          fi

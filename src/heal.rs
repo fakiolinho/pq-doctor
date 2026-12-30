@@ -577,6 +577,22 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
                 verify: Some(format!("pq-doctor signatures {endpoint}")),
             }
         }
+        "blockchain-key" => Remedy {
+            summary: "This blockchain public key uses a classical signature algorithm.".into(),
+            steps: vec![
+                step("Use a product or wallet that supports a post-quantum transaction signature scheme (for example ML-DSA, SLH-DSA, XMSS, Falcon or SPHINCS+); a classical key cannot be upgraded in place."),
+                step("Plan the address, script and wallet migration before switching keys; consensus and client support decide when transactions signed with the new scheme are accepted."),
+            ],
+            verify: Some("pq-doctor blockchain .".into()),
+        },
+        "blockchain-signature" => Remedy {
+            summary: "This blockchain key or signature uses a classical signature algorithm.".into(),
+            steps: vec![
+                step("Replace secp256k1/ECDSA or Ed25519 signing keys with a post-quantum signature scheme only where the chain, wallets and verifiers already support it."),
+                step("Keep classical signatures where consensus still requires them and track the product's or chain's PQ roadmap; do not assume a held asset is protected by a PQ signature before migration is supported."),
+            ],
+            verify: Some("pq-doctor blockchain .".into()),
+        },
         "x509-cert" => Remedy {
             summary: "This certificate file uses a classical public key or certificate signature.".into(),
             steps: vec![
@@ -1460,6 +1476,19 @@ fn outbound_remedy(f: &Finding, os: &Os, runtime: &str) -> Remedy {
             step("Node.js 24.x bundles OpenSSL 3.5 too. Distro packages built with `--shared-openssl` follow the system library instead."),
             code("Check which OpenSSL Node uses:", "node -p process.versions.openssl"),
         ],
+        "npm" | "yarn" | "pnpm" => vec![
+            node_lts_step(),
+            step("npm, Yarn and pnpm run on Node.js, so the Node.js runtime on PATH decides their TLS groups. Upgrade Node.js and the package manager together."),
+            code("Check which Node and OpenSSL the package manager uses:", "node -p process.version + ' ' + process.versions.openssl"),
+        ],
+        "bun" => vec![
+            step("Bun ships its own BoringSSL TLS stack. Upgrade Bun with the method you installed it with (`bun upgrade`, `brew upgrade bun`, or your version manager)."),
+            code("Check which Bun version is on PATH:", "bun --version"),
+        ],
+        "deno" => vec![
+            step("Deno ships its own Rust TLS stack. Upgrade Deno with `deno upgrade` or `brew upgrade deno`."),
+            code("Check which Deno version is on PATH:", "deno --version"),
+        ],
         "python" => {
             // Python's `ssl` uses the OpenSSL it was built against.
             let mut steps = vec![python_install_step(os)];
@@ -1526,6 +1555,11 @@ fn runtime_name(r: &str) -> &str {
         "httpie" => "HTTPie",
         "brew" => "Homebrew",
         "wget" => "wget",
+        "npm" => "npm",
+        "yarn" => "Yarn",
+        "pnpm" => "pnpm",
+        "bun" => "Bun",
+        "deno" => "Deno",
         other => other,
     }
 }
@@ -2207,8 +2241,15 @@ pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
         "services" if f.items.is_empty() && !f.detail.contains("loopback only") => First,
         "services" => Optional,
         _ if c.starts_with("versions-") => Optional,
-        "browser" | "go-cli" | "ssh-keys" | "ssh-key" | "x509-cert" | "docker-hint"
-        | "tailscale" => Optional,
+        "browser"
+        | "go-cli"
+        | "ssh-keys"
+        | "ssh-key"
+        | "x509-cert"
+        | "docker-hint"
+        | "tailscale"
+        | "blockchain-key"
+        | "blockchain-signature" => Optional,
         // outbound-*, homebrew-openssl, ssh-client, java, cloudflared, vpn,
         // macos-tls, app, pcap.
         _ => Then,
@@ -2483,12 +2524,12 @@ pub fn plan(findings: &[Finding]) -> Vec<Action> {
     actions
 }
 
-/// `1–3` or `4`.
+/// `1-3` or `4`.
 fn span(nums: &[usize]) -> String {
     match nums {
         [] => String::new(),
         [one] => one.to_string(),
-        [first, .., last] if last - first + 1 == nums.len() => format!("{first}–{last}"),
+        [first, .., last] if last - first + 1 == nums.len() => format!("{first}-{last}"),
         _ => nums
             .iter()
             .map(|n| n.to_string())
@@ -3844,7 +3885,7 @@ mod tests {
             "{s}"
         );
         assert!(
-            lines[1].contains("Do first: 1–")
+            lines[1].contains("Do first: 1-")
                 && lines[1].contains(&format!("Optional: {}", actions.len())),
             "{s}"
         );
@@ -3853,7 +3894,7 @@ mod tests {
             "{s}"
         );
         assert!(lines[3].starts_with("  Needs root: 1"), "{s}");
-        assert_eq!(span(&[1, 2, 3]), "1–3");
+        assert_eq!(span(&[1, 2, 3]), "1-3");
         assert_eq!(span(&[2, 5]), "2, 5");
         assert_eq!(span(&[4]), "4");
         // Nothing needs root: say so.

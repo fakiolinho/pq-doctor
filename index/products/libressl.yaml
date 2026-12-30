@@ -1,0 +1,33 @@
+id: libressl
+name: LibreSSL
+category: crypto-libraries
+homepage: https://www.libressl.org/
+versions_source: https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/
+security_contact: https://www.openbsd.org/security.html
+wave: 2
+line_depth: 1
+usage_rank: 18
+summary: LibreSSL TLS client using libressl-openssl s_client from the Alpine package and default settings.
+check_command: pq-doctor scan --online
+version_command: /usr/bin/libressl-openssl version
+tls_stack_kind: Uses its own TLS stack (LibreSSL)
+published: true
+added_at: '2026-12-27'
+cases:
+- version: '4.4'
+  platform: dockerfile:index/harness/clients/libressl/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/libressl/request.sh
+  client_command: sh /harness/clients/libressl/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
+asserted: []
+artifact_label: The LibreSSL {version} Alpine package test image built by pq-doctor
+cause: LibreSSL chooses TLS 1.3 groups in its own library code and build configuration. Check libressl-openssl version and your LibreSSL build options.
+tls_library: LibreSSL
+tls_probe: /usr/bin/libressl-openssl version
+usage:
+  source: none

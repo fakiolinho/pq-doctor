@@ -1,0 +1,47 @@
+id: clickhouse
+name: ClickHouse
+category: databases
+homepage: https://clickhouse.com/
+versions_source: https://endoflife.date/api/clickhouse.json
+security_contact: https://github.com/ClickHouse/ClickHouse/security/policy
+wave: 6
+line_depth: 2
+usage_rank: 24
+summary: ClickHouse server, tested from the official Alpine image with HTTPS enabled on 8443 and default TLS settings.
+check_command: pq-doctor probe clickhouse://your-clickhouse:8443
+version_command: clickhouse-server --version
+published: true
+added_at: '2026-12-28'
+artifact_label: The official ClickHouse {version} Docker image
+cause: "ClickHouse's Poco TLS layer decides its own TLS groups on top of the bundled OpenSSL build; the measured official images negotiate X25519MLKEM768 by default. Check yours with `clickhouse-server --version` and `clickhouse local -q \"SELECT value FROM system.build_options WHERE name = 'OPENSSL_VERSION'\"`."
+tls_library: OpenSSL
+tls_probe: "clickhouse local -q \"SELECT value FROM system.build_options WHERE name = 'OPENSSL_VERSION'\" 2>/dev/null | head -1"
+cases:
+- version: '26.12'
+  platform: docker.io/clickhouse/clickhouse-server:26.12.9.19-alpine
+  role: server
+  harness: server-tls
+  target: clickhouse://subject:8443
+  check: maybe-tls:clickhouse
+  config: default
+  variant: alpine
+- version: '26.10'
+  platform: docker.io/clickhouse/clickhouse-server:26.10.41.13-alpine
+  role: server
+  harness: server-tls
+  target: clickhouse://subject:8443
+  check: maybe-tls:clickhouse
+  config: default
+  variant: alpine
+- version: '26.8'
+  platform: docker.io/clickhouse/clickhouse-server:26.8.78.4-alpine
+  role: server
+  harness: server-tls
+  target: clickhouse://subject:8443
+  check: maybe-tls:clickhouse
+  config: default
+  variant: alpine
+asserted: []
+usage:
+  source: dockerhub
+  repository: clickhouse/clickhouse-server

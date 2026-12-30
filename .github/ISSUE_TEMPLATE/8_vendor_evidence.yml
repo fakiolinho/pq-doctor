@@ -1,0 +1,46 @@
+name: Vendor evidence
+description: Submit reproducible post-quantum evidence for a network appliance or product
+title: "[Vendor evidence] "
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share a public, reproducible source for a network appliance or product. Documented rows are shown separately from measured viability rows. Do not include secrets, private keys or vulnerability details.
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor
+    validations:
+      required: true
+  - type: input
+    id: product
+    attributes:
+      label: Product and exact version or firmware
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: Factual claim
+      description: One sentence about the negotiated key exchange or documented support for a named algorithm.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Vendor documentation URL
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction and raw output
+      description: Commands, redacted configuration and output, or a link to a public CI run or test image digest.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope limits
+      description: What was not tested, which model or mode differs, and any feature flags or licences required.

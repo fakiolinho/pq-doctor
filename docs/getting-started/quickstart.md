@@ -20,7 +20,7 @@ You get a verdict, then one row per layer it found, grouped by area with the red
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.61.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.64.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
@@ -101,14 +101,14 @@ pq-doctor heal
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.61.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.64.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   heal · 11 layers checked
 
     Now: 2 of 10 layers PQ ready (20%).
 
     4 actions fix 8 rows. pq-doctor changes nothing: run these yourself, then run pq-doctor again.
-      Do first: 1–4
+      Do first: 1-4
       Fixes the most: 1. Upgrade Ubuntu 24.04 to 26.04 LTS (5 rows)
       Needs root: 1, 4
 

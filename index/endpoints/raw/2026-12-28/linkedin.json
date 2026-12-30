@@ -1,0 +1,337 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.63.0",
+  "generated_at_unix": 1798502329,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "www.linkedin.com:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:www.linkedin.com-443",
+      "layer": "tls www.linkedin.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 3 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "www.linkedin.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "www.linkedin.com",
+          "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "www.linkedin.com",
+            "linkedin.com",
+            "exp5.www.linkedin.com",
+            "rum6.perf.linkedin.com",
+            "status.linkedin.com",
+            "shm.www.linkedin.com",
+            "rum9.perf.linkedin.com",
+            "rum8.perf.linkedin.com",
+            "rum5.perf.linkedin.com",
+            "rum4.perf.linkedin.com",
+            "rum22.perf.linkedin.com",
+            "rum2.perf.linkedin.com",
+            "rum19.perf.linkedin.com",
+            "rum18.perf.linkedin.com",
+            "rum17.perf.linkedin.com",
+            "rum14.perf.linkedin.com",
+            "realtime.www.linkedin.com",
+            "px4.ads.linkedin.com",
+            "px.ads.linkedin.com",
+            "mid4.linkedin.com",
+            "lan.sdk.linkedin.com",
+            "exp4.www.linkedin.com",
+            "exp3.www.linkedin.com",
+            "exp2.www.linkedin.com",
+            "exp1.www.linkedin.com",
+            "dc.ads.linkedin.com",
+            "cf.perf.linkedin.com",
+            "cf.grpc.linkedin.com",
+            "afd.perf.linkedin.com",
+            "afd-wcs.www.linkedin.com",
+            "px.jobs.linkedin.com"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "0d4091edef36e4c8b5f800830283cc938b98a838",
+          "aki": "748580c066c7df37decfbd2937aa031dbeedcd17",
+          "policies": [
+            "2.23.140.1.2.2"
+          ],
+          "crl_urls": [
+            "http://crl3.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crl",
+            "http://crl4.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crl"
+          ],
+          "ocsp_urls": [
+            "http://ocsp.digicert.com"
+          ],
+          "ca_issuer_urls": [
+            "http://cacerts.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crt"
+          ],
+          "not_before_unix": 1795996800,
+          "not_after_unix": 1811721599,
+          "sha256": "2abe7a79809107d218419428ae5cc61bf2d6363a199acd289930c88dc65d6692",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "www.linkedin.com",
+            "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "www.linkedin.com",
+              "linkedin.com",
+              "exp5.www.linkedin.com",
+              "rum6.perf.linkedin.com",
+              "status.linkedin.com",
+              "shm.www.linkedin.com",
+              "rum9.perf.linkedin.com",
+              "rum8.perf.linkedin.com",
+              "rum5.perf.linkedin.com",
+              "rum4.perf.linkedin.com",
+              "rum22.perf.linkedin.com",
+              "rum2.perf.linkedin.com",
+              "rum19.perf.linkedin.com",
+              "rum18.perf.linkedin.com",
+              "rum17.perf.linkedin.com",
+              "rum14.perf.linkedin.com",
+              "realtime.www.linkedin.com",
+              "px4.ads.linkedin.com",
+              "px.ads.linkedin.com",
+              "mid4.linkedin.com",
+              "lan.sdk.linkedin.com",
+              "exp4.www.linkedin.com",
+              "exp3.www.linkedin.com",
+              "exp2.www.linkedin.com",
+              "exp1.www.linkedin.com",
+              "dc.ads.linkedin.com",
+              "cf.perf.linkedin.com",
+              "cf.grpc.linkedin.com",
+              "afd.perf.linkedin.com",
+              "afd-wcs.www.linkedin.com",
+              "px.jobs.linkedin.com"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "0d4091edef36e4c8b5f800830283cc938b98a838",
+            "aki": "748580c066c7df37decfbd2937aa031dbeedcd17",
+            "policies": [
+              "2.23.140.1.2.2"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crl",
+              "http://crl4.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crt"
+            ],
+            "not_before_unix": 1795996800,
+            "not_after_unix": 1811721599,
+            "sha256": "2abe7a79809107d218419428ae5cc61bf2d6363a199acd289930c88dc65d6692",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+            "issuer": "DigiCert Global Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "748580c066c7df37decfbd2937aa031dbeedcd17",
+            "aki": "4e2254201895e6e36ee60ffafab912ed06178f39",
+            "policies": [
+              "2.16.840.1.114412.2.1",
+              "2.23.140.1.1",
+              "2.23.140.1.2.1",
+              "2.23.140.1.2.2",
+              "2.23.140.1.2.3"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertGlobalRootG2.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertGlobalRootG2.crt"
+            ],
+            "not_before_unix": 1617062400,
+            "not_after_unix": 1932595199,
+            "sha256": "c8025f9fc65fdfc95b3ca8cc7867b9a587b5277973957917463fc813d0b625a9",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert Global Root G2",
+            "issuer": "DigiCert Global Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "4e2254201895e6e36ee60ffafab912ed06178f39",
+            "not_before_unix": 1375358400,
+            "not_after_unix": 2147169600,
+            "sha256": "cb3ccbb76031e5e0138f8dd39a23f9de47ffc35e43c1144cea27d46a5ab1cb5f",
+            "pq": false,
+            "ca": true,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.linkedin.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:www.linkedin.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:www.linkedin.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "www.linkedin.com",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1811721599,
+        "id": "2abe7a79809107d218419428ae5cc61bf2d6363a199acd289930c88dc65d6692",
+        "rows": [
+          "tls:www.linkedin.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1932595199,
+        "id": "c8025f9fc65fdfc95b3ca8cc7867b9a587b5277973957917463fc813d0b625a9",
+        "rows": [
+          "tls:www.linkedin.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert Global Root G2",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 2147169600,
+        "id": "cb3ccbb76031e5e0138f8dd39a23f9de47ffc35e43c1144cea27d46a5ab1cb5f",
+        "rows": [
+          "tls:www.linkedin.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "www.linkedin.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

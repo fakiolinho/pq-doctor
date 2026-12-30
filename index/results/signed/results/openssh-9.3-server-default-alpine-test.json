@@ -1,0 +1,68 @@
+{
+  "format": "postquantumindex-result-receipt/1",
+  "key": "openssh/9.3/server/default/alpine-test",
+  "slug": "openssh-9.3-server-default-alpine-test",
+  "result": {
+    "key": "openssh/9.3/server/default/alpine-test",
+    "id": "openssh",
+    "version": "9.3",
+    "version_exact": "9.3",
+    "platform": "dockerfile:index/harness/server-ssh/openssh/Dockerfile.3.18",
+    "platform_digest": "sha256:9601fe26ef332f6e17c3786b1d2308d7e5dbb622b07fdf6ff3b04c82813bf7a9",
+    "base_image_digest": "sha256:de0eb0b3f2a47ba1eb89389859a9bd88b28e82f5826b6969ad604979713c2d4f",
+    "variant": "alpine-test",
+    "role": "server",
+    "config": "default",
+    "verdict": "ready",
+    "evidence_level": "negotiated",
+    "key_exchange": "sntrup761x25519-sha512@openssh.com",
+    "signature": "",
+    "signature_verdict": "not_ready",
+    "signature_detail": "host keys rsa-sha2-512, rsa-sha2-256, ecdsa-sha2-nistp256, ssh-ed25519; PQ: none; classical: rsa-sha2-512, rsa-sha2-256, ecdsa-sha2-nistp256, ssh-ed25519; classical host-key algorithms only; not PQ ready",
+    "certificate_key": "",
+    "certificate_signature": "",
+    "ssh_host_keys": [
+      "rsa-sha2-512",
+      "rsa-sha2-256",
+      "ecdsa-sha2-nistp256",
+      "ssh-ed25519"
+    ],
+    "detail": "OpenSSH_9.3: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical)",
+    "finding_id": "ssh:subject-22",
+    "pq_doctor_version": "0.64.0",
+    "tested_at": "2026-12-29T19:33:00Z",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52597350641",
+    "raw_report": "index/results/raw/2026-12-29/openssh-9.3-server-default-alpine-test.json",
+    "base_os": "Alpine Linux v3.18",
+    "tls_library": "OpenSSH",
+    "tls_library_version": "9.3p2, OpenSSL 3.1.8",
+    "tls_version": "9.3p2, OpenSSL 3.1.8 11 Feb 2025",
+    "command": "pq-doctor probe ssh://subject:22 --json --timeout 30",
+    "test_certificate": true,
+    "cnsa2_verdict": "not_ready",
+    "cnsa2_detail": "OpenSSH_9.3: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical); doesn't offer mlkem1024-sha384: the CNSA 2.0 SSH profile asks for mlkem1024-sha384 as the server's first key exchange method [CNSA 2.0]",
+    "cnsa2_key_exchange": "sntrup761x25519-sha512@openssh.com",
+    "fips_verdict": "not_ready",
+    "fips_detail": "OpenSSH_9.3: offers sntrup761x25519-sha512@openssh.com; host key rsa-sha2-512 (classical); does not offer final FIPS 203 ML-KEM (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+    "fips_key_exchange": "sntrup761x25519-sha512@openssh.com",
+    "stale": false,
+    "signature_default": "",
+    "signature_mldsa": ""
+  },
+  "raw_report": "raw/2026-12-29/openssh-9.3-server-default-alpine-test.json",
+  "raw_sha256": "51263f277dd7f2e47e32a96016c8e56c1f7fad091decb3a1ae3cfcefdbf2134f",
+  "signatures": [
+    {
+      "algorithm": "Ed25519",
+      "public_key": "public-ed25519.pem",
+      "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
+      "signature": "ERugaoV4SSH3t9sc20D2RVPnntaAjbwRs5ZYx41JAJ14d67j3UJ0C6L8/S1vGbjd1T7w7npqH45fdgp+SqJJDw=="
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "public_key": "public-mldsa65.pem",
+      "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
+      "signature": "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"
+    }
+  ]
+}

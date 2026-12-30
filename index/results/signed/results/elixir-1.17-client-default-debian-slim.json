@@ -1,0 +1,102 @@
+{
+  "format": "postquantumindex-result-receipt/1",
+  "key": "elixir/1.17/client/default/debian-slim",
+  "slug": "elixir-1.17-client-default-debian-slim",
+  "result": {
+    "key": "elixir/1.17/client/default/debian-slim",
+    "id": "elixir",
+    "version": "1.17",
+    "version_exact": "1.17.3",
+    "platform": "docker.io/library/elixir:1.17.3-otp-27-slim",
+    "platform_digest": "sha256:66e362fc91257dc47ef263ef4e7c2ce791f2e700f17800ab8e9a6ffbda4a7185",
+    "base_image_digest": "sha256:66e362fc91257dc47ef263ef4e7c2ce791f2e700f17800ab8e9a6ffbda4a7185",
+    "variant": "debian-slim",
+    "role": "client",
+    "config": "default",
+    "verdict": "not_ready",
+    "evidence_level": "negotiated",
+    "key_exchange": "secp384r1",
+    "signature": "",
+    "signature_default": "",
+    "signature_mldsa": "",
+    "signature_algorithms": [
+      "ed25519"
+    ],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": [
+      "ed25519",
+      "0x0808",
+      "0x0603",
+      "0x0403",
+      "0x081c",
+      "0x081b",
+      "0x081a",
+      "0x080b",
+      "0x080a",
+      "0x0806",
+      "0x0805",
+      "0x0804",
+      "0x0601",
+      "0x0501",
+      "0x0401",
+      "0x0201"
+    ],
+    "mldsa_signature_algorithms_cert": [],
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_server_hello",
+    "signature_verdict": "not_ready",
+    "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+    "certificate_key": "",
+    "certificate_signature": "",
+    "ssh_host_keys": [],
+    "detail": "TLS negotiated secp384r1",
+    "finding_id": "tls:subject-8443",
+    "pq_doctor_version": "0.64.0",
+    "tested_at": "2026-12-30T13:36:47Z",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52760991324",
+    "raw_report": "index/results/raw/2026-12-30/elixir-1.17-client-default-debian-slim.json",
+    "base_os": "Debian GNU/Linux 12 (bookworm)",
+    "tls_library": "OpenSSL",
+    "tls_library_version": "3.0.22 (OTP 27)",
+    "tls_version": "OpenSSL 3.0.22 25 Aug 2026 (OTP 27)",
+    "command": "pq-doctor trace-server --listen 0.0.0.0:8443\nelixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
+    "build_flags": "",
+    "test_certificate": true,
+    "cnsa2_verdict": "not_ready",
+    "cnsa2_detail": "TLS alert: handshake failure.",
+    "cnsa2_key_exchange": "",
+    "fips_verdict": "not_ready",
+    "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
+    "fips_key_exchange": "secp384r1",
+    "stale": false
+  },
+  "raw_report": "raw/2026-12-30/elixir-1.17-client-default-debian-slim.json",
+  "raw_sha256": "201f222c7945fa20494b65c3b6f975cee2826faae29588f19d56bfda2319e98b",
+  "signatures": [
+    {
+      "algorithm": "Ed25519",
+      "public_key": "public-ed25519.pem",
+      "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
+      "signature": "2+FjVevHFLgjxj5bDfUbZ7ABao6c/MrHU3CUnLIvXgwf6+GRLpxuSEWQ8UZJlhmIBXEB3becLPvsyBoZTo9LBA=="
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "public_key": "public-mldsa65.pem",
+      "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
+      "signature": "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"
+    }
+  ]
+}

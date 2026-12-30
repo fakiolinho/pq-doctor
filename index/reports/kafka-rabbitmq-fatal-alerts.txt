@@ -1,0 +1,55 @@
+Kafka image: docker.io/apache/kafka@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+  image id sha256:8e12eba3b69e43eeed26ccf9072d46f3fe38ce0c7f5ffe66d7d9b6198801f5cc
+RabbitMQ image: docker.io/library/rabbitmq@sha256:c753a7f0ff877ef3239894284932331d120dc09845b02c452408dd3ce49c2a17
+  image id sha256:8e432e68183928052cb72415fc00a30d538d5fec2fda8db682b72d614e5b724f
+
+## Kafka 4.4.0 (apache/kafka:4.4.0)
+  JDK: openjdk version "25.0.4.1" 2026-08-18 LTS
+### default client
+Peer Temp Key: X25519, 253 bits
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Verify return code: 0 (ok)
+exit=0
+
+### client offering only X25519MLKEM768
+C0995BFC01000000:error:0A0003F2:SSL routines:ssl3_read_bytes:ssl/tls alert unexpected message:ssl/record/rec_layer_s3.c:918:SSL alert number 10
+Negotiated TLS1.3 group: <NULL>
+New, (NONE), Cipher is (NONE)
+Protocol: TLSv1.3
+Verify return code: 0 (ok)
+C0995BFC01000000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:ssl/ssl_lib.c:2804:
+exit=1
+
+### client offering only X25519
+Peer Temp Key: X25519, 253 bits
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Verify return code: 0 (ok)
+exit=0
+
+## RabbitMQ 4.3 (rabbitmq:4.3)
+  OpenSSL: OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)
+### default client
+Peer Temp Key: X25519, 253 bits
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Verify return code: 0 (ok)
+exit=0
+
+### client offering only X25519MLKEM768
+C0995BFC01000000:error:0A00042F:SSL routines:ssl3_read_bytes:tlsv1 alert insufficient security:ssl/record/rec_layer_s3.c:918:SSL alert number 71
+Negotiated TLS1.3 group: <NULL>
+New, (NONE), Cipher is (NONE)
+Protocol: TLSv1.3
+Verify return code: 0 (ok)
+C0995BFC01000000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:ssl/ssl_lib.c:2804:
+exit=1
+
+### client offering only X25519
+Peer Temp Key: X25519, 253 bits
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Verify return code: 0 (ok)
+exit=0
+

@@ -1,0 +1,31 @@
+id: wireguard
+name: WireGuard
+category: vpn
+homepage: https://www.wireguard.com/
+versions_source: https://git.zx2c4.com/wireguard-linux-compat/refs/
+security_contact: https://www.wireguard.com/security/
+wave: 5
+line_depth: 1
+usage_rank: 16
+summary: WireGuard wg-quick peer configuration inspected on the host by pq-doctor scan with default settings.
+check_command: pq-doctor scan
+version_command: wg --version
+tls_stack_kind: Uses its own protocol stack (Curve25519 key exchange)
+published: true
+added_at: '2026-12-27'
+cases:
+- version: '1.0'
+  platform: docker.io/library/alpine:3.25
+  role: server
+  harness: host
+  check: wireguard
+  config: default
+  variant: test-image
+asserted: []
+artifact_label: The WireGuard {version} wireguard-tools test image built by pq-doctor
+cause: WireGuard's built-in handshake uses Curve25519 key exchange. A preshared key does not make it post-quantum unless the preshared key itself was distributed over a post-quantum channel such as Rosenpass.
+  Check yours with `wg --version` and `wg show all preshared-keys`.
+tls_library: WireGuard
+tls_probe: wg --version 2>/dev/null | sed -n 's/.*wireguard-tools v\([^ ]*\).*/\1/p' | head -1
+usage:
+  source: none

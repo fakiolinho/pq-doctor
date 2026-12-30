@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.63.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "pq",
+      "detail": "TLS negotiated X25519MLKEM768",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: TypeError: EPROTO: The TLS handshake failed. Does the server speak TLS on this port? path: \"https://subject:8443/cdn-cgi/trace\", errno: 0, code: \"EPROTO\" Bun v1.4.5 (Linux x64)",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "X25519MLKEM768"
+      }
+    }
+  ]
+}

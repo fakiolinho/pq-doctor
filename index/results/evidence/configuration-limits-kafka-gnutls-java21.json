@@ -1,0 +1,51 @@
+{
+  "format": "postquantumindex-report-evidence/1",
+  "report": "configuration-limits-kafka-gnutls-java21",
+  "published_at": "2026-12-26",
+  "claim": "Kafka 4.4.0 bundles OpenJDK 25.0.4.1 without X25519MLKEM768, GnuTLS 3.8.14 on Alpine is built without ML-KEM groups, and Java 21 LTS does not support X25519MLKEM768; none of these measured builds can be turned on with a configuration line.",
+  "verification_tool": "JDK supported named groups API, GnuTLS supported group list and priority-string check",
+  "measured_cases": [
+    "java/21/client/default/temurin-jdk",
+    "kafka/4.4/server/default/alpine",
+    "gnutls/3.8/server/default/alpine"
+  ],
+  "checks": [
+    {
+      "subject": "Java 21 LTS on eclipse-temurin:21-jdk",
+      "method": "SSLContext.getDefault().getSupportedSSLParameters().getNamedGroups() and -Djdk.tls.namedGroups=X25519MLKEM768",
+      "observed": [
+        "supportedGroups=x25519,secp256r1,secp384r1,secp521r1,x448,ffdhe2048,ffdhe3072,ffdhe4096,ffdhe6144,ffdhe8192",
+        "forcing X25519MLKEM768: Caused by: java.lang.IllegalArgumentException: System property jdk.tls.namedGroups(X25519MLKEM768) contains no supported named groups"
+      ]
+    },
+    {
+      "subject": "Kafka 4.4.0 bundled JDK on apache/kafka:4.4.0",
+      "method": "java -version and SSLContext supported named groups",
+      "observed": [
+        "openjdk version \"25.0.4.1\" 2026-08-18 LTS",
+        "supportedGroups=x25519,secp256r1,secp384r1,secp521r1,x448,ffdhe2048,ffdhe3072,ffdhe4096,ffdhe6144,ffdhe8192"
+      ]
+    },
+    {
+      "subject": "GnuTLS on the index Alpine test image",
+      "method": "gnutls-cli --list, and priority string adding +X25519MLKEM768",
+      "observed": [
+        "gnutls-cli 3.8.14",
+        "Groups: GROUP-SECP192R1, GROUP-SECP224R1, GROUP-SECP256R1, GROUP-SECP384R1, GROUP-SECP521R1, GROUP-X25519, GROUP-GC256B, GROUP-GC512A, GROUP-X448, GROUP-FFDHE2048, GROUP-FFDHE3072, GROUP-FFDHE4096, GROUP-FFDHE6144, GROUP-FFDHE8192",
+        "Syntax error at: +X25519MLKEM768"
+      ]
+    }
+  ],
+  "limitations": "Measured the pinned images above; a newer JDK update, a GnuTLS build with leancrypto, or a newer Java line was not part of this check.",
+  "generated_by": "scripts/verify_reports.py",
+  "references": [
+    {
+      "label": "JEP 527: Post-Quantum Hybrid Key Exchange for TLS 1.3",
+      "url": "https://openjdk.org/jeps/527"
+    },
+    {
+      "label": "GnuTLS leancrypto support",
+      "url": "https://gitlab.com/gnutls/gnutls"
+    }
+  ]
+}

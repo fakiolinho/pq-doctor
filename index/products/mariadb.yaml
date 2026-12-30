@@ -5,22 +5,82 @@ homepage: https://mariadb.org/
 versions_source: https://endoflife.date/api/mariadb.json
 security_contact: https://mariadb.org/about/security-policy/
 wave: 4
+line_depth: 2
 usage_rank: 8
 summary: MariaDB server, tested from the official image with TLS enabled on 3306 and default OpenSSL settings.
 check_command: pq-doctor probe mysql://your-server:3306
 version_command: mariadbd --version
 published: true
+added_at: '2026-12-26'
 artifact_label: The official MariaDB {version} Docker image
-cause: MariaDB inherits the negotiated group from the OpenSSL library in its image. Check yours with `mariadbd --version` and `SHOW VARIABLES LIKE 'version_ssl_library';`.
+cause: MariaDB inherits available TLS groups from the OpenSSL build in its image. On Ubuntu 24.04 (OpenSSL 3.0.13) MariaDB 12.3 does not offer ML-KEM; on UBI 10 (OpenSSL 3.5.10) it accepts secp256r1MLKEM768
+  but prefers secp256r1 when both are offered. The base image provides ML-KEM and MariaDB's default group preference decides selection. Check yours with `mariadbd --version` and `SHOW VARIABLES LIKE 'version_ssl_library';`.
 tls_library: OpenSSL
-tls_probe: dpkg-query -W -f='${Version}' libssl3t64 | cut -d- -f1
+tls_probe: '{ if command -v openssl >/dev/null 2>&1; then openssl version; elif command -v dpkg-query >/dev/null 2>&1; then dpkg-query -W -f=''${Version}'' libssl3t64 2>/dev/null || dpkg-query -W -f=''${Version}''
+  libssl3 2>/dev/null; else rpm -q --qf ''%{VERSION}'' openssl-libs 2>/dev/null; fi; } | cut -d- -f1'
 cases:
-  - version: "12.3"
-    platform: docker.io/library/mariadb:12.3
-    role: server
-    harness: server-tls
-    target: mysql://subject:3306
-    check: mysql
-    config: default
-    variant: noble
+- version: '13.1'
+  platform: docker.io/library/mariadb:13.1
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubuntu2604
+- version: '13.0'
+  platform: docker.io/library/mariadb:13.0
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubuntu2604
+- version: '12.3'
+  platform: docker.io/library/mariadb:12.3
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: noble
+- version: '12.3'
+  platform: docker.io/library/mariadb:12.3-ubi10
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubi10
+- version: '11.8'
+  platform: docker.io/library/mariadb:11.8
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubuntu2404
+- version: '11.4'
+  platform: docker.io/library/mariadb:11.4
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubuntu2404
+- version: '10.11'
+  platform: docker.io/library/mariadb:10.11
+  role: server
+  harness: server-tls
+  target: mysql://subject:3306
+  check: mysql
+  config: default
+  variant: ubuntu2204
 asserted: []
+lts_versions:
+- '12.3'
+- '11.8'
+- '11.4'
+- '10.11'
+usage:
+  source: dockerhub
+  repository: library/mariadb

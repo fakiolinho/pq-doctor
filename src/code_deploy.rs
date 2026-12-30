@@ -6,6 +6,10 @@
 //! supports (always as inferred evidence: verify the built image with
 //! `pq-doctor image` or `pq-doctor scan`).
 
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
 use crate::report::Status;
 
 #[derive(Debug, Clone)]
@@ -213,6 +217,259 @@ fn postgres_major(tag: &str) -> Option<u32> {
     }
 }
 
+/// Compact Post-Quantum Index v1 data, used by `pq-doctor code --online` to
+/// annotate Dockerfile/Compose images with measured verdicts.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Index {
+    products: BTreeMap<String, IndexProduct>,
+}
+
+#[derive(Debug, Clone)]
+struct IndexProduct {
+    name: String,
+    versions: Vec<IndexVersion>,
+}
+
+#[derive(Debug, Clone)]
+struct IndexVersion {
+    version: String,
+    state: String,
+    headline: String,
+    key_exchange: String,
+    last_tested: String,
+    url: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct IndexMatch {
+    pub(crate) product: String,
+    pub(crate) version: String,
+    pub(crate) state: String,
+    pub(crate) headline: String,
+    pub(crate) key_exchange: String,
+    pub(crate) last_tested: String,
+    pub(crate) url: String,
+}
+
+impl Index {
+    pub(crate) fn from_json(text: &str) -> std::result::Result<Self, String> {
+        let data: Value = serde_json::from_str(text)
+            .map_err(|err| format!("invalid Post-Quantum Index JSON: {err}"))?;
+        let products = data
+            .get("products")
+            .and_then(Value::as_array)
+            .ok_or_else(|| "Post-Quantum Index JSON has no products array".to_string())?;
+        let mut out = BTreeMap::new();
+        for product in products {
+            let Some(id) = product.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            let name = product
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or(id)
+                .to_string();
+            let mut versions = Vec::new();
+            for version in product
+                .get("versions")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let Some(line) = version.get("version").and_then(Value::as_str) else {
+                    continue;
+                };
+                versions.push(IndexVersion {
+                    version: line.to_string(),
+                    state: version
+                        .get("state")
+                        .and_then(Value::as_str)
+                        .unwrap_or("unknown")
+                        .to_string(),
+                    headline: version
+                        .get("headline")
+                        .and_then(Value::as_str)
+                        .unwrap_or("Untested")
+                        .to_string(),
+                    key_exchange: version
+                        .get("key_exchange")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                    last_tested: version
+                        .get("last_tested")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .chars()
+                        .take(10)
+                        .collect(),
+                    url: version
+                        .get("url")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                });
+            }
+            out.insert(id.to_ascii_lowercase(), IndexProduct { name, versions });
+        }
+        Ok(Self { products: out })
+    }
+
+    pub(crate) fn lookup_image(&self, image: &str) -> Option<IndexMatch> {
+        let (repo, tag) = split_image(image);
+        let product_id = product_id_for_repo(&repo)?;
+        let product = self.products.get(product_id)?;
+        let mut best: Option<&IndexVersion> = None;
+        for version in &product.versions {
+            if tag_matches_version(&tag, &version.version)
+                && best.is_none_or(|current| version.version.len() > current.version.len())
+            {
+                best = Some(version);
+            }
+        }
+        let version = best?;
+        Some(IndexMatch {
+            product: product.name.clone(),
+            version: version.version.clone(),
+            state: version.state.clone(),
+            headline: version.headline.clone(),
+            key_exchange: version.key_exchange.clone(),
+            last_tested: version.last_tested.clone(),
+            url: version.url.clone(),
+        })
+    }
+}
+
+fn tag_matches_version(tag: &str, version: &str) -> bool {
+    let tag = tag.trim_start_matches('v');
+    let version = version.trim_start_matches('v');
+    if tag == version {
+        return true;
+    }
+    tag.strip_prefix(version)
+        .is_some_and(|rest| rest.starts_with('.') || rest.starts_with('-') || rest.starts_with('_'))
+}
+
+/// Official image repositories whose builds correspond to a measured index product.
+/// Library images are listed without a namespace; vendor images require their exact
+/// repository so a third-party rebuild is not mistaken for the measured artifact.
+fn product_id_for_repo(repo: &str) -> Option<&'static str> {
+    let repo = repo
+        .strip_prefix("docker.io/")
+        .unwrap_or(repo)
+        .strip_prefix("index.docker.io/")
+        .unwrap_or(repo);
+    let repo = repo.strip_prefix("library/").unwrap_or(repo);
+    match repo {
+        "hashicorp/consul" => return Some("consul"),
+        "hashicorp/vault" => return Some("vault"),
+        "apache/kafka" => return Some("kafka"),
+        "clickhouse/clickhouse-server" => return Some("clickhouse"),
+        "envoyproxy/envoy" => return Some("envoy"),
+        "curlimages/curl" => return Some("curl"),
+        "denoland/deno" => return Some("deno"),
+        "valkey/valkey" => return Some("valkey"),
+        "rockylinux/rockylinux" => return Some("rocky-linux"),
+        "opensuse/leap" => return Some("opensuse-leap"),
+        "gcr.io/etcd-development/etcd" | "registry.k8s.io/etcd" | "quay.io/coreos/etcd" => {
+            return Some("etcd")
+        }
+        "mcr.microsoft.com/dotnet/aspnet"
+        | "mcr.microsoft.com/dotnet/runtime"
+        | "mcr.microsoft.com/dotnet/sdk" => return Some("dotnet"),
+        _ => {}
+    }
+    if repo.contains('/') {
+        return None;
+    }
+    match repo {
+        "alpine" => Some("alpine"),
+        "amazonlinux" => Some("amazon-linux"),
+        "archlinux" => Some("arch-linux"),
+        "httpd" => Some("apache-httpd"),
+        "caddy" => Some("caddy"),
+        "dart" => Some("dart"),
+        "debian" => Some("debian"),
+        "eclipse-temurin" => Some("java"),
+        "elixir" => Some("elixir"),
+        "erlang" => Some("erlang"),
+        "fedora" => Some("fedora"),
+        "golang" => Some("go"),
+        "haproxy" => Some("haproxy"),
+        "mariadb" => Some("mariadb"),
+        "mongo" => Some("mongodb"),
+        "mysql" => Some("mysql"),
+        "nats" => Some("nats"),
+        "nginx" => Some("nginx"),
+        "node" => Some("node"),
+        "perl" => Some("perl"),
+        "php" => Some("php"),
+        "postgres" => Some("postgresql"),
+        "python" => Some("python"),
+        "rabbitmq" => Some("rabbitmq"),
+        "redis" => Some("redis"),
+        "ruby" => Some("ruby"),
+        "rust" => Some("rust"),
+        "traefik" => Some("traefik"),
+        "ubuntu" => Some("ubuntu"),
+        _ => None,
+    }
+}
+
+/// Assess a Dockerfile/Compose image, preferring a measured Post-Quantum Index
+/// verdict when one is loaded and matches the image's product version line.
+pub(crate) fn assess_image_with_index(
+    image: &str,
+    build_stage: bool,
+    index: Option<&Index>,
+) -> Assessment {
+    if let Some(hit) = index.and_then(|idx| idx.lookup_image(image)) {
+        let mut status = match hit.state.as_str() {
+            "ready" => Status::Pq,
+            "not_ready" => Status::NotPq,
+            _ => Status::Info,
+        };
+        let kex = if hit.key_exchange.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", hit.key_exchange)
+        };
+        let date = if hit.last_tested.is_empty() {
+            String::new()
+        } else {
+            format!(" on {}", hit.last_tested)
+        };
+        let note = match hit.state.as_str() {
+            "ready" => format!(
+                "Post-Quantum Index: {} {} measured {}{} {}; evidence: {}",
+                hit.product, hit.version, hit.headline, kex, date, hit.url
+            ),
+            "not_ready" => format!(
+                "Post-Quantum Index: {} {} measured {}{} {}; evidence: {}",
+                hit.product, hit.version, hit.headline, kex, date, hit.url
+            ),
+            "after_config" => format!(
+                "Post-Quantum Index: {} {} measured {}{} {}; the default image needs the documented setting; evidence: {}",
+                hit.product, hit.version, hit.headline, kex, date, hit.url
+            ),
+            _ => format!(
+                "Post-Quantum Index: {} {} has no conclusive measured verdict ({}); evidence: {}",
+                hit.product, hit.version, hit.headline, hit.url
+            ),
+        };
+        if build_stage {
+            status = Status::Info;
+        }
+        return Assessment {
+            status,
+            note: inferred(format!(
+                "{note}; verify the built image with pq-doctor image/scan ({image})"
+            )),
+        };
+    }
+    assess_image(image, build_stage)
+}
+
 /// What an image tag implies about its TLS stack, as inferred source
 /// evidence. Unknown/custom images are `Info`, never `Unknown`.
 pub(crate) fn assess_image(image: &str, build_stage: bool) -> Assessment {
@@ -363,7 +620,7 @@ pub(crate) fn assess_image(image: &str, build_stage: bool) -> Assessment {
         Assessment {
             status: Status::Info,
             note: format!(
-                "Redis image {image}: TLS depends on redis-server config; config/database.php has no TLS scheme by default — use TLS in production and probe it"
+                "Redis image {image}: TLS depends on redis-server config; config/database.php has no TLS scheme by default; use TLS in production and probe it"
             ),
         }
     } else if repo == "scratch" {
@@ -409,6 +666,42 @@ mod tests {
             (imgs[0].service.as_str(), imgs[0].image.as_str()),
             ("db", "pgvector/pgvector:pg16")
         );
+    }
+
+    #[test]
+    fn consults_the_post_quantum_index_for_images() {
+        let index = Index::from_json(
+            r#"{"products":[
+              {"id":"nginx","name":"nginx","versions":[
+                {"version":"1.31","state":"ready","headline":"PQ ready by default","key_exchange":"X25519MLKEM768","last_tested":"2026-12-27T00:19:14+00:00","url":"https://postquantumindex.org/nginx/1.31/"}
+              ]},
+              {"id":"postgresql","name":"PostgreSQL","versions":[
+                {"version":"18","state":"after_config","headline":"PQ ready after configuration","key_exchange":"X25519MLKEM768","last_tested":"2026-12-27T00:09:40+00:00","url":"https://postquantumindex.org/postgresql/18/"},
+                {"version":"17","state":"not_ready","headline":"Not PQ ready","key_exchange":"secp256r1","last_tested":"2026-12-27T00:09:40+00:00","url":"https://postquantumindex.org/postgresql/17/"}
+              ]}
+            ]}"#,
+        )
+        .unwrap();
+        let hit = index.lookup_image("nginx:1.31.11").unwrap();
+        assert_eq!(hit.product, "nginx");
+        assert_eq!(hit.version, "1.31");
+        assert!(index.lookup_image("bitnami/nginx:1.31.11").is_none());
+        assert!(index.lookup_image("nginx:1.27").is_none());
+
+        let ready = assess_image_with_index("nginx:1.31.11", false, Some(&index));
+        assert_eq!(ready.status, Status::Pq);
+        assert!(ready.note.contains("Post-Quantum Index"));
+        assert!(ready.note.contains("X25519MLKEM768"));
+        assert!(ready.note.contains("2026-12-27"));
+
+        let not_ready = assess_image_with_index("postgres:17-alpine", false, Some(&index));
+        assert_eq!(not_ready.status, Status::NotPq);
+        let after_config = assess_image_with_index("postgres:18", false, Some(&index));
+        assert_eq!(after_config.status, Status::Info);
+        assert!(after_config.note.contains("after configuration"));
+
+        let build = assess_image_with_index("nginx:1.31.11", true, Some(&index));
+        assert_eq!(build.status, Status::Info);
     }
 
     #[test]

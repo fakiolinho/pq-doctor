@@ -1,0 +1,253 @@
+# Weekly mobile platforms and clients measurements (emulator and simulator).
+# Mobile verdicts are not published until the physical-device check in the
+# methodology is complete. Failed boots become "could not test" with boot.log.
+name: PQ readiness index — mobile
+
+on:
+  schedule:
+    - cron: "0 6 * * 2"
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: "Optional space-separated mobile case keys (empty for all)"
+        required: false
+        type: string
+      api_level:
+        description: "Optional single Android API level to boot (empty for all)"
+        required: false
+        type: string
+      image_flavor:
+        description: "Optional Android image flavor for the single API level run"
+        required: false
+        type: string
+        default: google_apis
+      ios_version:
+        description: "Optional single iOS major version to boot (empty for all)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pq-index-mobile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android emulator API ${{ matrix.api_level }} ${{ matrix.image_flavor }}
+    if: ${{ !inputs.api_level || (matrix.api_level == fromJSON(inputs.api_level) && matrix.image_flavor == inputs.image_flavor) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api_level: [29, 30, 31, 32, 33, 34, 35, 36]
+        image_flavor: [google_apis]
+        include:
+          - api_level: 36
+            image_flavor: aosp
+          - api_level: 36
+            image_flavor: google_play
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Download released pq-doctor binary
+        run: |
+          mkdir -p dist
+          asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.64.0/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.64.0/SHA256SUMS"
+          (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          tar -xzf "dist/$asset" -C dist pq-doctor
+          chmod +x dist/pq-doctor
+      - name: Boot Android emulator
+        id: boot
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          mkdir -p out/boot
+          image="system-images;android-${{ matrix.api_level }};${{ matrix.image_flavor }};x86_64"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "emulator" "$image" > out/boot/boot.log 2>&1
+          echo "no" | avdmanager create avd -n test -k "$image" --force >> out/boot/boot.log 2>&1
+          emulator -avd test -no-window -no-audio -no-boot-anim -accel on -gpu swiftshader_indirect >> out/boot/boot.log 2>&1 &
+          adb wait-for-device >> out/boot/boot.log 2>&1
+          for i in $(seq 1 120); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              echo "booted=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "booted=false" >> "$GITHUB_OUTPUT"
+          exit 1
+      - name: Run Android mobile cases
+        if: always()
+        env:
+          API_LEVEL: ${{ matrix.api_level }}
+          IMAGE_FLAVOR: ${{ matrix.image_flavor }}
+          BOOTED: ${{ steps.boot.outputs.booted }}
+          CASES_INPUT: ${{ inputs.cases }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' > /tmp/mobile-cases.txt
+          import os, sys
+          sys.path.insert(0, "scripts")
+          import index_lib as lib
+          api = int(os.environ["API_LEVEL"])
+          flavor = os.environ["IMAGE_FLAVOR"]
+          wanted = {x for x in os.environ.get("CASES_INPUT", "").replace(",", " ").split() if x}
+          for product in lib.load_products():
+              for case in product.get("cases") or []:
+                  if case.get("harness") not in ("mobile-android", "mobile-flutter"):
+                      continue
+                  if int(case.get("api_level") or 0) != api or case.get("image_flavor") != flavor:
+                      continue
+                  key = lib.case_key(product, case)
+                  if wanted and key not in wanted:
+                      continue
+                  print(key, sep="\t")
+          PY
+          while IFS= read -r key; do
+            [ -z "$key" ] && continue
+            product="${key%%/*}"
+            case_dir="out/${key//\//-}"
+            if [ "${BOOTED:-false}" != "true" ]; then
+              mkdir -p "$case_dir"
+              cp out/boot/boot.log "$case_dir/boot.log" 2>/dev/null || true
+              uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
+                --product "$product" --case-key "$key" --out-dir "$case_dir" \
+                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.64.0 \
+                --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+            else
+              uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
+                --product "$product" --case-key "$key" --out-dir "$case_dir" \
+                --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.64.0 \
+                --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+            fi
+          done < /tmp/mobile-cases.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mobile-android-${{ matrix.api_level }}-${{ matrix.image_flavor }}
+          path: |
+            out/*/result.json
+            out/*/raw.json
+            out/*/error.log
+            out/*/boot.log
+            out/*/service.log
+            out/*/server-trace*.log
+            out/boot/boot.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  ios:
+    name: iOS Simulator ${{ matrix.ios_version }} (${{ matrix.runner }})
+    if: ${{ !inputs.ios_version || matrix.ios_version == inputs.ios_version }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ios_version: "18"
+            runner: macos-15
+          - ios_version: "26"
+            runner: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Download released pq-doctor binary
+        run: |
+          mkdir -p dist
+          asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.64.0/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.64.0/SHA256SUMS"
+          (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          tar -xzf "dist/$asset" -C dist pq-doctor
+          chmod +x dist/pq-doctor
+      - name: Boot iOS Simulator
+        id: boot
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          mkdir -p out/boot
+          runtime=$(xcrun simctl list runtimes | grep -E "iOS ${{ matrix.ios_version }}(\\.|$)" | tail -1 || true)
+          echo "runtime: $runtime" > out/boot/boot.log
+          if [ -z "$runtime" ]; then
+            echo "booted=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          name=$(echo "$runtime" | sed -n 's/.* - \(.*\) (.*/\1/p')
+          udid=$(xcrun simctl list devices available | grep "$name" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
+          echo "device: $name $udid" >> out/boot/boot.log
+          if [ -z "$udid" ]; then
+            echo "booted=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          xcrun simctl boot "$udid" >> out/boot/boot.log 2>&1
+          xcrun simctl bootstatus "$udid" -b >> out/boot/boot.log 2>&1
+          echo "booted=true" >> "$GITHUB_OUTPUT"
+      - name: Run iOS mobile cases
+        if: always()
+        env:
+          IOS_VERSION: ${{ matrix.ios_version }}
+          BOOTED: ${{ steps.boot.outputs.booted }}
+          CASES_INPUT: ${{ inputs.cases }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' > /tmp/mobile-cases.txt
+          import os, sys
+          sys.path.insert(0, "scripts")
+          import index_lib as lib
+          ios = os.environ["IOS_VERSION"]
+          wanted = {x for x in os.environ.get("CASES_INPUT", "").replace(",", " ").split() if x}
+          for product in lib.load_products():
+              for case in product.get("cases") or []:
+                  if case.get("harness") not in ("mobile-ios", "mobile-flutter"):
+                      continue
+                  if str(case.get("ios_version") or "") != ios:
+                      continue
+                  key = lib.case_key(product, case)
+                  if wanted and key not in wanted:
+                      continue
+                  print(key)
+          PY
+          while IFS= read -r key; do
+            [ -z "$key" ] && continue
+            product="${key%%/*}"
+            case_dir="out/${key//\//-}"
+            if [ "${BOOTED:-false}" != "true" ]; then
+              mkdir -p "$case_dir"
+              cp out/boot/boot.log "$case_dir/boot.log" 2>/dev/null || true
+            fi
+            uvx --with-requirements docs/requirements.txt python index/harness/runner.py \
+              --product "$product" --case-key "$key" --out-dir "$case_dir" \
+              --pq-doctor-bin dist/pq-doctor --pq-doctor-version 0.64.0 \
+              --run-url "$RUN_URL" --tested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+          done < /tmp/mobile-cases.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mobile-ios-${{ matrix.ios_version }}
+          path: |
+            out/*/result.json
+            out/*/raw.json
+            out/*/error.log
+            out/*/boot.log
+            out/*/service.log
+            out/*/server-trace*.log
+            out/boot/boot.log
+          if-no-files-found: warn
+          retention-days: 30

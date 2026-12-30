@@ -1,0 +1,280 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.63.0",
+  "generated_at_unix": 1798502279,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "www.mozilla.org:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:www.mozilla.org-443",
+      "layer": "tls www.mozilla.org:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 3 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "www.mozilla.org:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "www.mozilla.org",
+          "issuer": "YR1",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "www.mozilla.org"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "cf1482e5c24414e85eb08a6107f5742b2f6ecf42",
+          "aki": "1f2f35be461482cd40b1ae792c5578faf7d468fb",
+          "policies": [
+            "2.23.140.1.2.1"
+          ],
+          "crl_urls": [
+            "http://yr1.c.lencr.org/13.crl"
+          ],
+          "ca_issuer_urls": [
+            "http://yr1.i.lencr.org/"
+          ],
+          "not_before_unix": 1797728292,
+          "not_after_unix": 1805504291,
+          "sha256": "37f5dee8f08b803e9d6dd9b374462bc5b5e0f0603dd3372f7e81750ca47adb89",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "www.mozilla.org",
+            "issuer": "YR1",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "www.mozilla.org"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "cf1482e5c24414e85eb08a6107f5742b2f6ecf42",
+            "aki": "1f2f35be461482cd40b1ae792c5578faf7d468fb",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://yr1.c.lencr.org/13.crl"
+            ],
+            "ca_issuer_urls": [
+              "http://yr1.i.lencr.org/"
+            ],
+            "not_before_unix": 1797728292,
+            "not_after_unix": 1805504291,
+            "sha256": "37f5dee8f08b803e9d6dd9b374462bc5b5e0f0603dd3372f7e81750ca47adb89",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "YR1",
+            "issuer": "Root YR",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "1f2f35be461482cd40b1ae792c5578faf7d468fb",
+            "aki": "dee75b60d0226d40287d3f0d01fea4b552b45194",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://yr.c.lencr.org/"
+            ],
+            "ca_issuer_urls": [
+              "http://yr.i.lencr.org/"
+            ],
+            "not_before_unix": 1756857600,
+            "not_after_unix": 1851551999,
+            "sha256": "13949634d99cd6fd6aa80bc034fefacceb1969feef986586713ecdbb05758d3f",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "Root YR",
+            "issuer": "ISRG Root X1",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "dee75b60d0226d40287d3f0d01fea4b552b45194",
+            "aki": "79b459e67bb6e5e40173800888c81a58f6e99b6e",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://x1.c.lencr.org/"
+            ],
+            "ca_issuer_urls": [
+              "http://x1.i.lencr.org/"
+            ],
+            "not_before_unix": 1778630400,
+            "not_after_unix": 1977782399,
+            "sha256": "072639d0b140d5bffae16ad9c3f6cc6086040621f51ee61a6d46a8915c07cf76",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.mozilla.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-4096",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.mozilla.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:www.mozilla.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:www.mozilla.org-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "www.mozilla.org",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1805504291,
+        "id": "37f5dee8f08b803e9d6dd9b374462bc5b5e0f0603dd3372f7e81750ca47adb89",
+        "rows": [
+          "tls:www.mozilla.org-443"
+        ]
+      },
+      {
+        "subject": "YR1",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1851551999,
+        "id": "13949634d99cd6fd6aa80bc034fefacceb1969feef986586713ecdbb05758d3f",
+        "rows": [
+          "tls:www.mozilla.org-443"
+        ]
+      },
+      {
+        "subject": "Root YR",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1977782399,
+        "id": "072639d0b140d5bffae16ad9c3f6cc6086040621f51ee61a6d46a8915c07cf76",
+        "rows": [
+          "tls:www.mozilla.org-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "www.mozilla.org",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+spec:
+  description: "Comment on merge requests with Post-Quantum Index verdicts and optionally open upgrade merge requests or issues."
+  inputs:
+    mode:
+      description: "comment (merge request check) or upgrade (open upgrade MRs or issues)"
+      default: comment
+    config:
+      description: "Path to the bot config file in the caller repository"
+      default: .github/pq.yml
+    index_source:
+      description: "URL or local path of the Post-Quantum Index v1 JSON"
+      default: https://postquantumindex.org/data/v1/index.json
+    eol_source:
+      description: "URL or local path of the Post-Quantum Index EOL data"
+      default: ""
+    dry_run:
+      description: "Print the comment or upgrade plan without writing to GitLab"
+      default: "false"
+    stage:
+      description: "Pipeline stage for the job"
+      default: test
+    job_name:
+      description: "Job name"
+      default: pq-bot
+    image:
+      description: "pq-bot container image"
+      default: ghcr.io/fakiolinho/pq-bot:0.64.0
+---
+
+"$[[ inputs.job_name ]]":
+  stage: $[[ inputs.stage ]]
+  image:
+    name: $[[ inputs.image ]]
+    entrypoint: [""]
+  variables:
+    PQ_BOT_MODE: $[[ inputs.mode ]]
+    PQ_BOT_CONFIG: $[[ inputs.config ]]
+    PQ_BOT_INDEX_SOURCE: $[[ inputs.index_source ]]
+    PQ_BOT_EOL_SOURCE: $[[ inputs.eol_source ]]
+    PQ_BOT_DRY_RUN: $[[ inputs.dry_run ]]
+  script:
+    - |
+      set -eu
+      args=(--provider gitlab --mode "$PQ_BOT_MODE" --config "$PQ_BOT_CONFIG" --index-source "$PQ_BOT_INDEX_SOURCE")
+      if [ -n "$PQ_BOT_EOL_SOURCE" ]; then args+=(--eol-source "$PQ_BOT_EOL_SOURCE"); fi
+      case "$PQ_BOT_DRY_RUN" in true|TRUE|1|yes) args+=(--dry-run) ;; esac
+      python3 /opt/pq-bot/pq_bot.py "${args[@]}"

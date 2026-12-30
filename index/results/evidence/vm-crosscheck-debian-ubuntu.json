@@ -1,0 +1,53 @@
+{
+  "format": "postquantumindex-report-evidence/1",
+  "report": "vm-crosscheck-debian-ubuntu",
+  "published_at": "2026-12-26",
+  "claim": "On real EC2 VMs, Debian 13 negotiates X25519MLKEM768 by default, while Ubuntu 24.04 LTS's OpenSSL 3.0 does not support the group.",
+  "verification_tool": "Temporary EC2 instances and local OpenSSL 3.6.1 27 Jan 2026 (Library: OpenSSL 3.6.1 27 Jan 2026) s_client handshakes",
+  "measured_cases": [
+    "debian/13/server/default/test-image",
+    "ubuntu/24.04/server/default/test-image"
+  ],
+  "checks": [
+    {
+      "subject": "Debian 13 EC2 VM (ami-0ad08ee71da633a8c)",
+      "method": "OpenSSL s_server on the EC2 instance; local OpenSSL 3.6.1 s_client handshakes",
+      "observed": [
+        "OS=\"Debian GNU/Linux 13 (trixie)\"",
+        "OPENSSL=OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+        "SERVER_STARTED",
+        "default handshake: Negotiated TLS1.3 group: X25519MLKEM768; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384",
+        "client offering only X25519MLKEM768: Negotiated TLS1.3 group: X25519MLKEM768; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384"
+      ],
+      "instance": {
+        "product": "debian",
+        "version": "13",
+        "ami": "ami-0ad08ee71da633a8c",
+        "ami_name": "debian-13-amd64-20261217-2695",
+        "region": "us-east-1",
+        "type": "t3.micro"
+      }
+    },
+    {
+      "subject": "Ubuntu 24.04 LTS EC2 VM (ami-0bc61800db4b2b4d5)",
+      "method": "OpenSSL s_server on the EC2 instance; local OpenSSL 3.6.1 s_client handshakes",
+      "observed": [
+        "OS=\"Ubuntu 24.04.5 LTS\"",
+        "OPENSSL=OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)",
+        "SERVER_STARTED",
+        "default handshake: Peer Temp Key: X25519, 253 bits; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384",
+        "client offering only X25519MLKEM768: Negotiated TLS1.3 group: <NULL>; New, (NONE), Cipher is (NONE); C0995BFC01000000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:ssl/record/rec_layer_s3.c:918:SSL alert number 40"
+      ],
+      "instance": {
+        "product": "ubuntu",
+        "version": "24.04",
+        "ami": "ami-0bc61800db4b2b4d5",
+        "ami_name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261218",
+        "region": "us-east-1",
+        "type": "t3.micro"
+      }
+    }
+  ],
+  "limitations": "One temporary EC2 instance per distribution in us-east-1, public AMI at run time; not a test of other regions, architectures or package variants.",
+  "generated_by": "scripts/ec2-vm-crosscheck.py"
+}

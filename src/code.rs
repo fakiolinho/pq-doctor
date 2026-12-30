@@ -4910,7 +4910,7 @@ fn combine_image_status(a: Status, b: Status) -> Status {
     }
 }
 
-fn deploy_runtime_row(src: &Source) -> Option<Finding> {
+fn deploy_runtime_row(src: &Source, index: Option<&crate::code_deploy::Index>) -> Option<Finding> {
     let present =
         src.deploy.files > 0 || !src.docker_stages.is_empty() || !src.compose_images.is_empty();
     if !present {
@@ -4942,7 +4942,8 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
     // Final runtime stage(s) first, then build stages.
     stages.sort_by_key(|s| !s.final_stage);
     for stage in stages {
-        let assessment = crate::code_deploy::assess_image(&stage.image, !stage.final_stage);
+        let assessment =
+            crate::code_deploy::assess_image_with_index(&stage.image, !stage.final_stage, index);
         let alias = stage
             .stage
             .as_deref()
@@ -4955,7 +4956,7 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
                 name: format!("{}:{}", stage.path, stage.line),
                 status: item_status,
                 detail: format!(
-                    "final runtime stage FROM {}{alias} — {}",
+                    "final runtime stage FROM {}{alias}: {}",
                     stage.image, assessment.note
                 ),
             });
@@ -4964,27 +4965,27 @@ fn deploy_runtime_row(src: &Source) -> Option<Finding> {
                 name: format!("{}:{}", stage.path, stage.line),
                 status: item_status,
                 detail: format!(
-                    "build stage FROM {}{alias} — {}",
+                    "build stage FROM {}{alias}: {}",
                     stage.image, assessment.note
                 ),
             });
         }
     }
     for image in &src.compose_images {
-        let assessment = crate::code_deploy::assess_image(&image.image, false);
+        let assessment = crate::code_deploy::assess_image_with_index(&image.image, false, index);
         let item_status = (assessment.status != Status::Info).then_some(assessment.status);
         compose_items.push(Item {
             name: format!("{}:{}", image.path, image.line),
             status: item_status,
             detail: format!(
-                "compose service '{}' image {} — {}",
+                "compose service '{}' image {}: {}",
                 image.service, image.image, assessment.note
             ),
         });
     }
     if src.docker_stages.iter().all(|s| !s.final_stage) && !src.compose_images.is_empty() {
         for image in &src.compose_images {
-            let a = crate::code_deploy::assess_image(&image.image, false);
+            let a = crate::code_deploy::assess_image_with_index(&image.image, false, index);
             status = combine_image_status(status, a.status);
         }
     }
@@ -5125,8 +5126,16 @@ pub fn find_root(path: &Path) -> Result<PathBuf> {
 }
 
 /// Scan `root` (source, shell, C/Apple, JVM, Terraform or CloudFormation)
-/// read-only. No network, no shell.
+/// read-only, without the index lookup used by the internal tests.
+#[cfg(test)]
 pub fn scan(root: &Path) -> Result<Scan> {
+    scan_with_index(root, None)
+}
+
+/// Scan `root` read-only, optionally consulting a loaded Post-Quantum Index
+/// dataset for Dockerfile and Compose images. The caller is responsible for
+/// loading the index (the CLI fetches it only with `--online`).
+pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -> Result<Scan> {
     let root = find_root(root)?;
     if !root.is_dir() {
         bail!("{} is not a directory", root.display());
@@ -5265,7 +5274,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
     if let Some(f) = cloudformation_runtime_row(&src) {
         findings.push(f);
     }
-    if let Some(f) = deploy_runtime_row(&src) {
+    if let Some(f) = deploy_runtime_row(&src, index) {
         findings.push(f);
     }
 
@@ -5304,6 +5313,11 @@ pub fn scan(root: &Path) -> Result<Scan> {
         .as_deref()
         .or(composer.laravel.as_deref())
         .unwrap_or("not detected");
+    let mode = if index.is_some() {
+        "read-only; Post-Quantum Index consulted"
+    } else {
+        "read-only, offline"
+    };
     let footer = if has_node
         || has_go
         || has_java
@@ -5453,12 +5467,12 @@ pub fn scan(root: &Path) -> Result<Scan> {
             stacks.join("; ")
         };
         format!(
-            "Scanned {scanned_text} under {} (read-only, offline); {stacks_text}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
+            "Scanned {scanned_text} under {} ({mode}); {stacks_text}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
             root.display()
         )
     } else {
         format!(
-            "Scanned {} PHP file(s) under {} (read-only, offline); Laravel: {}, PHP: {}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
+            "Scanned {} PHP file(s) under {} ({mode}); Laravel: {}, PHP: {}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
             src.php_files,
             root.display(),
             laravel,

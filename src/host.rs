@@ -78,6 +78,90 @@ fn httpie_finding(off: bool) -> Option<Finding> {
     Some(row)
 }
 
+/// Node-based package managers: `npm`, `yarn` and `pnpm` run on Node.js, so
+/// their outbound TLS is the Node.js runtime they use. Run the tool's own
+/// version command and measure Node's outbound TLS stack once per tool.
+fn package_manager_finding(layer: &str, label: &str, bin: &str, off: bool) -> Option<Finding> {
+    let version = run(bin, &["--version"], off)?;
+    let version = first_line(&version).trim().to_string();
+    if !version.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let node_version = run("node", &["-p", "process.version"], off)
+        .map(|o| first_line(&o).trim().to_string())
+        .filter(|v| !v.is_empty());
+    let out = run(
+        "node",
+        &["-e", &snippet(NODE_SNIPPET)],
+        snippet_offline("node"),
+    )?;
+    let lib = field(&out, "openssl");
+    let trace = out.contains("kex=").then_some(out.as_str());
+    let mut row = outbound_finding(layer, lib, trace);
+    let runtime = node_version
+        .map(|v| format!(" on Node.js {v}"))
+        .unwrap_or_default();
+    row.detail = format!("{label} {version}{runtime}: {}", row.detail);
+    Some(row)
+}
+
+/// Bun is its own JavaScript runtime with BoringSSL. BoringSSL does not
+/// expose a comparable version number, so offline runs are unknown and
+/// `--online` tests the group actually negotiated.
+fn bun_finding(off: bool) -> Option<Finding> {
+    let version = run("bun", &["--version"], off)?;
+    let version = first_line(&version).trim().to_string();
+    if !version.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let out = run(
+        "bun",
+        &["-e", &snippet(BUN_SNIPPET)],
+        snippet_offline("bun"),
+    )?;
+    let lib = field(&out, "boringssl")
+        .filter(|v| !v.is_empty())
+        .map(|v| format!("BoringSSL {v}"));
+    let trace = out.contains("kex=").then_some(out.as_str());
+    let mut row = outbound_finding("Bun outbound", lib.as_deref(), trace);
+    row.detail = format!("Bun {version}: {}", row.detail);
+    Some(row)
+}
+
+/// Deno runs its own Rust TLS stack. Its version output does not name the
+/// provider, so offline runs are unknown and `--online` tests the group.
+fn deno_finding(off: bool) -> Option<Finding> {
+    let version = run("deno", &["--version"], off)?;
+    let first = first_line(&version);
+    let version = first
+        .strip_prefix("deno ")
+        .unwrap_or(first)
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_string();
+    if version.is_empty() {
+        return None;
+    }
+    let out = if snippet_offline("deno") {
+        run(
+            "deno",
+            &["eval", "console.log('deno=' + Deno.version.deno)"],
+            true,
+        )
+    } else {
+        run(
+            "deno",
+            &["eval", "--allow-net", &snippet(DENO_SNIPPET)],
+            false,
+        )
+    }?;
+    let trace = out.contains("kex=").then_some(out.as_str());
+    let mut row = outbound_finding("Deno outbound", Some("rustls"), trace);
+    row.detail = format!("Deno {version}: {}", row.detail);
+    Some(row)
+}
+
 fn which_bin(name: &str) -> Option<std::path::PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
@@ -225,6 +309,11 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
         mlkem1024_key_exchange: p.mlkem1024.clone().and_then(Result::ok),
         mlkem1024_refused: p.mlkem1024.clone().and_then(Result::err),
         mlkem1024_preferred: p.mlkem1024_preferred.clone(),
+        mlkem768_key_exchange: p.mlkem768.clone().and_then(Result::ok),
+        mlkem768_refused: p.mlkem768.clone().and_then(Result::err),
+        tls12_key_exchange: p.tls12.clone().and_then(Result::ok),
+        tls12_refused: p.tls12.clone().and_then(Result::err),
+        group_probes: p.group_probes.clone(),
         signature: p.auth_scheme.clone(),
         cert: p.cert.clone(),
         ..Default::default()
@@ -669,6 +758,29 @@ if (!process.env.PQD_OFFLINE) {
 }
 "#;
 
+const BUN_SNIPPET: &str = r#"
+const v = process.versions;
+console.log('boringssl=' + (v.boringssl || ''));
+if (!process.env.PQD_OFFLINE) {
+  try {
+    const r = await fetch('__URL__');
+    console.log(await r.text());
+  } catch (e) {
+    console.log('error=' + e.message);
+  }
+}
+"#;
+
+const DENO_SNIPPET: &str = r#"
+console.log('deno=' + Deno.version.deno);
+try {
+  const r = await fetch('__URL__');
+  console.log(await r.text());
+} catch (e) {
+  console.log('error=' + e.message);
+}
+"#;
+
 const PY_SNIPPET: &str = r#"
 import os, ssl, urllib.request
 print('openssl=' + ssl.OPENSSL_VERSION)
@@ -736,6 +848,11 @@ pub const OUTBOUND_CLIENTS: &[&str] = &[
     "HTTPie (http)",
     "PHP (curl extension)",
     "Node.js",
+    "npm",
+    "Yarn",
+    "pnpm",
+    "Bun",
+    "Deno",
     "Python",
     "Ruby",
     "Homebrew's curl and Ruby",
@@ -1058,6 +1175,23 @@ pub fn audit(opts: &Options) -> Vec<Finding> {
                 }
             }
             p
+        }),
+        Box::new(move || {
+            crate::progress::step(
+                "Checking outbound HTTPS from JavaScript runtimes and package managers",
+            );
+            Part::of(
+                [
+                    package_manager_finding("npm outbound", "npm", "npm", off),
+                    package_manager_finding("Yarn outbound", "Yarn", "yarn", off),
+                    package_manager_finding("pnpm outbound", "pnpm", "pnpm", off),
+                    bun_finding(off),
+                    deno_finding(off),
+                ]
+                .into_iter()
+                .flatten()
+                .collect(),
+            )
         }),
         Box::new(move || {
             crate::progress::step("Checking outbound HTTPS from Python");

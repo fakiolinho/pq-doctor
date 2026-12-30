@@ -1,0 +1,140 @@
+{
+  "format": "postquantumindex-lab-selfcheck/1",
+  "report": "pqc-tls-lab-selfcheck",
+  "published_at": "2026-12-28",
+  "tool": {
+    "name": "pq-doctor",
+    "version": "0.64.0",
+    "build_commit": "2f95c8852fb19bd6bef0490ac9685a14f8f26463",
+    "invocation": "pq-doctor probe <endpoint>:443 --json --enumerate-groups (release 0.64.0 image sha256:0c39ae2774424d76fd5d03f75d4999fd5a907e44397650ae9d324194a0fc4aba)"
+  },
+  "dataset": {
+    "title": "A Ground-Truth Lab Dataset for Testing How TLS Scanners Report ML-KEM Key Exchange",
+    "authors": [
+      "Georgios Feretzakis",
+      "Alexandros Papaspyridis"
+    ],
+    "arxiv": "https://arxiv.org/abs/2612.05462",
+    "dataset_doi": "https://doi.org/10.5281/zenodo.24372079",
+    "repository": "https://github.com/securagenai/pqc-tls-benchmark-dataset",
+    "version": "2.0.0",
+    "ground_truth_version": "v2",
+    "lab_image": "ghcr.io/securagenai/pqc-tls-lab:2.0.0",
+    "lab_image_digest": "sha256:c90cf3190a5333b3e8a2484ca9752b024ec1839f228e0b49026c310a8cae7d2a",
+    "endpoints_scored": 16,
+    "accuracy_cells": 144,
+    "note": "The paper's primary experiment used twelve endpoints and four tools. This self-check uses the public v2.0.0 reusable lab (sixteen scored endpoints) and the dataset's official selfcheck_v2.py.",
+    "commit": "8c4238c7658fa6747f22ce30091e8d09c416dc22"
+  },
+  "conditions": {
+    "server_stack": "All 16 endpoints run nginx with OpenSSL 3.5.7.",
+    "score_scope": "The score shows agreement on known endpoints, not expected accuracy elsewhere.",
+    "harness_mode": "The Post-Quantum Index harness does not use --enumerate-groups; this self-check uses the opt-in enumeration mode."
+  },
+  "score": {
+    "strict": {
+      "correct": 144,
+      "wrong": 0,
+      "abstained": 0,
+      "descriptive_only": 0
+    },
+    "lenient": {
+      "correct": 144,
+      "wrong": 0,
+      "abstained": 0,
+      "descriptive_only": 0
+    }
+  },
+  "by_question": {
+    "x25519mlkem768_supported": {
+      "correct": 16
+    },
+    "secp256r1mlkem768_supported": {
+      "correct": 16
+    },
+    "secp384r1mlkem1024_supported": {
+      "correct": 16
+    },
+    "mlkem768_supported": {
+      "correct": 16
+    },
+    "mlkem1024_supported": {
+      "correct": 16
+    },
+    "any_hybrid_supported": {
+      "correct": 16
+    },
+    "any_pq_pure_supported": {
+      "correct": 16
+    },
+    "tls12_handshake_succeeds": {
+      "correct": 16
+    },
+    "tls13_handshake_succeeds": {
+      "correct": 16
+    }
+  },
+  "changes": {
+    "base_commit": "785267d97c7a146dc39de8cf29132c77f7992ee2",
+    "summary": "pq-doctor 0.64.0 includes --enumerate-groups (introduced in 0.63.0): one independent TLS 1.3 handshake per named group (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024) plus an independent TLS 1.2 handshake, without gating. Evidence records group_probes; only a TLS alert counts as refused, while timeout/reset/closed stays unknown. Default scans remain light.",
+    "tests": [
+      "tls::tests::enumeration_probes_every_group_without_gating",
+      "tls::tests::enumeration_classifies_only_alerts_as_refused",
+      "profile::enumerate_groups_records_independent_group_probes"
+    ],
+    "release_commit": "2f95c8852fb19bd6bef0490ac9685a14f8f26463",
+    "mapping_history": "The answer mapping changed between runs, after earlier scores were known; the ground truth was public throughout. The final mapping maps group_probes and TLS 1.2 evidence as follows: accepted -> yes, refused -> no, unknown -> unknown; aggregates are ORs over the three hybrid or two pure groups; tls13 uses the mixed handshake version or any accepted group; tls12 uses the independent probe."
+  },
+  "mapping": {
+    "x25519mlkem768_supported": "group_probes X25519MLKEM768: accepted=yes, refused=no, unknown=unknown",
+    "secp256r1mlkem768_supported": "group_probes SecP256r1MLKEM768: accepted=yes, refused=no, unknown=unknown",
+    "secp384r1mlkem1024_supported": "group_probes SecP384r1MLKEM1024: accepted=yes, refused=no, unknown=unknown",
+    "mlkem768_supported": "group_probes MLKEM768: accepted=yes, refused=no, unknown=unknown",
+    "mlkem1024_supported": "group_probes MLKEM1024: accepted=yes, refused=no, unknown=unknown",
+    "any_hybrid_supported": "OR of X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024; no only if all three refused, unknown if any unknown and none accepted",
+    "any_pq_pure_supported": "OR of MLKEM768 and MLKEM1024; no only if both refused, unknown if any unknown and none accepted",
+    "tls12_handshake_succeeds": "yes when the independent TLS 1.2-only handshake completed; no when refused or TLS 1.2 unavailable; unknown on timeout/reset/closed",
+    "tls13_handshake_succeeds": "yes when the mixed handshake used TLS 1.3 or any group probe was accepted; no when the mixed handshake used TLS 1.2 or the server does not speak TLS 1.3; otherwise unknown"
+  },
+  "limitations": [
+    "This is the dataset's self-check against the 144 accuracy cells, not part of the authors' scored results and not a certification.",
+    "The 48 behaviour cells (browser-like outcome, classical forced by HelloRetryRequest, retry behaviour) are not answered yet and are outside this self-check; --enumerate-groups does not cover them.",
+    "The tool was revised between three runs against the same 16 endpoints: 88 correct, then 131 correct, then 144 correct, with 0 wrong and the remaining cells abstained in the first two runs. All 16 endpoints run nginx with OpenSSL 3.5.7; the score shows agreement on known endpoints, not expected accuracy elsewhere. No held-out endpoints were available.",
+    "The dataset is v2.0.0 with sixteen scored endpoints; the paper's primary experiment covered twelve v1 endpoints and four other scanners.",
+    "Endpoint history is still one day deep; no trend claims are made.",
+    "The tool version is the tagged release 0.64.0, verified on 2026-12-29 on a fresh Ubuntu 24.04 VM with the published pq-doctor container image digest sha256:0c39ae2774424d76fd5d03f75d4999fd5a907e44397650ae9d324194a0fc4aba.",
+    "The Post-Quantum Index harness does not use --enumerate-groups; this self-check uses that opt-in mode."
+  ],
+  "files": {
+    "answers": "pqc-tls-lab/answers-v2.json",
+    "selfcheck_report": "pqc-tls-lab/selfcheck-v2/report.json",
+    "selfcheck_summary": "pqc-tls-lab/selfcheck-v2/summary.md",
+    "raw_probes": "pqc-tls-lab/raw/",
+    "run1": "pqc-tls-lab/selfcheck-run1/",
+    "run2": "pqc-tls-lab/selfcheck-run2/"
+  },
+  "previous_runs": [
+    {
+      "run": 1,
+      "commit": "f4c7f060f8a808e84d9b0e13d1e0e6aa30990b6d",
+      "tool_version": "0.62.1",
+      "correct": 88,
+      "wrong": 0,
+      "abstained": 56,
+      "answers": "pqc-tls-lab/selfcheck-run1/answers-v2.json",
+      "selfcheck_report": "pqc-tls-lab/selfcheck-run1/report.json",
+      "selfcheck_summary": "pqc-tls-lab/selfcheck-run1/summary.md"
+    },
+    {
+      "run": 2,
+      "commit": "8b827e9c92131019b1eb408742b0f8a79ace8496",
+      "tool_version": "0.62.1+local.2026-12-28",
+      "correct": 131,
+      "wrong": 0,
+      "abstained": 13,
+      "answers": "pqc-tls-lab/selfcheck-run2/answers-v2.json",
+      "selfcheck_report": "pqc-tls-lab/selfcheck-run2/report.json",
+      "selfcheck_summary": "pqc-tls-lab/selfcheck-run2/summary.md"
+    }
+  ]
+}

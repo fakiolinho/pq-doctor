@@ -5,14 +5,37 @@ homepage: https://ubuntu.com/
 versions_source: https://endoflife.date/api/ubuntu.json
 security_contact: security@ubuntu.com
 wave: 1
+line_depth: 2
 usage_rank: 1
 summary: Ubuntu LTS with the distribution's OpenSSL, nginx, OpenSSH and system curl.
 check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
+added_at: '2026-12-25'
 cases:
 - version: '24.04'
   platform: docker.io/library/ubuntu:24.04
+  role: server
+  harness: host
+  check: system-openssl
+  config: default
+  variant: test-image
+- version: '26.04'
+  platform: docker.io/library/ubuntu:26.04
+  role: server
+  harness: host
+  check: system-openssl
+  config: default
+  variant: test-image
+- version: '26.10'
+  platform: docker.io/library/ubuntu:26.10
+  role: server
+  harness: host
+  check: system-openssl
+  config: default
+  variant: test-image
+- version: '22.04'
+  platform: docker.io/library/ubuntu:22.04
   role: server
   harness: host
   check: system-openssl
@@ -27,3 +50,10 @@ cause: The distribution inherits the negotiated group from its system OpenSSL bu
   Check yours with `openssl version`.
 tls_library: OpenSSL
 tls_probe: openssl version
+lts_versions:
+- '22.04'
+- '24.04'
+- '26.04'
+usage:
+  source: dockerhub
+  repository: library/ubuntu

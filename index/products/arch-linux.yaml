@@ -5,11 +5,13 @@ homepage: https://archlinux.org/
 versions_source: https://archlinux.org/releases/
 security_contact: https://wiki.archlinux.org/title/Security
 wave: 1
+line_depth: 1
 usage_rank: 11
 summary: Arch Linux rolling release with current OpenSSL, nginx, OpenSSH and curl.
 check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "${BUILD_ID:-rolling}"
 published: true
+added_at: '2026-12-25'
 cases:
 - version: rolling
   platform: docker.io/library/archlinux:latest
@@ -24,3 +26,6 @@ cause: The distribution inherits the negotiated group from its system OpenSSL bu
   Check yours with `openssl version`.
 tls_library: OpenSSL
 tls_probe: openssl version
+usage:
+  source: dockerhub
+  repository: library/archlinux

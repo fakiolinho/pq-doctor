@@ -5,12 +5,13 @@ homepage: https://curl.se/
 versions_source: https://endoflife.date/api/curl.json
 security_contact: https://curl.se/dev/vulnerability-report.html
 wave: 2
+line_depth: 1
 usage_rank: 9
-summary: curl command-line HTTPS client built against its bundled OpenSSL and default
-  TLS settings.
-check_command: curl https://your-server/cdn-cgi/trace
+summary: curl command-line HTTPS client built against its bundled OpenSSL and default TLS settings.
+check_command: pq-doctor scan --online
 version_command: curl --version
 published: true
+added_at: '2026-12-26'
 cases:
 - version: '8.13'
   platform: docker.io/curlimages/curl:8.13.0
@@ -134,7 +135,9 @@ cases:
   variant: alpine
 asserted: []
 artifact_label: The official curlimages/curl {version} Docker image
-cause: curl inherits the negotiated group from the OpenSSL build in its image. Check
-  yours with `curl --version`.
+cause: curl uses the OpenSSL build in its image; the curl version itself is not the TLS stack. Check yours with `curl --version`.
 tls_library: OpenSSL
 tls_probe: curl --version | head -1 | sed -n 's/.*OpenSSL\/\([^ ]*\).*/OpenSSL \1/p'
+usage:
+  source: dockerhub
+  repository: curlimages/curl

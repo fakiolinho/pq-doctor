@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.63.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "not_pq",
+      "detail": "TLS negotiated secp384r1",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: write EPROTO 48528382147F0000:error:0A000410:SSL routines:ssl3_read_bytes:sslv3 alert handshake failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:1601:SSL alert number 40",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "secp384r1"
+      }
+    }
+  ]
+}

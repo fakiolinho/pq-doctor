@@ -1,0 +1,366 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798630467,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "api.binance.com:443",
+  "hostname": "ip-10-0-139-79",
+  "machine_id": "f5dfbcbb90fe91859a1758deeff9c5795ba501072a614621d3b1a1d0905cdf8b",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:api.binance.com-443",
+      "layer": "tls api.binance.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 4 certificates, issues: chain certificate (DigiCert TLS RSA4096 Root G5) issuer does not match the next certificate's subject (DigiCert Global Root CA); chain certificate (DigiCert TLS RSA4096 Root G5) signature does not verify with the next certificate's key; chain certificate (DigiCert Global Root CA) uses legacy signature algorithm sha1WithRSAEncryption",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "api.binance.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "timed out: no answer within the timeout",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "*.binance.com",
+          "issuer": "GeoTrust G5 TLS RSA4096 SHA384 2022 CA1",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth",
+            "clientAuth"
+          ],
+          "sans": [
+            "*.binance.com",
+            "binance.com"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "13836ad2f1b902454acd52a075677956b508b875",
+          "aki": "9894461f9841cc6fd41464dd8a177d9d3aec154b",
+          "policies": [
+            "2.23.140.1.2.2"
+          ],
+          "crl_urls": [
+            "http://crl3.digicert.com/GeoTrustG5TLSRSA4096SHA3842022CA1.crl",
+            "http://crl4.digicert.com/GeoTrustG5TLSRSA4096SHA3842022CA1.crl"
+          ],
+          "ocsp_urls": [
+            "http://ocsp.digicert.com"
+          ],
+          "ca_issuer_urls": [
+            "http://cacerts.digicert.com/GeoTrustG5TLSRSA4096SHA3842022CA1.crt"
+          ],
+          "not_before_unix": 1795132800,
+          "not_after_unix": 1812326399,
+          "sha256": "bad7ef5f40270eb2476544e2656043f4501d1e18077a00492612f2f9258ecea7",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "*.binance.com",
+            "issuer": "GeoTrust G5 TLS RSA4096 SHA384 2022 CA1",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "sans": [
+              "*.binance.com",
+              "binance.com"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "13836ad2f1b902454acd52a075677956b508b875",
+            "aki": "9894461f9841cc6fd41464dd8a177d9d3aec154b",
+            "policies": [
+              "2.23.140.1.2.2"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/GeoTrustG5TLSRSA4096SHA3842022CA1.crl",
+              "http://crl4.digicert.com/GeoTrustG5TLSRSA4096SHA3842022CA1.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/GeoTrustG5TLSRSA4096SHA3842022CA1.crt"
+            ],
+            "not_before_unix": 1795132800,
+            "not_after_unix": 1812326399,
+            "sha256": "bad7ef5f40270eb2476544e2656043f4501d1e18077a00492612f2f9258ecea7",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "GeoTrust G5 TLS RSA4096 SHA384 2022 CA1",
+            "issuer": "DigiCert TLS RSA4096 Root G5",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "9894461f9841cc6fd41464dd8a177d9d3aec154b",
+            "aki": "51331ced3640af17d325cd6968f2af4e233eb341",
+            "policies": [
+              "2.16.840.1.114412.2.1",
+              "2.23.140.1.1",
+              "2.23.140.1.2.1",
+              "2.23.140.1.2.2",
+              "2.23.140.1.2.3"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertTLSRSA4096RootG5.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertTLSRSA4096RootG5.crt"
+            ],
+            "not_before_unix": 1653523200,
+            "not_after_unix": 1969142399,
+            "sha256": "0030c68c53fc05237fcc7ab6017d81febba06315526c57f7e72907c87b982b61",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert TLS RSA4096 Root G5",
+            "issuer": "DigiCert Global Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "51331ced3640af17d325cd6968f2af4e233eb341",
+            "aki": "4e2254201895e6e36ee60ffafab912ed06178f39",
+            "policies": [
+              "2.5.29.32.0"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertGlobalRootG2.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertGlobalRootG2.crt"
+            ],
+            "not_before_unix": 1774915200,
+            "not_after_unix": 2090534399,
+            "sha256": "60c2666da5e2332170e1d3bfcd95bf8c9a6d4e63473f3a8bbb8cf42b3f9f038a",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": false,
+            "signature_verified": false,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert Global Root CA",
+            "issuer": "DigiCert Global Root CA",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha1WithRSAEncryption",
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "03de503556d14cbb66f0a3e21b1bc397b23dd155",
+            "aki": "03de503556d14cbb66f0a3e21b1bc397b23dd155",
+            "not_before_unix": 1163116800,
+            "not_after_unix": 1952035200,
+            "sha256": "4348a0e9444c78cb265e058d5e8944b4d84f9662bd26db257f8934a443c70161",
+            "pq": false,
+            "ca": true,
+            "self_signed": true,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": false,
+        "chain_issues": [
+          "chain certificate (DigiCert TLS RSA4096 Root G5) issuer does not match the next certificate's subject (DigiCert Global Root CA)",
+          "chain certificate (DigiCert TLS RSA4096 Root G5) signature does not verify with the next certificate's key",
+          "chain certificate (DigiCert Global Root CA) uses legacy signature algorithm sha1WithRSAEncryption"
+        ],
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-4096",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha1WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha384WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "*.binance.com",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1812326399,
+        "id": "bad7ef5f40270eb2476544e2656043f4501d1e18077a00492612f2f9258ecea7",
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert Global Root CA",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha1WithRSAEncryption",
+        "not_after_unix": 1952035200,
+        "id": "4348a0e9444c78cb265e058d5e8944b4d84f9662bd26db257f8934a443c70161",
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "subject": "GeoTrust G5 TLS RSA4096 SHA384 2022 CA1",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 1969142399,
+        "id": "0030c68c53fc05237fcc7ab6017d81febba06315526c57f7e72907c87b982b61",
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert TLS RSA4096 Root G5",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 2090534399,
+        "id": "60c2666da5e2332170e1d3bfcd95bf8c9a6d4e63473f3a8bbb8cf42b3f9f038a",
+        "rows": [
+          "tls:api.binance.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "api.binance.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

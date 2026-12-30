@@ -1,0 +1,17 @@
+# PQ index host fixture: WireGuard with one wg-quick peer configuration.
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+ARG PQ_DOCTOR_BINARY=dist/pq-doctor
+RUN apk add --no-cache wireguard-tools \
+    && mkdir -p /etc/wireguard \
+    && printf '%s\n' \
+       '[Interface]' \
+       'PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' \
+       'Address = 10.0.0.2/32' \
+       '' \
+       '[Peer]' \
+       'PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' \
+       'AllowedIPs = 0.0.0.0/0' \
+       > /etc/wireguard/wg0.conf
+COPY ${PQ_DOCTOR_BINARY} /usr/local/bin/pq-doctor
+RUN chmod +x /usr/local/bin/pq-doctor
+CMD ["sh", "-c", "pq-doctor --brief"]

@@ -19,9 +19,15 @@
 //! - Rows inferred from versions are never ready: a library that can do
 //!   ML-KEM-1024 doesn't show that it's configured to.
 //!
+//! `fips` is the FIPS 203 algorithm profile: ML-KEM must be the final
+//! standardised ML-KEM (FIPS 203), not draft Kyber, and must be evidenced by
+//! a real handshake or explicit configuration, not inferred from a version.
+//! It checks the algorithm/group names only; it does not verify CMVP
+//! validation, a FIPS provider being active, or symmetric algorithms.
+//!
 //! Sources: NSA, "Announcing the Commercial National Security Algorithm
 //! Suite 2.0" and the CNSA 2.0 FAQ; the drafts above. See
-//! docs/guides/cnsa2.md.
+//! docs/guides/cnsa2.md and docs/guides/fips.md.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -35,6 +41,8 @@ pub enum Profile {
     Pq,
     /// CNSA 2.0 key establishment: only ML-KEM-1024 is PQ ready.
     Cnsa2,
+    /// FIPS 203 algorithm profile: final ML-KEM only, evidenced by handshake or config.
+    Fips,
 }
 
 impl Profile {
@@ -43,6 +51,7 @@ impl Profile {
         match self {
             Profile::Pq => "pq",
             Profile::Cnsa2 => "cnsa2",
+            Profile::Fips => "fips",
         }
     }
 
@@ -51,6 +60,7 @@ impl Profile {
         match self {
             Profile::Pq => "PQ",
             Profile::Cnsa2 => "CNSA 2.0",
+            Profile::Fips => "FIPS 203",
         }
     }
 }
@@ -66,6 +76,7 @@ pub fn set(p: Profile) {
 pub fn current() -> Profile {
     match CURRENT.load(Ordering::Relaxed) {
         1 => Profile::Cnsa2,
+        2 => Profile::Fips,
         _ => Profile::Pq,
     }
 }
@@ -101,6 +112,12 @@ const IKE_RULE: &str =
 /// reason; what pq-doctor can't test is unknown. Idempotent.
 pub fn apply(findings: &mut [Finding], p: Profile, os: &crate::heal::Os) {
     if p == Profile::Pq {
+        return;
+    }
+    if p == Profile::Fips {
+        for f in findings.iter_mut() {
+            judge_fips(f);
+        }
         return;
     }
     for f in findings.iter_mut() {
@@ -307,6 +324,154 @@ fn judge_cnsa2(f: &mut Finding) {
     verdict(f, Status::NotPq, why);
 }
 
+const FIPS_MARK: &str = " [FIPS]";
+
+/// Final FIPS 203 ML-KEM name, not a pre-standard Kyber draft.
+fn is_final_mlkem(name: &str) -> bool {
+    let n = name.to_ascii_uppercase().replace(['-', '_'], "");
+    n.contains("MLKEM") && !n.contains("KYBER") && !n.contains("DRAFT") && !n.contains("SNTRUP")
+}
+
+fn fips_verdict(f: &mut Finding, status: Status, why: String) {
+    f.status = status;
+    f.detail = format!("{}; {why}{FIPS_MARK}", f.detail);
+}
+
+fn judge_fips(f: &mut Finding) {
+    if f.detail.ends_with(FIPS_MARK) || matches!(f.status, Status::Info) {
+        return;
+    }
+    let e = f.evidence.clone().unwrap_or_default();
+    let note = "FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified";
+    if e.protocol == "tls" {
+        if let Some(kx) = e.key_exchange.as_deref() {
+            if is_final_mlkem(kx) {
+                fips_verdict(
+                    f,
+                    Status::Pq,
+                    format!("negotiates final ML-KEM {kx} ({note})"),
+                );
+            } else if kx.to_ascii_uppercase().contains("KYBER") {
+                fips_verdict(
+                    f,
+                    Status::NotPq,
+                    format!(
+                        "negotiated draft Kyber group {kx}, not final FIPS 203 ML-KEM ({note})"
+                    ),
+                );
+            } else {
+                fips_verdict(
+                    f,
+                    Status::NotPq,
+                    format!("negotiated {kx}, not final FIPS 203 ML-KEM ({note})"),
+                );
+            }
+            return;
+        }
+        if let Some(kx) = e.pq_key_exchange.as_deref() {
+            if is_final_mlkem(kx) {
+                fips_verdict(f, Status::NotPq, format!("default handshake is not final ML-KEM; only PQ-only clients get {kx} ({note})"));
+            } else {
+                fips_verdict(
+                    f,
+                    Status::NotPq,
+                    format!("PQ-only handshake offered {kx}, not final FIPS 203 ML-KEM ({note})"),
+                );
+            }
+            return;
+        }
+        if f.status == Status::Unknown {
+            return;
+        }
+    }
+    if e.protocol == "ssh" || f.check.starts_with("ssh") {
+        if e.ssh_kex.is_empty() {
+            if f.status != Status::Unknown {
+                fips_verdict(
+                    f,
+                    Status::Unknown,
+                    format!("the server's key exchange list wasn't read ({note})"),
+                );
+            }
+            return;
+        }
+        if let Some(kex) = e.ssh_kex.iter().find(|k| is_final_mlkem(k)) {
+            fips_verdict(f, Status::Pq, format!("offers final ML-KEM {kex} ({note})"));
+        } else if let Some(kex) = e
+            .ssh_kex
+            .iter()
+            .find(|k| k.to_ascii_uppercase().contains("KYBER"))
+        {
+            fips_verdict(
+                f,
+                Status::NotPq,
+                format!("offers only draft Kyber {kex}, not final FIPS 203 ML-KEM ({note})"),
+            );
+        } else {
+            fips_verdict(
+                f,
+                Status::NotPq,
+                format!("does not offer final FIPS 203 ML-KEM ({note})"),
+            );
+        }
+        return;
+    }
+    if f.status == Status::Unknown {
+        return;
+    }
+    let words: Vec<String> = f
+        .detail
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        .filter(|w| !w.is_empty())
+        .map(|w| w.to_string())
+        .collect();
+    let final_mlkem = words.iter().any(|w| is_final_mlkem(w));
+    let draft_kyber = words
+        .iter()
+        .any(|w| w.to_ascii_uppercase().contains("KYBER"));
+    let detail_lower = f.detail.to_ascii_lowercase();
+    let negative = [
+        "doesn't support",
+        "does not support",
+        "doesn't offer",
+        "does not offer",
+        "no ml-kem",
+        "no supported named groups",
+        "lacks",
+        "without ml-kem",
+        "without the ml-kem",
+        "not offer",
+        "unsupported",
+    ]
+    .iter()
+    .any(|p| detail_lower.contains(p));
+    if f.inferred() {
+        fips_verdict(
+            f,
+            Status::Unknown,
+            format!("inferred from versions; FIPS mode needs a handshake or explicit configuration, not a version guess ({note})"),
+        );
+    } else if final_mlkem && !negative {
+        fips_verdict(
+            f,
+            Status::Pq,
+            format!("configuration offers final ML-KEM ({note})"),
+        );
+    } else if draft_kyber {
+        fips_verdict(
+            f,
+            Status::NotPq,
+            format!("offers draft Kyber, not final FIPS 203 ML-KEM ({note})"),
+        );
+    } else {
+        fips_verdict(
+            f,
+            Status::NotPq,
+            format!("no final FIPS 203 ML-KEM shown ({note})"),
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,6 +484,78 @@ mod tests {
     fn run(mut fs: Vec<Finding>) -> Vec<Finding> {
         apply(&mut fs, Profile::Cnsa2, &crate::heal::Os::Remote);
         fs
+    }
+
+    #[test]
+    fn fips_profile_accepts_only_final_mlkem_evidence() {
+        let tls_ev = |kx: &str, pq: Option<&str>| Evidence {
+            protocol: "tls".into(),
+            key_exchange: Some(kx.into()),
+            pq_key_exchange: pq.map(Into::into),
+            ..Default::default()
+        };
+        let mut fs = vec![
+            Finding::new("tls a", Status::Pq, "x").with_evidence(tls_ev("X25519MLKEM768", None)),
+            Finding::new("tls b", Status::Pq, "x")
+                .with_evidence(tls_ev("X25519Kyber768Draft00", None)),
+            Finding::new("tls c", Status::NotPq, "x").with_evidence(tls_ev("X25519", None)),
+            Finding::new(
+                "tls d",
+                Status::Pq,
+                "OpenSSL 3.5 supports X25519MLKEM768 (inferred)",
+            ),
+            Finding::new("host", Status::Pq, "Groups = X25519MLKEM768"),
+            Finding::new("host2", Status::NotPq, "OpenSSL 3.3.7: doesn't support X25519MLKEM768 (tested)"),
+            Finding::new("host3", Status::NotPq, "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it"),
+            Finding::new(
+                "ike a",
+                Status::NotPq,
+                "IKEv2 key exchange ecp256 only: it chose a proposal without the ML-KEM additional key exchanges pq-doctor offered (RFC 9370); aes128, prfsha256",
+            ),
+        ];
+        apply(&mut fs, Profile::Fips, &crate::heal::Os::Remote);
+        assert_eq!(fs[0].status, Status::Pq);
+        assert!(fs[0].detail.contains("[FIPS]"));
+        assert_eq!(fs[1].status, Status::NotPq);
+        assert_eq!(fs[2].status, Status::NotPq);
+        assert_eq!(fs[3].status, Status::Unknown);
+        assert_eq!(fs[4].status, Status::Pq);
+        assert_eq!(fs[5].status, Status::NotPq);
+        assert_eq!(fs[6].status, Status::NotPq);
+        assert_eq!(fs[7].status, Status::NotPq);
+        assert!(fs[7].detail.contains("[FIPS]"));
+    }
+
+    #[test]
+    fn fips_profile_rejects_sntrup_and_names_the_mlkem_offer() {
+        let ssh = |kex: &[&str]| {
+            Finding::new("ssh a:22", Status::Pq, "x").with_evidence(Evidence {
+                protocol: "ssh".into(),
+                ssh_kex: kex.iter().map(|k| k.to_string()).collect(),
+                ..Default::default()
+            })
+        };
+        let mut fs = vec![
+            ssh(&["sntrup761x25519-sha512", "curve25519-sha256"]),
+            ssh(&["sntrup761x25519-sha512@openssh.com", "curve25519-sha256"]),
+            ssh(&[
+                "sntrup761x25519-sha512",
+                "mlkem768x25519-sha256",
+                "curve25519-sha256",
+            ]),
+        ];
+        apply(&mut fs, Profile::Fips, &crate::heal::Os::Remote);
+        assert_eq!(fs[0].status, Status::NotPq);
+        assert!(!fs[0].detail.contains("offers final ML-KEM"));
+        assert_eq!(fs[1].status, Status::NotPq);
+        assert_eq!(fs[2].status, Status::Pq);
+        assert!(
+            fs[2]
+                .detail
+                .contains("offers final ML-KEM mlkem768x25519-sha256"),
+            "{}",
+            fs[2].detail
+        );
     }
 
     #[test]

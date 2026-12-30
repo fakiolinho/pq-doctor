@@ -1,0 +1,62 @@
+# Regenerates the dated public endpoints report every Tuesday from the latest
+# merged endpoint probes and product index results, and proposes a pull request.
+name: Weekly endpoint report
+
+on:
+  schedule:
+    - cron: "0 6 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Build weekly public endpoints report
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Generate Tuesday report
+        run: |
+          stamp="$(date -u +%Y-%m-%d)"
+          uvx --with-requirements docs/requirements.txt python scripts/build_weekly_endpoint_report.py \
+            --report index/reports/public-endpoints-readiness.md --published-at "$stamp"
+      - name: Validate report and index
+        run: |
+          uvx --with-requirements docs/requirements.txt python scripts/index_ci.py validate
+          uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py
+      - name: Open or update weekly report pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          stamp="$(date -u +%Y-%m-%d)"
+          branch="reports/weekly-$stamp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add index/reports/public-endpoints-readiness.md
+          if git diff --cached --quiet; then
+            echo "No report changes to propose"
+            exit 0
+          fi
+          git commit -m "report: weekly public endpoints snapshot $stamp"
+          git push --force-with-lease origin "$branch"
+          title="report: weekly public endpoints snapshot $stamp"
+          body="Weekly public endpoints report generated on $stamp from the latest merged endpoint run and index results. Review the dated snapshot and merge to publish it to /reports/public-endpoints-readiness/."
+          printf '%s\n' "$body" > report-pr-body.md
+          existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file report-pr-body.md
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body-file report-pr-body.md
+          fi

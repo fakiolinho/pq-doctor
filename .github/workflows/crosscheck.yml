@@ -1,0 +1,62 @@
+# Refresh the independent pqstatus comparison weekly and open a PR when it changes.
+name: PQ status cross-check
+
+on:
+  schedule:
+    - cron: "30 5 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pqstatus-crosscheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crosscheck:
+    name: Compare with pqstatus
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Run pqstatus cross-check
+        run: uvx --with-requirements docs/requirements.txt python scripts/crosscheck_pqstatus.py
+      - name: Open or update results PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- index/reports/pqstatus-cross-check.md index/results/crosscheck/pqstatus.json; then
+            echo "No pqstatus changes to propose"
+            exit 0
+          fi
+          gh auth setup-git
+          branch="crosscheck/pqstatus-$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add index/reports/pqstatus-cross-check.md index/results/crosscheck/pqstatus.json
+          git commit -m "index: pqstatus cross-check $(date -u +%Y-%m-%d)"
+          git push --force-with-lease origin "$branch"
+          summary="$(python3 - <<'PY'
+          import json
+          data = json.load(open("index/results/crosscheck/pqstatus.json"))
+          print(f"{data['agree']}/{data['compared']} overlapping cases agree; {data['disagree']} disagreement(s); {data['skipped']} skipped.")
+          PY
+          )"
+          args=(--base main --head "$branch" --title "index: pqstatus cross-check $(date -u +%Y-%m-%d)" --body "$summary")
+          existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body "$summary"
+          else
+            gh pr create "${args[@]}"
+          fi

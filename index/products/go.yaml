@@ -5,11 +5,13 @@ homepage: https://go.dev/
 versions_source: https://endoflife.date/api/go.json
 security_contact: https://go.dev/security/policy
 wave: 2
+line_depth: 2
 usage_rank: 6
 summary: Go net/http client using crypto/tls defaults and the Go standard library.
-check_command: go run ./client https://your-server/cdn-cgi/trace
+check_command: pq-doctor scan --online
 version_command: go version
 published: true
+added_at: '2026-12-26'
 cases:
 - version: '1.23'
   platform: docker.io/library/golang:1.23
@@ -76,9 +78,77 @@ cases:
     GOPATH: /tmp/go
   config: default
   variant: debian
+- version: '1.23'
+  platform: docker.io/library/golang:1.23-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: alpine
+- version: '1.24'
+  platform: docker.io/library/golang:1.24-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: alpine
+- version: '1.25'
+  platform: docker.io/library/golang:1.25-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: alpine
+- version: '1.26'
+  platform: docker.io/library/golang:1.26-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: alpine
+- version: '1.27'
+  platform: docker.io/library/golang:1.27-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/go/main.go
+  client_command: go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace
+  client_env:
+    GOCACHE: /tmp/go-build
+    GOPATH: /tmp/go
+  config: default
+  variant: alpine
 asserted: []
 artifact_label: The official Go {version} Docker image
-cause: Go uses its own crypto/tls package, with group defaults compiled into the Go
-  release. Check yours with `go version`.
+cause: Go uses its own crypto/tls package; the Go release decides the groups, not the base image or its OpenSSL. Check yours with `go version`.
+tls_stack_kind: Uses its own TLS stack (Go crypto/tls)
 tls_library: Go crypto/tls
 tls_probe: go version | cut -d' ' -f3
+usage:
+  source: dockerhub
+  repository: library/golang

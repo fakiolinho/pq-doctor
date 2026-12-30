@@ -1,0 +1,33 @@
+id: boringssl
+name: BoringSSL
+category: crypto-libraries
+homepage: https://boringssl.googlesource.com/boringssl/
+versions_source: https://boringssl.googlesource.com/boringssl/
+security_contact: https://boringssl.googlesource.com/boringssl/
+wave: 2
+line_depth: 1
+usage_rank: 16
+summary: BoringSSL TLS client built from a pinned upstream snapshot and tested against the reference TLS 1.3 server.
+check_command: pq-doctor scan --online
+version_command: /usr/local/bin/pq-boringssl-version
+tls_stack_kind: Uses its own TLS stack (BoringSSL)
+published: true
+added_at: '2026-12-27'
+cases:
+- version: f24cd3c
+  platform: dockerfile:index/harness/clients/boringssl/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/boringssl/client.c
+  client_command: /usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: source
+asserted: []
+artifact_label: The BoringSSL commit f24cd3c client test image built by pq-doctor
+cause: BoringSSL chooses TLS 1.3 groups in its own library code and build configuration. Check the linked BoringSSL revision and its default group list in your build.
+tls_library: BoringSSL
+tls_probe: /usr/local/bin/pq-boringssl-version
+usage:
+  source: none

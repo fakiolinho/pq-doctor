@@ -1,0 +1,56 @@
+id: envoy
+name: Envoy
+category: web
+homepage: https://www.envoyproxy.io/
+versions_source: https://endoflife.date/api/envoy.json
+security_contact: https://github.com/envoyproxy/envoy/security/policy
+wave: 2
+line_depth: 1
+usage_rank: 8
+summary: Envoy proxy, tested from the official image with a minimal HTTPS listener and default BoringSSL settings.
+check_command: pq-doctor probe https://your-server:443
+version_command: envoy --version
+published: true
+added_at: '2026-12-26'
+artifact_label: The official Envoy {version} Docker image
+cause: Envoy chooses TLS groups through its bundled BoringSSL build. Both measured images use Ubuntu 22.04.5 LTS, so the change from 1.39 (classical X25519) to 1.40 (X25519MLKEM768) comes from Envoy's own
+  BoringSSL build, not from the base image. Check yours with `envoy --version`.
+tls_library: BoringSSL
+tls_probe: envoy --version 2>&1 | sed -n 's|^envoy[[:space:]]*version:[[:space:]]*\([^/]*\)/\([^/]*\)/.*|\2 (Envoy build \1)|p' | head -1
+cases:
+- version: '1.40'
+  platform: docker.io/envoyproxy/envoy:v1.40.2
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: ubuntu2204
+- version: '1.39'
+  platform: docker.io/envoyproxy/envoy:v1.39.6
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: ubuntu2204
+- version: '1.38'
+  platform: docker.io/envoyproxy/envoy:v1.38.9
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: ubuntu2204
+- version: '1.37'
+  platform: docker.io/envoyproxy/envoy:v1.37.11
+  role: server
+  harness: server-tls
+  target: https://subject:443
+  check: tls
+  config: default
+  variant: ubuntu2204
+asserted: []
+usage:
+  source: dockerhub
+  repository: envoyproxy/envoy

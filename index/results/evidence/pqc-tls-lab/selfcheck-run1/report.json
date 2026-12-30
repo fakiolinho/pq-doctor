@@ -1,0 +1,2727 @@
+{
+  "notice": "Self-check against the lab ground truth. Results apply to the tool version and invocation used. This is not a certification and not part of the dataset's scored results.",
+  "ground_truth_version": "v2",
+  "dataset_version": "v2.0.0",
+  "concept_doi": "10.5281/zenodo.24372079",
+  "ground_truth_sha256": "12edabbc0af4f161ac77b56a3c79f05ec6a29e9c11ff620d7f8ea51c83347276",
+  "input_sha256": {
+    "answers-v2.json": "b025fbbdc38f15ef42b1d0d46ffc9de0eb38007b753917e754913e4a6997d5f3"
+  },
+  "tool": {
+    "name": "pq-doctor",
+    "version": "0.62.1",
+    "invocation": "pq-doctor probe <endpoint>:443 --json [--profile cnsa2]"
+  },
+  "coverage": {
+    "endpoints_run": 16,
+    "endpoints_total": 16,
+    "accuracy_cells": 144,
+    "accuracy_cells_total": 144,
+    "not_run": [],
+    "accuracy_rows_supplied": 144
+  },
+  "counts": {
+    "strict": {
+      "correct": 88,
+      "wrong": 0,
+      "abstained": 56,
+      "descriptive_only": 0
+    },
+    "lenient": {
+      "correct": 88,
+      "wrong": 0,
+      "abstained": 56,
+      "descriptive_only": 0
+    }
+  },
+  "cells": [
+    {
+      "endpoint": "KX-01",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "any_hybrid_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "browser_like_outcome",
+      "truth": "classical",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-01",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "browser_like_outcome",
+      "truth": "hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02",
+      "question": "retry_behaviour",
+      "truth": "accepts_classical_share",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "tls12_handshake_succeeds",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "browser_like_outcome",
+      "truth": "hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-02-t13",
+      "question": "retry_behaviour",
+      "truth": "accepts_classical_share",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "browser_like_outcome",
+      "truth": "classical",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03",
+      "question": "retry_behaviour",
+      "truth": "accepts_classical_share",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "browser_like_outcome",
+      "truth": "hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-03a",
+      "question": "retry_behaviour",
+      "truth": "accepts_classical_share",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "tls12_handshake_succeeds",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "browser_like_outcome",
+      "truth": "hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-04",
+      "question": "retry_behaviour",
+      "truth": "retries_to_hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "mlkem768_supported",
+      "truth": "yes",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "any_hybrid_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "any_pq_pure_supported",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "browser_like_outcome",
+      "truth": "classical",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-05",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "browser_like_outcome",
+      "truth": "classical",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-13",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "browser_like_outcome",
+      "truth": "classical",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-14",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "mlkem1024_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "any_hybrid_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "any_pq_pure_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "browser_like_outcome",
+      "truth": "classical",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-15",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "tls12_handshake_succeeds",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "browser_like_outcome",
+      "truth": "fail",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "classical_forced_by_hrr",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-16",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "mlkem1024_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "any_hybrid_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "any_pq_pure_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "tls12_handshake_succeeds",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "browser_like_outcome",
+      "truth": "fail",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "classical_forced_by_hrr",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "KX-17",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "x25519mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "any_hybrid_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "tls12_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "tls13_handshake_succeeds",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "browser_like_outcome",
+      "truth": "fail",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "classical_forced_by_hrr",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "PV-01",
+      "question": "retry_behaviour",
+      "truth": "not_applicable",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "tls12_handshake_succeeds",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "browser_like_outcome",
+      "truth": "hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-01",
+      "question": "retry_behaviour",
+      "truth": "retries_to_hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "tls12_handshake_succeeds",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "browser_like_outcome",
+      "truth": "classical",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "classical_forced_by_hrr",
+      "truth": "yes",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-02",
+      "question": "retry_behaviour",
+      "truth": "accepts_classical_share",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "x25519mlkem768_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "secp256r1mlkem768_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "secp384r1mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "mlkem768_supported",
+      "truth": "no",
+      "kind": "unsupported",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "mlkem1024_supported",
+      "truth": "no",
+      "kind": "explicit",
+      "strict": {
+        "answer": "no",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "no",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "any_hybrid_supported",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "any_pq_pure_supported",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "tls12_handshake_succeeds",
+      "truth": "no",
+      "kind": "execution_failure",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "tls13_handshake_succeeds",
+      "truth": "yes",
+      "kind": "explicit",
+      "strict": {
+        "answer": "yes",
+        "status": "correct"
+      },
+      "lenient": {
+        "answer": "yes",
+        "status": "correct"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "browser_like_outcome",
+      "truth": "hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "classical_forced_by_hrr",
+      "truth": "no",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    },
+    {
+      "endpoint": "RT-03-fixed",
+      "question": "retry_behaviour",
+      "truth": "retries_to_hybrid",
+      "kind": "missing",
+      "strict": {
+        "answer": "unknown",
+        "status": "abstained"
+      },
+      "lenient": {
+        "answer": "unknown",
+        "status": "abstained"
+      }
+    }
+  ]
+}

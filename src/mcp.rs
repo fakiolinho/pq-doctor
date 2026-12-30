@@ -113,7 +113,7 @@ pub fn handle_line(line: &str) -> Option<Value> {
                     "version": env!("CARGO_PKG_VERSION"),
                     "websiteUrl": DOCS_URL,
                 },
-                "instructions": "pq-doctor audits engines, endpoints, images, Kubernetes, cloud configs, packet captures, mobile apps and source code for post-quantum readiness. Tools are read-only and offline by default; network use only happens through explicit probe/online/live arguments. Use pq_doctor_verify to check signed evidence packs and attestations offline."
+                "instructions": "pq-doctor audits engines, endpoints, images, Kubernetes, cloud configs, packet captures, mobile apps and source code for post-quantum readiness. Tools are read-only and offline by default; network use only happens through explicit probe/online/live/index arguments. Use pq_doctor_verify to check signed evidence packs and attestations offline, and pq_doctor_index to query measured verdicts in the public Post-Quantum Index."
             }))
         }
         "ping" => Ok(json!({})),
@@ -270,6 +270,18 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
             }
             args.push("--".to_string());
             args.extend(targets);
+            Ok(run_tool(args, &[0]))
+        }
+        "pq_doctor_index" => {
+            let product = required_string(&arguments, "product").map_err(invalid)?;
+            let mut args = vec!["index".to_string(), product];
+            if let Some(version) = opt_string(&arguments, "version").map_err(invalid)? {
+                args.push(version);
+            }
+            args.push("--json".to_string());
+            if let Some(source) = opt_string(&arguments, "source").map_err(invalid)? {
+                args.extend(["--source".to_string(), source]);
+            }
             Ok(run_tool(args, &[0]))
         }
         "pq_doctor_verify" => {
@@ -498,7 +510,7 @@ fn tools() -> Vec<Value> {
                 "properties": {
                     "online": { "type": "boolean", "default": false, "description": "Opt into outbound HTTPS checks (pq.cloudflareresearch.com and gh login hosts)." },
                     "verbose": { "type": "boolean", "default": false, "description": "List every installed runtime version and container." },
-                    "profile": { "type": "string", "enum": ["pq", "cnsa2"], "default": "pq", "description": "Readiness profile: pq (any ML-KEM key exchange) or cnsa2 (CNSA 2.0 key establishment)." },
+                    "profile": { "type": "string", "enum": ["pq", "cnsa2", "fips"], "default": "pq", "description": "Readiness profile: pq (any ML-KEM key exchange) or cnsa2 (CNSA 2.0 key establishment)." },
                     "asset": { "type": "string", "description": "Optional asset name for the report (default: hostname)." },
                     "redact": { "type": "boolean", "default": false, "description": "Redact hostnames, paths and account details from the report." }
                 },
@@ -518,7 +530,7 @@ fn tools() -> Vec<Value> {
                         "description": "Targets like https://example.com, host:5432, ssh://host, quic://host, ike://vpn.example.com."
                     },
                     "timeout": { "type": "integer", "minimum": 1, "maximum": 300, "default": 5, "description": "Per-connection timeout in seconds." },
-                    "profile": { "type": "string", "enum": ["pq", "cnsa2"], "default": "pq" },
+                    "profile": { "type": "string", "enum": ["pq", "cnsa2", "fips"], "default": "pq" },
                     "asset": { "type": "string" },
                     "redact": { "type": "boolean", "default": false }
                 },
@@ -533,7 +545,7 @@ fn tools() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "path": { "type": "string", "default": ".", "description": "Repository or directory to scan." },
-                    "profile": { "type": "string", "enum": ["pq", "cnsa2"], "default": "pq" },
+                    "profile": { "type": "string", "enum": ["pq", "cnsa2", "fips"], "default": "pq" },
                     "asset": { "type": "string" },
                     "redact": { "type": "boolean", "default": false }
                 },
@@ -574,6 +586,20 @@ fn tools() -> Vec<Value> {
                     "redact": { "type": "boolean", "default": false }
                 },
                 "required": ["targets"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "pq_doctor_index",
+            "description": "Look up a product version in the public Post-Quantum Index (https://postquantumindex.org/data/v1/index.json) and return the measured verdict, evidence page and signed receipt links as JSON. Contacts only the index host unless source points to a local dataset file. Read-only.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "product": { "type": "string", "description": "Product id or name, e.g. nginx, python, postgresql." },
+                    "version": { "type": "string", "description": "Version line, e.g. 1.31; defaults to the newest measured line." },
+                    "source": { "type": "string", "description": "Optional URL or local path of the compact v1 index JSON." }
+                },
+                "required": ["product"],
                 "additionalProperties": false
             }
         }),
@@ -644,6 +670,7 @@ mod tests {
                 "pq_doctor_code",
                 "pq_doctor_keys",
                 "pq_doctor_signatures",
+                "pq_doctor_index",
                 "pq_doctor_verify",
                 "pq_doctor_verify_report"
             ]
@@ -679,6 +706,19 @@ mod tests {
             .unwrap()
             .contains("at least one"));
     }
+    #[test]
+    fn index_tool_requires_product() {
+        let response = handle_line(
+            r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"pq_doctor_index","arguments":{}}}"#,
+        )
+        .unwrap();
+        assert_eq!(response["error"]["code"], -32602);
+        assert!(response["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("product"));
+    }
+
     #[test]
     fn code_tool_cannot_inject_write_flag_through_path() {
         let response = handle_line(

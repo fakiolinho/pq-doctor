@@ -242,6 +242,7 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
         for alg in [
             &e.key_exchange,
             &e.pq_key_exchange,
+            &e.mlkem768_key_exchange,
             &e.mlkem1024_key_exchange,
             &e.signature,
         ]

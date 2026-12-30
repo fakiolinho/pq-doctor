@@ -69,6 +69,14 @@ def docker(*args: str, timeout: int = 120, check: bool = True) -> subprocess.Com
     return run(["docker", *args], timeout=timeout, check=check)
 
 
+def container_ip(name: str) -> str:
+    proc = docker(
+        "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+        name, check=False, timeout=30,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
 def ensure_inside_context(path: Path) -> str:
     """Return a path relative to ROOT that Docker build can COPY from."""
     path = path.resolve()
@@ -156,6 +164,7 @@ def empty_metadata(product: dict[str, Any]) -> dict[str, str]:
         "base_os": "",
         "tls_library": str(product.get("tls_library") or ""),
         "tls_version": "",
+        "runtime_version": "",
     }
 
 
@@ -169,10 +178,15 @@ def artifact_metadata(image: str, product: dict[str, Any]) -> dict[str, str]:
     probe = product.get("tls_probe")
     if probe:
         tls_version = probe_image(image, str(probe))
+    runtime_version = ""
+    runtime_probe = product.get("runtime_probe")
+    if runtime_probe:
+        runtime_version = probe_image(image, str(runtime_probe))
     return {
         "base_os": base_os[:200],
         "tls_library": str(product.get("tls_library") or ""),
         "tls_version": tls_version[:240],
+        "runtime_version": runtime_version[:120],
     }
 
 
@@ -189,14 +203,43 @@ def case_command(case: dict[str, Any]) -> str:
     if harness == "client-tls":
         client_command = str(case.get("client_command") or "")
         return "pq-doctor trace-server --listen 0.0.0.0:8443\n" + client_command
+    if harness in lib.MOBILE_HARNESSES:
+        return f"mobile harness ({harness}): one HTTPS GET with ClientHello capture and ML-DSA chain handshakes"
     if harness == "cluster":
         command = "mesh" if case.get("check") == "mesh" else "k8s"
         return f"pq-doctor {command} --json"
+    if harness == "signing":
+        return f"pq-doctor blockchain --probe {case.get('probe') or ''} --json"
     return "pq-doctor scan --json"
 
 
 def uses_test_certificate(case: dict[str, Any]) -> bool:
-    return case.get("harness") in ("server-tls", "server-ssh", "client-tls")
+    return case.get("harness") in ("server-tls", "server-ssh", "client-tls", *lib.MOBILE_HARNESSES)
+
+
+def base_image_digest_for_case(
+    product: dict[str, Any],
+    case: dict[str, Any],
+    platform_digest: str,
+) -> str:
+    """Return the upstream image digest used to build the tested fixture."""
+    harness = case.get("harness")
+    if harness in lib.MOBILE_HARNESSES:
+        return ""
+    if harness == "host":
+        fixtures_path = lib.INDEX_DIR / "harness" / "host" / "fixtures.yaml"
+        fixtures = lib.load_yaml(fixtures_path) or {}
+        dockerfile = fixtures.get(f"{product['id']}-{case['version']}")
+        if dockerfile:
+            digest = lib.dockerfile_base_image_digest(ROOT / str(dockerfile))
+            if digest:
+                return digest
+    platform = str(case.get("platform") or "")
+    if platform.startswith("dockerfile:"):
+        digest = lib.dockerfile_base_image_digest(ROOT / platform.split(":", 1)[1])
+        if digest:
+            return digest
+    return platform_digest or "unrecorded"
 
 
 def write_result(
@@ -207,6 +250,7 @@ def write_result(
     *,
     version_exact: str,
     platform_digest: str,
+    base_image_digest: str,
     tested_at: str,
     run_url: str | None,
     raw_report: str | None,
@@ -214,14 +258,20 @@ def write_result(
     error: str | None = None,
     metadata: dict[str, str] | None = None,
     cnsa2_report: dict[str, Any] | None = None,
+    fips_report: dict[str, Any] | None = None,
+    signature_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     meta = metadata or empty_metadata(product)
+    extra_fields = {k: v for k, v in meta.items() if k not in (
+        "base_os", "tls_library", "tls_version", "runtime_version", "boot_log_text"
+    )} if lib.is_mobile_case(case) else None
     result = lib.build_result(
         product,
         case,
         report,
         version_exact=version_exact,
         platform_digest=platform_digest,
+        base_image_digest=base_image_digest,
         tested_at=tested_at,
         run_url=run_url,
         raw_report=raw_report,
@@ -230,9 +280,13 @@ def write_result(
         base_os=str(meta.get("base_os") or ""),
         tls_library=str(meta.get("tls_library") or ""),
         tls_version=str(meta.get("tls_version") or ""),
+        runtime_version=str(meta.get("runtime_version") or ""),
         command=case_command(case),
         test_certificate=uses_test_certificate(case),
         cnsa2_report=cnsa2_report,
+        fips_report=fips_report,
+        signature_override=signature_override,
+        extra_fields=extra_fields,
     )
     (out_dir / "result.json").write_text(
         json.dumps(result, indent=2, sort_keys=False) + "\n", encoding="utf-8"
@@ -281,31 +335,293 @@ def probe_in_container(
     return None, (proc.stdout + "\n" + proc.stderr).strip()
 
 
+def report_has_pq_contradiction(report: dict[str, Any]) -> bool:
+    for finding in report.get("findings") or []:
+        if not isinstance(finding, dict):
+            continue
+        evidence = finding.get("evidence") or {}
+        if not isinstance(evidence, dict):
+            continue
+        if str(evidence.get("protocol") or "") != "tls":
+            continue
+        kex = str(evidence.get("key_exchange") or "").upper()
+        if ("MLKEM" in kex or "ML-KEM" in kex) and not evidence.get("pq_key_exchange"):
+            return True
+    return False
+
+
 def wait_for_probe(
     binary: Path,
     network: str,
     target: str,
     timeout: int = TIMEOUT_SERVICE,
+    container: str | None = None,
 ) -> tuple[dict[str, Any], str]:
     deadline = time.time() + timeout
     last_output = ""
     while time.time() < deadline:
+        if container:
+            state = docker("inspect", "-f", "{{.State.Running}} {{.State.ExitCode}}", container, check=False, timeout=30)
+            if state.returncode != 0 or not state.stdout.strip().startswith("true"):
+                details = (state.stdout + state.stderr).strip() or "container is not running"
+                raise RuntimeError(f"service container exited before becoming probeable: {details}")
         report, output = probe_in_container(binary, network, target)
         last_output = output
         if report is not None and report.get("findings"):
             statuses = [str(f.get("status", "unknown")) for f in report["findings"]]
-            if any(status != "unknown" for status in statuses):
+            if any(status != "unknown" for status in statuses) and not report_has_pq_contradiction(report):
                 return report, output
         time.sleep(2)
     raise RuntimeError(f"service did not become probeable within {timeout}s: {last_output[-2000:]}")
+
+
+def wait_tcp_ready(network: str, host: str, port: int, timeout: int = 20) -> None:
+    """Wait until a TCP endpoint accepts connections before starting a client."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        proc = docker(
+            "run", "--rm", "--network", network, "--entrypoint", "sh", PROBER_IMAGE,
+            "-c", f"nc -z -w 1 {host} {port}",
+            check=False, timeout=10,
+        )
+        if proc.returncode == 0:
+            return
+        time.sleep(0.25)
+    raise RuntimeError(f"TCP endpoint {host}:{port} was not ready within {timeout}s")
+
+
+def wait_for_mldsa_signature_probe(
+    binary: Path,
+    network: str,
+    target: str,
+    container: str,
+    timeout: int = 20,
+) -> tuple[dict[str, Any], str]:
+    """Probe until the ML-DSA certificate is served, or logs show a load failure."""
+    deadline = time.time() + timeout
+    last_report: dict[str, Any] | None = None
+    last_logs = ""
+    while time.time() < deadline:
+        state = docker("inspect", "-f", "{{.State.Running}}", container, check=False, timeout=30)
+        if state.returncode == 0 and state.stdout.strip() == "false":
+            logs = docker("logs", container, check=False, timeout=30)
+            last_logs = (logs.stdout + "\n" + logs.stderr).strip()
+            raise RuntimeError(f"service container exited: {last_logs[-1500:]}")
+        report, _ = probe_in_container(binary, network, target)
+        logs = docker("logs", container, check=False, timeout=30)
+        last_logs = (logs.stdout + "\n" + logs.stderr).strip()
+        if report is not None:
+            last_report = report
+            findings = [f for f in (report.get("findings") or []) if isinstance(f, dict)]
+            if findings:
+                info = lib.signature_measurement(findings[0], report, {"harness": "server-tls"}, False)
+                if lib.is_pq_signature_name(str(info.get("certificate_key") or "")):
+                    return report, last_logs
+        if lib.signature_product_load_failure(last_logs):
+            if report is not None:
+                return report, last_logs
+        time.sleep(2)
+    if last_report is not None:
+        return last_report, last_logs
+    raise RuntimeError(f"no ML-DSA signature probe response within {timeout}s: {last_logs[-1500:]}")
+
+
+_PROFILE_SUPPORT: dict[tuple[str, str], bool] = {}
+
+
+def profile_supported(binary: Path, profile: str) -> bool:
+    key = (str(binary.resolve()), profile)
+    if key not in _PROFILE_SUPPORT:
+        proc = docker(
+            "run", "--rm", "-v", f"{binary.resolve()}:/pq-doctor:ro",
+            "--entrypoint", "/pq-doctor", PROBER_IMAGE, "probe", "--help",
+            timeout=60, check=False,
+        )
+        _PROFILE_SUPPORT[key] = profile in (proc.stdout + proc.stderr)
+    return _PROFILE_SUPPORT[key]
+
+
+def probe_profile_if_supported(
+    binary: Path, network: str, target: str, profile: str
+) -> dict[str, Any] | None:
+    if not profile_supported(binary, profile):
+        return None
+    report, _ = probe_in_container(binary, network, target, profile=profile)
+    return report
+
+
+def write_signature_file(out_dir: Path, signature: dict[str, Any]) -> None:
+    (out_dir / "signature.json").write_text(
+        json.dumps(signature, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+    )
+
+
+def measure_host_signature(
+    product: dict[str, Any],
+    case: dict[str, Any],
+    image_tag: str,
+    out_dir: Path,
+) -> dict[str, Any] | None:
+    if product["id"] == "wireguard":
+        return None
+    config_file: Path | None = None
+    if case.get("config") != "default":
+        config_file = lib.find_config_file(str(case.get("config_file", "")))
+    mldsa_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa"
+    mldsa_dir = out_dir / "tls-mldsa"
+    mldsa_dir.mkdir(parents=True, exist_ok=True)
+    mldsa_dir.chmod(0o777)
+    shutil.copy2(mldsa_src / "leaf.crt", mldsa_dir / "tls.crt")
+    shutil.copy2(mldsa_src / "leaf.key", mldsa_dir / "tls.key")
+    (mldsa_dir / "tls.crt").chmod(0o644)
+    (mldsa_dir / "tls.key").chmod(0o600)
+    script = """
+set -eu
+if [ -n "${PQ_INDEX_CONFIG:-}" ] && [ -f "$PQ_INDEX_CONFIG" ]; then
+  sh "$PQ_INDEX_CONFIG"
+fi
+found=""
+for conf in $(grep -rl "ssl_certificate" /etc/nginx /etc/nginx.conf 2>/dev/null || true); do
+  cert_line=$(grep -v '^[[:space:]]*#' "$conf" | grep -oE 'ssl_certificate[[:space:]]+[^;]+' | head -n 1 || true)
+  key_line=$(grep -v '^[[:space:]]*#' "$conf" | grep -oE 'ssl_certificate_key[[:space:]]+[^;]+' | head -n 1 || true)
+  cert=$(printf '%s' "$cert_line" | awk '{print $2}' | tr -d '";')
+  key=$(printf '%s' "$key_line" | awk '{print $2}' | tr -d '";')
+  if [ -n "$cert" ] && [ -n "$key" ]; then
+    cp /harness/tls/tls.crt "$cert"
+    cp /harness/tls/tls.key "$key"
+    chmod 644 "$cert"
+    chmod 600 "$key"
+    found=1
+  fi
+done
+if [ -z "$found" ]; then
+  echo "no nginx ssl_certificate config found" >&2
+  exit 3
+fi
+if command -v start-services >/dev/null 2>&1; then
+  start-services >/dev/null 2>/harness/tls/signature-service.log || true
+fi
+pq-doctor probe https://127.0.0.1:443 --json --timeout 20 > /harness/tls/signature-report.json 2>>/harness/tls/signature-service.log || true
+"""
+    run_args = [
+        "run", "--rm", "--network", "none",
+        "-v", f"{mldsa_dir.resolve()}:/harness/tls",
+    ]
+    if config_file:
+        run_args += [
+            "-v", f"{config_file.resolve()}:/harness/config:ro",
+            "-e", "PQ_INDEX_CONFIG=/harness/config",
+        ]
+    run_args += [image_tag, "sh", "-c", script]
+    proc = docker(*run_args, timeout=TIMEOUT_SERVICE, check=False)
+    log_path = mldsa_dir / "signature-service.log"
+    log_text = proc.stderr
+    if log_path.exists():
+        log_text = log_path.read_text(encoding="utf-8", errors="replace")
+    report_path = mldsa_dir / "signature-report.json"
+    report: dict[str, Any] | None = None
+    if report_path.exists():
+        try:
+            loaded = json.loads(report_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                report = loaded
+        except json.JSONDecodeError:
+            report = None
+    if report is None:
+        return {
+            "signature_verdict": "unknown",
+            "signature_detail": "Could not test host ML-DSA-65 certificate: "
+            + lib.short_error(log_text or proc.stderr, 180),
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ML-DSA-65",
+        }
+    findings = [f for f in (report.get("findings") or []) if isinstance(f, dict)]
+    finding = next(
+        (f for f in findings if (f.get("evidence") or {}).get("cert")),
+        findings[0] if findings else {},
+    )
+    sig_info = lib.signature_measurement(finding, report, case, False)
+    cert_key = str(sig_info.get("certificate_key") or "")
+    serves_mldsa = lib.is_pq_signature_name(cert_key)
+    verdict = sig_info["signature_verdict"]
+    if serves_mldsa and verdict == "ready":
+        return {
+            "signature_verdict": "ready",
+            "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: yes.",
+            "certificate_key": cert_key or "ML-DSA-65",
+            "certificate_signature": sig_info["certificate_signature"] or "ML-DSA-65",
+        }
+    if serves_mldsa and verdict == "partial":
+        return {
+            "signature_verdict": "partial",
+            "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: yes. " + sig_info["signature_detail"],
+            "certificate_key": cert_key or "ML-DSA-65",
+            "certificate_signature": sig_info["certificate_signature"] or "ML-DSA-65",
+        }
+    if serves_mldsa:
+        return {
+            "signature_verdict": "not_ready",
+            "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: no. " + sig_info["signature_detail"],
+            "certificate_key": cert_key or "ML-DSA-65",
+            "certificate_signature": sig_info["certificate_signature"] or "ML-DSA-65",
+        }
+    if verdict == "unknown":
+        detail = lib.short_error(log_text, 180) if log_text else finding.get("detail", "")
+        return {
+            "signature_verdict": "unknown",
+            "signature_detail": "Could not test host ML-DSA-65 certificate: " + (detail or "no report detail"),
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ML-DSA-65",
+        }
+    detail = lib.short_error(log_text, 180) if log_text else ""
+    if detail == "no error output":
+        detail = str(finding.get("detail") or sig_info.get("signature_detail") or "no certificate evidence")
+    return {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: no. " + detail,
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ML-DSA-65",
+    }
+
+
+def harness_signing(
+    product: dict[str, Any],
+    case: dict[str, Any],
+    binary: Path,
+    image: str,
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None, dict[str, Any] | None]:
+    pinned, digest = resolve_image(image)
+    version_exact = image_version(pinned, product, case)
+    meta = artifact_metadata(pinned, product)
+    probe = str(case.get("probe") or "")
+    if probe not in ("bitcoin", "ethereum", "solana"):
+        raise RuntimeError(f"missing or unknown signing probe: {probe!r}")
+    proc = docker(
+        "run", "--rm", "--network", "none",
+        "-v", f"{binary.resolve()}:/pq-doctor:ro",
+        "--entrypoint", "/pq-doctor", pinned,
+        "blockchain", "--probe", probe, "--json",
+        timeout=TIMEOUT_SERVICE, check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"pq-doctor blockchain --probe {probe} failed ({proc.returncode}): {(proc.stdout + proc.stderr)[-2000:]}"
+        )
+    try:
+        report = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"blockchain probe did not return JSON: {proc.stdout[:1000]}") from exc
+    if not isinstance(report, dict):
+        raise RuntimeError("blockchain probe JSON must be an object")
+    return report, version_exact, digest, meta, None, None
 
 
 def harness_host(
     product: dict[str, Any],
     case: dict[str, Any],
     binary: Path,
-    product_dir: Path | None = None,
-) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
+    out_dir: Path,
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None, dict[str, Any] | None]:
     fixtures_path = lib.INDEX_DIR / "harness" / "host" / "fixtures.yaml"
     fixtures = lib.load_yaml(fixtures_path) or {}
     fixture_key = f"{product['id']}-{case['version']}"
@@ -329,12 +645,19 @@ def harness_host(
         digest = docker("image", "inspect", image_tag, "--format", "{{.Id}}").stdout.strip()
         version_exact = image_version(image_tag, product, case)
         meta = artifact_metadata(image_tag, product)
+        config_file = None
+        if case.get("config") != "default":
+            config_file = lib.find_config_file(str(case.get("config_file", "")))
         cmd = (
+            'if [ -n "$PQ_INDEX_CONFIG" ] && [ -f "$PQ_INDEX_CONFIG" ]; then sh "$PQ_INDEX_CONFIG"; fi; '
             "if command -v start-services >/dev/null 2>&1; then "
             "start-services >/dev/null 2>&1; fi; pq-doctor scan --json"
         )
+        run_args = ["run", "--rm", "--network", "none"]
+        if config_file:
+            run_args += ["-v", f"{config_file.resolve()}:/harness/config:ro", "-e", "PQ_INDEX_CONFIG=/harness/config"]
         proc = docker(
-            "run", "--rm", "--network", "none", image_tag, "sh", "-c", cmd,
+            *run_args, image_tag, "sh", "-c", cmd,
             timeout=TIMEOUT_SERVICE, check=False,
         )
         if proc.returncode != 0:
@@ -347,7 +670,7 @@ def harness_host(
             raise RuntimeError(f"host scan did not return JSON: {proc.stdout[:1000]}") from exc
         cnsa2_report = None
         cnsa2_proc = docker(
-            "run", "--rm", "--network", "none", image_tag, "sh", "-c",
+            *run_args, image_tag, "sh", "-c",
             cmd.replace("pq-doctor scan --json", "pq-doctor scan --profile cnsa2 --json"),
             timeout=TIMEOUT_SERVICE, check=False,
         )
@@ -356,7 +679,22 @@ def harness_host(
                 cnsa2_report = json.loads(cnsa2_proc.stdout)
             except json.JSONDecodeError:
                 cnsa2_report = None
-        return report, version_exact, digest, meta, cnsa2_report
+        fips_report = None
+        if profile_supported(binary, "fips"):
+            fips_proc = docker(
+                *run_args, image_tag, "sh", "-c",
+                cmd.replace("pq-doctor scan --json", "pq-doctor scan --profile fips --json"),
+                timeout=TIMEOUT_SERVICE, check=False,
+            )
+            if fips_proc.returncode == 0:
+                try:
+                    fips_report = json.loads(fips_proc.stdout)
+                except json.JSONDecodeError:
+                    fips_report = None
+        signature = measure_host_signature(product, case, image_tag, out_dir)
+        if signature is not None:
+            write_signature_file(out_dir, signature)
+        return report, version_exact, digest, meta, cnsa2_report, fips_report
     finally:
         docker("rm", "-f", image_tag, check=False)
         docker("rmi", "-f", image_tag, check=False)
@@ -367,7 +705,7 @@ def harness_server_tls(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None, dict[str, Any] | None]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
     meta = artifact_metadata(image, product)
@@ -385,6 +723,9 @@ def harness_server_tls(
         ],
         timeout=60,
     )
+    tls_dir.chmod(0o755)
+    key.chmod(0o644)
+    cert.chmod(0o644)
     product_src = lib.INDEX_DIR / "harness" / "server-tls" / product["id"]
     enable = product_src / "enable-tls.sh"
     if not enable.exists():
@@ -395,7 +736,7 @@ def harness_server_tls(
     docker("network", "create", network)
     try:
         args = [
-            "run", "-d", "--rm", "--name", name,
+            "run", "-d", "--name", name,
             "--network", network, "--network-alias", "subject",
             "-v", f"{tls_dir.resolve()}:/harness/tls:ro",
             "-v", f"{product_src.resolve()}:/harness/product:ro",
@@ -405,19 +746,180 @@ def harness_server_tls(
                 "-v", f"{config_file.resolve()}:/harness/config:ro",
                 "-e", "PQ_INDEX_CONFIG=/harness/config",
             ]
+        for capability in case.get("cap_add") or []:
+            args += ["--cap-add", str(capability)]
         args += ["--entrypoint", "sh", image, "/harness/product/enable-tls.sh"]
         docker(*args)
         target = str(case.get("target") or "https://subject:443")
         try:
-            report, _ = wait_for_probe(binary, network, target)
+            report, _ = wait_for_probe(binary, network, target, container=name)
             cnsa2_report, _ = probe_in_container(binary, network, target, profile="cnsa2")
+            fips_report = probe_profile_if_supported(binary, network, target, "fips")
         except Exception:
             logs = docker("logs", name, check=False, timeout=30)
             (out_dir / "service.log").write_text(
                 (logs.stdout + "\n" + logs.stderr), encoding="utf-8"
             )
             raise
-        return report, version_exact, digest, meta, cnsa2_report
+
+        # Measure whether the server serves an ML-DSA-65 certificate. This is
+        # a separate start with the ML-DSA test certificate mounted at the
+        # same paths the enable script already uses.
+        harness_uses_tls_mount = any(
+            "/harness/tls" in path.read_text(encoding="utf-8", errors="ignore")
+            for path in product_src.rglob("*")
+            if path.is_file()
+        )
+        if not harness_uses_tls_mount:
+            signature = {
+                "signature_verdict": "not_measured",
+                "signature_detail": "Not measured: the product enable-tls script generates its own classical test certificate instead of using the harness certificate.",
+                "certificate_key": "",
+                "certificate_signature": "",
+            }
+            (out_dir / "signature.json").write_text(
+                json.dumps(signature, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+            )
+            return report, version_exact, digest, meta, cnsa2_report, fips_report
+        server_ip = container_ip(name)
+        docker("rm", "-f", name, check=False)
+        mldsa_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa"
+        mldsa_dir = out_dir / "tls-mldsa"
+        mldsa_dir.mkdir(parents=True, exist_ok=True)
+        mldsa_dir.chmod(0o755)
+        shutil.copy2(mldsa_src / "leaf.crt", mldsa_dir / "tls.crt")
+        shutil.copy2(mldsa_src / "leaf.key", mldsa_dir / "tls.key")
+        (mldsa_dir / "tls.crt").chmod(0o644)
+        (mldsa_dir / "tls.key").chmod(0o644)
+        if (mldsa_src / "server.p12").exists():
+            shutil.copy2(mldsa_src / "server.p12", mldsa_dir / "server.p12")
+            (mldsa_dir / "server.p12").chmod(0o644)
+        signature: dict[str, Any] = {
+            "signature_verdict": "not_ready",
+            "signature_detail": "Serves an ML-DSA-65 test certificate: no.",
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ML-DSA-65",
+        }
+        try:
+            args2 = [
+                "run", "-d", "--name", name,
+                "--network", network, "--network-alias", "subject",
+                "-v", f"{mldsa_dir.resolve()}:/harness/tls:ro",
+                "-v", f"{product_src.resolve()}:/harness/product:ro",
+            ]
+            if server_ip:
+                args2 += ["--ip", server_ip]
+            if config_file:
+                args2 += [
+                    "-v", f"{config_file.resolve()}:/harness/config:ro",
+                    "-e", "PQ_INDEX_CONFIG=/harness/config",
+                ]
+            for capability in case.get("cap_add") or []:
+                args2 += ["--cap-add", str(capability)]
+            args2 += ["--entrypoint", "sh", image, "/harness/product/enable-tls.sh"]
+            docker(*args2)
+            try:
+                sig_report, sig_log_text = wait_for_mldsa_signature_probe(binary, network, target, name)
+                sig_finding = lib.select_finding(sig_report, case)
+                sig_info = lib.signature_measurement(sig_finding, sig_report, case, False)
+                cert_key = str(sig_info.get("certificate_key") or "")
+                serves_mldsa = lib.is_pq_signature_name(cert_key)
+                verdict = sig_info["signature_verdict"]
+                if not serves_mldsa and lib.signature_product_load_failure(sig_log_text):
+                    signature = {
+                        "signature_verdict": "not_ready",
+                        "signature_detail": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: " + lib.signature_product_load_detail(sig_log_text),
+                        "certificate_key": "ML-DSA-65",
+                        "certificate_signature": "ML-DSA-65",
+                    }
+                elif serves_mldsa and verdict == "ready":
+                    signature = {
+                        "signature_verdict": "ready",
+                        "signature_detail": "Serves an ML-DSA-65 test certificate: yes.",
+                        "certificate_key": cert_key or "ML-DSA-65",
+                        "certificate_signature": sig_info["certificate_signature"] or "ML-DSA-65",
+                    }
+                elif serves_mldsa and verdict == "partial":
+                    signature = {
+                        "signature_verdict": "partial",
+                        "signature_detail": "Serves an ML-DSA-65 test certificate: yes. " + sig_info["signature_detail"],
+                        "certificate_key": cert_key or "ML-DSA-65",
+                        "certificate_signature": sig_info["certificate_signature"] or "ML-DSA-65",
+                    }
+                elif verdict == "not_ready":
+                    signature = {
+                        "signature_verdict": "not_ready",
+                        "signature_detail": "Serves an ML-DSA-65 test certificate: no. " + sig_info["signature_detail"],
+                        "certificate_key": cert_key or "ML-DSA-65",
+                        "certificate_signature": sig_info["certificate_signature"] or "ML-DSA-65",
+                    }
+                elif verdict == "unknown":
+                    signature = {
+                        "signature_verdict": "unknown",
+                        "signature_detail": "Serves an ML-DSA-65 test certificate: could not judge. " + sig_info["signature_detail"],
+                        "certificate_key": cert_key or "ML-DSA-65",
+                        "certificate_signature": sig_info["certificate_signature"] or "ML-DSA-65",
+                    }
+                else:
+                    detail = sig_info["signature_detail"]
+                    if not (cert_key or sig_info.get("certificate_signature")):
+                        signature = {
+                            "signature_verdict": "unknown",
+                            "signature_detail": "Could not test: the harness did not present the ML-DSA-65 test certificate; the probe did not receive a TLS certificate.",
+                            "certificate_key": "ML-DSA-65",
+                            "certificate_signature": "ML-DSA-65",
+                        }
+                    else:
+                        signature = {
+                            "signature_verdict": "not_ready",
+                            "signature_detail": "Serves an ML-DSA-65 test certificate: no. " + detail,
+                            "certificate_key": "ML-DSA-65",
+                            "certificate_signature": "ML-DSA-65",
+                        }
+            except Exception as exc:  # noqa: BLE001
+                logs2 = docker("logs", name, check=False, timeout=30)
+                log_text = (logs2.stdout + "\n" + logs2.stderr).strip()
+                (out_dir / "signature-service.log").write_text(log_text + "\n", encoding="utf-8")
+                log_detail = lib.short_error(log_text, 180) if log_text else "no error output"
+                probe_detail = lib.extract_probe_detail(str(exc))
+                if log_detail != "no error output":
+                    detail = log_detail
+                elif probe_detail:
+                    detail = probe_detail
+                else:
+                    detail = "server did not complete a TLS handshake with the ML-DSA test certificate."
+                if lib.signature_harness_error_is_untestable(detail):
+                    signature = {
+                        "signature_verdict": "unknown",
+                        "signature_detail": "Could not test: " + detail,
+                        "certificate_key": "ML-DSA-65",
+                        "certificate_signature": "ML-DSA-65",
+                    }
+                elif lib.signature_product_load_failure(detail):
+                    signature = {
+                        "signature_verdict": "not_ready",
+                        "signature_detail": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: " + lib.signature_product_load_detail(detail),
+                        "certificate_key": "ML-DSA-65",
+                        "certificate_signature": "ML-DSA-65",
+                    }
+                else:
+                    signature = {
+                        "signature_verdict": "not_ready",
+                        "signature_detail": "Serves an ML-DSA-65 test certificate: no. " + detail,
+                        "certificate_key": "ML-DSA-65",
+                        "certificate_signature": "ML-DSA-65",
+                    }
+        except Exception as exc:  # noqa: BLE001
+            signature = {
+                "signature_verdict": "unknown",
+                "signature_detail": "Could not test ML-DSA-65 server certificate: " + str(exc)[:300],
+                "certificate_key": "ML-DSA-65",
+                "certificate_signature": "ML-DSA-65",
+            }
+        (out_dir / "signature.json").write_text(
+            json.dumps(signature, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+        )
+        return report, version_exact, digest, meta, cnsa2_report, fips_report
     finally:
         docker("rm", "-f", name, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -428,7 +930,7 @@ def harness_server_ssh(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None, dict[str, Any] | None]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
     meta = artifact_metadata(image, product)
@@ -444,7 +946,7 @@ def harness_server_ssh(
     docker("network", "create", network)
     try:
         args = [
-            "run", "-d", "--rm", "--name", name,
+            "run", "-d", "--name", name,
             "--network", network, "--network-alias", "subject",
             "-v", f"{product_src.resolve()}:/harness/product:ro",
         ]
@@ -457,15 +959,16 @@ def harness_server_ssh(
         docker(*args)
         target = str(case.get("target") or "ssh://subject:22")
         try:
-            report, _ = wait_for_probe(binary, network, target)
+            report, _ = wait_for_probe(binary, network, target, container=name)
             cnsa2_report, _ = probe_in_container(binary, network, target, profile="cnsa2")
+            fips_report = probe_profile_if_supported(binary, network, target, "fips")
         except Exception:
             logs = docker("logs", name, check=False, timeout=30)
             (out_dir / "service.log").write_text(
                 (logs.stdout + "\n" + logs.stderr), encoding="utf-8"
             )
             raise
-        return report, version_exact, digest, meta, cnsa2_report
+        return report, version_exact, digest, meta, cnsa2_report, fips_report
     finally:
         docker("rm", "-f", name, check=False)
         docker("network", "rm", "-f", network, check=False)
@@ -483,6 +986,7 @@ def kex_verdict(kex: str) -> str:
 def generate_client_test_certs(tls_dir: Path) -> tuple[Path, Path, Path]:
     """Create a test CA and a leaf for subject so every client verifies a real chain."""
     tls_dir.mkdir(parents=True, exist_ok=True)
+    tls_dir.chmod(0o755)
     ca_cert = tls_dir / "tls.crt"
     ca_key = tls_dir / "ca.key"
     leaf_key = tls_dir / "leaf.key"
@@ -525,6 +1029,9 @@ def generate_client_test_certs(tls_dir: Path) -> tuple[Path, Path, Path]:
         "-CA", str(ca_cert), "-CAkey", str(ca_key), "-CAcreateserial", "-days", "2",
         "-extfile", str(ext), "-extensions", "v3_leaf", "-out", str(leaf_cert),
     ], timeout=60)
+    for p in (ca_cert, ca_key, leaf_key, leaf_cert):
+        if p.exists():
+            p.chmod(0o644)
     return ca_cert, leaf_cert, leaf_key
 
 
@@ -534,7 +1041,7 @@ def harness_client_tls(
     binary: Path,
     out_dir: Path,
     pq_doctor_version: str,
-) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None, dict[str, Any] | None]:
     image, digest = resolve_image(str(case["platform"]))
     version_exact = image_version(image, product, case)
     meta = artifact_metadata(image, product)
@@ -572,6 +1079,8 @@ def harness_client_tls(
                 "trace-server did not start listening: "
                 + (logs.stdout + logs.stderr)[-2000:]
             )
+        wait_tcp_ready(network, "subject", 8443)
+        server_ip = container_ip(server)
         client_command = case.get("client_command")
         if not client_command:
             raise RuntimeError(
@@ -608,12 +1117,304 @@ def harness_client_tls(
         kex = matches[-1]
         verdict = kex_verdict(kex)
         status = lib.status_from_verdict(verdict)
+
+        # Second and third handshakes: present two ML-DSA-65 chains to measure
+        # whether the client completes the all-ML-DSA chain and the mixed chain
+        # (ML-DSA leaf signed by a classical ECDSA P-256 CA).
+        docker("rm", "-f", server, check=False)
+
+        def run_certificate_chain(
+            chain_id: str,
+            chain_label: str,
+            source_dir: Path,
+            certificate_signature: str,
+            ready_detail: str,
+        ) -> tuple[dict[str, Any], dict[str, Any]]:
+            chain_dir = out_dir / f"tls-{chain_id}"
+            chain_dir.mkdir(parents=True, exist_ok=True)
+            chain_dir.chmod(0o755)
+            shutil.copy2(source_dir / "ca.crt", chain_dir / "tls.crt")
+            shutil.copy2(source_dir / "leaf.crt", chain_dir / "leaf.crt")
+            shutil.copy2(source_dir / "leaf.key", chain_dir / "leaf.key")
+            for name in ("tls.crt", "leaf.crt", "leaf.key"):
+                (chain_dir / name).chmod(0o644)
+            www_dir = chain_dir / "www"
+            (www_dir / "cdn-cgi").mkdir(parents=True, exist_ok=True)
+            (www_dir / "cdn-cgi" / "trace").write_text("kex=ML-DSA-65\n", encoding="utf-8")
+            chain_result: dict[str, Any] = {
+                "signature_verdict": "unknown",
+                "signature_detail": f"{chain_label} signature handshake did not run.",
+                "stop_point": "unknown",
+                "certificate_key": "ML-DSA-65",
+                "certificate_signature": certificate_signature,
+            }
+            evidence: dict[str, Any] = {
+                "chain": chain_label,
+                "certificate_run": f"ML-DSA-65 test certificate ({chain_label})",
+                "client_command": str(client_command),
+                "client_stdout": "",
+                "client_stderr": "",
+                "client_exit_code": None,
+                "signature_algorithms": [],
+                "mldsa_signature_algorithms": [],
+                "signature_algorithms_cert": None,
+                "mldsa_signature_algorithms_cert": None,
+                "server_error": "",
+                "stop_point": "unknown",
+                "server_log": "",
+                "build_flags": str(case.get("build_flags") or ""),
+            }
+            docker("rm", "-f", server, check=False)
+            try:
+                server_cmd = (
+                    "apk add --no-cache openssl coreutils >/dev/null 2>&1; "
+                    "cd /www; exec stdbuf -oL -eL openssl s_server -accept 8443 "
+                    "-cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -msg -trace"
+                )
+                server_args = ["run", "-d", "--name", server]
+                if server_ip:
+                    server_args += ["--ip", server_ip]
+                server_args += [
+                    "--network", network, "--network-alias", "subject",
+                    "-v", f"{chain_dir.resolve()}:/tls:ro",
+                    "-v", f"{www_dir.resolve()}:/www:ro",
+                    "--entrypoint", "sh", PROBER_IMAGE, "-c", server_cmd,
+                ]
+                docker(*server_args, timeout=60)
+                deadline = time.time() + 45
+                server_ready = False
+                while time.time() < deadline:
+                    pre_logs = docker("logs", server, check=False, timeout=30)
+                    pre_text = pre_logs.stdout + pre_logs.stderr
+                    if "Using default temp DH parameters" in pre_text or "ACCEPT" in pre_text:
+                        server_ready = True
+                        break
+                    time.sleep(0.25)
+                if not server_ready:
+                    raise RuntimeError(f"{chain_label} OpenSSL trace server did not start listening.")
+                proc_chain = docker(
+                    "run", "--rm", "--network", network,
+                    "-v", f"{chain_dir.resolve()}:/harness/tls:ro",
+                    "-v", f"{clients_dir.resolve()}:/harness/clients:ro",
+                    *env_args,
+                    "--entrypoint", "sh",
+                    image,
+                    "-c", str(client_command),
+                    timeout=60,
+                    check=False,
+                )
+                # OpenSSL s_server's stdout is block-buffered when it is not a
+                # terminal; a failed handshake can leave the tail of the
+                # ClientHello trace in libc's buffer. Stop the single-use
+                # server so it flushes before we collect the trace.
+                time.sleep(0.5)
+                chain_logs = docker("logs", server, check=False, timeout=30)
+                chain_log_text = chain_logs.stderr + "\n" + chain_logs.stdout
+                algorithms = lib.parse_client_hello_signature_algorithms(chain_log_text)
+                algorithms_cert = lib.parse_client_hello_signature_algorithms_cert(chain_log_text)
+                mldsa_algorithms = lib.mldsa_signature_algorithms(algorithms)
+                mldsa_algorithms_cert = (
+                    None if algorithms_cert is None else lib.mldsa_signature_algorithms(algorithms_cert)
+                )
+                server_error = lib.extract_server_signature_failure(chain_log_text)
+                failure_text = proc_chain.stderr + " " + proc_chain.stdout
+                client_verdict, client_detail = lib.classify_client_failure(failure_text)
+                completed = proc_chain.returncode == 0 and "ML-DSA-65" in algorithms
+                stop_point = lib.client_handshake_stop_point(chain_log_text, completed)
+                if completed:
+                    verdict = "ready"
+                    detail = ready_detail
+                elif "ca load failed" in failure_text.lower() and case.get("mldsa_enabled") is False:
+                    verdict = "not_ready"
+                    detail = "CA load failed: default build does not include ML-DSA."
+                    stop_point = "before_client_hello"
+                elif algorithms and "ML-DSA-65" not in algorithms:
+                    verdict = "not_ready"
+                    detail = lib.client_failure_detail("before_server_hello")
+                    stop_point = "before_server_hello"
+                elif algorithms and server_error:
+                    verdict = "unknown"
+                    detail = lib.client_failure_detail("before_server_hello")
+                    stop_point = "before_server_hello"
+                elif client_verdict == "not_ready":
+                    alert = client_detail.removeprefix("TLS alert: ").rstrip(".")
+                    stop_point = lib.client_handshake_stop_point(chain_log_text)
+                    if stop_point not in ("after_certificate", "after_certificate_verify"):
+                        stop_point = "before_server_hello"
+                    verdict = "not_ready"
+                    detail = lib.client_failure_detail(stop_point, alert)
+                elif stop_point == "before_client_hello":
+                    reason = client_detail.removeprefix("Could not test: ").rstrip(".")
+                    verdict = "unknown"
+                    detail = f"Could not test: handshake stopped before ClientHello: {reason}."
+                elif stop_point == "before_server_hello":
+                    verdict = "unknown"
+                    detail = lib.client_failure_detail("before_server_hello")
+                else:
+                    verdict, detail = client_verdict, client_detail
+                chain_result = {
+                    "signature_verdict": verdict,
+                    "signature_detail": detail,
+                    "stop_point": stop_point,
+                    "certificate_key": "ML-DSA-65",
+                    "certificate_signature": certificate_signature,
+                }
+                evidence = {
+                    "chain": chain_label,
+                    "certificate_run": f"ML-DSA-65 test certificate ({chain_label})",
+                    "client_command": str(client_command),
+                    "client_stdout": str(proc_chain.stdout),
+                    "client_stderr": str(proc_chain.stderr),
+                    "client_exit_code": proc_chain.returncode,
+                    "signature_algorithms": algorithms,
+                    "mldsa_signature_algorithms": mldsa_algorithms,
+                    "signature_algorithms_cert": algorithms_cert,
+                    "mldsa_signature_algorithms_cert": mldsa_algorithms_cert,
+                    "server_error": server_error,
+                    "stop_point": stop_point,
+                    "server_log": chain_log_text[-64000:],
+                    "build_flags": str(case.get("build_flags") or ""),
+                }
+            except Exception as exc:  # noqa: BLE001 - keep the key-exchange result usable
+                chain_result = {
+                    "signature_verdict": "unknown",
+                    "signature_detail": f"{chain_label} signature handshake could not be measured: {exc}",
+                    "stop_point": "unknown",
+                    "certificate_key": "ML-DSA-65",
+                    "certificate_signature": certificate_signature,
+                }
+                evidence["stop_point"] = "unknown"
+            return chain_result, evidence
+
+        mldsa_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa"
+        mixed_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa-mixed"
+        mldsa_chain, mldsa_evidence = run_certificate_chain(
+            "mldsa",
+            "ML-DSA chain",
+            mldsa_src,
+            "ML-DSA-65",
+            "TLS handshake completed with an ML-DSA-65 test certificate "
+            "(ML-DSA-65 certificate key and signature, ML-DSA-65 handshake signature).",
+        )
+        mixed_chain, mixed_evidence = run_certificate_chain(
+            "mldsa-mixed",
+            "ML-DSA leaf, classical CA",
+            mixed_src,
+            "ecdsa-with-SHA256",
+            "TLS handshake completed with an ML-DSA-65 leaf certificate signed by a classical ECDSA P-256 CA.",
+        )
+        signature_algorithms = list(mldsa_evidence.get("signature_algorithms") or [])
+        mldsa_signature_algorithms = list(mldsa_evidence.get("mldsa_signature_algorithms") or [])
+        signature_algorithms_cert = mldsa_evidence.get("signature_algorithms_cert")
+        mldsa_signature_algorithms_cert = mldsa_evidence.get("mldsa_signature_algorithms_cert")
+        mldsa_verdict = mldsa_chain["signature_verdict"]
+        mixed_verdict = mixed_chain["signature_verdict"]
+        if mldsa_verdict == "ready" and mixed_verdict == "ready":
+            signature_verdict = "ready"
+            signature_detail = (
+                "TLS handshake completed with both ML-DSA-65 test chains: all ML-DSA and "
+                "ML-DSA leaf signed by a classical ECDSA P-256 CA."
+            )
+        elif mldsa_verdict == mixed_verdict and mldsa_verdict in ("not_ready", "unknown"):
+            signature_verdict = mldsa_verdict
+            signature_detail = mldsa_chain["signature_detail"]
+        elif mldsa_verdict == "ready" or mixed_verdict == "ready":
+            signature_verdict = "interop_gap"
+            signature_detail = (
+                f"ML-DSA chain: {str(mldsa_chain['signature_detail']).rstrip('.')}. "
+                f"ML-DSA leaf, classical CA: {str(mixed_chain['signature_detail']).rstrip('.')}."
+            )
+        else:
+            signature_verdict = "unknown"
+            signature_detail = (
+                f"ML-DSA chain: {str(mldsa_chain['signature_detail']).rstrip('.')}. "
+                f"ML-DSA leaf, classical CA: {str(mixed_chain['signature_detail']).rstrip('.')}."
+            )
+        signature_stop_point = mldsa_chain.get("stop_point") or ""
+
+        # Third handshake: require pure ML-KEM-1024 to measure the CNSA 2.0
+        # client profile. The reference server answers with a trace body.
+        docker("rm", "-f", server, check=False)
+        cnsa_verdict = "unknown"
+        cnsa_detail = "CNSA 2.0 client handshake did not run."
+        cnsa_key_exchange = ""
+        try:
+            cnsa_cmd = (
+                "apk add --no-cache openssl >/dev/null 2>&1; "
+                "echo pq-cnsa-ready; "
+                "( sleep 2; printf 'HTTP/1.1 200 OK\\r\\nContent-Type: text/plain\\r\\n"
+                "Content-Length: 14\\r\\nConnection: close\\r\\n\\r\\nkex=MLKEM1024\\n'; sleep 30 ) | "
+                "exec openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key "
+                "-tls1_3 -groups MLKEM1024 -quiet"
+            )
+            cnsa_args = [
+                "run", "-d", "--rm", "--name", server,
+                "--network", network, "--network-alias", "subject",
+                "-v", f"{tls_dir.resolve()}:/tls:ro",
+                "--entrypoint", "sh", PROBER_IMAGE, "-c", cnsa_cmd,
+            ]
+            if server_ip:
+                cnsa_args[5:5] = ["--ip", server_ip]
+            docker(*cnsa_args, timeout=60)
+            deadline = time.time() + 45
+            cnsa_ready = False
+            while time.time() < deadline:
+                cnsa_logs = docker("logs", server, check=False, timeout=30)
+                if "pq-cnsa-ready" in cnsa_logs.stdout + cnsa_logs.stderr:
+                    cnsa_ready = True
+                    break
+                time.sleep(0.2)
+            if cnsa_ready:
+                wait_tcp_ready(network, "subject", 8443)
+                proc_cnsa = docker(
+                    "run", "--rm", "--network", network,
+                    "-v", f"{tls_dir.resolve()}:/harness/tls:ro",
+                    "-v", f"{clients_dir.resolve()}:/harness/clients:ro",
+                    *env_args,
+                    "--entrypoint", "sh",
+                    image,
+                    "-c", str(client_command),
+                    timeout=60,
+                    check=False,
+                )
+                if proc_cnsa.returncode == 0:
+                    cnsa_verdict = "ready"
+                    cnsa_key_exchange = "MLKEM1024"
+                    cnsa_detail = "Client completed a TLS handshake with a server restricted to pure ML-KEM-1024."
+                else:
+                    cnsa_verdict, cnsa_detail = lib.classify_client_failure(
+                        proc_cnsa.stderr + " " + proc_cnsa.stdout
+                    )
+            else:
+                cnsa_detail = "CNSA 2.0 test server did not start listening."
+        except Exception as exc:  # noqa: BLE001 - keep the key-exchange result usable
+            cnsa_verdict = "unknown"
+            cnsa_detail = f"CNSA 2.0 client handshake could not be measured: {exc}"
+
         finding = {
             "id": "tls:subject-8443",
             "layer": "TLS subject:8443",
             "status": status,
             "detail": f"TLS negotiated {kex}",
             "check": str(case.get("check") or "outbound-tls"),
+            "signature_verdict": signature_verdict,
+            "signature_detail": signature_detail,
+            "signature_mldsa_chain": mldsa_chain,
+            "signature_mixed_chain": mixed_chain,
+            "stop_point": signature_stop_point,
+            "signature_algorithms": signature_algorithms,
+            "mldsa_signature_algorithms": mldsa_signature_algorithms,
+            "signature_algorithms_cert": signature_algorithms_cert,
+            "mldsa_signature_algorithms_cert": mldsa_signature_algorithms_cert,
+            "certificate_key": "ML-DSA-65",
+            "certificate_signature": "ML-DSA-65",
+            "cnsa2_verdict": cnsa_verdict,
+            "cnsa2_detail": cnsa_detail,
+            "cnsa2_key_exchange": cnsa_key_exchange,
+            "signature_evidence": {
+                "mldsa_chain": mldsa_evidence,
+                "mixed_chain": mixed_evidence,
+            },
             "evidence": {"protocol": "tls", "key_exchange": kex},
         }
         report = {
@@ -632,17 +1433,282 @@ def harness_client_tls(
             },
             "findings": [finding],
         }
-        return report, version_exact, digest, meta, None
+        lower_kex = kex.lower()
+        final_mlkem = "mlkem" in lower_kex and "kyber" not in lower_kex and "draft" not in lower_kex
+        fips_status = "pq" if final_mlkem else "not_pq"
+        fips_report = {
+            "schema_version": "1.11",
+            "tool": "pq-doctor",
+            "version": pq_doctor_version,
+            "scope": "probe",
+            "profile": "fips",
+            "findings": [{
+                "id": "tls:subject-8443",
+                "layer": "TLS subject:8443",
+                "status": fips_status,
+                "detail": f"TLS negotiated {kex}; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
+                "check": str(case.get("check") or "outbound-tls"),
+                "evidence": {"protocol": "tls", "key_exchange": kex},
+            }],
+        }
+        return report, version_exact, digest, meta, None, fips_report
     finally:
         docker("rm", "-f", server, check=False)
         docker("network", "rm", "-f", network, check=False)
+
+
+def parse_mobile_result(output: str) -> dict[str, Any] | None:
+    """Read the small JSON result emitted by a mobile instrumented test."""
+    for line in str(output or "").splitlines():
+        if "PQ_INDEX_RESULT=" not in line:
+            continue
+        payload = line.split("PQ_INDEX_RESULT=", 1)[1].strip()
+        try:
+            data = json.loads(payload)
+            if isinstance(data, dict):
+                return data
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def _mobile_boot_log(out_dir: Path, text: str) -> None:
+    (out_dir / "boot.log").write_text(str(text or "")[-20000:], encoding="utf-8")
+
+
+def _android_metadata(out_dir: Path, case: dict[str, Any]) -> dict[str, Any]:
+    fields: dict[str, Any] = {
+        "api_level": case.get("api_level") or case.get("version"),
+        "image_flavor": case.get("image_flavor") or "google_apis",
+        "system_image": case.get("platform") or "",
+        "evidence_level": case.get("evidence_level") or "emulator",
+    }
+    if shutil.which("adb"):
+        def prop(name: str) -> str:
+            proc = run(["adb", "shell", "getprop", name], timeout=20, check=False)
+            return (proc.stdout or "").strip()
+        fields.update({
+            "android_release": prop("ro.build.version.release"),
+            "security_patch": prop("ro.build.version.security_patch"),
+            "abi": prop("ro.product.cpu.abi"),
+            "webview_package": prop("com.android.webview") or prop("com.google.android.webview"),
+        })
+    return fields
+
+
+def _ios_metadata(case: dict[str, Any]) -> dict[str, Any]:
+    def cmd(args: list[str]) -> str:
+        proc = run(args, timeout=30, check=False)
+        return (proc.stdout or "").strip()
+    return {
+        "ios_version": case.get("ios_version") or case.get("version"),
+        "runtime_build": cmd(["xcrun", "simctl", "list", "runtimes", "-j"])[:240],
+        "xcode_version": cmd(["xcodebuild", "-version"]).replace("\n", " ")[:120],
+        "simulator_device_type": cmd(["xcrun", "simctl", "list", "devicetypes"])[:160],
+        "host_macos_version": cmd(["sw_vers", "-productVersion"]),
+        "evidence_level": case.get("evidence_level") or "simulator",
+    }
+
+
+def _run_mobile_client(case: dict[str, Any], url: str, ca_path: Path, out_dir: Path) -> tuple[dict[str, Any] | None, str]:
+    harness = str(case.get("harness") or "")
+    if harness == "mobile-android":
+        if not shutil.which("adb"):
+            raise RuntimeError("could not test: adb is not installed")
+        proc = run(
+            ["adb", "shell", "am", "instrument", "-w", "-e", "url", url, "-e", "ca", "/sdcard/harness_ca.pem",
+             "org.postquantumindex.mobile.test/androidx.test.runner.AndroidJUnitRunner"],
+            timeout=240, check=False,
+        )
+        output = proc.stdout + "\n" + proc.stderr
+    elif harness == "mobile-ios":
+        if not shutil.which("xcodebuild"):
+            raise RuntimeError("could not test: xcodebuild is not installed")
+        ios = str(case.get("ios_version") or case.get("version") or "26")
+        env = {"PQ_INDEX_URL": url, "PQ_INDEX_CA_PATH": str(ca_path)}
+        proc = run(
+            ["xcodebuild", "test", "-project", "index/harness/mobile/ios/MobileTests.xcodeproj",
+             "-scheme", "MobileTests", "-destination", f"platform=iOS Simulator,OS={ios}"],
+            timeout=600, check=False, env=env,
+        )
+        output = proc.stdout + "\n" + proc.stderr
+    else:
+        if not shutil.which("flutter"):
+            raise RuntimeError("could not test: flutter is not installed")
+        env = {"PQ_INDEX_URL": url, "PQ_INDEX_CA_PATH": str(ca_path)}
+        proc = run(["flutter", "test", "integration_test/client_test.dart"], timeout=600, check=False, env=env, cwd=ROOT / "index/harness/mobile/flutter")
+        output = proc.stdout + "\n" + proc.stderr
+    _mobile_boot_log(out_dir, output)
+    return parse_mobile_result(output), output
+
+
+def _run_mobile_tls_server(chain_dir: Path, out_dir: Path, port: int = 8443) -> tuple[str, str]:
+    """Start a single-use OpenSSL trace server on the CI host and return its name."""
+    name = unique_name("pq-index-mobile-server")
+    www = chain_dir / "www"
+    (www / "cdn-cgi").mkdir(parents=True, exist_ok=True)
+    (www / "cdn-cgi" / "trace").write_text("kex=mobile\n", encoding="utf-8")
+    cmd = (
+        "apk add --no-cache openssl coreutils >/dev/null 2>&1; "
+        "cd /www; exec stdbuf -oL -eL openssl s_server -accept 8443 "
+        "-cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -msg -trace"
+    )
+    docker(
+        "run", "-d", "--name", name, "-p", f"{port}:8443",
+        "-v", f"{chain_dir.resolve()}:/tls:ro", "-v", f"{www.resolve()}:/www:ro",
+        "--entrypoint", "sh", PROBER_IMAGE, "-c", cmd, timeout=60,
+    )
+    deadline = time.time() + 45
+    while time.time() < deadline:
+        logs = docker("logs", name, check=False, timeout=30)
+        text = logs.stdout + logs.stderr
+        if "Using default temp DH parameters" in text or "ACCEPT" in text:
+            return name, text
+        time.sleep(0.25)
+    logs = docker("logs", name, check=False, timeout=30)
+    raise RuntimeError("mobile OpenSSL trace server did not start: " + (logs.stdout + logs.stderr)[-1000:])
+
+
+def harness_mobile(
+    product: dict[str, Any],
+    case: dict[str, Any],
+    binary: Path,
+    out_dir: Path,
+    pq_doctor_version: str,
+) -> tuple[dict[str, Any], str, str, dict[str, Any], dict[str, Any] | None, dict[str, Any] | None]:
+    harness = str(case.get("harness") or "")
+    fields: dict[str, Any] = (
+        _android_metadata(out_dir, case) if harness != "mobile-ios" else _ios_metadata(case)
+    )
+    fields["library_version"] = str(case.get("library_version") or product.get("version_command") or fields.get("library_version") or "")
+    fields["platform_image_id"] = lib.mobile_platform_image_id({**fields, "version": case.get("version")})
+    tls_dir = out_dir / "tls"
+    _, leaf_cert, leaf_key = generate_client_test_certs(tls_dir)
+    ca_path = tls_dir / "tls.crt"
+    chain_dirs: list[tuple[str, str, Path, str, str]] = []
+    rsa_dir = out_dir / "tls-rsa"
+    rsa_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(tls_dir / "tls.crt", rsa_dir / "tls.crt")
+    shutil.copy2(leaf_cert, rsa_dir / "leaf.crt")
+    shutil.copy2(leaf_key, rsa_dir / "leaf.key")
+    chain_dirs.append(("default", "RSA chain", rsa_dir, "RSA", "TLS handshake completed."))
+    mldsa_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa"
+    mixed_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa-mixed"
+    for cid, label, src, sig, ready in (
+        ("mldsa", "ML-DSA chain", mldsa_src, "ML-DSA-65", "TLS handshake completed with an ML-DSA-65 test certificate."),
+        ("mldsa-mixed", "ML-DSA leaf, classical CA", mixed_src, "ecdsa-with-SHA256", "TLS handshake completed with an ML-DSA-65 leaf under a classical CA."),
+    ):
+        d = out_dir / f"tls-{cid}"
+        d.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / "ca.crt", d / "tls.crt")
+        shutil.copy2(src / "leaf.crt", d / "leaf.crt")
+        shutil.copy2(src / "leaf.key", d / "leaf.key")
+        chain_dirs.append((cid, label, d, sig, ready))
+    ios_target = harness == "mobile-ios" or bool(case.get("ios_version"))
+    url = str(case.get("target") or ("https://localhost:8443/cdn-cgi/trace" if ios_target else "https://10.0.2.2:8443/cdn-cgi/trace"))
+    outcomes: dict[str, dict[str, Any]] = {}
+    traces: dict[str, str] = {}
+    try:
+        for cid, label, d, sig, ready in chain_dirs:
+            name, _ = _run_mobile_tls_server(d, out_dir)
+            try:
+                client_result, output = _run_mobile_client(case, url, ca_path, out_dir)
+                time.sleep(0.5)
+                logs = docker("logs", name, check=False, timeout=30)
+                trace = logs.stdout + "\n" + logs.stderr
+                traces[cid] = trace
+                completed = bool(client_result and client_result.get("completed")) or "ServerHello, Length" in trace
+                hello = lib.parse_client_hello_from_trace(trace)
+                selected = lib.parse_server_hello_group(trace)
+                if cid == "default":
+                    fields["clienthello"] = hello
+                    if completed and selected:
+                        verdict = "ready" if ("mlkem" in selected.lower() or "mlkem" in selected.lower()) else "not_ready"
+                        detail = f"TLS negotiated {selected}"
+                    elif hello.get("supported_groups") and not any("mlkem" in str(g).lower() for g in hello["supported_groups"]):
+                        verdict, detail = "not_ready", "Client hello offers no post-quantum key-exchange group"
+                    else:
+                        verdict, detail = "unknown", "Could not test: no completed handshake or captured refusal alert"
+                    outcomes[cid] = {"status": verdict, "detail": detail, "kex": selected, "hello": hello, "trace": trace}
+                else:
+                    # Mobile signature chain: use the same canonical wording as client-tls.
+                    algos = hello.get("signature_algorithms") or []
+                    alert = next((line.strip() for line in output.splitlines() if "TLS alert" in line or "HandshakeException" in line), "")
+                    stop = lib.client_handshake_stop_point(trace, completed)
+                    if completed:
+                        s_verdict, s_detail = "ready", ready
+                    elif algos and "ML-DSA-65" not in algos:
+                        s_verdict = "not_ready"
+                        s_detail = lib.client_failure_detail("before_server_hello", no_mldsa_offered=True)
+                        stop = "before_server_hello"
+                    elif alert:
+                        s_verdict = "not_ready"
+                        s_detail = lib.client_failure_detail(stop if stop in ("after_certificate", "after_certificate_verify") else "before_server_hello", alert)
+                    else:
+                        s_verdict, s_detail = "unknown", "Could not test: no completed handshake or captured refusal alert"
+                    outcomes[cid] = {
+                        "signature_verdict": s_verdict,
+                        "signature_detail": s_detail,
+                        "stop_point": stop,
+                        "certificate_key": "ML-DSA-65",
+                        "certificate_signature": sig,
+                        "hello": hello,
+                        "trace": trace,
+                    }
+            finally:
+                docker("rm", "-f", name, check=False)
+    finally:
+        pass
+    default = outcomes.get("default", {"status": "unknown", "detail": "default handshake did not run", "kex": "", "hello": {}, "trace": ""})
+    status = str(default.get("status") or "unknown")
+    kex = str(default.get("kex") or "")
+    mldsa_chain = outcomes.get("mldsa", {"signature_verdict": "unknown", "signature_detail": "ML-DSA chain did not run", "stop_point": "unknown", "certificate_key": "ML-DSA-65", "certificate_signature": "ML-DSA-65"})
+    mixed_chain = outcomes.get("mldsa-mixed", {"signature_verdict": "unknown", "signature_detail": "mixed chain did not run", "stop_point": "unknown", "certificate_key": "ML-DSA-65", "certificate_signature": "ecdsa-with-SHA256"})
+    if mldsa_chain["signature_verdict"] == "ready" and mixed_chain["signature_verdict"] == "ready":
+        sig_verdict, sig_detail = "ready", "TLS handshake completed with both ML-DSA-65 test chains."
+    elif mldsa_chain["signature_verdict"] == mixed_chain["signature_verdict"]:
+        sig_verdict, sig_detail = mldsa_chain["signature_verdict"], mldsa_chain["signature_detail"]
+    else:
+        sig_verdict = "interop_gap" if "ready" in (mldsa_chain["signature_verdict"], mixed_chain["signature_verdict"]) else "unknown"
+        sig_detail = f"ML-DSA chain: {mldsa_chain['signature_detail']}. ML-DSA leaf, classical CA: {mixed_chain['signature_detail']}."
+    hello_default = default.get("hello") or {}
+    def _chain_public(value: dict[str, Any]) -> dict[str, Any]:
+        return {
+            key: value.get(key)
+            for key in ("signature_verdict", "signature_detail", "stop_point", "certificate_key", "certificate_signature")
+            if value.get(key) is not None
+        }
+    mldsa_public = _chain_public(mldsa_chain)
+    mixed_public = _chain_public(mixed_chain)
+    finding = {
+        "id": "tls:subject-8443", "layer": "TLS subject:8443", "status": lib.status_from_verdict(status),
+        "detail": default.get("detail") or "mobile handshake did not complete", "check": str(case.get("check") or "outbound-tls"),
+        "key_exchange": kex, "clienthello": hello_default,
+        "signature_verdict": sig_verdict, "signature_detail": sig_detail,
+        "signature_mldsa_chain": mldsa_public, "signature_mixed_chain": mixed_public,
+        "signature_algorithms": list(hello_default.get("signature_algorithms") or []),
+        "mldsa_signature_algorithms": lib.mldsa_signature_algorithms(list(hello_default.get("signature_algorithms") or [])),
+        "signature_algorithms_cert": hello_default.get("signature_algorithms_cert"),
+        "mldsa_signature_algorithms_cert": None if hello_default.get("signature_algorithms_cert") is None else lib.mldsa_signature_algorithms(list(hello_default.get("signature_algorithms_cert") or [])),
+        "signature_evidence": {
+            "mldsa_chain": {"server_log": mldsa_chain.get("trace", traces.get("mldsa", ""))[-64000:], "signature_algorithms": (mldsa_chain.get("hello") or {}).get("signature_algorithms") or [], "signature_algorithms_cert": (mldsa_chain.get("hello") or {}).get("signature_algorithms_cert"), "client_stdout": "", "client_stderr": "", "client_exit_code": None, "stop_point": mldsa_chain.get("stop_point", "unknown")},
+            "mixed_chain": {"server_log": mixed_chain.get("trace", traces.get("mldsa-mixed", ""))[-64000:], "signature_algorithms": (mixed_chain.get("hello") or {}).get("signature_algorithms") or [], "signature_algorithms_cert": (mixed_chain.get("hello") or {}).get("signature_algorithms_cert"), "client_stdout": "", "client_stderr": "", "client_exit_code": None, "stop_point": mixed_chain.get("stop_point", "unknown")},
+        },
+        "evidence": {"protocol": "tls", "key_exchange": kex, "clienthello": hello_default},
+    }
+    report = {
+        "schema_version": "1.13", "tool": "pq-doctor", "version": pq_doctor_version, "scope": "probe", "profile": "pq",
+        "counts": {"pq": 1 if status == "ready" else 0, "partial": 0, "not_pq": 1 if status == "not_ready" else 0, "unknown": 1 if status == "unknown" else 0, "info": 0, "total": 1},
+        "findings": [finding],
+    }
+    return report, str(case.get("version")), str(fields.get("platform_image_id") or ""), fields, None, None
 
 
 def harness_os_runner(
     product: dict[str, Any],
     case: dict[str, Any],
     binary: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None, dict[str, Any] | None]:
     command = case.get("version_command") or product.get("version_command")
     version_exact = str(case["version"])
     if command:
@@ -673,7 +1739,15 @@ def harness_os_runner(
             cnsa2_report = json.loads(cnsa2_proc.stdout)
         except json.JSONDecodeError:
             cnsa2_report = None
-    return report, version_exact, digest, empty_metadata(product), cnsa2_report
+    fips_report = None
+    if profile_supported(binary, "fips"):
+        fips_proc = run([str(binary), "scan", "--profile", "fips", "--json"], timeout=TIMEOUT_SERVICE, check=False)
+        if fips_proc.returncode == 0:
+            try:
+                fips_report = json.loads(fips_proc.stdout)
+            except json.JSONDecodeError:
+                fips_report = None
+    return report, version_exact, digest, empty_metadata(product), cnsa2_report, fips_report
 
 
 def harness_cluster(
@@ -681,7 +1755,7 @@ def harness_cluster(
     case: dict[str, Any],
     binary: Path,
     out_dir: Path,
-) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None]:
+) -> tuple[dict[str, Any], str, str, dict[str, str], dict[str, Any] | None, dict[str, Any] | None]:
     if not shutil.which("kind") or not shutil.which("kubectl"):
         raise RuntimeError("cluster harness requires kind and kubectl on PATH")
     name = unique_name(f"pq-index-{product['id']}")
@@ -716,9 +1790,17 @@ def harness_cluster(
                 cnsa2_report = json.loads(cnsa2_proc.stdout)
             except json.JSONDecodeError:
                 cnsa2_report = None
+        fips_report = None
+        if profile_supported(binary, "fips"):
+            fips_proc = run([str(binary), command, "--profile", "fips", "--json"], timeout=TIMEOUT_SERVICE, env=env, check=False)
+            if fips_proc.returncode == 0:
+                try:
+                    fips_report = json.loads(fips_proc.stdout)
+                except json.JSONDecodeError:
+                    fips_report = None
         digest = docker("image", "inspect", platform, "--format", "{{.Id}}", check=False).stdout.strip()
         version_exact = str(case["version"])
-        return report, version_exact, digest or platform or "kind", empty_metadata(product), cnsa2_report
+        return report, version_exact, digest or platform or "kind", empty_metadata(product), cnsa2_report, fips_report
     finally:
         run(["kind", "delete", "cluster", "--name", name], timeout=180, check=False)
 
@@ -760,6 +1842,7 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     report: dict[str, Any] | None = None
     cnsa2_report: dict[str, Any] | None = None
+    fips_report: dict[str, Any] | None = None
     version_exact = str(case["version"])
     digest = "unrecorded"
     meta = empty_metadata(product)
@@ -768,29 +1851,74 @@ def main() -> int:
         if not binary.read_bytes()[:4] == b"\x7fELF" and harness not in ("os-runner",):
             log("warning: pq-doctor binary is not a Linux ELF for container harnesses")
         if harness == "host":
-            report, version_exact, digest, meta, cnsa2_report = harness_host(product, case, binary)
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_host(product, case, binary, out_dir)
         elif harness == "server-tls":
-            report, version_exact, digest, meta, cnsa2_report = harness_server_tls(product, case, binary, out_dir)
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_server_tls(product, case, binary, out_dir)
         elif harness == "server-ssh":
-            report, version_exact, digest, meta, cnsa2_report = harness_server_ssh(product, case, binary, out_dir)
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_server_ssh(product, case, binary, out_dir)
         elif harness == "client-tls":
-            report, version_exact, digest, meta, cnsa2_report = harness_client_tls(
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_client_tls(
                 product, case, binary, out_dir, pq_version
             )
         elif harness == "os-runner":
-            report, version_exact, digest, meta, cnsa2_report = harness_os_runner(product, case, binary)
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_os_runner(product, case, binary)
         elif harness == "cluster":
-            report, version_exact, digest, meta, cnsa2_report = harness_cluster(product, case, binary, out_dir)
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_cluster(product, case, binary, out_dir)
+        elif harness == "signing":
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_signing(
+                product, case, binary, str(case["platform"])
+            )
+        elif harness in lib.MOBILE_HARNESSES:
+            report, version_exact, digest, meta, cnsa2_report, fips_report = harness_mobile(
+                product, case, binary, out_dir, pq_version
+            )
         else:
             raise RuntimeError(f"unknown harness: {harness}")
         assert report is not None
-        (out_dir / "raw.json").write_text(
-            json.dumps(report, indent=2, sort_keys=False) + "\n", encoding="utf-8"
-        )
         if cnsa2_report is not None:
             (out_dir / "raw-cnsa2.json").write_text(
                 json.dumps(cnsa2_report, indent=2, sort_keys=False) + "\n", encoding="utf-8"
             )
+        if fips_report is not None:
+            (out_dir / "raw-fips.json").write_text(
+                json.dumps(fips_report, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+            )
+        base_image_digest = base_image_digest_for_case(product, case, digest)
+        signature_override = None
+        signature_path = out_dir / "signature.json"
+        if signature_path.exists():
+            try:
+                loaded_signature = json.loads(signature_path.read_text(encoding="utf-8"))
+                if isinstance(loaded_signature, dict):
+                    signature_override = loaded_signature
+            except json.JSONDecodeError:
+                signature_override = None
+        if signature_override is not None:
+            report["signature_test"] = signature_override
+        else:
+            finding_records = [f for f in (report.get("findings") or []) if isinstance(f, dict)]
+            for finding_record in finding_records:
+                if finding_record.get("signature_verdict") or finding_record.get("signature_detail"):
+                    signature_evidence = finding_record.get("signature_evidence") or {}
+                    report["signature_test"] = {
+                        "signature_verdict": finding_record.get("signature_verdict", ""),
+                        "signature_detail": finding_record.get("signature_detail", ""),
+                        "signature_mldsa_chain": finding_record.get("signature_mldsa_chain"),
+                        "signature_mixed_chain": finding_record.get("signature_mixed_chain"),
+                        "stop_point": finding_record.get("stop_point", ""),
+                        "signature_algorithms": list(finding_record.get("signature_algorithms") or []),
+                        "mldsa_signature_algorithms": list(finding_record.get("mldsa_signature_algorithms") or []),
+                        "signature_algorithms_cert": finding_record.get("signature_algorithms_cert"),
+                        "mldsa_signature_algorithms_cert": finding_record.get("mldsa_signature_algorithms_cert"),
+                        "certificate_key": finding_record.get("certificate_key", ""),
+                        "certificate_signature": finding_record.get("certificate_signature", ""),
+                    }
+                    if finding_record.get("signature_evidence"):
+                        report["signature_evidence"] = finding_record["signature_evidence"]
+                    break
+        (out_dir / "raw.json").write_text(
+            json.dumps(report, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+        )
         write_result(
             out_dir,
             product,
@@ -798,16 +1926,25 @@ def main() -> int:
             report,
             version_exact=version_exact,
             platform_digest=digest,
+            base_image_digest=base_image_digest,
             tested_at=tested_at,
             run_url=args.run_url or None,
             raw_report=raw_rel,
             pq_doctor_version=pq_version,
             metadata=meta,
             cnsa2_report=cnsa2_report,
+            fips_report=fips_report,
+            signature_override=signature_override,
         )
     except Exception as exc:  # noqa: BLE001 - failed cases must become unknown records
         log(f"case failed: {exc}")
         (out_dir / "error.log").write_text(str(exc) + "\n", encoding="utf-8")
+        if lib.is_mobile_case(case):
+            meta = dict(meta or {})
+            meta.setdefault("evidence_level", case.get("evidence_level") or ("simulator" if case.get("harness") == "mobile-ios" else "emulator"))
+            boot = out_dir / "boot.log"
+            meta["boot_log"] = boot.read_text(encoding="utf-8", errors="replace")[:8000] if boot.exists() else str(exc)
+            meta.setdefault("platform_image_id", lib.mobile_platform_image_id({**case, "version": case.get("version")}))
         write_result(
             out_dir,
             product,
@@ -815,6 +1952,7 @@ def main() -> int:
             None,
             version_exact=version_exact,
             platform_digest=digest,
+            base_image_digest=base_image_digest_for_case(product, case, digest),
             tested_at=tested_at,
             run_url=args.run_url or None,
             raw_report=None,
@@ -822,6 +1960,7 @@ def main() -> int:
             error=str(exc),
             metadata=meta,
             cnsa2_report=None,
+            fips_report=None,
         )
     return 0
 

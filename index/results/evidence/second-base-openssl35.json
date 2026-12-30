@@ -1,0 +1,79 @@
+{
+  "format": "postquantumindex-report-evidence/1",
+  "report": "second-base-openssl35",
+  "published_at": "2026-12-27",
+  "claim": "On OpenSSL 3.5 bases .NET 10 and MongoDB 8.3 negotiate X25519MLKEM768; MariaDB 12.3 on UBI 10 accepts secp256r1MLKEM768 but prefers classical secp256r1 by default.",
+  "verification_tool": "Controlled second-base pq-doctor runs with OpenSSL 3.0 and OpenSSL 3.5 bases; raw reports and image metadata",
+  "measured_cases": [
+    "dotnet/10/client/default/ubuntu2404",
+    "dotnet/10/client/default/ubuntu24042604",
+    "mariadb/12.3/server/default/noble",
+    "mariadb/12.3/server/default/ubi10",
+    "mongodb/8.3/server/default/ubuntu2404",
+    "mongodb/8.3/server/default/ubuntu24042604"
+  ],
+  "checks": [
+    {
+      "subject": "dotnet/10/client/default/ubuntu2404",
+      "method": "pq-doctor probe against the pinned artifact",
+      "observed": [
+        "base OS: Ubuntu 24.04.5 LTS",
+        "TLS library: OpenSSL OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)",
+        "verdict: not_ready; key exchange: secp384r1",
+        "detail: TLS negotiated secp384r1"
+      ]
+    },
+    {
+      "subject": "dotnet/10/client/default/ubuntu24042604",
+      "method": "pq-doctor probe against the pinned artifact",
+      "observed": [
+        "base OS: Ubuntu 26.04.1 LTS",
+        "TLS library: OpenSSL OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+        "verdict: ready; key exchange: X25519MLKEM768",
+        "detail: TLS negotiated X25519MLKEM768"
+      ]
+    },
+    {
+      "subject": "mariadb/12.3/server/default/noble",
+      "method": "pq-doctor probe against the pinned artifact",
+      "observed": [
+        "base OS: Ubuntu 24.04.5 LTS",
+        "TLS library: OpenSSL 3.0.13",
+        "verdict: not_ready; key exchange: X25519",
+        "detail: TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; server 12.3.4-MariaDB-ubu2404; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non"
+      ]
+    },
+    {
+      "subject": "mariadb/12.3/server/default/ubi10",
+      "method": "pq-doctor probe against the pinned artifact",
+      "observed": [
+        "base OS: Red Hat Enterprise Linux 10.3 (Coughlan)",
+        "TLS library: OpenSSL ",
+        "verdict: partial; key exchange: secp256r1",
+        "detail: accepts secp256r1MLKEM768 but chose secp256r1 when offered both; cert RSA-2048 (classical), expires in 0 days; server 12.3.4-MariaDB; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; serv"
+      ]
+    },
+    {
+      "subject": "mongodb/8.3/server/default/ubuntu2404",
+      "method": "pq-doctor probe against the pinned artifact",
+      "observed": [
+        "base OS: Ubuntu 24.04.5 LTS",
+        "TLS library: OpenSSL OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)",
+        "verdict: not_ready; key exchange: X25519",
+        "detail: TLS 1.3, classical only: X25519; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hos"
+      ]
+    },
+    {
+      "subject": "mongodb/8.3/server/default/ubuntu24042604",
+      "method": "pq-doctor probe against the pinned artifact",
+      "observed": [
+        "base OS: Ubuntu 26.04.1 LTS",
+        "TLS library: OpenSSL OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+        "verdict: ready; key exchange: X25519MLKEM768",
+        "detail: TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, "
+      ]
+    }
+  ],
+  "limitations": "Measured the pinned images above; other bases and named configurations were not tested.",
+  "generated_by": "index/reports/second-base-openssl35.md"
+}

@@ -5,22 +5,148 @@ homepage: https://www.postgresql.org/
 versions_source: https://endoflife.date/api/postgresql.json
 security_contact: https://www.postgresql.org/support/security/
 wave: 4
+line_depth: 1
 usage_rank: 9
 summary: PostgreSQL server, tested from the official Alpine image with SSL enabled on 5432 and default OpenSSL settings.
 check_command: pq-doctor probe postgres://your-server:5432
 version_command: postgres --version
 published: true
+added_at: '2026-12-26'
 artifact_label: The official PostgreSQL {version} Docker image
-cause: PostgreSQL inherits the negotiated group from the OpenSSL library in its image. Check yours with `postgres --version` and `SHOW ssl_library;`.
+cause: 'PostgreSQL chooses its TLS group list itself: the measured 15 to 17 images negotiate secp256r1 even though their OpenSSL 3.5.10 supports ML-KEM, while 18 and 19 default to classical `ssl_groups`
+  and become ready with `ssl_groups=X25519MLKEM768`. Check yours with `postgres --version` and your `ssl_groups` setting (`SHOW ssl_groups;` on 18 and newer).'
+upstream:
+  - label: "pgsql-hackers: Clarify that ssl_groups is for any key exchange groups"
+    url: https://postgr.es/m/23C40DD6-1C47-46FC-A746-8A1D8530AD3E@amazon.com
+    note: "Thread on pgsql-hackers notes that ssl_groups applies to post-quantum and hybrid key exchange groups."
 tls_library: OpenSSL
 tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else apk info -v | grep -E '^libssl[0-9]*-' | head -1 | sed 's/^libssl[0-9]*-//; s/-r[0-9]*$//'; fi
 cases:
-  - version: "19"
-    platform: docker.io/library/postgres:19-alpine
-    role: server
-    harness: server-tls
-    target: postgres://subject:5432
-    check: postgres
-    config: default
-    variant: alpine
+- version: '19'
+  platform: docker.io/library/postgres:19-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: alpine
+- version: '19'
+  platform: docker.io/library/postgres:19-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: ssl_groups
+  config_label: -c ssl_groups=X25519MLKEM768
+  config_file: harness/server-tls/postgresql/ssl_groups.conf
+  config_doc: https://www.postgresql.org/docs/current/runtime-config-connection.html
+  variant: alpine
+- version: '16'
+  platform: docker.io/library/postgres:16-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: alpine
+- version: '17'
+  platform: docker.io/library/postgres:17-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: alpine
+- version: '18'
+  platform: docker.io/library/postgres:18-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: alpine
+- version: '18'
+  platform: docker.io/library/postgres:18-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: ssl_groups
+  config_label: -c ssl_groups=X25519MLKEM768
+  config_file: harness/server-tls/postgresql/ssl_groups.conf
+  config_doc: https://www.postgresql.org/docs/current/runtime-config-connection.html
+  variant: alpine
+- version: '15'
+  platform: docker.io/library/postgres:15-alpine
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: alpine
+- version: '19'
+  platform: docker.io/library/postgres:19
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: debian
+- version: '19'
+  platform: docker.io/library/postgres:19
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: ssl_groups
+  config_label: -c ssl_groups=X25519MLKEM768
+  config_file: harness/server-tls/postgresql/ssl_groups.conf
+  config_doc: https://www.postgresql.org/docs/current/runtime-config-connection.html
+  variant: debian
+- version: '16'
+  platform: docker.io/library/postgres:16
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: debian
+- version: '17'
+  platform: docker.io/library/postgres:17
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: debian
+- version: '18'
+  platform: docker.io/library/postgres:18
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: debian
+- version: '18'
+  platform: docker.io/library/postgres:18
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: ssl_groups
+  config_label: -c ssl_groups=X25519MLKEM768
+  config_file: harness/server-tls/postgresql/ssl_groups.conf
+  config_doc: https://www.postgresql.org/docs/current/runtime-config-connection.html
+  variant: debian
+- version: '15'
+  platform: docker.io/library/postgres:15
+  role: server
+  harness: server-tls
+  target: postgres://subject:5432
+  check: postgres
+  config: default
+  variant: debian
 asserted: []
+usage:
+  source: dockerhub
+  repository: library/postgres

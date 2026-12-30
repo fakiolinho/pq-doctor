@@ -1,0 +1,279 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "not_pq",
+      "detail": "TLS negotiated secp384r1",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "signature_mldsa_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ML-DSA-65"
+      },
+      "signature_mixed_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ecdsa-with-SHA256"
+      },
+      "stop_point": "before_server_hello",
+      "signature_algorithms": [
+        "ed25519",
+        "ed448",
+        "ecdsa_secp521r1_sha512",
+        "ecdsa_secp384r1_sha384"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": [
+        "ed25519",
+        "ed448",
+        "ecdsa_secp521r1_sha512",
+        "0x0403",
+        "0x081c",
+        "0x081b",
+        "0x081a",
+        "0x080b",
+        "0x080a",
+        "0x0806",
+        "0x0805",
+        "0x0804",
+        "0x0601",
+        "0x0501",
+        "0x0401",
+        "0x0201"
+      ],
+      "mldsa_signature_algorithms_cert": [],
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "TLS alert: handshake failure.",
+      "cnsa2_key_exchange": "",
+      "signature_evidence": {
+        "mldsa_chain": {
+          "chain": "ML-DSA chain",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "=NOTICE REPORT==== 30-Dec-2026::13:39:17.150903 ===\nSSL WARNING: Ignoring a CA cert as it could not be correctly decoded.~n\n=NOTICE REPORT==== 30-Dec-2026::13:39:17.170421 ===\nTLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\n\n",
+          "client_stderr": "escript: exception error: no match of right hand side value \n                 {error,\n                     {failed_connect,\n                         [{to_address,{\"subject\",8443}},\n                          {inet,\n                              [inet],\n                              {tls_alert,\n                                  {handshake_failure,\n                                      \"TLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\\n\"}}}]}}\n  in function  request_escript__escript__1798__637956__946541__1122:main/1 (/harness/clients/erlang/request.escript, line 23)\n  in call from escript:run/2 (escript.erl, line 904)\n  in call from escript:start/1 (escript.erl, line 418)\n  in call from init:start_it/1 \n  in call from init:start_em/1 \n  in call from init:do_boot/3 \n",
+          "client_exit_code": 127,
+          "signature_algorithms": [
+            "ed25519",
+            "ed448",
+            "ecdsa_secp521r1_sha512",
+            "ecdsa_secp384r1_sha384"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": [
+            "ed25519",
+            "ed448",
+            "ecdsa_secp521r1_sha512",
+            "0x0403",
+            "0x081c",
+            "0x081b",
+            "0x081a",
+            "0x080b",
+            "0x080a",
+            "0x0806",
+            "0x0805",
+            "0x0804",
+            "0x0601",
+            "0x0501",
+            "0x0401",
+            "0x0201"
+          ],
+          "mldsa_signature_algorithms_cert": [],
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "281B3DBBB37F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Handshake (22)\n  Length = 316\n    ClientHello, Length=312\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x50C5A8FF\n        random_bytes (len=28): 393098A8ED672713244BADF0C37E1EC2F6C9D7C043597CDB7C77FA42\n      session_id (len=32): 1D36755CDA9CD462A4714CBDCA428B6A4F5B20AE9FFCD3B91010A587603291E6\n      cipher_suites (len=50)\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0x13, 0x04} TLS_AES_128_CCM_SHA256\n        {0x13, 0x05} TLS_AES_128_CCM_8_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0xAD} TLS_ECDHE_ECDSA_WITH_AES_256_CCM\n        {0xC0, 0xAF} TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0xAC} TLS_ECDHE_ECDSA_WITH_AES_128_CCM\n        {0xC0, 0xAE} TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8\n        {0xC0, 0x2E} TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x32} TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2D} TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x31} TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9F} TLS_DHE_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0xA3} TLS_DHE_DSS_WITH_AES_256_GCM_SHA384\n        {0x00, 0x9E} TLS_DHE_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0xA2} TLS_DHE_DSS_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xAA} TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 189\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 6FD2402D5ACB79C7024F97D653782152A53DD1DDEBF7678FB7244FDAD0C8F571\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=supported_groups(10), length=18\n          ecdh_x25519 (29)\n          ecdh_x448 (30)\n          secp521r1 (P-521) (25)\n          secp384r1 (P-384) (24)\n          secp256r1 (P-256) (23)\n          brainpoolP512r1tls13 (33)\n          brainpoolP384r1tls13 (32)\n          brainpoolP256r1tls13 (31)\n        extension_type=signature_algorithms_cert(50), length=44\n          0000 - 00 2a 08 07 08 08 06 03-05 03 04 03 08 1c 08   .*.............\n          000f - 1b 08 1a 08 0b 08 0a 08-09 08 06 08 05 08 04   ...............\n          001e - 06 01 05 01 04 01 06 03-05 03 04 03 02 01      ..............\n        extension_type=signature_algorithms(13), length=42\n          ed25519 (0x0807)\n          ed448 (0x0808)\n          ecdsa_secp521r1_sha512 (0x0603)\n          ecdsa_secp384r1_sha384 (0x0503)\n",
+          "build_flags": ""
+        },
+        "mixed_chain": {
+          "chain": "ML-DSA leaf, classical CA",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "=NOTICE REPORT==== 30-Dec-2026::13:39:18.632961 ===\nTLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\n\n",
+          "client_stderr": "escript: exception error: no match of right hand side value \n                 {error,\n                     {failed_connect,\n                         [{to_address,{\"subject\",8443}},\n                          {inet,\n                              [inet],\n                              {tls_alert,\n                                  {handshake_failure,\n                                      \"TLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\\n\"}}}]}}\n  in function  request_escript__escript__1798__637958__409317__1122:main/1 (/harness/clients/erlang/request.escript, line 23)\n  in call from escript:run/2 (escript.erl, line 904)\n  in call from escript:start/1 (escript.erl, line 418)\n  in call from init:start_it/1 \n  in call from init:start_em/1 \n  in call from init:do_boot/3 \n",
+          "client_exit_code": 127,
+          "signature_algorithms": [
+            "ed25519",
+            "ed448",
+            "ecdsa_secp521r1_sha512",
+            "ecdsa_secp384r1_sha384"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": [
+            "ed25519",
+            "ed448",
+            "ecdsa_secp521r1_sha512",
+            "0x0403",
+            "0x081c",
+            "0x081b",
+            "0x081a",
+            "0x080b",
+            "0x080a",
+            "0x0806",
+            "0x0805",
+            "0x0804",
+            "0x0601",
+            "0x0501",
+            "0x0401",
+            "0x0201"
+          ],
+          "mldsa_signature_algorithms_cert": [],
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "289B23A9DF7F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Handshake (22)\n  Length = 316\n    ClientHello, Length=312\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xCF4179FD\n        random_bytes (len=28): 7A102C371E1BC785947091E10C60EC8A918714C08B3460AB37360303\n      session_id (len=32): 4E5C673426CB38371C25856860161741CF7F2AA95CC25FCEFF959FAD2FB7F3A2\n      cipher_suites (len=50)\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0x13, 0x04} TLS_AES_128_CCM_SHA256\n        {0x13, 0x05} TLS_AES_128_CCM_8_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0xAD} TLS_ECDHE_ECDSA_WITH_AES_256_CCM\n        {0xC0, 0xAF} TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0xAC} TLS_ECDHE_ECDSA_WITH_AES_128_CCM\n        {0xC0, 0xAE} TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8\n        {0xC0, 0x2E} TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x32} TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2D} TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x31} TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9F} TLS_DHE_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0xA3} TLS_DHE_DSS_WITH_AES_256_GCM_SHA384\n        {0x00, 0x9E} TLS_DHE_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0xA2} TLS_DHE_DSS_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xAA} TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 189\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 02605455D9845673EDDBC8114B8B251686C3D07A61EF2906B3350F9F28BC731E\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=supported_groups(10), length=18\n          ecdh_x25519 (29)\n          ecdh_x448 (30)\n          secp521r1 (P-521) (25)\n          secp384r1 (P-384) (24)\n          secp256r1 (P-256) (23)\n          brainpoolP512r1tls13 (33)\n          brainpoolP384r1tls13 (32)\n          brainpoolP256r1tls13 (31)\n        extension_type=signature_algorithms_cert(50), length=44\n          0000 - 00 2a 08 07 08 08 06 03-05 03 04 03 08 1c 08   .*.............\n          000f - 1b 08 1a 08 0b 08 0a 08-09 08 06 08 05 08 04   ...............\n          001e - 06 01 05 01 04 01 06 03-05 03 04 03 02 01      ..............\n        extension_type=signature_algorithms(13), length=42\n          ed25519 (0x0807)\n          ed448 (0x0808)\n          ecdsa_secp521r1_sha512 (0x0603)\n          ecdsa_secp384r1_sha384 (0x0503)\n",
+          "build_flags": ""
+        }
+      },
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "secp384r1"
+      }
+    }
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_server_hello",
+    "signature_algorithms": [
+      "ed25519",
+      "ed448",
+      "ecdsa_secp521r1_sha512",
+      "ecdsa_secp384r1_sha384"
+    ],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": [
+      "ed25519",
+      "ed448",
+      "ecdsa_secp521r1_sha512",
+      "0x0403",
+      "0x081c",
+      "0x081b",
+      "0x081a",
+      "0x080b",
+      "0x080a",
+      "0x0806",
+      "0x0805",
+      "0x0804",
+      "0x0601",
+      "0x0501",
+      "0x0401",
+      "0x0201"
+    ],
+    "mldsa_signature_algorithms_cert": [],
+    "certificate_key": "ML-DSA-65",
+    "certificate_signature": "ML-DSA-65"
+  },
+  "signature_evidence": {
+    "mldsa_chain": {
+      "chain": "ML-DSA chain",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+      "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "=NOTICE REPORT==== 30-Dec-2026::13:39:17.150903 ===\nSSL WARNING: Ignoring a CA cert as it could not be correctly decoded.~n\n=NOTICE REPORT==== 30-Dec-2026::13:39:17.170421 ===\nTLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\n\n",
+      "client_stderr": "escript: exception error: no match of right hand side value \n                 {error,\n                     {failed_connect,\n                         [{to_address,{\"subject\",8443}},\n                          {inet,\n                              [inet],\n                              {tls_alert,\n                                  {handshake_failure,\n                                      \"TLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\\n\"}}}]}}\n  in function  request_escript__escript__1798__637956__946541__1122:main/1 (/harness/clients/erlang/request.escript, line 23)\n  in call from escript:run/2 (escript.erl, line 904)\n  in call from escript:start/1 (escript.erl, line 418)\n  in call from init:start_it/1 \n  in call from init:start_em/1 \n  in call from init:do_boot/3 \n",
+      "client_exit_code": 127,
+      "signature_algorithms": [
+        "ed25519",
+        "ed448",
+        "ecdsa_secp521r1_sha512",
+        "ecdsa_secp384r1_sha384"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": [
+        "ed25519",
+        "ed448",
+        "ecdsa_secp521r1_sha512",
+        "0x0403",
+        "0x081c",
+        "0x081b",
+        "0x081a",
+        "0x080b",
+        "0x080a",
+        "0x0806",
+        "0x0805",
+        "0x0804",
+        "0x0601",
+        "0x0501",
+        "0x0401",
+        "0x0201"
+      ],
+      "mldsa_signature_algorithms_cert": [],
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "281B3DBBB37F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Handshake (22)\n  Length = 316\n    ClientHello, Length=312\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x50C5A8FF\n        random_bytes (len=28): 393098A8ED672713244BADF0C37E1EC2F6C9D7C043597CDB7C77FA42\n      session_id (len=32): 1D36755CDA9CD462A4714CBDCA428B6A4F5B20AE9FFCD3B91010A587603291E6\n      cipher_suites (len=50)\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0x13, 0x04} TLS_AES_128_CCM_SHA256\n        {0x13, 0x05} TLS_AES_128_CCM_8_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0xAD} TLS_ECDHE_ECDSA_WITH_AES_256_CCM\n        {0xC0, 0xAF} TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0xAC} TLS_ECDHE_ECDSA_WITH_AES_128_CCM\n        {0xC0, 0xAE} TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8\n        {0xC0, 0x2E} TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x32} TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2D} TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x31} TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9F} TLS_DHE_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0xA3} TLS_DHE_DSS_WITH_AES_256_GCM_SHA384\n        {0x00, 0x9E} TLS_DHE_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0xA2} TLS_DHE_DSS_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xAA} TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 189\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 6FD2402D5ACB79C7024F97D653782152A53DD1DDEBF7678FB7244FDAD0C8F571\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=supported_groups(10), length=18\n          ecdh_x25519 (29)\n          ecdh_x448 (30)\n          secp521r1 (P-521) (25)\n          secp384r1 (P-384) (24)\n          secp256r1 (P-256) (23)\n          brainpoolP512r1tls13 (33)\n          brainpoolP384r1tls13 (32)\n          brainpoolP256r1tls13 (31)\n        extension_type=signature_algorithms_cert(50), length=44\n          0000 - 00 2a 08 07 08 08 06 03-05 03 04 03 08 1c 08   .*.............\n          000f - 1b 08 1a 08 0b 08 0a 08-09 08 06 08 05 08 04   ...............\n          001e - 06 01 05 01 04 01 06 03-05 03 04 03 02 01      ..............\n        extension_type=signature_algorithms(13), length=42\n          ed25519 (0x0807)\n          ed448 (0x0808)\n          ecdsa_secp521r1_sha512 (0x0603)\n          ecdsa_secp384r1_sha384 (0x0503)\n",
+      "build_flags": ""
+    },
+    "mixed_chain": {
+      "chain": "ML-DSA leaf, classical CA",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+      "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "=NOTICE REPORT==== 30-Dec-2026::13:39:18.632961 ===\nTLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\n\n",
+      "client_stderr": "escript: exception error: no match of right hand side value \n                 {error,\n                     {failed_connect,\n                         [{to_address,{\"subject\",8443}},\n                          {inet,\n                              [inet],\n                              {tls_alert,\n                                  {handshake_failure,\n                                      \"TLS client: In state hello received SERVER ALERT: Fatal - Handshake Failure\\n\"}}}]}}\n  in function  request_escript__escript__1798__637958__409317__1122:main/1 (/harness/clients/erlang/request.escript, line 23)\n  in call from escript:run/2 (escript.erl, line 904)\n  in call from escript:start/1 (escript.erl, line 418)\n  in call from init:start_it/1 \n  in call from init:start_em/1 \n  in call from init:do_boot/3 \n",
+      "client_exit_code": 127,
+      "signature_algorithms": [
+        "ed25519",
+        "ed448",
+        "ecdsa_secp521r1_sha512",
+        "ecdsa_secp384r1_sha384"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": [
+        "ed25519",
+        "ed448",
+        "ecdsa_secp521r1_sha512",
+        "0x0403",
+        "0x081c",
+        "0x081b",
+        "0x081a",
+        "0x080b",
+        "0x080a",
+        "0x0806",
+        "0x0805",
+        "0x0804",
+        "0x0601",
+        "0x0501",
+        "0x0401",
+        "0x0201"
+      ],
+      "mldsa_signature_algorithms_cert": [],
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "289B23A9DF7F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Handshake (22)\n  Length = 316\n    ClientHello, Length=312\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xCF4179FD\n        random_bytes (len=28): 7A102C371E1BC785947091E10C60EC8A918714C08B3460AB37360303\n      session_id (len=32): 4E5C673426CB38371C25856860161741CF7F2AA95CC25FCEFF959FAD2FB7F3A2\n      cipher_suites (len=50)\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0x13, 0x04} TLS_AES_128_CCM_SHA256\n        {0x13, 0x05} TLS_AES_128_CCM_8_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0xAD} TLS_ECDHE_ECDSA_WITH_AES_256_CCM\n        {0xC0, 0xAF} TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0xAC} TLS_ECDHE_ECDSA_WITH_AES_128_CCM\n        {0xC0, 0xAE} TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8\n        {0xC0, 0x2E} TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x32} TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2D} TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x31} TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9F} TLS_DHE_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0xA3} TLS_DHE_DSS_WITH_AES_256_GCM_SHA384\n        {0x00, 0x9E} TLS_DHE_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0xA2} TLS_DHE_DSS_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xAA} TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 189\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 02605455D9845673EDDBC8114B8B251686C3D07A61EF2906B3350F9F28BC731E\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=supported_groups(10), length=18\n          ecdh_x25519 (29)\n          ecdh_x448 (30)\n          secp521r1 (P-521) (25)\n          secp384r1 (P-384) (24)\n          secp256r1 (P-256) (23)\n          brainpoolP512r1tls13 (33)\n          brainpoolP384r1tls13 (32)\n          brainpoolP256r1tls13 (31)\n        extension_type=signature_algorithms_cert(50), length=44\n          0000 - 00 2a 08 07 08 08 06 03-05 03 04 03 08 1c 08   .*.............\n          000f - 1b 08 1a 08 0b 08 0a 08-09 08 06 08 05 08 04   ...............\n          001e - 06 01 05 01 04 01 06 03-05 03 04 03 02 01      ..............\n        extension_type=signature_algorithms(13), length=42\n          ed25519 (0x0807)\n          ed448 (0x0808)\n          ecdsa_secp521r1_sha512 (0x0603)\n          ecdsa_secp384r1_sha384 (0x0503)\n",
+      "build_flags": ""
+    }
+  }
+}

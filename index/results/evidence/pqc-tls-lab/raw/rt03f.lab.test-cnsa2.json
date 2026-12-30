@@ -1,0 +1,252 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798542129,
+  "scope": "probe",
+  "profile": "cnsa2",
+  "asset": "rt03f.lab.test:443",
+  "hostname": "08f323055236",
+  "os": "Debian GNU/Linux 12",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "tls:rt03f.lab.test-443",
+      "layer": "tls rt03f.lab.test:443",
+      "status": "not_pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert EC P-256 (classical); refused (TLS alert) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "check": "tls",
+      "fix": {
+        "summary": "The server doesn't select pure ML-KEM-1024 for clients that offer it, which the CNSA 2.0 TLS profile requires.",
+        "steps": [
+          {
+            "text": "nginx (built with OpenSSL 3.5+), on the listener for CNSA 2.0 clients: TLS 1.3 only, pure ML-KEM-1024 first:",
+            "code": "ssl_protocols TLSv1.3;\nssl_ecdh_curve MLKEM1024:secp384r1;"
+          },
+          {
+            "text": "Apache httpd (mod_ssl on OpenSSL 3.5+):",
+            "code": "SSLProtocol TLSv1.3\nSSLOpenSSLConfCmd Groups MLKEM1024:secp384r1"
+          },
+          {
+            "text": "Anything else on OpenSSL 3.5+: the Groups setting in openssl.cnf (system_default section; see SSL_CONF_cmd(3)):",
+            "code": "[system_default_sect]\nMinProtocol = TLSv1.3\nGroups = MLKEM1024:secp384r1"
+          },
+          {
+            "text": "This list drops ML-KEM-768 for clients that don't offer ML-KEM-1024 (most browsers and runtimes today): they get P-384 only. Serve CNSA 2.0 clients from their own listener or host, and keep X25519MLKEM768 on the general one."
+          },
+          {
+            "text": "AWS load balancers: the CNSA2 policies (ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07, …-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07) offer pure MLKEM1024. The PQ-2025-09 ones offer only hybrids, which CNSA 2.0 doesn't accept. Go's crypto/tls: Go 1.26 adds the hybrid SecP384r1MLKEM1024, which doesn't count either; check that your Go release offers pure MLKEM1024 before relying on it."
+          },
+          {
+            "text": "What CNSA 2.0 asks for, and what pq-doctor checks: https://fakiolinho.github.io/pq-doctor/guides/cnsa2/"
+          }
+        ],
+        "verify": "pq-doctor probe rt03f.lab.test:443 --profile cnsa2"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "rt03f.lab.test:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem1024_refused": "refused (TLS alert) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too",
+        "mlkem768_refused": "refused (TLS alert)",
+        "tls12_refused": "server does not speak TLS 1.2",
+        "group_probes": [
+          {
+            "group": "X25519MLKEM768",
+            "result": "accepted"
+          },
+          {
+            "group": "SecP256r1MLKEM768",
+            "result": "refused",
+            "reason": "refused (TLS alert)"
+          },
+          {
+            "group": "SecP384r1MLKEM1024",
+            "result": "refused",
+            "reason": "refused (TLS alert)"
+          },
+          {
+            "group": "MLKEM768",
+            "result": "refused",
+            "reason": "refused (TLS alert)"
+          },
+          {
+            "group": "MLKEM1024",
+            "result": "refused",
+            "reason": "refused (TLS alert)"
+          }
+        ],
+        "signature": "ECDSA_NISTP256_SHA256",
+        "cert": {
+          "subject": "lab.test",
+          "issuer": "pqclab test CA",
+          "key_algorithm": "EC",
+          "key_size": 256,
+          "curve": "P-256",
+          "signature_algorithm": "ecdsa-with-SHA256",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "kx01.lab.test",
+            "kx02.lab.test",
+            "pv01.lab.test",
+            "rt01.lab.test",
+            "rt03f.lab.test",
+            "kx03.lab.test",
+            "kx04.lab.test",
+            "kx05.lab.test",
+            "kx02t13.lab.test",
+            "rt02.lab.test",
+            "kx03a.lab.test",
+            "cal01.lab.test",
+            "cal02.lab.test",
+            "kx13.lab.test",
+            "kx14.lab.test",
+            "kx15.lab.test",
+            "kx16.lab.test",
+            "kx17.lab.test",
+            "cal03.lab.test",
+            "cal04.lab.test",
+            "demo-edge.lab.test",
+            "demo-origin.lab.test"
+          ],
+          "key_usage": [
+            "digitalSignature"
+          ],
+          "is_ca": false,
+          "ski": "927d50d63de00e6d4259b81dcdba0414c2b3c70c",
+          "aki": "5398c1acde8b2611f148f6714358ce2354a71ecc",
+          "not_before_unix": 1798541968,
+          "not_after_unix": 2113901968,
+          "sha256": "68e9d955d7fd49ace72cdc1df10bcb5aea00e8eb4be67e9089c1b3b7e2ce2ba7",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "lab.test",
+            "issuer": "pqclab test CA",
+            "key_algorithm": "EC",
+            "key_size": 256,
+            "curve": "P-256",
+            "signature_algorithm": "ecdsa-with-SHA256",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "kx01.lab.test",
+              "kx02.lab.test",
+              "pv01.lab.test",
+              "rt01.lab.test",
+              "rt03f.lab.test",
+              "kx03.lab.test",
+              "kx04.lab.test",
+              "kx05.lab.test",
+              "kx02t13.lab.test",
+              "rt02.lab.test",
+              "kx03a.lab.test",
+              "cal01.lab.test",
+              "cal02.lab.test",
+              "kx13.lab.test",
+              "kx14.lab.test",
+              "kx15.lab.test",
+              "kx16.lab.test",
+              "kx17.lab.test",
+              "cal03.lab.test",
+              "cal04.lab.test",
+              "demo-edge.lab.test",
+              "demo-origin.lab.test"
+            ],
+            "key_usage": [
+              "digitalSignature"
+            ],
+            "is_ca": false,
+            "ski": "927d50d63de00e6d4259b81dcdba0414c2b3c70c",
+            "aki": "5398c1acde8b2611f148f6714358ce2354a71ecc",
+            "not_before_unix": 1798541968,
+            "not_after_unix": 2113901968,
+            "sha256": "68e9d955d7fd49ace72cdc1df10bcb5aea00e8eb4be67e9089c1b3b7e2ce2ba7",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "EC P-256",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:rt03f.lab.test-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP256_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:rt03f.lab.test-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-with-SHA256",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:rt03f.lab.test-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "lab.test",
+        "key": "EC P-256",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA256",
+        "not_after_unix": 2113901968,
+        "id": "68e9d955d7fd49ace72cdc1df10bcb5aea00e8eb4be67e9089c1b3b7e2ce2ba7",
+        "rows": [
+          "tls:rt03f.lab.test-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "rt03f.lab.test",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

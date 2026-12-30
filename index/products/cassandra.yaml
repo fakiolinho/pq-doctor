@@ -1,0 +1,47 @@
+id: cassandra
+name: Apache Cassandra
+category: databases
+homepage: https://cassandra.apache.org/
+versions_source: https://endoflife.date/api/cassandra.json
+security_contact: https://www.apache.org/security/
+wave: 6
+line_depth: 1
+usage_rank: 25
+summary: Apache Cassandra server, tested from the official image with client TLS enabled on 9042 and the bundled JDK TLS provider.
+check_command: pq-doctor probe cassandra://your-server:9042
+version_command: cassandra -v
+published: true
+added_at: '2026-12-28'
+artifact_label: The official Apache Cassandra {version} Docker image
+cause: "Cassandra uses the JDK's SunJSSE provider bundled in the image. The measured 5.0 image bundles OpenJDK 17.0.21.1 and the 4.1 and 4.0 images bundle 11.0.33.1; those JDKs do not enable X25519MLKEM768 by default. Check yours with `java -version` and `pq-doctor probe cassandra://your-server:9042`."
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '5.0'
+  platform: docker.io/library/cassandra:5.0.9
+  role: server
+  harness: server-tls
+  target: cassandra://subject:9042
+  check: maybe-tls:cassandra
+  config: default
+  variant: debian
+- version: '4.1'
+  platform: docker.io/library/cassandra:4.1.12
+  role: server
+  harness: server-tls
+  target: cassandra://subject:9042
+  check: maybe-tls:cassandra
+  config: default
+  variant: debian
+- version: '4.0'
+  platform: docker.io/library/cassandra:4.0.21
+  role: server
+  harness: server-tls
+  target: cassandra://subject:9042
+  check: maybe-tls:cassandra
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: dockerhub
+  repository: library/cassandra

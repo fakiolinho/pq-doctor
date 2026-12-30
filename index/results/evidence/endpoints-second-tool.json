@@ -1,0 +1,88 @@
+{
+  "format": "postquantumindex-endpoint-second-tool/1",
+  "checked_at": "2026-12-28T18:26:38Z",
+  "openssl_version": "OpenSSL 3.6.1 27 Jan 2026 (Library: OpenSSL 3.6.1 27 Jan 2026)",
+  "claim": "The four negative public endpoints negotiate classical X25519 on TLS 1.3 and reject a client offering only X25519MLKEM768.",
+  "checks": [
+    {
+      "host": "github.com",
+      "port": 443,
+      "default_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect github.com:443 -servername github.com -tls1_3",
+      "default_exit_code": 0,
+      "default_observed": [
+        "Peer Temp Key: X25519, 253 bits",
+        "New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256",
+        "Protocol: TLSv1.3"
+      ],
+      "hybrid_only_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect github.com:443 -servername github.com -tls1_3 -groups X25519MLKEM768",
+      "hybrid_only_exit_code": 1,
+      "hybrid_only_observed": [
+        "Negotiated TLS1.3 group: <NULL>",
+        "New, (NONE), Cipher is (NONE)",
+        "Protocol: TLSv1.3",
+        "C0995BFC01000000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:ssl/record/rec_layer_s3.c:918:SSL alert number 40"
+      ],
+      "confirmed_classical_x25519": true
+    },
+    {
+      "host": "api.github.com",
+      "port": 443,
+      "default_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect api.github.com:443 -servername api.github.com -tls1_3",
+      "default_exit_code": 0,
+      "default_observed": [
+        "Peer Temp Key: X25519, 253 bits",
+        "New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256",
+        "Protocol: TLSv1.3"
+      ],
+      "hybrid_only_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect api.github.com:443 -servername api.github.com -tls1_3 -groups X25519MLKEM768",
+      "hybrid_only_exit_code": 1,
+      "hybrid_only_observed": [
+        "Negotiated TLS1.3 group: <NULL>",
+        "New, (NONE), Cipher is (NONE)",
+        "Protocol: TLSv1.3",
+        "C0995BFC01000000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:ssl/record/rec_layer_s3.c:918:SSL alert number 40"
+      ],
+      "confirmed_classical_x25519": true
+    },
+    {
+      "host": "acme-v02.api.letsencrypt.org",
+      "port": 443,
+      "default_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect acme-v02.api.letsencrypt.org:443 -servername acme-v02.api.letsencrypt.org -tls1_3",
+      "default_exit_code": 0,
+      "default_observed": [
+        "Peer Temp Key: X25519, 253 bits",
+        "New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384",
+        "Protocol: TLSv1.3"
+      ],
+      "hybrid_only_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect acme-v02.api.letsencrypt.org:443 -servername acme-v02.api.letsencrypt.org -tls1_3 -groups X25519MLKEM768",
+      "hybrid_only_exit_code": 1,
+      "hybrid_only_observed": [
+        "Negotiated TLS1.3 group: <NULL>",
+        "New, (NONE), Cipher is (NONE)",
+        "Protocol: TLSv1.3",
+        "C0995BFC01000000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:ssl/record/rec_layer_s3.c:918:SSL alert number 40"
+      ],
+      "confirmed_classical_x25519": true
+    },
+    {
+      "host": "ubuntu.com",
+      "port": 443,
+      "default_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect ubuntu.com:443 -servername ubuntu.com -tls1_3",
+      "default_exit_code": 0,
+      "default_observed": [
+        "Peer Temp Key: X25519, 253 bits",
+        "New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384",
+        "Protocol: TLSv1.3"
+      ],
+      "hybrid_only_command": "/opt/homebrew/opt/openssl@3.6/bin/openssl s_client -connect ubuntu.com:443 -servername ubuntu.com -tls1_3 -groups X25519MLKEM768",
+      "hybrid_only_exit_code": 1,
+      "hybrid_only_observed": [
+        "Negotiated TLS1.3 group: <NULL>",
+        "New, (NONE), Cipher is (NONE)",
+        "Protocol: TLSv1.3",
+        "C0995BFC01000000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:ssl/record/rec_layer_s3.c:918:SSL alert number 40"
+      ],
+      "confirmed_classical_x25519": true
+    }
+  ]
+}

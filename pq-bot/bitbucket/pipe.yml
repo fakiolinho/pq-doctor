@@ -1,0 +1,26 @@
+name: PQ Doctor Bot
+image: ghcr.io/fakiolinho/pq-bot:0.64.0
+category: Security
+description: Comment on pull requests with Post-Quantum Index verdicts and optionally open evidence-backed upgrade pull requests.
+repository: https://bitbucket.org/fakiolinho/pq-bot
+maintainer:
+  name: HelloWorld PC
+  website: https://postquantumindex.org/
+  email: admin@helloworld.gr
+tags:
+  - security
+  - post-quantum
+  - pqc
+  - dependabot
+  - pull-request
+variables:
+  - name: MODE
+    default: comment
+  - name: CONFIG
+    default: .github/pq.yml
+  - name: INDEX_SOURCE
+    default: https://postquantumindex.org/data/v1/index.json
+  - name: EOL_SOURCE
+    default: ""
+  - name: DRY_RUN
+    default: "false"

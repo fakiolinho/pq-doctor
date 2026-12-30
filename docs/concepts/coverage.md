@@ -10,7 +10,7 @@
 | Rust rustls | Uses the **aws-lc-rs** provider, **0.23.27+** (it prefers `X25519MLKEM768`; 0.23.22 to 0.23.26 support it at low priority). The `ring` provider has no ML-KEM. |
 | BoringSSL / AWS-LC | Both implement `X25519MLKEM768`. Whether it's offered depends on the application (Chrome and Envoy builds do). |
 | Erlang/OTP `ssl` | **OTP 28.3+** supports the hybrid groups. Whether they're on by default depends on the application's `ssl` options (verify). |
-| GnuTLS, wolfSSL | Support exists in recent versions (GnuTLS 3.8.8–3.8.10+, depending on the build; wolfSSL built with `--enable-mlkem`), but not by default everywhere |
+| GnuTLS, wolfSSL | Support exists in recent versions (GnuTLS 3.8.8-3.8.10+, depending on the build; wolfSSL built with `--enable-mlkem`), but not by default everywhere |
 | LibreSSL | **4.3 or newer** ([4.3.0 release notes](https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.3.0-relnotes.txt); libssl offers `X25519MLKEM768` first by default). OpenBSD 8.0 ships 4.4; macOS ships 3.3, which has none. See [FreeBSD and OpenBSD](../platforms/bsd.md#openbsd). |
 | macOS SecureTransport, mbedTLS | Treat as **not PQ ready** unless proven otherwise |
 | OpenSSH | **9.0+** offers sntrup761, **9.9+** offers ML-KEM, and 10.0 makes ML-KEM the default |
@@ -18,7 +18,7 @@
 
 So the method is the same everywhere: **find the library, check the version and config, then probe to confirm.** Status notes below are as of December 2026. "(verify)" marks things I couldn't confirm from a primary source.
 
-**Legend for the "pq-doctor" column:** **host** means the host audit checks it automatically, **probe** means `pq-doctor probe` can test it, **k8s** means `pq-doctor k8s` discovers it, and **—** means not checked yet.
+**Legend for the "pq-doctor" column:** **host** means the host audit checks it automatically, **probe** means `pq-doctor probe` can test it, **k8s** means `pq-doctor k8s` discovers it, and **n/a** means not checked yet.
 
 ---
 
@@ -112,8 +112,8 @@ Telephony has **two separate channels**, and both matter:
 | **SIP signalling over TLS** (SIPS, port 5061) | The PBX or proxy's TLS library: Asterisk, FreeSWITCH and Kamailio link OpenSSL; check its version and the `tls` cipher/group settings. | Every **hop** needs it: phone → PBX → SBC → trunk provider. Plain SIP on 5060 (UDP/TCP) has no encryption. | host (Asterisk, FreeSWITCH, Kamailio configs), probe (`sips://`), k8s (5061) |
 | **Media with SDES-SRTP** | SRTP keys are sent **inside the SIP message (SDP)**. Media is only as PQ as the SIP-TLS hops that carried the keys. | So PQ SIP-TLS end to end is what protects the audio. | host (`media_encryption`, `rtp_secure_media`) |
 | **Media with DTLS-SRTP** (WebRTC, softphones) | A DTLS handshake between endpoints. Hybrid ML-KEM needs DTLS 1.3 (the IETF groups are marked DTLS-OK). | Browser and SBC support for PQ DTLS is not established yet (verify): treat WebRTC media as classical. | host (reported as classical); signalling via `wss://`, TURN via `turns://` |
-| **ZRTP** | Classical Diffie-Hellman | Not PQ | — |
-| **STIR/SHAKEN** | ES256 signatures (authentication) | Classical, and out of scope for harvest-now-decrypt-later | — |
+| **ZRTP** | Classical Diffie-Hellman | Not PQ | n/a |
+| **STIR/SHAKEN** | ES256 signatures (authentication) | Classical, and out of scope for harvest-now-decrypt-later | n/a |
 | **CCaaS integrations** (Twilio, Vonage, Genesys, Five9, Amazon Connect, …) | Three legs: **your outbound API calls** (your runtime + their edge), **their webhooks into you** (your edge), and **media streams** (often `wss://` to your server, so your edge). | Probe their API hosts, and audit your own edge. | probe, host |
 
 ## Consumer messaging platforms
@@ -138,7 +138,7 @@ There are two unrelated questions:
 | **Istio** | Mesh mTLS: `COMPLIANCE_POLICY=pqc` on istiod (and ztunnel), Istio 1.27+ ([change notes](https://istio.io/latest/news/releases/1.27.x/announcing-1.27/change-notes/)). Gateways and egress: also `meshConfig.tlsDefaults.ecdhCurves` ([Red Hat OSSM 3.3](https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install)), which mesh-internal mTLS doesn't follow. | mesh (sidecar traffic isn't visible to a probe) |
 | **Consul** | Mesh TLS: Consul 2.1+ with `X25519MLKEM768` in the mesh's `ECDHCurves`, and an Envoy build that has it ([HashiCorp](https://developer.hashicorp.com/consul/docs/secure/encryption/post-quantum)). Its own HTTPS (8501, off by default) and gRPC TLS (8503) use Go defaults unless a curve list is configured. | mesh; probe (`consul://`), k8s (8501/8503) |
 | **Linkerd** | ML-KEM-768 by default between meshed pods from 2.19 (edge-25.10.7), when the proxy moved to aws-lc ([Linkerd 2.19](https://linkerd.io/2025/10/31/announcing-linkerd-2.19/)) | mesh |
-| **CNI encryption** | Cilium/Calico WireGuard is not PQ. IPsec depends on the IKE configuration. | — |
+| **CNI encryption** | Cilium/Calico WireGuard is not PQ. IPsec depends on the IKE configuration. | n/a |
 | **Ingress** | ingress-nginx: its OpenSSL version and the `ssl-ecdh-curve` ConfigMap key. Traefik: Go. Envoy Gateway: BoringSSL. Cloud LBs: the TLS policy you choose. | k8s (Ingress hosts), probe |
 
 ## Docker and Swarm
@@ -150,8 +150,8 @@ There are two unrelated questions:
 | Container to container on a bridge network | Plaintext: there's no encryption | `docker run --network <net> ghcr.io/fakiolinho/pq-doctor probe ...` shows which services offer TLS |
 | **Swarm control plane** (2377, mTLS) | Go: PQ with Go 1.24+ builds of dockerd | probe, k8s port list |
 | Swarm services' published ports | The service's own TLS stack, reached through the routing mesh | swarm |
-| **Swarm overlay data** | **Plaintext by default.** With `--opt encrypted`, IPsec ESP is used with AES-GCM keys distributed by the managers over the control plane, so it's as PQ as 2377. | — |
-| Swarm gossip (7946) | Symmetric-key encryption (memberlist), which is not a key exchange | — |
+| **Swarm overlay data** | **Plaintext by default.** With `--opt encrypted`, IPsec ESP is used with AES-GCM keys distributed by the managers over the control plane, so it's as PQ as 2377. | n/a |
+| Swarm gossip (7946) | Symmetric-key encryption (memberlist), which is not a key exchange | n/a |
 | Inside each container | Each image's own OpenSSL, PHP, Node, ... | `pq-doctor docker` from the host (see [Docker](../guides/docker.md)) |
 
 ## VPNs and tunnels

@@ -4,7 +4,7 @@
 
 On 18 December 2026, Microsoft moved its target for critical products and services to hybrid post-quantum cryptography from 2029 to the **end of 2027**. The reason is not a new quantum breakthrough. It is AI-accelerated risk: recent frontier-model findings show AI can discover new attacks on the mathematics behind classical cryptography, on top of the long-standing "harvest now, decrypt later" threat ([Microsoft Security blog](https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/)).
 
-Microsoft also joined Amazon, Anthropic, Apple, Cloudflare, Google, Meta, OpenAI and Oracle in a joint statement supporting accelerated PQC adoption, and joined the Linux Foundation's [Post-Quantum Cryptography Alliance](https://pqca.org/) to work on **cryptographic agility** — an industry standard for changing algorithms through configuration instead of rewriting applications.
+Microsoft also joined Amazon, Anthropic, Apple, Cloudflare, Google, Meta, OpenAI and Oracle in a joint statement supporting accelerated PQC adoption, and joined the Linux Foundation's [Post-Quantum Cryptography Alliance](https://pqca.org/) to work on **cryptographic agility**: an industry standard for changing algorithms through configuration instead of rewriting applications.
 
 Whether your organisation sets 2027, 2028 or 2030, the practical question is the same: **where does your stack still negotiate classical key exchange today?** That is what [pq-doctor](https://fakiolinho.github.io/pq-doctor/) answers.
 
@@ -25,10 +25,10 @@ You cannot read most of that from source code or a CMDB.
 
 pq-doctor is a free, MIT-licensed, single static binary that runs where the software runs: hosts, containers, Kubernetes, cloud accounts, packet captures, mobile app packages and VPNs. It labels every row with the kind of evidence behind it:
 
-- **Negotiated** — a real handshake it made (the strongest evidence: it actually happened);
-- **Observed** — groups recorded in your own access logs;
-- **Configured** — parsed from config dumps such as `nginx -T`, OpenSSL crypto policies, Java security properties or SSH configs;
-- **Inferred** — a version-based estimate, always marked as such.
+- **Negotiated**: a real handshake it made (the strongest evidence: it actually happened);
+- **Observed**: groups recorded in your own access logs;
+- **Configured**: parsed from config dumps such as `nginx -T`, OpenSSL crypto policies, Java security properties or SSH configs;
+- **Inferred**: a version-based estimate, always marked as such.
 
 A real run on a stock Ubuntu 24.04 server with nginx, PHP, PostgreSQL and Asterisk starts like this:
 
@@ -98,4 +98,4 @@ pq-doctor scan --cbom > cbom.json
 
 Install paths also include signed apt and dnf repositories, Fedora COPR, openSUSE OBS, Scoop, static binaries, `.deb`/`.rpm` and `ghcr.io/fakiolinho/pq-doctor`. See [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/) and the [Quickstart](https://fakiolinho.github.io/pq-doctor/getting-started/quickstart/).
 
-If the 2027 target is real for your organisation, the first deliverable is not an upgrade plan — it is a reliable answer to "what is classical today?" That is a 30-second run.
+If the 2027 target is real for your organisation, the first deliverable is not an upgrade plan. It is a reliable answer to "what is classical today?" That is a 30-second run.

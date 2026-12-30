@@ -1,0 +1,250 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798542126,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "pv01.lab.test:443",
+  "hostname": "aa45eb1af910",
+  "os": "Debian GNU/Linux 12",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "tls:pv01.lab.test-443",
+      "layer": "tls pv01.lab.test:443",
+      "status": "not_pq",
+      "detail": "TLS 1.2, classical only: X25519; cert EC P-256 (classical)",
+      "check": "tls",
+      "fix": {
+        "summary": "This TLS endpoint only negotiates classical key exchange.",
+        "steps": [
+          {
+            "text": "The server's TLS stack decides. Upgrade it to one that offers ML-KEM: OpenSSL 3.5+, Go 1.24+, JDK 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC build."
+          },
+          {
+            "text": "Then remove pinned group lists (nginx `ssl_ecdh_curve`, Apache `SSLOpenSSLConfCmd Groups`, HAProxy `curves`, Java `jdk.tls.namedGroups`) or put X25519MLKEM768 first."
+          },
+          {
+            "text": "If it's a service you don't run (a SaaS API, a payment gateway, a SIP trunk), ask the provider for their PQ TLS timeline."
+          }
+        ],
+        "verify": "pq-doctor probe pv01.lab.test:443"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "pv01.lab.test:443",
+        "version": "1.2",
+        "key_exchange": "X25519",
+        "mlkem1024_refused": "refused (protocol_version: server does not speak TLS 1.3) when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too",
+        "mlkem768_refused": "refused (protocol_version: server does not speak TLS 1.3)",
+        "tls12_key_exchange": "X25519",
+        "group_probes": [
+          {
+            "group": "X25519MLKEM768",
+            "result": "refused",
+            "reason": "refused (protocol_version: server does not speak TLS 1.3)"
+          },
+          {
+            "group": "SecP256r1MLKEM768",
+            "result": "refused",
+            "reason": "refused (protocol_version: server does not speak TLS 1.3)"
+          },
+          {
+            "group": "SecP384r1MLKEM1024",
+            "result": "refused",
+            "reason": "refused (protocol_version: server does not speak TLS 1.3)"
+          },
+          {
+            "group": "MLKEM768",
+            "result": "refused",
+            "reason": "refused (protocol_version: server does not speak TLS 1.3)"
+          },
+          {
+            "group": "MLKEM1024",
+            "result": "refused",
+            "reason": "refused (protocol_version: server does not speak TLS 1.3)"
+          }
+        ],
+        "signature": "ECDSA_NISTP384_SHA384",
+        "cert": {
+          "subject": "lab.test",
+          "issuer": "pqclab test CA",
+          "key_algorithm": "EC",
+          "key_size": 256,
+          "curve": "P-256",
+          "signature_algorithm": "ecdsa-with-SHA256",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "kx01.lab.test",
+            "kx02.lab.test",
+            "pv01.lab.test",
+            "rt01.lab.test",
+            "rt03f.lab.test",
+            "kx03.lab.test",
+            "kx04.lab.test",
+            "kx05.lab.test",
+            "kx02t13.lab.test",
+            "rt02.lab.test",
+            "kx03a.lab.test",
+            "cal01.lab.test",
+            "cal02.lab.test",
+            "kx13.lab.test",
+            "kx14.lab.test",
+            "kx15.lab.test",
+            "kx16.lab.test",
+            "kx17.lab.test",
+            "cal03.lab.test",
+            "cal04.lab.test",
+            "demo-edge.lab.test",
+            "demo-origin.lab.test"
+          ],
+          "key_usage": [
+            "digitalSignature"
+          ],
+          "is_ca": false,
+          "ski": "927d50d63de00e6d4259b81dcdba0414c2b3c70c",
+          "aki": "5398c1acde8b2611f148f6714358ce2354a71ecc",
+          "not_before_unix": 1798541968,
+          "not_after_unix": 2113901968,
+          "sha256": "68e9d955d7fd49ace72cdc1df10bcb5aea00e8eb4be67e9089c1b3b7e2ce2ba7",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "lab.test",
+            "issuer": "pqclab test CA",
+            "key_algorithm": "EC",
+            "key_size": 256,
+            "curve": "P-256",
+            "signature_algorithm": "ecdsa-with-SHA256",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "kx01.lab.test",
+              "kx02.lab.test",
+              "pv01.lab.test",
+              "rt01.lab.test",
+              "rt03f.lab.test",
+              "kx03.lab.test",
+              "kx04.lab.test",
+              "kx05.lab.test",
+              "kx02t13.lab.test",
+              "rt02.lab.test",
+              "kx03a.lab.test",
+              "cal01.lab.test",
+              "cal02.lab.test",
+              "kx13.lab.test",
+              "kx14.lab.test",
+              "kx15.lab.test",
+              "kx16.lab.test",
+              "kx17.lab.test",
+              "cal03.lab.test",
+              "cal04.lab.test",
+              "demo-edge.lab.test",
+              "demo-origin.lab.test"
+            ],
+            "key_usage": [
+              "digitalSignature"
+            ],
+            "is_ca": false,
+            "ski": "927d50d63de00e6d4259b81dcdba0414c2b3c70c",
+            "aki": "5398c1acde8b2611f148f6714358ce2354a71ecc",
+            "not_before_unix": 1798541968,
+            "not_after_unix": 2113901968,
+            "sha256": "68e9d955d7fd49ace72cdc1df10bcb5aea00e8eb4be67e9089c1b3b7e2ce2ba7",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "key_exchange": [
+      {
+        "family": "X25519",
+        "algorithm": "X25519",
+        "count": 1,
+        "rows": [
+          "tls:pv01.lab.test-443"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "EC P-256",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:pv01.lab.test-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP384_SHA384",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:pv01.lab.test-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-with-SHA256",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:pv01.lab.test-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "lab.test",
+        "key": "EC P-256",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA256",
+        "not_after_unix": 2113901968,
+        "id": "68e9d955d7fd49ace72cdc1df10bcb5aea00e8eb4be67e9089c1b3b7e2ce2ba7",
+        "rows": [
+          "tls:pv01.lab.test-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "pv01.lab.test",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

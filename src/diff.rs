@@ -647,8 +647,8 @@ pub fn markdown(d: &Diff) -> String {
     o.push("| change | asset | layer | before | after | detail | fix |".into());
     o.push("| --- | --- | --- | --- | --- | --- | --- |".into());
     for c in &d.changes {
-        let before = c.before.as_ref().map(|s| s.status.word()).unwrap_or("—");
-        let after = c.after.as_ref().map(|s| s.status.word()).unwrap_or("—");
+        let before = c.before.as_ref().map(|s| s.status.word()).unwrap_or("n/a");
+        let after = c.after.as_ref().map(|s| s.status.word()).unwrap_or("n/a");
         let detail = c
             .after
             .as_ref()

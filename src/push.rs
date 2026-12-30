@@ -431,9 +431,63 @@ fn send(
     read_response(&mut conn)
 }
 
+/// One GET for the public index API, through the same TLS client and network gate.
+pub fn get_json(url: &str, timeout: Duration) -> Result<Vec<u8>> {
+    let url = Url::parse(url)?;
+    if let Some(r) = net::gate().refusal(&url.host, url.port, Why::Index) {
+        bail!(r);
+    }
+    let cfg = tls_config(None)?;
+    let sock = {
+        let _p = net::purpose(Why::Index);
+        crate::tls::connect(&url.host, url.port, timeout)?
+    };
+    sock.set_read_timeout(Some(IO_TIMEOUT.max(timeout)))?;
+    sock.set_write_timeout(Some(IO_TIMEOUT.max(timeout)))?;
+    let mut conn: Box<dyn Conn> = if url.https {
+        let name = ServerName::try_from(url.host.clone())
+            .with_context(|| format!("{:?} is not a valid server name", url.host))?;
+        let c = ClientConnection::new(cfg, name).context("starting TLS")?;
+        let mut s = StreamOwned::new(c, sock);
+        while s.conn.is_handshaking() {
+            s.conn
+                .complete_io(&mut crate::tls::NoIntr(&mut s.sock))
+                .context("TLS handshake")?;
+        }
+        Box::new(s)
+    } else {
+        Box::new(sock)
+    };
+    let head = format!(
+        "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: pq-doctor/{}\r\nAccept: application/json\r\nConnection: close\r\n\r\n",
+        url.path,
+        url.host_header(),
+        env!("CARGO_PKG_VERSION"),
+    );
+    conn.write_all(head.as_bytes())
+        .context("sending the request")?;
+    conn.flush()?;
+    let resp = read_response_limit(&mut conn, 4 * 1024 * 1024)?;
+    if resp.status != 200 {
+        bail!(
+            "index API answered HTTP {}: {}",
+            resp.status,
+            String::from_utf8_lossy(&resp.body)
+                .chars()
+                .take(200)
+                .collect::<String>()
+        );
+    }
+    Ok(resp.body)
+}
+
 /// Read a response: the head, then the body by `Content-Length`, chunked,
 /// or until the server closes; at most [`MAX_BODY`] of it.
 pub fn read_response(r: &mut dyn Read) -> Result<Response> {
+    read_response_limit(r, MAX_BODY)
+}
+
+pub fn read_response_limit(r: &mut dyn Read, max_body: usize) -> Result<Response> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 8192];
     let head_end = loop {
@@ -474,7 +528,7 @@ pub fn read_response(r: &mut dyn Read) -> Result<Response> {
     let chunked = resp
         .header("transfer-encoding")
         .is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
-    let want = length.unwrap_or(usize::MAX).min(MAX_BODY);
+    let want = length.unwrap_or(usize::MAX).min(max_body);
     while resp.body.len() < want && !(chunked && find(&resp.body, b"0\r\n\r\n").is_some()) {
         match r.read(&mut chunk) {
             Ok(0) => break,
@@ -488,7 +542,7 @@ pub fn read_response(r: &mut dyn Read) -> Result<Response> {
     if chunked {
         resp.body = dechunk(&resp.body);
     }
-    resp.body.truncate(MAX_BODY);
+    resp.body.truncate(max_body);
     Ok(resp)
 }
 

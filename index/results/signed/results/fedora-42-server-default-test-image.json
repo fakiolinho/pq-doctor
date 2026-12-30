@@ -1,0 +1,63 @@
+{
+  "format": "postquantumindex-result-receipt/1",
+  "key": "fedora/42/server/default/test-image",
+  "slug": "fedora-42-server-default-test-image",
+  "result": {
+    "key": "fedora/42/server/default/test-image",
+    "id": "fedora",
+    "version": "42",
+    "version_exact": "42",
+    "platform": "docker.io/library/fedora:42",
+    "platform_digest": "sha256:f9b4a146f92e757255ac5ebb841942df1e45259015098eb102424118ff8492de",
+    "base_image_digest": "sha256:99e203b80b1c3d8f7e161ec10a68fd02b081ef83a3963553e513c82846b97814",
+    "variant": "test-image",
+    "role": "server",
+    "config": "default",
+    "verdict": "not_ready",
+    "evidence_level": "configured",
+    "key_exchange": "",
+    "signature": "",
+    "signature_verdict": "not_ready",
+    "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: no. failed (SSL: error:03000072:digital envelope routines::decode error error:0A00018F:SSL routines::ee key too small)",
+    "certificate_key": "",
+    "certificate_signature": "",
+    "ssh_host_keys": [],
+    "detail": "OpenSSL 3.2.6: doesn't support X25519MLKEM768 (tested)",
+    "finding_id": "system-openssl:system-openssl",
+    "pq_doctor_version": "0.64.0",
+    "tested_at": "2026-12-29T19:33:00Z",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52597350641",
+    "raw_report": "index/results/raw/2026-12-29/fedora-42-server-default-test-image.json",
+    "base_os": "Fedora Linux 42 (Container Image)",
+    "tls_library": "OpenSSL",
+    "tls_library_version": "3.2.6",
+    "tls_version": "OpenSSL 3.2.6 30 Sep 2025 (Library: OpenSSL 3.2.6 30 Sep 2025)",
+    "command": "pq-doctor scan --json",
+    "test_certificate": false,
+    "cnsa2_verdict": "not_ready",
+    "cnsa2_detail": "OpenSSL 3.2.6: doesn't support X25519MLKEM768 (tested); classical: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+    "cnsa2_key_exchange": "",
+    "fips_verdict": "not_ready",
+    "fips_detail": "OpenSSL 3.2.6: doesn't support X25519MLKEM768 (tested); no final FIPS 203 ML-KEM shown (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+    "fips_key_exchange": "",
+    "stale": false,
+    "signature_default": "",
+    "signature_mldsa": ""
+  },
+  "raw_report": "raw/2026-12-29/fedora-42-server-default-test-image.json",
+  "raw_sha256": "3419448acd3579c8badc6d638393ae8d88b00200ae213a265fc351e004102fd4",
+  "signatures": [
+    {
+      "algorithm": "Ed25519",
+      "public_key": "public-ed25519.pem",
+      "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
+      "signature": "xvpyaK1KZ7F3Tc2IOGMrMGFsJQsGVj39lkCT+4VOOlkH5zhtLv3+a1wimIWT22pg7xa9wFk6gpqHMl6XKRctBw=="
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "public_key": "public-mldsa65.pem",
+      "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
+      "signature": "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"
+    }
+  ]
+}

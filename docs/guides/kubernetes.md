@@ -56,7 +56,7 @@ If the image can't be pulled, it stops within seconds with the reason, instead o
 The chart installs the same objects as the manifests below, with the same RBAC and securityContext. It is published as an OCI artifact on ghcr.io with every release, signed with cosign:
 
 ```bash
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.61.0 \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.64.0 \
   -n pq-doctor --create-namespace
 ```
 
@@ -82,11 +82,11 @@ kubectl -n pq-doctor logs job/pq-doctor-now
 
 ```bash
 # One team's namespace, no cluster-wide access
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.61.0 \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.64.0 \
   -n shop --set mode=namespaced
 
 # OpenShift, plus the service-mesh audit for Istio only
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.61.0 \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.64.0 \
   -n pq-doctor --create-namespace --set openshift=true \
   --set mesh.enabled=true --set 'mesh.namespaces={istio-system}'
 ```
@@ -99,7 +99,7 @@ With `push.enabled`, every report goes to a fleet server that accepts pq-doctor 
 
 ```bash
 kubectl -n pq-doctor create secret generic pq-doctor-push --from-literal=token=...
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.61.0 -n pq-doctor \
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.64.0 -n pq-doctor \
   --set push.enabled=true \
   --set push.url=https://control.example/api/v1/reports \
   --set push.tokenSecret.name=pq-doctor-push \
@@ -114,7 +114,7 @@ A private CA for the server goes in a ConfigMap: `--set push.ca.configMap=fleet-
 The chart is signed in the release workflow the same way as the images (keyless, recorded in Rekor):
 
 ```bash
-cosign verify ghcr.io/fakiolinho/charts/pq-doctor:0.61.0 \
+cosign verify ghcr.io/fakiolinho/charts/pq-doctor:0.64.0 \
   --certificate-identity-regexp '^https://github.com/fakiolinho/pq-doctor/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -190,7 +190,7 @@ kubectl -n pq-doctor run pq-doctor --rm -it --restart=Never \
 | SQL Server (TDS) | 1433 | `mssql`, `sqlserver`, `sql-server` |
 | NATS (INFO, then TLS) | 4222 | `nats` |
 | LDAP StartTLS / LDAPS | 389 (StartTLS), 636 (TLS straight away) | `ldap`, `ldaps` |
-| TLS or plaintext | 6379/6380 (Redis), 27017–27019 (MongoDB), 9200 (Elasticsearch), 5601 (Kibana), 7700 (Meilisearch), 4317/4318 (OTLP), 2484 (Oracle TCPS), 9093 (Kafka), 5671 (RabbitMQ), 8883 (MQTT), 2379/2380 (etcd), 8501/8503 (Consul), 9142/19142 (Cassandra/ScyllaDB), 9440 (ClickHouse), 7687 (Neo4j), 6984 (CouchDB), 11211 (Memcached), 6333/6334 (Qdrant), 19530 (Milvus), 8108 (Typesense) | `redis`, `valkey`, `mongo`, `elastic`, `opensearch`, `kibana`, `grafana`, `meili`, `otlp`, `kafka`, `oracle`, `tcps`, `rabbitmq`, `amqp`, `mqtt`, `etcd`, `consul`, `vault`, `cassandra`, `scylla`, `cql`, `clickhouse`, `neo4j`, `bolt`, `couchdb`, `memcache`, `qdrant`, `weaviate`, `milvus`, `chroma`, `typesense` |
+| TLS or plaintext | 6379/6380 (Redis), 27017-27019 (MongoDB), 9200 (Elasticsearch), 5601 (Kibana), 7700 (Meilisearch), 4317/4318 (OTLP), 2484 (Oracle TCPS), 9093 (Kafka), 5671 (RabbitMQ), 8883 (MQTT), 2379/2380 (etcd), 8501/8503 (Consul), 9142/19142 (Cassandra/ScyllaDB), 9440 (ClickHouse), 7687 (Neo4j), 6984 (CouchDB), 11211 (Memcached), 6333/6334 (Qdrant), 19530 (Milvus), 8108 (Typesense) | `redis`, `valkey`, `mongo`, `elastic`, `opensearch`, `kibana`, `grafana`, `meili`, `otlp`, `kafka`, `oracle`, `tcps`, `rabbitmq`, `amqp`, `mqtt`, `etcd`, `consul`, `vault`, `cassandra`, `scylla`, `cql`, `clickhouse`, `neo4j`, `bolt`, `couchdb`, `memcache`, `qdrant`, `weaviate`, `milvus`, `chroma`, `typesense` |
 
 Shared ports (8000, 8080, 8200, 50051) are only recognised by name: a Service port named `weaviate-grpc` on 50051 is probed as Weaviate, an unnamed one isn't. A known port number wins over the name (a `clickhouse-https` port on 8443 is plain TLS), except on 5433, where `yugabyte`/`ysql` picks YugabyteDB.
 

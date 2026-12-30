@@ -1,0 +1,177 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "pq",
+      "detail": "TLS negotiated X25519MLKEM768",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "CA load failed: default build does not include ML-DSA.",
+      "signature_mldsa_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "CA load failed: default build does not include ML-DSA.",
+        "stop_point": "before_client_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ML-DSA-65"
+      },
+      "signature_mixed_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Server found no common signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ecdsa-with-SHA256"
+      },
+      "stop_point": "before_client_hello",
+      "signature_algorithms": [],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "cnsa2_verdict": "unknown",
+      "cnsa2_detail": "Could not test: handshake failed.",
+      "cnsa2_key_exchange": "",
+      "signature_evidence": {
+        "mldsa_chain": {
+          "chain": "ML-DSA chain",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+          "client_command": "/usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "CA load failed\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "",
+          "stop_point": "before_client_hello",
+          "server_log": "\nUsing default temp DH parameters\nACCEPT\n",
+          "build_flags": "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium"
+        },
+        "mixed_chain": {
+          "chain": "ML-DSA leaf, classical CA",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+          "client_command": "/usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "handshake failed\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [
+            "ecdsa_secp521r1_sha512",
+            "ecdsa_secp384r1_sha384",
+            "ecdsa_secp256r1_sha256",
+            "ed25519",
+            "rsa_pss_rsae_sha512",
+            "rsa_pss_pss_sha512",
+            "rsa_pss_rsae_sha384",
+            "rsa_pss_pss_sha384",
+            "rsa_pss_rsae_sha256",
+            "rsa_pss_pss_sha256",
+            "rsa_pkcs1_sha512",
+            "rsa_pkcs1_sha384",
+            "rsa_pkcs1_sha256",
+            "rsa_pkcs1_sha224"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "28DBABCF3B7F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Handshake (22)\n  Length = 1415\n    ClientHello, Length=1411\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x52136D27\n        random_bytes (len=28): DAD722390671E0BE48F93FBAA259E969D99EE0A1A3A6FEC1333D1D94\n      session_id (len=0): \n      cipher_suites (len=54)\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9F} TLS_DHE_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x9E} TLS_DHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xAA} TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x27} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256\n        {0xC0, 0x23} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256\n        {0xC0, 0x28} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384\n        {0xC0, 0x24} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x6B} TLS_DHE_RSA_WITH_AES_256_CBC_SHA256\n        {0x00, 0x67} TLS_DHE_RSA_WITH_AES_128_CBC_SHA256\n        {0x00, 0x39} TLS_DHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x33} TLS_DHE_RSA_WITH_AES_128_CBC_SHA\n        {0xCC, 0x14} UNKNOWN\n        {0xCC, 0x13} UNKNOWN\n        {0xCC, 0x15} UNKNOWN\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1316\n        extension_type=key_share(51), length=1222\n            NamedGroup: X25519MLKEM768 (4588)\n            key_exchange:  (len=1216): 61E530E618776FBB513B87BE4A883A4F184034901D917256ACDBCD284B956856BEFDC695CF7534C777BB962107020869CEB00691B86992A858F5056608CC11E54AA011A6720B09B5AC7BA0AD6257A50043A2A5554AC52CB56111F6AA79C2E192F6F2AA5B75084B439A1FA5373F047F519C2455199AED617F1E3BB65D154DC19BB77750BD748337462B2988596BF4E313CDF52B77AA8EBF8C496DFA7EB94C885135B7D6C5C05E5A482F27289E732440D702E3D2CFDBB2464F108C2D61B48F74A2397B1D5FC374F6AA7F98E9A96F69794F4A834561C0E12B1D8FF08BF9F93077C27253B881DD3C6D6F592632531AEE23A77BBC9BDDDBB74C74A9F4A5C12CBB16CBF2468028124F5B7410C132B87108879B26C49B5014D419BBAA65836CB75408001825B3D8544278CAB422A50A85675B38782DE5C5566EA361DB9C372649264D696F607A95D85C53308CAF70AAA23362BAC6B188B51B71CC663B8B04CF61430F1308A517CAC46F4AC0CA2443EDD87ADF3B11E114528E903687747D95A80D676C277C1C75E3885E649408DC82103823B705E29012158A5CB592AAB0C63E9B58FA896ABF00A8673967ACAB3015805EF62513079C67A799AF62020A4F710A24616DB88C27EB94ABB714C0663A222D9BA60A88900D9090030931CB95745E924414D93A06E50EF1A420DAB0B9243A3CB7B10E280469BAF3AA7AB67DD491ABC11689C8C6BB4FB50BB1575067B830F7D3B2344C63094B776A2A828E7801A48B7A699B6D62452F998AB44359AABB7C6D77EC3FF86CCEBC325781440C1CE0299B29B919C374829CA1F70C69118920FBD81AFEA35E5C2789956C15D44B0996C566994588B879123632702ED9A4865209B513AFAA162D1DE31B17C438644B91C5531E34B43551C0BD738C18C5D15A069A046608195D477563F2117F7A67E0D606D51BBC02E7CA240C65320B832DA4ADA35A04F2E140BAA474930C43CCA1B357EC260C607DB2A563C7C916535BA65F4B8D24CC85DF4AACDA5C1824122805393BD1D13F853ABA1EEBA1AB82C99DD90F3545AAD1B9929D346B24A886863C99EB57C04B921EF9BA9B0288130BB39CFFA6155FB54100C5B79DF0BC2479072B40504D2C5683C58CC071985420339EEABC888B3288B367CC67220830A6F05698B94B34110A260AA79FC9C7CB9CEA39DF1341FA3B4F60B3A4806719AB26475D840713C523F95677467A93083602C12C2F2391493E2421652264086C34F4C6502EE380364176FC69BE8EF7863BF9B3104C9A029702B0550AB82306954BC7CF45B167BB34E2A8B4F75B5AA8BB996073122F9AC91F521DE07928E640BC3408924D4A28755A4A65F3931093A20A80C6B3611F127693F547A0DC79CA537B51918921EF55B47790BCD02A06AF237586184B1082566AF94380D98E307554D8880D1B3412388A093486BAB24B3CDD062046D93101F7829D86735DE73923F3A8A5715D71D678C5450E73E43B4A1033462C48A3DAC8ACB2A5EE858664190226E70117D6B434D468D5EABF9C74879870957FE4311667844B60B4E5A116AC17A67342422C340A1855CF7FA168D578842AE1C8BB322230D62574557CD7A717E04410206165ACF82D7E651674C136CB209641139A2AD4EF701AFFEEE59B19B5C27C1136D704E22466F6CEE05468528661502FF5C7E718D92E481B81868AA79522C6FA045E4C88941A070CCDB7FE0AA7D94D\n        extension_type=supported_versions(43), length=3\n          TLS 1.3 (772)\n        extension_type=signature_algorithms(13), length=30\n          ecdsa_secp521r1_sha512 (0x0603)\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pss_pss_sha512 (0x080b)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_pss_sha384 (0x080a)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pss_pss_sha256 (0x0809)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pkcs1_sha256 (0x0401)\n          rsa_pkcs1_sha224 (0x0301)\n",
+          "build_flags": "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium"
+        }
+      },
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "X25519MLKEM768"
+      }
+    }
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "CA load failed: default build does not include ML-DSA.",
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "CA load failed: default build does not include ML-DSA.",
+      "stop_point": "before_client_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_client_hello",
+    "signature_algorithms": [],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": null,
+    "mldsa_signature_algorithms_cert": null,
+    "certificate_key": "ML-DSA-65",
+    "certificate_signature": "ML-DSA-65"
+  },
+  "signature_evidence": {
+    "mldsa_chain": {
+      "chain": "ML-DSA chain",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+      "client_command": "/usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "CA load failed\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "",
+      "stop_point": "before_client_hello",
+      "server_log": "\nUsing default temp DH parameters\nACCEPT\n",
+      "build_flags": "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium"
+    },
+    "mixed_chain": {
+      "chain": "ML-DSA leaf, classical CA",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+      "client_command": "/usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "handshake failed\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [
+        "ecdsa_secp521r1_sha512",
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp256r1_sha256",
+        "ed25519",
+        "rsa_pss_rsae_sha512",
+        "rsa_pss_pss_sha512",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_pss_sha384",
+        "rsa_pss_rsae_sha256",
+        "rsa_pss_pss_sha256",
+        "rsa_pkcs1_sha512",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha256",
+        "rsa_pkcs1_sha224"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "28DBABCF3B7F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.2 (0x303)\n  Content Type = Handshake (22)\n  Length = 1415\n    ClientHello, Length=1411\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x52136D27\n        random_bytes (len=28): DAD722390671E0BE48F93FBAA259E969D99EE0A1A3A6FEC1333D1D94\n      session_id (len=0): \n      cipher_suites (len=54)\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9F} TLS_DHE_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x9E} TLS_DHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xAA} TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x27} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256\n        {0xC0, 0x23} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256\n        {0xC0, 0x28} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384\n        {0xC0, 0x24} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x6B} TLS_DHE_RSA_WITH_AES_256_CBC_SHA256\n        {0x00, 0x67} TLS_DHE_RSA_WITH_AES_128_CBC_SHA256\n        {0x00, 0x39} TLS_DHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x33} TLS_DHE_RSA_WITH_AES_128_CBC_SHA\n        {0xCC, 0x14} UNKNOWN\n        {0xCC, 0x13} UNKNOWN\n        {0xCC, 0x15} UNKNOWN\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1316\n        extension_type=key_share(51), length=1222\n            NamedGroup: X25519MLKEM768 (4588)\n            key_exchange:  (len=1216): 61E530E618776FBB513B87BE4A883A4F184034901D917256ACDBCD284B956856BEFDC695CF7534C777BB962107020869CEB00691B86992A858F5056608CC11E54AA011A6720B09B5AC7BA0AD6257A50043A2A5554AC52CB56111F6AA79C2E192F6F2AA5B75084B439A1FA5373F047F519C2455199AED617F1E3BB65D154DC19BB77750BD748337462B2988596BF4E313CDF52B77AA8EBF8C496DFA7EB94C885135B7D6C5C05E5A482F27289E732440D702E3D2CFDBB2464F108C2D61B48F74A2397B1D5FC374F6AA7F98E9A96F69794F4A834561C0E12B1D8FF08BF9F93077C27253B881DD3C6D6F592632531AEE23A77BBC9BDDDBB74C74A9F4A5C12CBB16CBF2468028124F5B7410C132B87108879B26C49B5014D419BBAA65836CB75408001825B3D8544278CAB422A50A85675B38782DE5C5566EA361DB9C372649264D696F607A95D85C53308CAF70AAA23362BAC6B188B51B71CC663B8B04CF61430F1308A517CAC46F4AC0CA2443EDD87ADF3B11E114528E903687747D95A80D676C277C1C75E3885E649408DC82103823B705E29012158A5CB592AAB0C63E9B58FA896ABF00A8673967ACAB3015805EF62513079C67A799AF62020A4F710A24616DB88C27EB94ABB714C0663A222D9BA60A88900D9090030931CB95745E924414D93A06E50EF1A420DAB0B9243A3CB7B10E280469BAF3AA7AB67DD491ABC11689C8C6BB4FB50BB1575067B830F7D3B2344C63094B776A2A828E7801A48B7A699B6D62452F998AB44359AABB7C6D77EC3FF86CCEBC325781440C1CE0299B29B919C374829CA1F70C69118920FBD81AFEA35E5C2789956C15D44B0996C566994588B879123632702ED9A4865209B513AFAA162D1DE31B17C438644B91C5531E34B43551C0BD738C18C5D15A069A046608195D477563F2117F7A67E0D606D51BBC02E7CA240C65320B832DA4ADA35A04F2E140BAA474930C43CCA1B357EC260C607DB2A563C7C916535BA65F4B8D24CC85DF4AACDA5C1824122805393BD1D13F853ABA1EEBA1AB82C99DD90F3545AAD1B9929D346B24A886863C99EB57C04B921EF9BA9B0288130BB39CFFA6155FB54100C5B79DF0BC2479072B40504D2C5683C58CC071985420339EEABC888B3288B367CC67220830A6F05698B94B34110A260AA79FC9C7CB9CEA39DF1341FA3B4F60B3A4806719AB26475D840713C523F95677467A93083602C12C2F2391493E2421652264086C34F4C6502EE380364176FC69BE8EF7863BF9B3104C9A029702B0550AB82306954BC7CF45B167BB34E2A8B4F75B5AA8BB996073122F9AC91F521DE07928E640BC3408924D4A28755A4A65F3931093A20A80C6B3611F127693F547A0DC79CA537B51918921EF55B47790BCD02A06AF237586184B1082566AF94380D98E307554D8880D1B3412388A093486BAB24B3CDD062046D93101F7829D86735DE73923F3A8A5715D71D678C5450E73E43B4A1033462C48A3DAC8ACB2A5EE858664190226E70117D6B434D468D5EABF9C74879870957FE4311667844B60B4E5A116AC17A67342422C340A1855CF7FA168D578842AE1C8BB322230D62574557CD7A717E04410206165ACF82D7E651674C136CB209641139A2AD4EF701AFFEEE59B19B5C27C1136D704E22466F6CEE05468528661502FF5C7E718D92E481B81868AA79522C6FA045E4C88941A070CCDB7FE0AA7D94D\n        extension_type=supported_versions(43), length=3\n          TLS 1.3 (772)\n        extension_type=signature_algorithms(13), length=30\n          ecdsa_secp521r1_sha512 (0x0603)\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pss_pss_sha512 (0x080b)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_pss_sha384 (0x080a)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pss_pss_sha256 (0x0809)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pkcs1_sha256 (0x0401)\n          rsa_pkcs1_sha224 (0x0301)\n",
+      "build_flags": "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium"
+    }
+  }
+}

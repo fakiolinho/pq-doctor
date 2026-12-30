@@ -1,0 +1,75 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798572803,
+  "scope": "blockchain",
+  "profile": "pq",
+  "asset": "215a86fddd4d",
+  "hostname": "215a86fddd4d",
+  "os": "Alpine Linux 3.25.1",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "blockchain-signature:ethereum-geth-signing-probe",
+      "layer": "Ethereum (Geth) signing probe",
+      "status": "not_pq",
+      "detail": "Ethereum (Geth) test message signed with ECDSA secp256k1 (public key: 65-byte uncompressed public key; signature: 65-byte signature): classical signature scheme; not PQ ready",
+      "check": "blockchain-signature",
+      "fix": {
+        "summary": "This blockchain key or signature uses a classical signature algorithm.",
+        "steps": [
+          {
+            "text": "Replace secp256k1/ECDSA or Ed25519 signing keys with a post-quantum signature scheme only where the chain, wallets and verifiers already support it."
+          },
+          {
+            "text": "Keep classical signatures where consensus still requires them and track the product's or chain's PQ roadmap; do not assume a held asset is protected by a PQ signature before migration is supported."
+          }
+        ],
+        "verify": "pq-doctor blockchain ."
+      },
+      "evidence": {
+        "protocol": "blockchain",
+        "signature": "ECDSA secp256k1"
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA secp256k1",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "blockchain-signature:ethereum-geth-signing-probe"
+        ]
+      }
+    ]
+  },
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Test message signed with ECDSA secp256k1 (classical); not PQ ready.",
+    "signature_default": "ECDSA secp256k1",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
+  }
+}

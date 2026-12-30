@@ -1,0 +1,87 @@
+{
+  "format": "postquantumindex-result-receipt/1",
+  "key": "deno/2.5/client/default/debian",
+  "slug": "deno-2.5-client-default-debian",
+  "result": {
+    "key": "deno/2.5/client/default/debian",
+    "id": "deno",
+    "version": "2.5",
+    "version_exact": "2.5.7",
+    "platform": "docker.io/denoland/deno:2.5.7",
+    "platform_digest": "sha256:0a7e295c3cca79cbbe0cb34b6ae4533f746f58643a7b86cda533d2448f9d5443",
+    "base_image_digest": "sha256:0a7e295c3cca79cbbe0cb34b6ae4533f746f58643a7b86cda533d2448f9d5443",
+    "variant": "debian",
+    "role": "client",
+    "config": "default",
+    "verdict": "ready",
+    "evidence_level": "negotiated",
+    "key_exchange": "X25519MLKEM768",
+    "signature": "",
+    "signature_default": "",
+    "signature_mldsa": "",
+    "signature_algorithms": [
+      "ecdsa_secp384r1_sha384",
+      "ecdsa_secp256r1_sha256",
+      "ecdsa_secp521r1_sha512"
+    ],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": null,
+    "mldsa_signature_algorithms_cert": null,
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_server_hello",
+    "signature_verdict": "not_ready",
+    "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+    "certificate_key": "",
+    "certificate_signature": "",
+    "ssh_host_keys": [],
+    "detail": "TLS negotiated X25519MLKEM768",
+    "finding_id": "tls:subject-8443",
+    "pq_doctor_version": "0.64.0",
+    "tested_at": "2026-12-30T13:36:47Z",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52760991324",
+    "raw_report": "index/results/raw/2026-12-30/deno-2.5-client-default-debian.json",
+    "base_os": "Debian GNU/Linux 13 (trixie)",
+    "tls_library": "Deno TLS stack",
+    "tls_library_version": "2.5.7",
+    "tls_version": "2.5.7",
+    "command": "pq-doctor trace-server --listen 0.0.0.0:8443\ndeno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
+    "build_flags": "",
+    "test_certificate": true,
+    "cnsa2_verdict": "not_ready",
+    "cnsa2_detail": "TLS alert: handshake failure.",
+    "cnsa2_key_exchange": "",
+    "fips_verdict": "ready",
+    "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
+    "fips_key_exchange": "X25519MLKEM768",
+    "stale": false
+  },
+  "raw_report": "raw/2026-12-30/deno-2.5-client-default-debian.json",
+  "raw_sha256": "6867581fbf2948716ce8c7451e1e41f0c375f2d16100f1cbe170cad2d2de4ae0",
+  "signatures": [
+    {
+      "algorithm": "Ed25519",
+      "public_key": "public-ed25519.pem",
+      "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
+      "signature": "DgQuvJqr5l7xT5Qt4QAJMih+iB3u/f578kOQKh1eG0zfL3AQlPPI6F3pVljde9f8hMaBhSvqoZQnIO3g2QUtDg=="
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "public_key": "public-mldsa65.pem",
+      "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
+      "signature": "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"
+    }
+  ]
+}

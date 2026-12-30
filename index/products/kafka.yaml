@@ -1,0 +1,52 @@
+id: kafka
+name: Kafka
+category: messaging
+homepage: https://kafka.apache.org/
+versions_source: https://endoflife.date/api/kafka.json
+security_contact: https://kafka.apache.org/contact
+wave: 4
+line_depth: 1
+usage_rank: 12
+summary: Apache Kafka broker, tested from the official image with TLS on 9092 and the bundled JDK TLS provider.
+check_command: pq-doctor probe kafka://your-server:9092
+version_command: ls /opt/kafka/libs/kafka_*.jar | head -1 | sed 's/.*kafka_2.13-//; s/.jar//'
+published: true
+added_at: '2026-12-26'
+artifact_label: The official Apache Kafka {version} Docker image
+cause: Kafka's TLS groups come from the JDK's SunJSSE provider in the image. The measured 4.4.0 image bundles OpenJDK 25.0.4.1, which does not list X25519MLKEM768. Check yours with `java -version` and `kafka-topics.sh
+  --version`.
+upstream:
+  - label: "KAFKA-20728: PQC TLS readiness and ssl.named.groups"
+    url: https://issues.apache.org/jira/browse/KAFKA-20728
+    note: "Open tracker item for PQC TLS readiness, SSLParameters.setNamedGroups() and ssl.named.groups; comments record drafted KIP-1376 and PR #22865."
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '4.4'
+  platform: docker.io/apache/kafka:4.4.0
+  role: server
+  harness: server-tls
+  target: kafka://subject:9092
+  check: maybe-tls:kafka
+  config: default
+  variant: alpine
+- version: '4.3'
+  platform: docker.io/apache/kafka:4.3.2
+  role: server
+  harness: server-tls
+  target: kafka://subject:9092
+  check: maybe-tls:kafka
+  config: default
+  variant: alpine
+- version: '4.2'
+  platform: docker.io/apache/kafka:4.2.2
+  role: server
+  harness: server-tls
+  target: kafka://subject:9092
+  check: maybe-tls:kafka
+  config: default
+  variant: alpine
+asserted: []
+usage:
+  source: dockerhub
+  repository: apache/kafka

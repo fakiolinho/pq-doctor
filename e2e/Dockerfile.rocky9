@@ -17,7 +17,7 @@ RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else 
     fi
 
 FROM rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4
-RUN dnf -y install --setopt=install_weak_deps=False openssl nginx php-cli openssh-server \
+RUN dnf -y install --setopt=install_weak_deps=False openssl nginx php-cli openssh-server crypto-policies-scripts \
     && dnf clean all \
     && ssh-keygen -A \
     && mkdir -p /etc/pki/nginx/private \

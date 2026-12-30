@@ -1,0 +1,37 @@
+name: Product request
+description: Ask for a product or version line to be measured in the Post-Quantum Index
+title: "[Product request] "
+labels: [product-request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Vote for existing requests with a :+1: reaction on the issue.
+        Requests are prioritized by demand and by how widely the product is deployed.
+  - type: input
+    id: product
+    attributes:
+      label: Product and version line
+      placeholder: "e.g. HashiCorp Vault 1.20"
+    validations:
+      required: true
+  - type: input
+    id: artifact
+    attributes:
+      label: Artifact to measure
+      description: "Official image, package, binary or distribution you run."
+      placeholder: "e.g. docker.io/hashicorp/vault:1.20.1"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this matters to you
+      description: "What you deploy and what decision the verdict would unblock."
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: TLS or configuration documentation
+      description: "Link to how the product selects TLS groups or crypto providers."

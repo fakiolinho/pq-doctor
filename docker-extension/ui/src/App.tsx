@@ -168,7 +168,7 @@ function FindingCard({ finding }: { finding: Finding }) {
                     {item.detail ? (
                       <Typography variant="caption" color="text.secondary" component="span">
                         {' '}
-                        — {item.detail}
+                        : {item.detail}
                       </Typography>
                     ) : null}
                   </li>

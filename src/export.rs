@@ -37,6 +37,7 @@ pub fn markdown(r: &Report) -> String {
     }
     match r.profile.as_str() {
         "cnsa2" => o.push("Profile: CNSA 2.0 (only ML-KEM-1024 key exchange is PQ ready)  ".into()),
+        "fips" => o.push("Profile: FIPS 203 (final ML-KEM with handshake/config evidence; not a CMVP certification)  ".into()),
         "mixed" => {
             o.push("Profile: mixed (the reports were judged under different profiles)  ".into())
         }

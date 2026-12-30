@@ -1,0 +1,49 @@
+name: Publish data packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      npm:
+        description: "Publish postquantumindex-data to npm"
+        required: false
+        type: boolean
+        default: true
+      pypi:
+        description: "Publish postquantumindex-data to PyPI"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish npm and PyPI packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: Verify package data matches the current index
+        run: |
+          uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py
+      - name: Publish npm package (Trusted Publishing)
+        if: inputs.npm
+        run: |
+          set -euo pipefail
+          cd packages/npm
+          npm publish --access public
+      - name: Build and publish PyPI package (Trusted Publishing)
+        if: inputs.pypi
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          uv build packages/pypi --out-dir dist
+          uv publish --trusted-publishing always dist/*

@@ -1,0 +1,19 @@
+version: 1
+
+comment:
+  enabled: true
+  fail-on: never        # never | not-ready | regression
+  update-sticky: true
+
+upgrade:
+  enabled: false
+  labels: [pq-upgrade]
+  one-pr-per: product
+  ignore: []
+  max-prs: 3
+  paths:
+    - Dockerfile
+    - compose.yaml
+    - requirements.txt
+    - go.mod
+    - Cargo.lock

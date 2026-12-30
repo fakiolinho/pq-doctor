@@ -4,20 +4,62 @@
   "title": "Post-Quantum Index results",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "generated_at", "results"],
+  "required": [
+    "schema_version",
+    "generated_at",
+    "results"
+  ],
   "properties": {
-    "schema_version": {"const": "1"},
-    "generated_at": {"type": ["string", "null"], "format": "date-time"},
-    "pq_doctor_version": {"type": ["string", "null"]},
-    "run_url": {"type": ["string", "null"], "format": "uri"},
+    "schema_version": {
+      "const": "1"
+    },
+    "generated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "pq_doctor_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "run_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri"
+    },
     "results": {
       "type": "array",
-      "items": {"$ref": "#/$defs/result"}
+      "items": {
+        "$ref": "#/$defs/result"
+      }
     }
   },
   "$defs": {
-    "verdict": {"enum": ["ready", "partial", "not_ready", "unknown"]},
-    "evidence_level": {"enum": ["negotiated", "configured", "asserted"]},
+    "verdict": {
+      "enum": [
+        "ready",
+        "partial",
+        "not_ready",
+        "unknown"
+      ]
+    },
+    "evidence_level": {
+      "enum": [
+        "negotiated",
+        "configured",
+        "asserted",
+        "protocol-defined",
+        "emulator",
+        "simulator",
+        "device"
+      ]
+    },
     "result": {
       "type": "object",
       "additionalProperties": false,
@@ -42,44 +84,424 @@
         "raw_report"
       ],
       "properties": {
-        "key": {"type": "string", "minLength": 5},
-        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
-        "version": {"type": "string", "minLength": 1},
-        "version_exact": {"type": "string", "minLength": 1},
-        "platform": {"type": "string", "minLength": 1},
-        "platform_digest": {"type": "string", "minLength": 1},
-        "variant": {"type": "string", "minLength": 1},
-        "role": {"enum": ["server", "client"]},
-        "config": {"type": "string", "minLength": 1},
-        "verdict": {"$ref": "#/$defs/verdict"},
-        "evidence_level": {"$ref": "#/$defs/evidence_level"},
-        "key_exchange": {"type": "string"},
-        "signature": {"type": "string"},
-        "detail": {"type": "string"},
-        "finding_id": {"type": ["string", "null"]},
-        "pq_doctor_version": {"type": "string", "minLength": 1},
-        "tested_at": {"type": "string", "format": "date-time"},
-        "run_url": {"type": ["string", "null"], "format": "uri"},
-        "raw_report": {"type": ["string", "null"]},
-        "base_os": {"type": "string"},
-        "tls_library": {"type": "string"},
-        "tls_version": {"type": "string"},
-        "command": {"type": "string"},
-        "test_certificate": {"type": "boolean"},
-        "cnsa2_verdict": {"enum": ["ready", "partial", "not_ready", "unknown", "not_measured"]},
-        "cnsa2_detail": {"type": "string"},
-        "cnsa2_key_exchange": {"type": "string"},
-        "error": {"type": ["string", "null"]},
-        "stale": {"type": "boolean"},
-        "last_confirmed": {"type": ["string", "null"], "format": "date-time"},
+        "key": {
+          "type": "string",
+          "minLength": 5
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version_exact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_image_digest": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Upstream image digest used as the base for the tested fixture, or the upstream image digest for direct pulls. Mobile cases use platform_image_id instead."
+        },
+        "platform_image_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Mobile only: identifier for the measured emulator or simulator image, built from API level/iOS version, runtime build, image flavor, ABI, security patch, Conscrypt module, webview or Xcode version."
+        },
+        "api_level": { "type": "integer", "minimum": 1 },
+        "android_release": { "type": "string" },
+        "system_image": { "type": "string" },
+        "image_flavor": { "enum": ["aosp", "google_apis", "google_play"] },
+        "security_patch": { "type": "string" },
+        "conscrypt_module_version": { "type": "string" },
+        "webview_package": { "type": "string" },
+        "webview_version": { "type": "string" },
+        "emulator_version": { "type": "string" },
+        "abi": { "type": "string" },
+        "ios_version": { "type": "string" },
+        "runtime_build": { "type": "string" },
+        "xcode_version": { "type": "string" },
+        "simulator_device_type": { "type": "string" },
+        "host_macos_version": { "type": "string" },
+        "library_version": { "type": "string" },
+        "tls_stack_kind": { "enum": ["platform", "bundled"] },
+        "clienthello": {
+          "type": "object",
+          "description": "Captured ClientHello fields for this connection: supported_groups, key_share_groups, signature_algorithms, signature_algorithms_cert and alpn.",
+          "properties": {
+            "supported_groups": { "type": "array", "items": { "type": "string" } },
+            "key_share_groups": { "type": "array", "items": { "type": "string" } },
+            "signature_algorithms": { "type": "array", "items": { "type": "string" } },
+            "signature_algorithms_cert": { "type": ["array", "null"], "items": { "type": "string" } },
+            "alpn": { "type": "array", "items": { "type": "string" } },
+            "source": { "type": "string" }
+          }
+        },
+        "tls_stack_evidence": {
+          "type": "object",
+          "description": "Two captured ClientHellos (oldest and newest OS version for the same library) that decide tls_stack_kind.",
+          "required": ["oldest", "newest"],
+          "properties": {
+            "oldest": { "type": "object" },
+            "newest": { "type": "object" }
+          }
+        },
+        "boot_log": { "type": "string", "description": "Attached boot log when an emulator or simulator matrix entry fails to boot." },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "server",
+            "client"
+          ]
+        },
+        "config": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verdict": {
+          "$ref": "#/$defs/verdict"
+        },
+        "evidence_level": {
+          "$ref": "#/$defs/evidence_level"
+        },
+        "key_exchange": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string",
+          "description": "Handshake signature for the measured certificate run; for ML-DSA certificate tests this is the ML-DSA run value when it completed."
+        },
+        "signature_default": {
+          "type": "string",
+          "description": "Handshake signature from the default RSA test certificate run."
+        },
+        "signature_mldsa": {
+          "type": "string",
+          "description": "Handshake signature from the ML-DSA-65 test certificate run; empty when that run did not complete."
+        },
+        "signature_algorithms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Signature algorithms listed in the client ClientHello signature_algorithms extension; empty when no ClientHello was received."
+        },
+        "mldsa_signature_algorithms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "ML-DSA signature algorithms offered in the client ClientHello (ML-DSA-44, ML-DSA-65, ML-DSA-87)."
+        },
+        "signature_algorithms_cert": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "ClientHello signature_algorithms_cert extension; null when the extension is absent."
+        },
+        "manual_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "reason",
+            "evidence",
+            "reviewed_at"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "under_investigation",
+                "interop_gap",
+                "harness_limitation",
+                "product_limitation",
+                "resolved"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reviewed_at": {
+              "type": "string",
+              "minLength": 10
+            }
+          },
+          "description": "Documented manual review for a case where automatic refusal evidence is ambiguous."
+        },
+        "detail": {
+          "type": "string"
+        },
+        "finding_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pq_doctor_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "raw_report": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_os": {
+          "type": "string"
+        },
+        "tls_library": {
+          "type": "string"
+        },
+        "tls_version": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "test_certificate": {
+          "type": "boolean"
+        },
+        "cnsa2_verdict": {
+          "enum": [
+            "ready",
+            "partial",
+            "not_ready",
+            "unknown",
+            "not_measured"
+          ]
+        },
+        "cnsa2_detail": {
+          "type": "string"
+        },
+        "cnsa2_key_exchange": {
+          "type": "string"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "last_confirmed": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
         "last_attempt": {
-          "type": ["object", "null"],
+          "type": [
+            "object",
+            "null"
+          ],
           "additionalProperties": false,
           "properties": {
-            "tested_at": {"type": "string", "format": "date-time"},
-            "error": {"type": "string"},
-            "run_url": {"type": ["string", "null"], "format": "uri"}
+            "tested_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "error": {
+              "type": "string"
+            },
+            "run_url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            }
           }
+        },
+        "fips_verdict": {
+          "enum": [
+            "ready",
+            "partial",
+            "not_ready",
+            "unknown",
+            "not_measured"
+          ]
+        },
+        "fips_detail": {
+          "type": "string"
+        },
+        "fips_key_exchange": {
+          "type": "string"
+        },
+        "tls_library_version": {
+          "type": "string"
+        },
+        "runtime_version": {
+          "type": "string",
+          "description": "Optional runtime version read from the artifact (for example the Erlang/OTP release used by RabbitMQ)."
+        },
+        "signature_verdict": {
+          "enum": [
+            "ready",
+            "partial",
+            "not_ready",
+            "unknown",
+            "interop_gap",
+            "not_measured"
+          ],
+          "description": "Authentication/signature readiness measured from the presented certificate and handshake signature or SSH host keys."
+        },
+        "signature_detail": {
+          "type": "string",
+          "description": "Plain-language explanation of the signature measurement."
+        },
+        "build_flags": {
+          "type": "string",
+          "description": "Build/configure flags relevant to the measured signature capability."
+        },
+        "certificate_key": {
+          "type": "string",
+          "description": "Presented leaf certificate public-key algorithm and size/curve."
+        },
+        "certificate_signature": {
+          "type": "string",
+          "description": "Presented leaf certificate signature algorithm."
+        },
+        "ssh_host_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "SSH host-key algorithms offered by the server."
+        },
+        "mldsa_signature_algorithms_cert": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "ML-DSA algorithms in signature_algorithms_cert; null when the extension is absent."
+        },
+        "signature_mldsa_chain": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/signature_chain_result"
+            }
+          ]
+        },
+        "signature_mixed_chain": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/signature_chain_result"
+            }
+          ]
+        },
+        "stop_point": {
+          "type": "string",
+          "description": "Server trace stop point for the primary certificate handshake."
+        },
+        "report_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional report URL associated with this row."
+        },
+        "interop_gap_evidence": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "completed": {
+              "type": "object"
+            },
+            "failed": {
+              "type": "object"
+            }
+          },
+          "description": "Captured completed and failed handshakes against different server implementations for an interop_gap verdict."
+        }
+      }
+    },
+    "signature_chain_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signature_verdict",
+        "signature_detail"
+      ],
+      "properties": {
+        "signature_verdict": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "partial",
+            "not_ready",
+            "unknown",
+            "interop_gap",
+            "not_measured"
+          ]
+        },
+        "signature_detail": {
+          "type": "string"
+        },
+        "stop_point": {
+          "type": "string",
+          "enum": [
+            "before_client_hello",
+            "before_server_hello",
+            "after_certificate",
+            "after_certificate_verify",
+            "completed",
+            "unknown"
+          ]
+        },
+        "certificate_key": {
+          "type": "string"
+        },
+        "certificate_signature": {
+          "type": "string"
         }
       }
     }

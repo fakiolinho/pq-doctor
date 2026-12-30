@@ -1,0 +1,83 @@
+{
+  "format": "postquantumindex-result-receipt/1",
+  "key": "wolfssl/5.9/client/default/alpine",
+  "slug": "wolfssl-5.9-client-default-alpine",
+  "result": {
+    "key": "wolfssl/5.9/client/default/alpine",
+    "id": "wolfssl",
+    "version": "5.9",
+    "version_exact": "5.9.4",
+    "platform": "dockerfile:index/harness/clients/wolfssl/Dockerfile",
+    "platform_digest": "sha256:34dc6dfaeb519789dfa1d416e0da32354ad8cf87d90b6004772fb8ea3eda845e",
+    "base_image_digest": "sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+    "variant": "alpine",
+    "role": "client",
+    "config": "default",
+    "verdict": "ready",
+    "evidence_level": "negotiated",
+    "key_exchange": "X25519MLKEM768",
+    "signature": "",
+    "signature_default": "",
+    "signature_mldsa": "",
+    "signature_algorithms": [],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": null,
+    "mldsa_signature_algorithms_cert": null,
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "CA load failed: default build does not include ML-DSA.",
+      "stop_point": "before_client_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_client_hello",
+    "signature_verdict": "not_ready",
+    "signature_detail": "CA load failed: default build does not include ML-DSA.",
+    "certificate_key": "",
+    "certificate_signature": "",
+    "ssh_host_keys": [],
+    "detail": "TLS negotiated X25519MLKEM768",
+    "finding_id": "tls:subject-8443",
+    "pq_doctor_version": "0.64.0",
+    "tested_at": "2026-12-30T13:36:47Z",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52760991324",
+    "raw_report": "index/results/raw/2026-12-30/wolfssl-5.9-client-default-alpine.json",
+    "base_os": "Alpine Linux v3.25",
+    "tls_library": "wolfSSL",
+    "tls_library_version": "5.9.4",
+    "tls_version": "5.9.4",
+    "command": "pq-doctor trace-server --listen 0.0.0.0:8443\n/usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace",
+    "build_flags": "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium",
+    "test_certificate": true,
+    "cnsa2_verdict": "unknown",
+    "cnsa2_detail": "Could not test: handshake failed.",
+    "cnsa2_key_exchange": "",
+    "fips_verdict": "ready",
+    "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
+    "fips_key_exchange": "X25519MLKEM768",
+    "stale": false
+  },
+  "raw_report": "raw/2026-12-30/wolfssl-5.9-client-default-alpine.json",
+  "raw_sha256": "9e9763b4cecc3ac64045b7e803a19e301045d325fdf06ad4894bc106e9ce996e",
+  "signatures": [
+    {
+      "algorithm": "Ed25519",
+      "public_key": "public-ed25519.pem",
+      "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
+      "signature": "DYSlBxhS3WrD41/y63fToa2i3nuli2xeFtzSiZv/wBVlCQDwpuGkA173JPNlKI+1QSyrfeb82lwMdAq6XOKyBw=="
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "public_key": "public-mldsa65.pem",
+      "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
+      "signature": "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"
+    }
+  ]
+}

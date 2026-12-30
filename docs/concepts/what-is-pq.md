@@ -61,7 +61,7 @@ The summary gives a count per algorithm and the ids of the rows that use each, s
 
 ## The 2027 industry target and crypto-agility
 
-On 18 December 2026 Microsoft moved its target for critical products and services to hybrid PQC from 2029 to the **end of 2027**, citing AI-accelerated discoveries of weaknesses in classical cryptography as well as future quantum risk ([Microsoft Security blog](https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/)). Microsoft joined the Linux Foundation's [Post-Quantum Cryptography Alliance (PQCA)](https://pqca.org/) to work on an industry standard for **cryptographic agility** — changing algorithms through configuration rather than rewriting applications — and joined Amazon, Anthropic, Apple, Cloudflare, Google, Meta, OpenAI and Oracle in a joint statement supporting accelerated PQC adoption.
+On 18 December 2026 Microsoft moved its target for critical products and services to hybrid PQC from 2029 to the **end of 2027**, citing AI-accelerated discoveries of weaknesses in classical cryptography as well as future quantum risk ([Microsoft Security blog](https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/)). Microsoft joined the Linux Foundation's [Post-Quantum Cryptography Alliance (PQCA)](https://pqca.org/) to work on an industry standard for **cryptographic agility** (changing algorithms through configuration rather than rewriting applications) and joined Amazon, Anthropic, Apple, Cloudflare, Google, Meta, OpenAI and Oracle in a joint statement supporting accelerated PQC adoption.
 
 For an organisation, that changes the emphasis in three ways:
 

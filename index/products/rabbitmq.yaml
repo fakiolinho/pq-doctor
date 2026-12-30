@@ -1,0 +1,45 @@
+id: rabbitmq
+name: RabbitMQ
+category: messaging
+homepage: https://www.rabbitmq.com/
+versions_source: https://endoflife.date/api/rabbitmq.json
+security_contact: https://www.rabbitmq.com/security.html
+wave: 4
+line_depth: 1
+usage_rank: 14
+summary: RabbitMQ server, tested from the official image with TLS enabled on 5671 and default OpenSSL settings.
+check_command: pq-doctor probe amqps://your-server:5671
+version_command: rabbitmqctl version
+published: true
+added_at: '2026-12-26'
+artifact_label: The official RabbitMQ {version} Docker image
+cause: RabbitMQ's TLS comes from Erlang/OTP and the OpenSSL crypto library in its base image; the measured 4.3 image runs OTP 27 on OpenSSL 3.5.10 and still negotiates classical X25519, while 4.4 runs OTP
+  29 on OpenSSL 3.5.10 and negotiates X25519MLKEM768. Check yours with `rabbitmqctl version`, the Erlang/OTP release and `openssl version`.
+upstream:
+  - label: "RabbitMQ issue 16748"
+    url: https://github.com/rabbitmq/rabbitmq-server/issues/16748
+    note: 'Maintainer michaelklishin: "RabbitMQ does not implement TLS and we explicitly state that Erlang 28 is not fully supported at the moment." Later in the issue he notes the Erlang ssl application already lists x25519mlkem768 and a user only needs Erlang 28.5.x with TLS compiled in.'
+tls_library: OpenSSL
+tls_probe: openssl version
+cases:
+- version: '4.4'
+  platform: docker.io/library/rabbitmq:4.4
+  role: server
+  harness: server-tls
+  target: amqps://subject:5671
+  check: maybe-tls:rabbitmq
+  config: default
+  variant: ubuntu2604
+- version: '4.3'
+  platform: docker.io/library/rabbitmq:4.3
+  role: server
+  harness: server-tls
+  target: amqps://subject:5671
+  check: maybe-tls:rabbitmq
+  config: default
+  variant: ubuntu2404
+asserted: []
+usage:
+  source: dockerhub
+  repository: library/rabbitmq
+runtime_probe: erl -noshell -eval 'io:format("OTP ~s~n", [erlang:system_info(otp_release)]), halt().'

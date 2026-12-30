@@ -9,8 +9,8 @@ type: application
 # version and appVersion follow the pq-doctor release (Cargo.toml): the
 # release workflow packages the chart with the tag's version, and CI
 # (scripts/helm_check.sh) fails when they differ.
-version: 0.61.0
-appVersion: "0.61.0"
+version: 0.64.0
+appVersion: "0.64.0"
 kubeVersion: ">=1.25.0-0"
 home: https://fakiolinho.github.io/pq-doctor/
 icon: https://fakiolinho.github.io/pq-doctor/assets/mark.svg
@@ -44,13 +44,33 @@ annotations:
   # The image tag must equal appVersion (scripts/helm_check.sh checks it).
   artifacthub.io/images: |
     - name: pq-doctor
-      image: ghcr.io/fakiolinho/pq-doctor:0.61.0
+      image: ghcr.io/fakiolinho/pq-doctor:0.64.0
       platforms:
         - linux/amd64
         - linux/arm64
     - name: pause
       image: registry.k8s.io/pause:3.10
   artifacthub.io/changes: |
+    - kind: added
+      description: "pq-doctor 0.64.0: pq-doctor blockchain command with local signing probes, Blockchain and cryptocurrency index category, host-image ML-DSA signature tests"
+      links:
+        - name: GitHub Release
+          url: https://github.com/fakiolinho/pq-doctor/releases/tag/v0.64.0
+    - kind: added
+      description: "pq-doctor 0.63.0: --enumerate-groups TLS group probes, pure ML-KEM-768 and TLS 1.2 probes, and the pq-doctor GitHub bot"
+      links:
+        - name: GitHub Release
+          url: https://github.com/fakiolinho/pq-doctor/releases/tag/v0.63.0
+    - kind: added
+      description: "pq-doctor 0.62.1: hosted and local MCP tools for the Post-Quantum Index"
+      links:
+        - name: GitHub Release
+          url: https://github.com/fakiolinho/pq-doctor/releases/tag/v0.62.1
+    - kind: added
+      description: "pq-doctor 0.62.0: FIPS 203 algorithm profile (--profile fips), pq-doctor index query CLI and Post-Quantum Index system"
+      links:
+        - name: GitHub Release
+          url: https://github.com/fakiolinho/pq-doctor/releases/tag/v0.62.0
     - kind: added
       description: "pq-doctor 0.61.0: cloud deployment-config checks in code, cloud data-at-rest phase 4 (AWS SQS/SNS, GCP snapshots/AlloyDB, Azure Cache/Service Bus), GCP/Azure contract playground, and FreeBSD/Fedora packaging recipes"
       links:
@@ -237,7 +257,7 @@ annotations:
         - name: GitHub Release
           url: https://github.com/fakiolinho/pq-doctor/releases/tag/v0.29.0
     - kind: changed
-      description: "pq-doctor 0.28.1: documentation release — version matrix, attestation and trust-stack guides, FAQ, CI examples and homepage polish"
+      description: "pq-doctor 0.28.1: documentation release: version matrix, attestation and trust-stack guides, FAQ, CI examples and homepage polish"
       links:
         - name: GitHub Release
           url: https://github.com/fakiolinho/pq-doctor/releases/tag/v0.28.1

@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798573312,
+  "scope": "host",
+  "profile": "pq",
+  "asset": "68b2339b3fa2",
+  "hostname": "68b2339b3fa2",
+  "os": "Alpine Linux 3.25.1",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 1,
+    "info": 0,
+    "total": 2
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 1,
+    "total": 2,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "wireguard:wireguard-wireguard-tools",
+      "layer": "WireGuard (wireguard-tools 1.0.20260223)",
+      "status": "not_pq",
+      "detail": "Curve25519 key exchange, not post-quantum; no peer sets a PresharedKey",
+      "check": "wireguard",
+      "fix": {
+        "summary": "WireGuard's key exchange is Curve25519 and has no post-quantum option of its own.",
+        "steps": [
+          {
+            "text": "Run Rosenpass next to WireGuard: it sets each peer's PresharedKey from a post-quantum key exchange and rotates it (https://rosenpass.eu/)."
+          },
+          {
+            "text": "A static PresharedKey (`wg genpsk`) helps only if it was exchanged over a post-quantum or offline channel; it is not a PQ key exchange."
+          },
+          {
+            "text": "For site-to-site links that must stay secret for years, IPsec with ML-KEM (strongSwan 6, Libreswan 5.4) is an alternative."
+          }
+        ]
+      },
+      "section": "machine"
+    },
+    {
+      "id": "outbound-wget:wget-outbound",
+      "layer": "wget outbound",
+      "status": "unknown",
+      "detail": "BusyBox v1.38.0 wget: unknown TLS library: cannot tell from the version alone",
+      "check": "outbound-wget",
+      "fix": {
+        "summary": "Outbound wget calls use a TLS library without ML-KEM.",
+        "steps": [
+          {
+            "text": "wget uses OpenSSL or GnuTLS, whichever it was built with (`wget --version` shows +ssl/openssl or +ssl/gnutls). Upgrade wget together with that library:"
+          },
+          {
+            "text": "macOS (Homebrew) / Debian-Ubuntu / RHEL-Fedora:",
+            "code": "brew upgrade wget\nsudo apt upgrade wget\nsudo dnf upgrade wget"
+          },
+          {
+            "text": "Rebuild the image on a newer base: an alpine release whose openssl package is 3.5+. This is a container: don't upgrade packages inside it; rebuild, then redeploy.",
+            "code": "# in the Dockerfile\nFROM alpine:latest"
+          }
+        ],
+        "verify": "pq-doctor scan --online   # the outbound rows should say negotiated X25519MLKEM768"
+      },
+      "section": "outbound"
+    }
+  ]
+}

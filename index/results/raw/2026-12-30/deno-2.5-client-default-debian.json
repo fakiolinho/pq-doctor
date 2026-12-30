@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "pq",
+      "detail": "TLS negotiated X25519MLKEM768",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "signature_mldsa_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ML-DSA-65"
+      },
+      "signature_mixed_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ecdsa-with-SHA256"
+      },
+      "stop_point": "before_server_hello",
+      "signature_algorithms": [
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp256r1_sha256",
+        "ecdsa_secp521r1_sha512"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "TLS alert: handshake failure.",
+      "cnsa2_key_exchange": "",
+      "signature_evidence": {
+        "mldsa_chain": {
+          "chain": "ML-DSA chain",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "\u001b[0m\u001b[1m\u001b[31merror\u001b[0m: Uncaught (in promise) TypeError: error sending request for url (https://subject:8443/cdn-cgi/trace): client error (Connect): received fatal alert: HandshakeFailure\nconst response = await fetch(url);\n\u001b[0m\u001b[31m                 ^\u001b[0m\n    at async \u001b[0m\u001b[1m\u001b[3mmainFetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m192\u001b[0m:\u001b[0m\u001b[33m12\u001b[0m)\n    at async \u001b[0m\u001b[1m\u001b[3mfetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m475\u001b[0m:\u001b[0m\u001b[33m11\u001b[0m)\n    at async \u001b[0m\u001b[36mfile:///harness/clients/deno/request.js\u001b[0m:\u001b[0m\u001b[33m3\u001b[0m:\u001b[0m\u001b[33m18\u001b[0m\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [
+            "ecdsa_secp384r1_sha384",
+            "ecdsa_secp256r1_sha256",
+            "ecdsa_secp521r1_sha512"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "289BF479F17F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 251\n    ClientHello, Length=247\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x8800A3E7\n        random_bytes (len=28): 8D2A781E0A0B9B8A36B10B785F4164E9A982D1F71A79867793A9B1EC\n      session_id (len=32): 1534AF5C1506480B3BCF7304A463A2296827A3B9F2861FA92556FBA961241DE7\n      cipher_suites (len=20)\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 154\n        extension_type=session_ticket(35), length=0\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=extended_master_secret(23), length=0\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=psk_key_exchange_modes(45), length=2\n          psk_dhe_ke (1)\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 5201F35ED1A555754A6617F51EEB97297964F242953C90055548372AE9CF0F60\n        extension_type=application_layer_protocol_negotiation(16), length=14\n          h2\n          http/1.1\n        extension_type=signature_algorithms(13), length=22\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ecdsa_secp521r1_sha512 (0x0603)\n",
+          "build_flags": ""
+        },
+        "mixed_chain": {
+          "chain": "ML-DSA leaf, classical CA",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "\u001b[0m\u001b[1m\u001b[31merror\u001b[0m: Uncaught (in promise) TypeError: error sending request for url (https://subject:8443/cdn-cgi/trace): client error (Connect): received fatal alert: HandshakeFailure\nconst response = await fetch(url);\n\u001b[0m\u001b[31m                 ^\u001b[0m\n    at async \u001b[0m\u001b[1m\u001b[3mmainFetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m192\u001b[0m:\u001b[0m\u001b[33m12\u001b[0m)\n    at async \u001b[0m\u001b[1m\u001b[3mfetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m475\u001b[0m:\u001b[0m\u001b[33m11\u001b[0m)\n    at async \u001b[0m\u001b[36mfile:///harness/clients/deno/request.js\u001b[0m:\u001b[0m\u001b[33m3\u001b[0m:\u001b[0m\u001b[33m18\u001b[0m\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [
+            "ecdsa_secp384r1_sha384",
+            "ecdsa_secp256r1_sha256",
+            "ecdsa_secp521r1_sha512",
+            "ed25519",
+            "rsa_pss_rsae_sha512",
+            "rsa_pss_rsae_sha384",
+            "rsa_pss_rsae_sha256",
+            "rsa_pkcs1_sha512",
+            "rsa_pkcs1_sha384"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "28BB1848067F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 251\n    ClientHello, Length=247\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xB4CB5D19\n        random_bytes (len=28): 6A397C53CE97D86B12C811897712430821E1C7868D1EF053AD91A431\n      session_id (len=32): A5E08DEA70833ED955FBD245F2B9B07B20A50B8E04C31382AD054A4BE4D1E1B3\n      cipher_suites (len=20)\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 154\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 7DBED451E9E4F9C58FF3DF2F150CF072AC44B3CE0821BA05FE597151A1B1527B\n        extension_type=extended_master_secret(23), length=0\n        extension_type=application_layer_protocol_negotiation(16), length=14\n          h2\n          http/1.1\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=signature_algorithms(13), length=22\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ecdsa_secp521r1_sha512 (0x0603)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha384 (0x0501)\n",
+          "build_flags": ""
+        }
+      },
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "X25519MLKEM768"
+      }
+    }
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client hello offers no ML-DSA signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_server_hello",
+    "signature_algorithms": [
+      "ecdsa_secp384r1_sha384",
+      "ecdsa_secp256r1_sha256",
+      "ecdsa_secp521r1_sha512"
+    ],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": null,
+    "mldsa_signature_algorithms_cert": null,
+    "certificate_key": "ML-DSA-65",
+    "certificate_signature": "ML-DSA-65"
+  },
+  "signature_evidence": {
+    "mldsa_chain": {
+      "chain": "ML-DSA chain",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+      "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "\u001b[0m\u001b[1m\u001b[31merror\u001b[0m: Uncaught (in promise) TypeError: error sending request for url (https://subject:8443/cdn-cgi/trace): client error (Connect): received fatal alert: HandshakeFailure\nconst response = await fetch(url);\n\u001b[0m\u001b[31m                 ^\u001b[0m\n    at async \u001b[0m\u001b[1m\u001b[3mmainFetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m192\u001b[0m:\u001b[0m\u001b[33m12\u001b[0m)\n    at async \u001b[0m\u001b[1m\u001b[3mfetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m475\u001b[0m:\u001b[0m\u001b[33m11\u001b[0m)\n    at async \u001b[0m\u001b[36mfile:///harness/clients/deno/request.js\u001b[0m:\u001b[0m\u001b[33m3\u001b[0m:\u001b[0m\u001b[33m18\u001b[0m\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp256r1_sha256",
+        "ecdsa_secp521r1_sha512"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "289BF479F17F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 251\n    ClientHello, Length=247\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x8800A3E7\n        random_bytes (len=28): 8D2A781E0A0B9B8A36B10B785F4164E9A982D1F71A79867793A9B1EC\n      session_id (len=32): 1534AF5C1506480B3BCF7304A463A2296827A3B9F2861FA92556FBA961241DE7\n      cipher_suites (len=20)\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 154\n        extension_type=session_ticket(35), length=0\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=extended_master_secret(23), length=0\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=psk_key_exchange_modes(45), length=2\n          psk_dhe_ke (1)\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 5201F35ED1A555754A6617F51EEB97297964F242953C90055548372AE9CF0F60\n        extension_type=application_layer_protocol_negotiation(16), length=14\n          h2\n          http/1.1\n        extension_type=signature_algorithms(13), length=22\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ecdsa_secp521r1_sha512 (0x0603)\n",
+      "build_flags": ""
+    },
+    "mixed_chain": {
+      "chain": "ML-DSA leaf, classical CA",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+      "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "\u001b[0m\u001b[1m\u001b[31merror\u001b[0m: Uncaught (in promise) TypeError: error sending request for url (https://subject:8443/cdn-cgi/trace): client error (Connect): received fatal alert: HandshakeFailure\nconst response = await fetch(url);\n\u001b[0m\u001b[31m                 ^\u001b[0m\n    at async \u001b[0m\u001b[1m\u001b[3mmainFetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m192\u001b[0m:\u001b[0m\u001b[33m12\u001b[0m)\n    at async \u001b[0m\u001b[1m\u001b[3mfetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m475\u001b[0m:\u001b[0m\u001b[33m11\u001b[0m)\n    at async \u001b[0m\u001b[36mfile:///harness/clients/deno/request.js\u001b[0m:\u001b[0m\u001b[33m3\u001b[0m:\u001b[0m\u001b[33m18\u001b[0m\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp256r1_sha256",
+        "ecdsa_secp521r1_sha512",
+        "ed25519",
+        "rsa_pss_rsae_sha512",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha256",
+        "rsa_pkcs1_sha512",
+        "rsa_pkcs1_sha384"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "28BB1848067F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 251\n    ClientHello, Length=247\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xB4CB5D19\n        random_bytes (len=28): 6A397C53CE97D86B12C811897712430821E1C7868D1EF053AD91A431\n      session_id (len=32): A5E08DEA70833ED955FBD245F2B9B07B20A50B8E04C31382AD054A4BE4D1E1B3\n      cipher_suites (len=20)\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0x00, 0xFF} TLS_EMPTY_RENEGOTIATION_INFO_SCSV\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 154\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 7DBED451E9E4F9C58FF3DF2F150CF072AC44B3CE0821BA05FE597151A1B1527B\n        extension_type=extended_master_secret(23), length=0\n        extension_type=application_layer_protocol_negotiation(16), length=14\n          h2\n          http/1.1\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=signature_algorithms(13), length=22\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ecdsa_secp521r1_sha512 (0x0603)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha384 (0x0501)\n",
+      "build_flags": ""
+    }
+  }
+}

@@ -115,6 +115,35 @@
 
     ensureCodeCopyButtons();
 
+    Array.prototype.forEach.call(document.querySelectorAll("details.raw-json"), function (details) {
+      details.addEventListener("toggle", function () {
+        if (!details.open) return;
+        var body = details.querySelector(".raw-json-body");
+        if (!body || body.getAttribute("data-loaded")) return;
+        var url = body.getAttribute("data-raw-url");
+        if (!url) return;
+        body.setAttribute("data-loaded", "1");
+        body.innerHTML = '<p class="small muted">Loading raw report…</p>';
+        fetch(url)
+          .then(function (response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            return response.text();
+          })
+          .then(function (text) {
+            body.innerHTML = "";
+            var pre = document.createElement("pre");
+            var code = document.createElement("code");
+            code.textContent = text;
+            pre.appendChild(code);
+            body.appendChild(pre);
+            ensureCodeCopyButtons();
+          })
+          .catch(function () {
+            body.innerHTML = '<p class="small muted">Could not load the raw report. <a href="' + url + '" target="_blank" rel="noopener">Open it directly</a>.</p>';
+          });
+      });
+    });
+
     var menuBtn = document.getElementById("menu-btn");
     var closeBtn = document.getElementById("sidebar-close");
     var backdrop = document.getElementById("sidebar-backdrop");
@@ -129,6 +158,7 @@
       if (event.key === "Escape") setNav(false);
     });
 
+    var searchData = [];
     var search = document.getElementById("product-search");
     if (search) {
       var items = Array.prototype.slice.call(document.querySelectorAll("[data-search-item]"));
@@ -136,7 +166,6 @@
       var searchBox = document.getElementById("product-search-box");
       var suggestionsBox = document.getElementById("product-search-suggestions");
       var searchIndexEl = document.getElementById("search-index");
-      var searchData = [];
       try {
         searchData = JSON.parse(searchIndexEl ? searchIndexEl.textContent : "[]");
       } catch (e) {
@@ -168,9 +197,22 @@
         if (!terms.length) {
           return searchData.filter(function (item) { return item.latest; }).slice(0, 10);
         }
-        return searchData.filter(function (item) {
+        var matched = searchData.filter(function (item) {
           return matchesTerms(String(item.search || ""), terms);
-        }).slice(0, 10);
+        });
+        function score(item) {
+          var name = String(item.name || "").toLowerCase();
+          var id = String(item.product || "").toLowerCase();
+          var first = terms[0];
+          var s = 50;
+          if (name === first || id === first) s = 0;
+          else if (name.indexOf(first) === 0 || id.indexOf(first) === 0) s = 1;
+          else if (name.indexOf(first) !== -1 || id.indexOf(first) !== -1) s = 2;
+          else if (String(item.version).toLowerCase().indexOf(first) === 0) s = 3;
+          if (item.latest) s -= 0.1;
+          return s;
+        }
+        return matched.sort(function (a, b) { return score(a) - score(b); }).slice(0, 12);
       }
 
       function setActiveSuggestion(index) {
@@ -310,7 +352,29 @@
           search.focus();
         }
       });
+      try {
+        var initialQuery = new URLSearchParams(window.location.search).get("q");
+        if (initialQuery) {
+          search.value = initialQuery;
+        }
+      } catch (e) {}
       filter();
+    }
+
+    var productId = document.body ? document.body.getAttribute("data-product") : "";
+    if (productId) {
+      try {
+        var viewKey = "pq-index-view-" + productId;
+        if (!sessionStorage.getItem(viewKey)) {
+          sessionStorage.setItem(viewKey, "1");
+          fetch("/api/view", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ product: productId }),
+            keepalive: true
+          }).catch(function () {});
+        }
+      } catch (e) {}
     }
 
     var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
@@ -325,4 +389,14 @@
       headings.forEach(function (h) { observer.observe(h); });
     }
   });
+
+  function openHashEvidence() {
+    var id = decodeURIComponent((window.location.hash || "").slice(1));
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (el && el.tagName === "DETAILS" && el.classList.contains("evidence-card")) el.open = true;
+  }
+  window.addEventListener("hashchange", openHashEvidence);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openHashEvidence);
+  else openHashEvidence();
 })();

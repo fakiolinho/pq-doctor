@@ -138,7 +138,10 @@ fn classical_kex(e: &Evidence) -> Vec<String> {
         }
         return real.into_iter().cloned().collect();
     }
-    if e.pq_key_exchange.is_some() || e.mlkem1024_key_exchange.is_some() {
+    if e.pq_key_exchange.is_some()
+        || e.mlkem768_key_exchange.is_some()
+        || e.mlkem1024_key_exchange.is_some()
+    {
         return Vec::new();
     }
     e.key_exchange

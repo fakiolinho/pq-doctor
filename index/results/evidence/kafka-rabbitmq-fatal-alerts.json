@@ -1,0 +1,41 @@
+{
+  "format": "postquantumindex-report-evidence/1",
+  "report": "kafka-rabbitmq-fatal-alerts",
+  "published_at": "2026-12-27",
+  "claim": "Kafka 4.4.0 and RabbitMQ 4.3 complete default TLS 1.3 handshakes with classical X25519; the recorded fatal alerts occur only on clients offering X25519MLKEM768 alone.",
+  "verification_tool": "OpenSSL 3.6.1 s_client default, X25519-only and X25519MLKEM768-only handshakes against the pinned image digests",
+  "measured_cases": [
+    "kafka/4.4/server/default/alpine",
+    "rabbitmq/4.3/server/default/ubuntu2404"
+  ],
+  "checks": [
+    {
+      "subject": "Kafka 4.4.0 on apache/kafka@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f",
+      "method": "OpenSSL 3.6.1 s_client against TLS listener on 9092",
+      "observed": [
+        "bundled JDK: openjdk version \"25.0.4.1\" 2026-08-18 LTS",
+        "default client: Peer Temp Key: X25519, 253 bits; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384; exit=0",
+        "client offering only X25519: Peer Temp Key: X25519, 253 bits; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384; exit=0",
+        "client offering only X25519MLKEM768: SSL alert number 10 unexpected message; New, (NONE), Cipher is (NONE); exit=1"
+      ]
+    },
+    {
+      "subject": "RabbitMQ 4.3 on rabbitmq@sha256:c753a7f0ff877ef3239894284932331d120dc09845b02c452408dd3ce49c2a17",
+      "method": "OpenSSL 3.6.1 s_client against TLS listener on 5671",
+      "observed": [
+        "OpenSSL 3.5.10 1 Dec 2026",
+        "default client: Peer Temp Key: X25519, 253 bits; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384; exit=0",
+        "client offering only X25519: Peer Temp Key: X25519, 253 bits; New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384; exit=0",
+        "client offering only X25519MLKEM768: SSL alert number 71 insufficient security; New, (NONE), Cipher is (NONE); exit=1"
+      ]
+    }
+  ],
+  "limitations": "Measured the pinned image digests above with the index test certificate. Other images and configured TLS group settings were not part of this check.",
+  "generated_by": "index/reports/verify-kafka-rabbitmq-fatal-alerts.sh",
+  "references": [
+    {
+      "label": "Rerunnable verification script",
+      "url": "https://github.com/fakiolinho/pq-doctor/blob/main/index/reports/verify-kafka-rabbitmq-fatal-alerts.sh"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.63.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "pq",
+      "detail": "TLS negotiated X25519MLKEM768",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Client did not complete a TLS handshake with an ML-DSA-65 test certificate: : received fatal alert: HandshakeFailure const response = await fetch(url); \u001b[0m\u001b[31m ^\u001b[0m at async \u001b[0m\u001b[1m\u001b[3mmainFetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m192\u001b[0m:\u001b[0m\u001b[33m12\u001b[0m) at async \u001b[0m\u001b[1m\u001b[3mfetch\u001b[0m (\u001b[0m\u001b[36mext:deno_fetch/26_fetch.js\u001b[0m:\u001b[0m\u001b[33m475\u001b[0m:\u001b[0m\u001b[33m11\u001b[0m) at async \u001b[0m\u001b[36mfile:///harness/clients/deno/request.js\u001b[0m:\u001b[0m\u001b[33m3\u001b[0m:\u001b[0m\u001b[33m18\u001b[0m",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "X25519MLKEM768"
+      }
+    }
+  ]
+}

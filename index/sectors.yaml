@@ -1,0 +1,125 @@
+format: postquantumindex-sectors/1
+sectors:
+  financial-services:
+    name: Financial services
+    summary: Typical web, application, database and messaging stack used in financial services, matched against measured index
+      rows.
+    products:
+    - nginx
+    - openssl
+    - java
+    - postgresql
+    - python
+    - haproxy
+    - redis
+    - kafka
+    - rabbitmq
+    - ubuntu
+    sector_note: UK FCA expects firms to follow NCSC milestones; the G7 Cyber Expert Group roadmap is non-binding.
+  insurance:
+    name: Insurance
+    summary: Typical web, application, database and runtime stack used by insurers, matched against measured index rows.
+    products:
+    - apache-httpd
+    - nginx
+    - openssl
+    - postgresql
+    - java
+    - dotnet
+    - ubuntu
+    - redis
+    - python
+    - haproxy
+    sector_note: No insurance-specific PQC deadline was found in official sources checked on 2026-12-27; general government
+      and EU guidance still applies.
+  healthcare:
+    name: Healthcare
+    summary: Typical patient-facing web, application, database and runtime stack used in healthcare, matched against measured
+      index rows.
+    products:
+    - nginx
+    - postgresql
+    - php
+    - python
+    - ubuntu
+    - openssl
+    - mariadb
+    - haproxy
+    - node
+    - java
+    sector_note: No healthcare-specific PQC deadline was found in official sources checked on 2026-12-27; general government
+      and EU guidance still applies.
+  government:
+    name: Government
+    summary: Typical public-service web, database, identity and Linux stack used by government agencies, matched against measured
+      index rows.
+    products:
+    - nginx
+    - apache-httpd
+    - openssl
+    - postgresql
+    - java
+    - ubuntu
+    - rocky-linux
+    - centos-stream
+    - openssh
+    - python
+    sector_note: Government agencies should check the specific rules that apply to them, including National Security Systems
+      and federal agency deadlines.
+  critical-infrastructure:
+    name: Critical infrastructure
+    summary: Typical reverse proxy, database, cache, Linux and VPN stack used in critical infrastructure, matched against
+      measured index rows.
+    products:
+    - openssl
+    - nginx
+    - haproxy
+    - postgresql
+    - redis
+    - ubuntu
+    - debian
+    - openssh
+    - strongswan
+    - go
+    sector_note: Critical infrastructure owners and operators should check national and sector regulator guidance; the EU
+      and UK timelines apply broadly.
+  manufacturing:
+    name: Manufacturing
+    summary: Typical plant and enterprise web, application, database and runtime stack used in manufacturing, matched against
+      measured index rows.
+    products:
+    - nginx
+    - apache-httpd
+    - postgresql
+    - node
+    - java
+    - ubuntu
+    - openssl
+    - haproxy
+    - mariadb
+    - dotnet
+    sector_note: No manufacturing-specific PQC deadline was found in official sources checked on 2026-12-27. The proposed
+      federal contractor rule under EO 14412 is noted on the deadlines page but was not published as of the checked date.
+typical_versions:
+  postgresql: '17'
+  nginx: '1.30'
+  openssl: '3.5'
+  python: '3.12'
+  haproxy: '3.0'
+  redis: '8.2'
+  kafka: '4.2'
+  rabbitmq: '4.4'
+  apache-httpd: '2.4'
+  php: '8.4'
+  dotnet: '10'
+  java: '21'
+  ubuntu: '24.04'
+  node: '24'
+  mariadb: '12.3'
+  mysql: '9.7'
+  go: '1.27'
+  debian: '13'
+  rocky-linux: '9'
+  centos-stream: '9'
+  openssh: '10'
+  strongswan: '6.1'

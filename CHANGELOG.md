@@ -6,6 +6,48 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Mobile platforms and clients index category (harness and pages only; no emulator/simulator verdict is published before the physical-device check).** Adds Android, iOS and Flutter client harnesses, weekly emulator/simulator workflow, `emulator`/`simulator`/`device` evidence levels, mobile result fields and `platform_image_id`, `tls_stack_kind` validation from two ClientHello captures, separate mobile summary counts, limits blocks and the "Which of my users negotiate post-quantum?" guide. Adds mobile exclusions to requests.
+- **`pq-doctor http` command.** Sends an HTTPS request that requires post-quantum key exchange: no request line, header or body leaves the machine until TLS 1.3 completes with an allowed post-quantum group and the certificate is verified, with no classical fallback and no retries. Supports body input, custom headers, redirects with per-hop verification, stable exit codes, JSON output, `--cacert`/`--sni`, and reference/guide docs with failure texts generated from the same message source as the binary.
+- **JavaScript stack coverage in `pq-doctor scan`.** Adds outbound rows for `npm`, `Yarn` and `pnpm` (using the Node.js TLS runtime they run on), plus `Bun` (BoringSSL) and `Deno` (Rust TLS), with `--online` handshake testing, heal plans and docs.
+
+### Fixed
+
+## 0.64.0 - 2026-12-29
+
+### Added
+
+- **`pq-doctor blockchain` command.** Grades blockchain public keys and signatures in JSON signing reports and text files, and runs local signing probes with `--probe bitcoin|ethereum|solana` that generate a throwaway key, sign and verify a test message with the product CLI. Covers secp256k1 ECDSA, Ed25519, DER ECDSA and explicit post-quantum scheme names such as ML-DSA, SLH-DSA, XMSS, Falcon and SPHINCS+. Read-only and offline; never parses or prints private keys. Adds `tests/blockchain.rs` and a guide.
+- **Blockchain and cryptocurrency category.** Adds `bitcoin-core`, `ethereum-geth` and `solana` with a signing harness that runs the released `pq-doctor blockchain --probe` command inside each pinned official image, signs a test message and stores pq-doctor's raw report. Adds a roadmap of pending blockchain products.
+- **Signature measurement in the index.** Client and server TLS results now record a separate signature verdict and detail from the presented TLS certificate key and signature, handshake signature, or SSH host keys. Client-side TLS cases run a second handshake with an ML-DSA-65 test certificate to measure client signature support, and a third handshake against a pure ML-KEM-1024 server to measure the CNSA 2.0 client profile. Server-side TLS cases run a second start with an ML-DSA-65 test certificate and record whether the server serves an ML-DSA certificate. Host-image cases test the image's nginx with an ML-DSA-65 test certificate, and Cassandra uses a PKCS12 keystore built from the same test certificate. SSH host keys remain the product's offered algorithms. The v1 JSON and product pages expose the signature fields alongside the key-exchange verdict. Protocols where the probe does not present a certificate, such as WireGuard, remain Not measured.
+
+### Fixed
+
+- **Bot version lines follow each product's release scheme.** Product definitions now declare `line_depth` (1 or 2), the v1 index exposes it, and pq-bot uses it for both change labels and PR-versus-issue decisions. Python 3.8 to 3.11, Alpine 3.20 to 3.22, Go 1.23 to 1.27, Ruby 3.1 to 3.4, Erlang 27 to 29 and PHP 8.0 to 8.4 are now major-line changes that open an issue instead of a PR. Adds tests for Python 3.8 and Alpine 3.20.
+
+## 0.63.0 - 2026-12-28
+
+### Added
+
+- **Independent TLS group enumeration.** `pq-doctor probe --enumerate-groups` runs one independent TLS 1.3 handshake per named group (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `MLKEM768`, `MLKEM1024`) plus an independent TLS 1.2 handshake, with no gating between probes. Evidence records `group_probes` as accepted, refused (TLS alert) or unknown (timeout/reset/closed). Adds pure ML-KEM-768 and TLS 1.2 evidence fields and bumps the report schema to 1.13. The public lab self-check reaches 144 correct, 0 wrong and 0 abstained across the 144 accuracy cells.
+- **pq-doctor GitHub bot.** Adds the `pq-bot` composite action with comment mode (sticky PR comments with measured verdicts and evidence), upgrade mode (Dependabot-style PRs for Dockerfile, Compose and supported manifest constraints, with major-bump issues, EOL filtering, variant matching, digest refusal, signed snapshot verification and a default cap of 3 PRs), configuration example, tests and docs.
+
+### Fixed
+
+- **FIPS 203 profile on host rows.** A host-scan row whose detail says the TLS library lacks ML-KEM, or that the default crypto policy does not offer it, no longer passes the FIPS 203 profile; only final ML-KEM evidence counts. Adds regression tests in both directions (ready and not ready), including an IKE detail saying the responder chose a proposal without ML-KEM. The Post-Quantum Index also corrects the previously published host rows and IKE profile results.
+
+## 0.62.1 - 2026-12-27
+
+### Added
+
+- **Post-Quantum Index MCP.** Adds the hosted remote MCP endpoint `https://postquantumindex.org/mcp` (Streamable HTTP JSON-RPC 2.0, read-only, no API key) with `pq_index_search`, `pq_index_lookup`, `pq_index_catalog` and `pq_index_reports`, plus the `pq_doctor_index` tool in the local `pq-doctor mcp` stdio server for querying the public index dataset and signed receipts. Adds `/data/reports.json` and `/mcp.json` metadata.
+
+## 0.62.0 - 2026-12-26
+
+### Added
+
+- **FIPS 203 algorithm profile.** `--profile fips` judges key exchange with a strict final ML-KEM rule: only final standardised ML-KEM groups such as `X25519MLKEM768` or `MLKEM1024` count, draft Kyber names do not, and rows inferred only from a version are unknown. Works with the existing `--profile fips` profile output, fleet/export profiles and docs (`docs/guides/fips.md`); it checks algorithm and group names only, not CMVP validation or an active FIPS provider. The Post-Quantum Index harness records optional FIPS results when the binary supports the profile.
+
+- **`pq-doctor index` query command.** Looks up a product version in the public Post-Quantum Index compact dataset (`/data/v1/index.json`) and prints the measured verdict, key exchange, evidence URL and signed receipt links. Supports `--json` and `--source` for a local dataset file; contacts only the index host and is listed in the contact line.
 - **Post-Quantum Index system.** Adds `index/` product definitions, schemas, harnesses (host, server-tls, server-ssh, client-tls, os-runner, cluster), result collection and change control, plus `scripts/build_index.py`, `scripts/index_ci.py`, `.github/workflows/index.yml`, the standalone Compass-themed index site at `postquantumindex.org` (custom HTML/CSS/JS generated by `scripts/build_index_site.py`, no MkDocs UI), methodology/data/changelog/badge pages and the Index dispute issue template. Initial definitions cover Ubuntu 24.04, OpenSSL 3.5 (server and client) and nginx 1.30/1.31; CI validates definitions and runs harness self-tests.
 
 ## 0.61.0 - 2026-12-25

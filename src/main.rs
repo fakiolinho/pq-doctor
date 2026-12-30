@@ -4,6 +4,7 @@ mod apache;
 mod app;
 mod assessor;
 mod attestation;
+mod blockchain;
 mod bundle;
 mod cbom;
 mod cert;
@@ -26,9 +27,11 @@ mod fleet;
 mod heal;
 mod host;
 mod html;
+mod http;
 mod identity;
 mod ike;
 mod image;
+mod index_query;
 mod java;
 mod jsoncheck;
 mod k8s;
@@ -212,6 +215,12 @@ struct Cli {
     /// reports signed with --sign-key.
     #[arg(long, global = true, value_name = "FILE", requires = "sign_key")]
     sign_pq_key: Option<PathBuf>,
+
+    /// Enumerate TLS key-exchange groups with one independent handshake per group
+    /// (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024) plus a
+    /// separate TLS 1.2 handshake. Records group_probes evidence; slower than the default scan.
+    #[arg(long, global = true)]
+    enumerate_groups: bool,
 
     /// Export metrics to this OTLP/HTTP JSON endpoint (e.g. http://localhost:4318; /v1/metrics
     /// is appended). Also read OTEL_EXPORTER_OTLP_METRICS_ENDPOINT / OTEL_EXPORTER_OTLP_ENDPOINT.
@@ -482,10 +491,11 @@ struct Judge {
     #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     min_coverage: Option<u8>,
 
-    /// What PQ ready means: pq (any ML-KEM key exchange) or cnsa2 (CNSA 2.0 key establishment,
+    /// What PQ ready means: pq (any ML-KEM key exchange), cnsa2 (CNSA 2.0 key establishment,
     /// strictly: TLS servers must select pure ML-KEM-1024, SSH servers list mlkem1024-sha384
-    /// first, IKEv2 uses ECP-384 plus ML-KEM-1024; everything else is not ready). cnsa2 adds up to
-    /// two TLS handshakes per target. Not a certification.
+    /// first, IKEv2 uses ECP-384 plus ML-KEM-1024; everything else is not ready), or fips
+    /// (final FIPS 203 ML-KEM only, evidenced by a handshake or explicit configuration; does not
+    /// verify CMVP validation or a FIPS provider). cnsa2 adds up to two TLS handshakes per target.
     #[arg(long, value_enum, value_name = "PROFILE", default_value = "pq")]
     profile: profile::Profile,
 }
@@ -656,6 +666,7 @@ impl Cli {
                 (None, None, Some(wait), Some(local))
             }
             (Some(Cmd::PushAttestation { wait, .. }), _) => (None, None, Some(wait), None),
+            (Some(Cmd::Http { .. }), _) => (None, None, None, None),
             (
                 Some(
                     Cmd::Logs { rows, judge, .. }
@@ -695,6 +706,14 @@ impl Cli {
                 (None, None, None, None)
             }
             (Some(Cmd::Keys { rows, judge, .. }), _) => {
+                self.cbom = rows.cbom;
+                self.brief = rows.brief;
+                self.fix = rows.fix;
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                (None, None, None, None)
+            }
+            (Some(Cmd::Blockchain { rows, judge, .. }), _) => {
                 self.cbom = rows.cbom;
                 self.brief = rows.brief;
                 self.fix = rows.fix;
@@ -771,10 +790,26 @@ impl Cli {
                 "--cbom is an output format of its own; drop --json/--format",
             ));
         }
+        if matches!(self.command, Some(Cmd::Http { .. }))
+            && !matches!(self.format(), Format::Table | Format::Json)
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor http` prints the response body or, with --json, a JSON result; --format html/markdown/sarif/prometheus is not available for it",
+            ));
+        }
         if matches!(self.command, Some(Cmd::Keys { .. })) && self.profile != profile::Profile::Pq {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
-                "`pq-doctor keys` grades certificate and SSH key algorithms directly; --profile cnsa2 is not applicable",
+                "`pq-doctor keys` grades certificate and SSH key algorithms directly; --profile cnsa2 or fips is not applicable",
+            ));
+        }
+        if matches!(self.command, Some(Cmd::Blockchain { .. }))
+            && self.profile != profile::Profile::Pq
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor blockchain` grades signature algorithms directly; --profile cnsa2 or fips is not applicable",
             ));
         }
         if matches!(self.command, Some(Cmd::Signatures { .. }))
@@ -782,7 +817,7 @@ impl Cli {
         {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
-                "`pq-doctor signatures` grades live certificate and handshake algorithms directly; --profile cnsa2 is not applicable",
+                "`pq-doctor signatures` grades live certificate and handshake algorithms directly; --profile cnsa2 or fips is not applicable",
             ));
         }
         if matches!(self.command, Some(Cmd::Mcp))
@@ -867,6 +902,7 @@ impl Cli {
                         | Cmd::Completions { .. }
                         | Cmd::Man
                         | Cmd::TraceServer { .. }
+                        | Cmd::Http { .. }
                 )
             );
             if no_report || self.cbom || (!push && !bundle_cmd && self.format() != Format::Json) {
@@ -961,6 +997,23 @@ enum Cmd {
     /// Audit this machine from the inside: TLS libraries, servers, SSH, outbound runtimes, databases, developer tools (the default)
     #[command(display_order = 1)]
     Scan(ScanArgs),
+    /// Query the Post-Quantum Index dataset for a product version (measured verdict, evidence and receipt)
+    #[command(display_order = 0)]
+    Index {
+        /// Product id or name, e.g. nginx, python, postgresql
+        product: String,
+        /// Version line, e.g. 1.31 (defaults to the newest measured line)
+        version: Option<String>,
+        /// URL or local path of the compact v1 index JSON
+        #[arg(
+            long,
+            default_value = "https://postquantumindex.org/data/v1/index.json"
+        )]
+        source: String,
+        /// Print the matched JSON instead of a short summary
+        #[arg(long)]
+        json: bool,
+    },
     /// Probe endpoints: host[:port], https://, tls://, ssh://, ike:// (IKEv2 over UDP), quic:// (HTTP/3 over UDP), postgres://, mysql://, mssql://, oracle://, cockroach://, nats://, kafka://, amqps://, etcd://, vault://, smtp://, sips://, wss://, turns://, redis://, mongodb://, qdrant://, ...
     #[command(display_order = 3)]
     Probe {
@@ -983,6 +1036,75 @@ enum Cmd {
         judge: Judge,
         #[command(flatten)]
         wait: Wait,
+    },
+    /// Send an HTTPS request that requires post-quantum key exchange
+    #[command(
+        display_order = 2,
+        long_about = http::long_about(),
+        after_help = http::help_after()
+    )]
+    Http {
+        /// Send the request to this HTTPS URL (a URL without a scheme is treated as https://).
+        #[arg(value_name = "URL", help_heading = "Request")]
+        url: String,
+        /// Use this request method: GET (default), HEAD, POST, PUT, DELETE or OPTIONS.
+        #[arg(
+            short = 'X',
+            long = "request",
+            value_name = "METHOD",
+            help_heading = "Request"
+        )]
+        request: Option<String>,
+        /// Send a HEAD request instead of GET or another method; this cannot be combined with -X/--request.
+        #[arg(short = 'I', long = "head", help_heading = "Request")]
+        head: bool,
+        /// Send this request body as given, read bytes unchanged from a @FILE, or read stdin with @-.
+        #[arg(
+            short = 'd',
+            long = "data",
+            value_name = "DATA",
+            help_heading = "Request"
+        )]
+        data: Option<String>,
+        /// Add an extra request header in K: V form, repeatable, replacing a default header of the same name.
+        #[arg(
+            short = 'H',
+            long = "header",
+            value_name = "K: V",
+            help_heading = "Request"
+        )]
+        headers: Vec<String>,
+        /// Follow redirects (301, 302, 303, 307, 308) for at most 10 hops.
+        #[arg(short = 'L', long = "location", help_heading = "Request")]
+        location: bool,
+        /// Offer only these comma-separated post-quantum groups in preference order; the default is X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024.
+        #[arg(long = "groups", value_name = "LIST", help_heading = "TLS")]
+        groups: Option<String>,
+        /// Trust the PEM anchors in this file instead of the built-in web roots, for a private CA.
+        #[arg(long = "cacert", value_name = "FILE", help_heading = "TLS")]
+        cacert: Option<PathBuf>,
+        /// Send this server name for SNI and certificate verification instead of the URL host.
+        #[arg(long = "sni", value_name = "NAME", help_heading = "TLS")]
+        sni: Option<String>,
+        /// Wait up to this many seconds for the TCP connection (default 10).
+        #[arg(
+            long = "connect-timeout",
+            value_name = "S",
+            default_value_t = 10,
+            help_heading = "TLS"
+        )]
+        connect_timeout: u64,
+        /// Allow up to this many seconds for the whole request, including handshakes and redirects (default 60).
+        #[arg(
+            long = "max-time",
+            value_name = "S",
+            default_value_t = 60,
+            help_heading = "TLS"
+        )]
+        max_time: u64,
+        /// Exit 4 when the HTTP response status is 400 or above.
+        #[arg(long = "fail", help_heading = "Output")]
+        fail: bool,
     },
     /// Discover Services, Ingresses, Gateway API listeners and OpenShift Routes in a Kubernetes cluster and probe them (run as a pod).
     #[command(display_order = 6)]
@@ -1558,6 +1680,20 @@ enum Cmd {
         #[command(flatten)]
         judge: MergeJudge,
     },
+    /// Grade blockchain public keys and signatures (Bitcoin/Ethereum secp256k1, Solana/Ed25519, DER ECDSA and explicit post-quantum scheme names) in JSON signing reports and text files, or run a local signing probe (--probe bitcoin|ethereum|solana). Offline and read-only; never reads private keys.
+    #[command(display_order = 33)]
+    Blockchain {
+        /// Files or directories to scan (default: .)
+        #[arg(value_name = "PATH")]
+        paths: Vec<PathBuf>,
+        /// Run a local signing probe with the product's own CLI: bitcoin, ethereum or solana
+        #[arg(long, value_parser = ["bitcoin", "ethereum", "solana"], conflicts_with = "paths")]
+        probe: Option<String>,
+        #[command(flatten)]
+        rows: Rows,
+        #[command(flatten)]
+        judge: MergeJudge,
+    },
     /// Grade live TLS certificate/handshake signatures and SSH host-key algorithms for post-quantum readiness. Read-only handshakes; no application data; checks the presented certificate chain without trust-anchor validation.
     #[command(display_order = 32)]
     Signatures {
@@ -1951,6 +2087,21 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         None | Some(Cmd::Scan(_)) => plan::scan(&ctx, "scan"),
         Some(Cmd::Heal { from: None, .. }) => plan::scan(&ctx, "heal"),
         Some(Cmd::Heal { from: Some(f), .. }) => plan::files_only(&ctx, "heal --from", &[f]),
+        Some(Cmd::Http {
+            url,
+            groups,
+            cacert,
+            connect_timeout,
+            max_time,
+            ..
+        }) => plan::http(
+            &ctx,
+            url,
+            groups.as_deref(),
+            cacert.as_deref(),
+            *connect_timeout,
+            *max_time,
+        ),
         Some(Cmd::Probe {
             targets,
             files,
@@ -2217,7 +2368,14 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
             }
         }
         Some(Cmd::App { packages, .. }) => plan::files_only(&ctx, "app", &paths(packages)),
-        Some(Cmd::Code { path, .. }) => plan::files_only(&ctx, "code", &[path]),
+        Some(Cmd::Code { path, .. }) => {
+            let mut p = plan::files_only(&ctx, "code", &[path]);
+            if cli.online {
+                p.outbound
+                    .push(format!("{INDEX_URL} (Post-Quantum Index lookup)"));
+            }
+            p
+        }
         Some(Cmd::Keys { paths, .. }) => {
             let default = [PathBuf::from(".")];
             let refs: Vec<&std::path::Path> = if paths.is_empty() {
@@ -2226,6 +2384,23 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 paths.iter().map(PathBuf::as_path).collect()
             };
             plan::files_only(&ctx, "keys", &refs)
+        }
+        Some(Cmd::Blockchain { paths, probe, .. }) => {
+            if let Some(probe) = probe {
+                let mut p = plan::files_only(&ctx, "blockchain", &[]);
+                p.runs.push(format!(
+                    "local {probe} signing probe: uses the product CLI with a throwaway key in a temporary directory"
+                ));
+                p
+            } else {
+                let default = [PathBuf::from(".")];
+                let refs: Vec<&std::path::Path> = if paths.is_empty() {
+                    default.iter().map(PathBuf::as_path).collect()
+                } else {
+                    paths.iter().map(PathBuf::as_path).collect()
+                };
+                plan::files_only(&ctx, "blockchain", &refs)
+            }
         }
         Some(Cmd::Signatures {
             targets,
@@ -2278,6 +2453,10 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                     path.display()
                 )];
             }
+            if cli.online {
+                p.outbound
+                    .push(format!("{INDEX_URL} (Post-Quantum Index lookup)"));
+            }
             for t in targets {
                 p.outbound.push(format!("{t}: probe (audit --target)"));
             }
@@ -2319,6 +2498,10 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
                 p
             };
             p.command = name.into();
+            if cli.online {
+                p.outbound
+                    .push(format!("{INDEX_URL} (Post-Quantum Index lookup)"));
+            }
             if let Some(Cmd::Attest {
                 cloud: Some(provider),
                 cloud_json,
@@ -2420,6 +2603,16 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         Some(Cmd::Diff { before, after, .. }) => {
             plan::files_only(&ctx, "diff", &[before.as_path(), after.as_path()])
         }
+        Some(Cmd::Index { source, .. }) => {
+            let mut p = plan::files_only(&ctx, "index", &[]);
+            if source.starts_with("http://") || source.starts_with("https://") {
+                p.outbound
+                    .push(format!("{source} (Post-Quantum Index API)"));
+            } else {
+                p.reads.push(format!("{source} (Post-Quantum Index JSON)"));
+            }
+            p
+        }
         Some(Cmd::Completions { .. }) => plan::files_only(&ctx, "completions", &[]),
         Some(Cmd::Man) => plan::files_only(&ctx, "man", &[]),
         Some(Cmd::Mcp) => plan::files_only(&ctx, "mcp", &[]),
@@ -2458,6 +2651,14 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
     }
     if cli.profile == profile::Profile::Cnsa2 {
         let extra = "--profile cnsa2: up to two more TLS handshakes per TLS target, to the same host and port: one offering only pure MLKEM1024 (if refused, one more offering the hybrid SecP384r1MLKEM1024, to say how close it is), and, if accepted, one offering MLKEM1024 first among other groups";
+        if !p.outbound.is_empty() {
+            p.outbound.push(extra.into());
+        } else if !p.local_connections.is_empty() {
+            p.local_connections.push(extra.into());
+        }
+    }
+    if cli.enumerate_groups {
+        let extra = "--enumerate-groups: one independent TLS 1.3 handshake per named group (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024) plus a separate TLS 1.2 handshake, without gating";
         if !p.outbound.is_empty() {
             p.outbound.push(extra.into());
         } else if !p.local_connections.is_empty() {
@@ -2708,6 +2909,34 @@ fn outbound_footer(online: bool) -> String {
 }
 
 const SIGNATURES_FOOTER: &str = "The presented TLS certificate chain is checked (links, signatures, validity, hostname) but not against a trust anchor or revocation list; client certificates, code-signing keys, HSM/keystore keys and data at rest are not graded; key exchange is graded separately by `pq-doctor probe`.";
+const INDEX_URL: &str = "https://postquantumindex.org/data/v1/index.json";
+
+/// Load the Post-Quantum Index for `code`/`audit` deployment-image annotation.
+/// Only runs with `--online`; an index outage degrades to the offline heuristics.
+fn fetch_code_index(cli: &Cli, timeout: Duration) -> Option<crate::code_deploy::Index> {
+    if !cli.online {
+        return None;
+    }
+    match push::get_json(INDEX_URL, timeout) {
+        Ok(body) => match String::from_utf8(body) {
+            Ok(text) => match crate::code_deploy::Index::from_json(&text) {
+                Ok(index) => Some(index),
+                Err(err) => {
+                    eprintln!("pq-doctor: could not read the Post-Quantum Index: {err}");
+                    None
+                }
+            },
+            Err(_) => {
+                eprintln!("pq-doctor: Post-Quantum Index response is not UTF-8");
+                None
+            }
+        },
+        Err(err) => {
+            eprintln!("pq-doctor: could not fetch the Post-Quantum Index: {err}");
+            None
+        }
+    }
+}
 
 const FOOTER: &str = "Post-quantum = key exchange (protects recorded traffic). \
 Certificates and SSH host keys are still classical almost everywhere.";
@@ -2745,6 +2974,7 @@ fn real_main() -> Result<ExitCode> {
         return Ok(usage_error(e));
     }
     profile::set(cli.profile);
+    tls::set_enumerate_groups(cli.enumerate_groups);
     let timeout = Duration::from_secs(cli.timeout.max(1));
     if cli.offline {
         use std::io::IsTerminal;
@@ -2779,6 +3009,7 @@ fn real_main() -> Result<ExitCode> {
                 | Cmd::Verify { .. }
                 | Cmd::VerifyReport { .. }
                 | Cmd::Mcp
+                | Cmd::Http { .. }
         )
     ) {
         CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -3011,7 +3242,8 @@ fn collect_audit(
         findings.extend(host_findings);
         footers.push(host_footer);
     }
-    let code_scan = code::scan(path)?;
+    let code_index = fetch_code_index(cli, timeout);
+    let code_scan = code::scan_with_index(path, code_index.as_ref())?;
     let scanned_code = code_scan.source_files > 0 || !code_scan.findings.is_empty();
     let root_asset = scanned_code
         .then(|| {
@@ -3173,6 +3405,26 @@ fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Resu
 /// Run the command, after the network policy is in place.
 fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
     match &cli.command {
+        Some(Cmd::Index {
+            product,
+            version,
+            source,
+            json,
+        }) => {
+            let text = if source.starts_with("http://") || source.starts_with("https://") {
+                let body = push::get_json(source, timeout)?;
+                String::from_utf8(body).context("index JSON is not UTF-8")?
+            } else {
+                std::fs::read_to_string(source).with_context(|| format!("reading {source}"))?
+            };
+            let out = index_query::query_data(&text, product, version.as_deref())?;
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&out)?);
+            } else {
+                println!("{}", index_query::summary(&out));
+            }
+            Ok(ExitCode::SUCCESS)
+        }
         Some(Cmd::TraceServer {
             listen,
             cert,
@@ -3366,6 +3618,25 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             let scan = keys::scan(paths)?;
             let footer = keys::footer(&scan);
             emit(&cli, "keys", scan.findings, &footer, &heal::Os::detect())
+        }
+        Some(Cmd::Blockchain { paths, probe, .. }) => {
+            if let Some(kind) = probe {
+                let findings = blockchain::probe(kind)?;
+                let footer = format!(
+                    "Ran the local {kind} signing probe offline with a throwaway key in a temporary directory. Only the signature algorithm is graded; wallet key custody, consensus rules and live transaction security are outside this command."
+                );
+                emit(&cli, "blockchain", findings, &footer, &heal::Os::detect())
+            } else {
+                let scan = blockchain::scan(paths)?;
+                let footer = blockchain::footer(&scan);
+                emit(
+                    &cli,
+                    "blockchain",
+                    scan.findings,
+                    &footer,
+                    &heal::Os::detect(),
+                )
+            }
         }
         Some(Cmd::Signatures {
             targets,
@@ -3632,6 +3903,41 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             };
             cli.deliver(&out)?;
             Ok(ExitCode::SUCCESS)
+        }
+        Some(Cmd::Http {
+            url,
+            request,
+            head,
+            data,
+            headers,
+            location,
+            groups,
+            cacert,
+            sni,
+            connect_timeout,
+            max_time,
+            fail,
+        }) => {
+            let opts = http::Options {
+                url: url.clone(),
+                request: request.clone(),
+                head: *head,
+                data: data.clone(),
+                headers: headers.clone(),
+                location: *location,
+                groups: groups.clone(),
+                cacert: cacert.clone(),
+                sni: sni.clone(),
+                connect_timeout: *connect_timeout,
+                max_time: *max_time,
+                fail: *fail,
+                json: cli.json || cli.format() == Format::Json,
+                output: cli.output.clone(),
+                verbose: cli.verbose,
+                color: cli.color(),
+                online: cli.online,
+            };
+            Ok(http::run(&opts))
         }
         Some(Cmd::Probe {
             targets,
@@ -4409,8 +4715,9 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
         Some(Cmd::Code {
             path, diff, write, ..
         }) => {
+            let code_index = fetch_code_index(&cli, timeout);
             let spin = progress::start("Auditing source code", spin_color(cli.color));
-            let scan = code::scan(path);
+            let scan = code::scan_with_index(path, code_index.as_ref());
             drop(spin);
             let mut scan = scan?;
             if *diff {
@@ -4455,7 +4762,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                         changed.join(", ")
                     );
                     let spin = progress::start("Re-auditing source code", spin_color(cli.color));
-                    let rescanned = code::scan(&scan.root);
+                    let rescanned = code::scan_with_index(&scan.root, code_index.as_ref());
                     drop(spin);
                     scan = rescanned?;
                 }

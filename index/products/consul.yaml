@@ -1,0 +1,47 @@
+id: consul
+name: HashiCorp Consul
+category: coordination
+homepage: https://developer.hashicorp.com/consul
+versions_source: https://endoflife.date/api/consul.json
+security_contact: https://github.com/hashicorp/consul/security/policy
+wave: 6
+line_depth: 1
+usage_rank: 23
+summary: HashiCorp Consul agent, tested from the official image with HTTPS enabled on 8501 and default Go TLS settings.
+check_command: pq-doctor probe consul://your-consul:8501
+version_command: consul version
+published: true
+added_at: '2026-12-28'
+artifact_label: The official HashiCorp Consul {version} Docker image
+cause: "Consul uses Go crypto/tls; the Go release used to build Consul decides the default groups, not the base image's OpenSSL. Check yours with `consul version` and `pq-doctor probe consul://your-consul:8501`."
+tls_library: Go crypto/tls
+tls_probe: 'v=$(command -v consul); strings "$v" 2>/dev/null | grep -m1 -oE ''go1\.[0-9]+(\.[0-9]+)?'' || true'
+cases:
+- version: '2.1'
+  platform: docker.io/hashicorp/consul:2.1.1
+  role: server
+  harness: server-tls
+  target: consul://subject:8501
+  check: maybe-tls:consul
+  config: default
+  variant: alpine
+- version: '2.0'
+  platform: docker.io/hashicorp/consul:2.0.4
+  role: server
+  harness: server-tls
+  target: consul://subject:8501
+  check: maybe-tls:consul
+  config: default
+  variant: alpine
+- version: '1.21'
+  platform: docker.io/hashicorp/consul:1.21.5
+  role: server
+  harness: server-tls
+  target: consul://subject:8501
+  check: maybe-tls:consul
+  config: default
+  variant: alpine
+asserted: []
+usage:
+  source: dockerhub
+  repository: hashicorp/consul

@@ -1,0 +1,20 @@
+# MongoDB 8.3 server binary on an Ubuntu 26.04 base (OpenSSL 3.5) to separate
+# the product's own TLS behavior from the Ubuntu 24.04 (OpenSSL 3.0) base used
+# by the official image.
+ARG MONGO_IMAGE=docker.io/library/mongo:8.3
+FROM ${MONGO_IMAGE} AS mongo
+FROM docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ca-certificates libcurl4t64 libssl3t64 tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 999 --home-dir /data/db --shell /bin/sh mongodb \
+    && mkdir -p /data/db /data/configdb \
+    && chown -R mongodb:mongodb /data/db /data/configdb
+COPY --from=mongo /usr/bin/mongod /usr/bin/mongod
+COPY --from=mongo /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY --from=mongo /usr/local/bin/gosu /usr/local/bin/gosu
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh /usr/local/bin/gosu
+EXPOSE 27017
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["mongod"]

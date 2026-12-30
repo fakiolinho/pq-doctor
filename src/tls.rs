@@ -10,6 +10,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,11 +21,23 @@ use rustls::crypto::aws_lc_rs::{self, kx_group};
 use rustls::crypto::{
     ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SharedSecret, SupportedKxGroup,
 };
+use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{
     ClientConfig, ClientConnection, DigitallySignedStruct, NamedGroup, ProtocolVersion,
-    SignatureScheme,
+    RootCertStore, SignatureScheme,
 };
+
+static ENUMERATE_GROUPS: AtomicBool = AtomicBool::new(false);
+
+/// Enable the slower, independent per-group TLS enumeration (CLI `--enumerate-groups`).
+pub fn set_enumerate_groups(enabled: bool) {
+    ENUMERATE_GROUPS.store(enabled, Ordering::Relaxed);
+}
+
+pub fn enumerate_groups() -> bool {
+    ENUMERATE_GROUPS.load(Ordering::Relaxed)
+}
 
 /// How to get from TCP to a TLS ClientHello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +96,14 @@ pub struct TlsProbe {
     /// The CNSA 2.0 TLS profile says it MUST be ML-KEM-1024. `None` when
     /// not tried or the handshake failed.
     pub mlkem1024_preferred: Option<String>,
+    /// Pure ML-KEM-768 handshake (TLS 1.3, group MLKEM768 only): the group
+    /// accepted, or why it failed. `None` when the endpoint was unreachable.
+    pub mlkem768: Option<Result<String, String>>,
+    /// TLS 1.2-only handshake result: the negotiated group, or why it failed.
+    /// `None` when the endpoint was unreachable.
+    pub tls12: Option<Result<String, String>>,
+    /// `--enumerate-groups`: one independent handshake per named group.
+    pub group_probes: Vec<crate::report::GroupProbe>,
     /// HTTPS on 443: the response headers from a `HEAD /` after the mixed
     /// handshake, lower-cased names. Never serialized: they identify an
     /// appliance in front (F5, Citrix), not the service's crypto.
@@ -323,6 +344,13 @@ impl ServerCertVerifier for RecordingVerifier {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TlsVersions {
+    Tls13Only,
+    Tls13And12,
+    Tls12Only,
+}
+
 fn config(
     groups: Vec<&'static dyn SupportedKxGroup>,
     tls13_only: bool,
@@ -332,9 +360,89 @@ fn config(
     Arc<RecordingVerifier>,
     Arc<RecordingClientAuth>,
 )> {
+    config_versions(
+        groups,
+        if tls13_only {
+            TlsVersions::Tls13Only
+        } else {
+            TlsVersions::Tls13And12
+        },
+        alpn,
+    )
+}
+
+/// The one place a rustls client provider with an explicit group list is
+/// built. `probe --enumerate-groups`, the HTTP command and the other TLS
+/// probes all go through this, so their group ordering never diverges.
+fn provider_for(groups: Vec<&'static dyn SupportedKxGroup>) -> Arc<CryptoProvider> {
     let mut provider = aws_lc_rs::default_provider();
     provider.kx_groups = groups;
-    let provider = Arc::new(provider);
+    Arc::new(provider)
+}
+
+/// The allowed post-quantum group names for `pq-doctor http`, in the order
+/// the probe enumerates them.
+pub(crate) const HTTP_GROUPS: [&str; 5] = [
+    "X25519MLKEM768",
+    "SecP256r1MLKEM768",
+    "SecP384r1MLKEM1024",
+    "MLKEM768",
+    "MLKEM1024",
+];
+
+/// Resolve allowed HTTP group names through the same table the probe's
+/// per-group enumeration uses. `None` for anything classical or unknown.
+pub(crate) fn http_group(name: &str) -> Option<&'static dyn SupportedKxGroup> {
+    enumeration_group_sets()
+        .into_iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, groups)| groups[0])
+}
+
+/// `pq-doctor http`'s TLS 1.3-only, verified client config. It reuses
+/// [`provider_for`] with the same group table as `--enumerate-groups`; with
+/// `ca` the PEM anchors replace the web roots instead of adding to them.
+pub(crate) fn http_client_config(
+    groups: Vec<&'static dyn SupportedKxGroup>,
+    ca: Option<&std::path::Path>,
+) -> Result<Arc<ClientConfig>> {
+    let roots = if let Some(ca) = ca {
+        let mut roots = RootCertStore::empty();
+        let certs = CertificateDer::pem_file_iter(ca)
+            .with_context(|| format!("reading {}", ca.display()))?
+            .collect::<Result<Vec<_>, _>>()
+            .with_context(|| format!("parsing {}", ca.display()))?;
+        if certs.is_empty() {
+            bail!("{} holds no PEM certificate", ca.display());
+        }
+        for cert in certs {
+            roots
+                .add(cert)
+                .with_context(|| format!("a certificate in {}", ca.display()))?;
+        }
+        roots
+    } else {
+        RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned())
+    };
+    let mut cfg = ClientConfig::builder_with_provider(provider_for(groups))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .context("building the TLS 1.3 config")?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(Arc::new(cfg))
+}
+
+fn config_versions(
+    groups: Vec<&'static dyn SupportedKxGroup>,
+    tls_versions: TlsVersions,
+    alpn: Option<&[u8]>,
+) -> Result<(
+    Arc<ClientConfig>,
+    Arc<RecordingVerifier>,
+    Arc<RecordingClientAuth>,
+)> {
+    let provider = provider_for(groups);
     let verifier = Arc::new(RecordingVerifier {
         provider: provider.clone(),
         scheme: Mutex::new(None),
@@ -342,10 +450,10 @@ fn config(
         intermediates: Mutex::new(Vec::new()),
     });
     let client_auth = Arc::new(RecordingClientAuth::default());
-    let versions: &[&'static rustls::SupportedProtocolVersion] = if tls13_only {
-        &[&rustls::version::TLS13]
-    } else {
-        &[&rustls::version::TLS13, &rustls::version::TLS12]
+    let versions: &[&'static rustls::SupportedProtocolVersion] = match tls_versions {
+        TlsVersions::Tls13Only => &[&rustls::version::TLS13],
+        TlsVersions::Tls13And12 => &[&rustls::version::TLS13, &rustls::version::TLS12],
+        TlsVersions::Tls12Only => &[&rustls::version::TLS12],
     };
     let mut cfg = ClientConfig::builder_with_provider(provider)
         .with_protocol_versions(versions)
@@ -1049,6 +1157,18 @@ fn handshake(
     handshake_capture(host, port, sni, path, groups, tls13_only, timeout, false)
 }
 
+fn handshake_versions(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    path: Path,
+    groups: Vec<&'static dyn SupportedKxGroup>,
+    tls_versions: TlsVersions,
+    timeout: Duration,
+) -> Result<Handshake> {
+    handshake_capture_versions(host, port, sni, path, groups, tls_versions, timeout, false)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn handshake_capture(
     host: &str,
@@ -1060,8 +1180,35 @@ fn handshake_capture(
     timeout: Duration,
     capture_http: bool,
 ) -> Result<Handshake> {
+    handshake_capture_versions(
+        host,
+        port,
+        sni,
+        path,
+        groups,
+        if tls13_only {
+            TlsVersions::Tls13Only
+        } else {
+            TlsVersions::Tls13And12
+        },
+        timeout,
+        capture_http,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handshake_capture_versions(
+    host: &str,
+    port: u16,
+    sni: Option<&str>,
+    path: Path,
+    groups: Vec<&'static dyn SupportedKxGroup>,
+    tls_versions: TlsVersions,
+    timeout: Duration,
+    capture_http: bool,
+) -> Result<Handshake> {
     let alpn = (path == Path::TdsStrict).then_some(TDS8_ALPN);
-    let (cfg, verifier, client_auth) = config(groups, tls13_only, alpn)?;
+    let (cfg, verifier, client_auth) = config_versions(groups, tls_versions, alpn)?;
     let name = ServerName::try_from(sni.unwrap_or(host).to_string())
         .map_err(|e| anyhow!("invalid server name: {e}"))?;
     let mut sock = connect(host, port, timeout)?;
@@ -1334,6 +1481,24 @@ fn hybrid1024_groups() -> Vec<&'static dyn SupportedKxGroup> {
     vec![SECP384R1MLKEM1024]
 }
 
+fn mlkem768_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![kx_group::MLKEM768]
+}
+
+fn tls12_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    vec![kx_group::X25519, kx_group::SECP256R1, kx_group::SECP384R1]
+}
+
+fn enumeration_group_sets() -> Vec<(&'static str, Vec<&'static dyn SupportedKxGroup>)> {
+    vec![
+        ("X25519MLKEM768", vec![kx_group::X25519MLKEM768]),
+        ("SecP256r1MLKEM768", vec![kx_group::SECP256R1MLKEM768]),
+        ("SecP384r1MLKEM1024", vec![SECP384R1MLKEM1024]),
+        ("MLKEM768", vec![kx_group::MLKEM768]),
+        ("MLKEM1024", vec![kx_group::MLKEM1024]),
+    ]
+}
+
 /// The first handshake's groups: post-quantum hybrids only (TLS 1.3).
 fn pq_only_groups() -> Vec<&'static dyn SupportedKxGroup> {
     vec![kx_group::X25519MLKEM768, kx_group::SECP256R1MLKEM768]
@@ -1359,7 +1524,7 @@ pub fn probe(
     mode: StartTls,
     timeout: Duration,
 ) -> Result<TlsProbe> {
-    probe_impl(host, port, sni, mode, timeout, true)
+    probe_impl(host, port, sni, mode, timeout, true, enumerate_groups())
 }
 
 /// Like [`probe`], but never sends the `HEAD /` appliance fingerprint
@@ -1371,7 +1536,7 @@ pub fn probe_auth(
     mode: StartTls,
     timeout: Duration,
 ) -> Result<TlsProbe> {
-    probe_impl(host, port, sni, mode, timeout, false)
+    probe_impl(host, port, sni, mode, timeout, false, enumerate_groups())
 }
 
 fn probe_impl(
@@ -1381,6 +1546,7 @@ fn probe_impl(
     mode: StartTls,
     timeout: Duration,
     capture_appliance: bool,
+    enumerate: bool,
 ) -> Result<TlsProbe> {
     let pq_groups = pq_only_groups();
     let mixed = mixed_groups();
@@ -1428,6 +1594,18 @@ fn probe_impl(
                 (pq, mixed)
             }
         }
+    } else if enumerate {
+        let mixed = handshake_capture(
+            host,
+            port,
+            sni,
+            Path::Direct(mode),
+            mixed,
+            false,
+            timeout,
+            capture_http,
+        );
+        (Err(anyhow!("enumerating groups")), mixed)
     } else {
         let pq = handshake(
             host,
@@ -1493,6 +1671,90 @@ fn probe_impl(
             None,
         ),
     };
+    let mut group_probes: Vec<crate::report::GroupProbe> = Vec::new();
+    let mut enum_mlkem768: Option<Result<String, String>> = None;
+    let mut enum_mlkem1024: Option<Result<String, String>> = None;
+    let mut enum_pq_only: Option<Result<String, String>> = None;
+    if enumerate {
+        let enum_path = tls13_path.unwrap_or(Path::Direct(mode));
+        for (group, groups) in enumeration_group_sets() {
+            match handshake_versions(
+                host,
+                port,
+                sni,
+                enum_path,
+                groups,
+                TlsVersions::Tls13Only,
+                timeout,
+            ) {
+                Ok(h) => {
+                    if mixed.is_err() {
+                        if protocol.is_none() {
+                            protocol = h.protocol.clone();
+                        }
+                        if auth_scheme.is_none() {
+                            auth_scheme = h.auth_scheme.clone();
+                        }
+                        if cert.is_none() {
+                            cert = h.cert.clone();
+                            chain = h.chain.clone();
+                            client_auth = h.client_auth_schemes.clone();
+                        }
+                        if server.is_none() {
+                            server = h.server.clone();
+                        }
+                    }
+                    group_probes.push(crate::report::GroupProbe {
+                        group: group.into(),
+                        result: "accepted".into(),
+                        reason: None,
+                    });
+                }
+                Err(e) => {
+                    let (result, reason) = classify_group_failure(&e);
+                    group_probes.push(crate::report::GroupProbe {
+                        group: group.into(),
+                        result: result.into(),
+                        reason: Some(reason),
+                    });
+                }
+            }
+        }
+        let probe_for = |name: &str| group_probes.iter().find(|p| p.group == name);
+        let to_result = |name: &str| -> Result<String, String> {
+            match probe_for(name).map(|p| p.result.as_str()) {
+                Some("accepted") => Ok(name.to_string()),
+                Some("refused") => Err(probe_for(name)
+                    .and_then(|p| p.reason.clone())
+                    .unwrap_or_else(|| "refused".into())),
+                Some("unknown") => Err(format!(
+                    "unknown: {}",
+                    probe_for(name)
+                        .and_then(|p| p.reason.clone())
+                        .unwrap_or_else(|| "no answer".into())
+                )),
+                _ => Err("not probed".into()),
+            }
+        };
+        enum_mlkem768 = Some(to_result("MLKEM768"));
+        enum_mlkem1024 = Some(to_result("MLKEM1024"));
+        let accepted = |name: &str| probe_for(name).is_some_and(|p| p.result == "accepted");
+        enum_pq_only = Some(if accepted("X25519MLKEM768") {
+            Ok("X25519MLKEM768".into())
+        } else if accepted("SecP256r1MLKEM768") {
+            Ok("SecP256r1MLKEM768".into())
+        } else if accepted("SecP384r1MLKEM1024") {
+            Ok("SecP384r1MLKEM1024".into())
+        } else if accepted("MLKEM768") {
+            Ok("MLKEM768".into())
+        } else if accepted("MLKEM1024") {
+            Ok("MLKEM1024".into())
+        } else if group_probes.iter().all(|p| p.result == "refused") {
+            Err("server refused every PQ group (handshake_failure)".into())
+        } else {
+            Err("no PQ group accepted (some probes were unknown)".into())
+        });
+    }
     // `--profile cnsa2`: does it take ML-KEM-1024? Only asked of a server
     // that answered at all.
     // Asked even when both default handshakes failed: a CNSA 2.0 server
@@ -1505,86 +1767,213 @@ fn probe_impl(
             None => s,
         }
     };
-    let mlkem1024 = match (cnsa2, tls13_path) {
-        (false, _) => None,
-        _ if unreachable => None,
-        (true, None) => Some(Err(
-            "TDS 7.x encryption stops at TLS 1.2; ML-KEM-1024 needs TDS 8.0 strict".to_string(),
-        )),
-        (true, Some(path)) => Some(
-            match handshake(host, port, sni, path, mlkem1024_groups(), true, timeout) {
-                Ok(h) => {
-                    // A server that takes only ML-KEM-1024 refused the
-                    // default handshakes: this one shows its certificate.
-                    if mixed.is_err() {
-                        protocol = protocol.or(h.protocol.clone());
-                        auth_scheme = auth_scheme.or(h.auth_scheme.clone());
-                        if cert.is_none() {
-                            cert = h.cert.clone();
-                            chain = h.chain.clone();
-                            client_auth = h.client_auth_schemes.clone();
-                        }
-                        server = server.or(h.server.clone());
-                    }
-                    Ok(h.group.unwrap_or_else(|| "unknown".into()))
-                }
-                Err(e) => {
-                    let why = refused_how(&e);
-                    // How close: does it take the hybrid form?
-                    let hybrid =
-                        handshake(host, port, sni, path, hybrid1024_groups(), true, timeout);
-                    Err(match hybrid {
-                        Ok(_) if why.starts_with("refused") => format!(
-                            "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
-                        ),
-                        // Say "refuses" only for a refusal, not a timeout.
-                        Err(h) if why.starts_with("refused") && refused_how(&h).starts_with("refused") => format!(
-                            "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
-                        ),
-                        Err(h) if why.starts_with("refused") => format!(
-                            "{why} when offered only pure MLKEM1024 (whether it takes SecP384r1MLKEM1024 is unknown: {})",
-                            short_error(&h)
-                        ),
-                        _ => why,
-                    })
-                }
-            },
-        ),
-    };
-    let pq_only = match pq_only {
-        Ok(h) => {
-            if auth_scheme.is_none() {
-                auth_scheme = h.auth_scheme.clone();
-            }
-            if cert.is_none() {
-                cert = h.cert.clone();
-                chain = h.chain.clone();
-                client_auth = h.client_auth_schemes.clone();
-            }
-            if server.is_none() {
-                server = h.server.clone();
-            }
-            Ok(h.group.unwrap_or_else(|| "unknown".into()))
+    let no_answer =
+        matches!(&pq_only, Err(e) if timed_out(e)) || matches!(&mixed, Err(e) if timed_out(e));
+    let mlkem768 = if enumerate {
+        enum_mlkem768
+    } else if unreachable || no_answer {
+        None
+    } else {
+        match tls13_path {
+            None => Some(Err(
+                "TDS 7.x encryption stops at TLS 1.2; ML-KEM needs TDS 8.0 strict".to_string(),
+            )),
+            Some(path) => Some(
+                match handshake_versions(
+                    host,
+                    port,
+                    sni,
+                    path,
+                    mlkem768_groups(),
+                    TlsVersions::Tls13Only,
+                    timeout,
+                ) {
+                    Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
+                    Err(e) => Err(short_mlkem768_error(&e)),
+                },
+            ),
         }
-        Err(e) => Err(short_error(&e)),
     };
-    let mlkem1024_preferred = match (&mlkem1024, tls13_path) {
-        (Some(Ok(_)), Some(path)) => handshake(
-            host,
-            port,
-            sni,
-            path,
-            mlkem1024_first_groups(),
-            true,
-            timeout,
+    let tls12 = if enumerate {
+        let tls12_path = match mode {
+            StartTls::Mssql => Path::TdsPrelogin,
+            _ => Path::Direct(mode),
+        };
+        Some(
+            match handshake_versions(
+                host,
+                port,
+                sni,
+                tls12_path,
+                tls12_groups(),
+                TlsVersions::Tls12Only,
+                timeout,
+            ) {
+                Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
+                Err(e) => Err(short_tls12_error(&e)),
+            },
         )
-        .ok()
-        .and_then(|h| h.group),
-        _ => None,
+    } else if unreachable || no_answer {
+        None
+    } else if protocol.as_deref() == Some("TLSv1_2") && default_group.is_some() {
+        Some(Ok(default_group
+            .clone()
+            .unwrap_or_else(|| "unknown".into())))
+    } else {
+        let tls12_path = match mode {
+            StartTls::Mssql => Path::TdsPrelogin,
+            _ => Path::Direct(mode),
+        };
+        Some(
+            match handshake_versions(
+                host,
+                port,
+                sni,
+                tls12_path,
+                tls12_groups(),
+                TlsVersions::Tls12Only,
+                timeout,
+            ) {
+                Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
+                Err(e) => Err(short_tls12_error(&e)),
+            },
+        )
+    };
+    let mlkem1024 = if enumerate {
+        let pure = enum_mlkem1024.unwrap_or_else(|| Err("not probed".into()));
+        match pure {
+            Ok(g) => Some(Ok(g)),
+            Err(why) => {
+                let secp = group_probes
+                    .iter()
+                    .find(|p| p.group == "SecP384r1MLKEM1024");
+                let msg = match secp.map(|p| p.result.as_str()) {
+                    Some("accepted") => format!(
+                        "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
+                    ),
+                    Some("refused") => format!(
+                        "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
+                    ),
+                    _ => format!(
+                        "{why} when offered only pure MLKEM1024 (whether it takes SecP384r1MLKEM1024 is unknown: {})",
+                        secp.and_then(|p| p.reason.clone())
+                            .unwrap_or_else(|| "not probed".into())
+                    ),
+                };
+                Some(Err(msg))
+            }
+        }
+    } else {
+        match (cnsa2, tls13_path) {
+            (false, _) => None,
+            _ if unreachable => None,
+            (true, None) => Some(Err(
+                "TDS 7.x encryption stops at TLS 1.2; ML-KEM-1024 needs TDS 8.0 strict".to_string(),
+            )),
+            (true, Some(path)) => Some(
+                match handshake(host, port, sni, path, mlkem1024_groups(), true, timeout) {
+                    Ok(h) => {
+                        // A server that takes only ML-KEM-1024 refused the
+                        // default handshakes: this one shows its certificate.
+                        if mixed.is_err() {
+                            protocol = protocol.or(h.protocol.clone());
+                            auth_scheme = auth_scheme.or(h.auth_scheme.clone());
+                            if cert.is_none() {
+                                cert = h.cert.clone();
+                                chain = h.chain.clone();
+                                client_auth = h.client_auth_schemes.clone();
+                            }
+                            server = server.or(h.server.clone());
+                        }
+                        Ok(h.group.unwrap_or_else(|| "unknown".into()))
+                    }
+                    Err(e) => {
+                        let why = refused_how(&e);
+                        // How close: does it take the hybrid form?
+                        let hybrid =
+                            handshake(host, port, sni, path, hybrid1024_groups(), true, timeout);
+                        Err(match hybrid {
+                            Ok(_) if why.starts_with("refused") => format!(
+                                "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
+                            ),
+                            // Say "refuses" only for a refusal, not a timeout.
+                            Err(h) if why.starts_with("refused") && refused_how(&h).starts_with("refused") => format!(
+                                "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
+                            ),
+                            Err(h) if why.starts_with("refused") => format!(
+                                "{why} when offered only pure MLKEM1024 (whether it takes SecP384r1MLKEM1024 is unknown: {})",
+                                short_error(&h)
+                            ),
+                            _ => why,
+                        })
+                    }
+                },
+            ),
+        }
+    };
+    let pq_only = if enumerate {
+        enum_pq_only.unwrap_or_else(|| Err("no PQ group accepted".into()))
+    } else {
+        match pq_only {
+            Ok(h) => {
+                if auth_scheme.is_none() {
+                    auth_scheme = h.auth_scheme.clone();
+                }
+                if cert.is_none() {
+                    cert = h.cert.clone();
+                    chain = h.chain.clone();
+                    client_auth = h.client_auth_schemes.clone();
+                }
+                if server.is_none() {
+                    server = h.server.clone();
+                }
+                Ok(h.group.unwrap_or_else(|| "unknown".into()))
+            }
+            Err(e) => Err(short_error(&e)),
+        }
+    };
+    let mlkem1024_preferred = if enumerate {
+        if cnsa2 && matches!(mlkem1024, Some(Ok(_))) {
+            match tls13_path {
+                Some(path) => handshake(
+                    host,
+                    port,
+                    sni,
+                    path,
+                    mlkem1024_first_groups(),
+                    true,
+                    timeout,
+                )
+                .ok()
+                .and_then(|h| h.group),
+                None => None,
+            }
+        } else {
+            None
+        }
+    } else {
+        match (&mlkem1024, tls13_path) {
+            (Some(Ok(_)), Some(path)) => handshake(
+                host,
+                port,
+                sni,
+                path,
+                mlkem1024_first_groups(),
+                true,
+                timeout,
+            )
+            .ok()
+            .and_then(|h| h.group),
+            _ => None,
+        }
     };
     // Neither default handshake worked: an error, unless pure ML-KEM-1024
     // did (a CNSA 2.0 server refuses every other group, as it should).
-    if pq_only.is_err() && mixed.is_err() && !matches!(mlkem1024, Some(Ok(_))) {
+    if pq_only.is_err()
+        && mixed.is_err()
+        && !matches!(mlkem1024, Some(Ok(_)))
+        && !matches!(mlkem768, Some(Ok(_)))
+    {
         if let Err(e) = mixed {
             return Err(anyhow!("TLS handshake failed: {}", short_error(&e)));
         }
@@ -1601,6 +1990,9 @@ fn probe_impl(
         server,
         mlkem1024,
         mlkem1024_preferred,
+        mlkem768,
+        tls12,
+        group_probes,
         headers: mixed
             .as_ref()
             .map(|h| h.headers.clone())
@@ -1645,6 +2037,75 @@ fn short_error(e: &anyhow::Error) -> String {
     } else {
         s
     }
+}
+
+fn short_mlkem768_error(e: &anyhow::Error) -> String {
+    let s = format!("{e:#}");
+    if timed_out(e) {
+        "timed out: no answer within the timeout".into()
+    } else if s.contains("ProtocolVersion") || s.contains("protocol_version") {
+        "server does not speak TLS 1.3".into()
+    } else if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
+        "server refused pure MLKEM768 (handshake_failure)".into()
+    } else if s.contains("unexpected end of file")
+        || s.contains("Connection reset")
+        || s.contains("connection reset")
+        || s.contains("IllegalParameter")
+    {
+        "server refused pure MLKEM768 (closed the connection)".into()
+    } else {
+        s
+    }
+}
+
+fn short_tls12_error(e: &anyhow::Error) -> String {
+    let s = format!("{e:#}");
+    if timed_out(e) {
+        "timed out: no answer within the timeout".into()
+    } else if s.contains("ProtocolVersion") || s.contains("protocol_version") {
+        "server does not speak TLS 1.2".into()
+    } else if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
+        "server refused TLS 1.2 (handshake_failure)".into()
+    } else if s.contains("unexpected end of file")
+        || s.contains("Connection reset")
+        || s.contains("connection reset")
+        || s.contains("IllegalParameter")
+    {
+        "server refused TLS 1.2 (closed the connection)".into()
+    } else {
+        s
+    }
+}
+
+/// In enumeration mode only a TLS alert counts as "refused". Timeouts,
+/// resets and closed connections stay "unknown" and never become a no.
+fn classify_group_failure(e: &anyhow::Error) -> (&'static str, String) {
+    let s = format!("{e:#}");
+    if timed_out(e) {
+        return ("unknown", "timed out: no answer within the timeout".into());
+    }
+    if s.contains("unexpected end of file")
+        || s.contains("Connection reset")
+        || s.contains("connection reset")
+        || s.contains("Connection refused")
+        || s.contains("closed")
+    {
+        return ("unknown", "connection closed or reset".into());
+    }
+    if s.contains("ProtocolVersion") || s.contains("protocol_version") {
+        return (
+            "refused",
+            "refused (protocol_version: server does not speak TLS 1.3)".into(),
+        );
+    }
+    if s.contains("HandshakeFailure")
+        || s.contains("handshake_failure")
+        || s.contains("alert")
+        || s.contains("IllegalParameter")
+    {
+        return ("refused", "refused (TLS alert)".into());
+    }
+    ("unknown", short_error(e))
 }
 
 /// Port is accepting TCP connections on localhost.
@@ -1754,6 +2215,38 @@ mod tests {
         let cfg = Arc::new(
             ServerConfig::builder_with_provider(Arc::new(provider))
                 .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![der], key)
+                .unwrap(),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(connections) {
+                let mut sock = stream.unwrap();
+                let mut conn = ServerConnection::new(cfg.clone()).unwrap();
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut NoIntr(&mut sock)).is_err() {
+                        break;
+                    }
+                }
+                let _ = conn.complete_io(&mut NoIntr(&mut sock));
+            }
+        });
+        port
+    }
+
+    /// A TLS 1.3-only server for testing the TLS 1.2 probe.
+    fn server_tls13_only(groups: Vec<&'static dyn SupportedKxGroup>, connections: usize) -> u16 {
+        let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+        let der = CertificateDer::from(cert.cert.der().to_vec());
+        let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der()));
+        let mut provider = aws_lc_rs::default_provider();
+        provider.kx_groups = groups;
+        let cfg = Arc::new(
+            ServerConfig::builder_with_provider(Arc::new(provider))
+                .with_protocol_versions(&[&rustls::version::TLS13])
                 .unwrap()
                 .with_no_client_auth()
                 .with_single_cert(vec![der], key)
@@ -1915,6 +2408,104 @@ mod tests {
         .unwrap();
         assert!(p.pq_only.is_err());
         assert_eq!(p.default_group.as_deref(), Some("X25519"));
+    }
+
+    #[test]
+    fn pure_mlkem768_and_tls12_are_probed() {
+        let port = server(
+            vec![
+                kx_group::MLKEM768,
+                kx_group::X25519MLKEM768,
+                kx_group::X25519,
+                kx_group::SECP256R1,
+            ],
+            8,
+        );
+        let p = probe(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            StartTls::None,
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert!(p.pq_only.is_ok());
+        assert_eq!(
+            p.mlkem768.as_ref().unwrap().as_deref(),
+            Ok("MLKEM768"),
+            "{:?}",
+            p.mlkem768
+        );
+        assert_eq!(
+            p.tls12.as_ref().unwrap().as_deref(),
+            Ok("X25519"),
+            "{:?}",
+            p.tls12
+        );
+    }
+
+    #[test]
+    fn tls13_only_server_refuses_tls12_probe() {
+        let port = server_tls13_only(vec![kx_group::X25519MLKEM768, kx_group::X25519], 8);
+        let p = probe(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            StartTls::None,
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert!(p.mlkem768.as_ref().unwrap().is_err());
+        let err = p.tls12.as_ref().unwrap().as_ref().unwrap_err();
+        assert!(err.contains("does not speak TLS 1.2"), "{err}");
+    }
+
+    #[test]
+    fn enumeration_probes_every_group_without_gating() {
+        let port = server(vec![SECP384R1MLKEM1024], 10);
+        let p = probe_impl(
+            "127.0.0.1",
+            port,
+            Some("localhost"),
+            StartTls::None,
+            Duration::from_secs(5),
+            true,
+            true,
+        )
+        .unwrap();
+        let results: std::collections::BTreeMap<_, _> = p
+            .group_probes
+            .iter()
+            .map(|probe| (probe.group.as_str(), probe.result.as_str()))
+            .collect();
+        assert_eq!(results.get("SecP384r1MLKEM1024"), Some(&"accepted"));
+        for group in [
+            "X25519MLKEM768",
+            "SecP256r1MLKEM768",
+            "MLKEM768",
+            "MLKEM1024",
+        ] {
+            assert_eq!(results.get(group), Some(&"refused"), "{group}: {results:?}");
+        }
+        assert!(p.mlkem1024.as_ref().unwrap().is_err());
+        assert!(p
+            .mlkem1024
+            .as_ref()
+            .unwrap()
+            .as_ref()
+            .unwrap_err()
+            .contains("accepts only the hybrid SecP384r1MLKEM1024"));
+        assert!(p.tls12.as_ref().unwrap().is_err());
+    }
+
+    #[test]
+    fn enumeration_classifies_only_alerts_as_refused() {
+        let closed = anyhow!("unexpected end of file");
+        assert_eq!(classify_group_failure(&closed).0, "unknown");
+        let reset = anyhow!("Connection reset by peer");
+        assert_eq!(classify_group_failure(&reset).0, "unknown");
+        let alert = anyhow!("received fatal alert: HandshakeFailure");
+        assert_eq!(classify_group_failure(&alert).0, "refused");
     }
 
     #[test]

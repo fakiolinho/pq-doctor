@@ -1,0 +1,55 @@
+id: vault
+name: HashiCorp Vault
+category: secrets
+homepage: https://developer.hashicorp.com/vault
+versions_source: https://endoflife.date/api/vault.json
+security_contact: https://www.hashicorp.com/security
+wave: 6
+line_depth: 1
+usage_rank: 21
+summary: HashiCorp Vault server, tested from the official image with TLS enabled on 8200 and default Go TLS settings.
+check_command: pq-doctor probe https://your-vault:8200
+version_command: vault version
+published: true
+added_at: '2026-12-28'
+artifact_label: The official HashiCorp Vault {version} Docker image
+cause: Vault uses Go crypto/tls; the Go release used to build Vault decides the default groups, not the base image's OpenSSL. Check yours with `vault version` and `pq-doctor probe https://your-vault:8200`.
+tls_library: Go crypto/tls
+tls_probe: v=$(command -v vault); strings "$v" 2>/dev/null | grep -m1 -oE 'go1\.[0-9]+(\.[0-9]+)?' || true
+cases:
+- version: '2.2'
+  platform: docker.io/hashicorp/vault:2.2.3
+  role: server
+  harness: server-tls
+  target: https://subject:8200
+  check: tls
+  config: default
+  variant: alpine
+- version: '2.1'
+  platform: docker.io/hashicorp/vault:2.1.2
+  role: server
+  harness: server-tls
+  target: https://subject:8200
+  check: tls
+  config: default
+  variant: alpine
+- version: '2.0'
+  platform: docker.io/hashicorp/vault:2.0.4
+  role: server
+  harness: server-tls
+  target: https://subject:8200
+  check: tls
+  config: default
+  variant: alpine
+- version: '1.21'
+  platform: docker.io/hashicorp/vault:1.21.4
+  role: server
+  harness: server-tls
+  target: https://subject:8200
+  check: tls
+  config: default
+  variant: alpine
+asserted: []
+usage:
+  source: dockerhub
+  repository: hashicorp/vault

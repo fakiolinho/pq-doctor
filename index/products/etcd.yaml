@@ -1,0 +1,47 @@
+id: etcd
+name: etcd
+category: coordination
+homepage: https://etcd.io/
+versions_source: https://endoflife.date/api/etcd.json
+security_contact: https://github.com/etcd-io/etcd/security/policy
+wave: 6
+line_depth: 1
+usage_rank: 22
+summary: etcd server, tested from the official etcd binary with TLS enabled on 2379 and default Go TLS settings.
+check_command: pq-doctor probe etcd://your-etcd:2379
+version_command: etcd --version
+published: true
+added_at: '2026-12-28'
+artifact_label: The etcd {version} binary from the official image, tested in an Alpine harness image
+cause: "etcd uses Go crypto/tls; the Go release used to build etcd decides the default groups, not the base image's OpenSSL. Check yours with `etcd --version` (prints Go Version) and `pq-doctor probe etcd://your-etcd:2379`."
+tls_library: Go crypto/tls
+tls_probe: "etcd --version 2>&1 | sed -n 's/^Go Version: //p' | head -1"
+cases:
+- version: '3.7'
+  platform: dockerfile:index/harness/server-tls/etcd/Dockerfile.3.7
+  role: server
+  harness: server-tls
+  target: etcd://subject:2379
+  check: maybe-tls:etcd
+  config: default
+  variant: alpine
+- version: '3.6'
+  platform: dockerfile:index/harness/server-tls/etcd/Dockerfile.3.6
+  role: server
+  harness: server-tls
+  target: etcd://subject:2379
+  check: maybe-tls:etcd
+  config: default
+  variant: alpine
+- version: '3.5'
+  platform: dockerfile:index/harness/server-tls/etcd/Dockerfile.3.5
+  role: server
+  harness: server-tls
+  target: etcd://subject:2379
+  check: maybe-tls:etcd
+  config: default
+  variant: alpine
+asserted: []
+usage:
+  source: dockerhub
+  repository: library/etcd

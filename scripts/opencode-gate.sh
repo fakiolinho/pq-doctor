@@ -8,4 +8,8 @@ cargo test --locked
 uvx --with-requirements docs/requirements.txt python scripts/build_index.py
 uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
 uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py
+python3 -m unittest scripts/test_pq_bot.py
+uvx --with-requirements docs/requirements.txt python scripts/index_ci.py validate
+uvx --with-requirements docs/requirements.txt python scripts/index_ci.py check-changelog
+uvx --with-requirements docs/requirements.txt python scripts/index_ci.py check-notices
 uvx --with-requirements docs/requirements.txt mkdocs build --strict

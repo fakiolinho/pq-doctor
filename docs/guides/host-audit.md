@@ -6,6 +6,14 @@ pq-doctor scan
 
 `scan` checks every layer it can find on the machine it runs on: its TLS libraries, the servers listening on it, SSH, the runtimes that make outbound calls, local databases and brokers, and (on a workstation) every installed runtime version and developer tool. Rows only appear for things that exist: no PostgreSQL row on a box without PostgreSQL. Plain `pq-doctor` with no command runs the same audit. It needs no root, and by default nothing leaves the machine: see [Security, network and privileges](../reference/security.md).
 
+To see what your own installed runtimes actually negotiate outbound, run one documented command:
+
+```bash
+pq-doctor scan --online
+```
+
+It makes one real HTTPS request per runtime to the trace endpoint and reports the negotiated key exchange, without changing system configuration.
+
 It works the same way on Linux, macOS and Windows; what it finds differs. The platform pages cover what's specific to each:
 
 | You're on | Read |
@@ -35,7 +43,7 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **Apache config** | Apache is installed (`apachectl`, `apache2` or `httpd`) or its config exists | The OpenSSL mod_ssl links, and any `SSLOpenSSLConfCmd Curves`/`Groups` that pins classical groups or `SSLProtocol` that leaves out TLS 1.3 |
 | **SSH server (:22)** | Something listens on 22 | The key exchanges the server offers (from its KEXINIT) |
 | **SSH client (outbound)** | `ssh` is installed | `ssh -V`: 9.0+ offers sntrup761, 9.9+ offers ML-KEM |
-| **curl / HTTPie / wget / PHP / Ruby / Node.js / Python outbound**, **Homebrew**, **git over HTTPS**, **nvm downloads** | The runtime is installed | A real HTTPS request, reading back the group the server saw |
+| **curl / HTTPie / wget / PHP / Ruby / Node.js / npm / Yarn / pnpm / Bun / Deno / Python outbound**, **Homebrew**, **git over HTTPS**, **nvm downloads** | The runtime is installed | A real HTTPS request, reading back the group the server saw; Node-based package managers use Node.js TLS, Bun and Deno report their own style (offline unknown until `--online`) |
 | **Java runtimes installed** | A JDK or bundled `jre`/`jbr` exists | Each runtime's version, `jdk.tls.namedGroups`, disabled algorithms/protocol pins, and a third-party provider ahead of SunJSSE; for a running JVM its command line, `@argfiles` and JVM environment variables; JDK 27+ *(inferred)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |
 | **Tailscale** | `tailscale` is installed | Always partly ready: the WireGuard data plane isn't PQ yet |
@@ -83,7 +91,7 @@ The rows are grouped into sections, and inside each one the red rows come first,
 | Section | Rows |
 |---|---|
 | **This machine** | System crypto policy, System and Homebrew OpenSSL, HTTPS on this box, nginx and Apache config, SSH server, RDP, Windows Schannel and IIS, Asterisk / FreeSWITCH / Kamailio |
-| **Outbound** | curl, HTTPie, wget, PHP, Node.js, Python, Ruby, Java, PowerShell outbound, Homebrew, git over HTTPS, nvm downloads, SSH client |
+| **Outbound** | curl, HTTPie, wget, PHP, Node.js, npm, Yarn, pnpm, Bun, Deno, Python, Ruby, Java, PowerShell outbound, Homebrew, git over HTTPS, nvm downloads, SSH client |
 | **Databases and services** | PostgreSQL, MySQL/MariaDB, SQL Server, Oracle TCPS, CockroachDB, Kafka, RabbitMQ, NATS, etcd, Vault, Redis, SMTP, Listening services and the service rows it adds |
 | **Developer tools** | Versions installed, Go CLIs, browsers, macOS system TLS, VPN apps, cloudflared, Tailscale, SSH keys, Docker containers |
 | **Outside** | `--domain` rows and their inside-vs-outside comparison |

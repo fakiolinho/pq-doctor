@@ -83,6 +83,9 @@ pub enum Why {
     /// `pq-doctor push`: the report to the fleet server the user named.
     /// A named target, like `probe`'s: no `--online` needed.
     Push,
+    /// The Post-Quantum Index dataset fetch (`index`, `code --online`).
+    /// A named target, like `probe`'s: no `--online` needed for `index`.
+    Index,
     /// Optional OTLP/HTTP metrics export to the collector the user named.
     Otel,
 }
@@ -96,6 +99,7 @@ impl Why {
             Why::Gh => "gh API handshake",
             Why::Pull => "docker pull",
             Why::Push => "push",
+            Why::Index => "Post-Quantum Index",
             Why::Otel => "OTLP metrics",
         }
     }
@@ -352,7 +356,7 @@ impl Gate {
             Why::Local => Some(format!(
                 "refusing {what}: this step connects only to this machine"
             )),
-            Why::Target(_) | Why::Push | Why::Otel => None,
+            Why::Target(_) | Why::Push | Why::Index | Why::Otel => None,
             Why::Outbound | Why::Gh | Why::Pull if self.online => None,
             Why::Outbound | Why::Gh | Why::Pull => Some(format!(
                 "refusing {what}: it needs --online (nothing leaves this machine without it)"

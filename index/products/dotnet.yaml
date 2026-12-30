@@ -1,0 +1,86 @@
+id: dotnet
+name: .NET
+category: languages
+homepage: https://dotnet.microsoft.com/
+versions_source: https://endoflife.date/api/dotnet.json
+security_contact: https://github.com/dotnet/runtime/security
+wave: 2
+line_depth: 1
+usage_rank: 7
+summary: .NET HttpClient from official SDK images using the runtime's default TLS settings.
+check_command: pq-doctor scan --online
+version_command: dotnet --version
+published: true
+added_at: '2026-12-26'
+artifact_label: The official .NET {version} SDK Docker image
+cause: .NET on Linux follows the OpenSSL library in its base image. The measured .NET 10 image on Ubuntu 24.04 (OpenSSL 3.0.13) does not negotiate ML-KEM; the same .NET 10 SDK on Ubuntu 26.04 (OpenSSL 3.5.5)
+  negotiates X25519MLKEM768, so the base image decides. .NET 8's measured Debian 12 image uses OpenSSL 3.0.22 and does not negotiate ML-KEM. Check yours with `dotnet --version` and `openssl version`.
+tls_stack_kind: Follows the base image's OpenSSL
+tls_library: OpenSSL
+tls_probe: openssl version
+lts_versions:
+- '10'
+cases:
+- version: '11'
+  platform: mcr.microsoft.com/dotnet/sdk:11.0
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/dotnet/Request.cs
+  client_command: dotnet run /harness/clients/dotnet/Request.cs https://subject:8443/cdn-cgi/trace
+  client_env:
+    DOTNET_CLI_HOME: /tmp/dotnet
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  config: default
+  variant: ubuntu2604
+- version: '10'
+  platform: mcr.microsoft.com/dotnet/sdk:10.0
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/dotnet/Request.cs
+  client_command: dotnet run /harness/clients/dotnet/Request.cs https://subject:8443/cdn-cgi/trace
+  client_env:
+    DOTNET_CLI_HOME: /tmp/dotnet
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  config: default
+  variant: ubuntu2404
+- version: '8'
+  platform: mcr.microsoft.com/dotnet/sdk:8.0
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/dotnet8/Program.cs
+  client_command: rm -rf /tmp/dotnet8 && cp -r /harness/clients/dotnet8 /tmp/dotnet8 && cd /tmp/dotnet8 && dotnet run -- https://subject:8443/cdn-cgi/trace
+  client_env:
+    DOTNET_CLI_HOME: /tmp/dotnet
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  config: default
+  variant: debian12
+- version: '10'
+  platform: mcr.microsoft.com/dotnet/sdk:10.0-resolute
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/dotnet/Request.cs
+  client_command: dotnet run /harness/clients/dotnet/Request.cs https://subject:8443/cdn-cgi/trace
+  client_env:
+    DOTNET_CLI_HOME: /tmp/dotnet
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  config: default
+  variant: ubuntu2604
+asserted: []
+usage:
+  source: none

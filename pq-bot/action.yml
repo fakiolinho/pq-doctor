@@ -1,0 +1,51 @@
+name: pq-doctor bot
+description: Comment on PRs with measured post-quantum verdicts and optionally open evidence-backed upgrade PRs
+author: Marios Fakiolas
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  mode:
+    description: "comment (PR check) or upgrade (open upgrade PRs)"
+    required: false
+    default: comment
+  config:
+    description: "Path to .github/pq.yml in the caller repository"
+    required: false
+    default: .github/pq.yml
+  index-source:
+    description: "URL or local path of the Post-Quantum Index v1 JSON"
+    required: false
+    default: https://postquantumindex.org/data/v1/index.json
+  eol-source:
+    description: "URL or local path of the Post-Quantum Index EOL data (derived when empty)"
+    required: false
+    default: ""
+  dry-run:
+    description: "Print the comment or upgrade plan without writing to GitHub"
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Run pq-doctor bot
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GITHUB_TOKEN: ${{ github.token }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_INDEX_SOURCE: ${{ inputs.index-source }}
+        INPUT_EOL_SOURCE: ${{ inputs.eol-source }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=(--mode "$INPUT_MODE" --config "$INPUT_CONFIG" --index-source "$INPUT_INDEX_SOURCE")
+        if [ -n "$INPUT_EOL_SOURCE" ]; then args+=(--eol-source "$INPUT_EOL_SOURCE"); fi
+        case "$INPUT_DRY_RUN" in
+          true|TRUE|1|yes) args+=(--dry-run) ;;
+        esac
+        python3 "$GITHUB_ACTION_PATH/pq_bot.py" "${args[@]}"

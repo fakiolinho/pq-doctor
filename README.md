@@ -35,7 +35,7 @@
 <details><summary>Text version</summary>
 
 ```
-  █▀▀▄ ▄▀▀█   pq-doctor  0.61.0
+  █▀▀▄ ▄▀▀█   pq-doctor  0.64.0
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
   █       █   host · 11 layers checked
 
@@ -151,7 +151,7 @@ scoop install fakiolinho/pq-doctor
 
 winget's first package is still in Microsoft's review ([#498206](https://github.com/microsoft/winget-pkgs/pull/498206)); Scoop and `install.ps1` work today.
 
-For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.61.0` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
+For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.64.0` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
 
 There are also signed apt and dnf repositories (`apt-get install pq-doctor`, `dnf install pq-doctor`), a Fedora COPR repository (`sudo dnf copr enable fakiolinho/pq-doctor`), an openSUSE OBS repository for Tumbleweed and Leap 16.0 (`zypper addrepo`), `.deb` and `.rpm` packages, static binaries (Linux, macOS, Windows, FreeBSD) and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). For the repository setup commands, see [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
@@ -176,7 +176,7 @@ pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://
 pq-doctor logs /var/log/nginx/pq.log
 
 # 5. Audit a whole Kubernetes cluster (or kubectl apply -f deploy/k8s/pq-doctor.yaml)
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.61.0 -n pq-doctor --create-namespace
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.64.0 -n pq-doctor --create-namespace
 
 # 6. Vendor/bank handoff: one signed evidence zip with report, HTML, CBOM and labels
 pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Security" \
@@ -192,10 +192,11 @@ pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Securi
 
 | Command | What it does |
 |---|---|
-| `pq-doctor scan` | Audits this host (also what plain `pq-doctor` does). On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP version and Java runtime (including bundled JREs, `jdk.tls.namedGroups` and providers), Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/HTTPie/wget/PHP/Ruby/Node/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, SQL Server, Oracle TCPS, CockroachDB, Redis, Kafka, RabbitMQ, NATS, etcd, Vault, SMTP, and every other listening service by the TLS stack in its binary (Go, JVM, OpenSSL, rustls). On Windows: Schannel, PowerShell outbound, IIS and RDP. |
+| `pq-doctor scan` | Audits this host (also what plain `pq-doctor` does). On RHEL-family systems it includes the crypto policy; on developer machines, every installed Node/Python/Ruby/PHP/Bun/Deno version and Java runtime (including bundled JREs, `jdk.tls.namedGroups` and providers), Go CLIs, browsers, macOS TLS, VPN apps and SSH keys. Covers: inbound HTTPS, nginx, Apache, SSH server and client, outbound curl/HTTPie/wget/PHP/Ruby/Node/npm/Yarn/pnpm/Bun/Deno/Python, Java, cloudflared, Tailscale, PostgreSQL, MySQL, SQL Server, Oracle TCPS, CockroachDB, Redis, Kafka, RabbitMQ, NATS, etcd, Vault, SMTP, and every other listening service by the TLS stack in its binary (Go, JVM, OpenSSL, rustls). On Windows: Schannel, PowerShell outbound, IIS and RDP. |
 | `pq-doctor heal` | Prints a fix plan for every row that isn't PQ ready. `--from report.json` heals a saved report. Changes nothing. |
 | `pq-doctor probe <targets>` | Probes endpoints. Targets can be `host[:port]`, `https://`, `ssh://`, `ike://` (IKEv2 over UDP), `quic://` (HTTP/3 over UDP), `postgres://`, `mysql://`, `ldap://`, `ldaps://`, `mssql://`, `oracle://`, `cockroach://`, `yugabyte://`, `nats://`, `kafka://`, `amqps://`, `mqtts://`, `etcd://`, `consul://`, `vault://`, `smtp://`, `sips://`, `wss://`, `turns://`, `rdp://`, `redis://`, `mongodb://`, `qdrant://` and more (see the probing guide). A bare `host:port` picks the protocol from the port. |
 | `pq-doctor probe --file list.txt` | Probes every endpoint in a list. [`examples/endpoints/voice-ai.txt`](examples/endpoints/voice-ai.txt) covers common LLM, speech, CPaaS, messaging and payment APIs. |
+| `pq-doctor http <URL>` | Sends an HTTPS request that requires post-quantum key exchange: nothing is sent until TLS 1.3 completes with an allowed PQ group and the certificate is verified. See the [HTTP reference](https://fakiolinho.github.io/pq-doctor/reference/http/). |
 | `pq-doctor docker` | Audits running containers from the host: each one's own OpenSSL, runtimes and services. Copies itself in, runs, and removes itself; `--no-exec` reads each container's filesystem from the host instead (`docker export`), running nothing inside. |
 | `pq-doctor image <ref\|file.tar\|->` | Audits a container image without running it: reads its layers (a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has) in memory and judges its OS, system OpenSSL, runtimes and Go binaries by version. Never pulls without `--online`. |
 | `pq-doctor k8s` | Discovers Services, Ingresses, Gateway API listeners and OpenShift Routes through the Kubernetes API and probes each port that looks like TLS, SSH or a database. |
@@ -207,7 +208,7 @@ pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | `pq-doctor cloud aws\|gcp\|azure` | An AWS account, Google Cloud project or Azure subscription: every load balancer, CDN, API and app front end's TLS policy (PQ or not), the managed certificates, and data-at-rest/key-custody inventory (AWS KMS/S3/RDS/EFS/EBS volumes/default, GCP bucket/disk/Cloud SQL encryption and Cloud KMS keys, Azure Key Vault keys/storage/disk encryption). Runs the cloud's CLI with `--online`, or reads its saved JSON. |
 | `pq-doctor pcap <files>` | Reads a packet capture (tcpdump, Wireshark) and gives a verdict per TLS and SSH connection: for phones, TVs, IoT devices and payment terminals that can't run pq-doctor. Says whether the client or the server wasn't ready. |
 | `pq-doctor app <packages>` | Reads a mobile app package (APK, AAB, IPA or `.app`) locally: the TLS stacks it ships or relies on, whether each can offer ML-KEM, and what holds it back (minimum OS, old bundled libraries, plain-HTTP exceptions). |
-| `pq-doctor code <path>` | Audits source and deployment configs (PHP/Laravel, Node.js/JavaScript/TypeScript, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfile/Compose/Kubernetes/Helm/nginx/Apache/HAProxy) for post-quantum gaps: TLS pins, `sslmode` defaults, outbound call sites, application public-key crypto API/JWT algorithm inventory, data-at-rest symmetric cipher/storage config inventory, key-custody/KMS/HSM/keystore, code-signing/notarization and mTLS/client-certificate configuration references, and PQ crypto use. Auto-finds the repo root; `--diff`/`--write` offer safe fixes; SARIF locations point at real lines. |
+| `pq-doctor code <path>` | Audits source and deployment configs (PHP/Laravel, Node.js/JavaScript/TypeScript, Go, Java, Python, Ruby, Rust, Bash, C, Swift, Kotlin, Objective-C, Terraform, CloudFormation, Dockerfile/Compose/Kubernetes/Helm/nginx/Apache/HAProxy) for post-quantum gaps: TLS pins, `sslmode` defaults, outbound call sites, application public-key crypto API/JWT algorithm inventory, data-at-rest symmetric cipher/storage config inventory, key-custody/KMS/HSM/keystore, code-signing/notarization and mTLS/client-certificate configuration references, and PQ crypto use. Auto-finds the repo root; `--diff`/`--write` offer safe fixes; `--online` consults the Post-Quantum Index for Dockerfile/Compose images; SARIF locations point at real lines. |
 | `pq-doctor audit <path>` | Runs source-code, host and `--target` probe checks together in one report and fix plan (`--no-host` for code + targets only). |
 | `pq-doctor bundle <path>` | Builds a signed vendor evidence bundle zip for bank/supplier handoffs: signed JSON report, HTML, Markdown, CBOM, methodology and labels (`--supplier`, `--owner`, `--environment`). Needs `-o evidence.zip --sign-key key.pem`; verify with `pq-doctor verify`. |
 | `pq-doctor attest <path>` | Builds a signed post-quantum readiness attestation zip (`pq-doctor-attestation/4`): the bundle plus `attestation.json` with scoped claims, subject binding, evidence hashes, ruleset digest, validity, optional nonce and limitations; `auth-evidence.json` grading live target signatures and certificate/SSH public-key files; `data-evidence.json` grading source/config data-at-rest and key-custody inventory; and optional `cloud-evidence.json` from `--cloud`/`--cloud-json` cloud CLI JSON (legacy v3/v2/v1 packs still verify). Needs `-o attestation.zip --sign-key key.pem --sign-pq-key mldsa65.pem`; verify with `pq-doctor verify`. |
@@ -220,6 +221,7 @@ pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | `pq-doctor push-attestation <URL> --file <pack.zip>` | Uploads a signed attestation pack (and optional `--transparency statement`) as multipart/form-data to a fleet/evidence server such as Hammer Control. Same token, CA and network rules as `push`. |
 | `pq-doctor mcp` | Speaks the Model Context Protocol over stdin/stdout for AI agents: `scan`, `probe`, `code`, `keys`, `signatures`, `verify` and `verify-report` tools. Read-only; no signing keys or write tools. |
 | `pq-doctor keys <PATH>` | Inventories PEM/DER certificates, SSH public keys and keystore/truststore metadata (JKS trusted certs and private-key chains without decryption; PKCS#12/JCEKS/BCFKS recognized metadata-only), grades key/signature algorithms as PQ/partial/not PQ/unknown, and exports certificate evidence as a CycloneDX CBOM with `--cbom`. Read-only and offline. |
+| `pq-doctor blockchain <PATH>` | Grades blockchain public keys and signatures in JSON signing reports and text files, or runs a local signing probe with `--probe bitcoin|ethereum|solana` using the product CLI and a throwaway key: secp256k1 ECDSA, Ed25519, DER ECDSA and explicit post-quantum scheme names (ML-DSA, SLH-DSA, XMSS, Falcon, SPHINCS+). Read-only and offline; never parses or prints private keys. |
 | `pq-doctor signatures <TARGETS>...` | Grades live TLS certificate keys, certificate signatures, presented certificate-chain algorithms and handshake signatures, plus SSH host-key algorithms offered by servers, as PQ/partial/not PQ/unknown. Checks presented chain links, signatures, validity and hostname without trust-anchor validation. Read-only handshakes; `--cbom` supported. |
 | `pq-doctor merge <REPORTS\|DIR>` | Combines saved `--json` reports from many machines into one fleet view: each asset's coverage, what to fix first across the fleet, every row (table, JSON, HTML, Markdown, SARIF, CBOM). Reads only local files. |
 | `pq-doctor diff <BEFORE> <AFTER>` | Compares two saved `--json` reports: new, regressed, fixed, improved, changed and removed rows (with fix hints), as a table, JSON or Markdown. `--fail-on-new` exits 2 on a new non-PQ-ready row or a regression. Reads only local files. |
@@ -246,7 +248,7 @@ pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | `--style boxed` | A bordered table instead of plain rows. |
 | `-v`, `--verbose` | Expand summary rows: each installed Node/Python/Ruby/PHP/Java version, each running container and each listening service. |
 | `--color <when>` | `auto` (default: color on a terminal, none when piped or with `NO_COLOR`), `always`, `never`. |
-| `--online` | Opt in to outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com` to see what it negotiates. Off by default: outbound rows are inferred from library versions. |
+| `--online` | Opt in to outbound checks: one HTTPS request per runtime to `pq.cloudflareresearch.com` to see what it negotiates, and a Post-Quantum Index lookup for `code`/`audit` deployment images. Off by default: outbound rows are inferred from library versions. |
 | `--plan` | Dry run: print what the command would read, run and connect to, and the privileges it needs, then exit. |
 | `--timeout <s>` | Commands that connect (`scan`, `heal`, `probe`, `k8s`, `swarm`, `nomad`, `ecs`, `mesh`, `cloud`, `docker`, `pcap`): per-connection timeout (default 5). |
 | `--domain <name>` | `scan`: also check this host's public name from the outside (HTTPS, SSH) and compare it with the inside view. Repeatable. |
@@ -290,7 +292,7 @@ Most fixes are upgrades rather than code changes: move to a distro with OpenSSL 
 The [composite action](https://fakiolinho.github.io/pq-doctor/guides/github-action/) installs a pinned pq-doctor and runs one command:
 
 ```yaml
-- uses: fakiolinho/pq-doctor@v0.61.0
+- uses: fakiolinho/pq-doctor@v0.64.0
   with:
     command: probe
     args: --strict --fix https://staging.example.com postgres://staging-db.internal
@@ -309,7 +311,7 @@ Add the [post-quantum badge](https://fakiolinho.github.io/pq-doctor/guides/ci/#a
 
 ## Safety
 
-- **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group) and a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to. `probe`, `k8s`, `swarm`, `nomad`, `mesh`, `docker` and `--domain` contact only what you name or what the cluster, daemon or API lists; `ecs` and `cloud` run the aws, gcloud or az CLI only with `--online`; `push` sends a report only to the URL you give. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. No telemetry, no update checks.
+- **Offline by default.** With no flags, nothing leaves the machine: `scan` connects only to its own ports on `127.0.0.1`, and outbound rows are inferred from library versions. `--online` opts in to one HTTPS request per runtime to `https://pq.cloudflareresearch.com/cdn-cgi/trace` (which reports the negotiated group), a TLS handshake (no HTTP request, no credentials) with the hosts `gh` is logged in to, and a Post-Quantum Index fetch for `code`/`audit` deployment images. `probe`, `k8s`, `swarm`, `nomad`, `mesh`, `docker` and `--domain` contact only what you name or what the cluster, daemon or API lists; `ecs` and `cloud` run the aws, gcloud or az CLI only with `--online`; `push` sends a report only to the URL you give. pq-doctor never listens on a port, except `trace-server`, which you start explicitly. No telemetry, no update checks.
 - **Repo CI only.** The repository's Scorecard workflow publishes aggregate
   posture results to the public OpenSSF Scorecard API (`publish_results: true`)
   so the badge works. Set it to `false` to keep the results private; the SARIF

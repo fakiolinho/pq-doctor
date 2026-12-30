@@ -1,0 +1,6 @@
+# etcd binary from the official image, with a shell for the index metadata probes.
+FROM gcr.io/etcd-development/etcd:v3.5.37@sha256:11cb830c35e5467abc6458bbff337423a80e2672d4b1f992eaf51d9b07452af9 AS etcd
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+RUN apk add --no-cache ca-certificates
+COPY --from=etcd /usr/local/bin/etcd /usr/local/bin/etcd
+COPY --from=etcd /usr/local/bin/etcdctl /usr/local/bin/etcdctl

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://postquantumindex.org/data/v1/schema.json",
+  "title": "Post-Quantum Index compact verdict data v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "schema_version",
+    "generated_at",
+    "products"
+  ],
+  "properties": {
+    "schema": {
+      "const": "postquantumindex.verdicts"
+    },
+    "schema_version": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "pq_doctor_version": {
+      "type": "string"
+    },
+    "signature_verdicts": { "type": "object", "description": "Latest-version signature verdicts for non-mobile transport products." },
+    "mobile_signature_verdicts": { "type": "object", "description": "Latest-version signature verdicts for mobile products, counted separately." },
+    "signature_case_verdicts": { "type": "object", "description": "All measured non-mobile case signature verdicts." },
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "versions",
+          "cases"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "state",
+                "variants"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "lts": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "enum": [
+                    "ready",
+                    "after_config",
+                    "not_ready",
+                    "unknown"
+                  ]
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "key_exchange": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "variants": {
+                  "type": "array"
+                },
+                "signature_verdict": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "partial",
+                    "not_ready",
+                    "unknown",
+                    "not_measured",
+                    "interop_gap"
+                  ]
+                }
+              }
+            }
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "line_depth": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "default": 1,
+            "description": "Number of version components that define a breaking release line."
+          }
+        }
+      }
+    }
+  }
+}

@@ -5,14 +5,30 @@ homepage: https://www.opensuse.org/
 versions_source: https://endoflife.date/api/opensuse.json
 security_contact: https://en.opensuse.org/Security
 wave: 1
+line_depth: 1
 usage_rank: 14
 summary: openSUSE Leap 16.0 with OpenSSL and the SUSE crypto policy defaults.
 check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
 published: true
+added_at: '2026-12-25'
 cases:
+- version: '15.6'
+  platform: docker.io/opensuse/leap:15.6
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
 - version: '16.0'
   platform: docker.io/opensuse/leap:16.0
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+- version: '16.1'
+  platform: docker.io/opensuse/leap:16.1
   role: server
   harness: host
   layer: System OpenSSL
@@ -24,3 +40,6 @@ cause: The distribution inherits the negotiated group from its system OpenSSL bu
   Check yours with `openssl version`.
 tls_library: OpenSSL
 tls_probe: openssl version
+usage:
+  source: dockerhub
+  repository: opensuse/leap

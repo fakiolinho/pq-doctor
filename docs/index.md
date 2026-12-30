@@ -18,7 +18,7 @@ Measure a product's out-of-the-box readiness in the **[Post-Quantum Index](pq-in
 ??? note "Text version"
 
     ```
-      █▀▀▄ ▄▀▀█   pq-doctor  0.61.0
+      █▀▀▄ ▄▀▀█   pq-doctor  0.64.0
       █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
       █       █   host · 11 layers checked
 
@@ -85,7 +85,7 @@ Measure a product's out-of-the-box readiness in the **[Post-Quantum Index](pq-in
     ```
 <!-- /screenshot:scan -->
 
-Traffic recorded today can be decrypted once a large quantum computer exists ("harvest now, decrypt later"), and AI-accelerated cryptographic risk is moving industry timelines earlier — Microsoft now targets end of 2027 for critical systems. The fix is hybrid **ML-KEM** key exchange, which browsers, OpenSSL 3.5, OpenSSH 10, Go and Cloudflare now turn on by default. But not every layer gets it. An old distro, a config line pinned years ago, a database that can't use it yet, or a runtime with its own TLS library quietly stays classical.
+Traffic recorded today can be decrypted once a large quantum computer exists ("harvest now, decrypt later"), and AI-accelerated cryptographic risk is moving industry timelines earlier. Microsoft now targets end of 2027 for critical systems. The fix is hybrid **ML-KEM** key exchange, which browsers, OpenSSL 3.5, OpenSSH 10, Go and Cloudflare now turn on by default. But not every layer gets it. An old distro, a config line pinned years ago, a database that can't use it yet, or a runtime with its own TLS library quietly stays classical.
 
 pq-doctor finds those layers and tells you how to fix each one.
 
@@ -125,7 +125,7 @@ pq-doctor finds those layers and tells you how to fix each one.
 
     ---
 
-    The exact first PQ-ready versions for Python, Node.js, Java, Ruby, Go, Rust, TLS libraries and common platforms — with the conditions that can still disable ML-KEM.
+    The exact first PQ-ready versions for Python, Node.js, Java, Ruby, Go, Rust, TLS libraries and common platforms, with the conditions that can still disable ML-KEM.
 
 </div>
 

@@ -5,11 +5,13 @@ homepage: https://www.ruby-lang.org/
 versions_source: https://endoflife.date/api/ruby.json
 security_contact: https://www.ruby-lang.org/en/security/
 wave: 2
+line_depth: 2
 usage_rank: 5
 summary: Ruby Net::HTTP client using the bundled OpenSSL extension with default settings.
-check_command: ruby -rnet/http -e "puts Net::HTTP.get(URI('https://your-server/cdn-cgi/trace'))"
+check_command: pq-doctor scan --online
 version_command: ruby --version
 published: true
+added_at: '2026-12-26'
 cases:
 - version: '3.1'
   platform: docker.io/library/ruby:3.1
@@ -61,9 +63,62 @@ cases:
   client_command: ruby /harness/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
   config: default
   variant: debian
+- version: '3.1'
+  platform: docker.io/library/ruby:3.1-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/ruby/request.rb
+  client_command: ruby /harness/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
+- version: '3.2'
+  platform: docker.io/library/ruby:3.2-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/ruby/request.rb
+  client_command: ruby /harness/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
+- version: '3.3'
+  platform: docker.io/library/ruby:3.3-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/ruby/request.rb
+  client_command: ruby /harness/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
+- version: '3.4'
+  platform: docker.io/library/ruby:3.4-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/ruby/request.rb
+  client_command: ruby /harness/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
+- version: '4.0'
+  platform: docker.io/library/ruby:4.0-alpine
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/ruby/request.rb
+  client_command: ruby /harness/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: alpine
 asserted: []
 artifact_label: The official Ruby {version} Docker image
-cause: Ruby's openssl extension inherits its groups from the OpenSSL build in the
-  image. Check yours with `ruby -ropenssl -e 'puts OpenSSL::OPENSSL_VERSION'`.
+cause: Ruby's openssl extension inherits its groups from the OpenSSL build in the image. Check yours with `ruby -ropenssl -e 'puts OpenSSL::OPENSSL_VERSION'`.
+tls_stack_kind: Follows the base image's OpenSSL
 tls_library: OpenSSL
 tls_probe: ruby -ropenssl -e "puts OpenSSL::OPENSSL_VERSION"
+usage:
+  source: dockerhub
+  repository: library/ruby

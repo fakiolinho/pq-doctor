@@ -5,11 +5,13 @@ homepage: https://wolfi.dev/
 versions_source: https://github.com/wolfi-dev/os/releases
 security_contact: https://github.com/wolfi-dev/os/security/policy
 wave: 1
+line_depth: 1
 usage_rank: 20
 summary: Wolfi container base with current OpenSSL and Chainguard package defaults.
 check_command: pq-doctor scan
 version_command: . /etc/os-release && printf '%s' "${VERSION_ID:-rolling}"
 published: true
+added_at: '2026-12-25'
 cases:
 - version: rolling
   platform: docker.io/chainguard/wolfi-base:latest
@@ -24,3 +26,6 @@ cause: The distribution inherits the negotiated group from its system OpenSSL bu
   Check yours with `openssl version`.
 tls_library: OpenSSL
 tls_probe: openssl version
+usage:
+  source: dockerhub
+  repository: chainguard/wolfi-base

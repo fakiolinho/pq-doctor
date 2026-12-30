@@ -125,7 +125,7 @@ fn explicit_config(
     if key_algo && signing_context {
         let grade = classify_algorithm(l);
         let detail = match grade {
-            Grade::Pq => "explicit post-quantum signing key algorithm in code-signing configuration; source/config evidence only — verify the actual key/certificate and signed artifact",
+            Grade::Pq => "explicit post-quantum signing key algorithm in code-signing configuration; source/config evidence only; verify the actual key/certificate and signed artifact",
             Grade::NotPq => "explicit classical signing key algorithm (RSA/EC/DSA/EdDSA) in code-signing configuration; classical code-signing keys are not PQ ready",
             Grade::Info => "signing key algorithm setting; the algorithm value is not recognized in source",
             Grade::Partial => unreachable!(),
@@ -154,7 +154,7 @@ fn explicit_config(
     if gpg_key_type && (l.contains("gpg") || lower_path.contains("gpg")) {
         let grade = classify_algorithm(l);
         let detail = match grade {
-            Grade::Pq => "explicit post-quantum GPG/OpenPGP key algorithm; source/config evidence only — verify the actual key",
+            Grade::Pq => "explicit post-quantum GPG/OpenPGP key algorithm; source/config evidence only; verify the actual key",
             Grade::NotPq => "explicit classical GPG/OpenPGP key algorithm (RSA/ECDSA/EdDSA); not PQ ready",
             Grade::Info => "GPG/OpenPGP key algorithm setting; the algorithm value is not recognized in source",
             Grade::Partial => unreachable!(),
@@ -175,7 +175,7 @@ fn tool_hit(l: &str, lower_path: &str) -> Option<(&'static str, Grade, String)> 
     {
         return info(
             "Apple codesign",
-            "Apple code-signing command; the signing identity/certificate algorithm is not visible in source (Developer ID certificates are classical ECDSA/RSA — verify with `security find-identity -v -p codesigning` and `pq-doctor keys`)",
+            "Apple code-signing command; the signing identity/certificate algorithm is not visible in source (Developer ID certificates are classical ECDSA/RSA; verify with `security find-identity -v -p codesigning` and `pq-doctor keys`)",
         );
     }
     if l.contains("notarytool")
@@ -238,7 +238,7 @@ fn tool_hit(l: &str, lower_path: &str) -> Option<(&'static str, Grade, String)> 
     {
         return info(
             "Container/artifact signing (cosign/notation)",
-            "Container/artifact signing command; keyless defaults use a classical ECDSA identity (inferred) unless a key/KMS with another algorithm is configured — verify the signing key",
+            "Container/artifact signing command; keyless defaults use a classical ECDSA identity (inferred) unless a key/KMS with another algorithm is configured; verify the signing key",
         );
     }
     if has_word(l, "openssl")
@@ -453,7 +453,7 @@ pub(crate) fn code_signing_row(inv: &Inventory) -> Option<Finding> {
         .map(|u| Item {
             name: u.name(),
             status: Some(u.grade.status()),
-            detail: format!("{} — {}", u.label, u.detail),
+            detail: format!("{}: {}", u.label, u.detail),
         })
         .collect();
     let fix = remedy(

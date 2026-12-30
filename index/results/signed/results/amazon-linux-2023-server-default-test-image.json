@@ -1,0 +1,63 @@
+{
+  "format": "postquantumindex-result-receipt/1",
+  "key": "amazon-linux/2023/server/default/test-image",
+  "slug": "amazon-linux-2023-server-default-test-image",
+  "result": {
+    "key": "amazon-linux/2023/server/default/test-image",
+    "id": "amazon-linux",
+    "version": "2023",
+    "version_exact": "2023",
+    "platform": "docker.io/amazonlinux:2023",
+    "platform_digest": "sha256:2da45ea49352beee168fd4caf59ff4f2c5473c23f296778b60f9532b88ca3059",
+    "base_image_digest": "sha256:386e13524bda53c8d004bb94298afa46ed683b5af2ffbda75f73912de14d6fb9",
+    "variant": "test-image",
+    "role": "server",
+    "config": "default",
+    "verdict": "not_ready",
+    "evidence_level": "configured",
+    "key_exchange": "",
+    "signature": "",
+    "signature_verdict": "not_ready",
+    "signature_detail": "Host image nginx serves an ML-DSA-65 test certificate: no. TLS handshake failed: server refused every PQ group (handshake_failure)",
+    "certificate_key": "",
+    "certificate_signature": "",
+    "ssh_host_keys": [],
+    "detail": "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it",
+    "finding_id": "crypto-policy:system-openssl",
+    "pq_doctor_version": "0.64.0",
+    "tested_at": "2026-12-29T19:33:00Z",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52597350641",
+    "raw_report": "index/results/raw/2026-12-29/amazon-linux-2023-server-default-test-image.json",
+    "base_os": "Amazon Linux 2023.12.20261204",
+    "tls_library": "OpenSSL",
+    "tls_library_version": "3.5.8",
+    "tls_version": "OpenSSL 3.5.8 25 Aug 2026 (Library: OpenSSL 3.5.8 25 Aug 2026)",
+    "command": "pq-doctor scan --json",
+    "test_certificate": false,
+    "cnsa2_verdict": "not_ready",
+    "cnsa2_detail": "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it; classical: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+    "cnsa2_key_exchange": "",
+    "fips_verdict": "not_ready",
+    "fips_detail": "OpenSSL 3.5.8 supports X25519MLKEM768, but the crypto policy DEFAULT doesn't offer it; no final FIPS 203 ML-KEM shown (FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified) [FIPS]",
+    "fips_key_exchange": "",
+    "stale": false,
+    "signature_default": "",
+    "signature_mldsa": ""
+  },
+  "raw_report": "raw/2026-12-29/amazon-linux-2023-server-default-test-image.json",
+  "raw_sha256": "e6ff9b424fd10b3c626a8287e85b82b95c2e183dd76f2b49435052fd90d40444",
+  "signatures": [
+    {
+      "algorithm": "Ed25519",
+      "public_key": "public-ed25519.pem",
+      "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
+      "signature": "qAhrBwrUh771RZVs59CL4VQcS2dxtlf9dkz5DA3d9ma23qMX41+Jpwz9NPzkSLRzsfHHMXQLY0cKzQ9fRBPECg=="
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "public_key": "public-mldsa65.pem",
+      "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
+      "signature": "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"
+    }
+  ]
+}

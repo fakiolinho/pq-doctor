@@ -1,0 +1,133 @@
+format: postquantumindex-appliances/1
+note: Documented vendor statements are not measured verdicts. They are shown separately from measured rows.
+appliances:
+- vendor: Cisco
+  product: Cisco Catalyst SD-WAN (IOS XE SD-WAN 26.2.1 / Catalyst SD-WAN Manager 26.2.1)
+  category: sd-wan
+  claim: 'Release 26.2.1 documents SD-WAN IKEv2 with post-quantum options: ML-KEM-768 or ML-KEM-1024, and post-quantum preshared
+    keys. ML-KEM-based PQC is restricted to Cisco 8000 Series Secure Routers.'
+  url: https://www.cisco.com/c/en/us/td/docs/routers/sdwan/26x-later/security/security-configuration-guide/sd-wan-ikev2-and-post-quantum-encryption.html
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Cisco
+  product: Cisco IOS XE (Cisco 8000 Series Secure Routers, autonomous mode)
+  category: vpn-gateway
+  claim: Starting with Cisco IOS XE 26.1, PQC is configurable only on Cisco 8000 Series Secure Routers in autonomous mode.
+    It implements hybrid PQC in IKEv2 using ML-KEM-512/768/1024 for IPsec, DMVPN and FlexVPN, with optional fallback to classical
+    Diffie-Hellman.
+  url: https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/m-pqc-ikev2.html
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Cisco
+  product: Cisco Secure Firewall ASA (Remote Access IPsec VPN)
+  category: firewall-vpn
+  claim: ASA 9.18.1+ with Cisco Secure Client 5.1.8.x+ supports IKEv2 remote-access VPN authentication using a post-quantum
+    pre-shared key (PPK) plus PSKs. Documented limitations are IKEv2 with PSK/PPK only and Windows Secure Client only.
+  url: https://www.cisco.com/c/en/us/td/docs/security/asa/asa919/configuration/vpn/asa-919-vpn-config/vpn-remote-access.html
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Palo Alto Networks
+  product: PAN-OS / PA-Series Next-Generation Firewall
+  category: firewall-vpn
+  claim: PAN-OS NGFWs support post-quantum IKEv2 site-to-site VPN on PAN-OS 11.2 and 12.1+; PAN-OS 11.1+ supports RFC 8784
+    PPK, and PAN-OS 12.1+ adds PQC decryption/inspection, PQC management-plane TLS, and quantum-safe cipher translation using
+    ML-KEM/Kyber (standard) plus Frodo, BIKE and HQC (experimental).
+  url: https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Palo Alto Networks
+  product: Prisma SD-WAN (ION devices, Strata Cloud Manager)
+  category: sd-wan
+  claim: Starting with ION device software 6.8.1, Prisma SD-WAN supports PQC for Standard VPN IPsec tunnels using RFC 8784
+    PPK and RFC 9370/9242 additional key exchanges with ML-KEM-512/768/1024. FIPS mode is not available in release 6.8.1.
+  url: https://docs.paloaltonetworks.com/prisma-sd-wan/administration/prisma-sd-wan-sites-and-devices/prisma-sd-wan-ports-and-interfaces/post-quantum-cryptography-overview
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Fortinet
+  product: FortiGate / FortiOS 8.0.3
+  category: firewall-vpn
+  claim: FortiOS 8.0.3 IPsec key exchange supports PQC via IKEv2 Hybrid Key Exchange (RFC 9370) with IKE_INTERMEDIATE (RFC
+    9242) and additional key exchange rounds. It supports ML-KEM-512/768/1024 (FIPS 203 compliant) plus BIKE, HQC and FRODO
+    KEMs.
+  url: https://docs.fortinet.com/document/fortigate/8.0.3/administration-guide/229631/post-quantum-cryptography-for-ipsec-key-exchange
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Check Point
+  product: Check Point R82 Site-to-Site VPN / Security Gateways
+  category: firewall-vpn
+  claim: Security Gateways R82 and higher support Quantum Safe Key Exchange in IKEv2 using RFC 9242 IKEv2 Intermediate Exchange
+    and RFC 9370 multiple key exchanges. R82 Jumbo HFA Take 41 adds ML-KEM per FIPS 203; PQC is not supported with Traditional
+    Mode VPN.
+  url: https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_SitetoSiteVPN_AdminGuide/Content/Topics-VPNSG/Quantum-Safe-Key-Exchange.htm
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Juniper Networks (HPE Juniper Networking)
+  product: Junos OS Quantum Safe IPsec VPN
+  category: vpn-gateway
+  claim: Junos OS quantum-safe IPsec VPN uses RFC 8784 Post-Quantum Pre-shared Keys (PPK) in IKEv2 to add quantum resistance
+    to IKE and IPsec SAs. PPKs can be supplied through static key profiles or QKD via Junos Key Manager.
+  url: https://networkingdocs.hpe.com/documentation/us/en/software/junos/vpn-ipsec/topics/topic-map/quantum-safe-ipsec-vpn.html
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Hewlett Packard Enterprise / Aruba Networking
+  product: HPE Aruba Networking EdgeConnect SD-WAN
+  category: sd-wan
+  claim: EdgeConnect supports Post-Quantum Pre-shared Key (PPK) for IKEv2 IPsec tunnels for quantum-resistant key derivation.
+    Orchestrator and EdgeConnect release 10.0 include PPK for EdgeConnect-to-third-party connections; release 9.7 introduced
+    PPK for EdgeConnect-to-EdgeConnect connections.
+  url: https://arubanetworking.hpe.com/techdocs/sdwan/docs/orch/configuration/network/tunnels/
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Hewlett Packard Enterprise / Aruba Networking
+  product: HPE Aruba Networking EdgeConnect SD-WAN Orchestrator (Cipher Settings)
+  category: sd-wan
+  claim: EdgeConnect Orchestrator provides a preconfigured PQC cipher profile that restricts cryptographic services to post-quantum
+    or hybrid post-quantum configurations. It requires Orchestrator 10.0.0+ and ECOS 10.0.0.0+, is not compatible with FIPS
+    mode, and supports TLS key-establishment groups including x25519mlkem768, secp256r1mlkem768 and secp384r1mlkem1024.
+  url: https://arubanetworking.hpe.com/techdocs/sdwan/docs/orch/configuration/overlays/cipher-settings/
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Hewlett Packard Enterprise / Aruba Networking
+  product: HPE Aruba Networking ArubaOS 8 (IKEv2 VPN)
+  category: vpn-gateway
+  claim: Starting with AOS-8.10.0.0, ArubaOS IKEv2 supports per-peer Post-quantum Preshared Keys (PPK) and PPK IDs, independent
+    of the IKEv2 authentication pre-shared key, to establish quantum-secure key exchange.
+  url: https://arubanetworking.hpe.com/techdocs/ArubaOS/oxygen/AOS-8%20Consolidated%20User%20Guide/see-also/configuring-a-vpn-with-postquantum-preshared-keys.html
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Cato Networks
+  product: Cato Cloud IPsec tunnels (Cato Socket site-to-site WAN)
+  category: sd-wan
+  claim: Cato documents PQC for IPsec sites and tunnels using a hybrid-first IKEv2 negotiation that negotiates classical and
+    PQC algorithms together with a controlled fallback. Configuration is integrated into IKEv2/IPsec tunnel settings in the
+    Cato Management Application and APIs.
+  url: https://knowledge.catonetworks.com/docs/what-is-pqc-for-ipsec-tunnels
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Amazon Web Services
+  product: AWS Site-to-Site VPN
+  category: vpn-gateway
+  claim: AWS Site-to-Site VPN supports hybrid post-quantum key exchange for IKEv2 tunnels by adding RFC 9370 additional key
+    exchange rounds. Using ML-KEM-512, ML-KEM-768 or ML-KEM-1024 derives tunnel keys from both Diffie-Hellman and ML-KEM;
+    the customer gateway must support RFC 9370 and the selected method.
+  url: https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Amazon Web Services
+  product: AWS Client VPN
+  category: vpn-gateway
+  claim: AWS Client VPN endpoints support two hybrid post-quantum key exchange groups for TLS 1.3 connections, X25519MLKEM768
+    and SecP256r1MLKEM768. AWS-provided client 6.0.0+ uses these ML-KEM groups by default; otherwise the connection uses classical
+    key exchange.
+  url: https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/data-protection.html
+  checked_at: '2026-12-27'
+  evidence_level: documented
+- vendor: Microsoft Azure
+  product: Azure VPN Gateway
+  category: vpn-gateway
+  claim: Microsoft's Azure encryption overview states Azure VPN gateways negotiate IKE and IPsec keys using classical Diffie-Hellman
+    or elliptic-curve DH groups, which do not resist quantum-capable attacks. The page documents hybrid ML-KEM TLS 1.3 support
+    for some other Azure services but not for VPN Gateway.
+  url: https://learn.microsoft.com/en-us/azure/security/fundamentals/encryption-overview
+  checked_at: '2026-12-27'
+  evidence_level: documented
