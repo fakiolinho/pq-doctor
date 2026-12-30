@@ -1489,8 +1489,12 @@ fn sni_and_private_ca_work_and_name_check_is_enforced() {
 #[test]
 fn docs_match_shared_messages_and_exit_table() {
     let data = messages_json();
-    let reference = std::fs::read_to_string("docs/reference/http.md").unwrap();
-    let guide = std::fs::read_to_string("docs/guides/pq-only-requests.md").unwrap();
+    let reference = std::fs::read_to_string("docs/reference/http.md")
+        .unwrap()
+        .replace("\r\n", "\n");
+    let guide = std::fs::read_to_string("docs/guides/pq-only-requests.md")
+        .unwrap()
+        .replace("\r\n", "\n");
     assert!(reference.contains(data["summary"].as_str().unwrap()));
     assert!(reference.contains(data["scope"].as_str().unwrap()));
     for e in data["exit_codes"].as_array().unwrap() {
