@@ -4130,7 +4130,7 @@ def render_stack_page(products: list[dict[str, Any]], base: str) -> str:
         '<code>go.mod</code>, <code>Cargo.lock</code>, <code>composer.json</code>, <code>Gemfile</code>, '
         'a plain list with one image reference per line such as <code>nginx:1.31.11</code>, '
         'or a pq-doctor <code>--json</code> report. You can also drag a file onto this area.</p>'
-        '<p class="small muted" id="stack-status">Nothing leaves your browser.</p>'
+        '<p class="small muted" id="stack-status" aria-live="polite">Nothing leaves your browser.</p>'
         '<div id="stack-results"></div>'
         '</div>'
     )

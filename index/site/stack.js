@@ -333,9 +333,20 @@
     };
   }
 
+  function setStatus(text, isError) {
+    const status = document.getElementById("stack-status");
+    if (!status) return;
+    status.textContent = text;
+    status.classList.toggle("stack-status-error", Boolean(isError));
+    if (isError) status.setAttribute("role", "alert");
+    else status.removeAttribute("role");
+  }
+
   function render(data, state) {
     const results = document.getElementById("stack-results");
     const status = document.getElementById("stack-status");
+    status.classList.remove("stack-status-error");
+    status.removeAttribute("role");
     const rows = state.matches;
     const unmatched = state.unmatched || [];
     const unknownImages = state.unknownImages || [];
@@ -392,12 +403,22 @@
       return cached;
     };
     const run = async () => {
-      const status = document.getElementById("stack-status");
+      const text = String(input.value || "").trim();
+      const results = document.getElementById("stack-results");
+      if (!text) {
+        if (results) results.innerHTML = "";
+        setStatus(
+          "Add a Dockerfile, image list, manifest/lockfile or pq-doctor JSON before checking your stack. Nothing was uploaded.",
+          true,
+        );
+        input.focus();
+        return;
+      }
       try {
         const data = await load();
-        render(data, parseInput(input.value, data.products || []));
+        render(data, parseInput(text, data.products || []));
       } catch (err) {
-        if (status) status.textContent = "Could not load the index data. Please try again.";
+        setStatus("Could not load the index data. Please try again.", true);
       }
     };
     button.addEventListener("click", run);
@@ -413,8 +434,7 @@
         input.value = await file.text();
         await run();
       } catch (err) {
-        const status = document.getElementById("stack-status");
-        if (status) status.textContent = "Could not read that file. Choose a text or JSON file.";
+        setStatus("Could not read that file. Choose a text or JSON file.", true);
       }
     };
     fileInput.addEventListener("change", async () => {
