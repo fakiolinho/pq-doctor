@@ -2065,7 +2065,10 @@ fn short_reason(detail: &str) -> String {
     let lower = detail.to_ascii_lowercase();
     if lower.contains("failed to lookup") || lower.contains("resolving") || lower.contains("dns") {
         "DNS lookup failed".into()
-    } else if lower.contains("connection refused") {
+    } else if lower.contains("connection refused")
+        || lower.contains("actively refused")
+        || lower.contains("no connection could be made")
+    {
         "connection refused".into()
     } else if lower.contains("timed out") || lower.contains("timeout") {
         "timed out".into()
