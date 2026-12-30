@@ -52,6 +52,9 @@ def published_data_files() -> dict[str, bytes]:
     if (usage_dir / "weights.json").exists():
         files["usage.json"] = (usage_dir / "weights.json").read_bytes()
     files["v1/index.json"] = (json.dumps(lib.current_data_v1(), indent=2, sort_keys=False) + "\n").encode("utf-8")
+    popularity_path = lib.INDEX_DIR / "popularity.json"
+    if popularity_path.exists():
+        files["popularity.json"] = popularity_path.read_bytes()
     files["notices.json"] = (json.dumps(lib.notice_records(), indent=2, sort_keys=False) + "\n").encode("utf-8")
     files["reports.json"] = (json.dumps(lib.reports_payload(), indent=2, sort_keys=False) + "\n").encode("utf-8")
     eol = lib.INDEX_DIR / "eol.json"

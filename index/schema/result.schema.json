@@ -160,6 +160,47 @@
           },
           "description": "ML-DSA signature algorithms offered in the client ClientHello (ML-DSA-44, ML-DSA-65, ML-DSA-87)."
         },
+        "signature_algorithms_cert": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Signature algorithms advertised in the ClientHello signature_algorithms_cert extension (RFC 8446 extension 50); empty when the extension is absent."
+        },
+        "manual_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "reason",
+            "evidence",
+            "reviewed_at"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "under_investigation",
+                "interop_gap",
+                "harness_limitation",
+                "product_limitation",
+                "resolved"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reviewed_at": {
+              "type": "string",
+              "minLength": 10
+            }
+          },
+          "description": "Documented manual review for a case where automatic refusal evidence is ambiguous."
+        },
         "detail": {
           "type": "string"
         },

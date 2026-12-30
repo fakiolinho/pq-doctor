@@ -560,6 +560,71 @@ def parse_client_hello_signature_algorithms(log_text: str) -> list[str]:
     return []
 
 
+def _signature_algorithm_code_map(log_text: str) -> dict[str, str]:
+    mapping: dict[str, str] = {}
+    lines = str(log_text or "").splitlines()
+    for index, line in enumerate(lines):
+        if "extension_type=signature_algorithms(13)" not in line:
+            continue
+        for candidate in lines[index + 1 :]:
+            match = re.match(r"^\s+([A-Za-z0-9_-]+) \(0x([0-9A-Fa-f]+)\)\s*$", candidate)
+            if not match:
+                break
+            code = int(match.group(2), 16)
+            mapping[f"{code:04x}"] = normalize_signature_algorithm(match.group(1))
+    return mapping
+
+
+def parse_client_hello_signature_algorithms_cert(log_text: str) -> list[str]:
+    """Read extension 50 (signature_algorithms_cert) from an OpenSSL trace."""
+    lines = str(log_text or "").splitlines()
+    for index, line in enumerate(lines):
+        if "extension_type=signature_algorithms_cert(50)" not in line:
+            continue
+        raw_bytes: list[int] = []
+        for candidate in lines[index + 1 :]:
+            match = re.match(r"^\s+[0-9a-fA-F]{4} - ((?:[0-9a-fA-F]{2,4}[ -]*)+)", candidate)
+            if not match:
+                break
+            chunk = match.group(1)
+            # Drop the trailing ASCII preview outside the hex area.
+            hex_part = re.split(r"\s{2,}", chunk)[0]
+            for token in hex_part.split():
+                if re.fullmatch(r"[0-9a-fA-F]{4}", token):
+                    raw_bytes.extend([int(token[0:2], 16), int(token[2:4], 16)])
+                elif re.fullmatch(r"[0-9a-fA-F]{2}", token):
+                    raw_bytes.append(int(token, 16))
+        if len(raw_bytes) < 2:
+            return []
+        length = int.from_bytes(bytes(raw_bytes[:2]), "big")
+        payload = raw_bytes[2 : 2 + length]
+        names: list[str] = []
+        name_map = _signature_algorithm_code_map(log_text)
+        for offset in range(0, len(payload) - 1, 2):
+            code = f"{payload[offset]:02x}{payload[offset + 1]:02x}"
+            name = name_map.get(code)
+            if not name:
+                code_int = int(code, 16)
+                if code_int in (0x0904, 0x0905, 0x0906):
+                    name = {0x0904: "ML-DSA-44", 0x0905: "ML-DSA-65", 0x0906: "ML-DSA-87"}[code_int]
+                else:
+                    name = "0x" + code
+            if name not in names:
+                names.append(name)
+        return names
+    return []
+
+
+def client_handshake_stage(server_log: str, client_detail: str = "") -> str:
+    """Classify where a client signature attempt stopped from captured evidence."""
+    text = str(server_log or "")
+    if "ClientHello," not in text:
+        return "before_client_hello"
+    if str(client_detail or "").startswith("TLS alert:"):
+        return "after_server_response"
+    return "after_client_hello"
+
+
 def mldsa_signature_algorithms(algorithms: list[str]) -> list[str]:
     wanted = {"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}
     return [item for item in algorithms if item in wanted]
@@ -699,6 +764,9 @@ def signature_measurement(
             ),
             "mldsa_signature_algorithms": list(
                 finding.get("mldsa_signature_algorithms") or evidence.get("mldsa_signature_algorithms") or []
+            ),
+            "signature_algorithms_cert": list(
+                finding.get("signature_algorithms_cert") or evidence.get("signature_algorithms_cert") or []
             ),
             "ssh_host_keys": [],
         }
@@ -901,6 +969,7 @@ def build_result(
         "signature_mldsa": "",
         "signature_algorithms": [],
         "mldsa_signature_algorithms": [],
+        "signature_algorithms_cert": [],
         "signature_verdict": "not_measured",
         "signature_detail": "",
         "certificate_key": "",
@@ -975,6 +1044,7 @@ def build_result(
             "signature_detail": signature_info["signature_detail"],
             "signature_algorithms": list(signature_info.get("signature_algorithms") or []),
             "mldsa_signature_algorithms": list(signature_info.get("mldsa_signature_algorithms") or []),
+            "signature_algorithms_cert": list(signature_info.get("signature_algorithms_cert") or []),
             "certificate_key": signature_info["certificate_key"],
             "certificate_signature": signature_info["certificate_signature"],
             "ssh_host_keys": signature_info["ssh_host_keys"],
@@ -1626,6 +1696,7 @@ def build_data_v1(
                     "signature_detail": result.get("signature_detail") or "",
                     "signature_algorithms": list(result.get("signature_algorithms") or []),
                     "mldsa_signature_algorithms": list(result.get("mldsa_signature_algorithms") or []),
+                    "signature_algorithms_cert": list(result.get("signature_algorithms_cert") or []),
                     "certificate_key": result.get("certificate_key") or "",
                     "certificate_signature": result.get("certificate_signature") or "",
                     "tls_library": result.get("tls_library") or "",

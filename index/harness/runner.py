@@ -1128,6 +1128,7 @@ def harness_client_tls(
         signature_verdict = "unknown"
         signature_detail = "ML-DSA signature handshake did not run."
         signature_algorithms: list[str] = []
+        signature_algorithms_cert: list[str] = []
         server_signature_error = ""
         try:
             mldsa_cmd = (
@@ -1170,6 +1171,7 @@ def harness_client_tls(
             mldsa_logs = docker("logs", server, check=False, timeout=30)
             mldsa_log_text = mldsa_logs.stderr + "\n" + mldsa_logs.stdout
             signature_algorithms = lib.parse_client_hello_signature_algorithms(mldsa_log_text)
+            signature_algorithms_cert = lib.parse_client_hello_signature_algorithms_cert(mldsa_log_text)
             server_signature_error = lib.extract_server_signature_failure(mldsa_log_text)
             failure_text = proc_mldsa.stderr + " " + proc_mldsa.stdout
             client_verdict, client_detail = lib.classify_client_failure(failure_text)
@@ -1192,15 +1194,29 @@ def harness_client_tls(
                 signature_detail = subject + (
                     f"; server: {server_signature_error}" if server_signature_error else ""
                 )
+            elif signature_algorithms and server_signature_error:
+                signature_verdict = "unknown"
+                if signature_algorithms_cert and "ML-DSA-65" not in signature_algorithms_cert:
+                    signature_detail = (
+                        "Could not test: handshake stopped after ClientHello before ServerHello; "
+                        "ClientHello offered ML-DSA-65 but omitted it from signature_algorithms_cert; "
+                        f"server: {server_signature_error}."
+                    )
+                else:
+                    signature_detail = (
+                        "Could not test: handshake stopped after ClientHello before ServerHello; "
+                        f"server: {server_signature_error}."
+                    )
             elif client_verdict == "not_ready":
                 alert = client_detail.removeprefix("TLS alert: ").rstrip(".")
                 signature_verdict = "not_ready"
                 signature_detail = f"Cannot verify an ML-DSA certificate: {alert}."
             else:
                 reason = client_detail.removeprefix("Could not test: ").rstrip(".")
-                if server_signature_error:
+                stage = lib.client_handshake_stage(mldsa_log_text, client_detail)
+                if stage == "before_client_hello":
                     signature_verdict = "unknown"
-                    signature_detail = f"Could not test: {reason}; server: {server_signature_error}."
+                    signature_detail = f"Could not test: handshake stopped before ClientHello: {reason}."
                 else:
                     signature_verdict, signature_detail = client_verdict, client_detail
         except Exception as exc:  # noqa: BLE001 - keep the key-exchange result usable
@@ -1276,6 +1292,7 @@ def harness_client_tls(
             "signature_detail": signature_detail,
             "signature_algorithms": signature_algorithms,
             "mldsa_signature_algorithms": lib.mldsa_signature_algorithms(signature_algorithms),
+            "signature_algorithms_cert": signature_algorithms_cert,
             "certificate_key": "ML-DSA-65",
             "certificate_signature": "ML-DSA-65",
             "cnsa2_verdict": cnsa_verdict,
@@ -1289,6 +1306,7 @@ def harness_client_tls(
                 "client_exit_code": proc_mldsa.returncode if "proc_mldsa" in locals() else None,
                 "signature_algorithms": signature_algorithms,
                 "mldsa_signature_algorithms": lib.mldsa_signature_algorithms(signature_algorithms),
+                "signature_algorithms_cert": signature_algorithms_cert,
                 "server_error": server_signature_error,
                 "server_log": mldsa_log_text[-16000:] if "mldsa_log_text" in locals() else "",
                 "build_flags": str(case.get("build_flags") or ""),
@@ -1532,6 +1550,7 @@ def main() -> int:
                         "signature_detail": finding_record.get("signature_detail", ""),
                         "signature_algorithms": list(signature_evidence.get("signature_algorithms") or []),
                         "mldsa_signature_algorithms": list(signature_evidence.get("mldsa_signature_algorithms") or []),
+                        "signature_algorithms_cert": list(signature_evidence.get("signature_algorithms_cert") or []),
                         "certificate_key": finding_record.get("certificate_key", ""),
                         "certificate_signature": finding_record.get("certificate_signature", ""),
                     }

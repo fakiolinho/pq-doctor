@@ -1524,9 +1524,28 @@ def render_case_evidence(
                 if case.get("role") == "client"
                 else []
             ),
+            *(
+                [
+                    (
+                        "ClientHello cert signature algorithms",
+                        ", ".join(list(result.get("signature_algorithms_cert") or [])) or "extension absent or not captured",
+                    )
+                ]
+                if case.get("role") == "client"
+                else []
+            ),
             ("Certificate key", certificate_key or "n/a"),
             ("Certificate signature", certificate_signature or "n/a"),
             *(([("Signature detail", signature_detail)]) if signature_detail else []),
+            *(
+                [
+                    ("Manual review", str(result["manual_review"].get("status") or "")),
+                    ("Manual review reason", str(result["manual_review"].get("reason") or "")),
+                    ("Manual review evidence", str(result["manual_review"].get("evidence") or "")),
+                ]
+                if isinstance(result.get("manual_review"), dict)
+                else []
+            ),
             (
                 "CNSA 2.0 key exchange",
                 f"{cnsa2_result_summary(result)['label']}: {cnsa2_result_summary(result)['reason']}",
@@ -3718,6 +3737,7 @@ def render_reports_index(
 def render_requests(products: list[dict[str, Any]], base: str) -> str:
     data = yaml.safe_load((ROOT / "index" / "requests.yaml").read_text(encoding="utf-8")) or {}
     suggestions = data.get("suggestions") or []
+    sources = data.get("sources") or {}
     new_issue = "https://github.com/fakiolinho/pq-doctor/issues/new?template=7_product_request.yml"
     parts = [
         '<div class="eyebrow">Product requests</div>',
@@ -3733,25 +3753,65 @@ def render_requests(products: list[dict[str, Any]], base: str) -> str:
         'The list is loaded from GitHub in your browser.</p>',
         '<div id="request-issues"><p class="small muted">Loading requests from GitHub…</p></div>',
         '<h2>Suggested products not measured yet</h2>',
-        '<div class="request-list">',
+        '<p class="small muted">Candidates from public usage rankings where available. These are usage signals for '
+        'prioritizing coverage, not readiness verdicts or security scores.</p>',
     ]
+    if sources:
+        parts.append('<ul class="request-sources">')
+        for source_id, source in sources.items():
+            if not isinstance(source, dict):
+                continue
+            name = str(source.get("name") or source_id)
+            url = str(source.get("url") or "")
+            metric = str(source.get("metric") or "")
+            coverage = str(source.get("coverage") or "")
+            captured = str(source.get("captured_at") or "")
+            link = f'<a href="{esc(url)}" target="_blank" rel="noopener"><strong>{esc(name)}</strong></a>' if url else f'<strong>{esc(name)}</strong>'
+            detail = " ".join(part for part in (metric, coverage) if part)
+            captured_html = f' <span class="recent-meta">captured {esc(captured)}</span>' if captured else ""
+            parts.append(f'<li>{link}: {esc(detail)}{captured_html}</li>')
+        parts.append('</ul>')
+        popularity_path = ROOT / "index" / "popularity.json"
+        if popularity_path.exists():
+            parts.append(
+                '<p class="small muted">Full source snapshot with ranked entries: '
+                '<a href="/data/popularity.json"><code>/data/popularity.json</code></a>. '
+                'Use the source rankings to expand the backlog toward the top 500 products and services.</p>'
+            )
+    parts.append('<div class="request-list">')
     for item in suggestions:
         name = str(item.get("name") or item.get("id") or "")
         category = str(item.get("category") or "")
         reason = str(item.get("reason") or "")
         homepage = str(item.get("homepage") or "")
         title = f"[Product request] {name}"
-        body = f"Product and version line: {name}\n" + (f"Artifact to measure: \n" if False else "")
+        body = f"Product and version line: {name}\n"
         link = new_issue + "&" + urlencode({"title": title, "body": body})
         home_html = (
             f'<a href="{esc(homepage)}" target="_blank" rel="noopener">Project site</a>'
             if homepage
             else ""
         )
+        usage_html = ""
+        usage_source_id = str(item.get("usage_source") or "")
+        source = sources.get(usage_source_id) if isinstance(sources, dict) else None
+        if usage_source_id and isinstance(source, dict):
+            source_name = str(source.get("name") or usage_source_id)
+            rank = item.get("usage_rank")
+            detail = str(item.get("usage_detail") or "")
+            label = f"{source_name} #{rank}" if rank is not None else source_name
+            usage_url = str(item.get("usage_url") or source.get("url") or "")
+            label_html = (
+                f'<a href="{esc(usage_url)}" target="_blank" rel="noopener">{esc(label)}</a>'
+                if usage_url
+                else esc(label)
+            )
+            detail_html = f' <span class="muted">({esc(detail)})</span>' if detail else ""
+            usage_html = f' <span class="request-rank">{label_html}{detail_html}</span>'
         parts.append(
             '<div class="request-item request-suggestion">'
             f'<div class="request-main"><strong>{esc(name)}</strong> '
-            f'<span class="recent-meta">{esc(category)}</span>'
+            f'<span class="recent-meta">{esc(category)}{usage_html}</span>'
             f'<span class="request-excerpt">{esc(reason)}</span></div>'
             f'<div class="request-actions">{home_html}'
             f'<a href="{esc(link)}" target="_blank" rel="noopener">Open request</a></div></div>'
@@ -4624,6 +4684,9 @@ def main() -> int:
     usage_src = ROOT / "index" / "usage" / "weights.json"
     if usage_src.exists():
         shutil.copy2(usage_src, SITE / "data" / "usage.json")
+    popularity_src = ROOT / "index" / "popularity.json"
+    if popularity_src.exists():
+        shutil.copy2(popularity_src, SITE / "data" / "popularity.json")
     raw_src = lib.RESULTS_DIR / "raw"
     if raw_src.exists():
         for path in sorted(raw_src.rglob("*.json")):

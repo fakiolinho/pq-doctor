@@ -5073,8 +5073,8 @@
         "ML-DSA-65",
         "ML-DSA-87"
       ],
-      "signature_verdict": "not_ready",
-      "signature_detail": "Cannot verify an ML-DSA certificate: handshake failure.",
+      "signature_verdict": "unknown",
+      "signature_detail": "Could not test: handshake stopped after ClientHello before ServerHello; ClientHello offered ML-DSA-65 but omitted it from signature_algorithms_cert; server: no suitable signature algorithm.",
       "certificate_key": "",
       "certificate_signature": "",
       "ssh_host_keys": [],
@@ -5097,7 +5097,25 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "signature_algorithms_cert": [
+        "rsa_pss_rsae_sha256",
+        "ecdsa_secp256r1_sha256",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha256",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha512",
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp521r1_sha512",
+        "0x0203"
+      ],
+      "manual_review": {
+        "status": "interop_gap",
+        "reason": "Go 1.27.5 omits ML-DSA from signature_algorithms_cert while offering ML-DSA-65 in signature_algorithms; OpenSSL 3.5.10 s_server stops after ClientHello with no suitable signature algorithm. The same ML-DSA-65 certificate completes with a Go 1.27.5 server.",
+        "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md",
+        "reviewed_at": "2026-12-30"
+      }
     },
     {
       "key": "go/1.27/client/default/debian",
@@ -5136,8 +5154,8 @@
         "ML-DSA-65",
         "ML-DSA-87"
       ],
-      "signature_verdict": "not_ready",
-      "signature_detail": "Cannot verify an ML-DSA certificate: handshake failure.",
+      "signature_verdict": "unknown",
+      "signature_detail": "Could not test: handshake stopped after ClientHello before ServerHello; ClientHello offered ML-DSA-65 but omitted it from signature_algorithms_cert; server: no suitable signature algorithm.",
       "certificate_key": "",
       "certificate_signature": "",
       "ssh_host_keys": [],
@@ -5160,7 +5178,25 @@
       "fips_verdict": "ready",
       "fips_detail": "TLS negotiated X25519MLKEM768; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
       "fips_key_exchange": "X25519MLKEM768",
-      "stale": false
+      "stale": false,
+      "signature_algorithms_cert": [
+        "rsa_pss_rsae_sha256",
+        "ecdsa_secp256r1_sha256",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha256",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha512",
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp521r1_sha512",
+        "0x0203"
+      ],
+      "manual_review": {
+        "status": "interop_gap",
+        "reason": "Go 1.27.5 omits ML-DSA from signature_algorithms_cert while offering ML-DSA-65 in signature_algorithms; OpenSSL 3.5.10 s_server stops after ClientHello with no suitable signature algorithm. The same ML-DSA-65 certificate completes with a Go 1.27.5 server.",
+        "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md",
+        "reviewed_at": "2026-12-30"
+      }
     },
     {
       "key": "haproxy/2.4/server/default/alpine",

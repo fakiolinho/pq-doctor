@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import index_lib as lib  # noqa: E402
 
-VERSION = "1.0.8"
+VERSION = "1.0.9"
 
 
 def main() -> int:

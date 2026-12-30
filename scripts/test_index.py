@@ -403,6 +403,96 @@ class IndexTests(unittest.TestCase):
                 ))
             self.assertIn("does not exactly match captured evidence", str(exc.exception))
 
+    def test_go_127_interop_gap_manual_review_and_stage_wording(self):
+        rows = {row["key"]: row for row in lib.load_results()["results"]}
+        for key in ("go/1.27/client/default/alpine", "go/1.27/client/default/debian"):
+            row = rows[key]
+            self.assertEqual(row["signature_verdict"], "unknown")
+            self.assertTrue(row["signature_detail"].startswith(
+                "Could not test: handshake stopped after ClientHello before ServerHello;"
+            ))
+            self.assertIn("ML-DSA-65", row["signature_algorithms"])
+            self.assertNotIn("ML-DSA-65", row["signature_algorithms_cert"])
+            self.assertEqual(row["manual_review"]["status"], "interop_gap")
+            self.assertTrue((ROOT / row["manual_review"]["evidence"]).exists())
+        go_raw = json.loads((ROOT / "index/results/raw/2026-12-29/go-1.27-client-default-alpine.json").read_text())
+        go_log = go_raw["findings"][0]["signature_evidence"]["server_log"]
+        cert_algorithms = lib.parse_client_hello_signature_algorithms_cert(go_log)
+        self.assertNotIn("ML-DSA-65", cert_algorithms)
+        curl_raw = json.loads((ROOT / "index/results/raw/2026-12-29/curl-8.13-client-default-alpine.json").read_text())
+        curl_log = curl_raw["findings"][0]["signature_evidence"]["server_log"]
+        self.assertEqual(lib.parse_client_hello_signature_algorithms_cert(curl_log), [])
+        self.assertEqual(lib.client_handshake_stage("", "TLS alert: handshake failure."), "before_client_hello")
+        self.assertEqual(lib.client_handshake_stage(go_log, ""), "after_client_hello")
+
+    def test_manual_review_rule_for_client_offering_mldsa(self):
+        algorithms = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
+        detail = "Cannot verify an ML-DSA certificate: handshake failure."
+
+        def write_case(tmp: Path, manual: dict | None) -> Path:
+            raw_path = tmp / "raw.json"
+            raw_path.write_text(json.dumps({
+                "findings": [{
+                    "signature_verdict": "not_ready",
+                    "signature_detail": detail,
+                    "signature_evidence": {
+                        "client_stderr": "remote error: tls: handshake failure",
+                        "server_log": "no suitable signature algorithm",
+                        "signature_algorithms": algorithms,
+                        "signature_algorithms_cert": [],
+                    },
+                }],
+                "signature_test": {"signature_verdict": "not_ready", "signature_detail": detail},
+            }))
+            row = {
+                "key": "go/1.27/client/default/debian",
+                "role": "client",
+                "signature_verdict": "not_ready",
+                "signature_detail": detail,
+                "signature_algorithms": algorithms,
+                "mldsa_signature_algorithms": algorithms,
+                "signature_algorithms_cert": [],
+                "raw_report": str(raw_path),
+                "build_flags": "",
+            }
+            if manual is not None:
+                row["manual_review"] = manual
+            results_path = tmp / "latest.json"
+            results_path.write_text(json.dumps({
+                "schema_version": "1",
+                "generated_at": "2026-12-30T00:00:00Z",
+                "pq_doctor_version": "0.64.0",
+                "results": [row],
+            }))
+            return results_path
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            with self.assertRaises(SystemExit) as exc:
+                index_ci.validate_signature_evidence(write_case(tmp_path, None))
+            self.assertIn("requires manual_review", str(exc.exception))
+            manual = {
+                "status": "interop_gap",
+                "reason": "Go 1.27 omits ML-DSA from signature_algorithms_cert.",
+                "evidence": "index/results/evidence/go-1.27-mldsa-clienthello.md",
+                "reviewed_at": "2026-12-30",
+            }
+            index_ci.validate_signature_evidence(write_case(tmp_path, manual))
+
+    def test_requests_page_uses_usage_ranking_sources(self):
+        import build_index_site
+
+        page = build_index_site.render_requests([], "https://postquantumindex.org/")
+        self.assertIn("DB-Engines Ranking", page)
+        self.assertIn("W3Techs Technology Usage", page)
+        self.assertIn("DB-Engines Ranking #3", page)
+        self.assertIn("LiteSpeed Web Server", page)
+        self.assertIn("top 500", page)
+        self.assertIn("/data/popularity.json", page)
+        popularity = json.loads((lib.INDEX_DIR / "popularity.json").read_text())
+        counts = {source["id"]: source["entry_count"] for source in popularity["sources"]}
+        self.assertGreaterEqual(counts["db-engines"], 400)
+        self.assertGreaterEqual(counts["w3techs"], 500)
+
     def test_client_rows_record_hello_signature_algorithms(self):
         for row in lib.load_results()["results"]:
             if row.get("role") != "client":
@@ -913,12 +1003,12 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.0.8")
+        self.assertEqual(npm_pkg["version"], "1.0.9")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.0.8"', pyproject)
+        self.assertIn('version = "1.0.9"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.0.8"', init)
+        self.assertIn('__version__ = "1.0.9"', init)
         self.assertIn("def get(", init)
 
     def test_plan_chunks_matrix_under_github_job_limit(self):

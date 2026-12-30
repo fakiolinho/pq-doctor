@@ -124,6 +124,22 @@ def validate_signature_evidence(results_path: Path = lib.LATEST_PATH) -> None:
         evidence = _signature_evidence(raw or {})
         algorithms = row.get("signature_algorithms")
         mldsa_algorithms = row.get("mldsa_signature_algorithms")
+        review = row.get("manual_review")
+        if review is not None:
+            if not isinstance(review, dict):
+                errors.append(f"{key}: manual_review must be an object")
+                review = None
+            else:
+                for field in ("status", "reason", "evidence", "reviewed_at"):
+                    if not str(review.get(field) or "").strip():
+                        errors.append(f"{key}: manual_review.{field} is required")
+                evidence_ref = str(review.get("evidence") or "").strip()
+                if evidence_ref and not evidence_ref.startswith(("http://", "https://")):
+                    evidence_path = ROOT / evidence_ref
+                    if not evidence_path.exists():
+                        errors.append(f"{key}: manual_review.evidence does not exist: {evidence_ref}")
+                if not raw_path or not raw_path.exists():
+                    errors.append(f"{key}: manual_review row has no raw report")
         if role == "client":
             if not isinstance(algorithms, list):
                 errors.append(f"{key}: client row has no signature_algorithms list")
@@ -144,6 +160,10 @@ def validate_signature_evidence(results_path: Path = lib.LATEST_PATH) -> None:
                 evidence_list = evidence.get("signature_algorithms") if isinstance(evidence.get("signature_algorithms"), list) else []
                 if [str(item) for item in evidence_list] != algorithms_list:
                     errors.append(f"{key}: signature_algorithms does not match the raw report evidence")
+            if "ML-DSA-65" in mldsa_list and verdict == "not_ready" and not review:
+                errors.append(f"{key}: client offers ML-DSA-65 but not_ready requires manual_review")
+            if "under investigation" in detail.lower() and not review:
+                errors.append(f"{key}: under investigation detail requires manual_review")
         if verdict != "not_ready":
             continue
         if not detail:
@@ -153,6 +173,8 @@ def validate_signature_evidence(results_path: Path = lib.LATEST_PATH) -> None:
             errors.append(f"{key}: not_ready signature row has no raw report")
             continue
         raw_text = raw_path.read_text(encoding="utf-8")
+        if review is not None:
+            continue
         if detail not in _raw_strings(raw) and detail not in raw_text:
             errors.append(f"{key}: signature detail not found in raw report")
         if "ML-DSA-65 test certificate handshake failed" in detail:
