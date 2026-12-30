@@ -1166,6 +1166,7 @@ def render_overview(
         added = str(product.get("added_at") or "")
         parts.append(
             f'<li><a class="recent-link" href="{esc(product_latest_url(product))}">'
+            f'<span class="recent-check" aria-hidden="true">✓</span>'
             f'<span class="recent-name">{esc(product["name"])}</span>'
             f'<span class="recent-meta">{esc(added or "recent")}</span></a></li>'
         )
@@ -1176,6 +1177,7 @@ def render_overview(
         url = version_url(product, version) if version else product_latest_url(product)
         parts.append(
             f'<li><a class="recent-link" href="{esc(url)}">'
+            f'<span class="recent-check" aria-hidden="true">✓</span>'
             f'<span class="recent-name">{esc(product["name"])} {esc(version)}</span>'
             f'<span class="recent-meta">{esc(tested[:10])}</span></a></li>'
         )

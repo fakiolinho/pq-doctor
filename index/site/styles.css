@@ -398,11 +398,13 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .verify-receipt > p { margin: 0.55rem 0 0.35rem; }
 .receipt-note { margin: 0.75rem 0 0; }
 .home-recent { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.25rem 0 1.75rem; }
-.recent-col { border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); padding: 0.85rem 1rem; min-width: 0; }
-.recent-col h2 { font-size: 0.86rem; margin: 0 0 0.5rem; color: var(--fg); }
-.recent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
-.recent-link { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.28rem 0.35rem; border-radius: 0.4rem; text-decoration: none; color: var(--fg); font-size: 0.82rem; }
+.recent-col { border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); padding: 0.7rem 0.9rem 0.8rem; min-width: 0; }
+.home-recent .recent-col h2 { font-size: 0.86rem; margin: 0 0 0.45rem; padding-top: 0; color: var(--fg); }
+.home-recent .recent-list { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.home-recent .recent-list li { margin: 0; }
+.recent-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.45rem; padding: 0.28rem 0.35rem; border-radius: 0.4rem; text-decoration: none; color: var(--fg); font-size: 0.82rem; }
 .recent-link:hover { background: var(--surface-hover); }
+.recent-check { color: var(--ok-fg); font-size: 0.78rem; font-weight: 700; line-height: 1; }
 .recent-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-meta { color: var(--fg-faint); font-size: 0.74rem; white-space: nowrap; }
 .request-list { display: flex; flex-direction: column; gap: 0.5rem; margin: 1rem 0 1.5rem; }
