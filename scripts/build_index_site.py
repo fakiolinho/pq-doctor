@@ -794,6 +794,10 @@ def normalize_doi(value: Any) -> str:
     return text.strip()
 
 
+def configured_citation_doi(config: dict[str, Any]) -> str:
+    return normalize_doi(config.get("dataset_doi") or config.get("software_doi"))
+
+
 def citation_year(date: str) -> str:
     year = str(date or "")[:4]
     return year if year.isdigit() else "2026"
@@ -818,8 +822,18 @@ def dataset_citation(url: str, snapshot_date: str, short_sha: str, *, title: str
     )
 
 
-def dataset_bibtex(key: str, url: str, snapshot_date: str, short_sha: str, *, title: str = DATASET_TITLE, year: str = "") -> str:
+def dataset_bibtex(
+    key: str,
+    url: str,
+    snapshot_date: str,
+    short_sha: str,
+    *,
+    title: str = DATASET_TITLE,
+    year: str = "",
+    doi: Any = "",
+) -> str:
     year = year or citation_year(snapshot_date)
+    doi_value = normalize_doi(doi)
     return (
         f"@misc{{{key},\n"
         f"  author = {{{AUTHOR_BIBTEX}}},\n"
@@ -827,7 +841,8 @@ def dataset_bibtex(key: str, url: str, snapshot_date: str, short_sha: str, *, ti
         f"  year = {{{year}}},\n"
         f"  publisher = {{HelloWorld PC}},\n"
         f"  url = {{{url}}},\n"
-        f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
+        + (f"  doi = {{{doi_value}}},\n" if doi_value else "")
+        + f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
         "}"
     )
 
@@ -870,7 +885,7 @@ def render_cite_section(
     return "".join(parts)
 
 
-def product_citation_values(product: dict[str, Any], results: dict[str, dict[str, Any]], site_base: str) -> tuple[str, str]:
+def product_citation_values(product: dict[str, Any], results: dict[str, dict[str, Any]], site_base: str, *, doi: Any = "") -> tuple[str, str]:
     snapshot_date, short_sha = citation_snapshot()
     latest_version = lib.latest_version(product)
     chosen_case: dict[str, Any] | None = None
@@ -895,6 +910,7 @@ def product_citation_values(product: dict[str, Any], results: dict[str, dict[str
         short_sha,
         title=title,
         year=year,
+        doi=doi,
     )
     return plain, bib
 
@@ -1596,9 +1612,10 @@ def render_overview(
     parts.append(f'<script type="application/json" id="search-index">{search_json}</script>')
     snapshot_date, short_sha = citation_snapshot()
     home_url = site_base if site_base.endswith("/") else site_base + "/"
+    cite_doi = configured_citation_doi(config)
     parts.append(render_cite_section(
         plain_text=dataset_citation(home_url, snapshot_date, short_sha),
-        bibtex=dataset_bibtex("pqindex_dataset", home_url, snapshot_date, short_sha),
+        bibtex=dataset_bibtex("pqindex_dataset", home_url, snapshot_date, short_sha, doi=cite_doi),
         cff_href="/data/CITATION.cff",
         dataset_doi=config.get("dataset_doi"),
         software_doi=config.get("software_doi"),
@@ -3561,7 +3578,7 @@ def render_product_page(
         f'<a href="/{esc(product["id"])}/feed.xml">RSS feed</a> · '
         '<a href="/data/latest.json">JSON API</a>.</p></div>'
     )
-    cite_plain, cite_bibtex = product_citation_values(product, results, site_base)
+    cite_plain, cite_bibtex = product_citation_values(product, results, site_base, doi=configured_citation_doi(config))
     parts.append(render_cite_section(
         plain_text=cite_plain,
         bibtex=cite_bibtex,
@@ -4464,6 +4481,8 @@ def render_report(
 ) -> str:
     report_config = config or {}
     dataset_doi = normalize_doi(report_config.get("dataset_doi"))
+    software_doi = normalize_doi(report_config.get("software_doi"))
+    report_cite_doi = dataset_doi or software_doi
     status = str(report.get("status") or "verified")
     status_label = report_status_label(status)
     status_class = "status-ready" if status == "verified" else "status-unknown"
@@ -4482,6 +4501,7 @@ def render_report(
         short_sha,
         title=report_title,
         year=report_year,
+        doi=report_cite_doi,
     )
     body = (
         f'<div class="eyebrow">{esc(status_label)} · {esc(report["published_at"])}</div>'
@@ -4504,7 +4524,7 @@ def render_report(
             bibtex=cite_bibtex,
             cff_href="/data/CITATION.cff",
             dataset_doi=dataset_doi,
-            software_doi=report_config.get("software_doi"),
+            software_doi=software_doi,
             copy_prefix=f"cite-report-{report['slug']}",
             include_software_link=True,
         )
@@ -4525,7 +4545,7 @@ def render_report(
         citation_title=report["title"],
         citation_author="Fakiolas, Marios",
         citation_publication_date=str(report["published_at"]),
-        citation_doi=dataset_doi,
+        citation_doi=report_cite_doi,
         og_image=(
             SOCIAL_CARD_REPORT_CRYPTO_POLICY
             if report["slug"] == CRYPTO_POLICY_REPORT_SLUG
@@ -4888,8 +4908,11 @@ def render_llms_txt(
     reports: list[dict[str, Any]],
     latest: dict[str, Any],
     site_base: str,
+    config: dict[str, Any] | None = None,
 ) -> str:
     base = site_base.rstrip("/") + "/"
+    cite_doi = configured_citation_doi(config or {})
+    cite_suffix = f"; DOI https://doi.org/{cite_doi}" if cite_doi else ""
     lines = [
         "# Post-Quantum Index",
         "",
@@ -4916,7 +4939,7 @@ def render_llms_txt(
         "",
         f"- [v1 index JSON]({base}data/v1/index.json): compact versioned dataset (schema `postquantumindex.verdicts` v1)",
         f"- [Data page]({base}data/): raw reports, history, usage weights, signed snapshot and verification commands",
-        f"- [Citation]({base}data/#cite): cite one measured row; dataset CITATION.cff at {base}data/CITATION.cff and software CITATION.cff at https://github.com/fakiolinho/pq-doctor/blob/main/CITATION.cff",
+        f"- [Citation]({base}data/#cite): cite one measured row; dataset CITATION.cff at {base}data/CITATION.cff and software CITATION.cff at https://github.com/fakiolinho/pq-doctor/blob/main/CITATION.cff{cite_suffix}",
         f"- [JSON Schema]({base}data/v1/schema.json): schema for the compact v1 dataset",
         f"- [Signed snapshot]({base}data/signed/snapshot.json): manifest of every published data file; Ed25519 and ML-DSA-65 signatures",
         f"- [pqstatus cross-check]({base}reports/pqstatus-cross-check/): independent comparison dataset",
@@ -5083,9 +5106,10 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
     snapshot_date, short_sha = citation_snapshot()
     data_url = f"{site_base}data/"
     dataset_doi = normalize_doi(config.get("dataset_doi"))
+    data_cite_doi = configured_citation_doi(config)
     parts.append(render_cite_section(
         plain_text=dataset_citation(data_url, snapshot_date, short_sha),
-        bibtex=dataset_bibtex("pqindex_dataset", data_url, snapshot_date, short_sha),
+        bibtex=dataset_bibtex("pqindex_dataset", data_url, snapshot_date, short_sha, doi=data_cite_doi),
         cff_href="/data/CITATION.cff",
         dataset_doi=config.get("dataset_doi"),
         software_doi=config.get("software_doi"),
@@ -5371,7 +5395,7 @@ def main() -> int:
     write_file(SITE / "robots.txt", render_robots_txt(base))
     write_file(SITE / "manifest.webmanifest", render_manifest())
     write_file(SITE / ".well-known" / "security.txt", render_security_txt(base))
-    write_file(SITE / "llms.txt", render_llms_txt(products, results, reports, latest, base))
+    write_file(SITE / "llms.txt", render_llms_txt(products, results, reports, latest, base, config))
     write_file(SITE / "llms-full.txt", render_llms_full(products, results, reports, latest, base))
     latest_date = str(latest.get("generated_at") or now.isoformat())[:10]
     sitemap_entries: list[tuple[str, str]] = []

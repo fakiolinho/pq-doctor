@@ -874,6 +874,13 @@ def make_data_page(
             f"> {attribution}. {config.get('data_license', 'CC BY 4.0')}. "
             f"{site_url(config)}data/",
             "",
+        ]
+    )
+    software_doi = str(config.get("software_doi") or "").strip()
+    if software_doi:
+        lines.extend([f"Software DOI (pq-doctor): https://doi.org/{software_doi}", ""])
+    lines.extend(
+        [
             "Raw pq-doctor reports are stored beside the result data in the repository under `index/results/raw/` "
             "and linked from each product page.",
             "",

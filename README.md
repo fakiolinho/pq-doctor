@@ -29,6 +29,8 @@
   <a href="https://github.com/marketplace/actions/pq-doctor"><img alt="GitHub Marketplace" src="https://img.shields.io/badge/GitHub%20Marketplace-pq--doctor-blue?logo=github"></a>
 </p>
 
+[![DOI](https://zenodo.org/badge/github/1484860669.svg)](https://doi.org/10.5281/zenodo.25815052)
+
 <!-- screenshot:scan -->
 <p align="center"><img src="docs/assets/scan.svg" alt="pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 PQ ready, 8 not PQ ready, 1 info" width="860"></p>
 
@@ -380,7 +382,7 @@ If a row is wrong, open a "wrong verdict" issue. Those are fixed first.
 
 If you use pq-doctor in research, documentation or policy work, cite the software:
 
-> Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer* (Version 0.65.4) [Computer software]. HelloWorld PC. https://github.com/fakiolinho/pq-doctor
+> Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer* (Version 0.65.4) [Computer software]. HelloWorld PC. https://doi.org/10.5281/zenodo.25815052
 
 Machine-readable software metadata is in [CITATION.cff](CITATION.cff); the [How to cite](https://fakiolinho.github.io/pq-doctor/how-to-cite/) page has BibTeX and measured-row examples. Dataset: Fakiolas, M. (2026). *Post-Quantum Index: measured post-quantum readiness of software versions* [Dataset]. HelloWorld PC. https://postquantumindex.org/data/ (CC BY 4.0; [CITATION.cff](index/CITATION.cff)).
 
