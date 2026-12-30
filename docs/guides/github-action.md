@@ -103,7 +103,7 @@ third-party probe if you want to notice changes without blocking PRs:
 |---|---|---|
 | `command` | `scan` | The pq-doctor command: `audit`, `scan`, `code`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
 | `args` | `--strict --fix` for `scan`, empty otherwise | Arguments for that command, as one shell string |
-| `version` | action tag | Version to install, for example `0.65.3`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
+| `version` | action tag | Version to install, for example `0.65.4`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
 | `install-dir` | runner temp | Where to install the binary |
 | `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
 | `summary` | `true` | Append the compact Markdown result to the GitHub Actions job summary |
@@ -122,7 +122,7 @@ third-party probe if you want to notice changes without blocking PRs:
         with:
           command: scan
           args: --min-coverage 80 --fix
-          version: 0.65.3
+          version: 0.65.4
 ```
 
 Start with `--min-coverage` and raise it as rows turn green; switch to
@@ -197,7 +197,7 @@ jobs:
 
 `uses: fakiolinho/pq-doctor@v0.65.3` pins the action to the release tag. For a
 fully immutable pin, use the tag's commit SHA. `version` pins the binary; it
-defaults to the version in the action ref (`v0.65.3` installs `0.65.3`), so the
+defaults to the version in the action ref (`v0.65.3` installs `0.65.4`), so the
 action ref and the binary stay in lockstep. Set `version` explicitly when the
 action ref isn't a version tag (a branch or a commit SHA).
 

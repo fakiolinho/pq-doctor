@@ -9,7 +9,7 @@ Comment on pull requests with Post-Quantum Index verdicts and optionally open ev
 Add this to the `script` section of `bitbucket-pipelines.yml`:
 
 ```yaml
-- pipe: docker://ghcr.io/fakiolinho/pq-bot:0.65.3
+- pipe: docker://ghcr.io/fakiolinho/pq-bot:0.65.4
   variables:
     MODE: comment
     CONFIG: .github/pq.yml
@@ -46,7 +46,7 @@ pipelines:
     '**':
       - step:
           script:
-            - pipe: docker://ghcr.io/fakiolinho/pq-bot:0.65.3
+            - pipe: docker://ghcr.io/fakiolinho/pq-bot:0.65.4
               variables:
                 MODE: comment
 ```
@@ -59,7 +59,7 @@ pipelines:
     pq-bot-upgrade:
       - step:
           script:
-            - pipe: docker://ghcr.io/fakiolinho/pq-bot:0.65.3
+            - pipe: docker://ghcr.io/fakiolinho/pq-bot:0.65.4
               variables:
                 MODE: upgrade
 ```

@@ -14,7 +14,7 @@ Machine-readable metadata is in
 [CITATION.cff](https://github.com/fakiolinho/pq-doctor/blob/main/CITATION.cff).
 
 > Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer*
-> (Version 0.65.3) [Computer software]. HelloWorld PC.
+> (Version 0.65.4) [Computer software]. HelloWorld PC.
 > https://github.com/fakiolinho/pq-doctor
 
 ```bibtex
@@ -22,7 +22,7 @@ Machine-readable metadata is in
   author = {Fakiolas, Marios},
   title = {pq-doctor: post-quantum readiness audit, layer by layer},
   year = {2026},
-  version = {0.65.3},
+  version = {0.65.4},
   publisher = {HelloWorld PC},
   url = {https://github.com/fakiolinho/pq-doctor},
   note = {MIT licensed}

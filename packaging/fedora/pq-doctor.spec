@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           pq-doctor
-Version:        0.65.3
+Version:        0.65.4
 Release:        1%{?dist}
 Summary:        Post-quantum readiness audit for servers, endpoints, containers and cloud
 License:        MIT
@@ -65,6 +65,8 @@ install -d %{buildroot}%{_datadir}/bash-completion/completions \
 %{_mandir}/man1/pq-doctor.1.gz
 
 %changelog
+* Thu Dec 31 2026 Marios Fakiolas <fakiolinho@users.noreply.github.com> - 0.65.4-1
+- Update to 0.65.4
 * Wed Dec 30 2026 Marios Fakiolas <fakiolinho@users.noreply.github.com> - 0.65.3-1
 - Update to 0.65.3
 * Wed Dec 30 2026 Marios Fakiolas <fakiolinho@users.noreply.github.com> - 0.65.1-1

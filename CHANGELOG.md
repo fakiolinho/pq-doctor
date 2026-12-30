@@ -4,11 +4,13 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
-## Unreleased
+## 0.65.4 - 2026-12-31
 
 ### Added
 
 - Workflow release-version check tied to tags (`scripts/check_workflow_versions.py`), version threshold file `index/version_thresholds.yaml` with documented/measured evidence and generator conflict checks, base-image `decided_by` lookup, Node/Go verdicts from the version table, and mobile workflow version checks.
+- **Citable software and dataset.** Software citation metadata in `CITATION.cff` and `.zenodo.json`; dataset citation in `index/CITATION.cff` with `index/DATASET.md` and a deterministic `scripts/build_dataset_deposit.py` deposit bundle; "Cite this" plain-text and BibTeX blocks on the index home, product, report and data pages; report Scholar meta tags; Dataset and SoftwareSourceCode JSON-LD; citation metadata in the README, docs, `llms.txt` and npm/PyPI packages.
+- **Dynamic mobile case dispatch.** `.github/workflows/index-mobile.yml` builds the matrix for single-case dispatch so unrelated mobile cases are not queued.
 
 ## 0.65.3 - 2026-12-30
 
