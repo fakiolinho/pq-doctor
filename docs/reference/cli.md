@@ -15,6 +15,7 @@ By default pq-doctor contacts nothing beyond the machine it runs on and needs no
 | `scan` | Audit this machine from the inside (the default when no command is given) | [Audit this machine](../guides/host-audit.md) |
 | `heal [--from <FILE>]` | Fix plan for this host, or for a saved `--json` report | [Fix what's red](../guides/heal.md) |
 | `probe <TARGETS>...` | Probe endpoints | [Probe endpoints](../guides/probing.md) |
+| `http <URL>` | Send an HTTPS request that requires post-quantum key exchange; nothing is sent before a PQ TLS 1.3 handshake and certificate verification | [HTTP requests](http.md), [guide](../guides/pq-only-requests.md) |
 | `docker [CONTAINERS]...` | Audit running containers from the host: Docker, Podman, nerdctl (containerd) or Incus (`--engine`); `--no-exec`: without exec'ing into them | [Docker](../guides/docker.md), [Other runtimes](../guides/orchestrators.md#podman-containerd-and-incus) |
 | `image <REF\|FILE\|->` | Audit a container image without running it: a `docker save` or OCI archive, an OCI layout directory, stdin, or an image the local Docker daemon has | [Container images](../guides/images.md) |
 | `cluster` | Audit the current kubectl context's cluster from here: runs `k8s` there as a short-lived Job and prints its report. Also `kubectl pq-doctor` (krew) | [Kubernetes](../guides/kubernetes.md#kubectl-pq-doctor) |
@@ -116,6 +117,10 @@ The fix plan for this host (it runs the same audit as `scan` and takes its `--ss
 | `--from <FILE>` | Heal a report saved with `--json` instead of auditing this host (not with the host audit options or `--timeout`: nothing is audited) |
 | `--brief` | The summary and one line per action, without the commands |
 | `--json` | The report with a `fix` per row, plus the ranked `actions` ([JSON output](json.md)) |
+
+## `http`
+
+`pq-doctor http <URL>` sends one HTTPS request that requires post-quantum key exchange: no request bytes leave the machine until TLS 1.3 completes with an allowed PQ group and the certificate is verified. It has its own options (`-X/--request`, `-I/--head`, `-d/--data`, `-H/--header`, `-L/--location`, `--groups`, `--cacert`, `--sni`, `--connect-timeout`, `--max-time`, `--fail`) and its own exit codes; see the [HTTP reference](http.md) and the [guide](../guides/pq-only-requests.md). `--json` prints the HTTP result object rather than the report envelope, and `-o/--output` writes the response body.
 
 ## `probe`
 
@@ -528,6 +533,7 @@ Both are generated from the same definition as `--help`, so they always match th
 | 0 | Success (and, with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold). Also `--help`, `--version` and `--plan` |
 | 1 | pq-doctor failed: bad arguments or an option the command doesn't take (a usage error), unreadable input, no Kubernetes credentials, a contact air-gapped mode refuses (`--online`, a target elsewhere), an image archive a limit refuses, or a `push` the server didn't accept |
 | 2 | `--strict` and at least one row is not PQ ready (for `logs`: at least one classical connection), or coverage is below `--min-coverage` (`bundle` and `attest` included). For `verify`: the evidence pack did not verify; an attestation is expired, tampered or missing its required ML-DSA-65 signature; an assessor endorsement is invalid or misses `--assessor-key`; a transparency statement is invalid, mismatched or revoked; the policy gate rejects the pack; or live re-verification finds a mismatched target. For `verify-report`: the report did not verify (unsigned, changed, wrong key or bad co-signature). For `diff --fail-on-new`: a new non-PQ-ready row or a regression |
-| 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing) |
+| 3 | `--strict` or `--min-coverage`, and nothing to judge: no row is `pq`, `partial`, `not_pq` or `unknown` (a log without `$ssl_curve`, a capture without handshakes, a scan that found nothing). For `http`: TLS failed for another reason (certificate, name, or TLS 1.3 unsupported). For `http`, 2 also means PQ refused |
+| 4 | `http --fail` only: HTTP response status 400 or above (the request was sent) |
 
 Partly ready, unknown and info rows don't fail `--strict`; partly ready and unknown rows do count against `--min-coverage`. A usage error is never 2, so a typo in a CI flag can't pass for "not PQ ready".

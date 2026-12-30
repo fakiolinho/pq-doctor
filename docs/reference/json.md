@@ -1,6 +1,6 @@
 # JSON output
 
-Every audit command prints the same shape with `--json` (or `--format json`, the same thing; add `-o report.json` to write it to a file), `logs` and `heal` included. The shape is published as a JSON Schema: [`report.schema.json`](report.schema.json) (draft 2020-12), and `schema_version` says which version of it a report follows. `diff --json` prints its own comparison document ([below](#diff-reports-diff)).
+Every audit command prints the same shape with `--json` (or `--format json`, the same thing; add `-o report.json` to write it to a file), `logs` and `heal` included. `pq-doctor http --json` is the exception: it prints the request result object described under [HTTP requests](#http-requests-http). The shape is published as a JSON Schema: [`report.schema.json`](report.schema.json) (draft 2020-12), and `schema_version` says which version of it a report follows. `diff --json` prints its own comparison document ([below](#diff-reports-diff)).
 
 ```json
 {
@@ -202,6 +202,25 @@ Each report's `hostname` and `os` describe the machine that made it, which is th
 | `changes[]` | array | One entry per changed row: `kind` (`new`, `regressed`, `fixed`, `improved`, `changed` or `removed`), `asset`, `id`, `layer`, `check`, `before` (or `null`), `after` (or `null`), each side with `status` and `detail`, and `fix` (the remedy summary when the row has one) |
 
 Rows are matched by asset and finding id, falling back to check + layer when an id is missing or changed (for fleet reports, the asset comes from each finding). `unchanged` rows are not listed in `changes[]`.
+
+## HTTP requests (`http`)
+
+`pq-doctor http URL --json` prints this object to stdout instead of the response body, with the same exit code as without `--json`:
+
+```json
+{
+  "url": "https://postquantumindex.org/",
+  "final_url": "https://postquantumindex.org/",
+  "method": "GET",
+  "hops": [
+    { "host": "postquantumindex.org", "method": "GET", "group": "X25519MLKEM768", "tls_version": "TLS 1.3", "cipher": "TLS13_AES_256_GCM_SHA384", "status": 200, "request_body_bytes": 0 }
+  ],
+  "pq": true,
+  "error": null
+}
+```
+
+On failure `error` is `{ "kind": "pq_refused" | "tls" | "certificate" | "network" | "timeout" | "redirect" | "http_status" | "usage", "detail": string, "bytes_sent": integer, "hop": integer }`, and `pq` says whether the connection negotiated post-quantum key exchange. The object is defined as `$defs.http` (title `http`) in [`report.schema.json`](report.schema.json).
 
 ## Signed reports
 

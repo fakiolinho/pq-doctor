@@ -6,6 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **`pq-doctor http` command.** Sends an HTTPS request that requires post-quantum key exchange: no request line, header or body leaves the machine until TLS 1.3 completes with an allowed post-quantum group and the certificate is verified, with no classical fallback and no retries. Supports body input, custom headers, redirects with per-hop verification, stable exit codes, JSON output, `--cacert`/`--sni`, and reference/guide docs with failure texts generated from the same message source as the binary.
 - **JavaScript stack coverage in `pq-doctor scan`.** Adds outbound rows for `npm`, `Yarn` and `pnpm` (using the Node.js TLS runtime they run on), plus `Bun` (BoringSSL) and `Deno` (Rust TLS), with `--online` handshake testing, heal plans and docs.
 
 ### Fixed

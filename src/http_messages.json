@@ -1,0 +1,236 @@
+{
+  "summary": "Send an HTTPS request that requires post-quantum key exchange",
+  "scope": "Requires post-quantum key exchange. Certificates and signatures are still classical on almost every public server and are verified as usual.",
+  "online_fallback": "See https://postquantumindex.org/endpoints/ for measured services.",
+  "exit_codes": [
+    {
+      "code": 0,
+      "meaning": "request completed; a post-quantum group was negotiated on every hop",
+      "sent": "the request was sent"
+    },
+    {
+      "code": 1,
+      "meaning": "usage error, DNS failure, timeout, I/O error, redirect not followed",
+      "sent": "nothing or only earlier hops, as the failure says"
+    },
+    {
+      "code": 2,
+      "meaning": "server refused post-quantum key exchange; nothing was sent to it",
+      "sent": "nothing"
+    },
+    {
+      "code": 3,
+      "meaning": "TLS failed for another reason (certificate, name, TLS 1.3 unsupported)",
+      "sent": "nothing"
+    },
+    {
+      "code": 4,
+      "meaning": "HTTP status 400 or above, only with --fail",
+      "sent": "the request was sent"
+    }
+  ],
+  "failures": [
+    {
+      "id": "pq_refused",
+      "heading": "PQ refused (exit 2)",
+      "template": "{mark} {host} did not negotiate post-quantum key exchange\n  offered:  {groups}\n  server:   {server}\n  sent:     nothing. No headers or body left this machine.\n  next:     pq-doctor probe {host}   to see what it does support",
+      "sample": {
+        "host": "github.com",
+        "groups": "X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024",
+        "server": "HandshakeFailure (alert 40)"
+      },
+      "means": "The server would not select any post-quantum key-exchange group, so the handshake stopped before any HTTP request was written.",
+      "action": "Run `pq-doctor probe github.com` to see what the server supports, or see https://postquantumindex.org/endpoints/ for measured services."
+    },
+    {
+      "id": "pq_refused_hop",
+      "heading": "Redirect hop refuses PQ (exit 2)",
+      "template": "{mark} hop {hop} ({host}) did not negotiate post-quantum key exchange\n{hop_lines}\n  sent:     your {method} body went to hop {earlier} only. Nothing was sent to hop {hop}.\n  next:     pq-doctor probe {host}",
+      "sample": {
+        "hop": "2",
+        "host": "legacy.example.com",
+        "hop_lines": "  hop 1:    example.com \u00b7 X25519MLKEM768 \u00b7 302",
+        "method": "GET",
+        "earlier": "1"
+      },
+      "means": "A redirect sent the request to another host that refused post-quantum key exchange; no request bytes reached that hop.",
+      "action": "Run `pq-doctor probe legacy.example.com` to check what it supports."
+    },
+    {
+      "id": "cert_name_mismatch",
+      "heading": "Certificate invalid or name mismatch (exit 3)",
+      "template": "{mark} {host}: certificate not valid for this name\n  key exchange: {group} was negotiated\n  sent:     nothing. The request is only sent after the certificate is\n            verified.\n  next:     --sni <name> if the name differs, or --cacert <file> for a\n            private CA",
+      "sample": {
+        "host": "wrong.example.com",
+        "group": "X25519MLKEM768"
+      },
+      "means": "The post-quantum key exchange completed, but the certificate was not valid for the requested name, so the request was never written.",
+      "action": "Use `--sni <name>` if the certificate is for another name, or `--cacert <file>` for a private CA."
+    },
+    {
+      "id": "cert_untrusted",
+      "heading": "Untrusted certificate issuer (exit 3)",
+      "template": "{mark} {host}: certificate issuer is not trusted\n  key exchange: {group} was negotiated\n  sent:     nothing. The request is only sent after the certificate is\n            verified.\n  next:     --cacert <file> for a private CA",
+      "sample": {
+        "host": "internal.example.com",
+        "group": "X25519MLKEM768"
+      },
+      "means": "The post-quantum key exchange completed, but the certificate chain is not rooted in the public trust store, so the request was never written.",
+      "action": "Pass the private CA certificate with `--cacert <file>`; there is no flag to skip verification."
+    },
+    {
+      "id": "cert_invalid",
+      "heading": "Other certificate failure (exit 3)",
+      "template": "{mark} {host}: certificate is not valid\n  key exchange: {group} was negotiated\n  sent:     nothing. The request is only sent after the certificate is\n            verified.",
+      "sample": {
+        "host": "expired.example.com",
+        "group": "X25519MLKEM768"
+      },
+      "means": "The post-quantum key exchange completed, but certificate validation failed, so the request was never written.",
+      "action": "Check the certificate and the trust store, or use `--cacert <file>` for a private CA."
+    },
+    {
+      "id": "tls13_unsupported",
+      "heading": "TLS 1.3 not supported (exit 3)",
+      "template": "{mark} {host} does not support TLS 1.3\n  Post-quantum key exchange needs TLS 1.3.\n  sent:     nothing. No headers or body left this machine.",
+      "sample": {
+        "host": "tls12.example.com"
+      },
+      "means": "The server does not negotiate TLS 1.3, which TLS post-quantum key exchange requires, so no request was written.",
+      "action": "Upgrade or enable TLS 1.3 on the server; the command never falls back to TLS 1.2."
+    },
+    {
+      "id": "network_refused",
+      "heading": "Network failure before the request (exit 1)",
+      "template": "{mark} {host}: connection refused\n  sent:     nothing. No headers or body left this machine.",
+      "sample": {
+        "host": "127.0.0.1:4443"
+      },
+      "means": "The TCP connection was refused before TLS began, so no request bytes left the machine.",
+      "action": "Check the host, port and whether the server is listening."
+    },
+    {
+      "id": "network_dns",
+      "heading": "DNS failure before the request (exit 1)",
+      "template": "{mark} {host}: DNS lookup failed\n  sent:     nothing. No headers or body left this machine.",
+      "sample": {
+        "host": "no-such-host.invalid"
+      },
+      "means": "The host name could not be resolved, so no connection or request was made.",
+      "action": "Check the spelling of the host name and DNS configuration."
+    },
+    {
+      "id": "network_timeout",
+      "heading": "Timeout before the request (exit 1)",
+      "template": "{mark} {host}: timed out after {seconds}s\n  sent:     nothing. No headers or body left this machine.",
+      "sample": {
+        "host": "slow.example.com",
+        "seconds": "10"
+      },
+      "means": "The connection or TLS handshake did not finish before the timeout, so no request was written.",
+      "action": "Raise `--connect-timeout` or `--max-time`, or check the network path."
+    },
+    {
+      "id": "after_request_closed",
+      "heading": "Failure after the request was written (exit 1)",
+      "template": "{mark} {host}: connection closed while reading the response\n  key exchange: {group}\n  sent:     your {method} request and {bytes} byte body were sent. The server\n            may have acted on it.\n  next:     check the resource before repeating. pq-doctor does not retry.",
+      "sample": {
+        "host": "api.example.com",
+        "group": "X25519MLKEM768",
+        "method": "POST",
+        "bytes": "12"
+      },
+      "means": "The verified TLS connection closed after the request bytes were written, so the server may have acted on the request.",
+      "action": "Check the resource before repeating; pq-doctor never retries automatically."
+    },
+    {
+      "id": "redirect_not_followed",
+      "heading": "Redirect not followed (exit 1)",
+      "template": "{mark} {host}: {status} redirect on {method} not followed\n  sent:     your {method} request and {bytes} byte body were sent to {host}.\n  next:     repeat the request against {location} if intended",
+      "sample": {
+        "host": "example.com",
+        "status": "302",
+        "method": "POST",
+        "bytes": "12",
+        "location": "https://example.com/other"
+      },
+      "means": "A 301 or 302 response to a non-GET/HEAD method was not followed, because the method or body could change.",
+      "action": "Repeat the request against the Location if that is intended."
+    },
+    {
+      "id": "redirect_to_http",
+      "heading": "Redirect to http:// refused (exit 1)",
+      "template": "{mark} hop {hop} ({host}): redirect to {url} is not allowed; every hop must use HTTPS\n{hop_lines}\n  sent:     your {method} body went to hop {earlier} only. Nothing was sent to hop {hop}.",
+      "sample": {
+        "hop": "2",
+        "host": "plain.example.com",
+        "url": "http://plain.example.com/",
+        "hop_lines": "  hop 1:    example.com \u00b7 X25519MLKEM768 \u00b7 302",
+        "method": "GET",
+        "earlier": "1"
+      },
+      "means": "A redirect pointed at plain HTTP, so the next hop was refused before any socket was opened.",
+      "action": "Use an HTTPS URL for the redirect target."
+    },
+    {
+      "id": "too_many_redirects",
+      "heading": "Too many redirects (exit 1)",
+      "template": "{mark} {host}: too many redirects (maximum 10 hops)\n{hop_lines}\n  sent:     your {method} body went to hop {earlier} only. Nothing was sent to hop {hop}.",
+      "sample": {
+        "host": "loop.example.com",
+        "hop_lines": "  hop 1:    example.com \u00b7 X25519MLKEM768 \u00b7 302",
+        "method": "GET",
+        "earlier": "1",
+        "hop": "2"
+      },
+      "means": "The redirect chain exceeded the maximum of 10 hops, so no further hop was contacted.",
+      "action": "Fix the redirect loop or pass the final URL directly."
+    },
+    {
+      "id": "http_status",
+      "heading": "HTTP status with --fail (exit 4)",
+      "template": "{mark} {host}: HTTP {status}\n  key exchange: {group}\n  sent:     your {method} request and {bytes} byte body were sent.",
+      "sample": {
+        "host": "api.example.com",
+        "status": "500",
+        "group": "X25519MLKEM768",
+        "method": "POST",
+        "bytes": "12"
+      },
+      "means": "The request was sent over a verified post-quantum connection, but the response status was 400 or above and --fail was given.",
+      "action": "Check the HTTP response and the resource; the body is not printed when --fail turns it into a failure."
+    },
+    {
+      "id": "network_other",
+      "heading": "Other network failure before the request (exit 1)",
+      "template": "{mark} {host}: connection failed\n  sent:     nothing. No headers or body left this machine.",
+      "sample": {
+        "host": "example.com"
+      },
+      "means": "The TCP connection failed before TLS began, so no request bytes left the machine.",
+      "action": "Check the host, port and network path."
+    },
+    {
+      "id": "tls_other",
+      "heading": "Other TLS failure (exit 3)",
+      "template": "{mark} {host}: TLS handshake failed\n  sent:     nothing. No headers or body left this machine.",
+      "sample": {
+        "host": "example.com"
+      },
+      "means": "The TLS handshake failed before certificate verification finished, so no request bytes left the machine.",
+      "action": "Check the server's TLS configuration and the selected TLS library."
+    },
+    {
+      "id": "no_allowed_group",
+      "heading": "No allowed post-quantum group negotiated (exit 3)",
+      "template": "{mark} {host}: did not negotiate an allowed post-quantum group\n  offered:  {groups}\n  server:   selected {selected}\n  sent:     nothing. No headers or body left this machine.",
+      "sample": {
+        "host": "example.com",
+        "groups": "X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024",
+        "selected": "X25519"
+      },
+      "means": "The handshake completed without selecting one of the post-quantum groups the command offered, so the request was not written.",
+      "action": "Check the server's TLS group configuration; pq-doctor only accepts the listed post-quantum groups."
+    }
+  ]
+}

@@ -1283,6 +1283,53 @@ pub fn pcap(ctx: &Ctx, files: &[&Path], probe: bool, targets: Option<&[(String, 
     p
 }
 
+/// `http`: one named HTTPS URL; every redirect hop stays HTTPS.
+pub fn http(
+    ctx: &Ctx,
+    url: &str,
+    groups: Option<&str>,
+    cacert: Option<&Path>,
+    connect_timeout: u64,
+    max_time: u64,
+) -> Plan {
+    let mut p = Plan {
+        command: s("http"),
+        reads: vec![s("nothing")],
+        runs: vec![s("nothing")],
+        local_connections: vec![],
+        outbound: vec![],
+        inbound: vec![s(NO_INBOUND)],
+        network: network(ctx),
+        writes: vec![s(match (ctx.output, ctx.format) {
+            (Some(path), _) => format!(
+                "{} (the response body; --json writes JSON to stdout)",
+                path.display()
+            ),
+            (None, "json") => s("the JSON result object goes to stdout"),
+            (None, _) => s("the response body goes to stdout"),
+        })],
+        privileges: vec![s("none: no root or extra privilege is needed")],
+    };
+    if let Some(ca) = cacert {
+        p.reads.push(format!(
+            "{} (PEM trust anchors used instead of the web roots)",
+            ca.display()
+        ));
+    }
+    let group_list = groups.unwrap_or("X25519MLKEM768,SecP256r1MLKEM768,SecP384r1MLKEM1024");
+    match crate::http::parse_plan_url(url) {
+        Ok((host, port)) => {
+            let gate = if refused(ctx, &host) { REFUSED } else { "" };
+            p.outbound.push(format!(
+                "{gate}{}:{}/tcp: one TLS 1.3 handshake offering only post-quantum groups ({group_list}), certificate verification on, then one HTTP/1.1 request; connect timeout {connect_timeout}s, max time {max_time}s. With -L each redirect hop is contacted the same way, at most 10 hops",
+                host, port
+            ));
+        }
+        Err(e) => p.outbound.push(format!("{url}: not contacted ({e})")),
+    }
+    p
+}
+
 /// `trace-server`: the one command that listens.
 pub fn trace_server(
     ctx: &Ctx,
