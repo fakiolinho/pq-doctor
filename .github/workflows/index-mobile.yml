@@ -37,21 +37,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.m.outputs.android }}
+      ios: ${{ steps.m.outputs.ios }}
+    steps:
+      - id: m
+        env:
+          API_LEVEL: ${{ inputs.api_level }}
+          IMAGE_FLAVOR: ${{ inputs.image_flavor }}
+          IOS_VERSION: ${{ inputs.ios_version }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          api = [29,30,31,32,33,34,35,36]
+          android = [{"api_level": a, "image_flavor": "google_apis"} for a in api]
+          android += [{"api_level": 36, "image_flavor": "aosp"}, {"api_level": 36, "image_flavor": "google_play"}]
+          if os.environ.get("API_LEVEL"):
+              a = int(os.environ["API_LEVEL"]); f = os.environ.get("IMAGE_FLAVOR") or "google_apis"
+              android = [{"api_level": a, "image_flavor": f}]
+          ios = [{"ios_version": "18", "runner": "macos-15"}, {"ios_version": "26", "runner": "macos-26"}]
+          if os.environ.get("IOS_VERSION"):
+              ios = [x for x in ios if x["ios_version"] == os.environ["IOS_VERSION"]]
+          print("android=" + json.dumps(android, separators=(",", ":")))
+          print("ios=" + json.dumps(ios, separators=(",", ":")))
+          PY
   android:
+    needs: plan
+    if: ${{ needs.plan.outputs.android != '[]' }}
     name: Android emulator API ${{ matrix.api_level }} ${{ matrix.image_flavor }}
-    if: ${{ !inputs.api_level || (matrix.api_level == fromJSON(inputs.api_level) && matrix.image_flavor == inputs.image_flavor) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        api_level: [29, 30, 31, 32, 33, 34, 35, 36]
-        image_flavor: [google_apis]
-        include:
-          - api_level: 36
-            image_flavor: aosp
-          - api_level: 36
-            image_flavor: google_play
+        include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
       - name: Check release exists
         run: |
@@ -155,18 +176,15 @@ jobs:
           retention-days: 30
 
   ios:
+    needs: plan
+    if: ${{ needs.plan.outputs.ios != '[]' }}
     name: iOS Simulator ${{ matrix.ios_version }} (${{ matrix.runner }})
-    if: ${{ !inputs.ios_version || matrix.ios_version == inputs.ios_version }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - ios_version: "18"
-            runner: macos-15
-          - ios_version: "26"
-            runner: macos-26
+        include: ${{ fromJSON(needs.plan.outputs.ios) }}
     steps:
       - name: Check release exists
         run: |
