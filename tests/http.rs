@@ -5,7 +5,7 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -1531,4 +1531,37 @@ fn docs_match_shared_messages_and_exit_table() {
         );
         assert!(help.contains(&line), "help missing {line}");
     }
+}
+
+#[test]
+fn uses_in_repo_trace_server_fixture() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let ca = tmp("trace-server-ca.pem");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_pq-doctor"))
+        .args([
+            "trace-server",
+            "--listen",
+            &format!("127.0.0.1:{port}"),
+            "--cert-out",
+            ca.to_str().unwrap(),
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while !ca.exists() && start.elapsed() < Duration::from_secs(3) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(ca.exists(), "trace-server did not write its certificate");
+    let o = http_get(&format!("https://127.0.0.1:{port}/cdn-cgi/trace"), &ca, &[]);
+    let _ = child.kill();
+    let _ = child.wait();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(0), "{err}");
+    let body = String::from_utf8_lossy(&o.stdout);
+    assert!(body.contains("kex=X25519MLKEM768"), "{body}");
+    assert!(err.contains("GET 200"), "{err}");
 }

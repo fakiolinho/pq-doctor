@@ -15,10 +15,10 @@ Exit 0 means the server negotiated one of the allowed post-quantum groups. Exit 
 
 ## Send a POST so the body never travels over classical key exchange
 
+<!-- http-live-example: exit=0; stderr_contains=POST 405 -->
 ```bash
-printf '%s' '{"event":"deploy"}' > body.json
-pq-doctor http https://postquantumindex.org/ \
-  -X POST -d @body.json -H 'Content-Type: application/json'
+printf '%s' '{"event":"deploy"}' | pq-doctor http https://postquantumindex.org/ \
+  -X POST -d @- -H 'Content-Type: application/json'
 ```
 
 The body is read before connecting. If the server refuses post-quantum key exchange, exit code 2 is returned and the failure says `nothing. No headers or body left this machine.` `-d @-` reads stdin; `PUT`, `DELETE` and `OPTIONS` bodies work the same way. A user-supplied header replaces the default of the same name.
@@ -46,6 +46,7 @@ Without `--fail`, a 4xx or 5xx body is still printed and the command exits 0. Wi
 
 ## Talk to an internal service with a private CA
 
+<!-- http-local-example: sni_and_private_ca_work_and_name_check_is_enforced -->
 ```bash
 pq-doctor http https://10.0.0.7:8443/health \
   --cacert internal-ca.pem --sni api.internal.example

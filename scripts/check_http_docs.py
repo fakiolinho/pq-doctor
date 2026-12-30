@@ -52,8 +52,13 @@ def main() -> int:
     env = dict(os.environ)
     env["PATH"] = f"{binary.parent}:{env.get('PATH', '')}"
     env.setdefault("NO_COLOR", "1")
+    test_source = (ROOT / "tests/http.rs").read_text(encoding="utf-8")
     for path in [docs.REFERENCE, docs.GUIDE]:
         text = path.read_text(encoding="utf-8")
+        for test_name in re.findall(r"<!-- http-local-example:\s*(.*?)\s*-->", text):
+            if f"fn {test_name}(" not in test_source:
+                raise SystemExit(f"{path.name}: local example test {test_name} is missing")
+            print(f"ok [{path.name}] local test: {test_name}")
         for meta, block in examples(text):
             opts = dict(
                 part.strip().split("=", 1)
