@@ -1,0 +1,225 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "not_pq",
+      "detail": "TLS negotiated secp384r1",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "signature_mldsa_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Server found no common signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ML-DSA-65"
+      },
+      "signature_mixed_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Server found no common signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ecdsa-with-SHA256"
+      },
+      "stop_point": "before_server_hello",
+      "signature_algorithms": [
+        "rsa_pss_rsae_sha256",
+        "ecdsa_secp256r1_sha256",
+        "ed25519",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha256",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha512",
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp521r1_sha512",
+        "rsa_pkcs1_sha1",
+        "ecdsa_sha1"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "cnsa2_verdict": "not_ready",
+      "cnsa2_detail": "TLS alert: handshake failure.",
+      "cnsa2_key_exchange": "",
+      "signature_evidence": {
+        "mldsa_chain": {
+          "chain": "ML-DSA chain",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+          "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "Get \"https://subject:8443/cdn-cgi/trace\": remote error: tls: handshake failure\nexit status 1\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [
+            "rsa_pss_rsae_sha256",
+            "ecdsa_secp256r1_sha256",
+            "ed25519",
+            "rsa_pss_rsae_sha384",
+            "rsa_pss_rsae_sha512",
+            "rsa_pkcs1_sha256",
+            "rsa_pkcs1_sha384",
+            "rsa_pkcs1_sha512",
+            "ecdsa_secp384r1_sha384",
+            "ecdsa_secp521r1_sha512",
+            "rsa_pkcs1_sha1",
+            "ecdsa_sha1"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "285B21EF627F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 1464\n    ClientHello, Length=1460\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x67C1B83D\n        random_bytes (len=28): 25E2EF816D89D1E968E8ACB7A625575B7CE89221FF73F00C70768486\n      session_id (len=32): 0DA5C15DEF5C946273CBFB3053215340A90C27E84259FAABC242D99FC2BCB349\n      cipher_suites (len=26)\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1361\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=extended_master_secret(23), length=0\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=supported_groups(10), length=12\n          X25519Kyber768Draft00 (25497)\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n          secp521r1 (P-521) (25)\n        extension_type=signature_algorithms(13), length=26\n          rsa_pss_rsae_sha256 (0x0804)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha256 (0x0401)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pkcs1_sha512 (0x0601)\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp521r1_sha512 (0x0603)\n          rsa_pkcs1_sha1 (0x0201)\n          ecdsa_sha1 (0x0203)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=key_share(51), length=1258\n            NamedGroup: X25519Kyber768Draft00 (25497)\n",
+          "build_flags": ""
+        },
+        "mixed_chain": {
+          "chain": "ML-DSA leaf, classical CA",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+          "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "Get \"https://subject:8443/cdn-cgi/trace\": remote error: tls: handshake failure\nexit status 1\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [
+            "rsa_pss_rsae_sha256",
+            "ecdsa_secp256r1_sha256",
+            "ed25519",
+            "rsa_pss_rsae_sha384",
+            "rsa_pss_rsae_sha512",
+            "rsa_pkcs1_sha256",
+            "rsa_pkcs1_sha384",
+            "rsa_pkcs1_sha512",
+            "ecdsa_secp384r1_sha384",
+            "ecdsa_secp521r1_sha512",
+            "rsa_pkcs1_sha1",
+            "ecdsa_sha1"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "283BC0CFA47F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 1464\n    ClientHello, Length=1460\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x9B9DE2F6\n        random_bytes (len=28): CC4C3735830D584E5B60DF140FBE7E23D156158EF6D32B7D67B153A8\n      session_id (len=32): 45CC7DE686711DB3AABF8B448DFDEEEE857399DA72BE5AA355BCA5AB5C9D6CDF\n      cipher_suites (len=26)\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1361\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=extended_master_secret(23), length=0\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=supported_groups(10), length=12\n          X25519Kyber768Draft00 (25497)\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n          secp521r1 (P-521) (25)\n        extension_type=signature_algorithms(13), length=26\n          rsa_pss_rsae_sha256 (0x0804)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha256 (0x0401)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pkcs1_sha512 (0x0601)\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp521r1_sha512 (0x0603)\n          rsa_pkcs1_sha1 (0x0201)\n          ecdsa_sha1 (0x0203)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=key_share(51), length=1258\n            NamedGroup: X25519Kyber768Draft00 (25497)\n",
+          "build_flags": ""
+        }
+      },
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "secp384r1"
+      }
+    }
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Server found no common signature algorithm",
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_server_hello",
+    "signature_algorithms": [
+      "rsa_pss_rsae_sha256",
+      "ecdsa_secp256r1_sha256",
+      "ed25519",
+      "rsa_pss_rsae_sha384",
+      "rsa_pss_rsae_sha512",
+      "rsa_pkcs1_sha256",
+      "rsa_pkcs1_sha384",
+      "rsa_pkcs1_sha512",
+      "ecdsa_secp384r1_sha384",
+      "ecdsa_secp521r1_sha512",
+      "rsa_pkcs1_sha1",
+      "ecdsa_sha1"
+    ],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": null,
+    "mldsa_signature_algorithms_cert": null,
+    "certificate_key": "ML-DSA-65",
+    "certificate_signature": "ML-DSA-65"
+  },
+  "signature_evidence": {
+    "mldsa_chain": {
+      "chain": "ML-DSA chain",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+      "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "Get \"https://subject:8443/cdn-cgi/trace\": remote error: tls: handshake failure\nexit status 1\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [
+        "rsa_pss_rsae_sha256",
+        "ecdsa_secp256r1_sha256",
+        "ed25519",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha256",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha512",
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp521r1_sha512",
+        "rsa_pkcs1_sha1",
+        "ecdsa_sha1"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "285B21EF627F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 1464\n    ClientHello, Length=1460\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x67C1B83D\n        random_bytes (len=28): 25E2EF816D89D1E968E8ACB7A625575B7CE89221FF73F00C70768486\n      session_id (len=32): 0DA5C15DEF5C946273CBFB3053215340A90C27E84259FAABC242D99FC2BCB349\n      cipher_suites (len=26)\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1361\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=extended_master_secret(23), length=0\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=supported_groups(10), length=12\n          X25519Kyber768Draft00 (25497)\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n          secp521r1 (P-521) (25)\n        extension_type=signature_algorithms(13), length=26\n          rsa_pss_rsae_sha256 (0x0804)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha256 (0x0401)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pkcs1_sha512 (0x0601)\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp521r1_sha512 (0x0603)\n          rsa_pkcs1_sha1 (0x0201)\n          ecdsa_sha1 (0x0203)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=key_share(51), length=1258\n            NamedGroup: X25519Kyber768Draft00 (25497)\n",
+      "build_flags": ""
+    },
+    "mixed_chain": {
+      "chain": "ML-DSA leaf, classical CA",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+      "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "Get \"https://subject:8443/cdn-cgi/trace\": remote error: tls: handshake failure\nexit status 1\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [
+        "rsa_pss_rsae_sha256",
+        "ecdsa_secp256r1_sha256",
+        "ed25519",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha256",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha512",
+        "ecdsa_secp384r1_sha384",
+        "ecdsa_secp521r1_sha512",
+        "rsa_pkcs1_sha1",
+        "ecdsa_sha1"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "283BC0CFA47F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 1464\n    ClientHello, Length=1460\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x9B9DE2F6\n        random_bytes (len=28): CC4C3735830D584E5B60DF140FBE7E23D156158EF6D32B7D67B153A8\n      session_id (len=32): 45CC7DE686711DB3AABF8B448DFDEEEE857399DA72BE5AA355BCA5AB5C9D6CDF\n      cipher_suites (len=26)\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 1361\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=extended_master_secret(23), length=0\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=supported_groups(10), length=12\n          X25519Kyber768Draft00 (25497)\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n          secp521r1 (P-521) (25)\n        extension_type=signature_algorithms(13), length=26\n          rsa_pss_rsae_sha256 (0x0804)\n          ecdsa_secp256r1_sha256 (0x0403)\n          ed25519 (0x0807)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha256 (0x0401)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pkcs1_sha512 (0x0601)\n          ecdsa_secp384r1_sha384 (0x0503)\n          ecdsa_secp521r1_sha512 (0x0603)\n          rsa_pkcs1_sha1 (0x0201)\n          ecdsa_sha1 (0x0203)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=key_share(51), length=1258\n            NamedGroup: X25519Kyber768Draft00 (25497)\n",
+      "build_flags": ""
+    }
+  }
+}

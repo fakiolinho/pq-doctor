@@ -1,0 +1,207 @@
+{
+  "schema_version": "1.11",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "scope": "probe",
+  "profile": "pq",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "findings": [
+    {
+      "id": "tls:subject-8443",
+      "layer": "TLS subject:8443",
+      "status": "not_pq",
+      "detail": "TLS negotiated secp384r1",
+      "check": "outbound-tls",
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "signature_mldsa_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Server found no common signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ML-DSA-65"
+      },
+      "signature_mixed_chain": {
+        "signature_verdict": "not_ready",
+        "signature_detail": "Server found no common signature algorithm",
+        "stop_point": "before_server_hello",
+        "certificate_key": "ML-DSA-65",
+        "certificate_signature": "ecdsa-with-SHA256"
+      },
+      "stop_point": "before_server_hello",
+      "signature_algorithms": [
+        "ecdsa_secp256r1_sha256",
+        "rsa_pss_rsae_sha256",
+        "rsa_pkcs1_sha256",
+        "ecdsa_secp384r1_sha384",
+        "rsa_pss_rsae_sha384",
+        "rsa_pkcs1_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha512",
+        "rsa_pkcs1_sha1"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65",
+      "cnsa2_verdict": "unknown",
+      "cnsa2_detail": "Could not test: connection refused.",
+      "cnsa2_key_exchange": "",
+      "signature_evidence": {
+        "mldsa_chain": {
+          "chain": "ML-DSA chain",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "error: Unable to connect. Is the computer able to access the url?\n  path: \"https://subject:8443/cdn-cgi/trace\",\n errno: 0,\n  code: \"ConnectionRefused\"\n\n\nBun v1.3.14 (Linux x64 baseline)\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [
+            "ecdsa_secp256r1_sha256",
+            "rsa_pss_rsae_sha256",
+            "rsa_pkcs1_sha256",
+            "ecdsa_secp384r1_sha384",
+            "rsa_pss_rsae_sha384",
+            "rsa_pkcs1_sha384",
+            "rsa_pss_rsae_sha512",
+            "rsa_pkcs1_sha512",
+            "rsa_pkcs1_sha1"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "285BD12ADC7F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 512\n    ClientHello, Length=508\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x5AAD6F09\n        random_bytes (len=28): 2616E6F815FE4D8CF97A1CD84C276D3A22DA408DF880F9ABC8A91626\n      session_id (len=32): 67BC65E3CECCBBFB55162FDBB55B7323D82BA0B7802213AA05FCDFA6E90A476F\n      cipher_suites (len=34)\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x9C} TLS_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9D} TLS_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x2F} TLS_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x35} TLS_RSA_WITH_AES_256_CBC_SHA\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 401\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=extended_master_secret(23), length=0\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=supported_groups(10), length=8\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=session_ticket(35), length=0\n        extension_type=application_layer_protocol_negotiation(16), length=11\n          http/1.1\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=signature_algorithms(13), length=20\n          ecdsa_secp256r1_sha256 (0x0403)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha256 (0x0401)\n          ecdsa_secp384r1_sha384 (0x0503)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha1 (0x0201)\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 3181BDE049F86C655C2C04135325937989602F17D0831BEC211AFFB535299200\n        extension_type=psk_key_exchange_modes(45), length=2\n          psk_dhe_ke (1)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=padding(21), length=241\n          0000 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          000f - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          001e - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          002d - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          003c - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          004b - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          005a - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0069 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0078 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0087 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0096 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00a5 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00b4 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n",
+          "build_flags": ""
+        },
+        "mixed_chain": {
+          "chain": "ML-DSA leaf, classical CA",
+          "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
+          "client_stdout": "",
+          "client_stderr": "error: Unable to connect. Is the computer able to access the url?\n  path: \"https://subject:8443/cdn-cgi/trace\",\n errno: 0,\n  code: \"ConnectionRefused\"\n\n\nBun v1.3.14 (Linux x64 baseline)\n",
+          "client_exit_code": 1,
+          "signature_algorithms": [
+            "ecdsa_secp256r1_sha256",
+            "rsa_pss_rsae_sha256",
+            "rsa_pkcs1_sha256",
+            "ecdsa_secp384r1_sha384",
+            "rsa_pss_rsae_sha384",
+            "rsa_pkcs1_sha384",
+            "rsa_pss_rsae_sha512",
+            "rsa_pkcs1_sha512",
+            "rsa_pkcs1_sha1"
+          ],
+          "mldsa_signature_algorithms": [],
+          "signature_algorithms_cert": null,
+          "mldsa_signature_algorithms_cert": null,
+          "server_error": "no suitable signature algorithm",
+          "stop_point": "before_server_hello",
+          "server_log": "288B707CA27F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 512\n    ClientHello, Length=508\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xC3CBE90F\n        random_bytes (len=28): 4F1DFA78370FF411ECEB0364473E3C4556FF921ED352037CEF4FBA90\n      session_id (len=32): 1E3CD039DE007AD6A310DB3E1F0EB8587F14C7F2CAE246CCE3609E114888576F\n      cipher_suites (len=34)\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x9C} TLS_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9D} TLS_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x2F} TLS_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x35} TLS_RSA_WITH_AES_256_CBC_SHA\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 401\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=extended_master_secret(23), length=0\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=supported_groups(10), length=8\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=session_ticket(35), length=0\n        extension_type=application_layer_protocol_negotiation(16), length=11\n          http/1.1\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=signature_algorithms(13), length=20\n          ecdsa_secp256r1_sha256 (0x0403)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha256 (0x0401)\n          ecdsa_secp384r1_sha384 (0x0503)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha1 (0x0201)\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 7637B5B6F2DF1779BF1BA223DED96E978BB4D17C7C934000917DF757BE8BDC51\n        extension_type=psk_key_exchange_modes(45), length=2\n          psk_dhe_ke (1)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=padding(21), length=241\n          0000 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          000f - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          001e - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          002d - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          003c - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          004b - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          005a - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0069 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0078 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0087 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0096 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00a5 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00b4 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n",
+          "build_flags": ""
+        }
+      },
+      "evidence": {
+        "protocol": "tls",
+        "key_exchange": "secp384r1"
+      }
+    }
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Server found no common signature algorithm",
+    "signature_mldsa_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "not_ready",
+      "signature_detail": "Server found no common signature algorithm",
+      "stop_point": "before_server_hello",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "before_server_hello",
+    "signature_algorithms": [
+      "ecdsa_secp256r1_sha256",
+      "rsa_pss_rsae_sha256",
+      "rsa_pkcs1_sha256",
+      "ecdsa_secp384r1_sha384",
+      "rsa_pss_rsae_sha384",
+      "rsa_pkcs1_sha384",
+      "rsa_pss_rsae_sha512",
+      "rsa_pkcs1_sha512",
+      "rsa_pkcs1_sha1"
+    ],
+    "mldsa_signature_algorithms": [],
+    "signature_algorithms_cert": null,
+    "mldsa_signature_algorithms_cert": null,
+    "certificate_key": "ML-DSA-65",
+    "certificate_signature": "ML-DSA-65"
+  },
+  "signature_evidence": {
+    "mldsa_chain": {
+      "chain": "ML-DSA chain",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA chain)",
+      "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "error: Unable to connect. Is the computer able to access the url?\n  path: \"https://subject:8443/cdn-cgi/trace\",\n errno: 0,\n  code: \"ConnectionRefused\"\n\n\nBun v1.3.14 (Linux x64 baseline)\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [
+        "ecdsa_secp256r1_sha256",
+        "rsa_pss_rsae_sha256",
+        "rsa_pkcs1_sha256",
+        "ecdsa_secp384r1_sha384",
+        "rsa_pss_rsae_sha384",
+        "rsa_pkcs1_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha512",
+        "rsa_pkcs1_sha1"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "285BD12ADC7F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 512\n    ClientHello, Length=508\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0x5AAD6F09\n        random_bytes (len=28): 2616E6F815FE4D8CF97A1CD84C276D3A22DA408DF880F9ABC8A91626\n      session_id (len=32): 67BC65E3CECCBBFB55162FDBB55B7323D82BA0B7802213AA05FCDFA6E90A476F\n      cipher_suites (len=34)\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x9C} TLS_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9D} TLS_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x2F} TLS_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x35} TLS_RSA_WITH_AES_256_CBC_SHA\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 401\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=extended_master_secret(23), length=0\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=supported_groups(10), length=8\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=session_ticket(35), length=0\n        extension_type=application_layer_protocol_negotiation(16), length=11\n          http/1.1\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=signature_algorithms(13), length=20\n          ecdsa_secp256r1_sha256 (0x0403)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha256 (0x0401)\n          ecdsa_secp384r1_sha384 (0x0503)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha1 (0x0201)\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 3181BDE049F86C655C2C04135325937989602F17D0831BEC211AFFB535299200\n        extension_type=psk_key_exchange_modes(45), length=2\n          psk_dhe_ke (1)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=padding(21), length=241\n          0000 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          000f - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          001e - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          002d - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          003c - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          004b - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          005a - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0069 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0078 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0087 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0096 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00a5 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00b4 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n",
+      "build_flags": ""
+    },
+    "mixed_chain": {
+      "chain": "ML-DSA leaf, classical CA",
+      "certificate_run": "ML-DSA-65 test certificate (ML-DSA leaf, classical CA)",
+      "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
+      "client_stdout": "",
+      "client_stderr": "error: Unable to connect. Is the computer able to access the url?\n  path: \"https://subject:8443/cdn-cgi/trace\",\n errno: 0,\n  code: \"ConnectionRefused\"\n\n\nBun v1.3.14 (Linux x64 baseline)\n",
+      "client_exit_code": 1,
+      "signature_algorithms": [
+        "ecdsa_secp256r1_sha256",
+        "rsa_pss_rsae_sha256",
+        "rsa_pkcs1_sha256",
+        "ecdsa_secp384r1_sha384",
+        "rsa_pss_rsae_sha384",
+        "rsa_pkcs1_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha512",
+        "rsa_pkcs1_sha1"
+      ],
+      "mldsa_signature_algorithms": [],
+      "signature_algorithms_cert": null,
+      "mldsa_signature_algorithms_cert": null,
+      "server_error": "no suitable signature algorithm",
+      "stop_point": "before_server_hello",
+      "server_log": "288B707CA27F0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:\n\nUsing default temp DH parameters\nACCEPT\nReceived TLS Record\nHeader:\n  Version = TLS 1.0 (0x301)\n  Content Type = Handshake (22)\n  Length = 512\n    ClientHello, Length=508\n      client_version=0x303 (TLS 1.2)\n      Random:\n        gmt_unix_time=0xC3CBE90F\n        random_bytes (len=28): 4F1DFA78370FF411ECEB0364473E3C4556FF921ED352037CEF4FBA90\n      session_id (len=32): 1E3CD039DE007AD6A310DB3E1F0EB8587F14C7F2CAE246CCE3609E114888576F\n      cipher_suites (len=34)\n        {0x13, 0x01} TLS_AES_128_GCM_SHA256\n        {0x13, 0x02} TLS_AES_256_GCM_SHA384\n        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256\n        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384\n        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\n        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256\n        {0xC0, 0x09} TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\n        {0xC0, 0x0A} TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA\n        {0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA\n        {0x00, 0x9C} TLS_RSA_WITH_AES_128_GCM_SHA256\n        {0x00, 0x9D} TLS_RSA_WITH_AES_256_GCM_SHA384\n        {0x00, 0x2F} TLS_RSA_WITH_AES_128_CBC_SHA\n        {0x00, 0x35} TLS_RSA_WITH_AES_256_CBC_SHA\n      compression_methods (len=1)\n        No Compression (0x00)\n      extensions, length = 401\n        extension_type=server_name(0), length=12\n          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject\n        extension_type=extended_master_secret(23), length=0\n        extension_type=renegotiate(65281), length=1\n            <EMPTY>\n        extension_type=supported_groups(10), length=8\n          ecdh_x25519 (29)\n          secp256r1 (P-256) (23)\n          secp384r1 (P-384) (24)\n        extension_type=ec_point_formats(11), length=2\n          uncompressed (0)\n        extension_type=session_ticket(35), length=0\n        extension_type=application_layer_protocol_negotiation(16), length=11\n          http/1.1\n        extension_type=status_request(5), length=5\n          0000 - 01 00 00 00 00                                 .....\n        extension_type=signature_algorithms(13), length=20\n          ecdsa_secp256r1_sha256 (0x0403)\n          rsa_pss_rsae_sha256 (0x0804)\n          rsa_pkcs1_sha256 (0x0401)\n          ecdsa_secp384r1_sha384 (0x0503)\n          rsa_pss_rsae_sha384 (0x0805)\n          rsa_pkcs1_sha384 (0x0501)\n          rsa_pss_rsae_sha512 (0x0806)\n          rsa_pkcs1_sha512 (0x0601)\n          rsa_pkcs1_sha1 (0x0201)\n        extension_type=signed_certificate_timestamps(18), length=0\n        extension_type=key_share(51), length=38\n            NamedGroup: ecdh_x25519 (29)\n            key_exchange:  (len=32): 7637B5B6F2DF1779BF1BA223DED96E978BB4D17C7C934000917DF757BE8BDC51\n        extension_type=psk_key_exchange_modes(45), length=2\n          psk_dhe_ke (1)\n        extension_type=supported_versions(43), length=5\n          TLS 1.3 (772)\n          TLS 1.2 (771)\n        extension_type=padding(21), length=241\n          0000 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          000f - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          001e - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          002d - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          003c - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          004b - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          005a - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0069 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0078 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0087 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          0096 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00a5 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n          00b4 - 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00   ...............\n",
+      "build_flags": ""
+    }
+  }
+}
