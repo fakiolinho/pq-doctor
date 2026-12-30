@@ -40,7 +40,7 @@ Every payload is OTLP/HTTP JSON (`resourceMetrics` with a single `pq-doctor` sco
 | Metric | Type | Data point attributes | Value |
 |---|---|---|---|
 | `pq_doctor_info` | gauge | | Always 1 |
-| `pq_doctor_coverage_percent` | gauge | `scope`, `asset`, `profile` | Share of judged rows that are PQ ready, 0 to 100 (connections for `logs`). Absent when nothing was judged |
+| `pq_doctor_coverage_percent` | gauge | `scope`, `asset`, `profile` | Share of judged rows (pq, partial, not_pq) that are PQ ready, 0 to 100 (connections for `logs`). Absent when nothing was judged |
 | `pq_doctor_rows` | gauge | `scope`, `asset`, `status` | Count for `pq`, `partial`, `not_pq`, `unknown`, `info` |
 | `pq_doctor_row` | gauge | `scope`, `asset`, `check`, `id`, `layer`, `status` | One sample per finding row, always 1 |
 

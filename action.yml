@@ -16,7 +16,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: pq-doctor version to install (for example 0.65.0). Defaults to the version in the action ref, or the latest release when the ref isn't a version tag.
+    description: pq-doctor version to install (for example 0.65.1). Defaults to the version in the action ref, or the latest release when the ref isn't a version tag.
     required: false
     default: ""
   install-dir:
@@ -38,7 +38,7 @@ inputs:
 
 outputs:
   exit-code:
-    description: The pq-doctor exit status (0 ok, 2 gate failed, 3 nothing to judge, 1 error).
+    description: The pq-doctor exit status (0 ok, 2 gate failed, 3 nothing judged or a declared target could not be tested, 1 error).
     value: ${{ steps.run.outputs.exit-code }}
 
 runs:

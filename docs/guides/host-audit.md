@@ -84,7 +84,7 @@ The same items are always in `--json`, under `items`.
 
 ## Reading the table
 
-The table opens with a **verdict**: the coverage ("17 of 31 judged rows PQ ready (54%)": rows with a verdict, info rows left out, partly ready not yet counted; see [Coverage](../concepts/how-it-works.md#coverage)), how many rows need action (not PQ ready or partly ready), how many pq-doctor couldn't tell, and the rows to fix first. Servers come before clients in that list: the box's own TLS and servers, then databases and services, then `--domain` rows, then outbound clients and developer tools.
+The table opens with a **verdict**: the coverage ("17 of 31 judged rows PQ ready (54%)": judged rows are pq, partial and not_pq, unknown and info rows are left out and reported separately, partly ready not yet counted; see [Coverage](../concepts/how-it-works.md#coverage)), how many rows need action (not PQ ready or partly ready), how many pq-doctor couldn't tell, and the rows to fix first. Servers come before clients in that list: the box's own TLS and servers, then databases and services, then `--domain` rows, then outbound clients and developer tools.
 
 The rows are grouped into sections, and inside each one the red rows come first, then partly ready and unknown, then PQ ready, then info:
 
@@ -123,7 +123,7 @@ Anything that also listens on another address keeps its verdict. When pq-doctor 
 | `--timeout <s>` | 5 | Per-connection timeout |
 | `--fix` | off | Print the [fix plan](heal.md) after the table |
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
-| `--strict` | off | Exit 2 if any row is not PQ ready, 3 if the scan found nothing to judge |
+| `--strict` | off | Exit 2 if any judged row is not PQ ready, 3 if the scan found nothing to judge or a declared target could not be tested (unless `--allow-unreachable`) |
 | `--brief` | off | Hide the detail column |
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed version, per running container and per listening service |
 

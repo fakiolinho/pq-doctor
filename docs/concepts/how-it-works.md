@@ -84,11 +84,11 @@ Behind Cloudflare, your origin's clients are Cloudflare's edge (which prefers PQ
 
 The verdict line counts how much of what pq-doctor judged is PQ ready: "17 of 31 judged rows PQ ready (54%)". It is in the terminal verdict, the HTML report and `--json` (`coverage`), and `--min-coverage` gates on it.
 
-- **What counts:** every row with a verdict: `pq`, `partial`, `not_pq` and `unknown`. Info rows (SSH keys, containers not looked inside yet, notes) are left out.
+- **What counts:** every judged row: `pq`, `partial` and `not_pq`. Unknown rows (could not be tested: DNS failure, timeout, connection refused) and info rows (SSH keys, containers not looked inside yet, notes) are shown but left out of the denominator. The verdict and coverage line report them separately (`N row(s) could not be tested`, `N info row(s) not judged`).
 - **Partly ready (`partial`) counts as not yet PQ ready.** Only `pq` rows are in the numerator.
-- **Unknown counts against you.** A row pq-doctor couldn't judge isn't known to be safe.
+- **Unreachable is not a pass.** A declared target that ends `unknown` makes `--strict` or `--min-coverage` exit 3, so a network failure cannot slip through as green; `--allow-unreachable` restores the old exit 0 behaviour.
 - **Rounded down:** 99.6% is 99%, so 100% means every judged row is PQ ready.
-- **Nothing judged, no number:** with no row that has a verdict, coverage is `null` in JSON and left out of the table, never 0% or 100%. `--min-coverage` exits 3, like `--strict`.
+- **Nothing judged, no number:** with no judged row, coverage is `null` in JSON and left out of the table, never 0% or 100%. `--strict` and `--min-coverage` exit 3, like a declared target that could not be tested.
 - **`logs` counts connections,** not rows: the share of handshakes in the log that negotiated a post-quantum group (the `Post-quantum share` row). `pcap` and `app` count their rows like every other command, and show coverage in the tally under the table.
 
 ### Why coverage and not a score

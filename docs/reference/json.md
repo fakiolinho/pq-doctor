@@ -6,7 +6,7 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.65.0",
+  "version": "0.65.1",
   "generated_at_unix": 1796489003,
   "scope": "probe",
   "profile": "pq",
@@ -53,8 +53,8 @@ Every audit command prints the same shape with `--json` (or `--format json`, the
 | `os` | string | The OS name and version of the machine pq-doctor ran on, e.g. `macOS 27.2`, `Ubuntu 24.04`, `Windows 11`. |
 | `labels` | object, optional | `--asset-label KEY=VALUE`, one entry per label (the last value wins for a key given twice). `--supplier`, `--owner` and `--environment` set `supplier`, `owner` and `environment`; an `--asset-label` of the same key wins. Left out when none are given. |
 | `counts` | object | Rows by status: `pq`, `partial`, `not_pq`, `unknown`, `info`, and `total` (every row, info included). |
-| `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts, their `total` (info rows are left out), and `percent`, `pq` out of `total` as an integer rounded down (99.6 is 99). `percent` is `null` when `total` is 0 (nothing to judge). For `logs` it counts connections, not rows. A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
-| `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)). |
+| `coverage` | object | How much of what was judged is post-quantum: `pq`, `partial`, `not_pq` and `unknown` row counts; `total` is `pq + partial + not_pq` (unknown and info rows are outside the denominator); `percent` is `pq` out of `total` rounded down (99.6 is 99), `null` when `total` is 0 (nothing judged). For `logs` it counts connections, not rows. A count, not a weighted score: see [Why coverage and not a score](../concepts/how-it-works.md#why-coverage-and-not-a-score) |
+| `summary` | any, optional | A command's own summary: `pcap`'s who-to-fix totals, `logs`' line and group counts ([below](#logs-json)); for `code` and `audit`, the source-scan counts (`scanned_source_files` and `node: {scanned, server, browser_excluded, tooling_excluded}`). |
 | `contacted` | array, optional | Every host outside this machine the run contacted, as the network gate recorded it: `host`, `port`, `why` (`probe`, `signatures`, `--domain`, `k8s`, `Kubernetes API`, `swarm`, `nomad`, `Nomad API`, `ecs`, `ecs: AWS API, called by the aws CLI`, `cloud aws: AWS API, called by the aws CLI`, `cloud gcp: Google Cloud API, called by gcloud`, `cloud azure: Azure API, called by the az CLI`, `cloud --probe`, `pcap --probe`, `outbound checks`, `gh API handshake`, `docker pull`). Left out when nothing was contacted. See [the contact line](security.md#the-contact-line) |
 | `findings` | array | One entry per row, in scan order |
 | `signature` | object, optional | Added by `--sign-key`: the Ed25519 signature over the canonical report JSON, and an optional `pq` ML-DSA-65 co-signature ([Signed reports](../guides/verify.md#signed-reports)) |

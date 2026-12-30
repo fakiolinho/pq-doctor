@@ -59,7 +59,7 @@ function cell(v){v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return
 d.querySelectorAll('[data-export]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.export;if(k==='pdf'){d.querySelectorAll('details').forEach(function(x){x.open=true});print();return}
 var r=data();if(!r)return;if(k==='json'){dl(base(r)+'.json','application/json',JSON.stringify(r,null,2)+'\n');return}
 var rows=[['id','section','layer','status','detail','check','fix']];(r.findings||[]).forEach(function(f){var s=f.section;if(s&&typeof s==='object')s=s.title||s.name||s.label||'';rows.push([f.id||'',s||'',f.layer,f.status,f.detail,f.check,f.fix&&f.fix.summary||''])});
-if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var c=r.coverage||{},n=r.counts,a=r.asset||r.host,o=['# pq-doctor report','','Scope: '+m(r.scope)+'  '];if(a)o.push('Asset: '+m(a)+'  ');if(c.total)o.push('Coverage: '+m(c.pq)+' of '+m(c.total)+' PQ ready ('+m(c.percent)+'%)  ');if(n)o.push('Rows: '+n.not_pq+' not PQ ready, '+n.partial+' partly ready, '+n.unknown+' unknown, '+n.pq+' PQ ready, '+n.info+' info');o.push('','| '+rows[0].slice(1).join(' | ')+' |','|'+' --- |'.repeat(6));var L={pq:'PQ ready',partial:'partly ready',not_pq:'not PQ ready'};rows.slice(1).forEach(function(x){x=x.slice(1);x[2]=L[x[2]]||x[2];o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
+if(k==='md'){var m=function(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ')};var c=r.coverage||{},n=r.counts,a=r.asset||r.host,o=['# pq-doctor report','','Scope: '+m(r.scope)+'  '];if(a)o.push('Asset: '+m(a)+'  ');if(c.total){var ce='Coverage: '+m(c.pq)+' of '+m(c.total)+' judged rows PQ ready ('+m(c.percent)+'%)';if(n&&n.unknown)ce+='; '+m(n.unknown)+' row'+(n.unknown===1?'':'s')+' could not be tested';if(n&&n.info)ce+='; '+m(n.info)+' info row'+(n.info===1?'':'s')+' not judged';o.push(ce+'  ')}if(n)o.push('Rows: '+n.not_pq+' not PQ ready, '+n.partial+' partly ready, '+n.unknown+' unknown, '+n.pq+' PQ ready, '+n.info+' info');o.push('','| '+rows[0].slice(1).join(' | ')+' |','|'+' --- |'.repeat(6));var L={pq:'PQ ready',partial:'partly ready',not_pq:'not PQ ready'};rows.slice(1).forEach(function(x){x=x.slice(1);x[2]=L[x[2]]||x[2];o.push('| '+x.map(m).join(' | ')+' |')});dl(base(r)+'.md','text/markdown',o.join('\n')+'\n');return}
 dl(base(r)+'.csv','text/csv',rows.map(function(x){return x.map(cell).join(',')}).join('\r\n')+'\r\n')})});
 (function(){var b=d.getElementById('bar');if(!b)return;var set=function(){d.documentElement.style.setProperty('--bar',b.offsetHeight+'px')};set();if(window.ResizeObserver)new ResizeObserver(set).observe(b);addEventListener('resize',set)})();
 var shut=[];
@@ -866,13 +866,28 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 
 /// The one-line verdict and the status that colours it.
 fn verdict(c: &[usize; 5]) -> (String, Status) {
-    let [not_pq, partial, unknown, pq, _info] = *c;
-    let judged = not_pq + partial + unknown + pq;
+    let [not_pq, partial, unknown, pq, info] = *c;
+    let judged = not_pq + partial + pq;
     if judged == 0 {
-        return (
-            "Nothing to judge: no row here has a post-quantum verdict.".into(),
-            Status::Info,
-        );
+        let mut parts = Vec::new();
+        if unknown > 0 {
+            parts.push(format!(
+                "{unknown} row{} could not be tested",
+                if unknown == 1 { "" } else { "s" }
+            ));
+        }
+        if info > 0 {
+            parts.push(format!(
+                "{info} info row{} not judged",
+                if info == 1 { "" } else { "s" }
+            ));
+        }
+        let text = if parts.is_empty() {
+            "Nothing to judge: no row here has a post-quantum verdict.".into()
+        } else {
+            format!("Nothing judged. {}.", parts.join("; "))
+        };
+        return (text, Status::Info);
     }
     if not_pq > 0 {
         let mut s = format!(
@@ -905,8 +920,10 @@ fn verdict(c: &[usize; 5]) -> (String, Status) {
     if unknown > 0 {
         return (
             format!(
-                "Every judged row pq-doctor could judge is PQ ready; {} unknown.",
-                plural(unknown, "is", "are")
+                "PQ ready on all {judged} judged row{}; {} row{} could not be tested.",
+                if judged == 1 { "" } else { "s" },
+                unknown,
+                if unknown == 1 { "" } else { "s" }
             ),
             Status::Unknown,
         );
@@ -1113,11 +1130,24 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
     } else {
         "judged rows"
     };
+    let [_, _, unknown, _, info] = *c;
     let cov = coverage(report, c)
         .line(unit)
-        .map(|l| {
+        .map(|mut l| {
+            if unknown > 0 {
+                l.push_str(&format!(
+                    "; {unknown} row{} could not be tested",
+                    if unknown == 1 { "" } else { "s" }
+                ));
+            }
+            if info > 0 {
+                l.push_str(&format!(
+                    "; {info} info row{} not judged",
+                    if info == 1 { "" } else { "s" }
+                ));
+            }
             format!(
-                "<p id=\"coverage\" class=\"mt-2 text-sm text-zinc-600 tabular-nums dark:text-zinc-400\" title=\"Only {unit} with a verdict count; partly ready counts as not yet PQ ready and info rows are left out. A count, not a score: Fix first says what matters most.\"><span class=\"font-semibold text-zinc-900 dark:text-zinc-100\">Coverage:</span> {}</p>",
+                "<p id=\"coverage\" class=\"mt-2 text-sm text-zinc-600 tabular-nums dark:text-zinc-400\" title=\"Only {unit} with a verdict count; partly ready counts as not yet PQ ready and info/unknown rows are left out. A count, not a score: Fix first says what matters most.\"><span class=\"font-semibold text-zinc-900 dark:text-zinc-100\">Coverage:</span> {}</p>",
                 escape(&l)
             )
         })
@@ -1779,7 +1809,7 @@ fn toolbar(c: &[usize; 5], total: usize, need_action: bool) -> String {
 <div class=\"flex flex-col gap-3 lg:flex-row lg:items-center\">\
 <label class=\"relative block lg:w-80\"><span class=\"sr-only\">Search rows</span>\
 <svg class=\"pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400\" viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z\" clip-rule=\"evenodd\"/></svg>\
-<input id=\"q\" type=\"search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Search layers, details, hosts…\" class=\"w-full rounded-lg bg-white py-2 pr-3 pl-9 text-sm text-zinc-900 ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:ring-2 focus:ring-violet-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10\"></label>\
+<input id=\"q\" type=\"search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Search rows, details, hosts…\" class=\"w-full rounded-lg bg-white py-2 pr-3 pl-9 text-sm text-zinc-900 ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:ring-2 focus:ring-violet-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10\"></label>\
 <div class=\"flex flex-wrap items-center gap-2\" role=\"group\" aria-label=\"Filter by status\">{chips}</div>\
 <div class=\"flex items-center gap-3 lg:ml-auto\"><span id=\"count\" class=\"text-sm whitespace-nowrap text-zinc-500 tabular-nums dark:text-zinc-400\" aria-live=\"polite\"></span>\
 <button id=\"expand\" type=\"button\" aria-pressed=\"false\" class=\"cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 dark:text-zinc-300 dark:hover:bg-white/10\">Expand all</button>\
@@ -2206,7 +2236,7 @@ mod tests {
             assert!(html.contains(&format!(">{sec}<")), "{sec}");
         }
         assert!(
-            html.contains("1 of 5 judged rows is not PQ ready."),
+            html.contains("1 of 4 judged rows is not PQ ready."),
             "verdict"
         );
     }

@@ -13,33 +13,38 @@ stages:
 pq-doctor:
   stage: validate
   image:
-    name: ghcr.io/fakiolinho/pq-doctor:0.65.0-alpine
+    name: ghcr.io/fakiolinho/pq-doctor:0.65.1-alpine
     entrypoint: [""]
   script:
     - >-
       pq-doctor audit . --no-host --strict --fix --color always
-      --target https://mariosfakiolas.com
-      --target https://www.mariosfakiolas.com
-      --target https://mfakiolas.substack.com
+      --target https://example.com
+      --target https://www.example.com
 ```
 
-`--strict` exits 2 when a judged row is not PQ ready and 3 when nothing was
-judged; it ignores `info` rows. `--fix` prints a plan and changes nothing.
+`--strict` exits 2 when a judged row is not PQ ready, and exits 3 when nothing
+was judged or a declared target could not be tested (DNS failure, timeout,
+connection refused). It ignores `info` rows. `--allow-unreachable` restores the
+old behaviour of letting an unreachable target pass; `--fix` prints a plan and
+changes nothing.
 
-A host you do not control (for example a third-party feed) can fail your
-pipeline when its TLS changes. Keep those probes in a separate non-blocking job
-and gate only the endpoints you own:
+A host you do not control (for example a third-party status endpoint) can fail
+your pipeline when its TLS changes. Keep those probes in a separate non-blocking
+job and gate only the endpoints you own:
 
 ```yaml
 third-party:
   stage: validate
   allow_failure: true
   image:
-    name: ghcr.io/fakiolinho/pq-doctor:0.65.0-alpine
+    name: ghcr.io/fakiolinho/pq-doctor:0.65.1-alpine
     entrypoint: [""]
   script:
-    - pq-doctor probe --strict --color always https://mfakiolas.substack.com
+    - pq-doctor probe --strict --color always https://status.example.net
 ```
+
+Add a schedule to the endpoint job when you want to notice a third-party TLS
+change without making every merge request wait for it.
 
 If you download the release binary instead of using the image, verify it against
 `SHA256SUMS` in the job; see [CI and monitoring](ci.md#gitlab-ci-and-bitbucket-pipelines).

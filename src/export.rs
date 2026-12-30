@@ -51,6 +51,13 @@ pub fn markdown(r: &Report) -> String {
             r.coverage.total,
             Status::Pq.word()
         );
+        if c.unknown > 0 {
+            cov.push_str(&format!(
+                "; {} row{} could not be tested",
+                c.unknown,
+                if c.unknown == 1 { "" } else { "s" }
+            ));
+        }
         if c.info > 0 {
             cov.push_str(&format!(
                 "; {} info row{} not judged",
@@ -181,28 +188,49 @@ pub fn github_summary(r: &Report) -> String {
         if c.info > 0 {
             parts.push(format!("{} {}", c.info, Status::Info.word()));
         }
-        let info = if c.info > 0 {
-            format!(
+        let mut extra = String::new();
+        if c.unknown > 0 {
+            extra.push_str(&format!(
+                "; {} row{} could not be tested",
+                c.unknown,
+                if c.unknown == 1 { "" } else { "s" }
+            ));
+        }
+        if c.info > 0 {
+            extra.push_str(&format!(
                 "; {} info row{} not judged",
                 c.info,
                 if c.info == 1 { "" } else { "s" }
-            )
-        } else {
-            String::new()
-        };
+            ));
+        }
         let suffix = if parts.is_empty() {
             String::new()
         } else {
             format!(" · {}", parts.join(" · "))
         };
         o.push(format!(
-            "**{} of {} judged rows PQ ready ({p}%)**{info}{suffix}",
+            "**{} of {} judged rows PQ ready ({p}%)**{extra}{suffix}",
             r.coverage.pq, r.coverage.total
         ));
     } else if r.findings.is_empty() {
         o.push("**No rows** · nothing to report".into());
     } else {
-        let mut head = format!("**No PQ verdict** · {} {}", c.info, Status::Info.word());
+        let mut bits = vec!["**Nothing judged**".to_string()];
+        if c.unknown > 0 {
+            bits.push(format!(
+                "{} row{} could not be tested",
+                c.unknown,
+                if c.unknown == 1 { "" } else { "s" }
+            ));
+        }
+        if c.info > 0 {
+            bits.push(format!(
+                "{} info row{} not judged",
+                c.info,
+                if c.info == 1 { "" } else { "s" }
+            ));
+        }
+        let mut head = bits.join(" · ");
         if r.scope == "code" {
             head.push_str(
                 " · source scan only; verify the deployed runtime with `pq-doctor scan` or `pq-doctor probe`.",
@@ -553,7 +581,7 @@ mod tests {
     #[test]
     fn markdown_has_a_summary_and_escaped_rows() {
         let md = markdown(&report());
-        assert!(md.starts_with("# pq-doctor report\n\nScope: probe  \nAsset: web 01  \nCoverage: 1 of 4 judged rows PQ ready (25%); 1 info row not judged  \nRows: 1 not PQ ready, 1 partly ready, 1 unknown, 1 PQ ready, 1 info\n\n| section | layer | status | detail | check | fix |\n| --- | --- | --- | --- | --- | --- |\n"), "{md}");
+        assert!(md.starts_with("# pq-doctor report\n\nScope: probe  \nAsset: web 01  \nCoverage: 1 of 3 judged rows PQ ready (33%); 1 row could not be tested; 1 info row not judged  \nRows: 1 not PQ ready, 1 partly ready, 1 unknown, 1 PQ ready, 1 info\n\n| section | layer | status | detail | check | fix |\n| --- | --- | --- | --- | --- | --- |\n"), "{md}");
         assert!(
             md.contains(
                 "| machine | a \\| b | not PQ ready | line one line two \\| \\\\ end | tls |"
@@ -576,7 +604,7 @@ mod tests {
         let md = github_summary(&report());
         assert!(md.starts_with("## pq-doctor · probe\n\n"), "{md}");
         assert!(
-            md.contains("**1 of 4 judged rows PQ ready (25%)**; 1 info row not judged"),
+            md.contains("**1 of 3 judged rows PQ ready (33%)**; 1 row could not be tested; 1 info row not judged"),
             "{md}"
         );
         assert!(
@@ -599,7 +627,10 @@ mod tests {
         code.counts = crate::report::Counts::of(&code.findings);
         code.coverage = Coverage::of(&code.findings);
         let md = github_summary(&code);
-        assert!(md.contains("**No PQ verdict** · 1 info"), "{md}");
+        assert!(
+            md.contains("**Nothing judged** · 1 info row not judged"),
+            "{md}"
+        );
         assert!(md.contains("source scan only"), "{md}");
         assert!(md.contains("Node runtime TLS"), "{md}");
     }

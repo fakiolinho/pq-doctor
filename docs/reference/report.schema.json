@@ -67,7 +67,7 @@
       }
     },
     "coverage": {
-      "description": "How much of what was judged is post-quantum (rows; connections for logs). Info rows are left out.",
+      "description": "How much of what was judged is post-quantum (rows; connections for logs). total is pq + partial + not_pq; unknown and info rows are left out.",
       "type": "object",
       "required": ["pq", "partial", "not_pq", "unknown", "total", "percent"],
       "properties": {
@@ -80,7 +80,7 @@
       }
     },
     "summary": {
-      "description": "A command's own summary: pcap's connection totals, logs' line and group counts; for fleet, how the reports were merged (group_by, reports_read, reports_skipped, duplicates_dropped) and fix_first."
+      "description": "A command's own summary: pcap's connection totals, logs' line and group counts; for code and audit, the source-scan counts (scanned_source_files and node {scanned, server, browser_excluded, tooling_excluded}); for fleet, how the reports were merged (group_by, reports_read, reports_skipped, duplicates_dropped) and fix_first."
     },
     "findings": {
       "type": "array",

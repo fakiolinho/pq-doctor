@@ -258,6 +258,10 @@ struct Cli {
     #[arg(skip)]
     min_coverage: Option<u8>,
     #[arg(skip)]
+    allow_unreachable: bool,
+    #[arg(skip)]
+    declared_targets: Vec<DeclaredTarget>,
+    #[arg(skip)]
     profile: profile::Profile,
     #[arg(skip = 5u64)]
     timeout: u64,
@@ -511,17 +515,32 @@ impl Cli {
     }
 }
 
+/// One endpoint the user declared with `--target`, a probe argument or a file.
+#[derive(Debug, Clone, Default)]
+struct DeclaredTarget {
+    /// User-facing host:port or raw target text.
+    name: String,
+    /// Finding layer produced for it.
+    layer: String,
+}
+
 /// `--strict` and `--min-coverage`: for every command that judges something.
 #[derive(Args, Clone, Default)]
 struct Judge {
-    /// Exit with status 2 if any row is not PQ ready, 3 if there was nothing to judge.
+    /// Exit with status 2 if any row is not PQ ready, 3 if nothing was judged or a declared target
+    /// could not be tested (unless --allow-unreachable).
     #[arg(long)]
     strict: bool,
 
     /// Exit with status 2 if less than PERCENT of the judged rows are PQ ready (partly ready counts
-    /// as not yet), 3 if there was nothing to judge. 0 to 100; works with or without --strict.
+    /// as not yet), 3 if nothing was judged or a declared target could not be tested (unless
+    /// --allow-unreachable). 0 to 100; works with or without --strict.
     #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     min_coverage: Option<u8>,
+
+    /// Let a declared target that could not be tested pass --strict/--min-coverage instead of exit 3.
+    #[arg(long)]
+    allow_unreachable: bool,
 
     /// What PQ ready means: pq (any ML-KEM key exchange), cnsa2 (CNSA 2.0 key establishment,
     /// strictly: TLS servers must select pure ML-KEM-1024, SSH servers list mlkem1024-sha384
@@ -536,14 +555,18 @@ struct Judge {
 /// verdicts, so there is no `--profile` to apply.
 #[derive(Args, Clone, Default)]
 struct MergeJudge {
-    /// Exit with status 2 if any row is not PQ ready, 3 if there was nothing to judge.
+    /// Exit with status 2 if any row is not PQ ready, 3 if nothing was judged.
     #[arg(long)]
     strict: bool,
 
     /// Exit with status 2 if less than PERCENT of the judged rows are PQ ready (partly ready counts
-    /// as not yet), 3 if there was nothing to judge. 0 to 100; works with or without --strict.
+    /// as not yet), 3 if nothing was judged. 0 to 100; works with or without --strict.
     #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     min_coverage: Option<u8>,
+
+    /// Accepted for symmetry with the other gates; merge has no declared target probes.
+    #[arg(long)]
+    allow_unreachable: bool,
 }
 
 /// The table's extras and the CBOM: for every command that prints findings.
@@ -727,6 +750,7 @@ impl Cli {
                 self.cbom = *cbom;
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
                 (None, None, None, None)
             }
             (Some(Cmd::Code { rows, judge, .. }), _) => {
@@ -735,6 +759,7 @@ impl Cli {
                 self.fix = rows.fix;
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
                 (None, None, None, None)
             }
             (Some(Cmd::Keys { rows, judge, .. }), _) => {
@@ -743,6 +768,7 @@ impl Cli {
                 self.fix = rows.fix;
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
                 (None, None, None, None)
             }
             (Some(Cmd::Blockchain { rows, judge, .. }), _) => {
@@ -751,6 +777,7 @@ impl Cli {
                 self.fix = rows.fix;
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
                 (None, None, None, None)
             }
             (
@@ -764,6 +791,7 @@ impl Cli {
                 self.fix = rows.fix;
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
                 self.timeout = wait.timeout;
                 (None, None, None, None)
             }
@@ -775,6 +803,7 @@ impl Cli {
         if let Some(j) = judge {
             self.strict = j.strict;
             self.min_coverage = j.min_coverage;
+            self.allow_unreachable = j.allow_unreachable;
             self.profile = j.profile;
         }
         if let Some(w) = wait {
@@ -991,6 +1020,7 @@ fn merge_scan(top: &ScanArgs, sub: &ScanArgs, m: &ArgMatches) -> ScanArgs {
         judge: Judge {
             strict: top.judge.strict || sub.judge.strict,
             min_coverage: pick("min_coverage").judge.min_coverage,
+            allow_unreachable: top.judge.allow_unreachable || sub.judge.allow_unreachable,
             profile: pick("profile").judge.profile,
         },
         wait: pick("timeout").wait.clone(),
@@ -1889,6 +1919,7 @@ fn emit_with_opts(
     if scope == "host" {
         report::assign_sections(&mut findings);
     }
+    let unreachable = unreachable_targets(&cli.declared_targets, &findings);
     let redacted_footer;
     let (footer, summary) = match redact::active() {
         Some(r) => {
@@ -1904,7 +1935,15 @@ fn emit_with_opts(
         None => (footer, summary),
     };
     let coverage = coverage.unwrap_or_else(|| Coverage::of(&findings));
-    let code = exit_for(cli, &findings, &coverage);
+    let gate_status = strict_status(
+        cli.strict,
+        cli.min_coverage,
+        cli.allow_unreachable,
+        unreachable.len(),
+        &findings,
+        &coverage,
+    );
+    let code = ExitCode::from(gate_status);
     let otel_report = if otlp::configured(cli.otel_endpoint.as_deref()) {
         Some(cli.report(
             scope,
@@ -1925,7 +1964,7 @@ fn emit_with_opts(
     } else {
         None
     };
-    let out = if cli.cbom {
+    let mut out = if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
         format!("{}\n", serde_json::to_string_pretty(&bom)?)
     } else {
@@ -1949,9 +1988,31 @@ fn emit_with_opts(
                 os,
                 summary.as_ref(),
                 show_header,
+                unreachable.len(),
             ),
         }
     };
+    let gate_message = if gate_status == 3
+        && !unreachable.is_empty()
+        && !cli.allow_unreachable
+        && (cli.strict || cli.min_coverage.is_some())
+        && !cli.cbom
+    {
+        let msg = could_not_test_message(&unreachable);
+        Some(match redact::active() {
+            Some(r) => r.text(&msg),
+            None => msg,
+        })
+    } else {
+        None
+    };
+    let is_table = cli.format() == Format::Table && !cli.cbom;
+    if let Some(msg) = &gate_message {
+        if is_table {
+            out.push('\n');
+            out.push_str(&format!("  {msg}\n"));
+        }
+    }
     if let Some(rep) = &github_report {
         if cli.github_annotations {
             eprint!("{}", export::github_annotations(rep));
@@ -1961,6 +2022,11 @@ fn emit_with_opts(
         }
     }
     cli.deliver(&out)?;
+    if let Some(msg) = &gate_message {
+        if !is_table {
+            eprintln!("{msg}");
+        }
+    }
     REPORT_DELIVERED.store(true, std::sync::atomic::Ordering::Relaxed);
     if let Some(rep) = otel_report {
         otlp::export_report(
@@ -1973,15 +2039,90 @@ fn emit_with_opts(
     Ok(code)
 }
 
+/// A declared target that ended with no verdict.
+#[derive(Debug, Clone)]
+struct Unreachable {
+    name: String,
+    reason: String,
+}
+
+fn declared_targets(raw: &[String]) -> Vec<DeclaredTarget> {
+    raw.iter()
+        .map(|t| match target::parse_target(t) {
+            Ok(x) => DeclaredTarget {
+                name: format!("{}:{}", x.host, x.port),
+                layer: x.label(),
+            },
+            Err(_) => DeclaredTarget {
+                name: t.clone(),
+                layer: t.clone(),
+            },
+        })
+        .collect()
+}
+
+fn short_reason(detail: &str) -> String {
+    let lower = detail.to_ascii_lowercase();
+    if lower.contains("failed to lookup") || lower.contains("resolving") || lower.contains("dns") {
+        "DNS lookup failed".into()
+    } else if lower.contains("connection refused") {
+        "connection refused".into()
+    } else if lower.contains("timed out") || lower.contains("timeout") {
+        "timed out".into()
+    } else {
+        detail
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(80)
+            .collect::<String>()
+            .trim_end_matches([':', '.', ' '])
+            .to_string()
+    }
+}
+
+fn unreachable_targets(declared: &[DeclaredTarget], findings: &[Finding]) -> Vec<Unreachable> {
+    declared
+        .iter()
+        .filter_map(|d| match findings.iter().find(|f| f.layer == d.layer) {
+            Some(f) if f.status == Status::Unknown => Some(Unreachable {
+                name: d.name.clone(),
+                reason: short_reason(&f.detail),
+            }),
+            Some(_) => None,
+            None => Some(Unreachable {
+                name: d.name.clone(),
+                reason: "no result".into(),
+            }),
+        })
+        .collect()
+}
+
+fn could_not_test_message(unreachable: &[Unreachable]) -> String {
+    let n = unreachable.len();
+    let list: Vec<String> = unreachable
+        .iter()
+        .map(|u| format!("{} ({})", u.name, u.reason))
+        .collect();
+    format!(
+        "Could not test (exit 3): {n} declared target{} {} verdict: {}. --strict needs a verdict for every declared target.",
+        if n == 1 { "" } else { "s" },
+        if n == 1 { "has no" } else { "have no" },
+        list.join(", ")
+    )
+}
+
 /// The exit status for a command's findings: 0, or 2 when `--strict` finds
 /// a row that is not post-quantum or coverage is under `--min-coverage`, and
-/// 3 when either is given and no row has a verdict at all (nothing to judge:
-/// an empty log, a capture without handshakes). The one place the exit
-/// status of a finished audit is decided.
+/// 3 when a gate was requested but nothing was judged or a declared target
+/// could not be tested (unless --allow-unreachable). Exit 2 wins over exit 3.
 fn exit_for(cli: &Cli, findings: &[Finding], coverage: &Coverage) -> ExitCode {
     ExitCode::from(strict_status(
         cli.strict,
         cli.min_coverage,
+        cli.allow_unreachable,
+        0,
         findings,
         coverage,
     ))
@@ -1990,22 +2131,30 @@ fn exit_for(cli: &Cli, findings: &[Finding], coverage: &Coverage) -> ExitCode {
 fn strict_status(
     strict: bool,
     min_coverage: Option<u8>,
+    allow_unreachable: bool,
+    unreachable: usize,
     findings: &[Finding],
     coverage: &Coverage,
 ) -> u8 {
     if !strict && min_coverage.is_none() {
-        0
-    } else if strict && findings.iter().any(|f| f.status == Status::NotPq) {
-        2
-    } else if findings.iter().all(|f| f.status == Status::Info)
-        || (min_coverage.is_some() && coverage.percent.is_none())
-    {
-        3
-    } else if min_coverage.is_some_and(|m| coverage.below(m)) {
-        2
-    } else {
-        0
+        return 0;
     }
+    if strict && findings.iter().any(|f| f.status == Status::NotPq) {
+        return 2;
+    }
+    if min_coverage.is_some_and(|m| coverage.below(m)) {
+        return 2;
+    }
+    if !allow_unreachable && unreachable > 0 {
+        return 3;
+    }
+    if strict && findings.iter().all(|f| f.status == Status::Info) {
+        return 3;
+    }
+    if min_coverage.is_some() && coverage.percent.is_none() && !allow_unreachable {
+        return 3;
+    }
+    0
 }
 
 /// The command under the table that leads to the fix plan. No `sudo` on any
@@ -2037,6 +2186,7 @@ fn summary_text(lines: &[String], st: &ui::Style) -> String {
 }
 
 /// The terminal table, its notes and the fix plan or its hint.
+#[allow(clippy::too_many_arguments)]
 fn table(
     cli: &Cli,
     scope: &str,
@@ -2045,6 +2195,7 @@ fn table(
     os: &heal::Os,
     summary: Option<&Summary>,
     show_header: bool,
+    unreachable: usize,
 ) -> String {
     let mut out = String::new();
     let mut st = ui::Style::detect(cli.color(), cli.style);
@@ -2090,7 +2241,16 @@ fn table(
         }
     }
     let cov = Coverage::of(findings);
-    if strict_status(cli.strict, cli.min_coverage, findings, &cov) == 3 {
+    if strict_status(
+        cli.strict,
+        cli.min_coverage,
+        cli.allow_unreachable,
+        unreachable,
+        findings,
+        &cov,
+    ) == 3
+        && unreachable == 0
+    {
         let msg = if scope == "code" {
             "Nothing to judge (exit 3): source-only rows have no PQ verdict. Run pq-doctor scan/probe on the deployed runtime for a verdict, or omit --strict for a source-only check."
         } else {
@@ -3123,6 +3283,8 @@ struct AuditOutcome {
     footer: String,
     root_asset: Option<String>,
     data: Option<crate::code_data::Inventory>,
+    /// Code scan counts, exposed as the report's `summary` when present.
+    counts: Option<serde_json::Value>,
 }
 
 /// `bundle` and `attest`: collect the audit, sign the report, and write the
@@ -3146,6 +3308,7 @@ fn bundle_like(
         footer,
         root_asset,
         data: data_inventory,
+        ..
     } = collect_audit(cli, path, targets, no_host, timeout, purpose)?;
     let mut auth_findings = if spec.is_some() {
         Some(collect_auth_evidence(cli, path, targets, timeout)?)
@@ -3316,6 +3479,7 @@ fn collect_audit(
                 .map(str::to_string)
         })
         .flatten();
+    let counts = Some(code_scan.counts.clone());
     if scanned_code {
         findings.extend(code_scan.findings.clone());
         footers.push(code_scan.footer.clone());
@@ -3341,6 +3505,7 @@ fn collect_audit(
         footer: footers.join("\n"),
         root_asset,
         data: data_inventory,
+        counts,
     })
 }
 
@@ -3465,7 +3630,7 @@ fn merge(cli: &Cli, sources: &[PathBuf], all: bool, by: &fleet::GroupBy) -> Resu
 }
 
 /// Run the command, after the network policy is in place.
-fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
+fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
     match &cli.command {
         Some(Cmd::Index {
             product,
@@ -4019,6 +4184,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             if all.is_empty() {
                 anyhow::bail!("nothing to probe: give targets or --file");
             }
+            cli.declared_targets = declared_targets(&all);
             for t in &all {
                 match target::parse_target(t) {
                     Ok(mut x) => {
@@ -4864,6 +5030,7 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 findings,
                 footer,
                 root_asset,
+                counts,
                 ..
             } = collect_audit(&cli, path, targets, *no_host, timeout, "audit target")?;
             if *no_host && cli.wants_default_asset() {
@@ -4871,7 +5038,21 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
                     cli.default_asset(Some(name));
                 }
             }
-            emit(&cli, "audit", findings, &footer, &heal::Os::detect())
+            cli.declared_targets = declared_targets(targets);
+            let summary = Some(Summary {
+                lines: Vec::new(),
+                json: counts.unwrap_or(serde_json::Value::Null),
+            });
+            emit_with_opts(
+                &cli,
+                "audit",
+                findings,
+                &footer,
+                &heal::Os::detect(),
+                summary,
+                None,
+                true,
+            )
         }
         Some(Cmd::Bundle {
             path,

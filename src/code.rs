@@ -781,6 +781,30 @@ fn is_pq_package(name: &str) -> bool {
 
 /// First source location behind an outbound-call summary, so the row points
 /// at a real file without requiring `--verbose`.
+fn file_word(n: usize) -> &'static str {
+    if n == 1 {
+        "file"
+    } else {
+        "files"
+    }
+}
+
+fn file_count(n: usize, kind: &str) -> String {
+    format!("{n} {kind} {}", file_word(n))
+}
+
+fn call_sites(n: usize, kind: &str) -> String {
+    format!("{n} {kind} call site{}", if n == 1 { "" } else { "s" })
+}
+
+fn use_phrase(n: usize, kind: &str, clients: &str, first: &str) -> String {
+    format!(
+        "{} {} {clients}{first}",
+        call_sites(n, kind),
+        if n == 1 { "uses" } else { "use" }
+    )
+}
+
 fn first_at(locs: &[Loc]) -> String {
     locs.first()
         .map(|l| format!(" (first: {})", l.label()))
@@ -3690,8 +3714,9 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
             && node.pq_packages.is_empty()
         {
             format!(
-                "Uses {algos_text} in {} PHP location(s){pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
-                php_locs.len()
+                "Uses {algos_text} in {} PHP location{}{pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
+                php_locs.len(),
+                if php_locs.len() == 1 { "" } else { "s" }
             )
         } else {
             let mut parts = Vec::new();
@@ -3741,7 +3766,8 @@ fn pq_row(composer: &Composer, node: &NodeInfo, src: &Source) -> Option<Finding>
                 parts.push(format!("{} deployment config", deploy_locs.len()));
             }
             format!(
-                "Uses {algos_text} in {total} location(s) ({}){pkg_text}{node_pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
+                "Uses {algos_text} in {total} location{} ({}){pkg_text}{node_pkg_text}. Post-quantum signatures/KEM use in application code; this is not a key-exchange verdict.",
+                if total == 1 { "" } else { "s" },
                 parts.join(", ")
             )
         }
@@ -3850,8 +3876,8 @@ fn crypto_inventory_row(composer: &Composer, node: &NodeInfo, src: &Source) -> O
         "No post-quantum crypto calls or packages were found in application code."
     };
     let detail = format!(
-        "{} classical public-key crypto call site(s) in application code: {summary}. Source inventory only: keys and runtime algorithms are not verified. {pq_note} Replace signatures with ML-DSA and key establishment with ML-KEM where supported; see --fix.",
-        uses.len()
+        "{} in application code: {summary}. Source inventory only: keys and runtime algorithms are not verified. {pq_note} Replace signatures with ML-DSA and key establishment with ML-KEM where supported; see --fix.",
+        call_sites(uses.len(), "classical public-key crypto")
     );
     let items: Vec<Item> = uses
         .iter()
@@ -3899,10 +3925,11 @@ fn php_runtime_row(composer: &Composer, src: &Source) -> Option<Finding> {
     let http = if src.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP call site(s) use Laravel Http::/Guzzle/curl{}",
+        use_phrase(
             src.http_calls.len(),
-            first_at(&src.http_calls)
+            "outbound HTTP",
+            "Laravel Http::/Guzzle/curl",
+            &first_at(&src.http_calls),
         )
     };
     let pins = if src.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4132,10 +4159,11 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
     let http = if src.node.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP call site(s) use fetch()/axios/http(s){}",
+        use_phrase(
             src.node.http_calls.len(),
-            first_at(&src.node.http_calls)
+            "outbound HTTP",
+            "fetch()/axios/http(s)",
+            &first_at(&src.node.http_calls),
         )
     };
     let pins = if src.node.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4149,8 +4177,11 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
     );
     if src.node.browser_files > 0 || src.node.tooling_files > 0 {
         detail.push_str(&format!(
-            " ({} browser/frontend and {} build-tooling file(s) not counted as Node runtime.)",
-            src.node.browser_files, src.node.tooling_files
+            " ({} browser/frontend {} and {} build-tooling {} not counted as Node runtime.)",
+            src.node.browser_files,
+            file_word(src.node.browser_files),
+            src.node.tooling_files,
+            file_word(src.node.tooling_files)
         ));
     }
     let mut node_steps = vec![code(
@@ -4196,10 +4227,11 @@ fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
     let http = if src.go.http_calls.is_empty() {
         "no outbound HTTP/gRPC/TLS call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP/gRPC/TLS call site(s) use net/http/gRPC/crypto/tls{}",
+        use_phrase(
             src.go.http_calls.len(),
-            first_at(&src.go.http_calls)
+            "outbound HTTP/gRPC/TLS",
+            "net/http/gRPC/crypto/tls",
+            &first_at(&src.go.http_calls),
         )
     };
     let pins = if src.go.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4323,10 +4355,11 @@ fn python_runtime_row(python: &PythonInfo, src: &Source) -> Option<Finding> {
     let http = if src.python.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP call site(s) use requests/httpx/urllib/aiohttp/pycurl{}",
+        use_phrase(
             src.python.http_calls.len(),
-            first_at(&src.python.http_calls)
+            "outbound HTTP",
+            "requests/httpx/urllib/aiohttp/pycurl",
+            &first_at(&src.python.http_calls),
         )
     };
     let pins = if src.python.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4366,10 +4399,11 @@ fn ruby_runtime_row(ruby: &RubyInfo, src: &Source) -> Option<Finding> {
     let http = if src.ruby.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP call site(s) use Net::HTTP/Faraday/HTTParty/RestClient/Excon{}",
+        use_phrase(
             src.ruby.http_calls.len(),
-            first_at(&src.ruby.http_calls)
+            "outbound HTTP",
+            "Net::HTTP/Faraday/HTTParty/RestClient/Excon",
+            &first_at(&src.ruby.http_calls),
         )
     };
     let pins = if src.ruby.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4409,10 +4443,11 @@ fn rust_runtime_row(rust: &RustInfo, src: &Source) -> Option<Finding> {
     let http = if src.rust.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP call site(s) use reqwest/hyper/ureq/surf/isahc/curl{}",
+        use_phrase(
             src.rust.http_calls.len(),
-            first_at(&src.rust.http_calls)
+            "outbound HTTP",
+            "reqwest/hyper/ureq/surf/isahc/curl",
+            &first_at(&src.rust.http_calls),
         )
     };
     let pins = if src.rust.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4480,10 +4515,11 @@ fn java_runtime_row(java: &JavaInfo, src: &Source) -> Option<Finding> {
     let http = if src.java.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP call site(s) use java.net.http/HttpURLConnection/RestTemplate/WebClient/OkHttp/Apache HttpClient/Feign{}",
+        use_phrase(
             src.java.http_calls.len(),
-            first_at(&src.java.http_calls)
+            "outbound HTTP",
+            "java.net.http/HttpURLConnection/RestTemplate/WebClient/OkHttp/Apache HttpClient/Feign",
+            &first_at(&src.java.http_calls),
         )
     };
     let pins = if src.java.tls_pins.is_empty() && src.openssl_pins.is_empty() {
@@ -4724,15 +4760,16 @@ fn bash_runtime_row(src: &Source) -> Option<Finding> {
     let http = if src.bash.http_calls.is_empty() {
         "no outbound TLS CLI call sites found".to_string()
     } else {
-        format!(
-            "{} outbound TLS CLI call site(s) use curl/wget/openssl s_client{}",
+        use_phrase(
             src.bash.http_calls.len(),
-            first_at(&src.bash.http_calls)
+            "outbound TLS CLI",
+            "curl/wget/openssl s_client",
+            &first_at(&src.bash.http_calls),
         )
     };
     let lead = format!(
-        "Bash ({} file(s)); {http}. Bash scripts invoke external TLS clients whose linked OpenSSL/libcurl decides whether X25519MLKEM768 is offered.",
-        src.bash.files
+        "Bash ({}); {http}. Bash scripts invoke external TLS clients whose linked OpenSSL/libcurl decides whether X25519MLKEM768 is offered.",
+        file_count(src.bash.files, "Bash")
     );
     runtime_note_row(
         "Bash runtime TLS",
@@ -4763,15 +4800,16 @@ fn c_runtime_row(src: &Source) -> Option<Finding> {
     let http = if src.c_lang.http_calls.is_empty() {
         "no outbound TLS call sites found".to_string()
     } else {
-        format!(
-            "{} outbound TLS call site(s) use libcurl/OpenSSL/GnuTLS/mbedTLS{}",
+        use_phrase(
             src.c_lang.http_calls.len(),
-            first_at(&src.c_lang.http_calls)
+            "outbound TLS",
+            "libcurl/OpenSSL/GnuTLS/mbedTLS",
+            &first_at(&src.c_lang.http_calls),
         )
     };
     let lead = format!(
-        "C ({} file(s)); {http}. The linked TLS library and its version decide whether X25519MLKEM768 is offered.",
-        src.c_lang.files
+        "C ({}); {http}. The linked TLS library and its version decide whether X25519MLKEM768 is offered.",
+        file_count(src.c_lang.files, "C")
     );
     runtime_note_row(
         "C runtime TLS",
@@ -4806,9 +4844,11 @@ fn swift_runtime_row(swift: &SwiftInfo, src: &Source) -> Option<Finding> {
     let http = if src.swift.http_calls.is_empty() {
         "no outbound HTTP/TLS call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP/TLS call site(s) use URLSession/Alamofire/Moya/Network.framework",
-            src.swift.http_calls.len()
+        use_phrase(
+            src.swift.http_calls.len(),
+            "outbound HTTP/TLS",
+            "URLSession/Alamofire/Moya/Network.framework",
+            "",
         )
     };
     let lead = format!(
@@ -4847,9 +4887,11 @@ fn kotlin_runtime_row(kotlin: &KotlinInfo, src: &Source) -> Option<Finding> {
     let http = if src.kotlin.http_calls.is_empty() {
         "no outbound HTTP call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP call site(s) use java.net.http/OkHttp/Retrofit/Ktor/RestTemplate/WebClient/Apache HttpClient/Feign",
-            src.kotlin.http_calls.len()
+        use_phrase(
+            src.kotlin.http_calls.len(),
+            "outbound HTTP",
+            "java.net.http/OkHttp/Retrofit/Ktor/RestTemplate/WebClient/Apache HttpClient/Feign",
+            "",
         )
     };
     let lead = format!(
@@ -4884,14 +4926,16 @@ fn objc_runtime_row(src: &Source) -> Option<Finding> {
     let http = if src.objc.http_calls.is_empty() {
         "no outbound HTTP/TLS call sites found".to_string()
     } else {
-        format!(
-            "{} outbound HTTP/TLS call site(s) use NSURLSession/NSURLConnection/AFNetworking",
-            src.objc.http_calls.len()
+        use_phrase(
+            src.objc.http_calls.len(),
+            "outbound HTTP/TLS",
+            "NSURLSession/NSURLConnection/AFNetworking",
+            "",
         )
     };
     let lead = format!(
-        "Objective-C ({} file(s)); {http}. On Apple platforms URLSession/NSURLConnection use Apple system TLS; a bundled OpenSSL/BoringSSL/native-tls library follows its own version.",
-        src.objc.files
+        "Objective-C ({}); {http}. On Apple platforms URLSession/NSURLConnection use Apple system TLS; a bundled OpenSSL/BoringSSL/native-tls library follows its own version.",
+        file_count(src.objc.files, "Objective-C")
     );
     runtime_note_row(
         "Objective-C runtime TLS",
@@ -4920,8 +4964,8 @@ fn objc_runtime_row(src: &Source) -> Option<Finding> {
 fn terraform_runtime_row(src: &Source) -> Option<Finding> {
     let present = src.terraform.files > 0;
     let lead = format!(
-        "Terraform ({} file(s)); Terraform's own provider/state traffic uses Go's TLS, while configured resources use each cloud service's TLS policy or the deployed workload's TLS.",
-        src.terraform.files
+        "Terraform ({}); Terraform's own provider/state traffic uses Go's TLS, while configured resources use each cloud service's TLS policy or the deployed workload's TLS.",
+        file_count(src.terraform.files, "Terraform")
     );
     runtime_note_row(
         "Terraform TLS",
@@ -5021,8 +5065,8 @@ fn deploy_runtime_row(src: &Source, index: Option<&crate::code_deploy::Index>) -
     }
     if src.docker_stages.is_empty() && src.compose_images.is_empty() {
         let lead = format!(
-            "Deployment config ({} file(s)); deployed containers and pods use the image's runtime TLS stack (PHP/Node/Go/Java/Python/Ruby/Rust/OpenSSL), while TLS policies may be enforced by a proxy or cloud service.",
-            src.deploy.files
+            "Deployment config ({}); deployed containers and pods use the image's runtime TLS stack (PHP/Node/Go/Java/Python/Ruby/Rust/OpenSSL), while TLS policies may be enforced by a proxy or cloud service.",
+            file_count(src.deploy.files, "deployment config")
         );
         return runtime_note_row(
             "Deployment runtime TLS",
@@ -5102,8 +5146,9 @@ fn deploy_runtime_row(src: &Source, index: Option<&crate::code_deploy::Index>) -
     };
     let ignored = if src.ignored_deploy_files > 0 {
         format!(
-            "{} legacy/tooling deployment file(s) ignored (not production runtime). ",
-            src.ignored_deploy_files
+            "{} legacy/tooling deployment {} ignored (not production runtime). ",
+            src.ignored_deploy_files,
+            file_word(src.ignored_deploy_files)
         )
     } else {
         String::new()
@@ -5438,43 +5483,43 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
     {
         let mut scanned = Vec::new();
         if has_php {
-            scanned.push(format!("{} PHP file(s)", src.php_files));
+            scanned.push(file_count(src.php_files, "PHP"));
         }
         if has_node {
-            scanned.push(format!("{} Node/TypeScript file(s)", src.node.files));
+            scanned.push(file_count(src.node.files, "Node/TypeScript"));
         }
         if has_go {
-            scanned.push(format!("{} Go file(s)", src.go.files));
+            scanned.push(file_count(src.go.files, "Go"));
         }
         if has_java {
-            scanned.push(format!("{} Java file(s)", src.java.files));
+            scanned.push(file_count(src.java.files, "Java"));
         }
         if has_python {
-            scanned.push(format!("{} Python file(s)", src.python.files));
+            scanned.push(file_count(src.python.files, "Python"));
         }
         if has_ruby {
-            scanned.push(format!("{} Ruby file(s)", src.ruby.files));
+            scanned.push(file_count(src.ruby.files, "Ruby"));
         }
         if has_rust {
-            scanned.push(format!("{} Rust file(s)", src.rust.files));
+            scanned.push(file_count(src.rust.files, "Rust"));
         }
         if has_bash {
-            scanned.push(format!("{} Bash file(s)", src.bash.files));
+            scanned.push(file_count(src.bash.files, "Bash"));
         }
         if has_c {
-            scanned.push(format!("{} C file(s)", src.c_lang.files));
+            scanned.push(file_count(src.c_lang.files, "C"));
         }
         if has_swift {
-            scanned.push(format!("{} Swift file(s)", src.swift.files));
+            scanned.push(file_count(src.swift.files, "Swift"));
         }
         if has_kotlin {
-            scanned.push(format!("{} Kotlin file(s)", src.kotlin.files));
+            scanned.push(file_count(src.kotlin.files, "Kotlin"));
         }
         if has_objc {
-            scanned.push(format!("{} Objective-C file(s)", src.objc.files));
+            scanned.push(file_count(src.objc.files, "Objective-C"));
         }
         if has_terraform {
-            scanned.push(format!("{} Terraform file(s)", src.terraform.files));
+            scanned.push(file_count(src.terraform.files, "Terraform"));
         }
         if has_cfn {
             scanned.push(format!(
@@ -5483,10 +5528,10 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
             ));
         }
         if has_deploy {
-            scanned.push(format!("{} deployment config file(s)", src.deploy.files));
+            scanned.push(file_count(src.deploy.files, "deployment config"));
         }
         let scanned_text = if scanned.is_empty() {
-            "0 source file(s)".to_string()
+            "0 source files".to_string()
         } else {
             scanned.join(", ")
         };
@@ -5567,15 +5612,12 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
         if has_deploy {
             stacks.push("Deployment configs".to_string());
         }
-        let stacks_text = if stacks.is_empty() {
+        let _stacks_text = if stacks.is_empty() {
             "no supported stack detected".to_string()
         } else {
             stacks.join("; ")
         };
-        let mut text = format!(
-            "Scanned {scanned_text} under {} ({mode}); {stacks_text}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
-            root.display()
-        );
+        let mut text = format!("Scanned {scanned_text} under {} ({mode}).", root.display());
         if has_node {
             text.push_str(&format!(
                 " Node/TypeScript files: {} scanned, {} browser/frontend excluded, {} build-tooling excluded.",
@@ -5585,11 +5627,9 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
         text
     } else {
         format!(
-            "Scanned {} PHP file(s) under {} ({mode}); Laravel: {}, PHP: {}. Source code shows pins and dependencies, not the negotiated TLS group; run pq-doctor scan in the runtime too.",
-            src.php_files,
+            "Scanned {} under {} ({mode}).",
+            file_count(src.php_files, "PHP"),
             root.display(),
-            laravel,
-            composer.php.as_deref().unwrap_or("unknown"),
         )
     };
     let counts = serde_json::json!({
@@ -6007,13 +6047,7 @@ const key = crypto.generateKeyPairSync('ml-kem-768');
         assert!(pq.detail.contains("Node/TypeScript"), "{}", pq.detail);
         assert!(pq.detail.contains("@noble/post-quantum"), "{}", pq.detail);
         assert!(
-            scan.footer.contains("1 Node/TypeScript file(s)"),
-            "{}",
-            scan.footer
-        );
-        assert!(scan.footer.contains("Node: >=22"), "{}", scan.footer);
-        assert!(
-            scan.footer.contains("package.json engines.node"),
+            scan.footer.contains("1 Node/TypeScript file"),
             "{}",
             scan.footer
         );
@@ -6188,8 +6222,7 @@ func main() {
             .unwrap();
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("Go"), "{}", pq.detail);
-        assert!(scan.footer.contains("1 Go file(s)"), "{}", scan.footer);
-        assert!(scan.footer.contains("Go: 1.24.0"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 Go file"), "{}", scan.footer);
         assert_eq!(scan.source_files, 1);
     }
 
@@ -6342,8 +6375,7 @@ requests.get("https://example.com")
             .unwrap();
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("Python"), "{}", pq.detail);
-        assert!(scan.footer.contains("1 Python file(s)"), "{}", scan.footer);
-        assert!(scan.footer.contains("Python: >=3.12"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 Python file"), "{}", scan.footer);
         assert_eq!(scan.source_files, 1);
     }
 
@@ -6432,8 +6464,7 @@ require "pqcrypto/ml_kem"
             .unwrap();
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("Ruby"), "{}", pq.detail);
-        assert!(scan.footer.contains("1 Ruby file(s)"), "{}", scan.footer);
-        assert!(scan.footer.contains("Ruby: 3.3.0"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 Ruby file"), "{}", scan.footer);
         assert_eq!(scan.source_files, 1);
     }
 
@@ -6528,8 +6559,7 @@ fn main() {
             .unwrap();
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("Rust"), "{}", pq.detail);
-        assert!(scan.footer.contains("1 Rust file(s)"), "{}", scan.footer);
-        assert!(scan.footer.contains("Rust: 1.89"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 Rust file"), "{}", scan.footer);
         assert_eq!(scan.source_files, 1);
     }
 
@@ -6676,8 +6706,7 @@ class App {
             .unwrap();
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("Java"), "{}", pq.detail);
-        assert!(scan.footer.contains("1 Java file(s)"), "{}", scan.footer);
-        assert!(scan.footer.contains("Java: 21"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 Java file"), "{}", scan.footer);
         assert_eq!(scan.source_files, 1);
     }
 
@@ -6750,7 +6779,7 @@ fetch('https://example.com');
             runtime.detail
         );
         assert!(
-            scan.footer.contains("1 Node/TypeScript file(s)"),
+            scan.footer.contains("1 Node/TypeScript file"),
             "{}",
             scan.footer
         );
@@ -6801,7 +6830,7 @@ curl --curves prime256v1 https://example.com
             "{}",
             runtime.detail
         );
-        assert!(scan.footer.contains("1 Bash file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 Bash file"), "{}", scan.footer);
         assert_eq!(scan.source_files, 1);
 
         let good = tmp("bash-good");
@@ -6886,7 +6915,7 @@ void f() {
             .unwrap();
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("C"), "{}", pq.detail);
-        assert!(scan.footer.contains("1 C file(s)"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 C file"), "{}", scan.footer);
 
         let good = tmp("c-good");
         fs::create_dir_all(&good).unwrap();
@@ -6967,8 +6996,7 @@ let _ = MLKEM768()
             .unwrap();
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("Swift"), "{}", pq.detail);
-        assert!(scan.footer.contains("1 Swift file(s)"), "{}", scan.footer);
-        assert!(scan.footer.contains("Swift: 6.0"), "{}", scan.footer);
+        assert!(scan.footer.contains("1 Swift file"), "{}", scan.footer);
 
         let good = tmp("swift-good");
         fs::create_dir_all(&good).unwrap();
@@ -7043,8 +7071,7 @@ sec_protocol_options_set_max_tls_protocol_version(opts, .TLSv13)
             "{}",
             runtime.detail
         );
-        assert!(scan.footer.contains("2 Kotlin file(s)"), "{}", scan.footer);
-        assert!(scan.footer.contains("Kotlin: 2.1.0"), "{}", scan.footer);
+        assert!(scan.footer.contains("2 Kotlin files"), "{}", scan.footer);
 
         let good = tmp("kotlin-good");
         fs::create_dir_all(&good).unwrap();
@@ -7124,7 +7151,7 @@ void run() {
         assert!(pq.detail.contains("ML-KEM"), "{}", pq.detail);
         assert!(pq.detail.contains("Objective-C"), "{}", pq.detail);
         assert!(
-            scan.footer.contains("1 Objective-C file(s)"),
+            scan.footer.contains("1 Objective-C file"),
             "{}",
             scan.footer
         );
@@ -7193,11 +7220,7 @@ resource "kubernetes_config_map" "nginx" {
             .find(|f| f.check == "code-terraform-tls")
             .unwrap();
         assert_eq!(pins.items.len(), 3, "{:?}", pins.items);
-        assert!(
-            scan.footer.contains("1 Terraform file(s)"),
-            "{}",
-            scan.footer
-        );
+        assert!(scan.footer.contains("1 Terraform file"), "{}", scan.footer);
 
         let good = tmp("terraform-good");
         fs::create_dir_all(&good).unwrap();
@@ -7368,7 +7391,7 @@ RUN curl --tlsv1.2 https://example.com
             pins.items
         );
         assert!(
-            scan.footer.contains("2 deployment config file(s)"),
+            scan.footer.contains("2 deployment config files"),
             "{}",
             scan.footer
         );
@@ -7454,7 +7477,7 @@ spec:
             pins.items
         );
         assert!(
-            scan.footer.contains("2 deployment config file(s)"),
+            scan.footer.contains("2 deployment config files"),
             "{}",
             scan.footer
         );
@@ -7534,7 +7557,7 @@ spec:
             );
         }
         assert!(
-            scan.footer.contains("3 deployment config file(s)"),
+            scan.footer.contains("3 deployment config files"),
             "{}",
             scan.footer
         );

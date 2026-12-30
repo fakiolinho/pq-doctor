@@ -1218,14 +1218,14 @@ mod tests {
         assert_eq!(f.fix_first.len(), 1);
         assert_eq!((f.fix_first[0].assets, f.fix_first[0].rows), (2, 2));
         let c = Coverage::of(&f.findings);
-        assert_eq!((c.pq, c.total, c.percent), (2, 5, Some(40)));
+        assert_eq!((c.pq, c.total, c.percent), (2, 4, Some(50)));
         assert!(f.findings.iter().all(|x| !x.asset.is_empty()));
         assert_eq!(f.groups.len(), f.findings.len());
         let st = ui::Style::plain(100);
         let t = table(&f, &by, 0, &st);
         assert!(t.contains("env=prod (2 assets)"), "{t}");
         assert!(t.contains("Fix first"), "{t}");
-        assert!(t.contains("2 of 5 judged rows PQ ready (40%)"), "{t}");
+        assert!(t.contains("2 of 4 judged rows PQ ready (50%)"), "{t}");
         let md = markdown(&f, &by);
         assert!(md.contains("| label:env | asset |"), "{md}");
     }

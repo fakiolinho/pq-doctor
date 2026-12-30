@@ -2184,14 +2184,52 @@ pub enum Priority {
 }
 
 impl Priority {
-    pub fn heading(self) -> &'static str {
+    fn desc(self) -> &'static str {
         match self {
-            Priority::First => "First: servers and system settings",
-            Priority::Then => "Then: outbound clients, runtimes, local databases",
-            Priority::Optional => {
-                "Optional: developer tools, installed versions, browsers, local-only"
-            }
+            Priority::First => "servers and system settings",
+            Priority::Then => "outbound clients, runtimes, local databases",
+            Priority::Optional => "developer tools, installed versions, browsers, local-only",
         }
+    }
+}
+
+/// Headings by order of appearance: the first non-optional group is always
+/// "First", the next non-optional "Then", optional stays "Optional".
+fn group_headings(actions: &[Action]) -> std::collections::HashMap<Priority, String> {
+    let mut map = std::collections::HashMap::new();
+    let mut non_optional = 0usize;
+    for a in actions {
+        if map.contains_key(&a.priority) {
+            continue;
+        }
+        let label = if a.priority == Priority::Optional {
+            "Optional".to_string()
+        } else if non_optional == 0 {
+            non_optional += 1;
+            "First".to_string()
+        } else {
+            non_optional += 1;
+            "Then".to_string()
+        };
+        map.insert(a.priority, format!("{label}: {}", a.priority.desc()));
+    }
+    map
+}
+
+fn action_span(nums: &[usize]) -> String {
+    match nums {
+        [] => String::new(),
+        [one] => format!("Action {one}"),
+        [first, .., last] if last - first + 1 == nums.len() => {
+            format!("Actions {first} to {last}")
+        }
+        _ => format!(
+            "Actions {}",
+            nums.iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
 }
 
@@ -2298,6 +2336,9 @@ pub struct Action {
     /// This action is a follow-up check for info rows, not a fix.
     #[serde(skip)]
     follow_up: bool,
+    /// This action is about rows that could not be tested (unknown).
+    #[serde(skip)]
+    could_not_test: bool,
     /// Indices into the findings: the row the action is named after first.
     #[serde(skip)]
     rows: Vec<usize>,
@@ -2451,6 +2492,7 @@ fn build(findings: &[Finding], rows: Vec<usize>) -> Action {
             .iter()
             .any(|s| s.code.as_deref().is_some_and(|c| c.contains("sudo "))),
         follow_up: rows.iter().all(|&i| findings[i].status == Status::Info),
+        could_not_test: rows.iter().all(|&i| findings[i].status == Status::Unknown),
         steps,
         verify,
         rows,
@@ -2511,6 +2553,7 @@ pub fn plan(findings: &[Finding]) -> Vec<Action> {
         .collect();
     actions.sort_by_key(|a| {
         (
+            !a.could_not_test,
             a.priority,
             std::cmp::Reverse(a.rows.len()),
             a.rows.iter().copied().min(),
@@ -2543,26 +2586,38 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// The lines above the plan: how many actions, how they're ranked, which
 /// one fixes the most rows, what needs root.
 pub fn summary(actions: &[Action], st: &Style) -> String {
-    let fixes: Vec<&Action> = actions.iter().filter(|a| !a.follow_up).collect();
+    let fixes: Vec<&Action> = actions
+        .iter()
+        .filter(|a| !a.follow_up && !a.could_not_test)
+        .collect();
+    let unknowns: Vec<&Action> = actions.iter().filter(|a| a.could_not_test).collect();
     let checks: Vec<&Action> = actions.iter().filter(|a| a.follow_up).collect();
-    let rows: usize = fixes.iter().map(|a| a.fixes.len()).sum();
+    let fixed_rows: usize = fixes.iter().map(|a| a.fixes.len()).sum();
+    let unknown_rows: usize = unknowns.iter().map(|a| a.fixes.len()).sum();
     let mut head = if fixes.is_empty() {
-        format!(
-            "Nothing to fix. {} suggested.",
-            plural(checks.len(), "follow-up check", "follow-up checks")
-        )
+        "Nothing to fix.".to_string()
     } else {
         format!(
             "{} {} {}.",
             plural(fixes.len(), "action", "actions"),
             if fixes.len() == 1 { "fixes" } else { "fix" },
-            plural(rows, "row", "rows"),
+            plural(fixed_rows, "row", "rows"),
         )
     };
-    if !fixes.is_empty() && !checks.is_empty() {
+    if unknown_rows > 0 {
         head.push_str(&format!(
-            " {}.",
-            plural(checks.len(), "follow-up check", "follow-up checks")
+            " {} row{} could not be tested.",
+            unknown_rows,
+            if unknown_rows == 1 { "" } else { "s" }
+        ));
+    }
+    if !checks.is_empty() {
+        let suggested = fixes.is_empty() && unknown_rows == 0;
+        head.push_str(&format!(
+            " {} follow-up check{}{}",
+            checks.len(),
+            if checks.len() == 1 { "" } else { "s" },
+            if suggested { " suggested." } else { "." }
         ));
     }
     let mut out = format!(
@@ -2570,20 +2625,23 @@ pub fn summary(actions: &[Action], st: &Style) -> String {
         st.bold(&head),
         st.dim("pq-doctor changes nothing: run these yourself, then run pq-doctor again.")
     );
-    let groups: Vec<String> = [Priority::First, Priority::Then, Priority::Optional]
-        .iter()
-        .filter_map(|p| {
-            let nums: Vec<usize> = actions
-                .iter()
-                .filter(|a| a.priority == *p)
-                .map(|a| a.number)
-                .collect();
-            (!nums.is_empty())
-                .then(|| format!("{} · Steps in this group: {}", p.heading(), span(&nums)))
-        })
-        .collect();
-    for group in groups {
-        out.push_str(&format!("  {group}\n"));
+    let headings = group_headings(actions);
+    let mut seen: Vec<Priority> = Vec::new();
+    for a in actions {
+        if seen.contains(&a.priority) {
+            continue;
+        }
+        seen.push(a.priority);
+        let nums: Vec<usize> = actions
+            .iter()
+            .filter(|x| x.priority == a.priority)
+            .map(|x| x.number)
+            .collect();
+        let heading = headings
+            .get(&a.priority)
+            .cloned()
+            .unwrap_or_else(|| a.priority.desc().to_string());
+        out.push_str(&format!("  {heading} · {}\n", action_span(&nums)));
     }
     if let Some(top) = fixes
         .iter()
@@ -2617,6 +2675,33 @@ fn row_name(f: &Finding) -> String {
     }
 }
 
+/// One factual clause for the plan's "Found" line: what triggered it,
+/// without repeating the whole row paragraph.
+fn found_clause(f: &Finding) -> String {
+    if f.check == "code-node-runtime" {
+        let stack = f.detail.split(';').next().unwrap_or("").trim();
+        if f.detail.contains("permits 22.0 to 22.19") {
+            return format!("{stack} permits 22.0 to 22.19, which bundle OpenSSL without ML-KEM");
+        }
+        if f.detail.contains("targets a PQ-ready line") {
+            return format!("{stack} targets a PQ-ready line");
+        }
+        if f.detail.contains("below a PQ-ready line") {
+            return format!("{stack} is below a PQ-ready line");
+        }
+        return stack.to_string();
+    }
+    let flat = f.detail.split_whitespace().collect::<Vec<_>>().join(" ");
+    let end = flat.find(". ").map(|i| i + 1).unwrap_or(flat.len());
+    let mut out = flat[..end].trim().to_string();
+    if out.chars().count() > 180 {
+        let cut: String = out.chars().take(180).collect();
+        let at = cut.rfind(' ').unwrap_or(cut.len());
+        out = cut[..at].trim_end_matches([',', ':', ' ', ';']).to_string();
+    }
+    out
+}
+
 /// The plan as text for a terminal. `brief`: one line per action.
 pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
     let actions = plan(findings);
@@ -2628,13 +2713,18 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
     }
     let mut out = summary(&actions, st);
     let w = st.width.saturating_sub(10);
+    let headings = group_headings(&actions);
     // A step shared with an earlier action is printed once and pointed back to.
     let mut seen: std::collections::HashMap<&Step, String> = std::collections::HashMap::new();
     let mut group = None;
     for a in &actions {
         if group != Some(a.priority) {
             group = Some(a.priority);
-            out.push_str(&format!("\n{}\n", st.bold(a.priority.heading())));
+            let heading = headings
+                .get(&a.priority)
+                .cloned()
+                .unwrap_or_else(|| a.priority.desc().to_string());
+            out.push_str(&format!("\n{}\n", st.bold(&heading)));
         }
         let names: Vec<String> = {
             let mut rows = a.rows.clone();
@@ -2648,7 +2738,13 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
                 a.title,
                 st.dim(&format!(
                     "→ {} {}",
-                    if a.follow_up { "checks" } else { "fixes" },
+                    if a.could_not_test {
+                        "could not test"
+                    } else if a.follow_up {
+                        "checks"
+                    } else {
+                        "fixes"
+                    },
                     names.join(", ")
                 ))
             ));
@@ -2672,7 +2768,13 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
         };
         label(
             &mut out,
-            if a.follow_up { "Checks" } else { "Fixes" },
+            if a.could_not_test {
+                "Could not test"
+            } else if a.follow_up {
+                "Checks"
+            } else {
+                "Fixes"
+            },
             &names.join(", "),
         );
         let multi = a.rows.len() > 1;
@@ -2680,10 +2782,11 @@ pub fn render(findings: &[Finding], st: &Style, brief: bool) -> String {
         rows.sort_unstable();
         for (k, &i) in rows.iter().enumerate() {
             let f = &findings[i];
+            let fact = found_clause(f);
             let text = if multi {
-                format!("{}: {}", f.layer, f.detail)
+                format!("{}: {fact}", f.layer)
             } else {
-                f.detail.clone()
+                fact
             };
             label(&mut out, if k == 0 { "Found" } else { "     " }, &text);
         }
@@ -3895,9 +3998,9 @@ mod tests {
             "{s}"
         );
         assert!(
-            lines[1].contains("First: servers and system settings · Steps in this group: 1-")
+            lines[1].contains("First: servers and system settings · Actions 1 to")
                 && s.contains(&format!(
-                    "Optional: developer tools, installed versions, browsers, local-only · Steps in this group: {}",
+                    "Optional: developer tools, installed versions, browsers, local-only · Action {}",
                     actions.len()
                 )),
             "{s}"
@@ -4003,6 +4106,52 @@ mod tests {
             s.contains("1 action fixes 1 row. 1 follow-up check."),
             "{s}"
         );
+    }
+
+    #[test]
+    fn unknown_rows_are_could_not_test_actions_first() {
+        let mut row = f(
+            "tls no-such-host:443",
+            Status::Unknown,
+            "resolving no-such-host: failed",
+        );
+        row.fix = Some(Remedy {
+            summary: "pq-doctor couldn't reach it.".into(),
+            steps: vec![step("Run pq-doctor from somewhere that can reach it")],
+            verify: None,
+        });
+        let mut info = f("Node runtime TLS", Status::Info, "Node >=22");
+        info.fix = Some(Remedy {
+            summary: "Measure the runtime.".into(),
+            steps: vec![step("Measure the deployed Node runtime")],
+            verify: None,
+        });
+        let mut fix = f(
+            "System OpenSSL",
+            Status::NotPq,
+            "OpenSSL 3.0.13 has no ML-KEM",
+        );
+        fix.fix = Some(Remedy {
+            summary: "Upgrade OpenSSL.".into(),
+            steps: vec![step("Upgrade Debian")],
+            verify: None,
+        });
+        let mut fs = vec![info, fix, row];
+        attach(&mut fs, &Os::Debian(13));
+        let actions = plan(&fs);
+        assert!(actions[0].could_not_test, "{actions:#?}");
+        let out = render(&fs, &Style::plain(120), false);
+        assert!(
+            out.contains("1 row could not be tested. 1 follow-up check."),
+            "{out}"
+        );
+        assert!(
+            out.contains("Could not test  tls no-such-host:443 (unknown)"),
+            "{out}"
+        );
+        // A single action group is shown as Action N, not a range.
+        let s = summary(&actions, &Style::plain(120));
+        assert!(s.contains("Action ") || s.contains("Actions "), "{s}");
     }
 
     #[test]

@@ -15,7 +15,7 @@ It works for every report command (`scan`, `probe`, `k8s`, `logs`, `heal`, ...),
 | Metric | Type | Labels | Value |
 |---|---|---|---|
 | `pq_doctor_info` | gauge | `scope`, `asset`, `version`, `profile` | Always 1 |
-| `pq_doctor_coverage_percent` | gauge | `scope`, `asset`, `profile` | Share of judged rows that are PQ ready, 0 to 100 (connections for `logs`). Absent when nothing was judged |
+| `pq_doctor_coverage_percent` | gauge | `scope`, `asset`, `profile` | Share of judged rows (pq, partial, not_pq) that are PQ ready, 0 to 100 (connections for `logs`). Absent when nothing was judged |
 | `pq_doctor_rows` | gauge | `scope`, `asset`, `status` | Number of rows with `status`: `pq`, `partial`, `not_pq`, `unknown` or `info` |
 | `pq_doctor_row` | gauge | `scope`, `asset`, `check`, `id`, `layer`, `status` | One sample per finding row, always 1 |
 
@@ -49,8 +49,8 @@ A scan report looks like this (abridged):
 ```text
 # HELP pq_doctor_info Information about a pq-doctor report or fleet asset; the value is always 1.
 # TYPE pq_doctor_info gauge
-pq_doctor_info{scope="host",asset="web-01",version="0.65.0",profile="pq"} 1
-# HELP pq_doctor_coverage_percent Share of judged rows that are PQ ready (0 to 100; connections for logs). Absent when nothing was judged.
+pq_doctor_info{scope="host",asset="web-01",version="0.65.1",profile="pq"} 1
+# HELP pq_doctor_coverage_percent Share of judged rows (pq, partial, not_pq) that are PQ ready (0 to 100; connections for logs). Absent when nothing was judged.
 # TYPE pq_doctor_coverage_percent gauge
 pq_doctor_coverage_percent{scope="host",asset="web-01",profile="pq"} 54
 # HELP pq_doctor_rows Number of rows by status for the report and, for a fleet, each asset.

@@ -1019,7 +1019,7 @@ fn code_deep_inspects_deployment_images_browser_tooling_and_crypto_maps() {
     assert_eq!(deploy["status"], "info", "{deploy}");
     let detail = deploy["detail"].as_str().unwrap();
     assert!(
-        detail.contains("legacy/tooling deployment file(s) ignored"),
+        detail.contains("legacy/tooling deployment file ignored"),
         "{detail}"
     );
     assert!(detail.contains("Verify the built image"), "{detail}");
@@ -1689,7 +1689,10 @@ fn code_writes_github_summary_and_annotations() {
     assert!(err.contains("Node 24.x LTS"), "{err}");
     let md = fs::read_to_string(&summary).unwrap();
     assert!(md.starts_with("## pq-doctor · code\n"), "{md}");
-    assert!(md.contains("**No PQ verdict** · 1 info"), "{md}");
+    assert!(
+        md.contains("**Nothing judged** · 1 info row not judged"),
+        "{md}"
+    );
     assert!(md.contains("source scan only"), "{md}");
     assert!(md.contains("| info | Node runtime TLS |"), "{md}");
     assert!(md.contains("Node 24.x LTS"), "{md}");
@@ -1709,4 +1712,23 @@ fn code_writes_github_summary_and_annotations() {
     assert!(out.status.success(), "{out:?}");
     let md = fs::read_to_string(&summary).unwrap();
     assert_eq!(md.matches("## pq-doctor · code").count(), 2, "{md}");
+}
+
+#[test]
+fn audit_json_carries_the_source_scan_counts() {
+    let root = tmp("audit-counts");
+    fs::create_dir_all(root.join("src")).unwrap();
+    write(&root, "package.json", r#"{"engines":{"node":">=22"}}"#);
+    write(
+        &root,
+        "src/server.ts",
+        "export const g = () => fetch('https://example.com');\n",
+    );
+    write(&root, "src/App.tsx", "import React from 'react';\n");
+    let v = validate(&["audit", root.to_str().unwrap(), "--no-host", "--json"]);
+    assert_eq!(v["scope"], "audit");
+    assert_eq!(v["summary"]["node"]["scanned"], 2, "{v}");
+    assert_eq!(v["summary"]["node"]["server"], 1, "{v}");
+    assert_eq!(v["summary"]["node"]["browser_excluded"], 1, "{v}");
+    assert_eq!(v["summary"]["scanned_source_files"], 2, "{v}");
 }

@@ -10,11 +10,13 @@ the same applies to the binary installed in GitLab CI or Bitbucket Pipelines.
 The recommended command for a repository workflow is **`audit`**: it checks the
 source and probes the live endpoints you declare, then produces one report, one
 verdict and one fix plan. Source-only `info` rows do not fail `--strict` when
-the live targets have real verdicts; `--strict` exits 2 only when something is
-not PQ ready or coverage is below `--min-coverage`.
+the live targets have real verdicts; `--strict` exits 2 when a judged row is
+not PQ ready or coverage is below `--min-coverage`, and exits 3 when nothing was
+judged or a declared target could not be tested. Use `--allow-unreachable` to
+let an unreachable target pass again.
 
 The action also writes a tight result to the run's **job summary**: the verdict
-(or an explicit "No PQ verdict" for source-only scans), the rows that need
+(or an explicit "Nothing judged" for source-only scans), the rows that need
 attention, and their next step. With `annotations: true` (the default), `code`
 findings appear inline on the changed files as errors/warnings (and info rows
 as a single notice at their first call site); other rows become job-level
@@ -26,7 +28,7 @@ the exact exit status.
 ```yaml
       - uses: actions/checkout@v4
       - id: pq
-        uses: fakiolinho/pq-doctor@v0.65.0
+        uses: fakiolinho/pq-doctor@v0.65.1
         with:
           command: audit
           args: >-
@@ -62,7 +64,7 @@ jobs:
   pq:
     runs-on: ubuntu-latest
     steps:
-      - uses: fakiolinho/pq-doctor@v0.65.0
+      - uses: fakiolinho/pq-doctor@v0.65.1
         with:
           command: probe
           args: --format sarif -o pq.sarif --strict https://shop.example.com https://api.example.com
@@ -82,15 +84,16 @@ the job red.
 
 A third-party endpoint you do not control can fail your pipeline when its TLS
 changes. Put those probes in a separate step with `continue-on-error: true`,
-and keep the blocking `audit` to your own source and endpoints:
+and keep the blocking `audit` to your own source and endpoints. Schedule the
+third-party probe if you want to notice changes without blocking PRs:
 
 ```yaml
       - name: Third-party feed (non-blocking)
         continue-on-error: true
-        uses: fakiolinho/pq-doctor@v0.65.0
+        uses: fakiolinho/pq-doctor@v0.65.1
         with:
           command: probe
-          args: --strict https://third-party.example.com
+          args: --strict https://status.example.net
 ```
 
 ## Inputs
@@ -99,7 +102,7 @@ and keep the blocking `audit` to your own source and endpoints:
 |---|---|---|
 | `command` | `scan` | The pq-doctor command: `audit`, `scan`, `code`, `probe`, `k8s`, `pcap`, `docker`, `cloud`, `merge`, ... |
 | `args` | `--strict --fix` for `scan`, empty otherwise | Arguments for that command, as one shell string |
-| `version` | action tag | Version to install, for example `0.65.0`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
+| `version` | action tag | Version to install, for example `0.65.1`. Defaults to the version in the action ref, or the latest release when the ref isn't a version tag |
 | `install-dir` | runner temp | Where to install the binary |
 | `install-only` | `false` | Install pq-doctor and skip running a command, for a later shell step |
 | `summary` | `true` | Append the compact Markdown result to the GitHub Actions job summary |
@@ -109,21 +112,22 @@ and keep the blocking `audit` to your own source and endpoints:
 
 | Output | What it is |
 |---|---|
-| `exit-code` | The pq-doctor exit status: `0` ok, `2` gate failed, `3` nothing to judge, `1` error |
+| `exit-code` | The pq-doctor exit status: `0` ok, `2` gate failed, `3` nothing to judge or a declared target could not be tested, `1` error |
 
 ## Scan this machine on a schedule
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.0
+      - uses: fakiolinho/pq-doctor@v0.65.1
         with:
           command: scan
           args: --min-coverage 80 --fix
-          version: 0.65.0
+          version: 0.65.1
 ```
 
 Start with `--min-coverage` and raise it as rows turn green; switch to
 `--strict` when nothing is left. Both exit **2** on failure and **3** when there
-was nothing to judge.
+was nothing to judge or a declared target could not be tested (unless
+`--allow-unreachable`).
 
 ## Audit source code (all supported stacks)
 
@@ -131,7 +135,7 @@ was nothing to judge.
 
 ```yaml
       - uses: actions/checkout@v4
-      - uses: fakiolinho/pq-doctor@v0.65.0
+      - uses: fakiolinho/pq-doctor@v0.65.1
         with:
           command: code
           args: . --strict --format sarif -o pq-code.sarif
@@ -149,7 +153,7 @@ For a non-blocking first run, omit `--strict`, or use `--min-coverage 0`. `--dif
 ## Probe a list of endpoints
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.0
+      - uses: fakiolinho/pq-doctor@v0.65.1
         with:
           command: probe
           args: --file endpoints.txt --cbom -o cbom.json
@@ -164,7 +168,7 @@ The action runs one command with arguments; it can't pipe `docker save` into
 `pq-doctor image`. Install first, then use a shell step:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.0
+      - uses: fakiolinho/pq-doctor@v0.65.1
         with:
           install-only: "true"
       - run: docker save my-app:${{ github.sha }} | pq-doctor image - --strict
@@ -179,7 +183,7 @@ jobs:
   pq:
     permissions:
       contents: write
-    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.0
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.1
     with:
       targets: https://shop.example.com https://api.example.com
 ```
@@ -190,9 +194,9 @@ jobs:
 
 ## Pinning
 
-`uses: fakiolinho/pq-doctor@v0.65.0` pins the action to the release tag. For a
+`uses: fakiolinho/pq-doctor@v0.65.1` pins the action to the release tag. For a
 fully immutable pin, use the tag's commit SHA. `version` pins the binary; it
-defaults to the version in the action ref (`v0.65.0` installs `0.65.0`), so the
+defaults to the version in the action ref (`v0.65.1` installs `0.65.1`), so the
 action ref and the binary stay in lockstep. Set `version` explicitly when the
 action ref isn't a version tag (a branch or a commit SHA).
 

@@ -690,9 +690,9 @@ pub fn check_for_layer(layer: &str) -> &'static str {
 
 /// How much of what was judged is post-quantum: a plain count, never a
 /// weighted score. Only rows with a verdict count (post-quantum, partial,
-/// not PQ, unknown); info rows are left out, and partial counts as not yet
-/// post-quantum. `percent` is rounded down (99.6% is 99%, never 100%) and
-/// is `None` when nothing was judged.
+/// not PQ); unknown and info rows are outside the denominator, and partial
+/// counts as not yet post-quantum. `percent` is rounded down (99.6% is 99%,
+/// never 100%) and is `None` when nothing was judged.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Coverage {
     pub pq: u64,
@@ -705,7 +705,7 @@ pub struct Coverage {
 
 impl Coverage {
     pub fn new(pq: u64, partial: u64, not_pq: u64, unknown: u64) -> Self {
-        let total = pq + partial + not_pq + unknown;
+        let total = pq + partial + not_pq;
         let percent = (total > 0).then(|| (pq * 100 / total) as u8);
         Coverage {
             pq,
@@ -1146,11 +1146,11 @@ mod coverage_tests {
                 partial: 1,
                 not_pq: 1,
                 unknown: 1,
-                total: 5,
-                percent: Some(40),
+                total: 4,
+                percent: Some(50),
             }
         );
-        assert_eq!(c.line("rows").unwrap(), "2 of 5 rows PQ ready (40%)");
+        assert_eq!(c.line("rows").unwrap(), "2 of 4 rows PQ ready (50%)");
     }
 
     #[test]

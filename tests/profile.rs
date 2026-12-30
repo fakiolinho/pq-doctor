@@ -386,3 +386,103 @@ fn plan_says_what_cnsa2_adds() {
     let o = run(&["probe", "127.0.0.1:9", "--plan"]);
     assert!(!String::from_utf8(o.stdout).unwrap().contains("ML-KEM-1024"));
 }
+
+#[test]
+fn strict_declared_targets_must_have_a_verdict() {
+    let root = tmp("audit-unreachable");
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("package.json"),
+        r#"{"engines":{"node":">=22.0.0"}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("src/s.ts"),
+        "export const g=()=>fetch('https://a.example/x')\n",
+    )
+    .unwrap();
+    let root = root.to_str().unwrap().to_string();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    let refused = format!("https://127.0.0.1:{port}");
+    let audit = |targets: &[&str], extra: &[&str]| -> Output {
+        let mut args: Vec<String> = vec![
+            "audit".into(),
+            root.clone(),
+            "--no-host".into(),
+            "--color".into(),
+            "never".into(),
+        ];
+        args.extend(extra.iter().map(|s| s.to_string()));
+        for t in targets {
+            args.push("--target".into());
+            args.push(t.to_string());
+        }
+        bin().args(args).output().unwrap()
+    };
+    // DNS failure and connection refused: exit 3, with the message before Contacted.
+    for (target, reason) in [
+        ("https://no-such-host.invalid", "DNS lookup failed"),
+        (refused.as_str(), "connection refused"),
+    ] {
+        let o = audit(&[target], &["--strict"]);
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(o.status.code(), Some(3), "{target}: {out}");
+        assert!(
+            out.contains("Could not test (exit 3): 1 declared target has no verdict:"),
+            "{out}"
+        );
+        assert!(out.contains(reason), "{out}");
+        assert!(
+            out.trim_end()
+                .lines()
+                .last()
+                .unwrap()
+                .starts_with("Contacted:"),
+            "{out}"
+        );
+        assert!(
+            out.find("Could not test (exit 3)").unwrap() < out.find("Contacted:").unwrap(),
+            "{out}"
+        );
+        let o = audit(&[target], &["--strict", "--allow-unreachable"]);
+        assert_eq!(o.status.code(), Some(0), "{target}: {out}");
+        assert!(
+            !String::from_utf8_lossy(&o.stdout).contains("Could not test (exit 3)"),
+            "{out}"
+        );
+        let o = audit(&[target], &[]);
+        assert_eq!(o.status.code(), Some(0), "{target}: {out}");
+        let o = audit(&[target], &["--min-coverage", "0"]);
+        assert_eq!(o.status.code(), Some(3), "{target}: {out}");
+        let o = audit(&[target], &["--min-coverage", "0", "--allow-unreachable"]);
+        assert_eq!(o.status.code(), Some(0), "{target}: {out}");
+    }
+    // Exit 2 wins over exit 3 when one target is not PQ ready and another is unreachable.
+    let classical = server(vec![kx_group::X25519]);
+    let o = audit(&[&classical, "https://no-such-host.invalid"], &["--strict"]);
+    assert_eq!(
+        o.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
+    // Positional probe hosts follow the same rule.
+    let o = bin()
+        .args([
+            "probe",
+            "--strict",
+            "--color",
+            "never",
+            "https://no-such-host.invalid",
+        ])
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert_eq!(o.status.code(), Some(3), "{out}");
+    assert!(
+        out.contains("Could not test (exit 3): 1 declared target has no verdict:"),
+        "{out}"
+    );
+}
