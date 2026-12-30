@@ -53,6 +53,7 @@ VERDICT_LABELS = {
     "partial": "Partly PQ ready",
     "not_ready": "Not PQ ready",
     "unknown": "Could not test",
+    "interop_gap": "Fails with some servers",
     "not_measured": "Not measured",
     "untested": "Untested",
 }
@@ -575,8 +576,11 @@ def _signature_algorithm_code_map(log_text: str) -> dict[str, str]:
     return mapping
 
 
-def parse_client_hello_signature_algorithms_cert(log_text: str) -> list[str]:
-    """Read extension 50 (signature_algorithms_cert) from an OpenSSL trace."""
+def parse_client_hello_signature_algorithms_cert(log_text: str) -> list[str] | None:
+    """Read extension 50 (signature_algorithms_cert) from an OpenSSL trace.
+
+    Returns None when the extension is absent and a list when it is present.
+    """
     lines = str(log_text or "").splitlines()
     for index, line in enumerate(lines):
         if "extension_type=signature_algorithms_cert(50)" not in line:
@@ -612,7 +616,7 @@ def parse_client_hello_signature_algorithms_cert(log_text: str) -> list[str]:
             if name not in names:
                 names.append(name)
         return names
-    return []
+    return None
 
 
 def client_handshake_stage(server_log: str, client_detail: str = "") -> str:
@@ -623,6 +627,31 @@ def client_handshake_stage(server_log: str, client_detail: str = "") -> str:
     if str(client_detail or "").startswith("TLS alert:"):
         return "after_server_response"
     return "after_client_hello"
+
+
+def client_handshake_stop_point(server_log: str, completed: bool = False) -> str:
+    """Return the server trace stop point for a client certificate handshake."""
+    if completed:
+        return "completed"
+    text = str(server_log or "")
+    if "ClientHello," not in text:
+        return "before_client_hello"
+    if "CertificateVerify" in text:
+        return "after_certificate_verify"
+    if "Certificate," in text or "Certificate:" in text:
+        return "after_certificate"
+    return "before_server_hello"
+
+
+def client_failure_detail(stop_point: str, alert: str = "") -> str:
+    """Return the canonical failure wording for the handshake stop point."""
+    if stop_point == "before_server_hello":
+        return "Server found no common signature algorithm"
+    if stop_point == "after_certificate":
+        return f"Client rejected the ML-DSA certificate: {alert}"
+    if stop_point == "after_certificate_verify":
+        return f"Client rejected the ML-DSA handshake signature: {alert}"
+    return f"Could not test: handshake stopped at {stop_point}"
 
 
 def mldsa_signature_algorithms(algorithms: list[str]) -> list[str]:
@@ -765,9 +794,19 @@ def signature_measurement(
             "mldsa_signature_algorithms": list(
                 finding.get("mldsa_signature_algorithms") or evidence.get("mldsa_signature_algorithms") or []
             ),
-            "signature_algorithms_cert": list(
-                finding.get("signature_algorithms_cert") or evidence.get("signature_algorithms_cert") or []
+            "signature_algorithms_cert": (
+                finding["signature_algorithms_cert"]
+                if "signature_algorithms_cert" in finding
+                else evidence.get("signature_algorithms_cert")
             ),
+            "mldsa_signature_algorithms_cert": (
+                finding["mldsa_signature_algorithms_cert"]
+                if "mldsa_signature_algorithms_cert" in finding
+                else evidence.get("mldsa_signature_algorithms_cert")
+            ),
+            "signature_mldsa_chain": finding.get("signature_mldsa_chain"),
+            "signature_mixed_chain": finding.get("signature_mixed_chain"),
+            "stop_point": finding.get("stop_point") or evidence.get("stop_point") or "",
             "ssh_host_keys": [],
         }
     if case.get("harness") == "signing":
@@ -969,7 +1008,11 @@ def build_result(
         "signature_mldsa": "",
         "signature_algorithms": [],
         "mldsa_signature_algorithms": [],
-        "signature_algorithms_cert": [],
+        "signature_algorithms_cert": None,
+        "mldsa_signature_algorithms_cert": None,
+        "signature_mldsa_chain": None,
+        "signature_mixed_chain": None,
+        "stop_point": "",
         "signature_verdict": "not_measured",
         "signature_detail": "",
         "certificate_key": "",
@@ -1044,7 +1087,11 @@ def build_result(
             "signature_detail": signature_info["signature_detail"],
             "signature_algorithms": list(signature_info.get("signature_algorithms") or []),
             "mldsa_signature_algorithms": list(signature_info.get("mldsa_signature_algorithms") or []),
-            "signature_algorithms_cert": list(signature_info.get("signature_algorithms_cert") or []),
+            "signature_algorithms_cert": signature_info.get("signature_algorithms_cert"),
+            "mldsa_signature_algorithms_cert": signature_info.get("mldsa_signature_algorithms_cert"),
+            "signature_mldsa_chain": signature_info.get("signature_mldsa_chain"),
+            "signature_mixed_chain": signature_info.get("signature_mixed_chain"),
+            "stop_point": str(signature_info.get("stop_point") or ""),
             "certificate_key": signature_info["certificate_key"],
             "certificate_signature": signature_info["certificate_signature"],
             "ssh_host_keys": signature_info["ssh_host_keys"],
@@ -1072,7 +1119,7 @@ def build_result(
         if not signature_detail or (generic_handshake and not any(t in signature_detail.lower() for t in captured_tokens)) or client_wrong_phrase:
             result["signature_verdict"] = "unknown"
             result["signature_detail"] = "Could not test: no captured signature failure evidence."
-    if result["signature_verdict"] == "unknown" or str(result["signature_detail"]).startswith("Could not test"):
+    if result["signature_verdict"] in ("unknown", "interop_gap") or str(result["signature_detail"]).startswith("Could not test"):
         result["signature"] = ""
         result["signature_mldsa"] = ""
         result["certificate_key"] = ""
@@ -1323,6 +1370,8 @@ def signature_state_for_version(
         return "not_measured"
     if all(v == "ready" for v in verdicts):
         return "ready"
+    if any(v == "interop_gap" for v in verdicts):
+        return "interop_gap"
     if any(v == "partial" for v in verdicts):
         return "partial"
     if any(v == "not_ready" for v in verdicts):
@@ -1341,7 +1390,7 @@ def latest_signature_counts(
     products: list[dict[str, Any]],
     results: dict[str, dict[str, Any]],
 ) -> dict[str, int]:
-    counts = {"ready": 0, "partial": 0, "not_ready": 0, "not_measured": 0, "unknown": 0}
+    counts = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "not_measured": 0, "unknown": 0}
     for product in products:
         version = latest_version(product)
         state = signature_state_for_version(product, version, results) if version else "not_measured"
@@ -1696,7 +1745,10 @@ def build_data_v1(
                     "signature_detail": result.get("signature_detail") or "",
                     "signature_algorithms": list(result.get("signature_algorithms") or []),
                     "mldsa_signature_algorithms": list(result.get("mldsa_signature_algorithms") or []),
-                    "signature_algorithms_cert": list(result.get("signature_algorithms_cert") or []),
+                    "signature_algorithms_cert": result.get("signature_algorithms_cert"),
+                    "mldsa_signature_algorithms_cert": result.get("mldsa_signature_algorithms_cert"),
+                    "signature_mldsa_chain": result.get("signature_mldsa_chain"),
+                    "signature_mixed_chain": result.get("signature_mixed_chain"),
                     "certificate_key": result.get("certificate_key") or "",
                     "certificate_signature": result.get("certificate_signature") or "",
                     "tls_library": result.get("tls_library") or "",
@@ -1720,11 +1772,18 @@ def build_data_v1(
             "versions": version_rows,
             "cases": case_rows,
         })
+    latest_signature = latest_signature_counts(transport_products, results)
+    case_signature = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
+    for row in results.values():
+        state = str(row.get("signature_verdict") or "not_measured")
+        case_signature[state] = case_signature.get(state, 0) + 1
     return {
         "schema": "postquantumindex.verdicts",
         "schema_version": "1.0",
         "generated_at": latest.get("generated_at", ""),
         "pq_doctor_version": latest.get("pq_doctor_version", ""),
+        "signature_verdicts": latest_signature,
+        "signature_case_verdicts": case_signature,
         "products": out_products,
     }
 

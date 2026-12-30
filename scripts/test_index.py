@@ -421,7 +421,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("ML-DSA-65", cert_algorithms)
         curl_raw = json.loads((ROOT / "index/results/raw/2026-12-29/curl-8.13-client-default-alpine.json").read_text())
         curl_log = curl_raw["findings"][0]["signature_evidence"]["server_log"]
-        self.assertEqual(lib.parse_client_hello_signature_algorithms_cert(curl_log), [])
+        self.assertIsNone(lib.parse_client_hello_signature_algorithms_cert(curl_log))
         self.assertEqual(lib.client_handshake_stage("", "TLS alert: handshake failure."), "before_client_hello")
         self.assertEqual(lib.client_handshake_stage(go_log, ""), "after_client_hello")
 

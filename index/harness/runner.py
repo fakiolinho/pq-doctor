@@ -1110,118 +1110,214 @@ def harness_client_tls(
         verdict = kex_verdict(kex)
         status = lib.status_from_verdict(verdict)
 
-        # Second handshake: present an ML-DSA-65 certificate to measure whether
-        # the client can authenticate a post-quantum signature chain.
+        # Second and third handshakes: present two ML-DSA-65 chains to measure
+        # whether the client completes the all-ML-DSA chain and the mixed chain
+        # (ML-DSA leaf signed by a classical ECDSA P-256 CA).
         docker("rm", "-f", server, check=False)
+
+        def run_certificate_chain(
+            chain_id: str,
+            chain_label: str,
+            source_dir: Path,
+            certificate_signature: str,
+            ready_detail: str,
+        ) -> tuple[dict[str, Any], dict[str, Any]]:
+            chain_dir = out_dir / f"tls-{chain_id}"
+            chain_dir.mkdir(parents=True, exist_ok=True)
+            chain_dir.chmod(0o755)
+            shutil.copy2(source_dir / "ca.crt", chain_dir / "tls.crt")
+            shutil.copy2(source_dir / "leaf.crt", chain_dir / "leaf.crt")
+            shutil.copy2(source_dir / "leaf.key", chain_dir / "leaf.key")
+            for name in ("tls.crt", "leaf.crt", "leaf.key"):
+                (chain_dir / name).chmod(0o644)
+            www_dir = chain_dir / "www"
+            (www_dir / "cdn-cgi").mkdir(parents=True, exist_ok=True)
+            (www_dir / "cdn-cgi" / "trace").write_text("kex=ML-DSA-65\n", encoding="utf-8")
+            chain_result: dict[str, Any] = {
+                "signature_verdict": "unknown",
+                "signature_detail": f"{chain_label} signature handshake did not run.",
+                "stop_point": "unknown",
+                "certificate_key": "ML-DSA-65",
+                "certificate_signature": certificate_signature,
+            }
+            evidence: dict[str, Any] = {
+                "chain": chain_label,
+                "certificate_run": f"ML-DSA-65 test certificate ({chain_label})",
+                "client_command": str(client_command),
+                "client_stdout": "",
+                "client_stderr": "",
+                "client_exit_code": None,
+                "signature_algorithms": [],
+                "mldsa_signature_algorithms": [],
+                "signature_algorithms_cert": None,
+                "mldsa_signature_algorithms_cert": None,
+                "server_error": "",
+                "stop_point": "unknown",
+                "server_log": "",
+                "build_flags": str(case.get("build_flags") or ""),
+            }
+            docker("rm", "-f", server, check=False)
+            try:
+                server_cmd = (
+                    "apk add --no-cache openssl >/dev/null 2>&1; "
+                    "cd /www; exec openssl s_server -accept 8443 "
+                    "-cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -msg -trace"
+                )
+                server_args = [
+                    "run", "-d", "--rm", "--name", server,
+                    "--network", network, "--network-alias", "subject",
+                    "-v", f"{chain_dir.resolve()}:/tls:ro",
+                    "-v", f"{www_dir.resolve()}:/www:ro",
+                    "--entrypoint", "sh", PROBER_IMAGE, "-c", server_cmd,
+                ]
+                if server_ip:
+                    server_args[5:5] = ["--ip", server_ip]
+                docker(*server_args, timeout=60)
+                deadline = time.time() + 45
+                server_ready = False
+                while time.time() < deadline:
+                    pre_logs = docker("logs", server, check=False, timeout=30)
+                    pre_text = pre_logs.stdout + pre_logs.stderr
+                    if "Using default temp DH parameters" in pre_text or "ACCEPT" in pre_text:
+                        server_ready = True
+                        break
+                    time.sleep(0.25)
+                if not server_ready:
+                    raise RuntimeError(f"{chain_label} OpenSSL trace server did not start listening.")
+                proc_chain = docker(
+                    "run", "--rm", "--network", network,
+                    "-v", f"{chain_dir.resolve()}:/harness/tls:ro",
+                    "-v", f"{clients_dir.resolve()}:/harness/clients:ro",
+                    *env_args,
+                    "--entrypoint", "sh",
+                    image,
+                    "-c", str(client_command),
+                    timeout=60,
+                    check=False,
+                )
+                chain_logs = docker("logs", server, check=False, timeout=30)
+                chain_log_text = chain_logs.stderr + "\n" + chain_logs.stdout
+                algorithms = lib.parse_client_hello_signature_algorithms(chain_log_text)
+                algorithms_cert = lib.parse_client_hello_signature_algorithms_cert(chain_log_text)
+                mldsa_algorithms = lib.mldsa_signature_algorithms(algorithms)
+                mldsa_algorithms_cert = (
+                    None if algorithms_cert is None else lib.mldsa_signature_algorithms(algorithms_cert)
+                )
+                server_error = lib.extract_server_signature_failure(chain_log_text)
+                failure_text = proc_chain.stderr + " " + proc_chain.stdout
+                client_verdict, client_detail = lib.classify_client_failure(failure_text)
+                completed = proc_chain.returncode == 0 and "ML-DSA-65" in algorithms
+                stop_point = lib.client_handshake_stop_point(chain_log_text, completed)
+                if completed:
+                    verdict = "ready"
+                    detail = ready_detail
+                elif "ca load failed" in failure_text.lower() and case.get("mldsa_enabled") is False:
+                    verdict = "not_ready"
+                    detail = "CA load failed: default build does not include ML-DSA."
+                    stop_point = "before_client_hello"
+                elif algorithms and "ML-DSA-65" not in algorithms:
+                    verdict = "not_ready"
+                    detail = lib.client_failure_detail("before_server_hello")
+                    stop_point = "before_server_hello"
+                elif algorithms and server_error:
+                    verdict = "unknown"
+                    detail = lib.client_failure_detail("before_server_hello")
+                    stop_point = "before_server_hello"
+                elif client_verdict == "not_ready":
+                    alert = client_detail.removeprefix("TLS alert: ").rstrip(".")
+                    stop_point = lib.client_handshake_stop_point(chain_log_text)
+                    if stop_point not in ("after_certificate", "after_certificate_verify"):
+                        stop_point = "before_server_hello"
+                    verdict = "not_ready"
+                    detail = lib.client_failure_detail(stop_point, alert)
+                elif stop_point == "before_client_hello":
+                    reason = client_detail.removeprefix("Could not test: ").rstrip(".")
+                    verdict = "unknown"
+                    detail = f"Could not test: handshake stopped before ClientHello: {reason}."
+                elif stop_point == "before_server_hello":
+                    verdict = "unknown"
+                    detail = lib.client_failure_detail("before_server_hello")
+                else:
+                    verdict, detail = client_verdict, client_detail
+                chain_result = {
+                    "signature_verdict": verdict,
+                    "signature_detail": detail,
+                    "stop_point": stop_point,
+                    "certificate_key": "ML-DSA-65",
+                    "certificate_signature": certificate_signature,
+                }
+                evidence = {
+                    "chain": chain_label,
+                    "certificate_run": f"ML-DSA-65 test certificate ({chain_label})",
+                    "client_command": str(client_command),
+                    "client_stdout": str(proc_chain.stdout),
+                    "client_stderr": str(proc_chain.stderr),
+                    "client_exit_code": proc_chain.returncode,
+                    "signature_algorithms": algorithms,
+                    "mldsa_signature_algorithms": mldsa_algorithms,
+                    "signature_algorithms_cert": algorithms_cert,
+                    "mldsa_signature_algorithms_cert": mldsa_algorithms_cert,
+                    "server_error": server_error,
+                    "stop_point": stop_point,
+                    "server_log": chain_log_text[-64000:],
+                    "build_flags": str(case.get("build_flags") or ""),
+                }
+            except Exception as exc:  # noqa: BLE001 - keep the key-exchange result usable
+                chain_result = {
+                    "signature_verdict": "unknown",
+                    "signature_detail": f"{chain_label} signature handshake could not be measured: {exc}",
+                    "stop_point": "unknown",
+                    "certificate_key": "ML-DSA-65",
+                    "certificate_signature": certificate_signature,
+                }
+                evidence["stop_point"] = "unknown"
+            return chain_result, evidence
+
         mldsa_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa"
-        mldsa_dir = out_dir / "tls-mldsa"
-        mldsa_dir.mkdir(parents=True, exist_ok=True)
-        mldsa_dir.chmod(0o755)
-        shutil.copy2(mldsa_src / "ca.crt", mldsa_dir / "tls.crt")
-        shutil.copy2(mldsa_src / "leaf.crt", mldsa_dir / "leaf.crt")
-        shutil.copy2(mldsa_src / "leaf.key", mldsa_dir / "leaf.key")
-        for name in ("tls.crt", "leaf.crt", "leaf.key"):
-            (mldsa_dir / name).chmod(0o644)
-        www_dir = mldsa_dir / "www"
-        (www_dir / "cdn-cgi").mkdir(parents=True, exist_ok=True)
-        (www_dir / "cdn-cgi" / "trace").write_text("kex=ML-DSA-65\n", encoding="utf-8")
-        signature_verdict = "unknown"
-        signature_detail = "ML-DSA signature handshake did not run."
-        signature_algorithms: list[str] = []
-        signature_algorithms_cert: list[str] = []
-        server_signature_error = ""
-        try:
-            mldsa_cmd = (
-                "apk add --no-cache openssl >/dev/null 2>&1; "
-                "cd /www; exec openssl s_server -accept 8443 "
-                "-cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -msg -trace"
+        mixed_src = lib.INDEX_DIR / "harness" / "tls" / "mldsa-mixed"
+        mldsa_chain, mldsa_evidence = run_certificate_chain(
+            "mldsa",
+            "ML-DSA chain",
+            mldsa_src,
+            "ML-DSA-65",
+            "TLS handshake completed with an ML-DSA-65 test certificate "
+            "(ML-DSA-65 certificate key and signature, ML-DSA-65 handshake signature).",
+        )
+        mixed_chain, mixed_evidence = run_certificate_chain(
+            "mldsa-mixed",
+            "ML-DSA leaf, classical CA",
+            mixed_src,
+            "ecdsa-with-SHA256",
+            "TLS handshake completed with an ML-DSA-65 leaf certificate signed by a classical ECDSA P-256 CA.",
+        )
+        signature_algorithms = list(mldsa_evidence.get("signature_algorithms") or [])
+        mldsa_signature_algorithms = list(mldsa_evidence.get("mldsa_signature_algorithms") or [])
+        signature_algorithms_cert = mldsa_evidence.get("signature_algorithms_cert")
+        mldsa_signature_algorithms_cert = mldsa_evidence.get("mldsa_signature_algorithms_cert")
+        mldsa_verdict = mldsa_chain["signature_verdict"]
+        mixed_verdict = mixed_chain["signature_verdict"]
+        if mldsa_verdict == "ready" and mixed_verdict == "ready":
+            signature_verdict = "ready"
+            signature_detail = (
+                "TLS handshake completed with both ML-DSA-65 test chains: all ML-DSA and "
+                "ML-DSA leaf signed by a classical ECDSA P-256 CA."
             )
-            mldsa_args = [
-                "run", "-d", "--rm", "--name", server,
-                "--network", network, "--network-alias", "subject",
-                "-v", f"{mldsa_dir.resolve()}:/tls:ro",
-                "-v", f"{www_dir.resolve()}:/www:ro",
-                "--entrypoint", "sh", PROBER_IMAGE, "-c", mldsa_cmd,
-            ]
-            if server_ip:
-                mldsa_args[5:5] = ["--ip", server_ip]
-            docker(*mldsa_args, timeout=60)
-            deadline = time.time() + 45
-            mldsa_server_ready = False
-            while time.time() < deadline:
-                pre_logs = docker("logs", server, check=False, timeout=30)
-                pre_text = pre_logs.stdout + pre_logs.stderr
-                if "Using default temp DH parameters" in pre_text or "ACCEPT" in pre_text:
-                    mldsa_server_ready = True
-                    break
-                time.sleep(0.25)
-            if not mldsa_server_ready:
-                raise RuntimeError("ML-DSA OpenSSL trace server did not start listening.")
-            proc_mldsa = docker(
-                "run", "--rm", "--network", network,
-                "-v", f"{mldsa_dir.resolve()}:/harness/tls:ro",
-                "-v", f"{clients_dir.resolve()}:/harness/clients:ro",
-                *env_args,
-                "--entrypoint", "sh",
-                image,
-                "-c", str(client_command),
-                timeout=60,
-                check=False,
+        elif mldsa_verdict == mixed_verdict and mldsa_verdict in ("not_ready", "unknown"):
+            signature_verdict = mldsa_verdict
+            signature_detail = mldsa_chain["signature_detail"]
+        elif mldsa_verdict == "ready" or mixed_verdict == "ready":
+            signature_verdict = "interop_gap"
+            signature_detail = (
+                f"ML-DSA chain: {str(mldsa_chain['signature_detail']).rstrip('.')}. "
+                f"ML-DSA leaf, classical CA: {str(mixed_chain['signature_detail']).rstrip('.')}."
             )
-            mldsa_logs = docker("logs", server, check=False, timeout=30)
-            mldsa_log_text = mldsa_logs.stderr + "\n" + mldsa_logs.stdout
-            signature_algorithms = lib.parse_client_hello_signature_algorithms(mldsa_log_text)
-            signature_algorithms_cert = lib.parse_client_hello_signature_algorithms_cert(mldsa_log_text)
-            server_signature_error = lib.extract_server_signature_failure(mldsa_log_text)
-            failure_text = proc_mldsa.stderr + " " + proc_mldsa.stdout
-            client_verdict, client_detail = lib.classify_client_failure(failure_text)
-            if proc_mldsa.returncode == 0 and "ML-DSA-65" in signature_algorithms:
-                signature_verdict = "ready"
-                signature_detail = (
-                    "TLS handshake completed with an ML-DSA-65 test certificate "
-                    "(ML-DSA-65 certificate key and signature, ML-DSA-65 handshake signature)."
-                )
-            elif "ca load failed" in failure_text.lower() and case.get("mldsa_enabled") is False:
-                signature_verdict = "not_ready"
-                signature_detail = "Cannot verify an ML-DSA certificate: CA load failed; default build does not include ML-DSA."
-            elif signature_algorithms and "ML-DSA-65" not in signature_algorithms:
-                offered_mldsa = lib.mldsa_signature_algorithms(signature_algorithms)
-                if offered_mldsa:
-                    subject = f"Client hello does not offer ML-DSA-65 (offers {', '.join(offered_mldsa)})"
-                else:
-                    subject = "Client hello offers no ML-DSA signature algorithm"
-                signature_verdict = "not_ready"
-                signature_detail = subject + (
-                    f"; server: {server_signature_error}" if server_signature_error else ""
-                )
-            elif signature_algorithms and server_signature_error:
-                signature_verdict = "unknown"
-                if signature_algorithms_cert and "ML-DSA-65" not in signature_algorithms_cert:
-                    signature_detail = (
-                        "Could not test: handshake stopped after ClientHello before ServerHello; "
-                        "ClientHello offered ML-DSA-65 but omitted it from signature_algorithms_cert; "
-                        f"server: {server_signature_error}."
-                    )
-                else:
-                    signature_detail = (
-                        "Could not test: handshake stopped after ClientHello before ServerHello; "
-                        f"server: {server_signature_error}."
-                    )
-            elif client_verdict == "not_ready":
-                alert = client_detail.removeprefix("TLS alert: ").rstrip(".")
-                signature_verdict = "not_ready"
-                signature_detail = f"Cannot verify an ML-DSA certificate: {alert}."
-            else:
-                reason = client_detail.removeprefix("Could not test: ").rstrip(".")
-                stage = lib.client_handshake_stage(mldsa_log_text, client_detail)
-                if stage == "before_client_hello":
-                    signature_verdict = "unknown"
-                    signature_detail = f"Could not test: handshake stopped before ClientHello: {reason}."
-                else:
-                    signature_verdict, signature_detail = client_verdict, client_detail
-        except Exception as exc:  # noqa: BLE001 - keep the key-exchange result usable
+        else:
             signature_verdict = "unknown"
-            signature_detail = f"ML-DSA signature handshake could not be measured: {exc}"
+            signature_detail = (
+                f"ML-DSA chain: {str(mldsa_chain['signature_detail']).rstrip('.')}. "
+                f"ML-DSA leaf, classical CA: {str(mixed_chain['signature_detail']).rstrip('.')}."
+            )
+        signature_stop_point = mldsa_chain.get("stop_point") or ""
 
         # Third handshake: require pure ML-KEM-1024 to measure the CNSA 2.0
         # client profile. The reference server answers with a trace body.
@@ -1290,26 +1386,21 @@ def harness_client_tls(
             "check": str(case.get("check") or "outbound-tls"),
             "signature_verdict": signature_verdict,
             "signature_detail": signature_detail,
+            "signature_mldsa_chain": mldsa_chain,
+            "signature_mixed_chain": mixed_chain,
+            "stop_point": signature_stop_point,
             "signature_algorithms": signature_algorithms,
-            "mldsa_signature_algorithms": lib.mldsa_signature_algorithms(signature_algorithms),
+            "mldsa_signature_algorithms": mldsa_signature_algorithms,
             "signature_algorithms_cert": signature_algorithms_cert,
+            "mldsa_signature_algorithms_cert": mldsa_signature_algorithms_cert,
             "certificate_key": "ML-DSA-65",
             "certificate_signature": "ML-DSA-65",
             "cnsa2_verdict": cnsa_verdict,
             "cnsa2_detail": cnsa_detail,
             "cnsa2_key_exchange": cnsa_key_exchange,
             "signature_evidence": {
-                "certificate_run": "ML-DSA-65 test certificate",
-                "client_command": str(client_command),
-                "client_stdout": str(proc_mldsa.stdout if "proc_mldsa" in locals() else ""),
-                "client_stderr": str(proc_mldsa.stderr if "proc_mldsa" in locals() else ""),
-                "client_exit_code": proc_mldsa.returncode if "proc_mldsa" in locals() else None,
-                "signature_algorithms": signature_algorithms,
-                "mldsa_signature_algorithms": lib.mldsa_signature_algorithms(signature_algorithms),
-                "signature_algorithms_cert": signature_algorithms_cert,
-                "server_error": server_signature_error,
-                "server_log": mldsa_log_text[-16000:] if "mldsa_log_text" in locals() else "",
-                "build_flags": str(case.get("build_flags") or ""),
+                "mldsa_chain": mldsa_evidence,
+                "mixed_chain": mixed_evidence,
             },
             "evidence": {"protocol": "tls", "key_exchange": kex},
         }
@@ -1548,9 +1639,13 @@ def main() -> int:
                     report["signature_test"] = {
                         "signature_verdict": finding_record.get("signature_verdict", ""),
                         "signature_detail": finding_record.get("signature_detail", ""),
-                        "signature_algorithms": list(signature_evidence.get("signature_algorithms") or []),
-                        "mldsa_signature_algorithms": list(signature_evidence.get("mldsa_signature_algorithms") or []),
-                        "signature_algorithms_cert": list(signature_evidence.get("signature_algorithms_cert") or []),
+                        "signature_mldsa_chain": finding_record.get("signature_mldsa_chain"),
+                        "signature_mixed_chain": finding_record.get("signature_mixed_chain"),
+                        "stop_point": finding_record.get("stop_point", ""),
+                        "signature_algorithms": list(finding_record.get("signature_algorithms") or []),
+                        "mldsa_signature_algorithms": list(finding_record.get("mldsa_signature_algorithms") or []),
+                        "signature_algorithms_cert": finding_record.get("signature_algorithms_cert"),
+                        "mldsa_signature_algorithms_cert": finding_record.get("mldsa_signature_algorithms_cert"),
                         "certificate_key": finding_record.get("certificate_key", ""),
                         "certificate_signature": finding_record.get("certificate_signature", ""),
                     }

@@ -582,6 +582,11 @@ def make_summary_page(
         "| Category | PQ ready by default | PQ ready after configuration | Not PQ ready | Untested |",
         "|---|---:|---:|---:|---:|",
     ]
+    sig_latest = lib.latest_signature_counts(standard_products, results)
+    sig_cases = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
+    for row in results.values():
+        state = str(row.get("signature_verdict") or "not_measured")
+        sig_cases[state] = sig_cases.get(state, 0) + 1
     totals = {"ready_default": 0, "ready_config": 0, "not_ready": 0, "untested": 0}
     for category in sorted(
         rows,
@@ -596,6 +601,18 @@ def make_summary_page(
     lines.append(
         f"| **Total** | **{totals['ready_default']}** | **{totals['ready_config']}** | **{totals['not_ready']}** | **{totals['untested']}** |"
     )
+    lines.extend([
+        "",
+        "### Signature verdicts",
+        "",
+        f"Latest version: {sig_latest.get('ready', 0)} PQ ready, {sig_latest.get('partial', 0)} partly PQ ready, "
+        f"{sig_latest.get('not_ready', 0)} not PQ ready, {sig_latest.get('interop_gap', 0)} fails with some servers (interop_gap), "
+        f"{sig_latest.get('unknown', 0)} could not test, {sig_latest.get('not_measured', 0)} not measured.",
+        "",
+        f"All measured cases: {sig_cases['ready']} ready, {sig_cases['partial']} partly ready, "
+        f"{sig_cases['not_ready']} not ready, {sig_cases['interop_gap']} interop_gap, "
+        f"{sig_cases['unknown']} unknown, {sig_cases['not_measured']} not measured.",
+    ])
     roadmap = lib.load_roadmap()
     pending_all = [
         (category, entry)

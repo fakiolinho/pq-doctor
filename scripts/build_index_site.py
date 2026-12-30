@@ -76,6 +76,42 @@ def transport_case_counts(results: dict[str, dict[str, Any]]) -> tuple[int, int]
     return sum(1 for r in standard if r.get("verdict") == "not_ready"), len(standard)
 
 
+def signature_verdict_totals(products: list[dict[str, Any]], results: dict[str, dict[str, Any]]) -> dict[str, int]:
+    counts = lib.latest_signature_counts(products, results)
+    counts.setdefault("ready", 0)
+    counts.setdefault("partial", 0)
+    counts.setdefault("not_ready", 0)
+    counts.setdefault("interop_gap", 0)
+    counts.setdefault("unknown", 0)
+    counts.setdefault("not_measured", 0)
+    return counts
+
+
+def signature_case_totals(results: dict[str, dict[str, Any]]) -> dict[str, int]:
+    counts = {"ready": 0, "partial": 0, "not_ready": 0, "interop_gap": 0, "unknown": 0, "not_measured": 0}
+    for row in results.values():
+        state = str(row.get("signature_verdict") or "not_measured")
+        counts[state] = counts.get(state, 0) + 1
+    return counts
+
+
+def signature_counts_text(products: list[dict[str, Any]], results: dict[str, dict[str, Any]], *, include_cases: bool = True) -> str:
+    latest = signature_verdict_totals(products, results)
+    text = (
+        f"Latest-version signature verdicts: {latest['ready']} PQ ready, {latest['partial']} partly PQ ready, "
+        f"{latest['not_ready']} not PQ ready, {latest['interop_gap']} fails with some servers (interop_gap), "
+        f"{latest['unknown']} could not test, {latest['not_measured']} not measured."
+    )
+    if include_cases:
+        cases = signature_case_totals(results)
+        text += (
+            f" Across all measured cases: {cases['ready']} ready, {cases['partial']} partly ready, "
+            f"{cases['not_ready']} not ready, {cases['interop_gap']} interop_gap, "
+            f"{cases['unknown']} unknown, {cases['not_measured']} not measured."
+        )
+    return text
+
+
 def esc(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
@@ -224,6 +260,7 @@ def status_class(verdict: str | None) -> str:
         "partial": "status-partial",
         "not_ready": "status-not-ready",
         "unknown": "status-unknown",
+        "interop_gap": "status-interop",
         "not_measured": "status-untested",
     }.get(verdict or "", "status-untested")
 
@@ -1456,6 +1493,10 @@ def render_case_evidence(
     signature_detail = result.get("signature_detail") or ""
     signature_algorithms = list(result.get("signature_algorithms") or [])
     mldsa_signature_algorithms = list(result.get("mldsa_signature_algorithms") or [])
+    signature_algorithms_cert = result.get("signature_algorithms_cert")
+    mldsa_signature_algorithms_cert = result.get("mldsa_signature_algorithms_cert")
+    mldsa_chain = result.get("signature_mldsa_chain")
+    mixed_chain = result.get("signature_mixed_chain")
     certificate_key = result.get("certificate_key") or ""
     certificate_signature = result.get("certificate_signature") or ""
     if signature_verdict == "unknown" or str(signature_detail).startswith("Could not test"):
@@ -1488,6 +1529,8 @@ def render_case_evidence(
         links.append(f'<a href="{esc(raw_url)}" target="_blank" rel="noopener">Raw report</a>')
     receipt_slug = key.replace("/", "-")
     links.append(f'<a href="/data/signed/results/{esc(receipt_slug)}.json">Signed receipt</a>')
+    if result.get("report_url"):
+        links.append(f'<a href="{esc(result["report_url"])}">Report</a>')
 
     signing_product = lib.measurement_kind(product) == "transaction-signatures"
     terminal = [f"$ {line}" for line in command.splitlines() if line.strip()]
@@ -1509,7 +1552,8 @@ def render_case_evidence(
             f"protocol={protocol or 'n/a'} version={protocol_version or 'n/a'}",
             f"key_exchange={key_exchange or 'n/a'} signature={signature or 'n/a'} signature_verdict={signature_verdict}",
             *(
-                [f"signature_algorithms={', '.join(signature_algorithms) if signature_algorithms else 'none'}"]
+                [f"signature_algorithms={', '.join(signature_algorithms) if signature_algorithms else 'none'}",
+                 "signature_algorithms_cert=" + ("absent" if signature_algorithms_cert is None else (", ".join(str(x) for x in signature_algorithms_cert) or "present (empty)"))]
                 if case.get("role") == "client"
                 else []
             ),
@@ -1583,8 +1627,16 @@ def render_case_evidence(
                 [
                     (
                         "ClientHello cert signature algorithms",
-                        ", ".join(list(result.get("signature_algorithms_cert") or [])) or "extension absent or not captured",
-                    )
+                        "absent"
+                        if signature_algorithms_cert is None
+                        else (", ".join(str(x) for x in signature_algorithms_cert) or "present (empty)"),
+                    ),
+                    (
+                        "ClientHello cert ML-DSA algorithms",
+                        "absent"
+                        if mldsa_signature_algorithms_cert is None
+                        else (", ".join(str(x) for x in mldsa_signature_algorithms_cert) or "none"),
+                    ),
                 ]
                 if case.get("role") == "client"
                 else []
@@ -1599,6 +1651,22 @@ def render_case_evidence(
                     ("Manual review evidence", str(result["manual_review"].get("evidence") or "")),
                 ]
                 if isinstance(result.get("manual_review"), dict)
+                else []
+            ),
+            *(
+                [
+                    (
+                        "ML-DSA chain",
+                        f"{verdict_label(mldsa_chain.get('signature_verdict'))}: {mldsa_chain.get('signature_detail') or ''}"
+                        if isinstance(mldsa_chain, dict) else "n/a",
+                    ),
+                    (
+                        "ML-DSA leaf, classical CA",
+                        f"{verdict_label(mixed_chain.get('signature_verdict'))}: {mixed_chain.get('signature_detail') or ''}"
+                        if isinstance(mixed_chain, dict) else "n/a",
+                    ),
+                ]
+                if case.get("role") == "client"
                 else []
             ),
             (
@@ -3199,6 +3267,12 @@ def render_summary(
         f'<strong>{case_counts.get("not_ready", 0)}</strong> not ready and <strong>{case_counts.get("unknown", 0)}</strong> could not be judged. '
         'Use the case counts when judging the installed base rather than the product headline. Blockchain transaction signatures are reported separately below and are excluded from these counts.</div>'
     )
+    parts.append(
+        '<div class="callout"><strong>Signature verdicts:</strong> '
+        f'{esc(signature_counts_text(standard_products, results))} '
+        'A client that fails against one server implementation but completes against another is counted separately as '
+        '<strong>Fails with some servers</strong> and is neither ready nor not ready.</div>'
+    )
     parts.append('<h2>Readiness by category</h2><div class="table-wrap"><table><thead><tr>'
                  '<th>Category</th><th>PQ ready by default</th><th>PQ ready after configuration</th><th>Not PQ ready</th></tr></thead><tbody>')
     for category in sorted(rows, key=lambda c: lib.CATEGORY_ORDER.index(c) if c in lib.CATEGORY_ORDER else len(lib.CATEGORY_ORDER)):
@@ -3461,6 +3535,7 @@ def render_sector_page(
         f'<div class="stat-card"><div class="stat-value">{counts["ready_config"]}</div><div class="stat-label">PQ ready after configuration</div></div>'
         f'<div class="stat-card"><div class="stat-value">{counts["not_ready"]}</div><div class="stat-label">Not PQ ready</div></div>'
         '</div>',
+        f'<div class="callout"><strong>Signature verdicts:</strong> {esc(signature_counts_text([by_id[pid] for pid in table_ids], results, include_cases=False))}</div>',
         '<h2 id="typical">Typical stack measured readiness</h2>',
         '<p class="section-lead">Rows use an LTS version where the product defines one, otherwise a conservative supported line. LTS badges follow the product definition. Click a product version for evidence and signed receipt.</p>',
         '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Typical version</th><th>Headline</th><th>Key exchange</th></tr></thead><tbody>'
@@ -4356,6 +4431,8 @@ def render_llms_txt(
         "",
         f"Updated: {str(latest.get('generated_at') or '')[:10]} · pq-doctor {latest.get('pq_doctor_version') or ''} · {len(products)} products · {len(results)} measured cases",
         "",
+        signature_counts_text(products, results),
+        "",
         "## Start here",
         "",
         f"- [Overview]({base}): searchable at-a-glance verdict grid and product list",
@@ -4428,6 +4505,8 @@ def render_llms_full(
         f"Generated: {latest.get('generated_at') or ''} · pq-doctor {latest.get('pq_doctor_version') or ''}",
         f"Methodology: {base}methodology/ · Machine-readable data: {base}data/v1/index.json · License: CC BY 4.0",
         "",
+        signature_counts_text(products, results),
+        "",
         "## Products",
         "",
     ]
@@ -4457,9 +4536,12 @@ def render_llms_full(
                 verdict = result.get("verdict") or "unknown"
                 kex = result.get("key_exchange") or "n/a"
                 case_anchor = f"#case-{lib.case_key(product, case).replace('/', '-')}"
+                sig_verdict = result.get("signature_verdict") or "not_measured"
+                sig_detail = markdown_label(result.get("signature_detail") or "")
                 lines.append(
                     f"  - {role}/{config}/{lib.case_variant(case)}: {verdict} ({kex}); "
-                    f"evidence {version_url}{case_anchor}"
+                    f"signature {sig_verdict}" + (f" ({sig_detail})" if sig_detail else "") +
+                    f"; evidence {version_url}{case_anchor}"
                 )
         lines.append("")
     lines += ["## Reports and self-checks", ""]
