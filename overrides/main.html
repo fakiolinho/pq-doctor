@@ -56,4 +56,25 @@
   <meta name="twitter:description" content="{{ desc | e }}">
   <meta name="twitter:image" content="{{ image }}">
   <meta name="twitter:image:alt" content="pq-doctor: post-quantum readiness, layer by layer">
+  {%- if page and page.is_homepage %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "pq-doctor",
+    "description": "{{ config.site_description | e }}",
+    "codeRepository": "https://github.com/fakiolinho/pq-doctor",
+    "programmingLanguage": "Rust",
+    "license": "https://opensource.org/license/mit",
+    "url": "{{ config.site_url | e }}",
+    "author": {
+      "@type": "Person",
+      "name": "Marios Fakiolas",
+      "@id": "https://orcid.org/0009-0007-8176-5388",
+      "affiliation": {"@type": "Organization", "name": "HelloWorld PC", "url": "https://helloworldpc.com/"}
+    },
+    "publisher": {"@type": "Organization", "name": "HelloWorld PC", "url": "https://helloworldpc.com/"}
+  }
+  </script>
+  {%- endif %}
 {% endblock %}

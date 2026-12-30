@@ -376,6 +376,14 @@ pq-doctor is written with AI coding agents, directed and reviewed by its maintai
 
 If a row is wrong, open a "wrong verdict" issue. Those are fixed first.
 
+## Citing
+
+If you use pq-doctor in research, documentation or policy work, cite the software:
+
+> Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer* (Version 0.65.3) [Computer software]. HelloWorld PC. https://github.com/fakiolinho/pq-doctor
+
+Machine-readable software metadata is in [CITATION.cff](CITATION.cff); the [How to cite](https://fakiolinho.github.io/pq-doctor/how-to-cite/) page has BibTeX and measured-row examples. Dataset: Fakiolas, M. (2026). *Post-Quantum Index: measured post-quantum readiness of software versions* [Dataset]. HelloWorld PC. https://postquantumindex.org/data/ (CC BY 4.0; [CITATION.cff](index/CITATION.cff)).
+
 ## License
 
 [MIT](LICENSE). pq-doctor is created and maintained by Marios Fakiolas and HelloWorld.

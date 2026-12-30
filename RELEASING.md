@@ -37,7 +37,7 @@ During a feature freeze, the Unreleased section of the changelog may only contai
 
 1. **Make sure `main` is green**: the last CI run's "All checks passed" succeeded.
 2. **Refresh the screenshots** (needs Docker and `pip install rich`): `python3 scripts/screenshots.py`. It regenerates `docs/assets/scan.svg` and `heal.svg` and the text versions in the README and docs from a real run, so they match this release.
-3. **Set the version** in `Cargo.toml`, then run `cargo build` so `Cargo.lock` follows. Set the same version in `charts/pq-doctor/Chart.yaml`: `version`, `appVersion` and the image tag under `artifacthub.io/images`, and replace `artifacthub.io/changes` with this release's chart changes (Artifact Hub shows them as the chart's changelog). `scripts/helm_check.sh` checks it (needs Docker).
+3. **Set the version** in `Cargo.toml`, then run `cargo build` so `Cargo.lock` follows. Set the same version in `charts/pq-doctor/Chart.yaml`: `version`, `appVersion` and the image tag under `artifacthub.io/images`, and replace `artifacthub.io/changes` with this release's chart changes (Artifact Hub shows them as the chart's changelog). `scripts/helm_check.sh` checks it (needs Docker). Run `python3 scripts/bump_version.py OLD NEW` to update the version references across workflows, docs, packages and `CITATION.cff` (including its `date-released`; CI validates both CFF files with `cffconvert` and checks `CITATION.cff` version equals `Cargo.toml`).
 4. **Update `CHANGELOG.md`**: rename "Unreleased" to `## 0.4.0 - YYYY-MM-DD` and add a fresh empty "Unreleased" section above it. The release notes are taken from this section.
 5. **Commit and push to `main`:**
 

@@ -1566,6 +1566,307 @@ class IndexTests(unittest.TestCase):
             )
             self.assertEqual(index_ci.cmd_check_notices(args), 0)
 
+    def test_software_citation_files_match_cargo_and_ci_validates(self):
+        import re
+
+        cff = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+        cargo = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        cargo_version = re.search(r'^version = "([^"]+)"', cargo, re.M).group(1)
+        cargo_description = re.search(r'^description = "([^"]+)"', cargo, re.M).group(1)
+        self.assertEqual(cff["cff-version"], "1.2.0")
+        self.assertEqual(cff["type"], "software")
+        self.assertEqual(cff["title"], "pq-doctor")
+        self.assertEqual(cff["abstract"], cargo_description)
+        self.assertEqual(cff["version"], cargo_version)
+        self.assertRegex(str(cff["date-released"]), r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(cff["license"], "MIT")
+        self.assertEqual(cff["repository-code"], "https://github.com/fakiolinho/pq-doctor")
+        self.assertEqual(cff["url"], "https://fakiolinho.github.io/pq-doctor/")
+        self.assertEqual(len(cff["authors"]), 1)
+        author = cff["authors"][0]
+        self.assertEqual(author["family-names"], "Fakiolas")
+        self.assertEqual(author["given-names"], "Marios")
+        self.assertEqual(author["affiliation"], "HelloWorld PC")
+        self.assertEqual(author["orcid"], "https://orcid.org/0009-0007-8176-5388")
+        self.assertEqual(
+            cff["keywords"],
+            ["post-quantum cryptography", "ML-KEM", "ML-DSA", "TLS", "SSH", "cryptographic inventory"],
+        )
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("cffconvert --validate -i CITATION.cff", ci)
+        self.assertIn("cffconvert --validate -i index/CITATION.cff", ci)
+        bump = (ROOT / "scripts/bump_version.py").read_text(encoding="utf-8")
+        self.assertIn("CITATION.cff", bump)
+        self.assertIn("date-released", bump)
+
+    def test_zenodo_software_metadata_has_one_creator(self):
+        import re
+
+        cff = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+        meta = json.loads((ROOT / ".zenodo.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["upload_type"], "software")
+        self.assertEqual(meta["title"], "pq-doctor: post-quantum readiness audit, layer by layer")
+        self.assertEqual(len(meta["creators"]), 1)
+        creator = meta["creators"][0]
+        self.assertEqual(creator["name"], "Fakiolas, Marios")
+        self.assertEqual(creator["affiliation"], "HelloWorld PC")
+        self.assertEqual(creator["orcid"], "0009-0007-8176-5388")
+        self.assertNotIn("contributors", meta)
+        self.assertNotIn("version", meta)
+        self.assertEqual(meta["license"], "MIT")
+        self.assertEqual(meta["access_right"], "open")
+        self.assertEqual(meta["keywords"], cff["keywords"])
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", meta["description"].strip()) if s]
+        self.assertEqual(len(sentences), 3, sentences)
+        self.assertIn("https://postquantumindex.org", meta["description"])
+        related = {(item["relation"], item["identifier"], item.get("resource_type")) for item in meta["related_identifiers"]}
+        self.assertIn(("isSupplementedBy", "https://postquantumindex.org", "dataset"), related)
+        self.assertIn(("isDocumentedBy", "https://fakiolinho.github.io/pq-doctor/", None), related)
+
+    def test_dataset_citation_metadata_and_description(self):
+        import re
+
+        cff = yaml.safe_load((ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8"))
+        snapshot = json.loads((ROOT / "index/results/signed/snapshot.json").read_text(encoding="utf-8"))
+        npm = json.loads((ROOT / "packages/npm/package.json").read_text(encoding="utf-8"))
+        pyproject = (ROOT / "packages/pypi/pyproject.toml").read_text(encoding="utf-8")
+        pypi_version = re.search(r'^version\s*=\s*"([^"]+)"', pyproject, re.M).group(1)
+        self.assertEqual(cff["cff-version"], "1.2.0")
+        self.assertEqual(cff["type"], "dataset")
+        self.assertEqual(cff["title"], "Post-Quantum Index: measured post-quantum readiness of software versions")
+        self.assertEqual(cff["license"], "CC-BY-4.0")
+        self.assertEqual(cff["url"], "https://postquantumindex.org")
+        self.assertEqual(cff["version"], npm["version"])
+        self.assertEqual(cff["version"], pypi_version)
+        self.assertEqual(str(cff["date-released"]), str(snapshot["generated_at"])[:10])
+        self.assertEqual(len(cff["authors"]), 1)
+        self.assertEqual(cff["authors"][0]["family-names"], "Fakiolas")
+        self.assertEqual(cff["authors"][0]["given-names"], "Marios")
+        self.assertEqual(cff["authors"][0]["affiliation"], "HelloWorld PC")
+        self.assertEqual(cff["authors"][0]["orcid"], "https://orcid.org/0009-0007-8176-5388")
+        dataset_md = (ROOT / "index" / "DATASET.md").read_text(encoding="utf-8")
+        self.assertIn("https://postquantumindex.org/methodology/", dataset_md)
+        self.assertIn("results/latest.json", dataset_md)
+        self.assertIn("signed/snapshot.sig.json", dataset_md)
+
+    def test_dataset_deposit_bundle_is_deterministic_and_complete(self):
+        import hashlib
+        import zipfile
+        import build_dataset_deposit as deposit
+
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            zip1, meta1, digest1 = deposit.write_bundle(tmp / "one")
+            zip2, meta2, digest2 = deposit.write_bundle(tmp / "two")
+            self.assertEqual(digest1, digest2)
+            self.assertEqual(hashlib.sha256(zip1.read_bytes()).hexdigest(), digest1)
+            self.assertEqual(zip1.name, "postquantumindex-data-1.1.3.zip")
+            self.assertEqual(meta1.name, "zenodo-dataset-metadata.json")
+            self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
+            self.assertEqual(meta1.read_bytes(), meta2.read_bytes())
+            with zipfile.ZipFile(zip1) as archive:
+                names = archive.namelist()
+                self.assertEqual(names, sorted(names))
+                for required in (
+                    "results/latest.json",
+                    "endpoints/latest.json",
+                    "schemas/result.schema.json",
+                    "schemas/product.schema.json",
+                    "schemas/data_v1.schema.json",
+                    "signed/snapshot.json",
+                    "signed/snapshot.sig.json",
+                    "signed/ed25519.sig",
+                    "signed/mldsa65.sig",
+                    "signed/public-ed25519.pem",
+                    "signed/public-mldsa65.pem",
+                    "DATASET.md",
+                    "CITATION.cff",
+                    "LICENSE-DATA",
+                    "SHA256SUMS",
+                ):
+                    self.assertIn(required, names)
+                payloads = {name: archive.read(name) for name in names}
+            sums = {}
+            for line in payloads["SHA256SUMS"].decode("utf-8").splitlines():
+                digest, name = line.split("  ", 1)
+                sums[name] = digest
+            self.assertEqual(set(sums), set(payloads) - {"SHA256SUMS"})
+            for name, digest in sums.items():
+                self.assertEqual(hashlib.sha256(payloads[name]).hexdigest(), digest, name)
+            metadata = json.loads(meta1.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["upload_type"], "dataset")
+            self.assertEqual(metadata["license"], "CC-BY-4.0")
+            self.assertEqual(len(metadata["creators"]), 1)
+            self.assertEqual(metadata["creators"][0]["name"], "Fakiolas, Marios")
+            self.assertEqual(metadata["creators"][0]["orcid"], "0009-0007-8176-5388")
+            related = {(item["relation"], item["identifier"]) for item in metadata["related_identifiers"]}
+            self.assertIn(("isCompiledBy", "https://github.com/fakiolinho/pq-doctor"), related)
+            self.assertIn(("isDocumentedBy", "https://postquantumindex.org/methodology/"), related)
+            script = (ROOT / "scripts" / "build_dataset_deposit.py").read_text(encoding="utf-8")
+            self.assertIn("zenodo-dataset-metadata.json", script)
+            self.assertNotIn("urllib", script)
+            self.assertNotIn("requests", script)
+
+    def test_site_citations_on_home_product_report_and_data(self):
+        import html as html_lib
+        import re
+        import datetime as dt
+
+        p = product([case()])
+        results = {
+            "demo/1.0/server/default/docker": {
+                "key": "demo/1.0/server/default/docker",
+                "id": "demo",
+                "version": "1.0",
+                "role": "server",
+                "config": "default",
+                "verdict": "ready",
+                "tested_at": "2026-12-29T19:33:00Z",
+            }
+        }
+        latest = {
+            "schema_version": "1",
+            "generated_at": "2026-12-30T13:36:47Z",
+            "pq_doctor_version": "0.65.3",
+            "results": list(results.values()),
+        }
+        config = {"stale_days": 30, "pq_doctor_version": "0.65.3", "dataset_doi": "", "software_doi": ""}
+        base = "https://postquantumindex.org/"
+        now = dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc)
+
+        def block(page):
+            match = re.search(r'<section class="cite-this".*?</section>', page, re.S)
+            self.assertIsNotNone(match)
+            return match.group(0)
+
+        def code_text(citation_block, suffix):
+            match = re.search(rf'<code id="[^"]*-{suffix}"[^>]*>(.*?)</code>', citation_block, re.S)
+            self.assertIsNotNone(match)
+            return html_lib.unescape(re.sub(r"<[^>]+>", "", match.group(1))).strip()
+
+        def bibtex(citation_block):
+            text = code_text(citation_block, "bibtex")
+            self.assertTrue(text.startswith("@misc{"), text)
+            self.assertEqual(text.count("{"), text.count("}"), text)
+            for field in ("author = {Fakiolas, Marios}", "title = {", "year = {2026}", "url = {", "note = {Snapshot 2026-12-30, sha256 39c0c9e76c82}"):
+                self.assertIn(field, text)
+            return text
+
+        home = build_index_site.render_overview([p], latest, results, config, now, base)
+        home_block = block(home)
+        self.assertIn("Cite this", home_block)
+        self.assertIn('href="/data/CITATION.cff"', home_block)
+        self.assertIn("copy-btn", home_block)
+        home_plain = code_text(home_block, "plain")
+        self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: measured post-quantum readiness of software versions.", home_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/", home_plain)
+        self.assertNotIn("doi.org", home_block)
+        bibtex(home_block)
+
+        product_page = build_index_site.render_product_page(p, [p], results, config, now, base)
+        product_block = block(product_page)
+        product_plain = code_text(product_block, "plain")
+        self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo 1.0, server, default.", product_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/demo/1.0/", product_plain)
+        self.assertIn('href="/data/CITATION.cff"', product_block)
+        self.assertNotIn("doi.org", product_block)
+        bibtex(product_block)
+
+        report = next(r for r in build_index_site.load_reports() if r["slug"] == "pqc-tls-lab-selfcheck")
+        report_page = build_index_site.render_report([], report, {}, base, config)
+        report_block = block(report_page)
+        report_plain = code_text(report_block, "plain")
+        self.assertIn(report["title"], report_plain)
+        self.assertIn(f"https://postquantumindex.org/reports/{report['slug']}/", report_plain)
+        self.assertIn('href="/data/CITATION.cff"', report_block)
+        self.assertNotIn("doi.org", report_block)
+        bibtex(report_block)
+        self.assertIn(f'<meta name="citation_title" content="{report["title"]}">', report_page)
+        self.assertIn('<meta name="citation_author" content="Fakiolas, Marios">', report_page)
+        self.assertIn(f'<meta name="citation_publication_date" content="{report["published_at"]}">', report_page)
+        self.assertNotIn('name="citation_doi"', report_page)
+
+        doi_config = {**config, "dataset_doi": "10.1234/example.dataset", "software_doi": "10.1234/example.software"}
+        doi_report = build_index_site.render_report([], report, {}, base, doi_config)
+        doi_block = block(doi_report)
+        self.assertIn("Dataset DOI: <a href=\"https://doi.org/10.1234/example.dataset\">", doi_block)
+        self.assertIn("Software DOI: <a href=\"https://doi.org/10.1234/example.software\">", doi_block)
+        self.assertIn('<meta name="citation_doi" content="10.1234/example.dataset">', doi_report)
+
+        data_page = build_index_site.render_data([p], base, config, latest)
+        data_block = block(data_page)
+        data_plain = code_text(data_block, "plain")
+        self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: measured post-quantum readiness of software versions.", data_plain)
+        self.assertIn("https://postquantumindex.org/data/", data_plain)
+        self.assertIn('href="/data/CITATION.cff"', data_block)
+        self.assertIn('href="/CITATION.cff"', data_block)
+        self.assertNotIn("doi.org", data_block)
+        bibtex(data_block)
+
+        doi_data = build_index_site.render_data([p], base, doi_config, latest)
+        doi_data_block = block(doi_data)
+        self.assertIn("https://doi.org/10.1234/example.dataset", doi_data_block)
+        self.assertIn("https://doi.org/10.1234/example.software", doi_data_block)
+
+        scripts = re.findall(r'<script type="application/ld\+json">(.*?)</script>', data_page, re.S)
+        self.assertTrue(scripts)
+        graph = json.loads(scripts[-1])["@graph"]
+        dataset = next(item for item in graph if item.get("@type") == "Dataset")
+        self.assertEqual(dataset["name"], "Post-Quantum Index: measured post-quantum readiness of software versions")
+        self.assertEqual(dataset["url"], "https://postquantumindex.org/data/")
+        self.assertEqual(dataset["license"], "https://creativecommons.org/licenses/by/4.0/")
+        self.assertEqual(dataset["creator"]["@type"], "Person")
+        self.assertEqual(dataset["creator"]["@id"], "https://orcid.org/0009-0007-8176-5388")
+        self.assertEqual(dataset["creator"]["name"], "Marios Fakiolas")
+        self.assertEqual(dataset["dateModified"], "2026-12-30T13:36:47Z")
+        self.assertGreaterEqual(len(dataset["distribution"]), 2)
+        for dist in dataset["distribution"]:
+            self.assertTrue(dist["contentUrl"].startswith(base))
+            self.assertRegex(dist["sha256"], r"^[0-9a-f]{64}$")
+        expected_latest_sha = __import__("hashlib").sha256(
+            (json.dumps(latest, indent=2, sort_keys=False) + "\n").encode("utf-8")
+        ).hexdigest()
+        dist_by_url = {d["contentUrl"]: d["sha256"] for d in dataset["distribution"]}
+        self.assertEqual(dist_by_url[f"{base}data/latest.json"], expected_latest_sha)
+
+        override = (ROOT / "overrides" / "main.html").read_text(encoding="utf-8")
+        self.assertIn('"@type": "SoftwareSourceCode"', override)
+        self.assertIn("https://orcid.org/0009-0007-8176-5388", override)
+        self.assertIn("https://github.com/fakiolinho/pq-doctor", override)
+
+    def test_citation_docs_packages_and_llms_link(self):
+        index_cff = (ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8")
+        npm = json.loads((ROOT / "packages/npm/package.json").read_text(encoding="utf-8"))
+        self.assertIn("CITATION.cff", npm["files"])
+        self.assertEqual(npm["citation"], "https://postquantumindex.org/data/CITATION.cff")
+        self.assertEqual((ROOT / "packages/npm/CITATION.cff").read_text(encoding="utf-8"), index_cff)
+        self.assertEqual((ROOT / "packages/pypi/CITATION.cff").read_text(encoding="utf-8"), index_cff)
+        self.assertEqual((ROOT / "packages/pypi/pq_index_data/CITATION.cff").read_text(encoding="utf-8"), index_cff)
+        pyproject = (ROOT / "packages/pypi/pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('Citation = "https://postquantumindex.org/data/CITATION.cff"', pyproject)
+        self.assertIn('"CITATION.cff"', pyproject)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## Citing", readme)
+        self.assertIn("index/CITATION.cff", readme)
+        how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
+        self.assertIn("Cite one measured row", how)
+        self.assertIn("nginx 1.31, server, default", how)
+        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82", how)
+        mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertIn("How to cite: how-to-cite.md", mkdocs)
+        llms = (ROOT / "llms.txt").read_text(encoding="utf-8")
+        self.assertIn("- Cite:", llms)
+        p = product([case()])
+        generated_llms = build_index_site.render_llms_txt(
+            [p],
+            {"demo/1.0/server/default/docker": {"verdict": "ready"}},
+            [],
+            {"generated_at": "2026-12-30T13:36:47Z", "pq_doctor_version": "0.65.3"},
+            "https://postquantumindex.org/",
+        )
+        self.assertIn("[Citation]", generated_llms)
+        self.assertIn("data/CITATION.cff", generated_llms)
+
 
 def argparse_namespace(**kwargs):
     class Namespace:

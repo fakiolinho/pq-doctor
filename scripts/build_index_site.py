@@ -7,6 +7,7 @@ into .index-site/site for Cloudflare Workers static assets.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -51,6 +52,11 @@ SOCIAL_CARD_REPORT_CRYPTO_POLICY = "assets/social-card-report-crypto-policy.png"
 SOCIAL_CARD_REPORT_ENDPOINTS = "assets/social-card-report-endpoints.png"
 CRYPTO_POLICY_REPORT_SLUG = "default-crypto-policy-blocks-mlkem"
 ENDPOINTS_REPORT_SLUG = "public-endpoints-readiness"
+ORCID_URL = "https://orcid.org/0009-0007-8176-5388"
+AUTHOR_NAME = "Marios Fakiolas"
+AUTHOR_CITE = "Fakiolas, M."
+AUTHOR_BIBTEX = "Fakiolas, Marios"
+DATASET_TITLE = "Post-Quantum Index: measured post-quantum readiness of software versions"
 
 
 def endpoint_run_stats() -> dict[str, Any]:
@@ -767,6 +773,132 @@ def structured_graph(
     return {"@context": "https://schema.org", "@graph": graph}
 
 
+def citation_snapshot() -> tuple[str, str]:
+    manifest_path = snapshot.SIGNED_DIR / snapshot.MANIFEST_NAME
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        manifest = {}
+    date = str(manifest.get("generated_at") or "")[:10]
+    if not date:
+        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return date, str(manifest.get("tree_sha256") or "")[:12]
+
+
+def normalize_doi(value: Any) -> str:
+    text = str(value or "").strip()
+    for prefix in ("https://doi.org/", "http://doi.org/", "doi:"):
+        if text.lower().startswith(prefix):
+            text = text[len(prefix):]
+            break
+    return text.strip()
+
+
+def citation_year(date: str) -> str:
+    year = str(date or "")[:4]
+    return year if year.isdigit() else "2026"
+
+
+def bibtex_key(*parts: Any) -> str:
+    raw = "_".join(str(part) for part in parts if str(part or "").strip())
+    key = re.sub(r"[^A-Za-z0-9]+", "_", raw).strip("_").lower()
+    return key or "pqindex"
+
+
+def bibtex_value(value: Any) -> str:
+    return str(value or "").replace("{", "").replace("}", "").replace("\n", " ")
+
+
+def dataset_citation(url: str, snapshot_date: str, short_sha: str, *, title: str = DATASET_TITLE) -> str:
+    year = citation_year(snapshot_date)
+    subject = title[len("Post-Quantum Index: "):] if title.startswith("Post-Quantum Index: ") else title
+    return (
+        f"{AUTHOR_CITE} ({year}). Post-Quantum Index: {subject}. "
+        f"Snapshot {snapshot_date}, sha256 {short_sha}. {url}"
+    )
+
+
+def dataset_bibtex(key: str, url: str, snapshot_date: str, short_sha: str, *, title: str = DATASET_TITLE, year: str = "") -> str:
+    year = year or citation_year(snapshot_date)
+    return (
+        f"@misc{{{key},\n"
+        f"  author = {{{AUTHOR_BIBTEX}}},\n"
+        f"  title = {{{bibtex_value(title)}}},\n"
+        f"  year = {{{year}}},\n"
+        f"  publisher = {{HelloWorld PC}},\n"
+        f"  url = {{{url}}},\n"
+        f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
+        "}"
+    )
+
+
+def render_cite_section(
+    *,
+    plain_text: str,
+    bibtex: str,
+    cff_href: str,
+    dataset_doi: Any = "",
+    software_doi: Any = "",
+    copy_prefix: str = "cite",
+    include_software_link: bool = False,
+) -> str:
+    d_doi = normalize_doi(dataset_doi)
+    s_doi = normalize_doi(software_doi)
+    links = [f'<a href="{esc(cff_href)}">CITATION.cff</a>']
+    if include_software_link and cff_href != "/CITATION.cff":
+        links.append('<a href="/CITATION.cff">software CITATION.cff</a>')
+    links.append('<a href="/data/#cite">how to cite</a>')
+    parts = [
+        '<section class="cite-this" id="cite">',
+        "<h2>Cite this</h2>",
+        '<p class="section-lead">Use this citation when quoting a measured row or page. The snapshot manifest binds the data to its hash.</p>',
+        "<h3>Plain text</h3>",
+        code_block(plain_text, copy_id=f"{copy_prefix}-plain", language="text"),
+        "<h3>BibTeX</h3>",
+        code_block(bibtex, copy_id=f"{copy_prefix}-bibtex", language="bibtex"),
+        f'<p class="small muted">Machine-readable citation: {" · ".join(links)}</p>',
+    ]
+    if d_doi:
+        parts.append(
+            f'<p class="small cite-doi">Dataset DOI: <a href="https://doi.org/{esc(d_doi)}">https://doi.org/{esc(d_doi)}</a></p>'
+        )
+    if s_doi:
+        parts.append(
+            f'<p class="small cite-doi">Software DOI: <a href="https://doi.org/{esc(s_doi)}">https://doi.org/{esc(s_doi)}</a></p>'
+        )
+    parts.append("</section>")
+    return "".join(parts)
+
+
+def product_citation_values(product: dict[str, Any], results: dict[str, dict[str, Any]], site_base: str) -> tuple[str, str]:
+    snapshot_date, short_sha = citation_snapshot()
+    latest_version = lib.latest_version(product)
+    chosen_case: dict[str, Any] | None = None
+    if latest_version:
+        version_cases = lib.cases_for_version(product, latest_version)
+        chosen_case = next((c for c in version_cases if lib.case_key(product, c) in results), None)
+        if chosen_case is None and version_cases:
+            chosen_case = version_cases[0]
+    version = latest_version or "unknown"
+    role = str((chosen_case or {}).get("role") or "default")
+    config_name = str((chosen_case or {}).get("config") or "default")
+    subject = f"{product['name']} {version}, {role}, {config_name}"
+    path = version_url(product, latest_version) if latest_version else product_latest_url(product)
+    url = f"{site_base.rstrip('/')}{path}"
+    title = f"Post-Quantum Index: {subject}"
+    year = citation_year(snapshot_date)
+    plain = f"{AUTHOR_CITE} ({year}). {title}. Snapshot {snapshot_date}, sha256 {short_sha}. {url}"
+    bib = dataset_bibtex(
+        bibtex_key("pqindex", product["id"], version, role, config_name),
+        url,
+        snapshot_date,
+        short_sha,
+        title=title,
+        year=year,
+    )
+    return plain, bib
+
+
 def json_ld_script(graph: dict[str, Any]) -> str:
     payload = json.dumps(graph, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     return f'<script type="application/ld+json">{payload}</script>'
@@ -794,6 +926,10 @@ def shell(
     og_type: str = "website",
     og_image: str = "",
     og_image_alt: str = "Post-Quantum Index",
+    citation_title: str = "",
+    citation_author: str = "",
+    citation_publication_date: str = "",
+    citation_doi: str = "",
 ) -> str:
     crumbs = []
     for index, (label, href) in enumerate(breadcrumbs):
@@ -826,6 +962,21 @@ def shell(
         'r.setAttribute("data-theme",t);r.setAttribute("data-theme-choice",c);})();</script>'
     )
     social_image = absolute_site_url(site_base, og_image or SOCIAL_CARD_GENERIC)
+    citation_doi_value = normalize_doi(citation_doi)
+    citation_meta = (
+        (f'<meta name="citation_title" content="{esc(citation_title)}">\n' if citation_title else "")
+        + (f'<meta name="citation_author" content="{esc(citation_author)}">\n' if citation_author else "")
+        + (
+            f'<meta name="citation_publication_date" content="{esc(citation_publication_date)}">\n'
+            if citation_publication_date
+            else ""
+        )
+        + (
+            f'<meta name="citation_doi" content="{esc(citation_doi_value)}">\n'
+            if citation_doi_value
+            else ""
+        )
+    )
     return (
         "<!doctype html>\n"
         '<html lang="en" data-theme="light">\n<head>\n'
@@ -837,7 +988,8 @@ def shell(
         '<meta name="author" content="HelloWorld PC">\n'
         '<meta name="publisher" content="HelloWorld PC">\n'
         '<link rel="author" href="https://helloworldpc.com/">\n'
-        f"{canonical_tag}\n"
+        + citation_meta
+        + f"{canonical_tag}\n"
         f'<meta property="og:title" content="{esc(title)}">\n'
         f'<meta property="og:description" content="{esc(description)}">\n'
         f'<meta property="og:type" content="{esc(og_type)}">\n'
@@ -1442,6 +1594,17 @@ def render_overview(
     )
     search_json = json.dumps(search_items, separators=(",", ":")).replace("</", "<\\/")
     parts.append(f'<script type="application/json" id="search-index">{search_json}</script>')
+    snapshot_date, short_sha = citation_snapshot()
+    home_url = site_base if site_base.endswith("/") else site_base + "/"
+    parts.append(render_cite_section(
+        plain_text=dataset_citation(home_url, snapshot_date, short_sha),
+        bibtex=dataset_bibtex("pqindex_dataset", home_url, snapshot_date, short_sha),
+        cff_href="/data/CITATION.cff",
+        dataset_doi=config.get("dataset_doi"),
+        software_doi=config.get("software_doi"),
+        copy_prefix="cite-home",
+        include_software_link=True,
+    ))
     body = "".join(parts)
     standard_results = {
         key: result for key, result in results.items()
@@ -3398,6 +3561,16 @@ def render_product_page(
         f'<a href="/{esc(product["id"])}/feed.xml">RSS feed</a> · '
         '<a href="/data/latest.json">JSON API</a>.</p></div>'
     )
+    cite_plain, cite_bibtex = product_citation_values(product, results, site_base)
+    parts.append(render_cite_section(
+        plain_text=cite_plain,
+        bibtex=cite_bibtex,
+        cff_href="/data/CITATION.cff",
+        dataset_doi=config.get("dataset_doi"),
+        software_doi=config.get("software_doi"),
+        copy_prefix=f"cite-{product['id']}",
+        include_software_link=True,
+    ))
     latest_dates = [str(r.get("tested_at") or "")[:10] for r in latest_results if r.get("tested_at")]
     description_text = (
         f"Measured post-quantum transaction-signature readiness for {name} across {len(versions)} version line(s), with raw evidence and signed receipts."
@@ -4287,10 +4460,29 @@ def render_report(
     report: dict[str, Any],
     results: dict[str, dict[str, Any]],
     base: str,
+    config: dict[str, Any] | None = None,
 ) -> str:
+    report_config = config or {}
+    dataset_doi = normalize_doi(report_config.get("dataset_doi"))
     status = str(report.get("status") or "verified")
     status_label = report_status_label(status)
     status_class = "status-ready" if status == "verified" else "status-unknown"
+    snapshot_date, short_sha = citation_snapshot()
+    report_url = f"{base}reports/{report['slug']}/"
+    report_title = f"Post-Quantum Index report: {report['title']}"
+    report_year = citation_year(str(report.get("published_at") or snapshot_date))
+    cite_plain = (
+        f"{AUTHOR_CITE} ({report_year}). {report_title}. "
+        f"Snapshot {snapshot_date}, sha256 {short_sha}. {report_url}"
+    )
+    cite_bibtex = dataset_bibtex(
+        bibtex_key("pqindex_report", report["slug"]),
+        report_url,
+        snapshot_date,
+        short_sha,
+        title=report_title,
+        year=report_year,
+    )
     body = (
         f'<div class="eyebrow">{esc(status_label)} · {esc(report["published_at"])}</div>'
         f'<h1>{esc(report["title"])}</h1>'
@@ -4307,6 +4499,15 @@ def render_report(
         )
         + render_markdown_body(report["body"])
         + render_report_evidence(report["slug"], report["cases"], results)
+        + render_cite_section(
+            plain_text=cite_plain,
+            bibtex=cite_bibtex,
+            cff_href="/data/CITATION.cff",
+            dataset_doi=dataset_doi,
+            software_doi=report_config.get("software_doi"),
+            copy_prefix=f"cite-report-{report['slug']}",
+            include_software_link=True,
+        )
     )
     return shell(
         title=report["title"],
@@ -4321,6 +4522,10 @@ def render_report(
         article_published=report["published_at"],
         article_modified=report["published_at"],
         og_type="article",
+        citation_title=report["title"],
+        citation_author="Fakiolas, Marios",
+        citation_publication_date=str(report["published_at"]),
+        citation_doi=dataset_doi,
         og_image=(
             SOCIAL_CARD_REPORT_CRYPTO_POLICY
             if report["slug"] == CRYPTO_POLICY_REPORT_SLUG
@@ -4711,6 +4916,7 @@ def render_llms_txt(
         "",
         f"- [v1 index JSON]({base}data/v1/index.json): compact versioned dataset (schema `postquantumindex.verdicts` v1)",
         f"- [Data page]({base}data/): raw reports, history, usage weights, signed snapshot and verification commands",
+        f"- [Citation]({base}data/#cite): cite one measured row; dataset CITATION.cff at {base}data/CITATION.cff and software CITATION.cff at https://github.com/fakiolinho/pq-doctor/blob/main/CITATION.cff",
         f"- [JSON Schema]({base}data/v1/schema.json): schema for the compact v1 dataset",
         f"- [Signed snapshot]({base}data/signed/snapshot.json): manifest of every published data file; Ed25519 and ML-DSA-65 signatures",
         f"- [pqstatus cross-check]({base}reports/pqstatus-cross-check/): independent comparison dataset",
@@ -4874,9 +5080,63 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
     signed_html = signed_snapshot_section(site_base)
     if signed_html:
         parts.append(signed_html)
-    parts.append('<h2>Cite</h2>')
-    parts.append(code_block(f"{attribution}. {license_name}. {site_base}data/", copy_id="cite", language="text"))
-    parts.append('<p class="small muted">Raw pq-doctor reports are published with the site under <code>/data/raw/</code>, stored in the repository under <code>index/results/raw/</code>, and linked from every measured version page.</p>')
+    snapshot_date, short_sha = citation_snapshot()
+    data_url = f"{site_base}data/"
+    dataset_doi = normalize_doi(config.get("dataset_doi"))
+    parts.append(render_cite_section(
+        plain_text=dataset_citation(data_url, snapshot_date, short_sha),
+        bibtex=dataset_bibtex("pqindex_dataset", data_url, snapshot_date, short_sha),
+        cff_href="/data/CITATION.cff",
+        dataset_doi=config.get("dataset_doi"),
+        software_doi=config.get("software_doi"),
+        copy_prefix="cite-data",
+        include_software_link=True,
+    ))
+    parts.append(
+        f'<p class="small muted">Attribution: {esc(attribution)}. License: {esc(license_name)}. '
+        f'Raw pq-doctor reports are published with the site under <code>/data/raw/</code>, stored in the repository '
+        'under <code>index/results/raw/</code>, and linked from every measured version page.</p>'
+    )
+    latest_bytes = (json.dumps(latest, indent=2, sort_keys=False) + "\n").encode("utf-8")
+    v1_bytes = (json.dumps(lib.current_data_v1(), indent=2, sort_keys=False) + "\n").encode("utf-8")
+    latest_sha256 = hashlib.sha256(latest_bytes).hexdigest()
+    v1_sha256 = hashlib.sha256(v1_bytes).hexdigest()
+    dataset_ld: dict[str, Any] = {
+        "@type": "Dataset",
+        "@id": f"{site_base}data/#dataset",
+        "name": DATASET_TITLE,
+        "description": "Measured post-quantum key-exchange readiness verdicts with evidence, raw pq-doctor reports, usage weights and a signed snapshot. Methodology: https://postquantumindex.org/methodology/",
+        "url": f"{site_base}data/",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "creator": {
+            "@type": "Person",
+            "@id": ORCID_URL,
+            "name": AUTHOR_NAME,
+            "url": ORCID_URL,
+            "affiliation": {"@type": "Organization", "name": "HelloWorld PC", "url": "https://helloworldpc.com/"},
+        },
+        "publisher": {"@id": f"{site_base.rstrip('/')}/#organization"},
+        "isAccessibleForFree": True,
+        "dateModified": str(latest.get("generated_at") or snapshot_date),
+        "keywords": ["post-quantum cryptography", "ML-KEM", "ML-DSA", "TLS", "SSH", "cryptographic inventory"],
+        "distribution": [
+            {
+                "@type": "DataDownload",
+                "encodingFormat": "application/json",
+                "contentUrl": f"{site_base}data/v1/index.json",
+                "sha256": v1_sha256,
+            },
+            {
+                "@type": "DataDownload",
+                "encodingFormat": "application/json",
+                "contentUrl": f"{site_base}data/latest.json",
+                "sha256": latest_sha256,
+            },
+        ],
+        "variableMeasured": ["PQ ready by default", "PQ ready after configuration", "Not PQ ready", "Could not test"],
+    }
+    if dataset_doi:
+        dataset_ld["identifier"] = f"https://doi.org/{dataset_doi}"
     return shell(
         title="Data",
         description="Download the Post-Quantum Index data, schemas and citation.",
@@ -4886,31 +5146,7 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
         body="".join(parts),
         canonical=f"{site_base}data/",
         site_base=site_base,
-        structured_data=[{
-            "@type": "Dataset",
-            "@id": f"{site_base}data/#dataset",
-            "name": "Post-Quantum Index dataset",
-            "description": "Measured post-quantum key-exchange readiness verdicts with evidence, raw pq-doctor reports, usage weights and signed snapshot.",
-            "url": f"{site_base}data/",
-            "license": "https://creativecommons.org/licenses/by/4.0/",
-            "creator": {"@type": "Organization", "name": "HelloWorld PC", "url": "https://helloworldpc.com/"},
-            "publisher": {"@id": f"{site_base.rstrip('/')}/#organization"},
-            "isAccessibleForFree": True,
-            "dateModified": str(latest.get("generated_at") or ""),
-            "distribution": [
-                {
-                    "@type": "DataDownload",
-                    "encodingFormat": "application/json",
-                    "contentUrl": f"{site_base}data/v1/index.json",
-                },
-                {
-                    "@type": "DataDownload",
-                    "encodingFormat": "application/json",
-                    "contentUrl": f"{site_base}data/latest.json",
-                },
-            ],
-            "variableMeasured": ["PQ ready by default", "PQ ready after configuration", "Not PQ ready", "Could not test"],
-        }],
+        structured_data=[dataset_ld],
     )
 
 
@@ -4953,6 +5189,9 @@ def main() -> int:
     if STAGE.exists():
         shutil.rmtree(STAGE)
     (SITE / "assets").mkdir(parents=True, exist_ok=True)
+    (SITE / "data").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "CITATION.cff", SITE / "CITATION.cff")
+    shutil.copy2(ROOT / "index" / "CITATION.cff", SITE / "data" / "CITATION.cff")
     shutil.copy2(ROOT / "index" / "site" / "styles.css", SITE / "assets" / "styles.css")
     shutil.copy2(ROOT / "index" / "site" / "app.js", SITE / "assets" / "app.js")
     shutil.copy2(ROOT / "docs" / "assets" / "mark.svg", SITE / "assets" / "mark.svg")
@@ -5034,7 +5273,7 @@ def main() -> int:
     for report in reports:
         write_file(
             SITE / "reports" / report["slug"] / "index.html",
-            render_report(products, report, results, base),
+            render_report(products, report, results, base, config),
         )
     for product in products:
         write_file(

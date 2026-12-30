@@ -304,7 +304,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.1"
+      - name: Validate citation metadata
+        run: |
+          uvx cffconvert --validate -i CITATION.cff
+          uvx cffconvert --validate -i index/CITATION.cff
       - run: uvx --with-requirements docs/requirements.txt python scripts/build_index.py
+      - name: Build dataset deposit bundle
+        run: uvx --with-requirements docs/requirements.txt python scripts/build_dataset_deposit.py
       - name: Install librsvg for social cards
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
       - run: uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py

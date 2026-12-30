@@ -27,10 +27,13 @@ def main() -> int:
         "license": "CC-BY-4.0",
         "main": "index.js",
         "types": "index.d.ts",
-        "files": ["index.json", "index.js", "index.d.ts", "README.md"],
+        "files": ["index.json", "index.js", "index.d.ts", "README.md", "CITATION.cff"],
         "repository": {"type": "git", "url": "https://github.com/fakiolinho/pq-doctor.git"},
         "homepage": "https://postquantumindex.org/developers/",
+        "citation": "https://postquantumindex.org/data/CITATION.cff",
     }, indent=2) + "\n", encoding="utf-8")
+    citation = (ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8")
+    (npm / "CITATION.cff").write_text(citation, encoding="utf-8")
     (npm / "index.js").write_text(
         'const data = require("./index.json");\n'
         'module.exports = {\n'
@@ -166,9 +169,14 @@ def main() -> int:
         'description = "Compact Post-Quantum Index verdict data (schema postquantumindex.verdicts v1)"\n'
         'readme = "README.md"\nrequires-python = ">=3.9"\nlicense = {text = "CC-BY-4.0"}\n'
         'dependencies = []\n'
+        '[project.urls]\nHomepage = "https://postquantumindex.org/developers/"\n'
+        'Citation = "https://postquantumindex.org/data/CITATION.cff"\n'
+        'Repository = "https://github.com/fakiolinho/pq-doctor"\n'
         '[project.scripts]\npq-index-query = "pq_index_data.cli:main"\n\n'
         '[tool.setuptools]\npackages = ["pq_index_data"]\n\n'
-        '[tool.setuptools.package-data]\npq_index_data = ["data.json", "py.typed"]\n', encoding="utf-8")
+        '[tool.setuptools.package-data]\npq_index_data = ["data.json", "py.typed", "CITATION.cff"]\n', encoding="utf-8")
+    (pypi / "CITATION.cff").write_text(citation, encoding="utf-8")
+    (pkg / "CITATION.cff").write_text(citation, encoding="utf-8")
     (pypi / "README.md").write_text(
         "# postquantumindex-data\n\nCompact verdict data for the [Post-Quantum Index](https://postquantumindex.org/developers/). Published on PyPI.\n\n"
         "```sh\npip install postquantumindex-data\n```\n\n"
