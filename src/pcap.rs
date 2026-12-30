@@ -1936,6 +1936,9 @@ impl From<Result<tls::TlsProbe>> for ProbeResult {
         match r {
             Ok(p) => match p.pq_only {
                 Ok(g) => ProbeResult::Accepts(g),
+                Err(o) if p.default_group.is_none() && !o.is_refusal() => {
+                    ProbeResult::Failed(format!("could not test: {}", o.message(13)))
+                }
                 Err(_) => ProbeResult::Refuses(p.default_group),
             },
             Err(e) => ProbeResult::Failed(format!("{e:#}")),

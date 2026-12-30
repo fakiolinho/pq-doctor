@@ -27,6 +27,32 @@ fn cell(s: &str) -> String {
     out
 }
 
+/// The gate decision as one sentence (Markdown and GitHub job summaries).
+pub fn gate_sentence(g: &crate::report::Gate) -> String {
+    let flags = if g.flags.is_empty() {
+        "none".to_string()
+    } else {
+        g.flags.join(", ")
+    };
+    let min = g
+        .min_coverage
+        .map(|m| m.to_string())
+        .unwrap_or_else(|| "null".into());
+    let unreachable = if g.unreachable.is_empty() {
+        "none".to_string()
+    } else {
+        g.unreachable
+            .iter()
+            .map(|u| format!("{} ({}, {})", u.target, u.reason, u.detail))
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    format!(
+        "Gate: result {}; exit_code {}; flags [{}]; min_coverage {}; unreachable [{}]; allowed_unreachable {}; partly_ready_rows {}.",
+        g.result, g.exit_code, flags, min, unreachable, g.allowed_unreachable, g.partly_ready_rows
+    )
+}
+
 /// The report as Markdown: a short summary and one table row per finding.
 /// The HTML report's Markdown export makes the same document.
 pub fn markdown(r: &Report) -> String {
@@ -80,6 +106,9 @@ pub fn markdown(r: &Report) -> String {
         c.info,
         Status::Info.word()
     ));
+    if let Some(g) = &r.gate {
+        o.push(gate_sentence(g));
+    }
     o.push(String::new());
     o.push("| section | layer | status | detail | check | fix |".into());
     o.push(format!("|{}", " --- |".repeat(6)));
@@ -90,7 +119,7 @@ pub fn markdown(r: &Report) -> String {
             cell(&f.section),
             cell(&f.layer),
             cell(f.status.word()),
-            cell(&f.detail),
+            cell(f.display_detail()),
             cell(&f.check),
             cell(fix)
         ));
@@ -166,7 +195,7 @@ fn action_text(f: &Finding) -> String {
             return fix.summary.clone();
         }
     }
-    first_sentence(&f.detail)
+    first_sentence(f.display_detail())
 }
 
 /// Compact Markdown for `$GITHUB_STEP_SUMMARY`: the verdict or no-verdict
@@ -240,6 +269,9 @@ pub fn github_summary(r: &Report) -> String {
         }
         o.push(head);
     }
+    if let Some(g) = &r.gate {
+        o.push(gate_sentence(g));
+    }
     o.push(String::new());
     if r.findings.is_empty() {
         o.push("No known services, ports or runtimes found.".into());
@@ -259,7 +291,7 @@ pub fn github_summary(r: &Report) -> String {
                 "| {} | {} | {} | {} |",
                 cell(f.status.word()),
                 cell(&f.layer),
-                cell(&first_sentence(&f.detail)),
+                cell(&first_sentence(f.display_detail())),
                 cell(&next)
             ));
         }
@@ -332,7 +364,7 @@ pub fn github_annotations(r: &Report) -> String {
         };
         let action = action_text(f);
         let message = if action.is_empty() {
-            first_sentence(&f.detail)
+            first_sentence(f.display_detail())
         } else {
             format!("{} ({}) · {}", f.layer, f.status.word(), action)
         };
@@ -428,8 +460,8 @@ pub fn sarif(r: &Report) -> Value {
             let level = level(f.status)?;
             let index = checks.iter().position(|c| *c == f.check).unwrap_or(0);
             let mut text = format!("{}: {}", f.layer, f.status.word());
-            if !f.detail.is_empty() {
-                text.push_str(&format!(" ({})", f.detail));
+            if !f.display_detail().is_empty() {
+                text.push_str(&format!(" ({})", f.display_detail()));
             }
             if let Some(fix) = &f.fix {
                 text.push_str(&format!(". {}", fix.summary));
@@ -498,6 +530,15 @@ pub fn sarif(r: &Report) -> Value {
             }))
         })
         .collect();
+    let mut run_props = json!({
+        "asset": asset,
+        "hostname": r.identity.hostname,
+        "os": r.identity.os,
+        "coverage": r.coverage
+    });
+    if let Some(g) = &r.gate {
+        run_props["gate"] = json!(g);
+    }
     json!({
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
@@ -513,12 +554,7 @@ pub fn sarif(r: &Report) -> Value {
             },
             "automationDetails": { "id": format!("pq-doctor/{}/{}/", r.scope, uri_part(asset)) },
             "results": results,
-            "properties": {
-                "asset": asset,
-                "hostname": r.identity.hostname,
-                "os": r.identity.os,
-                "coverage": r.coverage
-            }
+            "properties": run_props
         }]
     })
 }

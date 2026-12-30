@@ -12,12 +12,27 @@ Coverage is the verdict line's "17 of 31 judged rows PQ ready (54%)": judged row
 
 | Exit status | Meaning |
 |---|---|
-| 0 | Done; with `--strict`, nothing is not PQ ready; with `--min-coverage`, coverage is at or above the threshold |
+| 0 | Done; with `--strict`, nothing is not PQ ready; with `--strict-partial`, nothing is partly or not PQ ready; with `--min-coverage`, coverage is at or above the threshold |
 | 1 | pq-doctor itself failed (bad arguments, an option the command doesn't take, unreadable file, no Kubernetes credentials) |
-| 2 | `--strict` and at least one row is not PQ ready, or coverage below `--min-coverage` |
-| 3 | `--strict` or `--min-coverage`, and nothing was judged (no row has a verdict) or a declared target could not be tested (DNS failure, timeout, connection refused); use `--allow-unreachable` to let unreachable targets pass |
+| 2 | `--strict` and at least one row is not PQ ready, `--strict-partial` and at least one row is partly ready (or not PQ ready), or coverage below `--min-coverage` |
+| 3 | A gate was requested and nothing was judged (no row has a PQ verdict), or a declared target could not be tested (DNS failure, timeout, connection refused, a non-TLS reply, a closed/reset connection or TLS alert); `--allow-unreachable` waives only the declared-target failure |
 
-`--strict` exits **2** when a judged row is not PQ ready, **3** when nothing was judged or a declared target could not be tested, and ignores `info` rows. Unknown and info rows are outside the coverage denominator; a declared target that ends `unknown` fails with exit 3 unless `--allow-unreachable` is set. `--fix` prints the step-by-step plan and changes nothing. A typo in a flag exits 1, never 2; treat anything but 0 as a failed gate.
+`--strict` exits **2** when a judged row is not PQ ready, **3** when nothing was judged or a declared target could not be tested, and ignores `info` rows. Unknown and info rows are outside the coverage denominator. Unknown rows from declared targets fail the gate with exit 3; unknown rows the scan discovered on its own do not. Partly ready rows pass unless `--strict-partial` is set (which implies `--strict` and also fails them with exit 2). `--allow-unreachable` only stops an unreachable declared target from failing the gate: if zero rows were judged, exit 3 stays. When a gate passes with partly ready rows it prints `Gate passed with N partly ready rows: ...`; when it passes with allowed unreachable targets it prints `Gate passed with N unreachable target(s) allowed: ...`. `--fix` prints the step-by-step plan and changes nothing. A typo in a flag exits 1, never 2; treat anything but 0 as a failed gate.
+
+### Gate truth table
+
+Each row shows the exit code for a report that also has a PQ ready row (so at least one row is judged). Cells are exit codes:
+
+| Row state | no gate | `--strict` | `--strict-partial` | `--min-coverage 100` |
+|---|---|---|---|---|
+| ready | 0 | 0 | 0 | 0 |
+| partly ready | 0 | 0 | 2 | 2 |
+| not PQ ready | 0 | 2 | 2 | 2 |
+| unknown (declared target) | 0 | 3 | 3 | 3 |
+| unknown (discovered by the scan) | 0 | 0 | 0 | 0 |
+| info | 0 | 0 | 0 | 0 |
+
+Exit 2 wins over exit 3. `--allow-unreachable` turns only the declared `unknown` cell's 3 into 0, and only while at least one row is judged: with no judged row (info-only or discovered-unknown-only) every gate column exits 3, and with all targets unreachable plus `--allow-unreachable` the message is `Nothing to judge (exit 3): every declared target was unreachable and no other row has a verdict.` `--strict-partial` implies `--strict`; combining flags fails with 2 if either fails, otherwise 3 if a declared target is unreachable or nothing was judged.
 
 A host you do not control can fail the pipeline when its TLS changes. Keep third-party probes in a separate job with `allow_failure: true` (GitLab) or `continue-on-error: true` (GitHub), and gate only your own source and endpoints. Schedule that job if you want to monitor third-party changes without blocking every merge request.
 
@@ -30,7 +45,7 @@ or concrete next step without opening the raw log:
 
 ```yaml
       - uses: actions/checkout@v4
-      - uses: fakiolinho/pq-doctor@v0.65.1
+      - uses: fakiolinho/pq-doctor@v0.65.2
         with:
           command: audit
           args: >-
@@ -42,7 +57,7 @@ or concrete next step without opening the raw log:
 Or probe a list of endpoints without a repository:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.1
+      - uses: fakiolinho/pq-doctor@v0.65.2
         with:
           command: probe
           args: --strict https://shop.example.com https://api.example.com
@@ -65,7 +80,7 @@ jobs:
         run: pq-doctor probe --strict --fix https://shop.example.com https://api.example.com
 ```
 
-`install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.65.1` (put it before `sh`) so a new release can't change a build by itself.
+`install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.65.2` (put it before `sh`) so a new release can't change a build by itself.
 
 ### GitLab CI and Bitbucket Pipelines
 
@@ -79,7 +94,7 @@ no shell for a pipeline script):
 pq-doctor-code:
   image: debian:bookworm-slim
   variables:
-    PQ_DOCTOR_VERSION: "0.65.1"
+    PQ_DOCTOR_VERSION: "0.65.2"
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tar
   script:
@@ -100,7 +115,7 @@ pipelines:
         image: debian:bookworm-slim
         script:
           - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tar
-          - export PQ_DOCTOR_VERSION=0.65.1
+          - export PQ_DOCTOR_VERSION=0.65.2
           - asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
           - base="https://github.com/fakiolinho/pq-doctor/releases/download/v${PQ_DOCTOR_VERSION}"
           - curl -fsSL -o "/tmp/${asset}" "${base}/${asset}"
@@ -119,7 +134,7 @@ To download the binary yourself, check it the same way. Never install a tarball 
 ```yaml
       - name: Install pq-doctor (checked against SHA256SUMS)
         run: |
-          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.65.1
+          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.65.2
           curl -sSfLO "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
           curl -sSfLO "$base/SHA256SUMS"
           sha256sum --check --ignore-missing SHA256SUMS
@@ -142,16 +157,16 @@ jobs:
   pq:
     permissions:
       contents: write
-    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.1
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.2
     with:
       targets: https://shop.example.com https://api.example.com
       # min-coverage: 90   # default 100
       # strict: true       # default true
       # label: post-quantum
-      # version: 0.65.1    # default: the same release as the workflow
+      # version: 0.65.2    # default: the same release as the workflow
 ```
 
-This section ships with `v0.65.1`: the reusable workflow is pinned to that tag, and `version` defaults to the same release. Pin `version` separately if you want a different scanner release.
+This section ships with `v0.65.2`: the reusable workflow is pinned to that tag, and `version` defaults to the same release. Pin `version` separately if you want a different scanner release.
 
 ```md
 [![post-quantum](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/badges/pq.json)](https://github.com/OWNER/REPO/actions/workflows/post-quantum.yml)
@@ -159,7 +174,7 @@ This section ships with `v0.65.1`: the reusable workflow is pinned to that tag, 
 
 The message is `passing` or `failing` plus `coverage.percent` (PQ rows out of judged rows, rounded down). `--strict` fails on a row that is not PQ ready; `--min-coverage` fails below the threshold; exit status 3 (nothing judged) is a yellow **no data**, not a pass. The publish step is skipped on pull requests, so a PR never updates the badge; call it from `schedule` or `workflow_dispatch`, not `pull_request_target`.
 
-It contacts only the `targets` you pass, and treats them as trusted input: do not build `targets` from event data. The badge is only as honest as those targets: `probe` measures each service's TLS, so put the target in the badge's alt text and link the run. For an image, use `docker save ... | pq-doctor image - --strict` in your own job and publish the same JSON; for a host, run `scan` on that host. Pin `version` (default `0.65.1`) so a new release can't change the gate by itself. A private repository's `badges` branch is not readable by shields.io. Use a [workflow status badge](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/adding-a-workflow-status-badge), or publish the JSON somewhere public yourself.
+It contacts only the `targets` you pass, and treats them as trusted input: do not build `targets` from event data. The badge is only as honest as those targets: `probe` measures each service's TLS, so put the target in the badge's alt text and link the run. For an image, use `docker save ... | pq-doctor image - --strict` in your own job and publish the same JSON; for a host, run `scan` on that host. Pin `version` (default `0.65.2`) so a new release can't change the gate by itself. A private repository's `badges` branch is not readable by shields.io. Use a [workflow status badge](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/adding-a-workflow-status-badge), or publish the JSON somewhere public yourself.
 
 ## Signed attestations and policy gates
 

@@ -35,7 +35,7 @@
 <details><summary>Text version</summary>
 
 ```
-  █▀▀▄ ▄▀▀█   pq-doctor  0.65.1
+  █▀▀▄ ▄▀▀█   pq-doctor  0.65.2
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
   █       █   host · 11 rows checked
 
@@ -151,7 +151,7 @@ scoop install fakiolinho/pq-doctor
 
 winget's first package is still in Microsoft's review ([#498206](https://github.com/microsoft/winget-pkgs/pull/498206)); Scoop and `install.ps1` work today.
 
-For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.65.1` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
+For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.65.2` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
 
 There are also signed apt and dnf repositories (`apt-get install pq-doctor`, `dnf install pq-doctor`), a Fedora COPR repository (`sudo dnf copr enable fakiolinho/pq-doctor`), an openSUSE OBS repository for Tumbleweed and Leap 16.0 (`zypper addrepo`), `.deb` and `.rpm` packages, static binaries (Linux, macOS, Windows, FreeBSD) and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). For the repository setup commands, see [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
@@ -176,7 +176,7 @@ pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://
 pq-doctor logs /var/log/nginx/pq.log
 
 # 5. Audit a whole Kubernetes cluster (or kubectl apply -f deploy/k8s/pq-doctor.yaml)
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.65.1 -n pq-doctor --create-namespace
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.65.2 -n pq-doctor --create-namespace
 
 # 6. Vendor/bank handoff: one signed evidence zip with report, HTML, CBOM and labels
 pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Security" \
@@ -229,7 +229,7 @@ pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | Flag | Effect |
 |---|---|
 | `--format html -o report.html` | A single self-contained HTML report (summary, grouped tables, filters, fix plan) to open in a browser or attach to a ticket. Makes no network requests when opened. |
-| `--json` | Machine-readable output, the same envelope for every command (`schema_version`, `scope`, `asset`, `hostname`, `machine_id`, `os`, `labels`, `counts`, `coverage`, `findings[]` with a stable `id` each, `profile`, and `exposure`: the classical public-key algorithms in use, per algorithm, with the rows using each); same as `--format json`. [JSON Schema](docs/reference/report.schema.json). |
+| `--json` | Machine-readable output, the same envelope for every command (`schema_version`, `scope`, `asset`, `hostname`, `machine_id`, `os`, `labels`, `counts`, `coverage`, `findings[]` with a stable `id` each, optional `gate` when a gate flag is used, `profile`, and `exposure`: the classical public-key algorithms in use, per algorithm, with the rows using each); same as `--format json`. [JSON Schema](docs/reference/report.schema.json). |
 | `--format markdown` | A short summary and a table of every row, for an issue, a PR or a wiki. |
 | `--format sarif` | SARIF 2.1.0 for GitHub code scanning (`github/codeql-action/upload-sarif`): an alert per row that isn't PQ ready. |
 | `--format prometheus` | Prometheus/OpenMetrics text exposition for a textfile collector: coverage percent, row counts by status, and one sample per row (also `merge` and `diff`). |
@@ -241,7 +241,8 @@ pq-doctor attest . --no-host --supplier "Acme Payments" --owner "Platform Securi
 | `-o <file>` | Write the output to a file instead of stdout. |
 | `--fix` | After the table, print a step-by-step fix plan for every red row (not `heal`, which is the fix plan). |
 | `--cbom` | Every command but `heal`: print a CycloneDX 1.6 CBOM (cryptography bill of materials, with a certificate inventory) instead of a table, e.g. for PCI DSS 12.3.3 or NIST IR 8547 evidence. |
-| `--strict` | Exit status 2 if any judged row is not PQ ready, 3 if nothing was judged or a declared target could not be tested: drop it into CI, cron or a deploy gate. Usage errors exit 1; `--allow-unreachable` lets an unreachable target pass again. |
+| `--strict` | Exit status 2 if any judged row is not PQ ready, 3 if nothing was judged or a declared target could not be tested: drop it into CI, cron or a deploy gate. Usage errors exit 1; `--allow-unreachable` lets an unreachable target pass again but never waives zero judged rows. |
+| `--strict-partial` | Like `--strict` (implies it), but partly ready rows also fail with exit 2. |
 | `--min-coverage <PERCENT>` | Exit status 2 if fewer than PERCENT of the judged rows are PQ ready (the verdict's "17 of 31 judged rows PQ ready (54%)"), 3 if nothing was judged or a declared target could not be tested: gate on progress before you reach zero red rows. A count, not a score. |
 | `--profile cnsa2` | Judge strictly against CNSA 2.0 key establishment, as NSA's TLS and SSH profiles state it: TLS servers must select pure ML-KEM-1024, SSH servers must list `mlkem1024-sha384` first. Everything else is not PQ ready, with the fix, so `--strict` is the CI gate. Not a certification. [Guide](https://fakiolinho.github.io/pq-doctor/guides/cnsa2/). |
 | `--brief` | Row and status only: hide the detail column. |
@@ -293,7 +294,7 @@ The [composite action](https://fakiolinho.github.io/pq-doctor/guides/github-acti
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: fakiolinho/pq-doctor@v0.65.1
+- uses: fakiolinho/pq-doctor@v0.65.2
   with:
     command: audit
     args: >-

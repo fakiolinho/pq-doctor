@@ -13,7 +13,7 @@ stages:
 pq-doctor:
   stage: validate
   image:
-    name: ghcr.io/fakiolinho/pq-doctor:0.65.1-alpine
+    name: ghcr.io/fakiolinho/pq-doctor:0.65.2-alpine
     entrypoint: [""]
   script:
     - >-
@@ -24,8 +24,10 @@ pq-doctor:
 
 `--strict` exits 2 when a judged row is not PQ ready, and exits 3 when nothing
 was judged or a declared target could not be tested (DNS failure, timeout,
-connection refused). It ignores `info` rows. `--allow-unreachable` restores the
-old behaviour of letting an unreachable target pass; `--fix` prints a plan and
+connection refused, non-TLS reply, closed/reset, TLS alert). `--strict-partial`
+also fails partly ready rows with exit 2. It ignores `info` rows.
+`--allow-unreachable` restores the old behaviour of letting an unreachable
+target pass, but never waives zero judged rows; `--fix` prints a plan and
 changes nothing.
 
 A host you do not control (for example a third-party status endpoint) can fail
@@ -37,7 +39,7 @@ third-party:
   stage: validate
   allow_failure: true
   image:
-    name: ghcr.io/fakiolinho/pq-doctor:0.65.1-alpine
+    name: ghcr.io/fakiolinho/pq-doctor:0.65.2-alpine
     entrypoint: [""]
   script:
     - pq-doctor probe --strict --color always https://status.example.net

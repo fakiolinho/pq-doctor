@@ -204,16 +204,51 @@ fn tls_hit(layer: &str, r: Result<TlsProbe>) -> Finding {
 fn maybe_tls_hit(layer: &str, name: &str, r: Result<TlsProbe>) -> Finding {
     let e = match r {
         Ok(p) => return tls_hit(layer, Ok(p)),
-        Err(e) => format!("{e:#}"),
+        Err(e) => e,
     };
-    if e.contains("connecting to") || e.contains("resolving") {
-        return Finding::new(layer, Status::Unknown, e).with_check("tls-signature");
+    let msg = format!("{e:#}");
+    if let Some(hf) = crate::tls::handshake_failure(&e) {
+        let unknown = matches!(
+            hf.outcome,
+            crate::tls::HandshakeOutcome::ClosedBeforeReply
+                | crate::tls::HandshakeOutcome::ResetBeforeReply
+                | crate::tls::HandshakeOutcome::ClosedAfterBytes(_)
+                | crate::tls::HandshakeOutcome::ResetAfterBytes(_)
+                | crate::tls::HandshakeOutcome::TimedOut(_)
+                | crate::tls::HandshakeOutcome::Alert(_)
+                | crate::tls::HandshakeOutcome::WrongVersion
+        );
+        if unknown {
+            let detail = if matches!(
+                hf.outcome,
+                crate::tls::HandshakeOutcome::Alert(_) | crate::tls::HandshakeOutcome::WrongVersion
+            ) {
+                format!("speaks TLS, but the handshake failed: {msg}")
+            } else {
+                msg.clone()
+            };
+            let mut f =
+                Finding::new(layer, Status::Unknown, detail.clone()).with_check("tls-signature");
+            f.row_detail = Some(detail);
+            f.failure_reason = Some(hf.outcome.reason_code().to_string());
+            f.failure_text = Some(match &hf.outcome {
+                crate::tls::HandshakeOutcome::TimedOut(secs) => {
+                    format!("timed out after {secs} s")
+                }
+                crate::tls::HandshakeOutcome::NotTls(_) => "not a TLS service".into(),
+                other => other.message(hf.tls_version),
+            });
+            return f;
+        }
     }
-    if e.contains("handshake_failure") || e.contains("fatal alert") || e.contains("TLS 1.3") {
+    if msg.contains("connecting to") || msg.contains("resolving") {
+        return Finding::new(layer, Status::Unknown, msg).with_check("tls-signature");
+    }
+    if msg.contains("handshake_failure") || msg.contains("fatal alert") || msg.contains("TLS 1.3") {
         return Finding::new(
             layer,
             Status::Unknown,
-            format!("speaks TLS, but the handshake failed: {e}"),
+            format!("speaks TLS, but the handshake failed: {msg}"),
         )
         .with_check("tls-signature");
     }

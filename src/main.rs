@@ -260,6 +260,8 @@ struct Cli {
     #[arg(skip)]
     allow_unreachable: bool,
     #[arg(skip)]
+    strict_partial: bool,
+    #[arg(skip)]
     declared_targets: Vec<DeclaredTarget>,
     #[arg(skip)]
     profile: profile::Profile,
@@ -454,6 +456,9 @@ impl Cli {
         labels.extend(self.asset_labels.iter().cloned());
         let id = identity::Identity::collect(asset, &labels);
         let mut r = Report::new(scope, findings, coverage, summary, id, now());
+        if gate_requested(self) {
+            r.gate = Some(gate_for_cli(self, &r.findings, &r.coverage));
+        }
         r.contacted = net::gate().contacted();
         if let Some(x) = redact::active() {
             x.report(&mut r);
@@ -542,6 +547,10 @@ struct Judge {
     #[arg(long)]
     allow_unreachable: bool,
 
+    /// Like --strict, but partly ready rows also fail with exit 2.
+    #[arg(long)]
+    strict_partial: bool,
+
     /// What PQ ready means: pq (any ML-KEM key exchange), cnsa2 (CNSA 2.0 key establishment,
     /// strictly: TLS servers must select pure ML-KEM-1024, SSH servers list mlkem1024-sha384
     /// first, IKEv2 uses ECP-384 plus ML-KEM-1024; everything else is not ready), or fips
@@ -567,6 +576,10 @@ struct MergeJudge {
     /// Accepted for symmetry with the other gates; merge has no declared target probes.
     #[arg(long)]
     allow_unreachable: bool,
+
+    /// Like --strict, but partly ready rows also fail with exit 2.
+    #[arg(long)]
+    strict_partial: bool,
 }
 
 /// The table's extras and the CBOM: for every command that prints findings.
@@ -751,6 +764,7 @@ impl Cli {
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
                 self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
                 (None, None, None, None)
             }
             (Some(Cmd::Code { rows, judge, .. }), _) => {
@@ -760,6 +774,7 @@ impl Cli {
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
                 self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
                 (None, None, None, None)
             }
             (Some(Cmd::Keys { rows, judge, .. }), _) => {
@@ -769,6 +784,7 @@ impl Cli {
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
                 self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
                 (None, None, None, None)
             }
             (Some(Cmd::Blockchain { rows, judge, .. }), _) => {
@@ -778,6 +794,7 @@ impl Cli {
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
                 self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
                 (None, None, None, None)
             }
             (
@@ -792,6 +809,7 @@ impl Cli {
                 self.strict = judge.strict;
                 self.min_coverage = judge.min_coverage;
                 self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
                 self.timeout = wait.timeout;
                 (None, None, None, None)
             }
@@ -804,6 +822,7 @@ impl Cli {
             self.strict = j.strict;
             self.min_coverage = j.min_coverage;
             self.allow_unreachable = j.allow_unreachable;
+            self.strict_partial = j.strict_partial;
             self.profile = j.profile;
         }
         if let Some(w) = wait {
@@ -1021,6 +1040,7 @@ fn merge_scan(top: &ScanArgs, sub: &ScanArgs, m: &ArgMatches) -> ScanArgs {
             strict: top.judge.strict || sub.judge.strict,
             min_coverage: pick("min_coverage").judge.min_coverage,
             allow_unreachable: top.judge.allow_unreachable || sub.judge.allow_unreachable,
+            strict_partial: top.judge.strict_partial || sub.judge.strict_partial,
             profile: pick("profile").judge.profile,
         },
         wait: pick("timeout").wait.clone(),
@@ -1919,11 +1939,17 @@ fn emit_with_opts(
     if scope == "host" {
         report::assign_sections(&mut findings);
     }
-    let unreachable = unreachable_targets(&cli.declared_targets, &findings);
+    mark_declared(&mut findings, &cli.declared_targets);
+    let mut unreachable = unreachable_targets(&cli.declared_targets, &findings);
     let redacted_footer;
     let (footer, summary) = match redact::active() {
         Some(r) => {
             r.findings(&mut findings);
+            for u in &mut unreachable {
+                u.name = r.text(&u.name);
+                u.text = r.text(&u.text);
+                u.detail = r.text(&u.detail);
+            }
             redacted_footer = r.text(footer);
             let summary = summary.map(|mut s| {
                 s.lines = s.lines.iter().map(|l| r.text(l)).collect();
@@ -1935,14 +1961,20 @@ fn emit_with_opts(
         None => (footer, summary),
     };
     let coverage = coverage.unwrap_or_else(|| Coverage::of(&findings));
-    let gate_status = strict_status(
+    let gate = evaluate_gate(
         cli.strict,
+        cli.strict_partial,
         cli.min_coverage,
         cli.allow_unreachable,
-        unreachable.len(),
+        &unreachable,
         &findings,
         &coverage,
     );
+    let gate_status = if gate_requested(cli) {
+        gate.exit_code
+    } else {
+        0
+    };
     let code = ExitCode::from(gate_status);
     let otel_report = if otlp::configured(cli.otel_endpoint.as_deref()) {
         Some(cli.report(
@@ -1963,6 +1995,12 @@ fn emit_with_opts(
         ))
     } else {
         None
+    };
+    let is_table = cli.format() == Format::Table && !cli.cbom;
+    let lines: Vec<String> = if gate_requested(cli) && !cli.cbom {
+        gate_lines(&gate, &unreachable, &findings, scope)
+    } else {
+        Vec::new()
     };
     let mut out = if cli.cbom {
         let bom = cbom::build(&findings, scope, now() as i64, &cbom::serial());
@@ -1988,29 +2026,22 @@ fn emit_with_opts(
                 os,
                 summary.as_ref(),
                 show_header,
-                unreachable.len(),
             ),
         }
     };
-    let gate_message = if gate_status == 3
-        && !unreachable.is_empty()
-        && !cli.allow_unreachable
-        && (cli.strict || cli.min_coverage.is_some())
-        && !cli.cbom
-    {
-        let msg = could_not_test_message(&unreachable);
-        Some(match redact::active() {
-            Some(r) => r.text(&msg),
-            None => msg,
-        })
-    } else {
-        None
-    };
-    let is_table = cli.format() == Format::Table && !cli.cbom;
-    if let Some(msg) = &gate_message {
-        if is_table {
+    if is_table && !lines.is_empty() {
+        // Exactly one blank line between the body and the gate lines.
+        while out.ends_with("\n\n\n") {
+            out.pop();
+        }
+        if !out.ends_with('\n') {
             out.push('\n');
-            out.push_str(&format!("  {msg}\n"));
+        }
+        if !out.ends_with("\n\n") {
+            out.push('\n');
+        }
+        for line in &lines {
+            out.push_str(&format!("  {line}\n"));
         }
     }
     if let Some(rep) = &github_report {
@@ -2022,9 +2053,9 @@ fn emit_with_opts(
         }
     }
     cli.deliver(&out)?;
-    if let Some(msg) = &gate_message {
-        if !is_table {
-            eprintln!("{msg}");
+    if !is_table {
+        for line in &lines {
+            eprintln!("{line}");
         }
     }
     REPORT_DELIVERED.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -2042,8 +2073,15 @@ fn emit_with_opts(
 /// A declared target that ended with no verdict.
 #[derive(Debug, Clone)]
 struct Unreachable {
+    /// User-facing host:port or raw target text.
     name: String,
+    /// Gate reason code: dns, refused, timeout, closed, reset, not_tls,
+    /// tls_alert or other.
     reason: String,
+    /// Short human reason for terminal gate lines.
+    text: String,
+    /// Original error detail for the gate object.
+    detail: String,
 }
 
 fn declared_targets(raw: &[String]) -> Vec<DeclaredTarget> {
@@ -2061,103 +2099,275 @@ fn declared_targets(raw: &[String]) -> Vec<DeclaredTarget> {
         .collect()
 }
 
-fn short_reason(detail: &str) -> String {
+/// Mark findings that came from `--target` or a positional probe host.
+fn mark_declared(findings: &mut [Finding], declared: &[DeclaredTarget]) {
+    for f in findings {
+        if declared.iter().any(|d| d.layer == f.layer) {
+            f.declared = true;
+        }
+    }
+}
+
+fn classify_detail(detail: &str) -> (String, String) {
     let lower = detail.to_ascii_lowercase();
-    if lower.contains("failed to lookup") || lower.contains("resolving") || lower.contains("dns") {
-        "DNS lookup failed".into()
-    } else if lower.contains("connection refused")
+    if lower.contains("failed to lookup")
+        || lower.contains("resolving")
+        || lower.contains("nodename nor servname")
+        || lower.contains("dns lookup")
+    {
+        return ("dns".into(), "DNS lookup failed".into());
+    }
+    if lower.contains("connection refused")
         || lower.contains("actively refused")
         || lower.contains("no connection could be made")
     {
-        "connection refused".into()
-    } else if lower.contains("timed out") || lower.contains("timeout") {
-        "timed out".into()
-    } else {
-        detail
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .chars()
-            .take(80)
-            .collect::<String>()
-            .trim_end_matches([':', '.', ' '])
-            .to_string()
+        return ("refused".into(), "connection refused".into());
     }
+    if lower.contains("not with tls") || lower.contains("not a tls service") {
+        return ("not_tls".into(), "not a TLS service".into());
+    }
+    if let Some(i) = lower.find("no reply within ") {
+        let rest = &lower[i + "no reply within ".len()..];
+        if let Some(s) = rest.split_whitespace().next() {
+            if s.chars().all(|c| c.is_ascii_digit()) {
+                return ("timeout".into(), format!("timed out after {s} s"));
+            }
+        }
+    }
+    if lower.contains("timed out") || lower.contains("timeout") || lower.contains("wouldblock") {
+        return ("timeout".into(), "timed out".into());
+    }
+    if lower.contains("connection reset") || lower.contains(" reset ") {
+        return (
+            "reset".into(),
+            "connection reset before any TLS reply".into(),
+        );
+    }
+    if lower.contains("closed")
+        || lower.contains("unexpected end of file")
+        || lower.contains("closed before any tls reply")
+    {
+        return (
+            "closed".into(),
+            "connection closed before any TLS reply".into(),
+        );
+    }
+    if lower.contains("server sent ")
+        || lower.contains("handshake_failure")
+        || lower.contains("illegal_parameter")
+        || lower.contains("protocol_version")
+        || lower.contains("tls alert")
+    {
+        return ("tls_alert".into(), short_text(detail));
+    }
+    ("other".into(), short_text(detail))
+}
+
+fn short_text(detail: &str) -> String {
+    detail
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(80)
+        .collect::<String>()
+        .trim_end_matches([':', '.', ' '])
+        .to_string()
 }
 
 fn unreachable_targets(declared: &[DeclaredTarget], findings: &[Finding]) -> Vec<Unreachable> {
     declared
         .iter()
         .filter_map(|d| match findings.iter().find(|f| f.layer == d.layer) {
-            Some(f) if f.status == Status::Unknown => Some(Unreachable {
-                name: d.name.clone(),
-                reason: short_reason(&f.detail),
-            }),
+            Some(f) if f.status == Status::Unknown => {
+                let (reason, text) = match (&f.failure_reason, &f.failure_text) {
+                    (Some(r), Some(t)) => (r.clone(), t.clone()),
+                    _ => classify_detail(&f.detail),
+                };
+                Some(Unreachable {
+                    name: d.name.clone(),
+                    reason,
+                    text,
+                    detail: f.detail.clone(),
+                })
+            }
             Some(_) => None,
             None => Some(Unreachable {
                 name: d.name.clone(),
-                reason: "no result".into(),
+                reason: "other".into(),
+                text: "no result".into(),
+                detail: "no result".into(),
             }),
         })
         .collect()
 }
 
-fn could_not_test_message(unreachable: &[Unreachable]) -> String {
-    let n = unreachable.len();
-    let list: Vec<String> = unreachable
+fn gate_requested(cli: &Cli) -> bool {
+    cli.strict || cli.strict_partial || cli.min_coverage.is_some()
+}
+
+fn gate_flags(strict: bool, strict_partial: bool, min_coverage: Option<u8>) -> Vec<String> {
+    let mut flags = Vec::new();
+    if strict {
+        flags.push("strict".into());
+    }
+    if strict_partial {
+        flags.push("strict-partial".into());
+    }
+    if min_coverage.is_some() {
+        flags.push("min-coverage".into());
+    }
+    flags
+}
+
+fn evaluate_gate(
+    strict: bool,
+    strict_partial: bool,
+    min_coverage: Option<u8>,
+    allow_unreachable: bool,
+    unreachable: &[Unreachable],
+    findings: &[Finding],
+    coverage: &Coverage,
+) -> crate::report::Gate {
+    let strict_like = strict || strict_partial;
+    let partly_ready_rows = findings
         .iter()
-        .map(|u| format!("{} ({})", u.name, u.reason))
-        .collect();
-    format!(
-        "Could not test (exit 3): {n} declared target{} {} verdict: {}. --strict needs a verdict for every declared target.",
-        if n == 1 { "" } else { "s" },
-        if n == 1 { "has no" } else { "have no" },
-        list.join(", ")
+        .filter(|f| f.status == Status::Partial)
+        .count() as u64;
+    if !strict && !strict_partial && min_coverage.is_none() {
+        return crate::report::Gate {
+            flags: Vec::new(),
+            result: "pass".into(),
+            exit_code: 0,
+            min_coverage,
+            unreachable: Vec::new(),
+            allowed_unreachable: allow_unreachable,
+            partly_ready_rows,
+        };
+    }
+    let fail = (strict_like && findings.iter().any(|f| f.status == Status::NotPq))
+        || (strict_partial && partly_ready_rows > 0)
+        || min_coverage.is_some_and(|m| coverage.below(m));
+    let (result, exit_code) = if fail {
+        ("fail", 2)
+    } else if !allow_unreachable && !unreachable.is_empty() {
+        ("could_not_test", 3)
+    } else if coverage.total == 0 {
+        ("nothing_judged", 3)
+    } else {
+        ("pass", 0)
+    };
+    crate::report::Gate {
+        flags: gate_flags(strict, strict_partial, min_coverage),
+        result: result.into(),
+        exit_code,
+        min_coverage,
+        unreachable: unreachable
+            .iter()
+            .map(|u| crate::report::GateUnreachable {
+                target: u.name.clone(),
+                reason: u.reason.clone(),
+                detail: u.detail.clone(),
+            })
+            .collect(),
+        allowed_unreachable: allow_unreachable,
+        partly_ready_rows,
+    }
+}
+
+fn gate_for_cli(cli: &Cli, findings: &[Finding], coverage: &Coverage) -> crate::report::Gate {
+    let unreachable = unreachable_targets(&cli.declared_targets, findings);
+    evaluate_gate(
+        cli.strict,
+        cli.strict_partial,
+        cli.min_coverage,
+        cli.allow_unreachable,
+        &unreachable,
+        findings,
+        coverage,
     )
 }
 
-/// The exit status for a command's findings: 0, or 2 when `--strict` finds
-/// a row that is not post-quantum or coverage is under `--min-coverage`, and
-/// 3 when a gate was requested but nothing was judged or a declared target
-/// could not be tested (unless --allow-unreachable). Exit 2 wins over exit 3.
-fn exit_for(cli: &Cli, findings: &[Finding], coverage: &Coverage) -> ExitCode {
-    ExitCode::from(strict_status(
-        cli.strict,
-        cli.min_coverage,
-        cli.allow_unreachable,
-        0,
-        findings,
-        coverage,
-    ))
+fn could_not_test_message(unreachable: &[Unreachable], flags: &[String]) -> String {
+    let n = unreachable.len();
+    let list: Vec<String> = unreachable
+        .iter()
+        .map(|u| format!("{} ({})", u.name, u.text))
+        .collect();
+    let mut names: Vec<String> = flags
+        .iter()
+        .filter(|f| matches!(f.as_str(), "strict" | "strict-partial" | "min-coverage"))
+        .map(|f| format!("--{f}"))
+        .collect();
+    if names.is_empty() {
+        names.push("--strict".into());
+    }
+    let verb = if names.len() == 1 { "needs" } else { "need" };
+    format!(
+        "Could not test (exit 3): {n} declared target{} {} verdict: {}. {} {verb} a verdict for every declared target. Add --allow-unreachable to skip targets that cannot be reached.",
+        if n == 1 { "" } else { "s" },
+        if n == 1 { "has no" } else { "have no" },
+        list.join(", "),
+        names.join(" and "),
+    )
 }
 
-fn strict_status(
-    strict: bool,
-    min_coverage: Option<u8>,
-    allow_unreachable: bool,
-    unreachable: usize,
+fn gate_lines(
+    gate: &crate::report::Gate,
+    unreachable: &[Unreachable],
     findings: &[Finding],
-    coverage: &Coverage,
-) -> u8 {
-    if !strict && min_coverage.is_none() {
-        return 0;
+    scope: &str,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    match gate.result.as_str() {
+        "could_not_test" => lines.push(could_not_test_message(unreachable, &gate.flags)),
+        "nothing_judged" => {
+            if gate.allowed_unreachable && !unreachable.is_empty() {
+                lines.push("Nothing to judge (exit 3): every declared target was unreachable and no other row has a verdict.".into());
+            } else if scope == "code" {
+                lines.push("Nothing to judge (exit 3): source-only rows have no PQ verdict. Run pq-doctor scan/probe on the deployed runtime for a verdict, or omit --strict for a source-only check.".into());
+            } else {
+                lines.push("Nothing to judge (exit 3): no row has a PQ verdict. This gate needs at least one judged row.".into());
+            }
+        }
+        "pass" => {
+            if gate.allowed_unreachable && !unreachable.is_empty() {
+                let list: Vec<String> = unreachable
+                    .iter()
+                    .map(|u| format!("{} ({})", u.name, u.text))
+                    .collect();
+                lines.push(format!(
+                    "Gate passed with {} unreachable target{} allowed: {}.",
+                    unreachable.len(),
+                    if unreachable.len() == 1 { "" } else { "s" },
+                    list.join(", ")
+                ));
+            }
+            if gate.partly_ready_rows > 0 {
+                let rows: Vec<&str> = findings
+                    .iter()
+                    .filter(|f| f.status == Status::Partial)
+                    .map(|f| f.layer.as_str())
+                    .collect();
+                lines.push(format!(
+                    "Gate passed with {} partly ready row{}: {}.",
+                    rows.len(),
+                    if rows.len() == 1 { "" } else { "s" },
+                    rows.join(", ")
+                ));
+            }
+        }
+        _ => {}
     }
-    if strict && findings.iter().any(|f| f.status == Status::NotPq) {
-        return 2;
+    lines
+}
+
+/// The exit status for a command's findings.
+fn exit_for(cli: &Cli, findings: &[Finding], coverage: &Coverage) -> ExitCode {
+    if !gate_requested(cli) {
+        return ExitCode::from(0);
     }
-    if min_coverage.is_some_and(|m| coverage.below(m)) {
-        return 2;
-    }
-    if !allow_unreachable && unreachable > 0 {
-        return 3;
-    }
-    if strict && findings.iter().all(|f| f.status == Status::Info) {
-        return 3;
-    }
-    if min_coverage.is_some() && coverage.percent.is_none() && !allow_unreachable {
-        return 3;
-    }
-    0
+    ExitCode::from(gate_for_cli(cli, findings, coverage).exit_code)
 }
 
 /// The command under the table that leads to the fix plan. No `sudo` on any
@@ -2198,7 +2408,6 @@ fn table(
     os: &heal::Os,
     summary: Option<&Summary>,
     show_header: bool,
-    unreachable: usize,
 ) -> String {
     let mut out = String::new();
     let mut st = ui::Style::detect(cli.color(), cli.style);
@@ -2242,24 +2451,6 @@ fn table(
         for line in footer.lines() {
             out.push_str(&ui::note(line, &st));
         }
-    }
-    let cov = Coverage::of(findings);
-    if strict_status(
-        cli.strict,
-        cli.min_coverage,
-        cli.allow_unreachable,
-        unreachable,
-        findings,
-        &cov,
-    ) == 3
-        && unreachable == 0
-    {
-        let msg = if scope == "code" {
-            "Nothing to judge (exit 3): source-only rows have no PQ verdict. Run pq-doctor scan/probe on the deployed runtime for a verdict, or omit --strict for a source-only check."
-        } else {
-            "Nothing to judge (exit 3): no row has a PQ verdict. This gate needs at least one judged row."
-        };
-        out.push_str(&ui::note(msg, &st));
     }
     if cli.fix {
         out.push_str(&format!("\n{}\n", heal::render(findings, &st, cli.brief)));
@@ -3493,14 +3684,22 @@ fn collect_audit(
         for t in targets {
             match target::parse_target(t) {
                 Ok(x) => parsed.push(x),
-                Err(e) => findings.push(Finding::new(t.clone(), Status::Unknown, format!("{e:#}"))),
+                Err(e) => {
+                    let mut f = Finding::new(t.clone(), Status::Unknown, format!("{e:#}"));
+                    f.declared = true;
+                    findings.push(f);
+                }
             }
         }
         let why = net::Why::Target(purpose);
         net::refuse_targets(parsed.iter().map(|t| (t.host.as_str(), t.port)), why)?;
         net::set_purpose(why);
         let spin = progress::start("Probing", spin_color(cli.color));
+        let start = findings.len();
         findings.extend(target::probe_all(&parsed, timeout, 16));
+        for f in &mut findings[start..] {
+            f.declared = true;
+        }
         drop(spin);
     }
     Ok(AuditOutcome {
@@ -3886,6 +4085,7 @@ fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
             if all.is_empty() {
                 anyhow::bail!("nothing to probe: give targets or --file");
             }
+            cli.declared_targets = declared_targets(&all);
             for t in &all {
                 match target::parse_target(t) {
                     Ok(mut x) => {
@@ -4749,7 +4949,27 @@ fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 r.findings(&mut findings);
             }
             let coverage = Coverage::of(&findings);
-            let code = exit_for(&cli, &findings, &coverage);
+            mark_declared(&mut findings, &cli.declared_targets);
+            let unreachable = unreachable_targets(&cli.declared_targets, &findings);
+            let gate = evaluate_gate(
+                cli.strict,
+                cli.strict_partial,
+                cli.min_coverage,
+                cli.allow_unreachable,
+                &unreachable,
+                &findings,
+                &coverage,
+            );
+            let code = ExitCode::from(if gate_requested(&cli) {
+                gate.exit_code
+            } else {
+                0
+            });
+            let gate_lines = if gate_requested(&cli) && cli.format() == Format::Table {
+                gate_lines(&gate, &unreachable, &findings, "heal")
+            } else {
+                Vec::new()
+            };
             let otel_report = if otlp::configured(cli.otel_endpoint.as_deref()) {
                 Some(cli.report("heal", findings.clone(), coverage, None))
             } else {
@@ -4784,11 +5004,26 @@ fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 }
                 Format::Table => {
                     let st = ui::Style::detect(cli.color(), cli.style);
-                    format!(
+                    let mut s = format!(
                         "{}{}",
                         ui::heal_header(&findings, &coverage, &st),
                         heal::render(&findings, &st, cli.brief)
-                    )
+                    );
+                    if !gate_lines.is_empty() {
+                        while s.ends_with("\n\n\n") {
+                            s.pop();
+                        }
+                        if !s.ends_with('\n') {
+                            s.push('\n');
+                        }
+                        if !s.ends_with("\n\n") {
+                            s.push('\n');
+                        }
+                        for line in &gate_lines {
+                            s.push_str(&format!("  {line}\n"));
+                        }
+                    }
+                    s
                 }
             };
             cli.deliver(&out)?;
@@ -5170,6 +5405,102 @@ mod tests {
             assert_eq!(fix_hint("host", &os), "pq-doctor heal");
         }
         assert_eq!(fix_hint("probe", &heal::Os::Remote), "add --fix");
+    }
+
+    #[test]
+    fn gate_truth_table_matches_the_docs() {
+        use crate::report::Status;
+        let declared_unknown = || {
+            let mut f = Finding::new("tls bad.example:443", Status::Unknown, "closed");
+            f.declared = true;
+            f
+        };
+        let unreachable = vec![Unreachable {
+            name: "bad.example:443".into(),
+            reason: "closed".into(),
+            text: "connection closed before any TLS reply".into(),
+            detail: "TLS handshake failed: connection closed before any TLS reply".into(),
+        }];
+        type GateCase<'a> = (&'a str, Vec<Finding>, Vec<Unreachable>, [u8; 4]);
+        let cases: [GateCase; 6] = [
+            (
+                "ready",
+                vec![Finding::new("tls a:443", Status::Pq, "ok")],
+                vec![],
+                [0, 0, 0, 0],
+            ),
+            (
+                "partly ready",
+                vec![
+                    Finding::new("tls a:443", Status::Pq, "ok"),
+                    Finding::new("tls b:443", Status::Partial, "partly"),
+                ],
+                vec![],
+                [0, 0, 2, 2],
+            ),
+            (
+                "not PQ ready",
+                vec![
+                    Finding::new("tls a:443", Status::Pq, "ok"),
+                    Finding::new("tls b:443", Status::NotPq, "classical"),
+                ],
+                vec![],
+                [0, 2, 2, 2],
+            ),
+            (
+                "unknown (declared target)",
+                vec![
+                    Finding::new("tls a:443", Status::Pq, "ok"),
+                    declared_unknown(),
+                ],
+                unreachable.clone(),
+                [0, 3, 3, 3],
+            ),
+            (
+                "unknown (discovered by the scan)",
+                vec![
+                    Finding::new("tls a:443", Status::Pq, "ok"),
+                    Finding::new("Listening services", Status::Unknown, "no rule"),
+                ],
+                vec![],
+                [0, 0, 0, 0],
+            ),
+            (
+                "info",
+                vec![
+                    Finding::new("tls a:443", Status::Pq, "ok"),
+                    Finding::new("SSH keys", Status::Info, "note"),
+                ],
+                vec![],
+                [0, 0, 0, 0],
+            ),
+        ];
+        for (name, fs, un, want) in cases {
+            let cov = Coverage::of(&fs);
+            let got = [
+                evaluate_gate(false, false, None, false, &un, &fs, &cov).exit_code,
+                evaluate_gate(true, false, None, false, &un, &fs, &cov).exit_code,
+                evaluate_gate(false, true, None, false, &un, &fs, &cov).exit_code,
+                evaluate_gate(false, false, Some(100), false, &un, &fs, &cov).exit_code,
+            ];
+            assert_eq!(got, want, "{name}");
+        }
+        // Zero judged rows exit 3 for every gate, even with --allow-unreachable.
+        let only_info = vec![Finding::new("SSH keys", Status::Info, "note")];
+        let cov = Coverage::of(&only_info);
+        let g = evaluate_gate(true, false, None, true, &unreachable, &only_info, &cov);
+        assert_eq!((g.result.as_str(), g.exit_code), ("nothing_judged", 3));
+        // One ready row plus an allowed unreachable target passes.
+        let mixed = vec![
+            Finding::new("tls a:443", Status::Pq, "ok"),
+            declared_unknown(),
+        ];
+        let cov = Coverage::of(&mixed);
+        let g = evaluate_gate(true, false, None, true, &unreachable, &mixed, &cov);
+        assert_eq!((g.result.as_str(), g.exit_code), ("pass", 0));
+        assert!(g.allowed_unreachable);
+        assert_eq!(g.unreachable[0].reason, "closed");
+        assert_eq!(g.flags, ["strict"]);
     }
 
     #[cfg(unix)]

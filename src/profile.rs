@@ -209,7 +209,11 @@ fn judge_cnsa2(f: &mut Finding) {
                 Status::NotPq,
                 format!("negotiated {g}, not pure ML-KEM-1024: {TLS_RULE}"),
             ),
-            Err(why) if why.starts_with("refused") || why.contains("stops at TLS 1.2") => {
+            Err(why)
+                if why.contains("handshake_failure")
+                    || why.contains("insufficient_security")
+                    || why.contains("stops at TLS 1.2") =>
+            {
                 verdict(f, Status::NotPq, format!("{why}: {TLS_RULE}"))
             }
             // The server chose TLS 1.2 when offered 1.3: no ML-KEM at all,
@@ -577,12 +581,12 @@ mod tests {
             mlkem1024_preferred: pref.map(Into::into),
             ..Default::default()
         };
-        let hybrid_only = "refused (handshake_failure) when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024";
+        let hybrid_only = "server sent handshake_failure to a hello offering only PQ groups when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024";
         let fs = run(vec![
             // Only ML-KEM-1024: the default handshakes fail.
             tls(
                 Status::Unknown,
-                "refused every group offered",
+                "server sent handshake_failure to a hello offering only PQ groups",
                 tls_e(None, Ok("MLKEM1024"), Some("MLKEM1024")),
             ),
             // ML-KEM-1024 for clients that offer it, secp384r1 for others.

@@ -522,13 +522,92 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
     }
     let d = f.detail.as_str();
     if unreachable(f) {
-        return Some(Remedy {
-            summary: "pq-doctor couldn't reach it, so there's no verdict yet.".into(),
-            steps: vec![
-                step("Check that the host and port are right and that it's listening."),
-                step("Run pq-doctor from somewhere that can reach it (firewalls, security groups and Kubernetes NetworkPolicies often block the probe)."),
-            ],
-            verify: Some(probe_cmd(f)),
+        let lower = d.to_ascii_lowercase();
+        let fallback_reason = if lower.contains("resolving") || lower.contains("failed to lookup") {
+            "dns"
+        } else if lower.contains("connection refused") || lower.contains("actively refused") {
+            "refused"
+        } else if lower.contains("timed out") || lower.contains("no reply within") {
+            "timeout"
+        } else if lower.contains("not with tls") || lower.contains("no tls handshake") {
+            "not_tls"
+        } else if lower.contains("reset") {
+            "reset"
+        } else if lower.contains("closed") {
+            "closed"
+        } else if lower.contains("server sent ") || lower.contains("handshake_failure") {
+            "tls_alert"
+        } else {
+            "other"
+        };
+        let reason = f.failure_reason.as_deref().unwrap_or(fallback_reason);
+        let what = f.failure_text.as_deref().unwrap_or_else(|| match reason {
+            "dns" => "DNS lookup failed",
+            "refused" => "connection refused",
+            "timeout" => "timed out",
+            "not_tls" => "not a TLS service",
+            "closed" => "connection closed before any TLS reply",
+            "reset" => "connection reset before any TLS reply",
+            _ => f.display_detail(),
+        });
+        let cmd = probe_cmd(f);
+        return Some(match reason {
+            "dns" => Remedy {
+                summary: format!("{what}: there's no verdict yet."),
+                steps: vec![
+                    step("Check the hostname: fix the spelling or DNS record, then probe it again."),
+                    step("Run pq-doctor from somewhere that resolves the name (split-horizon DNS and private zones often differ)."),
+                ],
+                verify: Some(cmd),
+            },
+            "refused" => Remedy {
+                summary: format!("{what}: there's no verdict yet."),
+                steps: vec![
+                    step("Check the port is open: the host answered TCP with a refusal, so nothing is listening there (or a firewall rejected it)."),
+                    step("Run pq-doctor from somewhere that can reach it (firewalls, security groups and Kubernetes NetworkPolicies often block the probe)."),
+                ],
+                verify: Some(cmd),
+            },
+            "timeout" => Remedy {
+                summary: format!("{what}: there's no verdict yet."),
+                steps: vec![
+                    step("Check firewalls, security groups and Kubernetes NetworkPolicies; test from the network where the real clients run."),
+                    step("Raise --timeout if the service is slow (for example `--timeout 15`), then run pq-doctor again."),
+                ],
+                verify: Some(format!("{cmd} --timeout 15")),
+            },
+            "not_tls" => Remedy {
+                summary: "The port answered, but not with TLS, so there's no verdict yet.".into(),
+                steps: vec![
+                    step("Check the port, or use the right scheme (for example STARTTLS services need their own probe)."),
+                    step("Confirm the service is configured to terminate TLS on this port, then probe it again."),
+                ],
+                verify: Some(cmd),
+            },
+            "closed" | "reset" => Remedy {
+                summary: format!("{what}: there's no verdict yet."),
+                steps: vec![
+                    step("Check the host and port, and whether a proxy, load balancer or firewall closes the TLS handshake."),
+                    step("Run pq-doctor from somewhere that can reach a TLS endpoint on this port."),
+                ],
+                verify: Some(cmd),
+            },
+            "tls_alert" => Remedy {
+                summary: format!("{what}: there's no verdict yet."),
+                steps: vec![
+                    step("Check the endpoint's TLS configuration and protocol versions; a TLS alert is evidence the peer answered TLS, but not a PQ verdict."),
+                    step("Run pq-doctor again after fixing the endpoint's TLS setup."),
+                ],
+                verify: Some(cmd),
+            },
+            _ => Remedy {
+                summary: format!("{what}: there's no verdict yet."),
+                steps: vec![
+                    step("Check the host and port are right and that the service accepts TLS connections."),
+                    step("Run pq-doctor from somewhere that can reach it (firewalls, security groups and Kubernetes NetworkPolicies often block the probe)."),
+                ],
+                verify: Some(cmd),
+            },
         });
     }
 
@@ -2173,6 +2252,8 @@ pub fn attach(findings: &mut [Finding], os: &Os) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Priority {
+    /// Declared targets that could not be tested.
+    CouldNotTest,
     /// Network-facing services, the system TLS library they link, and
     /// plaintext reachable from the network.
     First,
@@ -2186,6 +2267,7 @@ pub enum Priority {
 impl Priority {
     fn desc(self) -> &'static str {
         match self {
+            Priority::CouldNotTest => "targets that could not be tested",
             Priority::First => "servers and system settings",
             Priority::Then => "outbound clients, runtimes, local databases",
             Priority::Optional => "developer tools, installed versions, browsers, local-only",
@@ -2233,11 +2315,19 @@ fn action_span(nums: &[usize]) -> String {
     }
 }
 
-/// pq-doctor couldn't connect: no verdict yet.
+/// pq-doctor couldn't test this row: no verdict yet.
 fn unreachable(f: &Finding) -> bool {
     let d = f.detail.as_str();
     f.status == Status::Unknown
-        && (d.contains("connecting to") || d.contains("resolving") || d.contains("timed out"))
+        && (f.failure_reason.is_some()
+            || d.contains("connecting to")
+            || d.contains("resolving")
+            || d.contains("timed out")
+            || d.contains("no reply within")
+            || d.contains("closed before any TLS reply")
+            || d.contains("not with TLS")
+            || d.contains("reset before any TLS reply")
+            || d.contains("server sent "))
 }
 
 /// The ranking, in one place: how soon a row's fix matters. `all` is the
@@ -2246,7 +2336,7 @@ fn unreachable(f: &Finding) -> bool {
 pub fn priority(f: &Finding, all: &[Finding]) -> Priority {
     use Priority::*;
     if unreachable(f) {
-        return Then;
+        return CouldNotTest;
     }
     let c = f.check.as_str();
     let database = matches!(
@@ -2407,6 +2497,17 @@ fn short(text: &str) -> String {
 }
 
 fn title_for(f: &Finding, lead: Option<&Step>) -> String {
+    if f.status == Status::Unknown && f.failure_reason.is_some() {
+        return match f.failure_reason.as_deref() {
+            Some("dns") => "Check the hostname".into(),
+            Some("refused") => "Check the port is open".into(),
+            Some("timeout") => "Check firewalls or raise --timeout".into(),
+            Some("not_tls") => "Check the port speaks TLS".into(),
+            Some("closed") | Some("reset") => "Check the TLS handshake".into(),
+            Some("tls_alert") => "Check the TLS alert".into(),
+            _ => "Check the endpoint".into(),
+        };
+    }
     if f.check == "services" && !f.items.is_empty() {
         return "Update the TLS stack of each local listening service".into();
     }
@@ -2476,13 +2577,18 @@ fn build(findings: &[Finding], rows: Vec<usize>) -> Action {
     };
     let mut fixes_rows = rows.clone();
     fixes_rows.sort_unstable();
-    Action {
-        number: 0,
-        priority: rows
-            .iter()
+    let could_not_test = rows.iter().all(|&i| findings[i].status == Status::Unknown);
+    let priority = if could_not_test {
+        Priority::CouldNotTest
+    } else {
+        rows.iter()
             .map(|&i| priority(&findings[i], findings))
             .min()
-            .unwrap_or(Priority::Then),
+            .unwrap_or(Priority::Then)
+    };
+    Action {
+        number: 0,
+        priority,
         title: title_for(anchor, anchor.fix.as_ref().and_then(lead_step)),
         fixes: fixes_rows
             .iter()
@@ -2492,7 +2598,7 @@ fn build(findings: &[Finding], rows: Vec<usize>) -> Action {
             .iter()
             .any(|s| s.code.as_deref().is_some_and(|c| c.contains("sudo "))),
         follow_up: rows.iter().all(|&i| findings[i].status == Status::Info),
-        could_not_test: rows.iter().all(|&i| findings[i].status == Status::Unknown),
+        could_not_test,
         steps,
         verify,
         rows,
@@ -2632,16 +2738,22 @@ pub fn summary(actions: &[Action], st: &Style) -> String {
             continue;
         }
         seen.push(a.priority);
-        let nums: Vec<usize> = actions
-            .iter()
-            .filter(|x| x.priority == a.priority)
-            .map(|x| x.number)
-            .collect();
-        let heading = headings
-            .get(&a.priority)
-            .cloned()
-            .unwrap_or_else(|| a.priority.desc().to_string());
-        out.push_str(&format!("  {heading} · {}\n", action_span(&nums)));
+    }
+    // One group's heading appears once below; the summary only lists groups
+    // when there is more than one.
+    if seen.len() > 1 {
+        for priority in &seen {
+            let nums: Vec<usize> = actions
+                .iter()
+                .filter(|x| x.priority == *priority)
+                .map(|x| x.number)
+                .collect();
+            let heading = headings
+                .get(priority)
+                .cloned()
+                .unwrap_or_else(|| priority.desc().to_string());
+            out.push_str(&format!("  {heading} · {}\n", action_span(&nums)));
+        }
     }
     if let Some(top) = fixes
         .iter()
@@ -2691,7 +2803,11 @@ fn found_clause(f: &Finding) -> String {
         }
         return stack.to_string();
     }
-    let flat = f.detail.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = f
+        .display_detail()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     let end = flat.find(". ").map(|i| i + 1).unwrap_or(flat.len());
     let mut out = flat[..end].trim().to_string();
     if out.chars().count() > 180 {
@@ -3353,8 +3469,11 @@ mod tests {
             &Os::Remote,
         )
         .unwrap();
-        assert!(gone.summary.contains("couldn't reach"));
-        assert_eq!(gone.verify.as_deref(), Some("pq-doctor probe x:443"));
+        assert!(gone.summary.contains("no verdict yet"), "{}", gone.summary);
+        assert_eq!(
+            gone.verify.as_deref(),
+            Some("pq-doctor probe x:443 --timeout 15")
+        );
         assert_eq!(
             probe_cmd(&f("svc shop/db:5432", Status::NotPq, "")),
             "pq-doctor probe db.shop.svc:5432   # from inside the cluster"
@@ -3758,7 +3877,7 @@ mod tests {
                 Status::Unknown,
                 "connecting to x:443: timed out"
             )),
-            Then
+            CouldNotTest
         );
         // Developer tools, installed versions, browsers, notes.
         assert_eq!(

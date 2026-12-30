@@ -83,6 +83,25 @@ pub struct Finding {
     /// (and left out of JSON) elsewhere.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub asset: String,
+    /// True when the row came from a declared target (`--target` or a
+    /// positional probe host).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub declared: bool,
+    /// Terminal/HTML display detail when the JSON `detail` keeps the raw
+    /// OS error. Never serialized.
+    #[serde(skip)]
+    pub row_detail: Option<String>,
+    /// Gate reason code for a row that could not be tested: dns, refused,
+    /// timeout, closed, reset, not_tls, tls_alert or other. Never serialized.
+    #[serde(skip)]
+    pub failure_reason: Option<String>,
+    /// Short human reason for gate messages and plan titles. Never serialized.
+    #[serde(skip)]
+    pub failure_text: Option<String>,
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
 }
 
 /// One part of a summary row (an installed version, a container).
@@ -308,7 +327,17 @@ impl Finding {
             section: String::new(),
             connections: Vec::new(),
             asset: String::new(),
+            declared: false,
+            row_detail: None,
+            failure_reason: None,
+            failure_text: None,
         }
+    }
+
+    /// Text for terminal and other human-readable output: the simplified
+    /// row detail when set, else `detail`.
+    pub fn display_detail(&self) -> &str {
+        self.row_detail.as_deref().unwrap_or(&self.detail)
     }
 
     /// The verdict comes from a version number, not from a handshake.
@@ -755,7 +784,7 @@ impl Coverage {
 
 /// The version of the report's JSON shape (`docs/reference/report.schema.json`).
 /// Additive changes bump the minor, breaking ones the major.
-pub const SCHEMA_VERSION: &str = "1.13";
+pub const SCHEMA_VERSION: &str = "1.14";
 
 /// Rows by status: every row, info included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -782,6 +811,26 @@ impl Counts {
     }
 }
 
+/// One declared target that could not be tested, for the report's `gate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GateUnreachable {
+    pub target: String,
+    pub reason: String,
+    pub detail: String,
+}
+
+/// The gate decision in JSON, Markdown, GitHub summaries and SARIF.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gate {
+    pub flags: Vec<String>,
+    pub result: String,
+    pub exit_code: u8,
+    pub min_coverage: Option<u8>,
+    pub unreachable: Vec<GateUnreachable>,
+    pub allowed_unreachable: bool,
+    pub partly_ready_rows: u64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub schema_version: &'static str,
@@ -805,6 +854,10 @@ pub struct Report {
     /// A command's own summary (`pcap`: who to fix).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<serde_json::Value>,
+    /// The gate decision, when a gate flag (`--strict`, `--strict-partial`
+    /// or `--min-coverage`) was used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gate: Option<Gate>,
     pub findings: Vec<Finding>,
     /// Classical public-key algorithms the rows show in use (left out when
     /// none do).
@@ -839,6 +892,7 @@ impl Report {
             counts: Counts::of(&findings),
             coverage,
             summary,
+            gate: None,
             exposure: crate::exposure::build(&findings),
             findings,
             contacted: Vec::new(),
@@ -1119,7 +1173,7 @@ mod id_tests {
             }
         );
         assert!(r.findings.iter().all(|f| !f.id.is_empty()));
-        assert_eq!(r.schema_version, "1.13");
+        assert_eq!(r.schema_version, "1.14");
     }
 }
 

@@ -695,6 +695,12 @@ impl Redactor {
                 None => self.text(&f.layer),
             };
             f.detail = self.text(&f.detail);
+            if let Some(d) = &mut f.row_detail {
+                *d = self.text(d);
+            }
+            if let Some(d) = &mut f.failure_text {
+                *d = self.text(d);
+            }
             self.items(&mut f.items);
             if let Some(e) = &mut f.evidence {
                 self.evidence(e);
@@ -751,6 +757,12 @@ impl Redactor {
         }
         if let Some(s) = &mut r.summary {
             self.json(s);
+        }
+        if let Some(g) = &mut r.gate {
+            for u in &mut g.unreachable {
+                u.target = self.text(&u.target);
+                u.detail = self.text(&u.detail);
+            }
         }
     }
 }

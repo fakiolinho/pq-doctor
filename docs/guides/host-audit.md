@@ -123,7 +123,7 @@ Anything that also listens on another address keeps its verdict. When pq-doctor 
 | `--timeout <s>` | 5 | Per-connection timeout |
 | `--fix` | off | Print the [fix plan](heal.md) after the table |
 | `--json` | off | [JSON output](../reference/json.md), with a `fix` for every row that needs one |
-| `--strict` | off | Exit 2 if any judged row is not PQ ready, 3 if the scan found nothing to judge or a declared target could not be tested (unless `--allow-unreachable`) |
+| `--strict` | off | Exit 2 if any judged row is not PQ ready, 3 if the scan found nothing to judge or a declared target could not be tested (unless `--allow-unreachable`; zero judged rows still exits 3). `--strict-partial` also fails partly ready rows |
 | `--brief` | off | Hide the detail column |
 | `-v`, `--verbose` | off | Expand summary rows: one line per installed version, per running container and per listening service |
 

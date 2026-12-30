@@ -112,12 +112,13 @@ fn cnsa2_judges_ml_kem_1024() {
     args.extend(targets);
     let v = json(&args);
     assert_eq!(v["profile"], "cnsa2");
-    assert_eq!(v["schema_version"], "1.13");
+    assert_eq!(v["schema_version"], "1.14");
     assert_eq!(statuses(&v), ["not_pq", "pq", "not_pq"]);
     let f = &v["findings"];
     let detail = |i: usize| f[i]["detail"].as_str().unwrap().to_string();
     assert!(
-        detail(0).contains("when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"),
+        detail(0).contains("when offered only pure MLKEM1024")
+            && detail(0).contains("SecP384r1MLKEM1024"),
         "{}",
         detail(0)
     );
@@ -447,17 +448,24 @@ fn strict_declared_targets_must_have_a_verdict() {
             "{out}"
         );
         let o = audit(&[target], &["--strict", "--allow-unreachable"]);
-        assert_eq!(o.status.code(), Some(0), "{target}: {out}");
+        let allow_out = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(o.status.code(), Some(3), "{target}: {allow_out}");
         assert!(
-            !String::from_utf8_lossy(&o.stdout).contains("Could not test (exit 3)"),
-            "{out}"
+            allow_out.contains(
+                "Nothing to judge (exit 3): every declared target was unreachable and no other row has a verdict."
+            ),
+            "{allow_out}"
+        );
+        assert!(
+            !allow_out.contains("Could not test (exit 3)"),
+            "{allow_out}"
         );
         let o = audit(&[target], &[]);
         assert_eq!(o.status.code(), Some(0), "{target}: {out}");
         let o = audit(&[target], &["--min-coverage", "0"]);
         assert_eq!(o.status.code(), Some(3), "{target}: {out}");
         let o = audit(&[target], &["--min-coverage", "0", "--allow-unreachable"]);
-        assert_eq!(o.status.code(), Some(0), "{target}: {out}");
+        assert_eq!(o.status.code(), Some(3), "{target}: {out}");
     }
     // Exit 2 wins over exit 3 when one target is not PQ ready and another is unreachable.
     let classical = server(vec![kx_group::X25519]);

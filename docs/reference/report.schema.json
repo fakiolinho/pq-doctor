@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "Version of this shape: \"1.2\" (1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
+      "description": "Version of this shape: \"1.14\" (1.14 added the optional gate object and findings[].declared; 1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
       "type": "string",
       "pattern": "^1\\.[0-9]+$"
     },
@@ -81,6 +81,35 @@
     },
     "summary": {
       "description": "A command's own summary: pcap's connection totals, logs' line and group counts; for code and audit, the source-scan counts (scanned_source_files and node {scanned, server, browser_excluded, tooling_excluded}); for fleet, how the reports were merged (group_by, reports_read, reports_skipped, duplicates_dropped) and fix_first."
+    },
+    "gate": {
+      "description": "Present when --strict, --strict-partial or --min-coverage was used: the gate decision and why.",
+      "type": "object",
+      "required": ["flags", "result", "exit_code", "min_coverage", "unreachable", "allowed_unreachable", "partly_ready_rows"],
+      "properties": {
+        "flags": {
+          "type": "array",
+          "items": { "enum": ["strict", "strict-partial", "min-coverage"] }
+        },
+        "result": { "enum": ["pass", "fail", "could_not_test", "nothing_judged"] },
+        "exit_code": { "enum": [0, 2, 3] },
+        "min_coverage": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "unreachable": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["target", "reason", "detail"],
+            "additionalProperties": false,
+            "properties": {
+              "target": { "type": "string", "minLength": 1 },
+              "reason": { "enum": ["dns", "refused", "timeout", "closed", "reset", "not_tls", "tls_alert", "other"] },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "allowed_unreachable": { "type": "boolean" },
+        "partly_ready_rows": { "$ref": "#/$defs/count" }
+      }
     },
     "findings": {
       "type": "array",
@@ -211,6 +240,10 @@
         "layer": { "type": "string" },
         "status": { "$ref": "#/$defs/status" },
         "detail": { "type": "string" },
+        "declared": {
+          "description": "True when the row came from a declared target (--target or a positional probe host).",
+          "type": "boolean"
+        },
         "check": { "type": "string", "minLength": 1 },
         "section": {
           "enum": ["machine", "outbound", "services", "developer-tools", "outside", "other"]

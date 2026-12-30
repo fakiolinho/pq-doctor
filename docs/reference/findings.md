@@ -20,7 +20,11 @@ The first five are the statuses. The table, the HTML report and the Markdown exp
 | `auth RSA_PSS_SHA256 (classical)` | The certificate's signature. Certificates are classical almost everywhere today, and that's expected: it doesn't make the row red. |
 | `host key ... (classical)` | The same for SSH host keys. OpenSSH has no PQ host keys yet. |
 | For `keys` and `signatures` | The same status words grade **signature/auth readiness** directly: `pq` means the certificate/SSH key or live certificate + handshake signature is post-quantum, `partial` means some part is, `not_pq` means classical only, and `unknown` means it could not be judged. See [TLS signature](#tls-signature), [SSH host key](#ssh-host-key), [certificate file](#x509-cert), [certificate revocation list](#x509-crl), [SSH public key file](#ssh-key), [SSH certificate](#ssh-cert), [PEM public key](#pem-key), [JSON Web Key](#jwk-key), [private-key header](#private-key), [JKS private-key entry](#keystore-private-key) and [keystore metadata](#keystore). |
-| `server refused every PQ group (closed the connection)` | pq-doctor offered only PQ groups and the server hung up. It has no ML-KEM, or it's configured to refuse it. |
+| `server sent handshake_failure to a hello offering only PQ groups` | The server answered with a TLS `handshake_failure` alert to pq-doctor's PQ-only ClientHello; the row also shows the group a typical client completes with. |
+| `connection closed before any TLS reply` / `connection reset before any TLS reply` | The peer closed or reset the connection before any TLS bytes; on its own that is unknown. When the classical hello completes, the row says `classical hello completes (X25519); PQ-only hello: connection closed before any TLS reply`, which is not PQ ready because the classical path has a verdict. |
+| `server sent illegal_parameter` | The peer sent a TLS `illegal_parameter` alert; the row is unknown, not a refusal. |
+| `no reply within N s (timeout)` | No TLS reply arrived before the `--timeout`; the row is unknown and the gate reason is `timed out after N s`. |
+| `the port answered, but not with TLS (first bytes: '...')` | The port answered with non-TLS bytes (at most 16 printable bytes shown); the row is unknown and the gate reason is `not a TLS service`. |
 | `classical only: secp256r1` | The server answered, but only with the classical groups listed. |
 | `connecting to ...` / `timed out` | No verdict: the port is closed, filtered or unreachable from where pq-doctor ran. |
 

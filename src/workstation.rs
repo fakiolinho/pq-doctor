@@ -612,16 +612,47 @@ fn gh_finding(
                 Ok(p) if p.pq_only.is_ok() => Item {
                     name: api.clone(),
                     status: Some(Status::Pq),
-                    detail: format!("accepts {}", p.pq_only.as_deref().unwrap_or("ML-KEM")),
-                },
-                Ok(p) => Item {
-                    name: api.clone(),
-                    status: Some(Status::NotPq),
                     detail: format!(
-                        "refuses PQ groups; negotiates {}",
-                        p.default_group.as_deref().unwrap_or("a classical group")
+                        "accepts {}",
+                        p.pq_only
+                            .as_ref()
+                            .ok()
+                            .map(String::as_str)
+                            .unwrap_or("ML-KEM")
                     ),
                 },
+                Ok(p) => {
+                    let outcome = p.pq_only.as_ref().err();
+                    let closed = outcome.is_some_and(|o| {
+                        matches!(
+                            o,
+                            crate::tls::HandshakeOutcome::ClosedBeforeReply
+                                | crate::tls::HandshakeOutcome::ResetBeforeReply
+                                | crate::tls::HandshakeOutcome::ClosedAfterBytes(_)
+                                | crate::tls::HandshakeOutcome::ResetAfterBytes(_)
+                        )
+                    });
+                    if closed && p.default_group.is_none() {
+                        Item {
+                            name: api.clone(),
+                            status: Some(Status::Unknown),
+                            detail: format!(
+                                "PQ-only hello: {}; no classical handshake completed",
+                                outcome.map(|o| o.message(13)).unwrap_or_default()
+                            ),
+                        }
+                    } else {
+                        Item {
+                            name: api.clone(),
+                            status: Some(Status::NotPq),
+                            detail: format!(
+                                "PQ-only hello did not complete ({}); negotiates {}",
+                                outcome.map(|o| o.message(13)).unwrap_or_default(),
+                                p.default_group.as_deref().unwrap_or("a classical group")
+                            ),
+                        }
+                    }
+                }
                 Err(e) => Item {
                     name: api.clone(),
                     status: Some(Status::Unknown),

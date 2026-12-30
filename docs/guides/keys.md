@@ -27,7 +27,7 @@ pq-doctor keys ./certs --cbom
   reported as `x509-crl` rows graded by the CRL signature algorithm, with
   issuer, revoked count, CRL number and update times in evidence; the CRL
   signature, issuer trust and revocation status are not verified (`crl`
-  evidence; report schema `1.13`).
+  evidence; report schema `1.14`).
 - **PKCS#7/CMS certificate bundles** (`.p7b`/`.p7c` DER or PEM
   `-----BEGIN PKCS7-----` / `-----BEGIN CMS-----`): certificates are extracted
   and graded as `x509-cert` rows (with `(PKCS#7)` in the path and chain

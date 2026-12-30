@@ -231,7 +231,7 @@ struct Row<'a> {
     /// The asset a fleet report's row is about.
     asset: &'a str,
     status: Status,
-    detail: &'a str,
+    detail: String,
     check: &'a str,
     section: String,
     fix: Option<&'a Value>,
@@ -260,7 +260,7 @@ impl<'a> Row<'a> {
                 .get("status")
                 .and_then(parse_status)
                 .unwrap_or(Status::Unknown),
-            detail: str_at(v, "detail"),
+            detail: display_detail(v),
             check,
             section,
             fix: v.get("fix").filter(|f| f.is_object()),
@@ -296,6 +296,43 @@ impl<'a> Row<'a> {
 
 /// A heading for a finding, derived from its check, for reports whose rows
 /// don't carry a `section`.
+/// Keep the raw OS error in JSON `detail`; HTML shows the concise row text.
+fn display_detail(v: &Value) -> String {
+    let detail = str_at(v, "detail");
+    let lower = detail.to_ascii_lowercase();
+    if lower.contains("resolving")
+        || lower.contains("failed to lookup")
+        || lower.contains("nodename nor servname")
+    {
+        let host = detail
+            .find("resolving ")
+            .map(|i| {
+                let rest = &detail[i + "resolving ".len()..];
+                let end = rest.find(": ").unwrap_or(rest.len());
+                rest[..end].trim().to_string()
+            })
+            .filter(|h| !h.is_empty())
+            .unwrap_or_else(|| str_at(v, "layer").to_string());
+        return format!("DNS lookup failed for {host}");
+    }
+    if lower.contains("connection refused")
+        || lower.contains("actively refused")
+        || lower.contains("no connection could be made")
+    {
+        let endpoint = detail
+            .find("connecting to ")
+            .map(|i| {
+                let rest = &detail[i + "connecting to ".len()..];
+                let end = rest.find(": ").unwrap_or(rest.len());
+                rest[..end].trim().to_string()
+            })
+            .filter(|h| !h.is_empty())
+            .unwrap_or_else(|| str_at(v, "layer").to_string());
+        return format!("connection refused on {endpoint}");
+    }
+    detail.to_string()
+}
+
 fn section_for(check: &str) -> &'static str {
     let c = check;
     if c.starts_with("outbound-") || c.starts_with("versions-") || matches!(c, "java" | "go-cli") {
@@ -785,7 +822,7 @@ fn row_html(r: &Row, scope: &str) -> String {
         search_text(r),
         escape(&r.title),
         badge(r.status),
-        escape(r.detail)
+        escape(&r.detail)
     );
     out.push_str("<div class=\"space-y-5 border-t border-dashed border-zinc-200 bg-zinc-50/60 px-4 py-4 text-sm md:pl-11 dark:border-white/10 dark:bg-white/[0.02]\">");
     if !items.is_empty() {
@@ -1920,7 +1957,7 @@ fn fix_plan(rows: &[Row], heal: bool) -> String {
             search_text(r),
             escape(&r.title),
             badge(r.status),
-            escape(r.detail),
+            escape(&r.detail),
             fix_html(f, Some(n), Some(&mut seen)),
             glossary_a(r.check)
         );

@@ -103,7 +103,7 @@ class IndexTests(unittest.TestCase):
             tested_at="2027-01-04T05:00:00Z",
             run_url="https://example.invalid/run",
             raw_report="index/results/raw/2027-01-04/demo.json",
-            pq_doctor_version="0.65.1",
+            pq_doctor_version="0.65.2",
         )
         classical = lib.build_result(
             p,
@@ -302,7 +302,7 @@ class IndexTests(unittest.TestCase):
             tested_at="2027-01-04T05:00:00Z",
             run_url="https://example.invalid/run",
             raw_report="index/results/raw/2027-01-04/demo.json",
-            pq_doctor_version="0.65.1",
+            pq_doctor_version="0.65.2",
         )
         for detail in ("", "   ", "ML-DSA-65 test certificate handshake failed."):
             result = lib.build_result(
@@ -461,7 +461,7 @@ class IndexTests(unittest.TestCase):
         results_path.write_text(json.dumps({
             "schema_version": "1",
             "generated_at": "2026-12-30T00:00:00Z",
-            "pq_doctor_version": "0.65.1",
+            "pq_doctor_version": "0.65.2",
             "results": [row],
         }))
         return results_path
@@ -560,7 +560,7 @@ class IndexTests(unittest.TestCase):
             tested_at="2026-12-30T00:00:00Z",
             run_url="https://example.invalid/run",
             raw_report="index/results/raw/2026-12-30/android.json",
-            pq_doctor_version="0.65.1",
+            pq_doctor_version="0.65.2",
             extra_fields=extra,
         )
         self.assertEqual(result["evidence_level"], "emulator")
@@ -594,7 +594,7 @@ class IndexTests(unittest.TestCase):
         # Emulator/simulator rows render the limits block and mobile totals are separate.
         results = {lib.case_key(p, c): result}
         now = datetime(2026, 12, 30, tzinfo=timezone.utc)
-        page = build_index_site.render_product_page(p, [p], results, {"stale_days": 30, "pq_doctor_version": "0.65.1"}, now, "https://postquantumindex.org/")
+        page = build_index_site.render_product_page(p, [p], results, {"stale_days": 30, "pq_doctor_version": "0.65.2"}, now, "https://postquantumindex.org/")
         self.assertIn("Results come from emulator or simulator images unless marked", page)
         self.assertIn("What decides this", page)
         self.assertIn("At a glance: OS version and client", page)
@@ -652,7 +652,7 @@ class IndexTests(unittest.TestCase):
         latest = lib.load_results()
         results = lib.result_map(latest.get("results", []))
         overview = build_index_site.render_overview(
-            products, latest, results, {"stale_days": 30, "pq_doctor_version": "0.65.1"},
+            products, latest, results, {"stale_days": 30, "pq_doctor_version": "0.65.2"},
             datetime(2026, 12, 30, tzinfo=timezone.utc), "https://postquantumindex.org/",
         )
         measured_versions = sum(
@@ -1076,7 +1076,7 @@ class IndexTests(unittest.TestCase):
             (index_dir / "endpoints").mkdir()
             (index_dir / "endpoints" / "latest.json").write_text(json.dumps({
                 "generated_at": "2027-01-02T00:00:00Z",
-                "pq_doctor_version": "0.65.1",
+                "pq_doctor_version": "0.65.2",
                 "results": [
                     {"verdict": "ready"}, {"verdict": "ready"},
                     {"verdict": "not_ready"}, {"verdict": "varies_by_edge"},
@@ -1085,7 +1085,7 @@ class IndexTests(unittest.TestCase):
             with mock.patch.object(lib, "INDEX_DIR", index_dir):
                 stats = build_index_site.endpoint_run_stats()
             self.assertEqual(stats, {
-                "ready": 2, "not_ready": 1, "total": 4, "date": "2027-01-02", "pq_doctor_version": "0.65.1",
+                "ready": 2, "not_ready": 1, "total": 4, "date": "2027-01-02", "pq_doctor_version": "0.65.2",
             })
 
     def test_signature_algorithms_cert_absent_vs_empty_and_stop_point_wordings(self):
@@ -1153,7 +1153,7 @@ class IndexTests(unittest.TestCase):
 
         endpoints = {
             "generated_at": "2027-01-04T04:00:00Z",
-            "pq_doctor_version": "0.65.1",
+            "pq_doctor_version": "0.65.2",
             "vantage": "GitHub Actions hosted runner (linux x64)",
             "results": [
                 {"id": "one", "name": "One", "target": "https://one.example", "verdict": "ready", "key_exchange": "X25519MLKEM768"},
@@ -1188,7 +1188,7 @@ class IndexTests(unittest.TestCase):
         with mock.patch.object(
             build_index_site,
             "endpoint_run_stats",
-            return_value={"ready": 7, "not_ready": 1, "total": 8, "date": "2027-01-01", "pq_doctor_version": "0.65.1"},
+            return_value={"ready": 7, "not_ready": 1, "total": 8, "date": "2027-01-01", "pq_doctor_version": "0.65.2"},
         ):
             cards = build_index_site.social_card_svgs([p], results)
         self.assertIn("1 products.", cards[build_index_site.SOCIAL_CARD_HOME])

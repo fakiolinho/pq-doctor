@@ -1117,7 +1117,7 @@ fn probe_handshake(
         }
     };
     if pq_only && !crate::tls::is_pq_group(&group) {
-        bail!("server refused every PQ group (selected {group})");
+        bail!("server selected {group}, a classical group, when offered only PQ groups");
     }
     Ok(group)
 }
@@ -1158,7 +1158,7 @@ pub(crate) fn probe(
         client_auth_schemes: None,
         pq_only: match pq {
             Ok(g) => Ok(g),
-            Err(e) => Err(format!("{e:#}")),
+            Err(e) => Err(crate::tls::HandshakeOutcome::Other(format!("{e:#}"))),
         },
         default_group: mixed.as_ref().ok().cloned(),
         protocol: Some("TLSv1_3".into()),

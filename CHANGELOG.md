@@ -4,6 +4,17 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+## 0.65.2 - 2026-12-30
+
+### Added
+
+- **Structured TLS handshake outcomes and the gate object.** `HandshakeOutcome` now records the captured bytes and rustls alert (alert name, closed/reset before any TLS reply, closed/reset after bytes, non-TLS first bytes, timeout with the real seconds, wrong version, other) instead of guessing a refusal; closed/reset alone with no successful classical handshake is `unknown`. Adds `--strict-partial`, the top-level `gate` object in JSON, Markdown, GitHub summaries and SARIF run properties, `findings[].declared`, `--min-coverage`/`--strict` flag names in gate messages, reason-specific fix-plan titles and a one-line gate-pass notice for partly ready or allowed unreachable targets. Schema version is 1.14.
+
+### Fixed
+
+- **Timeout, non-TLS and timeout-shaped errors.** A read timeout now appears as `no reply within N s (timeout)` with gate reason `timed out after N s` and a `--timeout` plan step, not a raw `os error`; ports that answer without TLS show at most 16 printable first bytes (`the port answered, but not with TLS (first bytes: 'HTTP/1.1 400')`, gate reason `not a TLS service`); DNS and connection-refused rows show concise text while JSON `detail` keeps the original error.
+- **Gate truthfulness.** `--allow-unreachable` only waives declared unreachable targets and never waives the zero-judged exit 3; unknown rows from declared targets exit 3 while scan-discovered unknown rows do not; gate messages name the active flag(s) and end with `Add --allow-unreachable to skip targets that cannot be reached.`; fix plans separate `First: targets that could not be tested`, print a single group heading without repeating the summary line, and use a single blank line before gate messages. CI docs include the full gate truth table; the TLS findings glossary, JSON reference and schema describe the new outcomes.
+
 ## 0.65.1 - 2026-12-30
 
 ### Fixed

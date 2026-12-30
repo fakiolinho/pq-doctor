@@ -568,10 +568,11 @@ fn expand(findings: &[&Finding], verbose: bool, with_detail: bool) -> Vec<Row> {
         // inline whenever detail is shown; other rows expand under -v.
         let deploy_row = f.check == "code-deploy-runtime";
         let show_items = verbose || (with_detail && deploy_row);
+        let shown = f.display_detail();
         let detail = if verbose && !deploy_row && !f.items.is_empty() {
-            f.detail.split("; ").next().unwrap_or(&f.detail).to_string()
+            shown.split("; ").next().unwrap_or(shown).to_string()
         } else {
-            f.detail.clone()
+            shown.to_string()
         };
         rows.push(Row {
             layer: f.layer.clone(),

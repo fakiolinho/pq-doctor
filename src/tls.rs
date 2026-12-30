@@ -8,6 +8,7 @@
 //! is inspected (linkage, signatures, validity, hostname) when certificates
 //! are recorded. It sends no secrets over these connections.
 
+use std::error::Error as _;
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,6 +64,235 @@ pub enum StartTls {
     Ldap,
 }
 
+/// What the captured bytes and rustls error show about a failed handshake.
+/// No cause is inferred beyond the evidence: an alert by name, a close or
+/// reset seen on the socket, non-TLS bytes, a timeout, or another error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandshakeOutcome {
+    /// The peer sent this TLS alert (snake_case name).
+    Alert(String),
+    /// EOF with zero TLS bytes received.
+    ClosedBeforeReply,
+    /// RST/connection abort with zero TLS bytes received.
+    ResetBeforeReply,
+    /// Some bytes received, then EOF.
+    ClosedAfterBytes(usize),
+    /// Some bytes received, then reset.
+    ResetAfterBytes(usize),
+    /// The reply is not a TLS record; the captured first bytes are kept.
+    NotTls(Vec<u8>),
+    /// No reply before the read timeout, in seconds.
+    TimedOut(u64),
+    /// The peer sent protocol_version (it does not speak the requested TLS version).
+    WrongVersion,
+    /// Anything else: the sanitized error text.
+    Other(String),
+}
+
+impl HandshakeOutcome {
+    /// Statement of what the captured bytes show, with no inferred cause.
+    /// `tls_version` is 12 or 13, for WrongVersion.
+    pub fn message(&self, tls_version: u8) -> String {
+        match self {
+            HandshakeOutcome::Alert(name) if name == "handshake_failure" => {
+                "server sent handshake_failure to a hello offering only PQ groups".into()
+            }
+            HandshakeOutcome::Alert(name) => format!("server sent {name}"),
+            HandshakeOutcome::ClosedBeforeReply => "connection closed before any TLS reply".into(),
+            HandshakeOutcome::ResetBeforeReply => "connection reset before any TLS reply".into(),
+            HandshakeOutcome::ClosedAfterBytes(n) => {
+                format!("connection closed mid-handshake after {n} bytes")
+            }
+            HandshakeOutcome::ResetAfterBytes(n) => {
+                format!("connection reset mid-handshake after {n} bytes")
+            }
+            HandshakeOutcome::NotTls(bytes) => format!(
+                "the port answered, but not with TLS (first bytes: '{}')",
+                printable_prefix(bytes, 16)
+            ),
+            HandshakeOutcome::TimedOut(secs) => format!("no reply within {secs} s (timeout)"),
+            HandshakeOutcome::WrongVersion => {
+                if tls_version == 12 {
+                    "server does not speak TLS 1.2".into()
+                } else {
+                    "server does not speak TLS 1.3".into()
+                }
+            }
+            HandshakeOutcome::Other(text) => strip_os_error(text),
+        }
+    }
+
+    /// Gate reason code: dns, refused, timeout, closed, reset, not_tls,
+    /// tls_alert or other.
+    pub fn reason_code(&self) -> &'static str {
+        match self {
+            HandshakeOutcome::Alert(_) | HandshakeOutcome::WrongVersion => "tls_alert",
+            HandshakeOutcome::ClosedBeforeReply | HandshakeOutcome::ClosedAfterBytes(_) => "closed",
+            HandshakeOutcome::ResetBeforeReply | HandshakeOutcome::ResetAfterBytes(_) => "reset",
+            HandshakeOutcome::NotTls(_) => "not_tls",
+            HandshakeOutcome::TimedOut(_) => "timeout",
+            HandshakeOutcome::Other(_) => "other",
+        }
+    }
+
+    /// Only handshake_failure and insufficient_security are refusals.
+    pub fn is_refusal(&self) -> bool {
+        matches!(
+            self,
+            HandshakeOutcome::Alert(name)
+                if name == "handshake_failure" || name == "insufficient_security"
+        )
+    }
+}
+
+/// A failed TLS handshake, carrying the structured outcome to callers.
+#[derive(Debug, Clone)]
+pub struct HandshakeFailure {
+    pub outcome: HandshakeOutcome,
+    /// 12 or 13, for WrongVersion text.
+    pub tls_version: u8,
+}
+
+impl std::fmt::Display for HandshakeFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "TLS handshake failed: {}",
+            self.outcome.message(self.tls_version)
+        )
+    }
+}
+
+impl std::error::Error for HandshakeFailure {}
+
+/// The structured failure in an error chain, if this was a TLS handshake failure.
+pub fn handshake_failure(e: &anyhow::Error) -> Option<&HandshakeFailure> {
+    e.chain().find_map(|c| c.downcast_ref::<HandshakeFailure>())
+}
+
+fn alert_name(d: rustls::AlertDescription) -> String {
+    let s = format!("{d:?}");
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// First `max` bytes as printable ASCII, control and non-ASCII bytes as '.'.
+fn printable_prefix(bytes: &[u8], max: usize) -> String {
+    bytes
+        .iter()
+        .take(max)
+        .map(|&b| {
+            if (0x20..=0x7e).contains(&b) {
+                b as char
+            } else {
+                '.'
+            }
+        })
+        .collect()
+}
+
+/// Remove OS errno suffixes such as " (os error 111)" from displayed text.
+fn strip_os_error(s: &str) -> String {
+    let mut out = s.to_string();
+    while let Some(i) = out.find("os error") {
+        let start = if i > 0 && out.as_bytes()[i - 1] == b'(' {
+            i - 1
+        } else {
+            i
+        };
+        let end = out[i..].find(')').map(|j| i + j + 1).unwrap_or_else(|| {
+            let rest = &out[i..];
+            let k = rest.find([',', '.', ';']).unwrap_or(rest.len());
+            i + k
+        });
+        out.replace_range(start..end, "");
+    }
+    out.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim()
+        .to_string()
+}
+
+fn io_is_timeout(err: &std::io::Error) -> bool {
+    if matches!(
+        err.kind(),
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+    ) {
+        return true;
+    }
+    // Some platforms surface EAGAIN/EWOULDBLOCK as an unmapped raw errno.
+    if matches!(err.raw_os_error(), Some(11 | 35 | 10035)) {
+        return true;
+    }
+    if let Some(inner) = err.get_ref() {
+        let mut cur: Option<&(dyn std::error::Error + 'static)> = Some(inner);
+        while let Some(e) = cur {
+            if let Some(io) = e.downcast_ref::<std::io::Error>() {
+                if io_is_timeout(io) {
+                    return true;
+                }
+            }
+            cur = e.source();
+        }
+    }
+    false
+}
+
+fn io_is_reset(err: &std::io::Error) -> bool {
+    if matches!(
+        err.kind(),
+        std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::ConnectionAborted
+            | std::io::ErrorKind::BrokenPipe
+    ) {
+        return true;
+    }
+    if let Some(inner) = err.get_ref() {
+        let mut cur: Option<&(dyn std::error::Error + 'static)> = Some(inner);
+        while let Some(e) = cur {
+            if let Some(io) = e.downcast_ref::<std::io::Error>() {
+                if io_is_reset(io) {
+                    return true;
+                }
+            }
+            cur = e.source();
+        }
+    }
+    false
+}
+
+fn find_rustls_error(err: &std::io::Error) -> Option<&rustls::Error> {
+    if let Some(inner) = err.get_ref() {
+        let mut cur: Option<&(dyn std::error::Error + 'static)> = Some(inner);
+        while let Some(e) = cur {
+            if let Some(r) = e.downcast_ref::<rustls::Error>() {
+                return Some(r);
+            }
+            cur = e.source();
+        }
+    }
+    err.source().and_then(|e| e.downcast_ref::<rustls::Error>())
+}
+
+fn duration_secs(d: Duration) -> u64 {
+    if d.as_millis().is_multiple_of(1000) {
+        d.as_secs()
+    } else {
+        ((d.as_secs_f64() * 10.0).round() / 10.0) as u64
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct TlsProbe {
     /// host:port contacted.
@@ -76,9 +306,9 @@ pub struct TlsProbe {
     /// it sends a TLS `CertificateRequest`. `None` when the server did not
     /// request a client certificate; the probe sends no client certificate.
     pub client_auth_schemes: Option<Vec<String>>,
-    /// The PQ group the server accepted when offered only PQ groups, or why
-    /// the handshake failed.
-    pub pq_only: Result<String, String>,
+    /// The PQ group the server accepted when offered only PQ groups, or the
+    /// captured outcome of the failed handshake.
+    pub pq_only: Result<String, HandshakeOutcome>,
     /// What the server picked when offered the usual mix (PQ first).
     pub default_group: Option<String>,
     pub protocol: Option<String>,
@@ -1196,6 +1426,139 @@ fn handshake_capture(
     )
 }
 
+/// A stream wrapper that records what the peer actually sent during the
+/// handshake: byte count, first bytes, EOF, reset and read timeout. This is
+/// the evidence `HandshakeOutcome` is built from.
+struct ObservedIo<'a, S: Read + Write> {
+    inner: &'a mut S,
+    read: usize,
+    first: Vec<u8>,
+    eof: bool,
+    reset: bool,
+    timed_out: bool,
+}
+
+impl<'a, S: Read + Write> ObservedIo<'a, S> {
+    fn new(inner: &'a mut S) -> Self {
+        ObservedIo {
+            inner,
+            read: 0,
+            first: Vec::new(),
+            eof: false,
+            reset: false,
+            timed_out: false,
+        }
+    }
+}
+
+impl<S: Read + Write> Read for ObservedIo<'_, S> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        loop {
+            match self.inner.read(buf) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Ok(0) => {
+                    self.eof = true;
+                    return Ok(0);
+                }
+                Ok(n) => {
+                    self.read += n;
+                    let room = 64usize.saturating_sub(self.first.len());
+                    if room > 0 {
+                        self.first.extend_from_slice(&buf[..n.min(room)]);
+                    }
+                    return Ok(n);
+                }
+                Err(e) => {
+                    if io_is_timeout(&e) {
+                        self.timed_out = true;
+                    }
+                    if io_is_reset(&e) {
+                        self.reset = true;
+                    }
+                    return Err(e);
+                }
+            }
+        }
+    }
+}
+
+impl<S: Read + Write> Write for ObservedIo<'_, S> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        loop {
+            match self.inner.write(buf) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    if io_is_timeout(&e) {
+                        self.timed_out = true;
+                    }
+                    if io_is_reset(&e) {
+                        self.reset = true;
+                    }
+                    return Err(e);
+                }
+                r => return r,
+            }
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+fn drive_tls_handshake<S: Read + Write>(
+    conn: &mut ClientConnection,
+    io: &mut S,
+) -> std::io::Result<()> {
+    while conn.is_handshaking() {
+        conn.complete_io(io)?;
+    }
+    Ok(())
+}
+
+fn looks_like_tls_prefix(bytes: &[u8]) -> bool {
+    matches!(bytes.first(), Some(0x14..=0x18))
+}
+
+fn classify_handshake_io_error<S: Read + Write>(
+    err: &std::io::Error,
+    obs: &ObservedIo<'_, S>,
+    timeout: Duration,
+) -> HandshakeOutcome {
+    if let Some(re) = find_rustls_error(err) {
+        if let rustls::Error::AlertReceived(alert) = re {
+            if *alert == rustls::AlertDescription::ProtocolVersion {
+                return HandshakeOutcome::WrongVersion;
+            }
+            return HandshakeOutcome::Alert(alert_name(*alert));
+        }
+        if !obs.first.is_empty() && !looks_like_tls_prefix(&obs.first) {
+            return HandshakeOutcome::NotTls(obs.first.clone());
+        }
+    }
+    if obs.timed_out || io_is_timeout(err) {
+        return HandshakeOutcome::TimedOut(duration_secs(timeout));
+    }
+    if obs.reset || io_is_reset(err) {
+        return if obs.read == 0 {
+            HandshakeOutcome::ResetBeforeReply
+        } else {
+            HandshakeOutcome::ResetAfterBytes(obs.read)
+        };
+    }
+    if !obs.first.is_empty() && !looks_like_tls_prefix(&obs.first) {
+        return HandshakeOutcome::NotTls(obs.first.clone());
+    }
+    if obs.eof || err.kind() == std::io::ErrorKind::UnexpectedEof {
+        return if obs.read == 0 {
+            HandshakeOutcome::ClosedBeforeReply
+        } else {
+            HandshakeOutcome::ClosedAfterBytes(obs.read)
+        };
+    }
+    HandshakeOutcome::Other(strip_os_error(&err.to_string()))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn handshake_capture_versions(
     host: &str,
@@ -1214,11 +1577,23 @@ fn handshake_capture_versions(
     let mut sock = connect(host, port, timeout)?;
     let mut conn = ClientConnection::new(cfg, name)?;
     let mut headers = Vec::new();
+    let tls_version = if tls_versions == TlsVersions::Tls12Only {
+        12
+    } else {
+        13
+    };
     let server = match path {
         Path::Direct(mode) => {
             let server = starttls(&mut sock, mode, timeout)?;
-            while conn.is_handshaking() {
-                conn.complete_io(&mut NoIntr(&mut sock))?;
+            {
+                let mut obs = ObservedIo::new(&mut sock);
+                if let Err(e) = drive_tls_handshake(&mut conn, &mut obs) {
+                    let outcome = classify_handshake_io_error(&e, &obs, timeout);
+                    return Err(anyhow::Error::new(HandshakeFailure {
+                        outcome,
+                        tls_version,
+                    }));
+                }
             }
             if capture_http {
                 headers = read_http_headers(&mut conn, &mut sock, host, sni);
@@ -1229,8 +1604,15 @@ fn handshake_capture_versions(
             server
         }
         Path::TdsStrict => {
-            while conn.is_handshaking() {
-                conn.complete_io(&mut NoIntr(&mut sock))?;
+            {
+                let mut obs = ObservedIo::new(&mut sock);
+                if let Err(e) = drive_tls_handshake(&mut conn, &mut obs) {
+                    let outcome = classify_handshake_io_error(&e, &obs, timeout);
+                    return Err(anyhow::Error::new(HandshakeFailure {
+                        outcome,
+                        tls_version,
+                    }));
+                }
             }
             conn.send_close_notify();
             let _ = conn.complete_io(&mut NoIntr(&mut sock));
@@ -1238,9 +1620,16 @@ fn handshake_capture_versions(
         }
         Path::TdsPrelogin => {
             let version = mssql_prelogin(&mut sock)?;
-            let mut wrapped = TdsTls::new(&mut sock);
-            while conn.is_handshaking() {
-                conn.complete_io(&mut NoIntr(&mut wrapped))?;
+            {
+                let mut wrapped = TdsTls::new(&mut sock);
+                let mut obs = ObservedIo::new(&mut wrapped);
+                if let Err(e) = drive_tls_handshake(&mut conn, &mut obs) {
+                    let outcome = classify_handshake_io_error(&e, &obs, timeout);
+                    return Err(anyhow::Error::new(HandshakeFailure {
+                        outcome,
+                        tls_version,
+                    }));
+                }
             }
             // Stop here: after the handshake TDS 7.x switches to bare TLS
             // records for the login, which pq-doctor never sends.
@@ -1674,7 +2063,7 @@ fn probe_impl(
     let mut group_probes: Vec<crate::report::GroupProbe> = Vec::new();
     let mut enum_mlkem768: Option<Result<String, String>> = None;
     let mut enum_mlkem1024: Option<Result<String, String>> = None;
-    let mut enum_pq_only: Option<Result<String, String>> = None;
+    let mut enum_pq_only: Option<Result<String, HandshakeOutcome>> = None;
     if enumerate {
         let enum_path = tls13_path.unwrap_or(Path::Direct(mode));
         for (group, groups) in enumeration_group_sets() {
@@ -1750,9 +2139,11 @@ fn probe_impl(
         } else if accepted("MLKEM1024") {
             Ok("MLKEM1024".into())
         } else if group_probes.iter().all(|p| p.result == "refused") {
-            Err("server refused every PQ group (handshake_failure)".into())
+            Err(HandshakeOutcome::Alert("handshake_failure".into()))
         } else {
-            Err("no PQ group accepted (some probes were unknown)".into())
+            Err(HandshakeOutcome::Other(
+                "no PQ group accepted (some probes were unknown)".into(),
+            ))
         });
     }
     // `--profile cnsa2`: does it take ML-KEM-1024? Only asked of a server
@@ -1760,13 +2151,6 @@ fn probe_impl(
     // Asked even when both default handshakes failed: a CNSA 2.0 server
     // refuses everything but ML-KEM-1024. Not after a connection error.
     let unreachable = matches!((&pq_only, &mixed), (Err(a), Err(_)) if is_connect_error(a));
-    let refused_how = |e: &anyhow::Error| {
-        let s = short_error(e);
-        match s.strip_prefix("server refused every PQ group (") {
-            Some(how) => format!("refused ({how}"),
-            None => s,
-        }
-    };
     let no_answer =
         matches!(&pq_only, Err(e) if timed_out(e)) || matches!(&mixed, Err(e) if timed_out(e));
     let mlkem768 = if enumerate {
@@ -1789,7 +2173,7 @@ fn probe_impl(
                     timeout,
                 ) {
                     Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
-                    Err(e) => Err(short_mlkem768_error(&e)),
+                    Err(e) => Err(outcome_of_error(&e, timeout).message(13)),
                 },
             ),
         }
@@ -1810,7 +2194,7 @@ fn probe_impl(
                 timeout,
             ) {
                 Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
-                Err(e) => Err(short_tls12_error(&e)),
+                Err(e) => Err(outcome_of_error(&e, timeout).message(12)),
             },
         )
     } else if unreachable || no_answer {
@@ -1835,7 +2219,7 @@ fn probe_impl(
                 timeout,
             ) {
                 Ok(h) => Ok(h.group.unwrap_or_else(|| "unknown".into())),
-                Err(e) => Err(short_tls12_error(&e)),
+                Err(e) => Err(outcome_of_error(&e, timeout).message(12)),
             },
         )
     };
@@ -1852,7 +2236,7 @@ fn probe_impl(
                         "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
                     ),
                     Some("refused") => format!(
-                        "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
+                        "{why} when offered only pure MLKEM1024, and a SecP384r1MLKEM1024-only hello got handshake_failure too"
                     ),
                     _ => format!(
                         "{why} when offered only pure MLKEM1024 (whether it takes SecP384r1MLKEM1024 is unknown: {})",
@@ -1888,21 +2272,23 @@ fn probe_impl(
                         Ok(h.group.unwrap_or_else(|| "unknown".into()))
                     }
                     Err(e) => {
-                        let why = refused_how(&e);
+                        let outcome = outcome_of_error(&e, timeout);
+                        let why = outcome.message(13);
+                        let refused = outcome.is_refusal();
                         // How close: does it take the hybrid form?
                         let hybrid =
                             handshake(host, port, sni, path, hybrid1024_groups(), true, timeout);
                         Err(match hybrid {
-                            Ok(_) if why.starts_with("refused") => format!(
+                            Ok(_) if refused => format!(
                                 "{why} when offered only pure MLKEM1024; it accepts only the hybrid SecP384r1MLKEM1024"
                             ),
-                            // Say "refuses" only for a refusal, not a timeout.
-                            Err(h) if why.starts_with("refused") && refused_how(&h).starts_with("refused") => format!(
-                                "{why} when offered only pure MLKEM1024, and refuses SecP384r1MLKEM1024 too"
+                            Err(h) if refused && outcome_of_error(&h, timeout).is_refusal() => format!(
+                                "{why} when offered only pure MLKEM1024, and {} too when offered only SecP384r1MLKEM1024",
+                                outcome_of_error(&h, timeout).message(13)
                             ),
-                            Err(h) if why.starts_with("refused") => format!(
+                            Err(h) if refused => format!(
                                 "{why} when offered only pure MLKEM1024 (whether it takes SecP384r1MLKEM1024 is unknown: {})",
-                                short_error(&h)
+                                outcome_of_error(&h, timeout).message(13)
                             ),
                             _ => why,
                         })
@@ -1912,7 +2298,7 @@ fn probe_impl(
         }
     };
     let pq_only = if enumerate {
-        enum_pq_only.unwrap_or_else(|| Err("no PQ group accepted".into()))
+        enum_pq_only.unwrap_or_else(|| Err(HandshakeOutcome::Other("no PQ group accepted".into())))
     } else {
         match pq_only {
             Ok(h) => {
@@ -1929,7 +2315,7 @@ fn probe_impl(
                 }
                 Ok(h.group.unwrap_or_else(|| "unknown".into()))
             }
-            Err(e) => Err(short_error(&e)),
+            Err(e) => Err(outcome_of_error(&e, timeout)),
         }
     };
     let mlkem1024_preferred = if enumerate {
@@ -1975,7 +2361,11 @@ fn probe_impl(
         && !matches!(mlkem768, Some(Ok(_)))
     {
         if let Err(e) = mixed {
-            return Err(anyhow!("TLS handshake failed: {}", short_error(&e)));
+            let outcome = outcome_of_error(&e, timeout);
+            return Err(anyhow::Error::new(HandshakeFailure {
+                outcome,
+                tls_version: 13,
+            }));
         }
     }
     Ok(TlsProbe {
@@ -2016,96 +2406,92 @@ pub fn rdp_negotiation_ok(cc: &[u8]) -> Result<()> {
     }
 }
 
-fn short_error(e: &anyhow::Error) -> String {
-    let s = format!("{e:#}");
-    // A read timeout surfaces as WouldBlock on macOS ("Resource
-    // temporarily unavailable", os error 35) and on Linux (EAGAIN).
-    if timed_out(e) {
-        "timed out: no answer within the timeout".into()
-    } else if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
-        "server refused every PQ group (handshake_failure)".into()
-    } else if s.contains("unexpected end of file")
-        || s.contains("Connection reset")
-        || s.contains("connection reset")
-        || s.contains("IllegalParameter")
-    {
-        // Some servers and load balancers drop the connection instead of
-        // sending an alert when no group is in common.
-        "server refused every PQ group (closed the connection)".into()
-    } else if s.contains("ProtocolVersion") || s.contains("protocol_version") {
-        "server does not speak TLS 1.3".into()
+fn outcome_from_rustls(re: &rustls::Error) -> Option<HandshakeOutcome> {
+    if let rustls::Error::AlertReceived(alert) = re {
+        Some(if *alert == rustls::AlertDescription::ProtocolVersion {
+            HandshakeOutcome::WrongVersion
+        } else {
+            HandshakeOutcome::Alert(alert_name(*alert))
+        })
     } else {
-        s
+        None
     }
 }
 
-fn short_mlkem768_error(e: &anyhow::Error) -> String {
-    let s = format!("{e:#}");
-    if timed_out(e) {
-        "timed out: no answer within the timeout".into()
-    } else if s.contains("ProtocolVersion") || s.contains("protocol_version") {
-        "server does not speak TLS 1.3".into()
-    } else if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
-        "server refused pure MLKEM768 (handshake_failure)".into()
-    } else if s.contains("unexpected end of file")
-        || s.contains("Connection reset")
-        || s.contains("connection reset")
-        || s.contains("IllegalParameter")
-    {
-        "server refused pure MLKEM768 (closed the connection)".into()
-    } else {
-        s
+fn outcome_of_error(e: &anyhow::Error, timeout: Duration) -> HandshakeOutcome {
+    if let Some(hf) = handshake_failure(e) {
+        return hf.outcome.clone();
     }
+    for c in e.chain() {
+        if let Some(re) = c.downcast_ref::<rustls::Error>() {
+            if let Some(o) = outcome_from_rustls(re) {
+                return o;
+            }
+        }
+        if let Some(io) = c.downcast_ref::<std::io::Error>() {
+            if io_is_timeout(io) {
+                return HandshakeOutcome::TimedOut(duration_secs(timeout));
+            }
+            if io_is_reset(io) {
+                return HandshakeOutcome::ResetBeforeReply;
+            }
+            if let Some(re) = find_rustls_error(io) {
+                if let Some(o) = outcome_from_rustls(re) {
+                    return o;
+                }
+            }
+            if io.kind() == std::io::ErrorKind::UnexpectedEof {
+                return HandshakeOutcome::ClosedBeforeReply;
+            }
+            let text = io.to_string();
+            let lower = text.to_ascii_lowercase();
+            if lower.contains("unexpected end of file") {
+                return HandshakeOutcome::ClosedBeforeReply;
+            }
+            if lower.contains("connection reset") {
+                return HandshakeOutcome::ResetBeforeReply;
+            }
+            return HandshakeOutcome::Other(strip_os_error(&text));
+        }
+    }
+    let s = format!("{e:#}");
+    let lower = s.to_ascii_lowercase();
+    if lower.contains("handshake_failure") || lower.contains("handshakefailure") {
+        return HandshakeOutcome::Alert("handshake_failure".into());
+    }
+    if lower.contains("illegal_parameter") || lower.contains("illegalparameter") {
+        return HandshakeOutcome::Alert("illegal_parameter".into());
+    }
+    if lower.contains("protocol_version") || lower.contains("protocolversion") {
+        return HandshakeOutcome::WrongVersion;
+    }
+    if lower.contains("unexpected end of file") || lower.contains("connection closed") {
+        return HandshakeOutcome::ClosedBeforeReply;
+    }
+    if lower.contains("connection reset") {
+        return HandshakeOutcome::ResetBeforeReply;
+    }
+    if lower.contains("timed out") || lower.contains("timeout") {
+        return HandshakeOutcome::TimedOut(duration_secs(timeout));
+    }
+    HandshakeOutcome::Other(strip_os_error(&s))
 }
 
-fn short_tls12_error(e: &anyhow::Error) -> String {
-    let s = format!("{e:#}");
-    if timed_out(e) {
-        "timed out: no answer within the timeout".into()
-    } else if s.contains("ProtocolVersion") || s.contains("protocol_version") {
-        "server does not speak TLS 1.2".into()
-    } else if s.contains("HandshakeFailure") || s.contains("handshake_failure") {
-        "server refused TLS 1.2 (handshake_failure)".into()
-    } else if s.contains("unexpected end of file")
-        || s.contains("Connection reset")
-        || s.contains("connection reset")
-        || s.contains("IllegalParameter")
-    {
-        "server refused TLS 1.2 (closed the connection)".into()
-    } else {
-        s
-    }
-}
-
-/// In enumeration mode only a TLS alert counts as "refused". Timeouts,
-/// resets and closed connections stay "unknown" and never become a no.
+/// In enumeration mode only a handshake_failure or insufficient_security
+/// alert counts as "refused". Timeouts, resets, closes, other alerts and a
+/// protocol_version mismatch stay "unknown" and never become a no.
 fn classify_group_failure(e: &anyhow::Error) -> (&'static str, String) {
-    let s = format!("{e:#}");
-    if timed_out(e) {
-        return ("unknown", "timed out: no answer within the timeout".into());
+    let outcome = outcome_of_error(e, Duration::from_secs(5));
+    match &outcome {
+        HandshakeOutcome::TimedOut(secs) => {
+            ("unknown", format!("no reply within {secs} s (timeout)"))
+        }
+        HandshakeOutcome::Alert(name) if outcome.is_refusal() => {
+            ("refused", format!("refused ({name})"))
+        }
+        HandshakeOutcome::WrongVersion => ("unknown", "server does not speak TLS 1.3".into()),
+        _ => ("unknown", outcome.message(13)),
     }
-    if s.contains("unexpected end of file")
-        || s.contains("Connection reset")
-        || s.contains("connection reset")
-        || s.contains("Connection refused")
-        || s.contains("closed")
-    {
-        return ("unknown", "connection closed or reset".into());
-    }
-    if s.contains("ProtocolVersion") || s.contains("protocol_version") {
-        return (
-            "refused",
-            "refused (protocol_version: server does not speak TLS 1.3)".into(),
-        );
-    }
-    if s.contains("HandshakeFailure")
-        || s.contains("handshake_failure")
-        || s.contains("alert")
-        || s.contains("IllegalParameter")
-    {
-        return ("refused", "refused (TLS alert)".into());
-    }
-    ("unknown", short_error(e))
 }
 
 /// Port is accepting TCP connections on localhost.
@@ -2135,12 +2521,11 @@ pub fn answers_redis_ping(host: &str, port: u16) -> bool {
 /// TLS (or this mode), and a second attempt would only wait again.
 fn timed_out(e: &anyhow::Error) -> bool {
     e.chain().any(|c| {
-        c.downcast_ref::<std::io::Error>().is_some_and(|io| {
-            matches!(
-                io.kind(),
-                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-            )
-        })
+        if let Some(hf) = c.downcast_ref::<HandshakeFailure>() {
+            return matches!(hf.outcome, HandshakeOutcome::TimedOut(_));
+        }
+        c.downcast_ref::<std::io::Error>()
+            .is_some_and(io_is_timeout)
     })
 }
 
@@ -2361,7 +2746,9 @@ mod tests {
             panic!("an ML-KEM-768 server took ML-KEM-1024");
         };
         assert!(
-            short_error(&e).starts_with("server refused every PQ group"),
+            outcome_of_error(&e, t)
+                .message(13)
+                .starts_with("server sent handshake_failure"),
             "{e:#}"
         );
     }

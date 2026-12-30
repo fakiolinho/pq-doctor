@@ -262,7 +262,7 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
                     "SSL turned off: connections are plaintext (fine only if it never leaves the box)",
                 );
             }
-            return Finding::new(layer, Status::Unknown, msg);
+            return tls_error_finding(layer, &e, &msg);
         }
     };
     // Authentication: the certificate's key says more than the handshake
@@ -358,33 +358,63 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
                 )
             }
         }
-        Err(why) => {
-            // The usual refusal needs no explanation; anything else does.
-            let why = if why.contains("refused every PQ group") {
-                String::new()
-            } else {
-                format!(" ({why})")
-            };
-            if p.default_group.is_some() && matches!(p.mlkem1024, Some(Ok(_))) {
+        Err(outcome) => {
+            let closed_or_reset = matches!(
+                outcome,
+                crate::tls::HandshakeOutcome::ClosedBeforeReply
+                    | crate::tls::HandshakeOutcome::ResetBeforeReply
+                    | crate::tls::HandshakeOutcome::ClosedAfterBytes(_)
+                    | crate::tls::HandshakeOutcome::ResetAfterBytes(_)
+            );
+            let why = outcome.message(13);
+            if closed_or_reset && p.default_group.is_none() {
+                // A close or reset with no successful classical handshake
+                // only says the probe got no verdict.
+                Finding::new(
+                    layer,
+                    Status::Unknown,
+                    format!(
+                        "{proto}, PQ-only hello: {why}; no classical handshake completed; {auth}"
+                    ),
+                )
+            } else if p.default_group.is_some() && closed_or_reset {
+                // Differential evidence: the classical hello completed and
+                // the PQ-only hello was closed or reset.
+                Finding::new(
+                    layer,
+                    Status::NotPq,
+                    format!(
+                        "{proto}, classical only: {default}; classical hello completes ({default}); PQ-only hello: {why}; {auth}"
+                    ),
+                )
+            } else if p.default_group.is_some() && matches!(p.mlkem1024, Some(Ok(_))) {
                 // `--profile cnsa2`: PQ only for clients that offer
                 // ML-KEM-1024 (an AWS CNSA2 policy, for one).
                 Finding::new(
                     layer,
                     Status::NotPq,
-                    format!("{proto}, refuses X25519MLKEM768 and SecP256r1MLKEM768 but takes ML-KEM-1024; {default} for clients without it; {auth}"),
+                    format!("{proto}, takes ML-KEM-1024 but chose {default} when offered both; {default} for clients without it; {auth}"),
                 )
             } else if p.default_group.is_none() && matches!(p.mlkem1024, Some(Ok(_))) {
                 // Only the `--profile cnsa2` handshake got through.
                 Finding::new(
                     layer,
                     Status::NotPq,
-                    format!("{proto}, refuses X25519MLKEM768, X25519, secp256r1 and secp384r1; takes only ML-KEM-1024; {auth}"),
+                    format!("{proto}, takes only ML-KEM-1024; X25519MLKEM768, X25519, secp256r1 and secp384r1 did not complete; {auth}"),
+                )
+            } else if p.default_group.is_some() {
+                Finding::new(
+                    layer,
+                    Status::NotPq,
+                    format!("{proto}, classical only: {default}; PQ-only hello: {why}; {auth}"),
                 )
             } else {
                 Finding::new(
                     layer,
-                    Status::NotPq,
-                    format!("{proto}, classical only: {default}{why}; {auth}"),
+                    Status::Unknown,
+                    format!(
+                        "{proto}, PQ-only hello: {why}; no classical handshake completed; {auth}"
+                    ),
                 )
             }
         }
@@ -394,23 +424,135 @@ pub fn tls_finding(layer: &str, r: anyhow::Result<TlsProbe>) -> Finding {
     f
 }
 
+/// Turn a failed TLS probe error into an unknown row with the captured
+/// outcome, a simplified terminal detail and the gate reason.
+fn tls_error_finding(layer: &str, e: &anyhow::Error, msg: &str) -> Finding {
+    let mut f = Finding::new(layer, Status::Unknown, msg.to_string());
+    if let Some(hf) = crate::tls::handshake_failure(e) {
+        f.row_detail = Some(msg.to_string());
+        f.failure_reason = Some(hf.outcome.reason_code().to_string());
+        let text = match &hf.outcome {
+            crate::tls::HandshakeOutcome::TimedOut(secs) => {
+                format!("timed out after {secs} s")
+            }
+            crate::tls::HandshakeOutcome::NotTls(_) => "not a TLS service".to_string(),
+            other => other.message(hf.tls_version),
+        };
+        f.failure_text = Some(text);
+        return f;
+    }
+    let lower = msg.to_ascii_lowercase();
+    if lower.contains("resolving")
+        || lower.contains("failed to lookup")
+        || lower.contains("nodename nor servname")
+    {
+        let host = resolving_host(msg)
+            .or_else(|| host_from_layer(layer))
+            .unwrap_or_else(|| "the host".into());
+        f.row_detail = Some(format!("DNS lookup failed for {host}"));
+        f.failure_reason = Some("dns".into());
+        f.failure_text = Some("DNS lookup failed".into());
+        return f;
+    }
+    if lower.contains("connection refused")
+        || lower.contains("actively refused")
+        || lower.contains("no connection could be made")
+    {
+        let endpoint = connecting_target(msg)
+            .or_else(|| host_from_layer(layer))
+            .unwrap_or_else(|| "the target".into());
+        f.row_detail = Some(format!("connection refused on {endpoint}"));
+        f.failure_reason = Some("refused".into());
+        f.failure_text = Some("connection refused".into());
+        return f;
+    }
+    if lower.contains("timed out") || lower.contains("timeout") || lower.contains("wouldblock") {
+        f.row_detail = Some(crate::tls::HandshakeOutcome::Other(msg.to_string()).message(13));
+        f.failure_reason = Some("timeout".into());
+        f.failure_text = Some("timed out".into());
+        return f;
+    }
+    if lower.contains("closed") || lower.contains("unexpected end of file") {
+        f.row_detail = Some(msg.to_string());
+        f.failure_reason = Some("closed".into());
+        f.failure_text = Some("connection closed before any TLS reply".into());
+        return f;
+    }
+    if lower.contains("reset") {
+        f.row_detail = Some(msg.to_string());
+        f.failure_reason = Some("reset".into());
+        f.failure_text = Some("connection reset before any TLS reply".into());
+        return f;
+    }
+    f.row_detail = Some(crate::tls::HandshakeOutcome::Other(msg.to_string()).message(13));
+    f.failure_reason = Some("other".into());
+    f.failure_text = Some(f.row_detail.clone().unwrap_or_else(|| msg.to_string()));
+    f
+}
+
+fn resolving_host(msg: &str) -> Option<String> {
+    let idx = msg.find("resolving ")?;
+    let rest = &msg[idx + "resolving ".len()..];
+    let end = rest.find(": ").unwrap_or(rest.len());
+    let host = rest[..end].trim();
+    (!host.is_empty()).then(|| host.to_string())
+}
+
+fn connecting_target(msg: &str) -> Option<String> {
+    let idx = msg.find("connecting to ")?;
+    let rest = &msg[idx + "connecting to ".len()..];
+    let end = rest.find(": ").unwrap_or(rest.len());
+    let target = rest[..end].trim();
+    (!target.is_empty()).then(|| target.to_string())
+}
+
+fn host_from_layer(layer: &str) -> Option<String> {
+    let rest = layer.split_once(' ').map(|(_, r)| r).unwrap_or(layer);
+    let host = rest.rsplit_once(':').map(|(h, _)| h).unwrap_or(rest);
+    (!host.is_empty()).then(|| host.to_string())
+}
+
 /// A service where TLS is optional: a handshake gives the usual verdict; a
 /// port that doesn't answer TLS at all is plaintext.
 pub fn maybe_tls_finding(layer: &str, name: &str, r: anyhow::Result<TlsProbe>) -> Finding {
     let e = match r {
         Ok(p) => return tls_finding(layer, Ok(p)),
-        Err(e) => format!("{e:#}"),
+        Err(e) => e,
     };
-    if e.contains("connecting to") || e.contains("resolving") {
-        return Finding::new(layer, Status::Unknown, e);
+    let msg = format!("{e:#}");
+    if let Some(hf) = crate::tls::handshake_failure(&e) {
+        let unknown = matches!(
+            hf.outcome,
+            crate::tls::HandshakeOutcome::ClosedBeforeReply
+                | crate::tls::HandshakeOutcome::ResetBeforeReply
+                | crate::tls::HandshakeOutcome::ClosedAfterBytes(_)
+                | crate::tls::HandshakeOutcome::ResetAfterBytes(_)
+                | crate::tls::HandshakeOutcome::TimedOut(_)
+                | crate::tls::HandshakeOutcome::Alert(_)
+                | crate::tls::HandshakeOutcome::WrongVersion
+        );
+        if unknown {
+            let mut f = tls_error_finding(layer, &e, &msg);
+            if matches!(
+                hf.outcome,
+                crate::tls::HandshakeOutcome::Alert(_) | crate::tls::HandshakeOutcome::WrongVersion
+            ) {
+                f.detail = format!("speaks TLS, but the handshake failed: {msg}");
+                f.row_detail = Some(f.detail.clone());
+            }
+            return f;
+        }
+    }
+    if msg.contains("connecting to") || msg.contains("resolving") {
+        return tls_error_finding(layer, &e, &msg);
     }
     // A TLS alert means the port speaks TLS: the handshake failed for some
     // other reason (client certificate required, no common cipher, ...).
-    if e.contains("handshake_failure") || e.contains("fatal alert") || e.contains("TLS 1.3") {
+    if msg.contains("handshake_failure") || msg.contains("fatal alert") || msg.contains("TLS 1.3") {
         return Finding::new(
             layer,
             Status::Unknown,
-            format!("speaks TLS, but the handshake failed: {e}"),
+            format!("speaks TLS, but the handshake failed: {msg}"),
         );
     }
     let detail = match name {
@@ -1485,6 +1627,61 @@ mod tests {
         );
         assert_eq!(pg.status, Status::NotPq);
         assert!(pg.detail.contains("SSL turned off"), "heal matches on this");
+    }
+
+    fn tls_probe(
+        pq_only: Result<String, crate::tls::HandshakeOutcome>,
+        default_group: Option<&str>,
+    ) -> TlsProbe {
+        TlsProbe {
+            endpoint: "x:443".into(),
+            cert: None,
+            chain: Default::default(),
+            client_auth_schemes: None,
+            pq_only,
+            default_group: default_group.map(str::to_string),
+            protocol: Some("TLSv1_3".into()),
+            auth_scheme: None,
+            server: None,
+            mlkem1024: None,
+            mlkem1024_preferred: None,
+            mlkem768: None,
+            tls12: None,
+            group_probes: Vec::new(),
+            headers: Vec::new(),
+            quic: false,
+        }
+    }
+
+    #[test]
+    fn closed_pq_hello_needs_a_classical_success_for_not_pq() {
+        use crate::tls::HandshakeOutcome;
+        let with_classical = tls_finding(
+            "tls x:443",
+            Ok(tls_probe(
+                Err(HandshakeOutcome::ClosedBeforeReply),
+                Some("X25519"),
+            )),
+        );
+        assert_eq!(with_classical.status, Status::NotPq);
+        assert!(
+            with_classical
+                .detail
+                .contains("classical hello completes (X25519); PQ-only hello: connection closed before any TLS reply"),
+            "{}",
+            with_classical.detail
+        );
+        assert!(!with_classical.detail.contains("refused"));
+
+        let alone = tls_finding(
+            "tls x:443",
+            Ok(tls_probe(Err(HandshakeOutcome::ResetBeforeReply), None)),
+        );
+        assert_eq!(alone.status, Status::Unknown);
+        assert!(alone
+            .detail
+            .contains("connection reset before any TLS reply"));
+        assert!(!alone.detail.contains("classical only"));
     }
 
     #[test]
