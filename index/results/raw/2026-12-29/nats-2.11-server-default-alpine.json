@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531582,
+  "version": "0.64.0",
+  "generated_at_unix": 1798573390,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:4222",
-  "hostname": "b69352cb8fe6",
+  "hostname": "ca5ed00799e7",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -61,11 +61,11 @@
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
           "is_ca": true,
-          "ski": "a2b147e35f6bb5f5b9b2f5040a86919673f5ce1c",
-          "aki": "a2b147e35f6bb5f5b9b2f5040a86919673f5ce1c",
-          "not_before_unix": 1798531582,
-          "not_after_unix": 1798617982,
-          "sha256": "fcd0974dff627f214391e898c2893d1cc9c1083b231de818f90a540150e51476",
+          "ski": "9a379c7402da823ac196133e0a1dc44effcf0636",
+          "aki": "9a379c7402da823ac196133e0a1dc44effcf0636",
+          "not_before_unix": 1798573390,
+          "not_after_unix": 1798659790,
+          "sha256": "bff88a4391e8baac1ba65905af07ad4404dec24e3b9cc1bd743bd2aaac90f6f7",
           "pq": false
         },
         "chain": [
@@ -76,11 +76,11 @@
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
             "is_ca": true,
-            "ski": "a2b147e35f6bb5f5b9b2f5040a86919673f5ce1c",
-            "aki": "a2b147e35f6bb5f5b9b2f5040a86919673f5ce1c",
-            "not_before_unix": 1798531582,
-            "not_after_unix": 1798617982,
-            "sha256": "fcd0974dff627f214391e898c2893d1cc9c1083b231de818f90a540150e51476",
+            "ski": "9a379c7402da823ac196133e0a1dc44effcf0636",
+            "aki": "9a379c7402da823ac196133e0a1dc44effcf0636",
+            "not_before_unix": 1798573390,
+            "not_after_unix": 1798659790,
+            "sha256": "bff88a4391e8baac1ba65905af07ad4404dec24e3b9cc1bd743bd2aaac90f6f7",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -147,8 +147,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798617982,
-        "id": "fcd0974dff627f214391e898c2893d1cc9c1083b231de818f90a540150e51476",
+        "not_after_unix": 1798659790,
+        "id": "bff88a4391e8baac1ba65905af07ad4404dec24e3b9cc1bd743bd2aaac90f6f7",
         "rows": [
           "nats:subject-4222"
         ]
@@ -161,5 +161,13 @@
       "port": 4222,
       "why": "probe"
     }
-  ]
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: failed to parse private key.",
+    "signature_default": "RSA_PSS_SHA512",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
+  }
 }

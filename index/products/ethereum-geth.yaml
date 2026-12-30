@@ -14,9 +14,21 @@ published: true
 added_at: '2026-12-29'
 protocol:
   scheme: ECDSA secp256k1
-  proposal: "EIP-7932: Secondary Signature Algorithms"
-  proposal_status: Draft (Standards Track, Core)
-  proposal_source: https://eips.ethereum.org/EIPS/eip-7932
+  proposals:
+    - title: "EIP-7932: Secondary Signature Algorithms"
+      status: Draft
+      source: https://eips.ethereum.org/EIPS/eip-7932
+      checked: '2026-12-29'
+
+node_transport:
+  - transport: devp2p (RLPx)
+    scheme: secp256k1 ECDH + AES-128-CTR
+    proposal: No post-quantum RLPx transport proposal found
+    proposal_status: Not defined
+    checked: '2026-12-29'
+    source: https://github.com/ethereum/devp2p/blob/master/transport/rlpx.md
+    evidence: protocol-defined
+    note: The RLPx specification uses secp256k1 ECDH and AES-128-CTR encryption, not TLS or ML-KEM.
 
 cases:
 - version: '1.17'

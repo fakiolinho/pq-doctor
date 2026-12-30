@@ -159,6 +159,6 @@ Phase 9b sign-off: complete; manual rerun recorded with date and name.
 
 ### Phase 10 - post and email: author email sent
 
-The author email was sent to `research@securagen.ai` from the Gmail account on 2026-12-29, with `status: sent` and `notified_at: "2026-12-29"` recorded in `index/outreach/pqc-tls-lab-authors.md`. GitLab work item 66 was answered and closed upstream, so no comment was posted there; the two answered-upstream notices were removed from `index/notices.yaml` along with their draft files.
+The author email was sent to `research@securagen.ai` from the personal Gmail account `fakiolasmarios@gmail.com` on 2026-12-29 at 14:36 +0200. Message-ID: `<CANtOZduRWU-k=UFU4+i9MrRqVVH80uAy1b5qnjYzPTajsc_srw@mail.gmail.com>`. The record has `status: sent` and `notified_at: "2026-12-29"` in `index/outreach/pqc-tls-lab-authors.md`. GitLab work item 66 was answered and closed upstream, so no comment was posted there; the two answered-upstream notices were removed from `index/notices.yaml` along with their draft files.
 
 Phase 10 sign-off: complete for the authorized author email; no GitLab comment was posted because the issue is closed and answered.

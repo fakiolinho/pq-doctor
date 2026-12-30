@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531831,
+  "version": "0.64.0",
+  "generated_at_unix": 1798573248,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:8200",
-  "hostname": "f1d4e63adc5e",
+  "hostname": "d88d4fef0c28",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 1,
@@ -29,7 +29,7 @@
       "id": "tls:subject-8200",
       "layer": "tls subject:8200",
       "status": "pq",
-      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 0 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: RSA_PSS_SHA256 (classical), ECDSA_NISTP256_SHA256 (classical), ED25519 (classical), RSA_PSS_SHA384 (classical), +3 more)",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical), expires in 1 days; chain: self-signed certificate, issues: leaf certificate (localhost) has CA:TRUE; servers should present a non-CA end-entity certificate, hostname does not match certificate; server requested a client certificate (acceptable signatures: RSA_PSS_SHA256 (classical), ECDSA_NISTP256_SHA256 (classical), ED25519 (classical), RSA_PSS_SHA384 (classical), +3 more)",
       "check": "tls",
       "evidence": {
         "protocol": "tls",
@@ -47,11 +47,11 @@
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
           "is_ca": true,
-          "ski": "bd641470a7dc71df357b149b9f6214cbe3589e35",
-          "aki": "bd641470a7dc71df357b149b9f6214cbe3589e35",
-          "not_before_unix": 1798531830,
-          "not_after_unix": 1798618230,
-          "sha256": "cd08563c7b0b35db9ed8f606ae11453d42bd928938cabe6c005efda766bbf107",
+          "ski": "9cf2bbb8318df4753cd38286a80d36b390a7791f",
+          "aki": "9cf2bbb8318df4753cd38286a80d36b390a7791f",
+          "not_before_unix": 1798573248,
+          "not_after_unix": 1798659648,
+          "sha256": "7c282c528184dca8c83d3a1246e3afbaa116afe020d18c768c2b6562717dc187",
           "pq": false
         },
         "chain": [
@@ -62,11 +62,11 @@
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
             "is_ca": true,
-            "ski": "bd641470a7dc71df357b149b9f6214cbe3589e35",
-            "aki": "bd641470a7dc71df357b149b9f6214cbe3589e35",
-            "not_before_unix": 1798531830,
-            "not_after_unix": 1798618230,
-            "sha256": "cd08563c7b0b35db9ed8f606ae11453d42bd928938cabe6c005efda766bbf107",
+            "ski": "9cf2bbb8318df4753cd38286a80d36b390a7791f",
+            "aki": "9cf2bbb8318df4753cd38286a80d36b390a7791f",
+            "not_before_unix": 1798573248,
+            "not_after_unix": 1798659648,
+            "sha256": "7c282c528184dca8c83d3a1246e3afbaa116afe020d18c768c2b6562717dc187",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -195,8 +195,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798618230,
-        "id": "cd08563c7b0b35db9ed8f606ae11453d42bd928938cabe6c005efda766bbf107",
+        "not_after_unix": 1798659648,
+        "id": "7c282c528184dca8c83d3a1246e3afbaa116afe020d18c768c2b6562717dc187",
         "rows": [
           "tls:subject-8200"
         ]
@@ -209,5 +209,13 @@
       "port": 8200,
       "why": "probe"
     }
-  ]
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: failed to parse private key.",
+    "signature_default": "RSA_PSS_SHA512",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
+  }
 }

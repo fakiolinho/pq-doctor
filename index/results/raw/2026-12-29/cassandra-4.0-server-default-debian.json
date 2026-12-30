@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531480,
+  "version": "0.64.0",
+  "generated_at_unix": 1798573125,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:9042",
-  "hostname": "2e107ee202c3",
+  "hostname": "55a772529829",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -58,10 +58,10 @@
             "localhost",
             "127.0.0.1"
           ],
-          "ski": "fb3bdba2766a6bf3f6ad195d10f727b08dcd1054",
-          "not_before_unix": 1798531420,
-          "not_after_unix": 1798617820,
-          "sha256": "c81ee3665760bcd0b301a6e0f76f37934f4f34ee9ef1679f2c85722550ffbe24",
+          "ski": "4d68b67e85a778bac770282b006c0ca8efdee098",
+          "not_before_unix": 1798573065,
+          "not_after_unix": 1798659465,
+          "sha256": "570ce874d5b78c0f3ef74d92875559d072a66cbf37cf7e84406e02c91fa0ab8c",
           "pq": false
         },
         "chain": [
@@ -75,10 +75,10 @@
               "localhost",
               "127.0.0.1"
             ],
-            "ski": "fb3bdba2766a6bf3f6ad195d10f727b08dcd1054",
-            "not_before_unix": 1798531420,
-            "not_after_unix": 1798617820,
-            "sha256": "c81ee3665760bcd0b301a6e0f76f37934f4f34ee9ef1679f2c85722550ffbe24",
+            "ski": "4d68b67e85a778bac770282b006c0ca8efdee098",
+            "not_before_unix": 1798573065,
+            "not_after_unix": 1798659465,
+            "sha256": "570ce874d5b78c0f3ef74d92875559d072a66cbf37cf7e84406e02c91fa0ab8c",
             "pq": false,
             "ca": false,
             "self_signed": true,
@@ -142,8 +142,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798617820,
-        "id": "c81ee3665760bcd0b301a6e0f76f37934f4f34ee9ef1679f2c85722550ffbe24",
+        "not_after_unix": 1798659465,
+        "id": "570ce874d5b78c0f3ef74d92875559d072a66cbf37cf7e84406e02c91fa0ab8c",
         "rows": [
           "maybe-tls:cassandra:subject-9042"
         ]
@@ -156,5 +156,13 @@
       "port": 9042,
       "why": "probe"
     }
-  ]
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: failed to create an SSL context with the ML-DSA-65 keystore.",
+    "signature_default": "RSA_PSS_SHA256",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
+  }
 }

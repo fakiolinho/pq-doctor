@@ -15,6 +15,10 @@ added_at: '2026-12-26'
 artifact_label: The official PostgreSQL {version} Docker image
 cause: 'PostgreSQL chooses its TLS group list itself: the measured 15 to 17 images negotiate secp256r1 even though their OpenSSL 3.5.10 supports ML-KEM, while 18 and 19 default to classical `ssl_groups`
   and become ready with `ssl_groups=X25519MLKEM768`. Check yours with `postgres --version` and your `ssl_groups` setting (`SHOW ssl_groups;` on 18 and newer).'
+upstream:
+  - label: "pgsql-hackers: Clarify that ssl_groups is for any key exchange groups"
+    url: https://postgr.es/m/23C40DD6-1C47-46FC-A746-8A1D8530AD3E@amazon.com
+    note: "Thread on pgsql-hackers notes that ssl_groups applies to post-quantum and hybrid key exchange groups."
 tls_library: OpenSSL
 tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else apk info -v | grep -E '^libssl[0-9]*-' | head -1 | sed 's/^libssl[0-9]*-//; s/-r[0-9]*$//'; fi
 cases:

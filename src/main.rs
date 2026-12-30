@@ -27,6 +27,7 @@ mod fleet;
 mod heal;
 mod host;
 mod html;
+mod http;
 mod identity;
 mod ike;
 mod image;
@@ -665,6 +666,7 @@ impl Cli {
                 (None, None, Some(wait), Some(local))
             }
             (Some(Cmd::PushAttestation { wait, .. }), _) => (None, None, Some(wait), None),
+            (Some(Cmd::Http { .. }), _) => (None, None, None, None),
             (
                 Some(
                     Cmd::Logs { rows, judge, .. }
@@ -788,6 +790,14 @@ impl Cli {
                 "--cbom is an output format of its own; drop --json/--format",
             ));
         }
+        if matches!(self.command, Some(Cmd::Http { .. }))
+            && !matches!(self.format(), Format::Table | Format::Json)
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor http` prints the response body or, with --json, a JSON result; --format html/markdown/sarif/prometheus is not available for it",
+            ));
+        }
         if matches!(self.command, Some(Cmd::Keys { .. })) && self.profile != profile::Profile::Pq {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
@@ -892,6 +902,7 @@ impl Cli {
                         | Cmd::Completions { .. }
                         | Cmd::Man
                         | Cmd::TraceServer { .. }
+                        | Cmd::Http { .. }
                 )
             );
             if no_report || self.cbom || (!push && !bundle_cmd && self.format() != Format::Json) {
@@ -1025,6 +1036,75 @@ enum Cmd {
         judge: Judge,
         #[command(flatten)]
         wait: Wait,
+    },
+    /// Send an HTTPS request that requires post-quantum key exchange
+    #[command(
+        display_order = 2,
+        long_about = http::long_about(),
+        after_help = http::help_after()
+    )]
+    Http {
+        /// Send the request to this HTTPS URL (a URL without a scheme is treated as https://).
+        #[arg(value_name = "URL", help_heading = "Request")]
+        url: String,
+        /// Use this request method: GET (default), HEAD, POST, PUT, DELETE or OPTIONS.
+        #[arg(
+            short = 'X',
+            long = "request",
+            value_name = "METHOD",
+            help_heading = "Request"
+        )]
+        request: Option<String>,
+        /// Send a HEAD request instead of GET or another method; this cannot be combined with -X/--request.
+        #[arg(short = 'I', long = "head", help_heading = "Request")]
+        head: bool,
+        /// Send this request body as given, read bytes unchanged from a @FILE, or read stdin with @-.
+        #[arg(
+            short = 'd',
+            long = "data",
+            value_name = "DATA",
+            help_heading = "Request"
+        )]
+        data: Option<String>,
+        /// Add an extra request header in K: V form, repeatable, replacing a default header of the same name.
+        #[arg(
+            short = 'H',
+            long = "header",
+            value_name = "K: V",
+            help_heading = "Request"
+        )]
+        headers: Vec<String>,
+        /// Follow redirects (301, 302, 303, 307, 308) for at most 10 hops.
+        #[arg(short = 'L', long = "location", help_heading = "Request")]
+        location: bool,
+        /// Offer only these comma-separated post-quantum groups in preference order; the default is X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024.
+        #[arg(long = "groups", value_name = "LIST", help_heading = "TLS")]
+        groups: Option<String>,
+        /// Trust the PEM anchors in this file instead of the built-in web roots, for a private CA.
+        #[arg(long = "cacert", value_name = "FILE", help_heading = "TLS")]
+        cacert: Option<PathBuf>,
+        /// Send this server name for SNI and certificate verification instead of the URL host.
+        #[arg(long = "sni", value_name = "NAME", help_heading = "TLS")]
+        sni: Option<String>,
+        /// Wait up to this many seconds for the TCP connection (default 10).
+        #[arg(
+            long = "connect-timeout",
+            value_name = "S",
+            default_value_t = 10,
+            help_heading = "TLS"
+        )]
+        connect_timeout: u64,
+        /// Allow up to this many seconds for the whole request, including handshakes and redirects (default 60).
+        #[arg(
+            long = "max-time",
+            value_name = "S",
+            default_value_t = 60,
+            help_heading = "TLS"
+        )]
+        max_time: u64,
+        /// Exit 4 when the HTTP response status is 400 or above.
+        #[arg(long = "fail", help_heading = "Output")]
+        fail: bool,
     },
     /// Discover Services, Ingresses, Gateway API listeners and OpenShift Routes in a Kubernetes cluster and probe them (run as a pod).
     #[command(display_order = 6)]
@@ -2007,6 +2087,21 @@ fn print_plan(cli: &Cli) -> Result<ExitCode> {
         None | Some(Cmd::Scan(_)) => plan::scan(&ctx, "scan"),
         Some(Cmd::Heal { from: None, .. }) => plan::scan(&ctx, "heal"),
         Some(Cmd::Heal { from: Some(f), .. }) => plan::files_only(&ctx, "heal --from", &[f]),
+        Some(Cmd::Http {
+            url,
+            groups,
+            cacert,
+            connect_timeout,
+            max_time,
+            ..
+        }) => plan::http(
+            &ctx,
+            url,
+            groups.as_deref(),
+            cacert.as_deref(),
+            *connect_timeout,
+            *max_time,
+        ),
         Some(Cmd::Probe {
             targets,
             files,
@@ -2914,6 +3009,7 @@ fn real_main() -> Result<ExitCode> {
                 | Cmd::Verify { .. }
                 | Cmd::VerifyReport { .. }
                 | Cmd::Mcp
+                | Cmd::Http { .. }
         )
     ) {
         CONTACT_LINE.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -3807,6 +3903,41 @@ fn run(cli: Cli, timeout: Duration) -> Result<ExitCode> {
             };
             cli.deliver(&out)?;
             Ok(ExitCode::SUCCESS)
+        }
+        Some(Cmd::Http {
+            url,
+            request,
+            head,
+            data,
+            headers,
+            location,
+            groups,
+            cacert,
+            sni,
+            connect_timeout,
+            max_time,
+            fail,
+        }) => {
+            let opts = http::Options {
+                url: url.clone(),
+                request: request.clone(),
+                head: *head,
+                data: data.clone(),
+                headers: headers.clone(),
+                location: *location,
+                groups: groups.clone(),
+                cacert: cacert.clone(),
+                sni: sni.clone(),
+                connect_timeout: *connect_timeout,
+                max_time: *max_time,
+                fail: *fail,
+                json: cli.json || cli.format() == Format::Json,
+                output: cli.output.clone(),
+                verbose: cli.verbose,
+                color: cli.color(),
+                online: cli.online,
+            };
+            Ok(http::run(&opts))
         }
         Some(Cmd::Probe {
             targets,

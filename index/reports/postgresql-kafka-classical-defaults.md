@@ -27,7 +27,8 @@ reports and case pages are linked under **Evidence**.
 
 ### PostgreSQL 19
 
-PostgreSQL 19 exposes an explicit `ssl_groups` setting, and its built-in default is classical:
+PostgreSQL 19 exposes an explicit `ssl_groups` setting, and its built-in default is classical.
+The [pgsql-hackers thread on ssl_groups](https://postgr.es/m/23C40DD6-1C47-46FC-A746-8A1D8530AD3E@amazon.com) notes that the setting applies to post-quantum and hybrid key exchange groups.
 
 ```text
 $ postgres --describe-config | grep '^ssl_groups'

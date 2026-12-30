@@ -22,11 +22,25 @@ cases:
   check: outbound-tls
   client_file: harness/clients/wolfssl/client.c
   client_command: /usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace
+  build_flags: "Alpine package 5.9.4 APKBUILD configure flags: --disable-opensslall --disable-opensslextra --enable-curve25519 --enable-ed25519 --enable-wolfssh; no --enable-mldsa or --enable-dilithium"
+  mldsa_enabled: false
   config: default
   variant: alpine
+- version: '5.9'
+  platform: dockerfile:index/harness/clients/wolfssl/Dockerfile.mldsa
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/wolfssl/client.c
+  client_command: /usr/local/bin/pq-wolfssl-client https://subject:8443/cdn-cgi/trace
+  build_flags: "--disable-shared --enable-static --disable-opensslall --disable-opensslextra --enable-aescbc-length-checks --enable-curve25519 --enable-ed25519 --enable-ed25519-stream --disable-oldtls --enable-base64encode --enable-tlsx --enable-scrypt --enable-keygen --enable-mlkem --enable-mldsa"
+  mldsa_enabled: true
+  config: default
+  variant: alpine-mldsa
 asserted: []
 artifact_label: The wolfSSL {version} Alpine package test image built by pq-doctor
-cause: wolfSSL chooses TLS 1.3 groups in its own library code and build configuration. Check wolfssl-config --version and your wolfSSL build options.
+cause: wolfSSL chooses TLS 1.3 groups in its own library code and build configuration. ML-DSA is controlled by the --enable-mldsa configure option, which upstream leaves disabled by default and Alpine's APKBUILD does not enable. Check wolfssl-config --version and your wolfSSL build options.
 tls_library: wolfSSL
 tls_probe: wolfssl-config --version
 usage:

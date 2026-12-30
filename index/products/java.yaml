@@ -67,6 +67,10 @@ asserted: []
 artifact_label: The official Eclipse Temurin {version} JDK image
 cause: 'Java negotiates TLS groups through the JDK''s SunJSSE provider and `jdk.tls.namedGroups`. Readiness arrived in a patch release: Java 25 LTS 25.0.5.1 and Java 27 27.0.1.1 include X25519MLKEM768,
   while Java 26 26.0.2.1 does not and Kafka''s bundled OpenJDK 25.0.4.1 does not. Check yours with `java -version` and your JDK''s named-group settings.'
+upstream:
+  - label: "JDK-8387671: Implement JEP 527: TLS 1.3 Hybrid Key Exchange"
+    url: https://bugs.openjdk.org/browse/JDK-8387671
+    note: "Backport ticket for the 25.0.5 patch release that adds X25519MLKEM768; Java 26 is a short-term feature release that was skipped by design."
 tls_stack_kind: Uses its own TLS stack (JDK SunJSSE)
 tls_library: SunJSSE
 tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1

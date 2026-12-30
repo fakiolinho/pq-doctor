@@ -1,7 +1,11 @@
 ---
 status: sent
 notified_at: "2026-12-29"
+replied_at: "2026-12-29"
+reply_from: g.feretzakis@securagen.ai
+from: fakiolasmarios@gmail.com
 to: research@securagen.ai
+message_id: "<CANtOZduRWU-k=UFU4+i9MrRqVVH80uAy1b5qnjYzPTajsc_srw@mail.gmail.com>"
 subject: "pq-doctor self-check on the v2.0.0 lab dataset (144/144) and a question about held-out endpoints"
 ---
 To: research@securagen.ai
@@ -28,3 +32,11 @@ Marios Fakiolas
 HelloWorld PC
 Post-Quantum Index
 https://postquantumindex.org/
+
+## Reply received 2026-12-29
+
+Georgios Feretzakis replied at 15:54 on 2026-12-29. He requested four report changes (headline context, mode, labels and mapping) and confirmed the wording for mentioning the exchange:
+
+> The dataset authors re-ran the offline self-check on the published answers file and obtained the same counts. They did not repeat the handshakes and do not endorse the tool.
+
+All four requested changes were applied in commit `34d5e029db25cc84d77f0352564ad7d233fe0402`.

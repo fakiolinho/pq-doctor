@@ -1,12 +1,12 @@
 {
   "schema_version": "1.13",
   "tool": "pq-doctor",
-  "version": "0.63.0",
-  "generated_at_unix": 1798531694,
+  "version": "0.64.0",
+  "generated_at_unix": 1798573062,
   "scope": "probe",
   "profile": "pq",
   "asset": "subject:27017",
-  "hostname": "7e055e64cb69",
+  "hostname": "2eaabd24e6dd",
   "os": "Alpine Linux 3.22.8",
   "counts": {
     "pq": 0,
@@ -61,11 +61,11 @@
           "key_size": 2048,
           "signature_algorithm": "sha256WithRSAEncryption",
           "is_ca": true,
-          "ski": "bfca16b138e6796b85c0699eee40e1ab16c80545",
-          "aki": "bfca16b138e6796b85c0699eee40e1ab16c80545",
-          "not_before_unix": 1798531691,
-          "not_after_unix": 1798618091,
-          "sha256": "89bad5d04ee3144363884694374b3bbe431efb420b1976da45c541859879025f",
+          "ski": "d5525741d4498c1d08fc96e8a20bda3d66411634",
+          "aki": "d5525741d4498c1d08fc96e8a20bda3d66411634",
+          "not_before_unix": 1798573059,
+          "not_after_unix": 1798659459,
+          "sha256": "c72e32707048df75bba53268088d9243fe3655fcc91226757304105e9ae8499d",
           "pq": false
         },
         "chain": [
@@ -76,11 +76,11 @@
             "key_size": 2048,
             "signature_algorithm": "sha256WithRSAEncryption",
             "is_ca": true,
-            "ski": "bfca16b138e6796b85c0699eee40e1ab16c80545",
-            "aki": "bfca16b138e6796b85c0699eee40e1ab16c80545",
-            "not_before_unix": 1798531691,
-            "not_after_unix": 1798618091,
-            "sha256": "89bad5d04ee3144363884694374b3bbe431efb420b1976da45c541859879025f",
+            "ski": "d5525741d4498c1d08fc96e8a20bda3d66411634",
+            "aki": "d5525741d4498c1d08fc96e8a20bda3d66411634",
+            "not_before_unix": 1798573059,
+            "not_after_unix": 1798659459,
+            "sha256": "c72e32707048df75bba53268088d9243fe3655fcc91226757304105e9ae8499d",
             "pq": false,
             "ca": true,
             "self_signed": true,
@@ -232,8 +232,8 @@
         "key": "RSA-2048",
         "family": "RSA",
         "signature_algorithm": "sha256WithRSAEncryption",
-        "not_after_unix": 1798618091,
-        "id": "89bad5d04ee3144363884694374b3bbe431efb420b1976da45c541859879025f",
+        "not_after_unix": 1798659459,
+        "id": "c72e32707048df75bba53268088d9243fe3655fcc91226757304105e9ae8499d",
         "rows": [
           "maybe-tls:mongodb:subject-27017"
         ]
@@ -246,5 +246,13 @@
       "port": 27017,
       "why": "probe"
     }
-  ]
+  ],
+  "signature_test": {
+    "signature_verdict": "not_ready",
+    "signature_detail": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: OpenSSL decode error.",
+    "signature_default": "RSA_PSS_SHA512",
+    "signature_mldsa": "",
+    "certificate_key": "",
+    "certificate_signature": ""
+  }
 }

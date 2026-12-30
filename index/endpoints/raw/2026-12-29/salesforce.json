@@ -1,0 +1,248 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.64.0",
+  "generated_at_unix": 1798574949,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "login.salesforce.com:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:login.salesforce.com-443",
+      "layer": "tls login.salesforce.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 2 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "login.salesforce.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "login.salesforce.com",
+          "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth",
+            "clientAuth"
+          ],
+          "sans": [
+            "login.salesforce.com",
+            "login.cloudforce.com",
+            "webto.salesforce.com",
+            "login.database.com"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "5a62c51b4254d71ab1bfd42fee494d6fe948781f",
+          "aki": "748580c066c7df37decfbd2937aa031dbeedcd17",
+          "policies": [
+            "2.23.140.1.2.2"
+          ],
+          "crl_urls": [
+            "http://crl3.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-38.crl",
+            "http://crl4.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-38.crl"
+          ],
+          "ocsp_urls": [
+            "http://ocsp.digicert.com"
+          ],
+          "ca_issuer_urls": [
+            "http://cacerts.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crt"
+          ],
+          "not_before_unix": 1798070400,
+          "not_after_unix": 1815263999,
+          "sha256": "ced0f49f42e778ecfe21643e7a237db61832f1b8c63156f73142bd44cc01bd1b",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "login.salesforce.com",
+            "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "sans": [
+              "login.salesforce.com",
+              "login.cloudforce.com",
+              "webto.salesforce.com",
+              "login.database.com"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "5a62c51b4254d71ab1bfd42fee494d6fe948781f",
+            "aki": "748580c066c7df37decfbd2937aa031dbeedcd17",
+            "policies": [
+              "2.23.140.1.2.2"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-38.crl",
+              "http://crl4.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-38.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertGlobalG2TLSRSASHA2562020CA1-1.crt"
+            ],
+            "not_before_unix": 1798070400,
+            "not_after_unix": 1815263999,
+            "sha256": "ced0f49f42e778ecfe21643e7a237db61832f1b8c63156f73142bd44cc01bd1b",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+            "issuer": "DigiCert Global Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "748580c066c7df37decfbd2937aa031dbeedcd17",
+            "aki": "4e2254201895e6e36ee60ffafab912ed06178f39",
+            "policies": [
+              "2.16.840.1.114412.2.1",
+              "2.23.140.1.1",
+              "2.23.140.1.2.1",
+              "2.23.140.1.2.2",
+              "2.23.140.1.2.3"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertGlobalRootG2.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertGlobalRootG2.crt"
+            ],
+            "not_before_unix": 1617062400,
+            "not_after_unix": 1932595199,
+            "sha256": "c8025f9fc65fdfc95b3ca8cc7867b9a587b5277973957917463fc813d0b625a9",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:login.salesforce.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:login.salesforce.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:login.salesforce.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "login.salesforce.com",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1815263999,
+        "id": "ced0f49f42e778ecfe21643e7a237db61832f1b8c63156f73142bd44cc01bd1b",
+        "rows": [
+          "tls:login.salesforce.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1932595199,
+        "id": "c8025f9fc65fdfc95b3ca8cc7867b9a587b5277973957917463fc813d0b625a9",
+        "rows": [
+          "tls:login.salesforce.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "login.salesforce.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

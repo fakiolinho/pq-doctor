@@ -46,6 +46,9 @@ def load_endpoints(path: Path) -> list[dict[str, Any]]:
         target = str(item.get("target") or "").strip()
         if not endpoint_id or not target:
             raise SystemExit(f"{path}: each endpoint needs id and target")
+        kind = str(item.get("kind") or "").strip()
+        if kind not in {"website", "api", "registry", "rpc"}:
+            raise SystemExit(f"{path}: endpoint {endpoint_id!r} needs kind website, api, registry or rpc")
         if endpoint_id in seen:
             raise SystemExit(f"{path}: duplicate endpoint id {endpoint_id!r}")
         seen.add(endpoint_id)
@@ -53,8 +56,10 @@ def load_endpoints(path: Path) -> list[dict[str, Any]]:
             "id": endpoint_id,
             "name": str(item.get("name") or endpoint_id),
             "category": str(item.get("category") or ""),
+            "kind": kind,
             "target": target,
             "note": str(item.get("note") or ""),
+            "region_verdict": str(item.get("region_verdict") or ""),
         })
     return out
 
@@ -137,6 +142,7 @@ def summary_markdown(run: dict[str, Any]) -> str:
         f"- endpoints probed: {len(run['results'])}",
         f"- PQ ready: {counts.get('ready', 0)}",
         f"- Not PQ ready: {counts.get('not_ready', 0)}",
+        f"- Varies by edge: {counts.get('varies_by_edge', 0)}",
         f"- Unknown: {counts.get('unknown', 0)}",
         "",
         "| Endpoint | Verdict | Key exchange |",
@@ -171,10 +177,14 @@ def main() -> int:
         raw, result = probe_one(args.binary, endpoint, args.timeout)
         raw_rel = f"endpoints/raw/{date}/{endpoint['id']}.json"
         write_json(raw_dir / f"{endpoint['id']}.json", raw)
+        if endpoint.get("region_verdict") == "varies_by_edge":
+            result["verdict"] = "varies_by_edge"
+            result["detail"] = "Default handshake varies by edge; see /data/evidence/endpoints-infura-second-tool.json"
         results.append({
             "id": endpoint["id"],
             "name": endpoint["name"],
             "category": endpoint["category"],
+            "kind": endpoint["kind"],
             "target": endpoint["target"],
             "note": endpoint["note"],
             "tested_at": tested_at,

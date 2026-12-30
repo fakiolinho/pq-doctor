@@ -49,6 +49,10 @@ asserted: []
 artifact_label: The Rocky Linux {version} test image built by pq-doctor
 cause: Rocky Linux uses the system OpenSSL build and the RHEL crypto policy. Check
   yours with `openssl version` and `update-crypto-policies --show`.
+upstream:
+  - label: "crypto-policies work item 66"
+    url: https://gitlab.com/redhat-crypto/fedora-crypto-policies/-/work_items/66
+    note: 'Alexander Sosedkin (@t184256): "PQ is intentionally opt-in on 9 through PQ subpolicy because of stability/compatibility."'
 tls_library: OpenSSL
 tls_probe: openssl version
 usage:

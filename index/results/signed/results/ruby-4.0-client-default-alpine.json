@@ -16,23 +16,76 @@
     "verdict": "ready",
     "evidence_level": "negotiated",
     "key_exchange": "X25519MLKEM768",
-    "signature": "",
+    "signature": "ML-DSA-65",
+    "signature_default": "",
+    "signature_mldsa": "ML-DSA-65",
+    "signature_algorithms": [
+      "ML-DSA-65",
+      "ML-DSA-87",
+      "ML-DSA-44",
+      "ecdsa_secp256r1_sha256",
+      "ecdsa_secp384r1_sha384",
+      "ecdsa_secp521r1_sha512",
+      "ed25519",
+      "ed448",
+      "ecdsa_brainpoolP256r1tls13_sha256",
+      "ecdsa_brainpoolP384r1tls13_sha384",
+      "ecdsa_brainpoolP512r1tls13_sha512",
+      "rsa_pss_pss_sha256",
+      "rsa_pss_pss_sha384",
+      "rsa_pss_pss_sha512",
+      "rsa_pss_rsae_sha256",
+      "rsa_pss_rsae_sha384",
+      "rsa_pss_rsae_sha512",
+      "rsa_pkcs1_sha256",
+      "rsa_pkcs1_sha384",
+      "rsa_pkcs1_sha512",
+      "ecdsa_sha224",
+      "rsa_pkcs1_sha224",
+      "dsa_sha224",
+      "dsa_sha256",
+      "dsa_sha384",
+      "dsa_sha512"
+    ],
+    "mldsa_signature_algorithms": [
+      "ML-DSA-65",
+      "ML-DSA-87",
+      "ML-DSA-44"
+    ],
+    "signature_algorithms_cert": null,
+    "mldsa_signature_algorithms_cert": null,
+    "signature_mldsa_chain": {
+      "signature_verdict": "ready",
+      "signature_detail": "TLS handshake completed with an ML-DSA-65 test certificate (ML-DSA-65 certificate key and signature, ML-DSA-65 handshake signature).",
+      "stop_point": "completed",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ML-DSA-65"
+    },
+    "signature_mixed_chain": {
+      "signature_verdict": "ready",
+      "signature_detail": "TLS handshake completed with an ML-DSA-65 leaf certificate signed by a classical ECDSA P-256 CA.",
+      "stop_point": "completed",
+      "certificate_key": "ML-DSA-65",
+      "certificate_signature": "ecdsa-with-SHA256"
+    },
+    "stop_point": "completed",
     "signature_verdict": "ready",
-    "signature_detail": "TLS handshake completed with an ML-DSA-65 test certificate (ML-DSA-65 certificate key and signature, ML-DSA-65 handshake signature).",
+    "signature_detail": "TLS handshake completed with both ML-DSA-65 test chains: all ML-DSA and ML-DSA leaf signed by a classical ECDSA P-256 CA.",
     "certificate_key": "ML-DSA-65",
     "certificate_signature": "ML-DSA-65",
     "ssh_host_keys": [],
     "detail": "TLS negotiated X25519MLKEM768",
     "finding_id": "tls:subject-8443",
-    "pq_doctor_version": "0.63.0",
-    "tested_at": "2026-12-29T08:02:28Z",
-    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52477764356",
-    "raw_report": "index/results/raw/2026-12-29/ruby-4.0-client-default-alpine.json",
+    "pq_doctor_version": "0.64.0",
+    "tested_at": "2026-12-30T13:36:47Z",
+    "run_url": "https://github.com/fakiolinho/pq-doctor/actions/runs/52760991324",
+    "raw_report": "index/results/raw/2026-12-30/ruby-4.0-client-default-alpine.json",
     "base_os": "Alpine Linux v3.25",
     "tls_library": "OpenSSL",
     "tls_library_version": "3.5.10",
     "tls_version": "OpenSSL 3.5.10 1 Dec 2026",
     "command": "pq-doctor trace-server --listen 0.0.0.0:8443\nruby /harness/clients/ruby/request.rb https://subject:8443/cdn-cgi/trace",
+    "build_flags": "",
     "test_certificate": true,
     "cnsa2_verdict": "not_ready",
     "cnsa2_detail": "TLS alert: handshake failure.",
@@ -42,20 +95,20 @@
     "fips_key_exchange": "X25519MLKEM768",
     "stale": false
   },
-  "raw_report": "raw/2026-12-29/ruby-4.0-client-default-alpine.json",
-  "raw_sha256": "043f1baa37b65f0c393cca9e91f939316ab82021cd792e7bd21f57eb8b1d238c",
+  "raw_report": "raw/2026-12-30/ruby-4.0-client-default-alpine.json",
+  "raw_sha256": "831093c12851ada0ce27dbceaf3c6babb05fe7e72bf2daf444fa0b60b1e4858b",
   "signatures": [
     {
       "algorithm": "Ed25519",
       "public_key": "public-ed25519.pem",
       "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
-      "signature": "/sIbdZSP5GB8lQBEUNwD1rp8o5l/KoNXNYCic7e55Ph8L29lsoUy8d//sTP3RoSakez6ahCus5ZqYmbGokMaDQ=="
+      "signature": "Dpcqiw0X8Q3je5buHTzG5P0WdK6mxJ0nTTN4QKnyTBrg6ppA5p/3u1C4AkWTZ2mA1tCI30K0tGNrP3ZWYSbFCA=="
     },
     {
       "algorithm": "ML-DSA-65",
       "public_key": "public-mldsa65.pem",
       "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
-      "signature": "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"
+      "signature": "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"
     }
   ]
 }

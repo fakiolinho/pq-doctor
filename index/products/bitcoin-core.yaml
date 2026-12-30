@@ -14,9 +14,25 @@ published: true
 added_at: '2026-12-29'
 protocol:
   scheme: ECDSA secp256k1
-  proposal: "BIP-361: Post Quantum Migration and Legacy Signature Sunset"
-  proposal_status: Draft (Informational)
-  proposal_source: https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki
+  proposals:
+    - title: "BIP-360: Pay-to-Merkle-Root (P2MR)"
+      status: Draft
+      source: https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki
+      checked: '2026-12-29'
+    - title: "BIP-361: Post Quantum Migration and Legacy Signature Sunset"
+      status: Draft
+      source: https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki
+      checked: '2026-12-29'
+
+node_transport:
+  - transport: v2 P2P (BIP-324)
+    scheme: secp256k1 ElligatorSwift X-only ECDH + ChaCha20-Poly1305
+    proposal: "BIP-324: Version 2 P2P Encrypted Transport Protocol"
+    proposal_status: Deployed
+    checked: '2026-12-29'
+    source: https://github.com/bitcoin/bips/blob/master/bip-0324.mediawiki
+    evidence: protocol-defined
+    note: BIP-324 notes post-quantum handshake upgrades as a possible future version feature.
 
 cases:
 - version: '32.1'

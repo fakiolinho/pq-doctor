@@ -1,0 +1,47 @@
+id: flutter-android
+name: Flutter on Android (dart:io)
+category: mobile
+homepage: https://docs.flutter.dev/
+security_contact: https://github.com/fakiolinho/pq-doctor/security/policy
+wave: 6
+line_depth: 2
+summary: Flutter dart:io HttpClient integration test on the newest measured Android
+  API level, latest two stable Flutter releases.
+published: false
+added_at: '2026-12-30'
+check_command: pq-doctor scan --online
+version_command: flutter --version
+tls_stack_kind: Decided from two captured ClientHellos after measurement.
+tls_library: Dart SDK TLS stack
+cause: Whether this client follows the operating system stack or carries a bundled
+  TLS stack is decided from two captured ClientHellos across the oldest and newest
+  measured OS versions; no cause is assumed before measurement.
+cases:
+- version: '3.50'
+  platform: system-images;android-36;google_apis;x86_64
+  role: client
+  harness: mobile-flutter
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/flutter/integration_test/client_test.dart
+  api_level: 36
+  image_flavor: google_apis
+  library_version: '3.50'
+  evidence_level: emulator
+  config: default
+  variant: api-36-google-apis
+- version: '3.47'
+  platform: system-images;android-36;google_apis;x86_64
+  role: client
+  harness: mobile-flutter
+  target: https://10.0.2.2:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/mobile/flutter/integration_test/client_test.dart
+  api_level: 36
+  image_flavor: google_apis
+  library_version: '3.47'
+  evidence_level: emulator
+  config: default
+  variant: api-36-google-apis
+asserted: []
+artifact_label: The {name} {version} mobile test case
