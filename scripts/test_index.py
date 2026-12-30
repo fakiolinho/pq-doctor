@@ -1228,12 +1228,12 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.1.1")
+        self.assertEqual(npm_pkg["version"], "1.1.2")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.1.1"', pyproject)
+        self.assertIn('version = "1.1.2"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.1.1"', init)
+        self.assertIn('__version__ = "1.1.2"', init)
         self.assertIn("def get(", init)
 
     def test_plan_chunks_matrix_under_github_job_limit(self):
