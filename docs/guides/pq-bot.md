@@ -38,12 +38,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: fakiolinho/pq-doctor/pq-bot@v0.65.3
+      - uses: fakiolinho/pq-doctor/pq-bot@v0.65.4
         with:
           mode: comment
 ```
 
-Pin the action to a release tag that contains `pq-bot/` (`v0.65.3` or newer). Copyable workflow files are in `examples/workflows/pq-bot-comment.yml` and `examples/workflows/pq-bot-upgrade.yml`.
+Pin the action to a release tag that contains `pq-bot/` (`v0.65.4` or newer). Copyable workflow files are in `examples/workflows/pq-bot-comment.yml` and `examples/workflows/pq-bot-upgrade.yml`.
 
 The workflow posts one sticky comment per pull request with:
 
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: fakiolinho/pq-doctor/pq-bot@v0.65.3
+      - uses: fakiolinho/pq-doctor/pq-bot@v0.65.4
         with:
           mode: upgrade
 ```

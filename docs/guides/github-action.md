@@ -29,7 +29,7 @@ the exact exit status.
 ```yaml
       - uses: actions/checkout@v4
       - id: pq
-        uses: fakiolinho/pq-doctor@v0.65.3
+        uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: audit
           args: >-
@@ -65,7 +65,7 @@ jobs:
   pq:
     runs-on: ubuntu-latest
     steps:
-      - uses: fakiolinho/pq-doctor@v0.65.3
+      - uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: probe
           args: --format sarif -o pq.sarif --strict https://shop.example.com https://api.example.com
@@ -91,7 +91,7 @@ third-party probe if you want to notice changes without blocking PRs:
 ```yaml
       - name: Third-party feed (non-blocking)
         continue-on-error: true
-        uses: fakiolinho/pq-doctor@v0.65.3
+        uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: probe
           args: --strict https://status.example.net
@@ -118,7 +118,7 @@ third-party probe if you want to notice changes without blocking PRs:
 ## Scan this machine on a schedule
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.3
+      - uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: scan
           args: --min-coverage 80 --fix
@@ -136,7 +136,7 @@ was nothing to judge or a declared target could not be tested (unless
 
 ```yaml
       - uses: actions/checkout@v4
-      - uses: fakiolinho/pq-doctor@v0.65.3
+      - uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: code
           args: . --strict --format sarif -o pq-code.sarif
@@ -154,7 +154,7 @@ For a non-blocking first run, omit `--strict`, or use `--min-coverage 0`. `--dif
 ## Probe a list of endpoints
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.3
+      - uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: probe
           args: --file endpoints.txt --cbom -o cbom.json
@@ -169,7 +169,7 @@ The action runs one command with arguments; it can't pipe `docker save` into
 `pq-doctor image`. Install first, then use a shell step:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.3
+      - uses: fakiolinho/pq-doctor@v0.65.4
         with:
           install-only: "true"
       - run: docker save my-app:${{ github.sha }} | pq-doctor image - --strict
@@ -184,7 +184,7 @@ jobs:
   pq:
     permissions:
       contents: write
-    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.3
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.4
     with:
       targets: https://shop.example.com https://api.example.com
 ```
@@ -195,9 +195,9 @@ jobs:
 
 ## Pinning
 
-`uses: fakiolinho/pq-doctor@v0.65.3` pins the action to the release tag. For a
+`uses: fakiolinho/pq-doctor@v0.65.4` pins the action to the release tag. For a
 fully immutable pin, use the tag's commit SHA. `version` pins the binary; it
-defaults to the version in the action ref (`v0.65.3` installs `0.65.4`), so the
+defaults to the version in the action ref (`v0.65.4` installs `0.65.4`), so the
 action ref and the binary stay in lockstep. Set `version` explicitly when the
 action ref isn't a version tag (a branch or a commit SHA).
 

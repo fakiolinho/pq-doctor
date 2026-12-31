@@ -3261,9 +3261,11 @@ class IndexTests(unittest.TestCase):
         self.assertIn("## Citing", readme)
         self.assertIn("index/CITATION.cff", readme)
         self.assertIn(
-            "[![DOI](https://zenodo.org/badge/github/1484860669.svg)](https://doi.org/10.5281/zenodo.25815052)",
+            '<a href="https://github.com/marketplace/actions/pq-doctor"><img alt="GitHub Marketplace" src="https://img.shields.io/badge/GitHub%20Marketplace-pq--doctor-blue?logo=github"></a>\n'
+            '  <a href="https://doi.org/10.5281/zenodo.25815052"><img alt="DOI" src="https://zenodo.org/badge/github/1484860669.svg"></a>',
             readme,
         )
+        self.assertNotIn("\n[![DOI]", readme)
         self.assertIn("https://doi.org/10.5281/zenodo.25815052", readme)
         how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
         self.assertIn("Cite one measured row", how)

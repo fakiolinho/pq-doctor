@@ -58,7 +58,7 @@ or concrete next step without opening the raw log:
 
 ```yaml
       - uses: actions/checkout@v4
-      - uses: fakiolinho/pq-doctor@v0.65.3
+      - uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: audit
           args: >-
@@ -70,7 +70,7 @@ or concrete next step without opening the raw log:
 Or probe a list of endpoints without a repository:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.3
+      - uses: fakiolinho/pq-doctor@v0.65.4
         with:
           command: probe
           args: --strict https://shop.example.com https://api.example.com
@@ -147,7 +147,7 @@ To download the binary yourself, check it the same way. Never install a tarball 
 ```yaml
       - name: Install pq-doctor (checked against SHA256SUMS)
         run: |
-          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.65.3
+          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.65.4
           curl -sSfLO "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
           curl -sSfLO "$base/SHA256SUMS"
           sha256sum --check --ignore-missing SHA256SUMS
@@ -170,7 +170,7 @@ jobs:
   pq:
     permissions:
       contents: write
-    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.3
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.4
     with:
       targets: https://shop.example.com https://api.example.com
       # min-coverage: 90   # default 100
@@ -179,7 +179,7 @@ jobs:
       # version: 0.65.4    # default: the same release as the workflow
 ```
 
-This section ships with `v0.65.3`: the reusable workflow is pinned to that tag, and `version` defaults to the same release. Pin `version` separately if you want a different scanner release.
+This section ships with `v0.65.4`: the reusable workflow is pinned to that tag, and `version` defaults to the same release. Pin `version` separately if you want a different scanner release.
 
 ```md
 [![post-quantum](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/badges/pq.json)](https://github.com/OWNER/REPO/actions/workflows/post-quantum.yml)

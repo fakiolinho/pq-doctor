@@ -27,9 +27,8 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="https://artifacthub.io/packages/helm/pq-doctor/pq-doctor"><img alt="Artifact Hub" src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/pq-doctor"></a>
   <a href="https://github.com/marketplace/actions/pq-doctor"><img alt="GitHub Marketplace" src="https://img.shields.io/badge/GitHub%20Marketplace-pq--doctor-blue?logo=github"></a>
+  <a href="https://doi.org/10.5281/zenodo.25815052"><img alt="DOI" src="https://zenodo.org/badge/github/1484860669.svg"></a>
 </p>
-
-[![DOI](https://zenodo.org/badge/github/1484860669.svg)](https://doi.org/10.5281/zenodo.25815052)
 
 <!-- screenshot:scan -->
 <p align="center"><img src="docs/assets/scan.svg" alt="pq-doctor scan on Ubuntu 24.04 with nginx, PHP, PostgreSQL and Asterisk: 2 PQ ready, 8 not PQ ready, 1 info" width="860"></p>
@@ -296,7 +295,7 @@ The [composite action](https://fakiolinho.github.io/pq-doctor/guides/github-acti
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: fakiolinho/pq-doctor@v0.65.3
+- uses: fakiolinho/pq-doctor@v0.65.4
   with:
     command: audit
     args: >-
