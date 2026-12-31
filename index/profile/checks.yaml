@@ -1,79 +1,235 @@
-profile_version: "1.0"
+profile_version: "1.1"
+result_values: ["pass", "fail", "not_tested", "could_not_test", "interop_gap", "not_applicable"]
+dated_result_values: ["pass", "fail", "deprecated", "not_tested", "could_not_test", "interop_gap", "not_applicable"]
 checks:
   - id: K1
     level: "1"
+    group: "K"
     title: Default negotiation
     applies_to: both
-    pass_condition: "Default settings on both sides select a hybrid or pure ML-KEM group."
-    required_evidence: "Measured default handshake with negotiated key-exchange group (pq-doctor verdict and key_exchange, raw report)."
-    source_fields: ["verdict", "key_exchange", "evidence_level", "raw_report"]
+    protocols: ["tls", "ssh", "ike"]
+    pass_condition: "Default settings on both sides select a hybrid or pure ML-KEM group. For SSH, the result records `method` so mlkem768x25519 and sntrup761x25519 are told apart."
+    required_evidence: "Measured default handshake with negotiated key-exchange group (pq-doctor verdict and key_exchange, raw report); for SSH, the selected method name."
+    source_fields: ["verdict", "key_exchange", "method", "evidence_level", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: K2
     level: "1"
+    group: "K"
     title: Post-quantum only offer
     applies_to: both
-    pass_condition: "Servers: accepts a ClientHello with only PQ groups. Clients: completes against a server that accepts only post-quantum groups; pq_only_offer reports whether the client's own ClientHello offered only PQ groups."
-    required_evidence: "Stored PQ-only handshake result for the row (separate from the default handshake), with raw ClientHello/ServerHello and pcap."
-    source_fields: ["pq_only_handshake", "raw_report"]
+    protocols: ["tls"]
+    pass_condition: "Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups."
+    required_evidence: "Stored PQ-only handshake result for the row (separate from the default handshake), with raw ClientHello/ServerHello and pcap; for clients, the recorded pq_only_offer value."
+    source_fields: ["pq_only_handshake", "pq_only_offer", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: K3
     level: "1"
+    group: "K"
     title: Retry path
     applies_to: both
+    protocols: ["tls"]
     pass_condition: "Hybrid in supported_groups with only a classical key share leads to HelloRetryRequest and then the hybrid."
     required_evidence: "Stored handshake trace showing hybrid in supported_groups, classical-only key_share, HelloRetryRequest, then hybrid ServerHello."
     source_fields: ["retry_handshake", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: K4
     level: "1"
+    group: "K"
     title: Higher parameter sets
     applies_to: both
+    protocols: ["tls", "ssh"]
     pass_condition: "MLKEM1024 or SecP384r1MLKEM1024 is negotiated when offered."
     required_evidence: "Stored handshake at MLKEM1024 or SecP384r1MLKEM1024, or refusal evidence where that offer was made."
     source_fields: ["cnsa2_key_exchange", "cnsa2_verdict", "cnsa2_detail", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: A1
     level: "2"
+    group: "A"
     title: Offers ML-DSA
     applies_to: client
+    protocols: ["tls"]
     pass_condition: "signature_algorithms lists an ML-DSA scheme (0x0904, 0x0905 or 0x0906)."
     required_evidence: "Captured ClientHello signature_algorithms and mldsa_signature_algorithms lists for the client."
     source_fields: ["signature_algorithms", "mldsa_signature_algorithms", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: A2
     level: "2"
+    group: "A"
     title: Verifies an all ML-DSA chain
     applies_to: client
+    protocols: ["tls"]
     pass_condition: "Client completes a handshake with an all ML-DSA chain."
     required_evidence: "Stored all-ML-DSA chain handshake result and captured server trace; disagreement between peers is interop_gap."
     source_fields: ["signature_mldsa_chain", "signature_verdict", "interop_gap_evidence", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: A3
     level: "2"
+    group: "A"
     title: Verifies a mixed chain
     applies_to: client
-    pass_condition: "Client completes a handshake with an ML-DSA leaf signed by a classical CA."
-    required_evidence: "Stored mixed-chain handshake result and captured server trace."
-    source_fields: ["signature_mixed_chain", "raw_report"]
+    protocols: ["tls"]
+    pass_condition: "Client completes a handshake with an ML-DSA leaf signed by a classical CA whose key is P-384 or RSA 3072 or larger (`test_chain.ca_key`)."
+    required_evidence: "Stored mixed-chain handshake result and captured server trace; the test chain records `test_chain.ca_key` as P-384 or RSA 3072 or larger."
+    source_fields: ["signature_mixed_chain", "test_chain", "test_chain.ca_key", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: A4
     level: "2"
+    group: "A"
     title: Presents an ML-DSA certificate and signs CertificateVerify with ML-DSA
     applies_to: server
+    protocols: ["tls"]
     pass_condition: "Server presents an ML-DSA certificate and signs CertificateVerify with ML-DSA."
     required_evidence: "Stored ML-DSA certificate handshake result and certificate/handshake signature evidence."
     source_fields: ["signature_mldsa", "signature_verdict", "certificate_key", "certificate_signature", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: A5
     level: "2"
+    group: "A"
     title: Mutual TLS
     applies_to: both
+    protocols: ["tls"]
     pass_condition: "Client presents an ML-DSA client certificate and server verifies one, one result per direction."
     required_evidence: "Stored mutual-TLS handshake with ML-DSA client certificate in both directions and chain fingerprints."
     source_fields: ["mtls_handshake", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: A6
     level: "2"
+    group: "A"
     title: All parameter sets
     applies_to: both
+    protocols: ["tls"]
     pass_condition: "A2 for clients or A4 for servers holds at ML-DSA-44, ML-DSA-65 and ML-DSA-87."
     required_evidence: "Three stored results, one per ML-DSA parameter set, with chain PEM/fingerprints."
     source_fields: ["signature_mldsa_chain", "signature_mldsa", "raw_report"]
+    dated: false
+    measurable_now: true
   - id: R1
     level: robustness
+    group: "R"
     title: Clean failure
     applies_to: both
+    protocols: ["tls"]
     pass_condition: "When a check fails, the peer sent a named TLS alert; close, reset, timeout or non-TLS reply is a fail. Not applicable when no check failed."
     required_evidence: "Named TLS alert recorded in the failure evidence; absence of a named alert makes R1 not tested unless close/reset/timeout is recorded."
     source_fields: ["detail", "signature_detail", "cnsa2_detail", "raw_report"]
+    dated: false
+    measurable_now: true
+  - id: C1
+    group: "C"
+    title: Key exchange classical tier
+    applies_to: both
+    protocols: ["tls", "ssh", "ike"]
+    pass_condition: "Negotiated group is an ML-KEM hybrid or pure ML-KEM, or a classical group with NIST status acceptable on the judging date."
+    required_evidence: "Stored default key-exchange group plus the NIST classical-tier result with as_of and catalog_version; IKE group evidence where applicable."
+    source_fields: ["key_exchange", "ike_groups", "as_of", "catalog_version", "raw_report"]
+    dated: true
+    measurable_now: true
+  - id: C2
+    group: "C"
+    title: Key and handshake signature tier
+    applies_to: server
+    protocols: ["tls"]
+    pass_condition: "Leaf key and handshake signature algorithm acceptable on the judging date."
+    required_evidence: "Stored leaf certificate key and handshake signature algorithms plus the NIST classical-tier result with as_of and catalog_version."
+    source_fields: ["certificate_key", "signature", "as_of", "catalog_version", "raw_report"]
+    dated: true
+    measurable_now: true
+  - id: C3
+    group: "C"
+    title: Chain tier
+    applies_to: server
+    protocols: ["tls"]
+    pass_condition: "Every CA key in the served chain is acceptable on the judging date. Record `p256_ca_in_chain`. Where `p256_ca_in_chain` is true and the row is a public web endpoint, record the Chrome date 2027-03-15."
+    required_evidence: "Served certificate chain keys and the NIST classical-tier result with as_of and catalog_version; `p256_ca_in_chain`; for public web endpoints with `p256_ca_in_chain` true, the Chrome date 2027-03-15."
+    source_fields: ["chain", "p256_ca_in_chain", "public_web_endpoint", "chrome_date", "as_of", "catalog_version", "raw_report"]
+    dated: true
+    measurable_now: true
+  - id: C4
+    group: "C"
+    title: Classical fallback preference
+    applies_to: client
+    protocols: ["tls"]
+    pass_condition: "Against a classical-only reference server offering X25519, secp256r1 and secp384r1, the client selects secp384r1 or larger."
+    required_evidence: "Stored handshake against a classical-only reference server offering X25519, secp256r1 and secp384r1, with selected group and supported_groups order."
+    source_fields: ["selected_group", "supported_groups", "reference_peers", "raw_report"]
+    dated: false
+    measurable_now: true
+  - id: C5
+    group: "C"
+    title: Mitigate-now algorithms
+    applies_to: both
+    protocols: ["tls", "ssh", "ike"]
+    pass_condition: "No DSA, no IKE groups 22 to 24, no finite-field group under 2048 bits offered or accepted."
+    required_evidence: "Stored handshake, certificate/SSH key and IKE evidence able to show what was offered or accepted; absence of TLS 1.2 or IKE evidence is not_tested, not pass."
+    source_fields: ["certificate_key", "signature", "ssh_host_keys", "key_exchange", "ike_groups", "raw_report"]
+    dated: false
+    measurable_now: true
+  - id: S1
+    group: "S"
+    title: Offers a post-quantum host key
+    applies_to: server
+    protocols: ["ssh"]
+    pass_condition: "Offers a composite ML-DSA host key type."
+    required_evidence: "Stored SSH KEXINIT host-key algorithm list from an OpenSSH 10.6 or later reference peer with a composite ML-DSA host key type."
+    source_fields: ["ssh_host_keys", "raw_report"]
+    dated: false
+    measurable_now: true
+  - id: S2
+    group: "S"
+    title: Verifies a post-quantum host key
+    applies_to: client
+    protocols: ["ssh"]
+    pass_condition: "Completes against a server offering only that type."
+    required_evidence: "Stored SSH handshake completion against a server offering only the composite ML-DSA host key type."
+    source_fields: ["ssh_handshake", "host_key_verification", "raw_report"]
+    dated: false
+    measurable_now: true
+  - id: S3
+    group: "S"
+    title: Post-quantum user authentication
+    applies_to: both
+    protocols: ["ssh"]
+    pass_condition: "Login with a composite ML-DSA user key succeeds."
+    required_evidence: "Stored SSH user-authentication login transcript with a composite ML-DSA user key."
+    source_fields: ["user_auth_handshake", "raw_report"]
+    dated: false
+    measurable_now: true
+  - id: M1
+    group: "M"
+    title: Merkle Tree Certificate, client
+    applies_to: client
+    protocols: ["tls"]
+    pass_condition: "Client verifies a Merkle Tree Certificate."
+    required_evidence: "Stored handshake where the client verifies a Merkle Tree Certificate chain."
+    source_fields: ["certificate_chain", "raw_report"]
+    dated: false
+    measurable_now: false
+  - id: M2
+    group: "M"
+    title: Merkle Tree Certificate, server
+    applies_to: server
+    protocols: ["tls"]
+    pass_condition: "Server presents a Merkle Tree Certificate."
+    required_evidence: "Stored handshake where the server presents a Merkle Tree Certificate."
+    source_fields: ["certificate_chain", "raw_report"]
+    dated: false
+    measurable_now: false
+  - id: M3
+    group: "M"
+    title: Merkle Tree Certificate, issuance by an ACME client
+    applies_to: client
+    protocols: ["tls", "acme"]
+    pass_condition: "An ACME client obtains a Merkle Tree Certificate."
+    required_evidence: "Stored ACME issuance transcript showing a Merkle Tree Certificate issued to the client."
+    source_fields: ["acme_issuance", "raw_report"]
+    dated: false
+    measurable_now: false

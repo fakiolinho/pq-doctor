@@ -126,7 +126,10 @@ def build_tables(latest: dict[str, Any] | None = None) -> dict[str, Any]:
     tls_libraries = _table(library_rows, ["library", "count"])
 
     # g. per check: applicable, pass, fail, not_tested (plus extra result counts in JSON)
-    check_defs = index_profile.load_checks()
+    check_defs = [
+        item for item in index_profile.load_checks()
+        if any(isinstance((row.get("checks") or {}).get(str(item["id"])), dict) for row in rows)
+    ]
     check_rows = []
     for item in check_defs:
         cid = str(item["id"])

@@ -14,12 +14,22 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILE_DIR = ROOT / "index" / "profile"
 CHECKS_PATH = PROFILE_DIR / "checks.yaml"
 PROFILE_VERSION = "1.0"
+PROFILE_DEFINITIONS_VERSION = "1.1"
+LEGACY_CHECK_IDS = ("K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1")
 
 
-def load_checks(path: Path = CHECKS_PATH) -> list[dict[str, Any]]:
+def load_profile_version(path: Path = CHECKS_PATH) -> str:
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return str(data.get("profile_version") or PROFILE_VERSION) if isinstance(data, dict) else PROFILE_VERSION
+
+
+def load_checks(path: Path = CHECKS_PATH, *, include_draft: bool = False) -> list[dict[str, Any]]:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     checks = data.get("checks") if isinstance(data, dict) else data
-    return list(checks or [])
+    checks = list(checks or [])
+    if include_draft:
+        return checks
+    return [check for check in checks if not check.get("draft")]
 
 
 def _evidence_keys(row: dict[str, Any]) -> list[str]:
@@ -345,6 +355,9 @@ def map_row(row: dict[str, Any], product: dict[str, Any] | None, checks_def: lis
     checks_def = checks_def or load_checks()
     import index_lib as lib
 
+    profile_version = str(row.get("profile_version") or PROFILE_VERSION)
+    if profile_version != PROFILE_DEFINITIONS_VERSION:
+        checks_def = [item for item in checks_def if str(item.get("id")) in LEGACY_CHECK_IDS]
     transport = True
     if product is not None:
         transport = lib.measurement_kind(product) != "transaction-signatures"
@@ -382,7 +395,7 @@ def map_row(row: dict[str, Any], product: dict[str, Any] | None, checks_def: lis
                 "controls_passed": None,
             }
     role = str(row.get("role") or "")
-    row["profile_version"] = PROFILE_VERSION
+    row["profile_version"] = profile_version
     row["checks"] = checks_payload
     row["levels"] = _compute_levels(checks_payload, checks_def, role)
     return row

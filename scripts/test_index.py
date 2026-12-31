@@ -979,21 +979,77 @@ class IndexTests(unittest.TestCase):
         self.assertIn("Readiness is not in version order here", page)
 
     def test_profile_checks_mapping_and_rows(self):
-        ids = ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
-        checks = yaml.safe_load((ROOT / "index/profile/checks.yaml").read_text(encoding="utf-8"))["checks"]
+        import index_profile
+
+        legacy_ids = ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
+        ids = legacy_ids + [
+            "C1", "C2", "C3", "C4", "C5",
+            "S1", "S2", "S3",
+            "M1", "M2", "M3",
+        ]
+        document = yaml.safe_load((ROOT / "index/profile/checks.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(document["profile_version"], "1.1")
+        self.assertEqual(index_profile.load_profile_version(), "1.1")
+        self.assertEqual(
+            document["result_values"],
+            ["pass", "fail", "not_tested", "could_not_test", "interop_gap", "not_applicable"],
+        )
+        self.assertIn("deprecated", document["dated_result_values"])
+        checks = document["checks"]
         self.assertEqual([c["id"] for c in checks], ids)
+        by_id = {c["id"]: c for c in checks}
         for check in checks:
-            for field in ("level", "title", "applies_to", "pass_condition", "required_evidence", "source_fields"):
-                self.assertTrue(check.get(field), check.get("id"))
+            for field in (
+                "id", "group", "title", "applies_to", "protocols", "pass_condition",
+                "required_evidence", "source_fields", "dated", "measurable_now",
+            ):
+                self.assertIn(field, check, check.get("id"))
+            self.assertTrue(check.get("title"), check.get("id"))
+            self.assertTrue(check.get("pass_condition"), check.get("id"))
+            self.assertTrue(check.get("required_evidence"), check.get("id"))
+            self.assertIsInstance(check.get("protocols"), list, check.get("id"))
+            self.assertTrue(check["protocols"], check.get("id"))
+            self.assertIsInstance(check.get("source_fields"), list, check.get("id"))
+            self.assertTrue(check["source_fields"], check.get("id"))
+            self.assertIn(check["applies_to"], ("both", "client", "server"), check.get("id"))
+            self.assertIsInstance(check["dated"], bool, check.get("id"))
+            self.assertIsInstance(check["measurable_now"], bool, check.get("id"))
+        for legacy in legacy_ids:
+            self.assertTrue(by_id[legacy].get("level"), legacy)
+        self.assertEqual({by_id[c]["group"] for c in ("C1", "C2", "C3", "C4", "C5")}, {"C"})
+        self.assertEqual({by_id[c]["group"] for c in ("S1", "S2", "S3")}, {"S"})
+        self.assertEqual({by_id[c]["group"] for c in ("M1", "M2", "M3")}, {"M"})
+        self.assertEqual({by_id[c]["dated"] for c in ("C1", "C2", "C3")}, {True})
+        self.assertFalse(any(by_id[c]["dated"] for c in ids if c not in ("C1", "C2", "C3")))
+        self.assertEqual({by_id[c]["measurable_now"] for c in ("M1", "M2", "M3")}, {False})
+        self.assertTrue(all(by_id[c]["measurable_now"] for c in ids if c not in ("M1", "M2", "M3")))
+        self.assertIn("P-384", by_id["A3"]["pass_condition"])
+        self.assertIn("RSA 3072", by_id["A3"]["pass_condition"])
+        self.assertIn("test_chain.ca_key", by_id["A3"]["pass_condition"])
+        self.assertIn("test_chain.ca_key", by_id["A3"]["source_fields"])
+        self.assertIn("Server: accepts a ClientHello that offers only post-quantum groups", by_id["K2"]["pass_condition"])
+        self.assertIn("Client: completes against a server that accepts only post-quantum groups", by_id["K2"]["pass_condition"])
+        self.assertIn("pq_only_offer", by_id["K2"]["pass_condition"])
+        self.assertIn("pq_only_offer", by_id["K2"]["source_fields"])
+        self.assertIn("method", by_id["K1"]["source_fields"])
+        self.assertIn("mlkem768x25519", by_id["K1"]["pass_condition"])
+        self.assertIn("sntrup761x25519", by_id["K1"]["pass_condition"])
+        self.assertIn("p256_ca_in_chain", by_id["C3"]["pass_condition"])
+        self.assertIn("2027-03-15", by_id["C3"]["pass_condition"])
+        self.assertIn("IKE groups 22 to 24", by_id["C5"]["pass_condition"])
         mapping = (ROOT / "index/profile/MAPPING.md").read_text(encoding="utf-8")
+        self.assertIn("Profile version: **1.1**", mapping)
         for cid in ids:
             self.assertIn(f"| {cid} |", mapping)
+        self.assertIn("## Applicability matrix", mapping)
+        for phrase in ("TLS-only products", "SSH products", "Blockchain", "all 22 checks are"):
+            self.assertIn(phrase, mapping)
         latest = lib.load_results()
         for row in latest["results"]:
             self.assertEqual(row.get("profile_version"), "1.0", row["key"])
-            self.assertEqual(set((row.get("checks") or {}).keys()), set(ids), row["key"])
+            self.assertEqual(set((row.get("checks") or {}).keys()), set(legacy_ids), row["key"])
             self.assertEqual(set((row.get("levels") or {}).keys()), {"1", "2"}, row["key"])
-            for cid in ids:
+            for cid in legacy_ids:
                 payload = row["checks"][cid]
                 self.assertIn(payload["result"], ("pass", "fail", "not_tested", "not_applicable", "could_not_test", "interop_gap"))
                 self.assertIn("evidence", payload)
@@ -1007,23 +1063,84 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(v1["profile_version"], "1.0")
         for p in v1["products"]:
             for case_row in p["cases"]:
-                self.assertEqual(set(case_row["checks"]), set(ids))
+                self.assertEqual(set(case_row["checks"]), set(legacy_ids))
                 self.assertIn("levels", case_row)
         gap = (ROOT / "index/results/evidence/gap-report-v2.md").read_text(encoding="utf-8")
         self.assertIn("## Per-check coverage", gap)
         self.assertIn("| K1 |", gap)
         site = build_index_site.SITE
         profile_page = (site / "profile" / "index.html").read_text(encoding="utf-8")
+        for cid in legacy_ids:
+            self.assertIn(cid, profile_page)
+            self.assertIn(by_id[cid]["title"], profile_page)
+        render = build_index_site.render_profile_page(
+            checks, {"pq_doctor_version": "0.65.4"}, "https://postquantumindex.org/", []
+        )
         for check in checks:
-            self.assertIn(check["id"], profile_page)
-            self.assertIn(check["title"], profile_page)
+            self.assertIn(check["id"], render)
+            self.assertIn(check["title"], render)
         self.assertIn('class="cite-this"', profile_page)
         php_page = (site / "php" / "8.1" / "index.html").read_text(encoding="utf-8")
         self.assertIn('class="check-grid"', php_page)
-        for cid in ids:
+        for cid in legacy_ids:
             self.assertIn(f'data-check="{cid}"', php_page)
         self.assertIn("Not tested", php_page)
         self.assertIn('class="level-summary"', php_page)
+
+    def test_profile_1_1_schema_allows_twenty_two_checks_and_dated_results(self):
+        import copy
+        import index_ci
+
+        legacy_ids = ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
+        new_ids = ["C1", "C2", "C3", "C4", "C5", "S1", "S2", "S3", "M1", "M2", "M3"]
+        latest = lib.load_results()
+        row = copy.deepcopy(latest["results"][0])
+        base = {
+            "result": "not_tested",
+            "evidence": [],
+            "peers": [],
+            "repeats": 1,
+            "controls_passed": None,
+        }
+        checks = {}
+        for cid in legacy_ids + new_ids:
+            payload = dict(base)
+            if cid == "K1":
+                payload.update(result="pass", method="mlkem768x25519-sha256")
+            if cid == "K2":
+                payload.update(result="not_tested", pq_only_offer=False)
+            if cid == "A3":
+                payload.update(result="pass", test_chain={"ca_key": "P-384"})
+            if cid == "C1":
+                payload.update(result="pass", as_of="2026-12-31", catalog_version="0.1.0")
+            if cid == "C2":
+                payload.update(result="deprecated", changes_on="2028-01-01", as_of="2026-12-31", catalog_version="0.1.0")
+            if cid == "C3":
+                payload.update(result="pass", as_of="2026-12-31", catalog_version="0.1.0", p256_ca_in_chain=False)
+            checks[cid] = payload
+        row["profile_version"] = "1.1"
+        row["checks"] = checks
+        validator = index_ci.load_validator(lib.INDEX_DIR / "schema" / "result.schema.json")
+        document = {"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [row]}
+        self.assertEqual(list(validator.iter_errors(document)), [])
+        broken = copy.deepcopy(row)
+        del broken["checks"]["C1"]["as_of"]
+        self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
+        broken = copy.deepcopy(row)
+        del broken["checks"]["C2"]["changes_on"]
+        self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
+        broken = copy.deepcopy(row)
+        broken["checks"]["C4"]["result"] = "deprecated"
+        self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
+        broken = copy.deepcopy(row)
+        del broken["checks"]["M3"]
+        self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
+        v1 = copy.deepcopy(lib.current_data_v1())
+        case = v1["products"][0]["cases"][0]
+        case["profile_version"] = "1.1"
+        case["checks"] = checks
+        data_validator = index_ci.load_validator(lib.INDEX_DIR / "schema" / "data_v1.schema.json")
+        self.assertEqual(list(data_validator.iter_errors(v1)), [])
 
     def test_staged_profile_checks_are_structured_and_complete(self):
         import hashlib

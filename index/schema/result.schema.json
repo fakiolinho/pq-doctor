@@ -637,10 +637,21 @@
           ]
         },
         "profile_version": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "1.0",
+            "1.1"
+          ]
         },
         "checks": {
-          "type": "object"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/checks_1_0"
+            },
+            {
+              "$ref": "#/$defs/checks_1_1"
+            }
+          ]
         },
         "levels": {
           "type": "object"
@@ -672,6 +683,30 @@
             "null"
           ],
           "description": "Whether the three recorded repetitions agreed on every measured check."
+        },
+        "method": {
+          "type": "string",
+          "description": "K1 SSH selected key-exchange method when recorded on the row."
+        },
+        "pq_only_offer": {
+          "type": "boolean",
+          "description": "K2 client recorded field when stored on the row."
+        },
+        "test_chain": {
+          "$ref": "#/$defs/test_chain"
+        },
+        "as_of": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "catalog_version": {
+          "type": "string"
+        },
+        "changes_on": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -715,6 +750,341 @@
           "type": "string"
         }
       }
+    },
+    "profile_check_result": {
+      "enum": [
+        "pass",
+        "fail",
+        "not_tested",
+        "could_not_test",
+        "interop_gap",
+        "not_applicable"
+      ]
+    },
+    "dated_profile_check_result": {
+      "enum": [
+        "pass",
+        "fail",
+        "deprecated",
+        "not_tested",
+        "could_not_test",
+        "interop_gap",
+        "not_applicable"
+      ]
+    },
+    "test_chain": {
+      "type": "object",
+      "required": [
+        "ca_key"
+      ],
+      "properties": {
+        "ca_key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Classical CA key for the mixed chain (A3): P-384 or RSA 3072 bits or larger."
+        }
+      },
+      "additionalProperties": true
+    },
+    "profile_check_common": {
+      "type": "object",
+      "required": [
+        "result",
+        "evidence",
+        "peers",
+        "repeats",
+        "controls_passed"
+      ],
+      "properties": {
+        "result": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "peers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "repeats": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "controls_passed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "description": "K1 SSH: selected key-exchange method, distinguishing mlkem768x25519 from sntrup761x25519."
+        },
+        "pq_only_offer": {
+          "type": "boolean",
+          "description": "K2 client: whether the client's own ClientHello offered only post-quantum groups."
+        },
+        "test_chain": {
+          "$ref": "#/$defs/test_chain"
+        },
+        "p256_ca_in_chain": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "public_web_endpoint": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "chrome_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "C3: 2027-03-15 when p256_ca_in_chain is true on a public web endpoint."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "profile_check": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/profile_check_common"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/profile_check_result"
+            }
+          }
+        }
+      ]
+    },
+    "dated_profile_check": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/profile_check_common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "result",
+            "as_of",
+            "catalog_version"
+          ],
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/dated_profile_check_result"
+            },
+            "as_of": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "catalog_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "changes_on": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "deprecated"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "then": {
+            "required": [
+              "changes_on"
+            ],
+            "properties": {
+              "changes_on": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "checks_1_0": {
+      "type": "object",
+      "required": [
+        "K1",
+        "K2",
+        "K3",
+        "K4",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "R1"
+      ],
+      "properties": {
+        "K1": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "K2": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "K3": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "K4": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A1": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A2": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A3": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A4": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A5": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A6": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "R1": {
+          "$ref": "#/$defs/profile_check"
+        }
+      },
+      "additionalProperties": false
+    },
+    "checks_1_1": {
+      "type": "object",
+      "required": [
+        "K1",
+        "K2",
+        "K3",
+        "K4",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "R1",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "S1",
+        "S2",
+        "S3",
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "properties": {
+        "K1": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "K2": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "K3": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "K4": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A1": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A2": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A3": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A4": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A5": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "A6": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "R1": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "C4": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "C5": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "S1": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "S2": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "S3": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "M1": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "M2": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "M3": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "C1": {
+          "$ref": "#/$defs/dated_profile_check"
+        },
+        "C2": {
+          "$ref": "#/$defs/dated_profile_check"
+        },
+        "C3": {
+          "$ref": "#/$defs/dated_profile_check"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
