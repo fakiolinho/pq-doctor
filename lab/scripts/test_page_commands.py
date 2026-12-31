@@ -183,13 +183,18 @@ def main() -> int:
         env = dict(os.environ)
         env["SSL_CERT_FILE"] = str(public_root)
         env["CURL_CA_BUNDLE"] = str(public_root)
-        doctor_dir = Path(args.pq_doctor).resolve().parent
-        env["PATH"] = f"{bin_dir}:{doctor_dir}:{env.get('PATH', '')}"
+        doctor_src = Path(args.pq_doctor).resolve()
+        if not doctor_src.is_file():
+            raise AssertionError(f"pq-doctor binary not found: {doctor_src}")
+        os.symlink(doctor_src, bin_dir / "pq-doctor")
+        env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
 
         ran = 0
+        index = 0
         for hostname, blocks in host_blocks:
             for kind, command in zip(("curl", "openssl", "pq-doctor"), blocks):
-                clean = tmp / f"clean-{ran}"
+                clean = tmp / f"clean-{index}"
+                index += 1
                 clean.mkdir()
                 shell = "set -euo pipefail\n" + command
                 r = subprocess.run(
