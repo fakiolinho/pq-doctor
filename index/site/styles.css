@@ -703,6 +703,21 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .version-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem; }
 .version-card-head strong { font-family: var(--font-mono); }
 @media (max-width: 700px) {
+  .table-wrap { overflow-x: visible; border: 0; border-radius: 0; background: transparent; }
+  .table-wrap table.stack-mobile { display: block; width: 100%; border-collapse: separate; }
+  .table-wrap table.stack-mobile thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .table-wrap table.stack-mobile tbody { display: flex; flex-direction: column; gap: 0.65rem; }
+  .table-wrap table.stack-mobile tbody tr,
+  .table-wrap table.stack-mobile tbody tr:nth-child(even),
+  .table-wrap table.stack-mobile tbody tr.is-current-row { display: block; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 0.65rem; background: var(--surface); }
+  .table-wrap table.stack-mobile tbody tr td,
+  .table-wrap table.stack-mobile tbody tr th { display: grid; grid-template-columns: minmax(5.25rem, 34%) minmax(0, 1fr); gap: 0.45rem 0.7rem; align-items: start; width: auto; padding: 0.35rem 0; border: 0; background: transparent; white-space: normal; text-align: left; font-size: 0.82rem; line-height: 1.4; }
+  .table-wrap table.stack-mobile tbody tr td::before,
+  .table-wrap table.stack-mobile tbody tr th::before { content: attr(data-label); color: var(--fg-faint); font-size: 0.64rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; line-height: 1.35; padding-top: 0.08rem; }
+  .table-wrap table.stack-mobile tbody tr td[data-label=""]::before { content: none; }
+  .table-wrap table.stack-mobile tbody tr td > *,
+  .table-wrap table.stack-mobile tbody tr th > * { min-width: 0; }
+  .table-wrap table.stack-mobile tbody tr td code { white-space: normal; overflow-wrap: anywhere; }
   .site-footer { gap: 0.4rem 1rem; }
   .evidence-facts { grid-template-columns: 1fr; }
   .version-grid { grid-template-columns: 1fr; }

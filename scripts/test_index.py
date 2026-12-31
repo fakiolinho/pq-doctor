@@ -3131,6 +3131,20 @@ class IndexTests(unittest.TestCase):
         self.assertIn("html[data-theme=\"dark\"] .cite-dialog-card { background: #0b1120;", css)
         self.assertIn("html[data-theme=\"dark\"] .cite-dialog-close {", css)
 
+    def test_tables_stack_on_mobile(self):
+        js = (ROOT / "index" / "site" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function prepareResponsiveTables()", js)
+        self.assertIn('table.classList.add("stack-mobile")', js)
+        self.assertIn('cell.setAttribute("data-label"', js)
+        self.assertIn("prepareResponsiveTables();", js)
+        css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".table-wrap table.stack-mobile tbody tr td", css)
+        self.assertIn("content: attr(data-label)", css)
+        lab_js = (ROOT / "lab" / "assets" / "landing.js").read_text(encoding="utf-8")
+        self.assertIn("function prepareResponsiveTables()", lab_js)
+        lab_css = (ROOT / "lab" / "assets" / "landing.css").read_text(encoding="utf-8")
+        self.assertIn(".table-wrap table.stack-mobile tbody tr td", lab_css)
+
     def test_sidebar_scroll_position_persists_across_navigation(self):
         js = (ROOT / "index" / "site" / "app.js").read_text(encoding="utf-8")
         self.assertIn('var SIDEBAR_SCROLL_KEY = "pq-index-sidebar-scroll";', js)

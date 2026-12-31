@@ -200,6 +200,31 @@
     });
   }
 
+  function prepareResponsiveTables() {
+    Array.prototype.forEach.call(document.querySelectorAll(".table-wrap table"), function (table) {
+      if (table.getAttribute("data-stack-ready") === "1") return;
+      var headerRow = table.querySelector("thead tr");
+      if (!headerRow) return;
+      var headers = Array.prototype.map.call(headerRow.children, function (cell) {
+        return (cell.textContent || "").trim();
+      });
+      if (!headers.length) return;
+      Array.prototype.forEach.call(table.querySelectorAll("tbody tr"), function (row) {
+        var column = 0;
+        Array.prototype.forEach.call(row.children, function (cell) {
+          var span = parseInt(cell.getAttribute("colspan") || "1", 10);
+          if (isNaN(span) || span < 1) span = 1;
+          var labels = headers.slice(column, column + span).filter(Boolean);
+          if (labels.length) cell.setAttribute("data-label", labels.join(" / "));
+          else cell.setAttribute("data-label", "");
+          column += span;
+        });
+      });
+      table.classList.add("stack-mobile");
+      table.setAttribute("data-stack-ready", "1");
+    });
+  }
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
@@ -222,6 +247,7 @@
     });
 
     ensureCodeCopyButtons();
+    prepareResponsiveTables();
 
     var citeDialog = document.getElementById("cite-dialog");
     var citeDataEl = document.getElementById("cite-data");
