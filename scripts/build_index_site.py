@@ -1058,6 +1058,11 @@ def build_citation_payload(
     else:
         version_plain, version_bib = dataset_plain, dataset_bib
         version_label = f"{product['name']}, all variants"
+    def citation_item(plain: str, bib: str) -> dict[str, str]:
+        plain_html, _ = highlight_code(plain, "text")
+        bib_html, _ = highlight_code(bib, "bibtex")
+        return {"plain": plain, "bibtex": bib, "plainHtml": plain_html, "bibtexHtml": bib_html}
+
     rows: dict[str, dict[str, str]] = {}
     if target_version:
         for case, result in row_cases or []:
@@ -1065,8 +1070,7 @@ def build_citation_payload(
                 product, target_version, case, site_base, dataset_doi=dataset_doi, result=result
             )
             rows[case_row_id(product, case)] = {
-                "plain": plain,
-                "bibtex": bib,
+                **citation_item(plain, bib),
                 "label": variant_display_with_tls(result, lib.case_variant(case)),
             }
     return {
@@ -1081,9 +1085,9 @@ def build_citation_payload(
         "versionLabel": version_label,
         "productLabel": f"{product['name']}, all versions",
         "scopes": {
-            "version": {"plain": version_plain, "bibtex": version_bib},
-            "product": {"plain": product_plain, "bibtex": product_bib},
-            "dataset": {"plain": dataset_plain, "bibtex": dataset_bib},
+            "version": citation_item(version_plain, version_bib),
+            "product": citation_item(product_plain, product_bib),
+            "dataset": citation_item(dataset_plain, dataset_bib),
         },
         "rows": rows,
     }
@@ -1117,7 +1121,7 @@ def render_cite_dialog(payload: dict[str, Any]) -> str:
         '<button type="button" class="cite-tab" role="tab" id="cite-tab-bibtex" aria-controls="cite-panel" aria-selected="false" data-cite-tab="bibtex">BibTeX</button>'
         '</div>'
         '<div class="cite-panel" id="cite-panel" role="tabpanel" aria-labelledby="cite-tab-plain" tabindex="0">'
-        '<code id="cite-dialog-text"></code></div>'
+        '<pre><code id="cite-dialog-text"></code></pre></div>'
         '<div class="cite-dialog-actions">'
         '<button type="button" class="button" id="cite-copy">Copy</button>'
         '<span class="visually-hidden" id="cite-copy-status" aria-live="polite"></span>'

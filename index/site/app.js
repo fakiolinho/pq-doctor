@@ -68,6 +68,36 @@
     }
   }
 
+  function escapeCodeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function highlightJson(text) {
+    var out = "";
+    var last = 0;
+    var re = /"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b/g;
+    var match;
+    while ((match = re.exec(text)) !== null) {
+      out += escapeCodeHtml(text.slice(last, match.index));
+      var token = match[0];
+      var cls;
+      if (token.charAt(0) === '"') {
+        cls = /^\s*:/.test(text.slice(re.lastIndex)) ? "nt" : "s2";
+      } else if (token === "true" || token === "false" || token === "null") {
+        cls = "kc";
+      } else {
+        cls = "mi";
+      }
+      out += '<span class="' + cls + '">' + escapeCodeHtml(token) + "</span>";
+      last = re.lastIndex;
+    }
+    out += escapeCodeHtml(text.slice(last));
+    return out;
+  }
+
   function writeClipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       return navigator.clipboard.writeText(text);
@@ -172,7 +202,12 @@
       function updateCiteText() {
         if (!citeTextEl) return;
         var item = citeScopeItem(citeScope);
-        citeTextEl.textContent = item ? String(item[citeTab] || "") : "";
+        var html = item ? item[citeTab + "Html"] : "";
+        if (html) {
+          citeTextEl.innerHTML = String(html);
+        } else {
+          citeTextEl.textContent = item ? String(item[citeTab] || "") : "";
+        }
       }
 
       function setCiteScope(scope) {
@@ -334,7 +369,8 @@
             body.innerHTML = "";
             var pre = document.createElement("pre");
             var code = document.createElement("code");
-            code.textContent = text;
+            code.className = "language-json";
+            code.innerHTML = highlightJson(text);
             pre.appendChild(code);
             body.appendChild(pre);
             ensureCodeCopyButtons();

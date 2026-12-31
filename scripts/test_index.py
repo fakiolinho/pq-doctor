@@ -2362,6 +2362,10 @@ class IndexTests(unittest.TestCase):
         self.assertIn("title = {Post-Quantum Index: PHP 8.1, client, default, Alpine 3.21 (OpenSSL 3.3.5)}", alpine_row["bibtex"])
         self.assertIn("url = {https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine}", alpine_row["bibtex"])
         self.assertEqual(data["scopes"]["version"]["bibtex"], bib)
+        self.assertIn('class="nc"', data["scopes"]["version"]["bibtexHtml"])
+        self.assertIn('class="na"', data["scopes"]["version"]["bibtexHtml"])
+        self.assertIn('class="s"', data["scopes"]["version"]["plainHtml"])
+        self.assertIn('class="nc"', alpine_row["bibtexHtml"])
         self.assertIn("pinned", data)
         self.assertIn("rows", data)
 
@@ -2385,6 +2389,11 @@ class IndexTests(unittest.TestCase):
         self.assertIn("citeDialog.addEventListener(\"close\", restoreCiteFocus)", js)
         self.assertIn('event.key === "Escape"', js)
         self.assertIn("data-copy-row-link", js)
+        self.assertIn('item[citeTab + "Html"]', js)
+        self.assertIn("highlightJson", js)
+        self.assertIn('code.innerHTML = highlightJson(text)', js)
+        css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".cite-panel pre { margin: 0; padding: 0;", css)
         # Hash highlight uses the row id and the 2 s timeout in the browser script.
         self.assertIn("tr.case-row[data-case-row]", js)
         self.assertIn("window.setTimeout(function () {\n      row.classList.remove(\"is-hash-highlight\");\n    }, 2000)", js)
