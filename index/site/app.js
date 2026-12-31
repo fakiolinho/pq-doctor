@@ -127,6 +127,8 @@
       if (codeBlock && codeBlock.querySelector(".copy-btn")) return;
       var terminal = pre.closest(".terminal");
       if (terminal && terminal.querySelector(".copy-btn")) return;
+      // The citation dialog has one shared Copy button; do not wrap its code panel in a second card.
+      if (pre.closest(".cite-panel")) return;
       var block = document.createElement("div");
       block.className = "code-block code-auto";
       var wrapperTarget = pre;

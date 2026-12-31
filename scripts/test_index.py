@@ -2390,6 +2390,7 @@ class IndexTests(unittest.TestCase):
         self.assertIn('event.key === "Escape"', js)
         self.assertIn("data-copy-row-link", js)
         self.assertIn('item[citeTab + "Html"]', js)
+        self.assertIn('if (pre.closest(".cite-panel")) return;', js)
         self.assertIn("highlightJson", js)
         self.assertIn('code.innerHTML = highlightJson(text)', js)
         css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
