@@ -2856,7 +2856,11 @@ def mixed_make_ready_text(
         if lib.version_sort_key(candidate) <= current_key:
             continue
         candidate_rows = lib.default_variant_results(product, candidate, results)
-        if candidate_rows and all(str(result.get("verdict") or "") == "ready" for _, result in candidate_rows):
+        if (
+            candidate_rows
+            and all(str(result.get("verdict") or "") == "ready" for _, result in candidate_rows)
+            and not lib.version_confounded_with_base(product, candidate, results)
+        ):
             later_version = candidate
             break
     pieces: list[str] = []

@@ -1032,6 +1032,9 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(libs["OpenSSL"], 213)
         self.assertEqual([r["product"] for r in payload["tables"]["nonmonotonic_lines"]["rows"]], ["java", "node"])
         self.assertEqual([r["product"] for r in payload["tables"]["mixed_defaults_by_base_image"]["rows"]][:1], ["dotnet"])
+        base_change_rows = payload["tables"]["version_and_base_image_change_together"]["rows"]
+        self.assertTrue(base_change_rows)
+        self.assertTrue(all(row["version_confounded_with_base"] is True for row in base_change_rows))
 
     def test_100_product_coverage_is_complete_and_does_not_invent_results(self):
         import check_coverage_100
@@ -2646,9 +2649,19 @@ class IndexTests(unittest.TestCase):
             php_81,
         )
         dotnet_10 = (site_dir / "dotnet" / "10" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Use Ubuntu 26.04 (OpenSSL 3.5.5), or move to .NET 11+.", dotnet_10)
+        self.assertIn("Use Ubuntu 26.04 (OpenSSL 3.5.5).", dotnet_10)
+        self.assertNotIn("move to .NET 11+", dotnet_10)
         mariadb_123 = (site_dir / "mariadb" / "12.3" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Move to MariaDB 13.0+.", mariadb_123)
+        self.assertNotIn("Move to MariaDB 13.0+", mariadb_123)
+        self.assertIn("No measured base image is ready yet", mariadb_123)
+        mongodb_83 = (site_dir / "mongodb" / "8.3" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Use Ubuntu 26.04 (OpenSSL 3.5.5).", mongodb_83)
+        self.assertNotIn("move to MongoDB 9.0+", mongodb_83)
+        current_results = lib.result_map(lib.load_results()["results"])
+        self.assertTrue(lib.version_confounded_with_base(
+            next(p for p in lib.load_products() if p["id"] == "dotnet"), "11", current_results))
+        self.assertFalse(lib.version_confounded_with_base(
+            next(p for p in lib.load_products() if p["id"] == "php"), "8.2", current_results))
 
     def test_mixed_variant_cause_only_named_when_tls_versions_differ(self):
         p = product([

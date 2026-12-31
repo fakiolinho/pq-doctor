@@ -1544,6 +1544,34 @@ def default_variants_disagree(
     return len(rows) > 1 and len({str(result.get("verdict") or "unknown") for _, result in rows}) > 1
 
 
+def default_variant_base_images(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> set[str]:
+    rows = default_variant_results(product, version, results)
+    return {
+        str(result.get("base_os") or variant).strip()
+        for variant, result in rows
+        if str(result.get("base_os") or variant).strip()
+    }
+
+
+def version_confounded_with_base(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> bool:
+    """Whether a version line was measured on only one base while the product
+    has measured default rows on more than one base OS/image. Comparing that
+    version with another line would confound the version and base image."""
+    all_bases: set[str] = set()
+    for candidate in product_versions(product):
+        all_bases.update(default_variant_base_images(product, candidate, results))
+    version_bases = default_variant_base_images(product, version, results)
+    return len(all_bases) > 1 and len(version_bases) == 1
+
+
 def mixed_variant_cause_is_tls(
     product: dict[str, Any],
     version: str,

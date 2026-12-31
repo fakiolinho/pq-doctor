@@ -217,6 +217,9 @@ def build_tables(latest: dict[str, Any] | None = None) -> dict[str, Any]:
                     "product": product["id"],
                     "version": version,
                     "base_os": " / ".join(sorted(bases)),
+                    "version_confounded_with_base": lib.version_confounded_with_base(
+                        product, str(version), results
+                    ),
                 })
     base_change_rows.sort(key=lambda r: (r["product"], lib.version_sort_key(r["version"])))
     base_change_together = _table(base_change_rows, ["product", "version", "base_os"])
