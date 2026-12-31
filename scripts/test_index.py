@@ -1037,7 +1037,7 @@ class IndexTests(unittest.TestCase):
         import check_coverage_100
         data = check_coverage_100.validate()
         self.assertEqual(data["counts"], {"measured": 54, "defined_not_measured": 8, "new": 38})
-        self.assertGreaterEqual(data.get("new_defined", 0), 9)
+        self.assertGreaterEqual(data.get("new_defined", 0), 15)
         self.assertEqual(len(data["products"]), 100)
         self.assertEqual([p["rank"] for p in sorted(data["products"], key=lambda x: x["rank"])], list(range(1, 101)))
         self.assertEqual(len(data["unverified"]), 37)
@@ -1098,6 +1098,24 @@ class IndexTests(unittest.TestCase):
                 key = lib.case_key(product, case)
                 self.assertNotIn(key, results, f"unmeasured new product row must not have a result: {key}")
                 self.assertTrue(str(case.get("client_file") or required).endswith(required.split("/")[-1]), pid)
+
+    def test_new_product_batch_2_definitions_are_unpublished_and_wired(self):
+        batch = {
+            "influxdb": "harness/server-tls/influxdb/enable-tls.sh",
+            "neo4j": "harness/server-tls/neo4j/enable-tls.sh",
+            "openlitespeed": "harness/server-tls/openlitespeed/enable-tls.sh",
+            "elasticsearch": "harness/server-tls/elasticsearch/enable-tls.sh",
+            "opensearch": "harness/server-tls/opensearch/enable-tls.sh",
+            "sqlserver": "harness/server-tls/sqlserver/enable-tls.sh",
+        }
+        products = {p["id"]: p for p in lib.load_products()}
+        results = lib.result_map(lib.load_results()["results"])
+        for pid, required in batch.items():
+            product = products[pid]
+            self.assertIs(product.get("published"), False, pid)
+            self.assertTrue((ROOT / "index" / required).exists(), pid)
+            for case in product["cases"]:
+                self.assertNotIn(lib.case_key(product, case), results, pid)
 
     def test_product_support_dates_have_source_links(self):
         for p in lib.load_products():

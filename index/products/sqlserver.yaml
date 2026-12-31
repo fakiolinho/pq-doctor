@@ -1,0 +1,38 @@
+id: sqlserver
+name: Microsoft SQL Server
+category: databases
+homepage: https://www.microsoft.com/en-us/sql-server
+versions_source: https://learn.microsoft.com/en-us/sql/sql-server/sql-server-version-history
+security_contact: https://www.microsoft.com/en-us/msrc
+wave: 5
+line_depth: 1
+summary: Microsoft SQL Server on Linux, tested from the official image with TLS forced on 1433 and the bundled OpenSSL.
+check_command: pq-doctor probe mssql://your-server:1433
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Microsoft SQL Server {version} Linux Docker image
+cause: SQL Server on Linux uses the system OpenSSL loaded by the database process; the OpenSSL version in the image decides
+  the TLS groups, and TDS 8.0 is needed for TLS 1.3. Check yours with `sqlcmd -?` and `pq-doctor probe mssql://your-server:1433`.
+tls_stack_kind: Uses the OpenSSL library in the Linux image
+tls_library: OpenSSL
+tls_probe: openssl version 2>/dev/null | awk '{print $2}'
+cases:
+- version: '2025'
+  platform: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
+  role: server
+  harness: server-tls
+  target: mssql://subject:1433
+  check: mssql
+  config: default
+  variant: ubuntu2404
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://learn.microsoft.com/en-us/sql/sql-server/sql-server-version-history
+  checked: '2026-12-31'
+  versions:
+    '2025':
+      eol: null
+      support: null
+      lts: false

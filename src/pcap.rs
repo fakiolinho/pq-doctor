@@ -1018,90 +1018,7 @@ fn tls_handshakes(stream: &[u8]) -> Vec<(u8, Vec<u8>)> {
     out
 }
 
-fn is_grease(v: u16) -> bool {
-    v & 0x0f0f == 0x0a0a && v >> 8 == v & 0xff
-}
-
-#[derive(Debug, Default, Clone)]
-struct ClientHello {
-    sni: Option<String>,
-    /// supported_groups and key_share groups, GREASE left out.
-    groups: Vec<u16>,
-    shares: Vec<u16>,
-    /// What JA4 and the stack guess read; these keep GREASE values.
-    version: u16,
-    ciphers: Vec<u16>,
-    exts: Vec<u16>,
-    raw_groups: Vec<u16>,
-    sig_algs: Vec<u16>,
-    versions: Vec<u16>,
-    alpn: Option<Vec<u8>>,
-}
-
-fn u16s(b: &[u8]) -> Vec<u16> {
-    b.as_chunks::<2>().0.iter().map(|w| be16(w)).collect()
-}
-
-fn parse_client_hello(b: &[u8]) -> Option<ClientHello> {
-    let mut r = Rd(b);
-    let mut ch = ClientHello {
-        version: r.u16()?,
-        ..Default::default()
-    };
-    r.take(32)?;
-    r.vec8()?;
-    ch.ciphers = u16s(r.vec16()?);
-    r.vec8()?;
-    if r.is_empty() {
-        return Some(ch);
-    }
-    let mut ext = Rd(r.vec16()?);
-    while !ext.is_empty() {
-        let typ = ext.u16()?;
-        ch.exts.push(typ);
-        let mut body = Rd(ext.vec16()?);
-        match typ {
-            0 => {
-                let mut list = Rd(body.vec16()?);
-                while !list.is_empty() {
-                    let kind = list.u8()?;
-                    let name = list.vec16()?;
-                    if kind == 0
-                        && !name.is_empty()
-                        && name.len() <= 255
-                        && name.iter().all(|c| c.is_ascii_graphic())
-                    {
-                        ch.sni = Some(String::from_utf8_lossy(name).to_ascii_lowercase());
-                    }
-                }
-            }
-            10 => {
-                let mut list = Rd(body.vec16()?);
-                while let Some(g) = list.u16() {
-                    ch.raw_groups.push(g);
-                    if !is_grease(g) {
-                        ch.groups.push(g);
-                    }
-                }
-            }
-            13 => ch.sig_algs = u16s(body.vec16()?),
-            16 => ch.alpn = Rd(body.vec16()?).vec8().map(<[u8]>::to_vec),
-            43 => ch.versions = u16s(body.vec8()?),
-            51 => {
-                let mut list = Rd(body.vec16()?);
-                while !list.is_empty() {
-                    let g = list.u16()?;
-                    list.vec16()?;
-                    if !is_grease(g) {
-                        ch.shares.push(g);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    Some(ch)
-}
+use crate::parser::{is_grease, parse_client_hello, ClientHello};
 
 fn sha12(s: &str) -> String {
     let d = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, s.as_bytes());
@@ -1133,7 +1050,7 @@ fn ja4(ch: &ClientHello) -> String {
     let sni = if ch.exts.contains(&0) { 'd' } else { 'i' };
     let ciphers = clean(&ch.ciphers);
     let exts = clean(&ch.exts);
-    let alpn = match ch.alpn.as_deref() {
+    let alpn = match ch.alpn.first().map(Vec::as_slice) {
         Some([]) | None => "00".to_string(),
         Some(a) => {
             let (f, l) = (a[0], a[a.len() - 1]);

@@ -1,0 +1,39 @@
+id: neo4j
+name: Neo4j
+category: databases
+homepage: https://neo4j.com/
+versions_source: https://endoflife.date/api/neo4j.json
+security_contact: https://neo4j.com/security/
+wave: 6
+line_depth: 2
+summary: Neo4j Community server, tested from the official image with HTTPS enabled on 7473 and the bundled JVM JSSE provider.
+check_command: pq-doctor probe https://your-neo4j:7473
+version_command: neo4j --version
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Neo4j {version} Docker image
+cause: Neo4j uses the JDK SunJSSE provider for its HTTPS connector by default; the JDK bundled in the image decides the default
+  groups. Check yours with `neo4j --version` and `java -version`.
+tls_stack_kind: Uses the bundled JDK SunJSSE provider
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '2026.11'
+  platform: docker.io/library/neo4j:2026.11
+  role: server
+  harness: server-tls
+  target: https://subject:7473
+  check: tls
+  config: default
+  variant: official
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/neo4j.json
+  checked: '2026-12-31'
+  versions:
+    '2026.11':
+      eol: false
+      support: null
+      lts: false

@@ -1,0 +1,51 @@
+id: influxdb
+name: InfluxDB
+category: observability
+homepage: https://www.influxdata.com/products/influxdb/
+versions_source: https://endoflife.date/api/influxdb.json
+security_contact: https://www.influxdata.com/security/
+wave: 6
+line_depth: 2
+summary: InfluxDB 3 Core server, tested from the official image with HTTPS enabled on 8443 and default Rustls/TLS settings.
+check_command: pq-doctor probe https://your-influxdb:8443
+version_command: influxdb3 --version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The official InfluxDB {version} Core Docker image
+cause: InfluxDB 3 Core serves HTTPS through its Rust TLS stack; the release binary and TLS configuration decide the offered
+  groups. Check yours with `influxdb3 --version` and `pq-doctor probe https://your-influxdb:8443`.
+tls_stack_kind: Uses the bundled Rust TLS stack
+tls_library: Rustls
+tls_probe: influxdb3 --version 2>&1 | head -1 | sed -E 's/.*InfluxDB 3 Core, ([0-9.]+),.*/\1/'
+cases:
+- version: '3.12'
+  platform: docker.io/library/influxdb:3.12.4-core
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: core
+- version: '3.11'
+  platform: docker.io/library/influxdb:3.11.11-core
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: core
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/influxdb.json
+  checked: '2026-12-31'
+  versions:
+    '3.12':
+      eol: false
+      support: null
+      lts: false
+    '3.11':
+      eol: false
+      support: null
+      lts: false

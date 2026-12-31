@@ -1,0 +1,525 @@
+{
+  "info": {
+    "description": "Public post-quantum TLS test endpoints. TLS 1.3 only. A tool such as Postman or a browser sees its own handshake in the JSON, not your application's. ML-DSA and mixed hostnames use the test CA roots: add them as CA certificates in Postman to trust those chains. Source: /openapi.json on the base hostname.",
+    "name": "PQ LAB v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "event": [],
+      "name": "base \u2014 lab.postquantumindex.org",
+      "request": {
+        "description": "lab.postquantumindex.org: Landing page, docs and API description. Same groups as hello. Certificate: public; checks: K1, K3, A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"939158ba1242d076c56476959daabb74d3b0925b5cfd21924e9c75283782f8a1\",\n      \"ee90766056949c984c6d059e74cc98110a148453ae4b461c33e52fb443d41633\"\n    ],\n    \"kind\": \"public\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\",\n    \"K1\": \"pass\",\n    \"K3\": \"not_applicable\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"base\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"X25519MLKEM768 (0x11ec)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ecdsa_secp256r1_sha256 (0x0403)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:34Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 base",
+          "originalRequest": {
+            "description": "lab.postquantumindex.org: Landing page, docs and API description. Same groups as hello. Certificate: public; checks: K1, K3, A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "event": [],
+      "name": "hello \u2014 hello.lab.postquantumindex.org",
+      "request": {
+        "description": "hello.lab.postquantumindex.org: Reads back what the client offered. Server prefers hybrids. K1, K3, A1. Certificate: public; checks: K1, K3, A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "hello",
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://hello.lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"939158ba1242d076c56476959daabb74d3b0925b5cfd21924e9c75283782f8a1\",\n      \"ee90766056949c984c6d059e74cc98110a148453ae4b461c33e52fb443d41633\"\n    ],\n    \"kind\": \"public\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\",\n    \"K1\": \"pass\",\n    \"K3\": \"not_applicable\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"hello\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"X25519MLKEM768 (0x11ec)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ecdsa_secp256r1_sha256 (0x0403)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:34Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 hello",
+          "originalRequest": {
+            "description": "hello.lab.postquantumindex.org: Reads back what the client offered. Server prefers hybrids. K1, K3, A1. Certificate: public; checks: K1, K3, A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "hello",
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://hello.lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "event": [],
+      "name": "pq-only \u2014 pq-only.lab.postquantumindex.org",
+      "request": {
+        "description": "pq-only.lab.postquantumindex.org: Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2. Certificate: public; checks: K2, A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "pq-only",
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://pq-only.lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"939158ba1242d076c56476959daabb74d3b0925b5cfd21924e9c75283782f8a1\",\n      \"ee90766056949c984c6d059e74cc98110a148453ae4b461c33e52fb443d41633\"\n    ],\n    \"kind\": \"public\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\",\n    \"K2\": \"pass\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"pq-only\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"X25519MLKEM768 (0x11ec)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ecdsa_secp256r1_sha256 (0x0403)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:34Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 pq-only",
+          "originalRequest": {
+            "description": "pq-only.lab.postquantumindex.org: Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2. Certificate: public; checks: K2, A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "pq-only",
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://pq-only.lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "event": [],
+      "name": "classical \u2014 classical.lab.postquantumindex.org",
+      "request": {
+        "description": "classical.lab.postquantumindex.org: Classical groups only, negative control. Certificate: public; checks: A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "classical",
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://classical.lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"939158ba1242d076c56476959daabb74d3b0925b5cfd21924e9c75283782f8a1\",\n      \"ee90766056949c984c6d059e74cc98110a148453ae4b461c33e52fb443d41633\"\n    ],\n    \"kind\": \"public\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"X25519 (0x001d)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"X25519 (0x001d)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"classical\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"X25519 (0x001d)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ecdsa_secp256r1_sha256 (0x0403)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:34Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 classical",
+          "originalRequest": {
+            "description": "classical.lab.postquantumindex.org: Classical groups only, negative control. Certificate: public; checks: A1. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "classical",
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://classical.lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "event": [],
+      "name": "mldsa44 \u2014 mldsa44.lab.postquantumindex.org",
+      "request": {
+        "description": "mldsa44.lab.postquantumindex.org: All ML-DSA-44 chain from the test CA. A2, A6. Certificate: mldsa44; checks: A1, A2, A6. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "mldsa44",
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://mldsa44.lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"d95c6bf7edc6354d5caeb8ba5aad4792f329fa22dbd51567c28b90d50f1a6a06\",\n      \"e2462ed0be63eef9b3ea49364a2a187734b1529c526138d0d93dfb10104b521e\"\n    ],\n    \"kind\": \"mldsa44\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\",\n    \"A2\": \"pass\",\n    \"A6\": \"pass\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"mldsa44\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"X25519MLKEM768 (0x11ec)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ML-DSA-44 (0x0904)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:34Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 mldsa44",
+          "originalRequest": {
+            "description": "mldsa44.lab.postquantumindex.org: All ML-DSA-44 chain from the test CA. A2, A6. Certificate: mldsa44; checks: A1, A2, A6. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "mldsa44",
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://mldsa44.lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "event": [],
+      "name": "mldsa65 \u2014 mldsa65.lab.postquantumindex.org",
+      "request": {
+        "description": "mldsa65.lab.postquantumindex.org: All ML-DSA-65 chain from the test CA. A2, A6. Certificate: mldsa65; checks: A1, A2, A6. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "mldsa65",
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://mldsa65.lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"abaed8b2dcb78ca721c5bd2b7d6496dc27f75296272d49aa1bba91f039e41122\",\n      \"3903d10d53b470ca540159bece5fcba9b48368da0c3a09e49c631bb1d5c3c12f\"\n    ],\n    \"kind\": \"mldsa65\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\",\n    \"A2\": \"pass\",\n    \"A6\": \"pass\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"mldsa65\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"X25519MLKEM768 (0x11ec)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ML-DSA-65 (0x0905)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:34Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 mldsa65",
+          "originalRequest": {
+            "description": "mldsa65.lab.postquantumindex.org: All ML-DSA-65 chain from the test CA. A2, A6. Certificate: mldsa65; checks: A1, A2, A6. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "mldsa65",
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://mldsa65.lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "event": [],
+      "name": "mldsa87 \u2014 mldsa87.lab.postquantumindex.org",
+      "request": {
+        "description": "mldsa87.lab.postquantumindex.org: All ML-DSA-87 chain; groups limited to SecP384r1MLKEM1024 and MLKEM1024. A2, A6, K4. Certificate: mldsa87; checks: A1, A2, A6, K4. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "mldsa87",
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://mldsa87.lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"fc46321f499a052e9689d971adb66e1104e4e7ca7d9e65540003e800afc311c0\",\n      \"3180f54dbeed2d6fca65f9692081e1244cccc2e19cce714835db2d42d9a45a33\"\n    ],\n    \"kind\": \"mldsa87\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\",\n    \"A2\": \"pass\",\n    \"A6\": \"pass\",\n    \"K4\": \"pass\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"SecP384r1MLKEM1024 (0x11ed)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"SecP384r1MLKEM1024 (0x11ed)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"mldsa87\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"SecP384r1MLKEM1024 (0x11ed)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ML-DSA-87 (0x0906)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:35Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 mldsa87",
+          "originalRequest": {
+            "description": "mldsa87.lab.postquantumindex.org: All ML-DSA-87 chain; groups limited to SecP384r1MLKEM1024 and MLKEM1024. A2, A6, K4. Certificate: mldsa87; checks: A1, A2, A6, K4. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "mldsa87",
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://mldsa87.lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "event": [],
+      "name": "mixed \u2014 mixed.lab.postquantumindex.org",
+      "request": {
+        "description": "mixed.lab.postquantumindex.org: ML-DSA-65 leaf under a classical intermediate and root from the test CA. A3. Certificate: mixed; checks: A1, A3. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "url": {
+          "host": [
+            "mixed",
+            "lab",
+            "{{base_domain}}"
+          ],
+          "path": [
+            "hello.json"
+          ],
+          "protocol": "https",
+          "raw": "https://mixed.lab.{{base_domain}}/hello.json"
+        }
+      },
+      "response": [
+        {
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"chain\": {\n    \"fingerprints\": [\n      \"1d6e74e7d51355665551d0b59c94879e16d13fc1c80a1cb0fe4ac9e950f4ae3e\",\n      \"ecd646daed9e6190d5a097e767a408742c9288db0e95d99d144f5890c7994f5f\"\n    ],\n    \"kind\": \"mixed\"\n  },\n  \"checks\": {\n    \"A1\": \"pass\",\n    \"A3\": \"pass\"\n  },\n  \"client_hello\": {\n    \"alpn\": [],\n    \"cipher_suites\": [\n      \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n      \"TLS_CHACHA20_POLY1305_SHA256 (0x1303)\",\n      \"TLS_AES_128_GCM_SHA256 (0x1301)\"\n    ],\n    \"key_share_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"signature_algorithms\": [\n      \"ML-DSA-65 (0x0905)\",\n      \"ML-DSA-87 (0x0906)\",\n      \"ML-DSA-44 (0x0904)\",\n      \"ecdsa_secp256r1_sha256 (0x0403)\",\n      \"ecdsa_secp384r1_sha384 (0x0503)\",\n      \"ecdsa_secp521r1_sha512 (0x0603)\",\n      \"ed25519 (0x0807)\",\n      \"ed448 (0x0808)\",\n      \"ecdsa_sha224 (0x081a)\",\n      \"ecdsa_sha256 (0x081b)\",\n      \"ecdsa_sha384 (0x081c)\",\n      \"rsa_pss_pss_sha256 (0x0809)\",\n      \"rsa_pss_pss_sha384 (0x080a)\",\n      \"rsa_pss_pss_sha512 (0x080b)\",\n      \"rsa_pss_rsae_sha256 (0x0804)\",\n      \"rsa_pss_rsae_sha384 (0x0805)\",\n      \"rsa_pss_rsae_sha512 (0x0806)\",\n      \"rsa_pkcs1_sha256 (0x0401)\",\n      \"rsa_pkcs1_sha384 (0x0501)\",\n      \"rsa_pkcs1_sha512 (0x0601)\"\n    ],\n    \"signature_algorithms_cert\": null,\n    \"supported_groups\": [\n      \"X25519MLKEM768 (0x11ec)\"\n    ],\n    \"supported_versions\": [\n      \"TLS 1.3 (0x0304)\"\n    ]\n  },\n  \"commit\": \"44667eb420b7\",\n  \"endpoint\": \"mixed\",\n  \"negotiated\": {\n    \"cipher_suite\": \"TLS_AES_256_GCM_SHA384 (0x1302)\",\n    \"group\": \"X25519MLKEM768 (0x11ec)\",\n    \"hello_retry_request\": false,\n    \"server_signature_algorithm\": \"ML-DSA-65 (0x0905)\",\n    \"tls_version\": \"1.3\"\n  },\n  \"service\": \"pq-lab\",\n  \"time\": \"2026-12-31T11:44:35Z\",\n  \"version\": \"0.1.0\"\n}",
+          "code": 200,
+          "cookie": [],
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "name": "Captured handshake \u2014 mixed",
+          "originalRequest": {
+            "description": "mixed.lab.postquantumindex.org: ML-DSA-65 leaf under a classical intermediate and root from the test CA. A3. Certificate: mixed; checks: A1, A3. TLS 1.3 only. The JSON describes the handshake of this request, so Postman sees its own handshake.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "mixed",
+                "lab",
+                "{{base_domain}}"
+              ],
+              "path": [
+                "hello.json"
+              ],
+              "protocol": "https",
+              "raw": "https://mixed.lab.{{base_domain}}/hello.json"
+            }
+          },
+          "status": "OK"
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_domain",
+      "value": "lab.postquantumindex.org"
+    }
+  ]
+}

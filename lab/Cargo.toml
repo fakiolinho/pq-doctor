@@ -1,0 +1,21 @@
+[package]
+name = "pq-lab"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Public post-quantum TLS handshake test endpoints (hello, pq-only, classical, ML-DSA, mixed)."
+license = "MIT"
+publish = false
+build = "build.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+openssl = "0.10"
+pq-doctor = { path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "signal", "sync", "time"] }
+tokio-openssl = "0.6"
+toml = "0.8"
+utoipa = { version = "5", features = ["chrono"] }

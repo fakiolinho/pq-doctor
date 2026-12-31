@@ -1,0 +1,51 @@
+id: opensearch
+name: OpenSearch
+category: databases
+homepage: https://opensearch.org/
+versions_source: https://endoflife.date/api/opensearch.json
+security_contact: https://opensearch.org/security/
+wave: 6
+line_depth: 1
+summary: OpenSearch server, tested from the official image with HTTPS enabled on 9200 and the bundled JDK JSSE provider.
+check_command: pq-doctor probe https://your-opensearch:9200
+version_command: opensearch --version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The official OpenSearch {version} Docker image
+cause: OpenSearch uses the JDK SunJSSE provider through its HTTP TLS layer; the bundled JDK decides the default groups. Check
+  yours with `opensearch --version` and `java -version`.
+tls_stack_kind: Uses the bundled JDK SunJSSE provider
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '3'
+  platform: docker.io/opensearchproject/opensearch:3.10.1
+  role: server
+  harness: server-tls
+  target: https://subject:9200
+  check: tls
+  config: default
+  variant: official
+- version: '2'
+  platform: docker.io/opensearchproject/opensearch:2.19.9
+  role: server
+  harness: server-tls
+  target: https://subject:9200
+  check: tls
+  config: default
+  variant: official
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/opensearch.json
+  checked: '2026-12-31'
+  versions:
+    '3':
+      eol: false
+      support: true
+      lts: false
+    '2':
+      eol: false
+      support: '2025-05-06'
+      lts: false

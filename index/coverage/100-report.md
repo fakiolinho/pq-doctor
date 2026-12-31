@@ -3,7 +3,7 @@
 Source workbook: `Post-Quantum Index the 100 products.xlsx` (sheet `The 100`).
 List status: **working**; not frozen while source verification is open.
 
-Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **9** of **38** (unpublished, no results yet).
+Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **15** of **38** (unpublished, no results yet).
 
 Evidence rule: measured rows are the existing 30 Dec 2026 snapshot rows (methodology v1, mapped to profile checks); defined mobile rows have no published result yet; new products have **no verdict** and are marked `not_tested` until measured with the v2 B1-B12 evidence and all eleven profile checks.
 
@@ -79,17 +79,17 @@ Rows whose workbook popularity evidence is marked `To verify`: **37**.
 | 66 | Netty | Network library | new | `netty` | not_defined | netty-tcnative (BoringSSL) or JSSE | 0 | open |
 | 67 | gRPC | Network library | new | `grpc` | not_defined | BoringSSL in the C core | 0 | checked |
 | 68 | wget | HTTP client | new | `wget` | defined | GnuTLS on Debian and Ubuntu | 0 | open |
-| 69 | OpenLiteSpeed | Web server or proxy | new | `openlitespeed` | not_defined | BoringSSL based | 0 | checked |
+| 69 | OpenLiteSpeed | Web server or proxy | new | `openlitespeed` | defined | BoringSSL based | 0 | checked |
 | 70 | Apache Tomcat | Web server or proxy | new | `tomcat` | defined | JSSE, or OpenSSL via tomcat-native | 0 | checked |
 | 71 | Microsoft IIS | Web server or proxy | new | `iis` | not_defined | SChannel | 0 | checked |
 | 72 | Linkerd proxy | Web server or proxy | new | `linkerd` | not_defined | rustls | 0 | checked |
-| 73 | Microsoft SQL Server | Database | new | `sqlserver` | not_defined | OpenSSL on Linux | 0 | checked |
+| 73 | Microsoft SQL Server | Database | new | `sqlserver` | defined | OpenSSL on Linux | 0 | checked |
 | 74 | Oracle Database Free | Database | new | `oracle-db` | not_defined | Oracle's own TLS stack | 0 | checked |
-| 75 | Elasticsearch | Database | new | `elasticsearch` | not_defined | JSSE with Netty | 0 | checked |
-| 76 | Neo4j | Database | new | `neo4j` | not_defined | JSSE with Netty | 0 | checked |
-| 77 | OpenSearch | Database | new | `opensearch` | not_defined | JSSE | 0 | checked |
+| 75 | Elasticsearch | Database | new | `elasticsearch` | defined | JSSE with Netty | 0 | checked |
+| 76 | Neo4j | Database | new | `neo4j` | defined | JSSE with Netty | 0 | checked |
+| 77 | OpenSearch | Database | new | `opensearch` | defined | JSSE | 0 | checked |
 | 78 | Memcached | Database | new | `memcached` | defined | OpenSSL | 0 | checked |
-| 79 | InfluxDB | Database | new | `influxdb` | not_defined | Go crypto/tls (v2); Rust in v3 | 0 | checked |
+| 79 | InfluxDB | Database | new | `influxdb` | defined | Go crypto/tls (v2); Rust in v3 | 0 | checked |
 | 80 | Eclipse Mosquitto | Messaging | new | `mosquitto` | defined | OpenSSL | 0 | checked |
 | 81 | Docker Registry (distribution) | Infrastructure | new | `docker-registry` | defined | Go crypto/tls | 0 | checked |
 | 82 | Kubernetes API server | Infrastructure | new | `kubernetes-apiserver` | not_defined | Go crypto/tls | 0 | checked |

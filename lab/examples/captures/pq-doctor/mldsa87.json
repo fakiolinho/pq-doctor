@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.15",
+  "tool": "pq-doctor",
+  "version": "0.65.4",
+  "generated_at_unix": 1798717719,
+  "scope": "probe",
+  "profile": "cnsa2",
+  "asset": "127.0.0.1:8443",
+  "hostname": "warship",
+  "machine_id": "dda8260b6d0fd2be0089fb0666322db8f955ddf7ff9cb8ee7b9282c192cebbb6",
+  "os": "macOS 27.3",
+  "counts": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 0,
+    "partial": 0,
+    "not_pq": 1,
+    "unknown": 0,
+    "total": 1,
+    "percent": 0
+  },
+  "findings": [
+    {
+      "id": "tls:127.0.0.1-8443",
+      "layer": "tls 127.0.0.1:8443",
+      "status": "not_pq",
+      "detail": "TLS 1.3, takes only ML-KEM-1024; X25519MLKEM768, X25519, secp256r1 and secp384r1 did not complete; cert ML-DSA-87 (PQ), expires in 29 days; chain: 2 certificates, links verified; accepts pure ML-KEM-1024, but selects secp384r1MLKEM1024 when a client offers ML-KEM-1024 first among other groups: the CNSA 2.0 TLS profile asks for TLS 1.3 with pure ML-KEM-1024, which the server MUST select whenever a client offers it [CNSA 2.0]",
+      "check": "tls",
+      "fix": {
+        "summary": "The server doesn't select pure ML-KEM-1024 for clients that offer it, which the CNSA 2.0 TLS profile requires.",
+        "steps": [
+          {
+            "text": "nginx (built with OpenSSL 3.5+), on the listener for CNSA 2.0 clients: TLS 1.3 only, pure ML-KEM-1024 first:",
+            "code": "ssl_protocols TLSv1.3;\nssl_ecdh_curve MLKEM1024:secp384r1;"
+          },
+          {
+            "text": "Apache httpd (mod_ssl on OpenSSL 3.5+):",
+            "code": "SSLProtocol TLSv1.3\nSSLOpenSSLConfCmd Groups MLKEM1024:secp384r1"
+          },
+          {
+            "text": "Anything else on OpenSSL 3.5+: the Groups setting in openssl.cnf (system_default section; see SSL_CONF_cmd(3)):",
+            "code": "[system_default_sect]\nMinProtocol = TLSv1.3\nGroups = MLKEM1024:secp384r1"
+          },
+          {
+            "text": "This list drops ML-KEM-768 for clients that don't offer ML-KEM-1024 (most browsers and runtimes today): they get P-384 only. Serve CNSA 2.0 clients from their own listener or host, and keep X25519MLKEM768 on the general one."
+          },
+          {
+            "text": "AWS load balancers: the CNSA2 policies (ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07, …-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07) offer pure MLKEM1024. The PQ-2025-09 ones offer only hybrids, which CNSA 2.0 doesn't accept. Go's crypto/tls: Go 1.26 adds the hybrid SecP384r1MLKEM1024, which doesn't count either; check that your Go release offers pure MLKEM1024 before relying on it."
+          },
+          {
+            "text": "What CNSA 2.0 asks for, and what pq-doctor checks: https://fakiolinho.github.io/pq-doctor/guides/cnsa2/"
+          }
+        ],
+        "verify": "pq-doctor probe 127.0.0.1:8443 --profile cnsa2"
+      },
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "127.0.0.1:8443",
+        "version": "1.3",
+        "mlkem1024_key_exchange": "MLKEM1024",
+        "mlkem1024_preferred": "secp384r1MLKEM1024",
+        "mlkem768_refused": "server sent handshake_failure to a hello offering only PQ groups",
+        "tls12_refused": "server does not speak TLS 1.2",
+        "signature": "ML_DSA_87",
+        "cert": {
+          "subject": "TEST mldsa87.lab.postquantumindex.org",
+          "issuer": "PQ LAB TEST Intermediate ML-DSA-87",
+          "key_algorithm": "ML-DSA-87",
+          "signature_algorithm": "ML-DSA-87",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "mldsa87.lab.postquantumindex.org"
+          ],
+          "key_usage": [
+            "digitalSignature"
+          ],
+          "is_ca": false,
+          "ski": "279438d9a26529613647036d0f98df5e36a15179",
+          "aki": "71ae43116122bebc8f89206d2b6e8ecc7e9fe8f9",
+          "not_before_unix": 1798717454,
+          "not_after_unix": 1801309454,
+          "sha256": "fc46321f499a052e9689d971adb66e1104e4e7ca7d9e65540003e800afc311c0",
+          "pq": true
+        },
+        "chain": [
+          {
+            "subject": "TEST mldsa87.lab.postquantumindex.org",
+            "issuer": "PQ LAB TEST Intermediate ML-DSA-87",
+            "key_algorithm": "ML-DSA-87",
+            "signature_algorithm": "ML-DSA-87",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "mldsa87.lab.postquantumindex.org"
+            ],
+            "key_usage": [
+              "digitalSignature"
+            ],
+            "is_ca": false,
+            "ski": "279438d9a26529613647036d0f98df5e36a15179",
+            "aki": "71ae43116122bebc8f89206d2b6e8ecc7e9fe8f9",
+            "not_before_unix": 1798717454,
+            "not_after_unix": 1801309454,
+            "sha256": "fc46321f499a052e9689d971adb66e1104e4e7ca7d9e65540003e800afc311c0",
+            "pq": true,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "PQ LAB TEST Intermediate ML-DSA-87",
+            "issuer": "PQ LAB TEST Root ML-DSA-87",
+            "key_algorithm": "ML-DSA-87",
+            "signature_algorithm": "ML-DSA-87",
+            "key_usage": [
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "71ae43116122bebc8f89206d2b6e8ecc7e9fe8f9",
+            "aki": "20b9d606bed22cd2079122f8287f7d02537b6923",
+            "not_before_unix": 1798717454,
+            "not_after_unix": 1861789454,
+            "sha256": "3180f54dbeed2d6fca65f9692081e1244cccc2e19cce714835db2d42d9a45a33",
+            "pq": true,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "declared": true
+    }
+  ]
+}

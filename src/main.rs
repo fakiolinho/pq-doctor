@@ -46,6 +46,7 @@ mod openssl;
 mod otlp;
 mod outside;
 mod par;
+pub use pq_doctor::parser;
 mod pcap;
 mod plan;
 mod policy;

@@ -1,0 +1,63 @@
+id: elasticsearch
+name: Elasticsearch
+category: databases
+homepage: https://www.elastic.co/elasticsearch
+versions_source: https://endoflife.date/api/elasticsearch.json
+security_contact: https://www.elastic.co/security
+wave: 6
+line_depth: 2
+summary: Elasticsearch server, tested from the official image with HTTPS enabled on 9200 and the bundled JDK JSSE provider.
+check_command: pq-doctor probe https://your-elasticsearch:9200
+version_command: elasticsearch --version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Elasticsearch {version} Docker image
+cause: Elasticsearch uses the JDK SunJSSE provider through Netty for its HTTPS layer; the bundled JDK decides the default
+  TLS groups. Check yours with `elasticsearch --version` and `java -version`.
+tls_stack_kind: Uses the bundled JDK SunJSSE provider
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '9.6'
+  platform: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+  role: server
+  harness: server-tls
+  target: https://subject:9200
+  check: tls
+  config: default
+  variant: official
+- version: '9.5'
+  platform: docker.elastic.co/elasticsearch/elasticsearch:9.5.9
+  role: server
+  harness: server-tls
+  target: https://subject:9200
+  check: tls
+  config: default
+  variant: official
+- version: '8.19'
+  platform: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
+  role: server
+  harness: server-tls
+  target: https://subject:9200
+  check: tls
+  config: default
+  variant: official
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/elasticsearch.json
+  checked: '2026-12-31'
+  versions:
+    '9.6':
+      eol: false
+      support: null
+      lts: false
+    '9.5':
+      eol: false
+      support: null
+      lts: false
+    '8.19':
+      eol: '2027-07-15'
+      support: null
+      lts: false
