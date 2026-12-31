@@ -1037,7 +1037,7 @@ class IndexTests(unittest.TestCase):
         import check_coverage_100
         data = check_coverage_100.validate()
         self.assertEqual(data["counts"], {"measured": 54, "defined_not_measured": 8, "new": 38})
-        self.assertGreaterEqual(data.get("new_defined", 0), 15)
+        self.assertGreaterEqual(data.get("new_defined", 0), 19)
         self.assertEqual(len(data["products"]), 100)
         self.assertEqual([p["rank"] for p in sorted(data["products"], key=lambda x: x["rank"])], list(range(1, 101)))
         self.assertEqual(len(data["unverified"]), 37)
@@ -1107,6 +1107,22 @@ class IndexTests(unittest.TestCase):
             "elasticsearch": "harness/server-tls/elasticsearch/enable-tls.sh",
             "opensearch": "harness/server-tls/opensearch/enable-tls.sh",
             "sqlserver": "harness/server-tls/sqlserver/enable-tls.sh",
+        }
+        products = {p["id"]: p for p in lib.load_products()}
+        results = lib.result_map(lib.load_results()["results"])
+        for pid, required in batch.items():
+            product = products[pid]
+            self.assertIs(product.get("published"), False, pid)
+            self.assertTrue((ROOT / "index" / required).exists(), pid)
+            for case in product["cases"]:
+                self.assertNotIn(lib.case_key(product, case), results, pid)
+
+    def test_new_product_batch_3_definitions_are_unpublished_and_wired(self):
+        batch = {
+            "zookeeper": "harness/server-tls/zookeeper/enable-tls.sh",
+            "openldap": "harness/server-tls/openldap/enable-tls.sh",
+            "postfix": "harness/server-tls/postfix/enable-tls.sh",
+            "exim": "harness/server-tls/exim/enable-tls.sh",
         }
         products = {p["id"]: p for p in lib.load_products()}
         results = lib.result_map(lib.load_results()["results"])

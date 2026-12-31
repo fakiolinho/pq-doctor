@@ -3,7 +3,7 @@
 Source workbook: `Post-Quantum Index the 100 products.xlsx` (sheet `The 100`).
 List status: **working**; not frozen while source verification is open.
 
-Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **15** of **38** (unpublished, no results yet).
+Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **19** of **38** (unpublished, no results yet).
 
 Evidence rule: measured rows are the existing 30 Dec 2026 snapshot rows (methodology v1, mapped to profile checks); defined mobile rows have no published result yet; new products have **no verdict** and are marked `not_tested` until measured with the v2 B1-B12 evidence and all eleven profile checks.
 
@@ -97,10 +97,10 @@ Rows whose workbook popularity evidence is marked `To verify`: **37**.
 | 84 | Prometheus | Infrastructure | new | `prometheus` | defined | Go crypto/tls | 0 | checked |
 | 85 | Grafana | Infrastructure | new | `grafana` | defined | Go crypto/tls | 0 | open |
 | 86 | MinIO | Infrastructure | new | `minio` | not_defined | Go crypto/tls | 0 | open |
-| 87 | Apache ZooKeeper | Infrastructure | new | `zookeeper` | not_defined | JSSE with Netty | 0 | checked |
-| 88 | OpenLDAP | Infrastructure | new | `openldap` | not_defined | OpenSSL or GnuTLS, by distro | 0 | open |
-| 89 | Postfix | Mail | new | `postfix` | not_defined | OpenSSL | 0 | open |
-| 90 | Exim | Mail | new | `exim` | not_defined | GnuTLS on Debian | 0 | open |
+| 87 | Apache ZooKeeper | Infrastructure | new | `zookeeper` | defined | JSSE with Netty | 0 | checked |
+| 88 | OpenLDAP | Infrastructure | new | `openldap` | defined | OpenSSL or GnuTLS, by distro | 0 | open |
+| 89 | Postfix | Mail | new | `postfix` | defined | OpenSSL | 0 | open |
+| 90 | Exim | Mail | new | `exim` | defined | GnuTLS on Debian | 0 | open |
 | 91 | OpenVPN | SSH and VPN | new | `openvpn` | not_defined | OpenSSL | 0 | open |
 | 92 | Dropbear | SSH and VPN | new | `dropbear` | defined | Own implementation | 0 | open |
 | 93 | Paramiko | SSH and VPN | new | `paramiko` | not_defined | Pure Python on the cryptography package | 0 | open |

@@ -1,0 +1,39 @@
+id: exim
+name: Exim
+category: mail
+homepage: https://www.exim.org/
+versions_source: https://endoflife.date/api/exim.json
+security_contact: https://www.exim.org/static/doc/security/
+wave: 5
+line_depth: 2
+summary: Exim SMTP server from the Debian package, tested with STARTTLS on 25 and the distribution GnuTLS build.
+check_command: pq-doctor probe smtp://your-exim:25
+version_command: exim4 -bV 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The Debian {version} Exim test image built by pq-doctor
+cause: Exim on Debian links to the distribution GnuTLS library; the GnuTLS package and its priority string decide the TLS
+  groups. Check yours with `exim4 -bV` and `gnutls-cli --version`.
+tls_stack_kind: Follows the Debian GnuTLS build
+tls_library: GnuTLS
+tls_probe: dpkg-query -W -f='${Version}' libgnutls30t64 2>/dev/null | cut -d- -f1
+cases:
+- version: '4.100'
+  platform: dockerfile:index/harness/server-tls/exim/Dockerfile
+  role: server
+  harness: server-tls
+  target: smtp://subject:25
+  check: smtp
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/exim.json
+  checked: '2026-12-31'
+  versions:
+    '4.100':
+      eol: false
+      support: null
+      lts: false

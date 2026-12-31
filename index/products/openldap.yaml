@@ -1,0 +1,39 @@
+id: openldap
+name: OpenLDAP
+category: infrastructure
+homepage: https://www.openldap.org/
+versions_source: https://www.openldap.org/software/download/
+security_contact: https://www.openldap.org/security/
+wave: 5
+line_depth: 2
+summary: OpenLDAP server from the Debian package, tested with LDAPS on 636 and the distribution GnuTLS build.
+check_command: pq-doctor probe ldaps://your-openldap:636
+version_command: slapd -VV 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The Debian {version} OpenLDAP test image built by pq-doctor
+cause: On Debian, OpenLDAP links to the distribution GnuTLS library; the GnuTLS package and its priority string decide the
+  TLS groups. Check yours with `slapd -VV` and `gnutls-cli --version`.
+tls_stack_kind: Follows the Debian GnuTLS build
+tls_library: GnuTLS
+tls_probe: dpkg-query -W -f='${Version}' libgnutls30t64 2>/dev/null | cut -d- -f1
+cases:
+- version: '2.6'
+  platform: dockerfile:index/harness/server-tls/openldap/Dockerfile
+  role: server
+  harness: server-tls
+  target: ldaps://subject:636
+  check: ldaps
+  config: default
+  variant: debian-gnutls
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://www.openldap.org/software/download/
+  checked: '2026-12-31'
+  versions:
+    '2.6':
+      eol: null
+      support: null
+      lts: false

@@ -1,0 +1,63 @@
+id: zookeeper
+name: Apache ZooKeeper
+category: infrastructure
+homepage: https://zookeeper.apache.org/
+versions_source: https://endoflife.date/api/zookeeper.json
+security_contact: https://zookeeper.apache.org/security.html
+wave: 5
+line_depth: 2
+summary: Apache ZooKeeper server, tested from the official image with a TLS client port on 2281 and the bundled JVM JSSE provider.
+check_command: pq-doctor probe tls://your-zookeeper:2281
+version_command: zkServer.sh version 2>&1 | head -5
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Apache ZooKeeper {version} Docker image
+cause: ZooKeeper uses the JDK SunJSSE provider for its secure client port; the JDK bundled in the image decides the default
+  groups. Check yours with `zkServer.sh version` and `java -version`.
+tls_stack_kind: Uses the bundled JDK SunJSSE provider
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '3.10'
+  platform: docker.io/library/zookeeper:3.10.0
+  role: server
+  harness: server-tls
+  target: tls://subject:2281
+  check: tls
+  config: default
+  variant: official
+- version: '3.9'
+  platform: docker.io/library/zookeeper:3.9.7
+  role: server
+  harness: server-tls
+  target: tls://subject:2281
+  check: tls
+  config: default
+  variant: official
+- version: '3.8'
+  platform: docker.io/library/zookeeper:3.8.8
+  role: server
+  harness: server-tls
+  target: tls://subject:2281
+  check: tls
+  config: default
+  variant: official
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/zookeeper.json
+  checked: '2026-12-31'
+  versions:
+    '3.10':
+      eol: false
+      support: true
+      lts: false
+    '3.9':
+      eol: false
+      support: true
+      lts: false
+    '3.8':
+      eol: '2027-05-24'
+      support: '2026-11-24'
+      lts: false

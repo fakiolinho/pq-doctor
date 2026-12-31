@@ -1,0 +1,40 @@
+id: postfix
+name: Postfix
+category: mail
+homepage: https://www.postfix.org/
+versions_source: https://endoflife.date/api/postfix.json
+security_contact: https://www.postfix.org/security.html
+wave: 5
+line_depth: 2
+summary: Postfix SMTP server from the Debian package, tested with STARTTLS on 25 and the distribution OpenSSL build.
+check_command: pq-doctor probe smtp://your-postfix:25
+version_command: postconf -h mail_version
+published: false
+added_at: '2026-12-31'
+artifact_label: The Debian {version} Postfix test image built by pq-doctor
+cause: Postfix on Debian links to the distribution OpenSSL library; the OpenSSL package decides the TLS groups. Check yours
+  with `postconf -h mail_version` and `openssl version`.
+tls_stack_kind: Follows the Debian OpenSSL build
+tls_library: OpenSSL
+tls_probe: (dpkg-query -W -f='${Version}' libssl3t64 2>/dev/null || dpkg-query -W -f='${Version}' libssl3 2>/dev/null) | cut
+  -d- -f1
+cases:
+- version: '3.10'
+  platform: dockerfile:index/harness/server-tls/postfix/Dockerfile
+  role: server
+  harness: server-tls
+  target: smtp://subject:25
+  check: smtp
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/postfix.json
+  checked: '2026-12-31'
+  versions:
+    '3.10':
+      eol: false
+      support: null
+      lts: false
