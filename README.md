@@ -384,7 +384,7 @@ If you use pq-doctor in research, documentation or policy work, cite the softwar
 
 > Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer* (Version 0.65.4) [Computer software]. HelloWorld PC. https://doi.org/10.5281/zenodo.25815052
 
-Machine-readable software metadata is in [CITATION.cff](CITATION.cff); the [How to cite](https://fakiolinho.github.io/pq-doctor/how-to-cite/) page has BibTeX and measured-row examples. Dataset: Fakiolas, M. (2026). *Post-Quantum Index: measured post-quantum readiness of software versions* [Dataset]. HelloWorld PC. https://postquantumindex.org/data/ (CC BY 4.0; [CITATION.cff](index/CITATION.cff)).
+Machine-readable software metadata is in [CITATION.cff](CITATION.cff); the [How to cite](https://fakiolinho.github.io/pq-doctor/how-to-cite/) page has BibTeX and measured-row examples. Dataset: Fakiolas, M. (2026). *Post-Quantum Index: measured post-quantum readiness of software versions* [Dataset]. HelloWorld PC. https://postquantumindex.org/data/ DOI: https://doi.org/10.5281/zenodo.25835401 (concept DOI, all versions); version 1.1.7: https://doi.org/10.5281/zenodo.25835402 (CC BY 4.0; [CITATION.cff](index/CITATION.cff)).
 
 ## License
 

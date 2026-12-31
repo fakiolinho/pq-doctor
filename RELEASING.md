@@ -58,7 +58,7 @@ One-time owner setup:
 
 - Create the dataset record on Zenodo (or create a test record on
   `sandbox.zenodo.org` first). Provide its **concept DOI** as the repository
-  variable `ZENODO_DATASET_CONCEPT_DOI` (production) or
+  variable `ZENODO_CONCEPT_DOI` (production) or
   `ZENODO_SANDBOX_CONCEPT_DOI` (sandbox).
 - Create a Zenodo token and store it as the repository secret `ZENODO_TOKEN`
   (production) or `ZENODO_SANDBOX_TOKEN` (sandbox). Zenodo requires

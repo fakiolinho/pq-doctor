@@ -879,6 +879,14 @@ def make_data_page(
             "",
         ]
     )
+    dataset_doi = str(config.get("dataset_doi") or "").strip()
+    dataset_version_doi = str(config.get("dataset_version_doi") or "").strip()
+    dataset_version = str(config.get("dataset_version") or "").strip()
+    if dataset_doi:
+        lines.extend([f"Dataset concept DOI (all versions): https://doi.org/{dataset_doi}", ""])
+    if dataset_version_doi:
+        label = f" ({dataset_version})" if dataset_version else ""
+        lines.extend([f"Dataset version DOI{label}: https://doi.org/{dataset_version_doi}", ""])
     software_doi = str(config.get("software_doi") or "").strip()
     if software_doi:
         lines.extend([f"Measured with pq-doctor: https://doi.org/{software_doi}", ""])

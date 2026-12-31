@@ -795,6 +795,15 @@ def normalize_doi(value: Any) -> str:
     return text.strip()
 
 
+def dataset_citation_fields(config: dict[str, Any] | None) -> dict[str, str]:
+    cfg = config or {}
+    return {
+        "doi": normalize_doi(cfg.get("dataset_doi")),
+        "version_doi": normalize_doi(cfg.get("dataset_version_doi")),
+        "version": str(cfg.get("dataset_version") or "").strip(),
+    }
+
+
 def dataset_publisher(dataset_doi: Any = "") -> str:
     return "Zenodo" if normalize_doi(dataset_doi) else "HelloWorld PC"
 
@@ -821,7 +830,16 @@ def bibtex_value(value: Any) -> str:
     return str(value or "").replace("{", "").replace("}", "").replace("\n", " ")
 
 
-def dataset_citation(url: str, snapshot_date: str, short_sha: str, *, title: str = DATASET_TITLE, doi: Any = "") -> str:
+def dataset_citation(
+    url: str,
+    snapshot_date: str,
+    short_sha: str,
+    *,
+    title: str = DATASET_TITLE,
+    doi: Any = "",
+    version_doi: Any = "",
+    version: str = "",
+) -> str:
     year = citation_year(snapshot_date)
     subject = title[len("Post-Quantum Index: "):] if title.startswith("Post-Quantum Index: ") else title
     text = (
@@ -829,8 +847,14 @@ def dataset_citation(url: str, snapshot_date: str, short_sha: str, *, title: str
         f"Snapshot {snapshot_date}, sha256 {short_sha}. {url}"
     )
     doi_value = normalize_doi(doi)
+    version_doi_value = normalize_doi(version_doi)
     if doi_value:
-        text += f" DOI: https://doi.org/{doi_value}"
+        text += f" DOI: https://doi.org/{doi_value} (concept DOI, all versions)"
+    elif version_doi_value:
+        text += f" DOI: https://doi.org/{version_doi_value}"
+    if version_doi_value:
+        label = f"version {version}" if version else "this version"
+        text += f"; {label} DOI: https://doi.org/{version_doi_value}"
     return text
 
 
@@ -843,18 +867,26 @@ def dataset_bibtex(
     title: str = DATASET_TITLE,
     year: str = "",
     doi: Any = "",
+    version_doi: Any = "",
+    version: str = "",
 ) -> str:
     year = year or citation_year(snapshot_date)
     doi_value = normalize_doi(doi)
+    version_doi_value = normalize_doi(version_doi)
+    note = f"Snapshot {snapshot_date}, sha256 {short_sha}"
+    if version_doi_value:
+        label = f"version {version} DOI" if version else "version DOI"
+        note += f"; {label}: {version_doi_value}"
     return (
         f"@misc{{{key},\n"
         f"  author = {{{AUTHOR_BIBTEX}}},\n"
         f"  title = {{{bibtex_value(title)}}},\n"
         f"  year = {{{year}}},\n"
-        f"  publisher = {{{dataset_publisher(doi_value)}}},\n"
+        f"  publisher = {{{dataset_publisher(doi_value or version_doi_value)}}},\n"
         f"  url = {{{url}}},\n"
         + (f"  doi = {{{doi_value}}},\n" if doi_value else "")
-        + f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
+        + (f"  version = {{{version}}},\n" if version else "")
+        + f"  note = {{{note}}}\n"
         "}"
     )
 
@@ -888,12 +920,15 @@ def render_cite_section(
     bibtex: str,
     cff_href: str,
     dataset_doi: Any = "",
+    dataset_version_doi: Any = "",
+    dataset_version: str = "",
     software_doi: Any = "",
     copy_prefix: str = "cite",
     include_software_link: bool = False,
     collapsible: bool = False,
 ) -> str:
     d_doi = normalize_doi(dataset_doi)
+    dv_doi = normalize_doi(dataset_version_doi)
     s_doi = normalize_doi(software_doi)
     links = [f'<a href="{esc(cff_href)}">CITATION.cff</a>']
     if include_software_link and cff_href != "/CITATION.cff":
@@ -910,7 +945,12 @@ def render_cite_section(
     ]
     if d_doi:
         parts.append(
-            f'<p class="small cite-doi">Dataset DOI: <a href="https://doi.org/{esc(d_doi)}">https://doi.org/{esc(d_doi)}</a></p>'
+            f'<p class="small cite-doi">Dataset DOI: <a href="https://doi.org/{esc(d_doi)}">https://doi.org/{esc(d_doi)}</a> (concept DOI, all versions)</p>'
+        )
+    if dv_doi:
+        version_label = f" ({esc(dataset_version)})" if dataset_version else ""
+        parts.append(
+            f'<p class="small cite-doi">Dataset version DOI{version_label}: <a href="https://doi.org/{esc(dv_doi)}">https://doi.org/{esc(dv_doi)}</a></p>'
         )
     if s_doi:
         parts.append(
@@ -1044,10 +1084,26 @@ def build_citation_payload(
     default_scope: str = "version",
 ) -> dict[str, Any]:
     snapshot_date, short_sha = citation_snapshot()
-    dataset_doi = normalize_doi(config.get("dataset_doi"))
+    dataset_fields = dataset_citation_fields(config)
+    dataset_doi = dataset_fields["doi"]
     dataset_url = f"{site_base.rstrip('/')}/data/"
-    dataset_plain = dataset_citation(dataset_url, snapshot_date, short_sha, doi=dataset_doi)
-    dataset_bib = dataset_bibtex("pqindex_dataset", dataset_url, snapshot_date, short_sha, doi=dataset_doi)
+    dataset_plain = dataset_citation(
+        dataset_url,
+        snapshot_date,
+        short_sha,
+        doi=dataset_doi,
+        version_doi=dataset_fields["version_doi"],
+        version=dataset_fields["version"],
+    )
+    dataset_bib = dataset_bibtex(
+        "pqindex_dataset",
+        dataset_url,
+        snapshot_date,
+        short_sha,
+        doi=dataset_doi,
+        version_doi=dataset_fields["version_doi"],
+        version=dataset_fields["version"],
+    )
     product_plain, product_bib = product_page_citation_values(product, site_base, dataset_doi=dataset_doi)
     target_version = version or lib.latest_version(product)
     if target_version:
@@ -1881,12 +1937,30 @@ def render_overview(
     parts.append(f'<script type="application/json" id="search-index">{search_json}</script>')
     snapshot_date, short_sha = citation_snapshot()
     home_url = site_base if site_base.endswith("/") else site_base + "/"
-    dataset_doi = normalize_doi(config.get("dataset_doi"))
+    dataset_fields = dataset_citation_fields(config)
+    dataset_doi = dataset_fields["doi"]
     parts.append(render_cite_section(
-        plain_text=dataset_citation(home_url, snapshot_date, short_sha, doi=dataset_doi),
-        bibtex=dataset_bibtex("pqindex_dataset", home_url, snapshot_date, short_sha, doi=dataset_doi),
+        plain_text=dataset_citation(
+            home_url,
+            snapshot_date,
+            short_sha,
+            doi=dataset_doi,
+            version_doi=dataset_fields["version_doi"],
+            version=dataset_fields["version"],
+        ),
+        bibtex=dataset_bibtex(
+            "pqindex_dataset",
+            home_url,
+            snapshot_date,
+            short_sha,
+            doi=dataset_doi,
+            version_doi=dataset_fields["version_doi"],
+            version=dataset_fields["version"],
+        ),
         cff_href="/data/CITATION.cff",
         dataset_doi=dataset_doi,
+        dataset_version_doi=dataset_fields["version_doi"],
+        dataset_version=dataset_fields["version"],
         software_doi=config.get("software_doi"),
         copy_prefix="cite-home",
         include_software_link=True,
@@ -3535,6 +3609,8 @@ def render_coverage_100_page(
             f'<td>{esc(source)}</td></tr>'
         )
     snapshot_date, short_sha = citation_snapshot()
+    dataset_fields = dataset_citation_fields(config)
+    dataset_doi = dataset_fields["doi"]
     plain = (
         f"Fakiolas, M. ({citation_year(snapshot_date)}). Post-Quantum Index: coverage of 100 products. "
         f"Snapshot {snapshot_date}, sha256 {short_sha}. {base}coverage/"
@@ -3544,9 +3620,9 @@ def render_coverage_100_page(
         "  author = {Fakiolas, Marios},\n"
         "  title = {Post-Quantum Index: coverage of 100 products},\n"
         f"  year = {{{citation_year(snapshot_date)}}},\n"
-        "  publisher = {HelloWorld PC},\n"
+        f"  publisher = {{{dataset_publisher(dataset_doi)}}},\n"
         f"  url = {{{base}coverage/}},\n"
-        f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
+        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi)}}}\n"
         "}"
     )
     body = (
@@ -3565,7 +3641,9 @@ def render_coverage_100_page(
             plain_text=plain,
             bibtex=bib,
             cff_href="/data/CITATION.cff",
-            dataset_doi=normalize_doi(config.get("dataset_doi")),
+            dataset_doi=dataset_doi,
+            dataset_version_doi=dataset_fields["version_doi"],
+            dataset_version=dataset_fields["version"],
             software_doi=config.get("software_doi"),
             copy_prefix="cite-coverage",
             include_software_link=True,
@@ -3602,7 +3680,8 @@ def render_profile_page(
             f'<td><code>{esc(", ".join(str(x) for x in (item.get("source_fields") or [])))}</code></td></tr>'
         )
     snapshot_date, short_sha = citation_snapshot()
-    dataset_doi = normalize_doi(config.get("dataset_doi"))
+    dataset_fields = dataset_citation_fields(config)
+    dataset_doi = dataset_fields["doi"]
     profile_plain = (
         f"Fakiolas, M. ({citation_year(snapshot_date)}). Post-Quantum Index: measurement profile 1.0. "
         f"Snapshot {snapshot_date}, sha256 {short_sha}. {base}profile/"
@@ -3612,9 +3691,9 @@ def render_profile_page(
         "  author = {Fakiolas, Marios},\n"
         "  title = {Post-Quantum Index: measurement profile 1.0},\n"
         f"  year = {{{citation_year(snapshot_date)}}},\n"
-        "  publisher = {HelloWorld PC},\n"
+        f"  publisher = {{{dataset_publisher(dataset_doi)}}},\n"
         f"  url = {{{base}profile/}},\n"
-        f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
+        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi)}}}\n"
         "}"
     )
     body = (
@@ -3633,6 +3712,8 @@ def render_profile_page(
             bibtex=profile_bib,
             cff_href="/data/CITATION.cff",
             dataset_doi=dataset_doi,
+            dataset_version_doi=dataset_fields["version_doi"],
+            dataset_version=dataset_fields["version"],
             software_doi=config.get("software_doi"),
             copy_prefix="cite-profile",
             include_software_link=True,
@@ -4058,7 +4139,8 @@ def render_version(
         )
     )
 
-    version_dataset_doi = normalize_doi(config.get("dataset_doi"))
+    version_dataset_fields = dataset_citation_fields(config)
+    version_dataset_doi = version_dataset_fields["doi"]
     cite_plain, cite_bibtex = version_citation_values(
         product,
         version,
@@ -4082,6 +4164,8 @@ def render_version(
         bibtex=cite_bibtex,
         cff_href="/data/CITATION.cff",
         dataset_doi=version_dataset_doi,
+        dataset_version_doi=version_dataset_fields["version_doi"],
+        dataset_version=version_dataset_fields["version"],
         software_doi=config.get("software_doi"),
         copy_prefix=f"cite-{product['id']}-{version}",
         include_software_link=True,
@@ -4288,7 +4372,8 @@ def render_product_page(
         f'<a href="/{esc(product["id"])}/feed.xml">RSS feed</a> · '
         '<a href="/data/latest.json">JSON API</a>.</p></div>'
     )
-    product_dataset_doi = normalize_doi(config.get("dataset_doi"))
+    product_dataset_fields = dataset_citation_fields(config)
+    product_dataset_doi = product_dataset_fields["doi"]
     cite_plain, cite_bibtex = product_page_citation_values(product, site_base, dataset_doi=product_dataset_doi)
     citation_payload = build_citation_payload(
         product,
@@ -4304,6 +4389,8 @@ def render_product_page(
         bibtex=cite_bibtex,
         cff_href="/data/CITATION.cff",
         dataset_doi=product_dataset_doi,
+        dataset_version_doi=product_dataset_fields["version_doi"],
+        dataset_version=product_dataset_fields["version"],
         software_doi=config.get("software_doi"),
         copy_prefix=f"cite-{product['id']}",
         include_software_link=True,
@@ -5201,7 +5288,8 @@ def render_report(
     config: dict[str, Any] | None = None,
 ) -> str:
     report_config = config or {}
-    dataset_doi = normalize_doi(report_config.get("dataset_doi"))
+    dataset_fields = dataset_citation_fields(report_config)
+    dataset_doi = dataset_fields["doi"]
     software_doi = normalize_doi(report_config.get("software_doi"))
     status = str(report.get("status") or "verified")
     status_label = report_status_label(status)
@@ -5244,6 +5332,8 @@ def render_report(
             bibtex=cite_bibtex,
             cff_href="/data/CITATION.cff",
             dataset_doi=dataset_doi,
+            dataset_version_doi=dataset_fields["version_doi"],
+            dataset_version=dataset_fields["version"],
             software_doi=software_doi,
             copy_prefix=f"cite-report-{report['slug']}",
             include_software_link=True,
@@ -5828,8 +5918,16 @@ def render_llms_txt(
     config: dict[str, Any] | None = None,
 ) -> str:
     base = site_base.rstrip("/") + "/"
-    software_doi = normalize_doi((config or {}).get("software_doi"))
+    cfg = config or {}
+    dataset_fields = dataset_citation_fields(cfg)
+    software_doi = normalize_doi(cfg.get("software_doi"))
     cite_suffix = f"; software DOI https://doi.org/{software_doi}" if software_doi else ""
+    dataset_citation_line = ""
+    if dataset_fields["doi"]:
+        dataset_citation_line = f"; dataset concept DOI https://doi.org/{dataset_fields['doi']}"
+        if dataset_fields["version_doi"]:
+            version_label = f" {dataset_fields['version']}" if dataset_fields["version"] else ""
+            dataset_citation_line += f" (version{version_label}: https://doi.org/{dataset_fields['version_doi']})"
     lines = [
         "# Post-Quantum Index",
         "",
@@ -5856,7 +5954,9 @@ def render_llms_txt(
         "",
         f"- [v1 index JSON]({base}data/v1/index.json): compact versioned dataset (schema `postquantumindex.verdicts` v1)",
         f"- [Data page]({base}data/): raw reports, history, usage weights, signed snapshot and verification commands",
-        f"- [Citation]({base}data/#cite): cite one measured row; dataset CITATION.cff at {base}data/CITATION.cff and software CITATION.cff at https://github.com/fakiolinho/pq-doctor/blob/main/CITATION.cff{cite_suffix}",
+        f"- [Citation]({base}data/#cite): cite one measured row",
+        f"- Software citation: https://github.com/fakiolinho/pq-doctor/blob/main/CITATION.cff{cite_suffix}",
+        f"- Dataset citation: {base}data/CITATION.cff{dataset_citation_line}; CC BY 4.0",
         f"- [JSON Schema]({base}data/v1/schema.json): schema for the compact v1 dataset",
         f"- [Signed snapshot]({base}data/signed/snapshot.json): manifest of every published data file; Ed25519 and ML-DSA-65 signatures",
         f"- [pqstatus cross-check]({base}reports/pqstatus-cross-check/): independent comparison dataset",
@@ -6024,12 +6124,30 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
         parts.append(signed_html)
     snapshot_date, short_sha = citation_snapshot()
     data_url = f"{site_base}data/"
-    dataset_doi = normalize_doi(config.get("dataset_doi"))
+    dataset_fields = dataset_citation_fields(config)
+    dataset_doi = dataset_fields["doi"]
     parts.append(render_cite_section(
-        plain_text=dataset_citation(data_url, snapshot_date, short_sha, doi=dataset_doi),
-        bibtex=dataset_bibtex("pqindex_dataset", data_url, snapshot_date, short_sha, doi=dataset_doi),
+        plain_text=dataset_citation(
+            data_url,
+            snapshot_date,
+            short_sha,
+            doi=dataset_doi,
+            version_doi=dataset_fields["version_doi"],
+            version=dataset_fields["version"],
+        ),
+        bibtex=dataset_bibtex(
+            "pqindex_dataset",
+            data_url,
+            snapshot_date,
+            short_sha,
+            doi=dataset_doi,
+            version_doi=dataset_fields["version_doi"],
+            version=dataset_fields["version"],
+        ),
         cff_href="/data/CITATION.cff",
         dataset_doi=dataset_doi,
+        dataset_version_doi=dataset_fields["version_doi"],
+        dataset_version=dataset_fields["version"],
         software_doi=config.get("software_doi"),
         copy_prefix="cite-data",
         include_software_link=True,
@@ -6083,6 +6201,10 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
     }
     if dataset_doi:
         dataset_ld["identifier"] = f"https://doi.org/{dataset_doi}"
+    if dataset_fields["version"]:
+        dataset_ld["version"] = dataset_fields["version"]
+    if dataset_fields["version_doi"]:
+        dataset_ld["sameAs"] = f"https://doi.org/{dataset_fields['version_doi']}"
     return shell(
         title="Data",
         description="Download the Post-Quantum Index data, schemas and citation.",

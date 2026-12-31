@@ -21,6 +21,18 @@ this page describes the deposited data files and their limits.
 The bundle is uncompressed (`ZIP_STORED`) with fixed timestamps, modes and
 sorted entry order, so that anyone can rebuild it byte for byte.
 
+## Citation
+
+Use the concept DOI when citing the dataset in general, or the version DOI to
+point to this frozen snapshot (`1.1.7`):
+
+- Concept DOI (all versions): https://doi.org/10.5281/zenodo.25835401
+- Version DOI (snapshot 1.1.7): https://doi.org/10.5281/zenodo.25835402
+- Zenodo record: https://zenodo.org/records/25835402
+- Archived file: `postquantumindex-data-1.1.7.zip`
+  - SHA-256: `0acad30adf3cd4c9f6e2e5c1f803e793bda6f2882a21b27bbfc727c3a10d4df0`
+  - MD5: `3fb5f40d5de6909baaf42e428f1c9a08`
+
 ## What a case is
 
 A case is one measurement of one product, version line, role, configuration

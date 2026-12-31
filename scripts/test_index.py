@@ -2016,10 +2016,22 @@ class IndexTests(unittest.TestCase):
         self.assertIn("https://postquantumindex.org/methodology/", dataset_md)
         self.assertIn("results/latest.json", dataset_md)
         self.assertIn("signed/snapshot.sig.json", dataset_md)
-        self.assertNotIn("doi", cff)
+        self.assertEqual(cff["doi"], "10.5281/zenodo.25835401")
+        self.assertEqual(cff["identifiers"], [
+            {"type": "doi", "value": "10.5281/zenodo.25835401", "description": "Concept DOI (all versions)"},
+            {"type": "doi", "value": "10.5281/zenodo.25835402", "description": "Version DOI (snapshot 1.1.7)"},
+        ])
+        self.assertNotIn("25815052", (ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8"))
+        self.assertIn("https://doi.org/10.5281/zenodo.25835401", dataset_md)
+        self.assertIn("https://doi.org/10.5281/zenodo.25835402", dataset_md)
+        self.assertIn("https://zenodo.org/records/25835402", dataset_md)
+        self.assertIn("postquantumindex-data-1.1.7.zip", dataset_md)
+        self.assertNotIn("25815052", dataset_md)
         config = yaml.safe_load((ROOT / "index" / "config.yaml").read_text(encoding="utf-8"))
         self.assertEqual(config["software_doi"], "10.5281/zenodo.25815052")
-        self.assertEqual(config["dataset_doi"], "")
+        self.assertEqual(config["dataset_doi"], "10.5281/zenodo.25835401")
+        self.assertEqual(config["dataset_version_doi"], "10.5281/zenodo.25835402")
+        self.assertEqual(config["dataset_version"], "1.1.7")
 
     def test_dataset_deposit_bundle_is_deterministic_and_complete(self):
         import hashlib
@@ -2228,7 +2240,7 @@ class IndexTests(unittest.TestCase):
         self.assertIn("secrets.ZENODO_SANDBOX_TOKEN", workflow)
         self.assertIn("secrets.ZENODO_TOKEN", workflow)
         self.assertIn("vars.ZENODO_SANDBOX_CONCEPT_DOI", workflow)
-        self.assertIn("vars.ZENODO_DATASET_CONCEPT_DOI", workflow)
+        self.assertIn("vars.ZENODO_CONCEPT_DOI", workflow)
         self.assertIn("scripts/build_dataset_deposit.py", workflow)
         self.assertIn("scripts/zenodo_dataset_deposit.py", workflow)
         self.assertNotIn("/actions/publish", workflow)
@@ -2951,14 +2963,15 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(duplicates, {})
         self.assertGreater(counts["pqindex_dataset"], 1)
 
-    def test_software_doi_only_labels_software_citation(self):
+    def test_dataset_and_software_dois_are_separated(self):
         import datetime as dt
         import html as html_lib
         import re
 
         config = yaml.safe_load((ROOT / "index" / "config.yaml").read_text(encoding="utf-8"))
         self.assertEqual(config["software_doi"], "10.5281/zenodo.25815052")
-        self.assertEqual(config["dataset_doi"], "")
+        self.assertEqual(config["dataset_doi"], "10.5281/zenodo.25835401")
+        self.assertEqual(config["dataset_version_doi"], "10.5281/zenodo.25835402")
         p = product([case()])
         results = {
             "demo/1.0/server/default/docker": {
@@ -2992,15 +3005,29 @@ class IndexTests(unittest.TestCase):
             self.assertIsNotNone(match)
             block = match.group(0)
             self.assertIn("Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">", block)
+            self.assertIn(
+                "Dataset DOI: <a href=\"https://doi.org/10.5281/zenodo.25835401\">https://doi.org/10.5281/zenodo.25835401</a> (concept DOI, all versions)",
+                block,
+            )
+            self.assertIn(
+                "Dataset version DOI (1.1.7): <a href=\"https://doi.org/10.5281/zenodo.25835402\">https://doi.org/10.5281/zenodo.25835402</a>",
+                block,
+            )
             bib = re.search(r'<code id="[^"]*-bibtex"[^>]*>(.*?)</code>', block, re.S)
             self.assertIsNotNone(bib)
             bib_text = html_lib.unescape(re.sub(r"<[^>]+>", "", bib.group(1)))
+            self.assertIn("25835401", bib_text)
             self.assertNotIn("25815052", bib_text)
-            self.assertNotIn("doi = {", bib_text)
+            self.assertNotIn("doi = {10.5281/zenodo.25815052}", bib_text)
         self.assertEqual(pages[4].count('name="citation_doi"'), 0)
         how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
         software_bib = how.split("```bibtex", 1)[1].split("```", 1)[0]
         self.assertIn("doi = {10.5281/zenodo.25815052}", software_bib)
+        dataset_section = how.split("## Cite the Post-Quantum Index dataset", 1)[1].split("## Cite one measured row", 1)[0]
+        self.assertIn("https://doi.org/10.5281/zenodo.25835401", dataset_section)
+        self.assertIn("https://doi.org/10.5281/zenodo.25835402", dataset_section)
+        self.assertIn("doi = {10.5281/zenodo.25835401}", dataset_section)
+        self.assertNotIn("25815052", dataset_section)
 
         site_dir = build_index_site.SITE
         if site_dir.exists():
@@ -3020,9 +3047,11 @@ class IndexTests(unittest.TestCase):
         npm = json.loads((ROOT / "packages/npm/package.json").read_text(encoding="utf-8"))
         self.assertIn("CITATION.cff", npm["files"])
         self.assertEqual(npm["citation"], "https://postquantumindex.org/data/CITATION.cff")
-        self.assertEqual((ROOT / "packages/npm/CITATION.cff").read_text(encoding="utf-8"), index_cff)
-        self.assertEqual((ROOT / "packages/pypi/CITATION.cff").read_text(encoding="utf-8"), index_cff)
-        self.assertEqual((ROOT / "packages/pypi/pq_index_data/CITATION.cff").read_text(encoding="utf-8"), index_cff)
+        # Published 1.1.7 package files are frozen; the live dataset CFF is served from the site.
+        self.assertIn("doi: 10.5281/zenodo.25835401", index_cff)
+        npm_cff = (ROOT / "packages/npm/CITATION.cff").read_text(encoding="utf-8")
+        self.assertEqual((ROOT / "packages/pypi/CITATION.cff").read_text(encoding="utf-8"), npm_cff)
+        self.assertEqual((ROOT / "packages/pypi/pq_index_data/CITATION.cff").read_text(encoding="utf-8"), npm_cff)
         pyproject = (ROOT / "packages/pypi/pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('Citation = "https://postquantumindex.org/data/CITATION.cff"', pyproject)
         self.assertIn('"CITATION.cff"', pyproject)
@@ -3040,6 +3069,9 @@ class IndexTests(unittest.TestCase):
         self.assertIn("Snapshot 2026-12-30, sha256 c903378a1db6", how)
         self.assertIn("https://doi.org/10.5281/zenodo.25815052", how)
         self.assertIn("doi = {10.5281/zenodo.25815052}", how)
+        self.assertIn("https://doi.org/10.5281/zenodo.25835401", how)
+        self.assertIn("https://doi.org/10.5281/zenodo.25835402", how)
+        self.assertIn("doi = {10.5281/zenodo.25835401}", how)
         self.assertNotIn("10.5281/zenodo.25815053", how)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         current_release = changelog.split("## 0.65.4 - 2026-12-31", 1)[1].split("## 0.65.3", 1)[0]
@@ -3048,8 +3080,14 @@ class IndexTests(unittest.TestCase):
         mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
         self.assertIn("How to cite: how-to-cite.md", mkdocs)
         llms = (ROOT / "llms.txt").read_text(encoding="utf-8")
-        self.assertIn("- Cite:", llms)
+        self.assertIn("- Cite software:", llms)
+        self.assertIn("- Cite dataset:", llms)
         self.assertIn("https://doi.org/10.5281/zenodo.25815052", llms)
+        self.assertIn("https://doi.org/10.5281/zenodo.25835401", llms)
+        dataset_line = next(line for line in llms.splitlines() if line.startswith("- Cite dataset:"))
+        self.assertIn("10.5281/zenodo.25835401", dataset_line)
+        self.assertIn("10.5281/zenodo.25835402", dataset_line)
+        self.assertNotIn("25815052", dataset_line)
         p = product([case()])
         generated_llms = build_index_site.render_llms_txt(
             [p],
@@ -3057,11 +3095,18 @@ class IndexTests(unittest.TestCase):
             [],
             {"generated_at": "2026-12-30T13:36:47Z", "pq_doctor_version": "0.65.4"},
             "https://postquantumindex.org/",
-            {"software_doi": "10.5281/zenodo.25815052", "dataset_doi": ""},
+            {
+                "software_doi": "10.5281/zenodo.25815052",
+                "dataset_doi": "10.5281/zenodo.25835401",
+                "dataset_version_doi": "10.5281/zenodo.25835402",
+                "dataset_version": "1.1.7",
+            },
         )
         self.assertIn("[Citation]", generated_llms)
         self.assertIn("data/CITATION.cff", generated_llms)
         self.assertIn("https://doi.org/10.5281/zenodo.25815052", generated_llms)
+        self.assertIn("dataset concept DOI https://doi.org/10.5281/zenodo.25835401", generated_llms)
+        self.assertIn("https://doi.org/10.5281/zenodo.25835402", generated_llms)
 
 
 def argparse_namespace(**kwargs):

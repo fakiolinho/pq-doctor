@@ -38,18 +38,25 @@ The dataset citation metadata is in
 and is published at
 [postquantumindex.org/data/CITATION.cff](https://postquantumindex.org/data/CITATION.cff).
 
+Concept DOI (all versions): https://doi.org/10.5281/zenodo.25835401
+Version DOI (snapshot 1.1.7): https://doi.org/10.5281/zenodo.25835402
+
 > Fakiolas, M. (2026). *Post-Quantum Index: measured post-quantum readiness of
 > software versions* [Dataset]. HelloWorld PC.
 > https://postquantumindex.org/data/
+> DOI: https://doi.org/10.5281/zenodo.25835401 (all versions);
+> version 1.1.7: https://doi.org/10.5281/zenodo.25835402
 
 ```bibtex
 @misc{pqindex_dataset,
   author = {Fakiolas, Marios},
   title = {Post-Quantum Index: measured post-quantum readiness of software versions},
   year = {2026},
-  publisher = {HelloWorld PC},
+  publisher = {Zenodo},
   url = {https://postquantumindex.org/data/},
-  note = {CC BY 4.0}
+  doi = {10.5281/zenodo.25835401},
+  version = {1.1.7},
+  note = {Snapshot 2026-12-30, sha256 c903378a1db6; version DOI 1.1.7: 10.5281/zenodo.25835402}
 }
 ```
 

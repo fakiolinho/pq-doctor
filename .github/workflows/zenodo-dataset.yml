@@ -86,7 +86,7 @@ jobs:
           ZENODO_SANDBOX_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
           ZENODO_PRODUCTION_TOKEN: ${{ secrets.ZENODO_TOKEN }}
           ZENODO_SANDBOX_CONCEPT_DOI: ${{ vars.ZENODO_SANDBOX_CONCEPT_DOI }}
-          ZENODO_PRODUCTION_CONCEPT_DOI: ${{ vars.ZENODO_DATASET_CONCEPT_DOI }}
+          ZENODO_PRODUCTION_CONCEPT_DOI: ${{ vars.ZENODO_CONCEPT_DOI }}
         run: |
           set -euo pipefail
           version="${TAG#data-v}"
@@ -101,7 +101,7 @@ jobs:
               api_base="https://zenodo.org/api"
               token="${ZENODO_PRODUCTION_TOKEN:-}"
               concept_doi="${ZENODO_PRODUCTION_CONCEPT_DOI:-}"
-              setup_names="ZENODO_TOKEN secret and ZENODO_DATASET_CONCEPT_DOI variable"
+              setup_names="ZENODO_TOKEN secret and ZENODO_CONCEPT_DOI variable"
               ;;
             *)
               echo "::error::Unknown Zenodo environment: $ZENODO_ENVIRONMENT"
