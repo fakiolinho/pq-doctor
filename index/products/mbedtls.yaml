@@ -1,0 +1,41 @@
+id: mbedtls
+name: Mbed TLS
+category: crypto-libraries
+homepage: https://www.trustedfirmware.org/projects/mbed-tls/
+versions_source: https://github.com/Mbed-TLS/mbedtls/releases
+security_contact: https://www.trustedfirmware.org/security/
+wave: 5
+line_depth: 2
+summary: Mbed TLS TLS client built against the Debian libmbedtls package with default settings.
+check_command: pq-doctor scan --online
+version_command: dpkg-query -W -f='${Version}' libmbedtls21
+published: false
+added_at: '2026-12-31'
+artifact_label: The Debian {version} Mbed TLS test image built by pq-doctor
+cause: Mbed TLS chooses TLS groups and signature schemes in its own library configuration; the Mbed TLS build decides the
+  ClientHello. Check yours with your Mbed TLS version and configuration.
+tls_stack_kind: Uses Mbed TLS
+tls_library: Mbed TLS
+tls_probe: dpkg-query -W -f='${Version}' libmbedtls21 2>/dev/null | cut -d- -f1
+cases:
+- version: '3.6'
+  platform: dockerfile:index/harness/clients/mbedtls/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/mbedtls/client.c
+  client_command: /usr/local/bin/pq-mbedtls-client https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://github.com/Mbed-TLS/mbedtls/releases
+  checked: '2026-12-31'
+  versions:
+    '3.6':
+      eol: null
+      support: null
+      lts: false

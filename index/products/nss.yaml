@@ -1,0 +1,41 @@
+id: nss
+name: NSS
+category: crypto-libraries
+homepage: https://firefox-source-docs.mozilla.org/security/nss/
+versions_source: https://firefox-source-docs.mozilla.org/security/nss/releases/index.html
+security_contact: https://www.mozilla.org/security/
+wave: 5
+line_depth: 2
+summary: NSS TLS client using tstclnt from the Debian package with default settings.
+check_command: pq-doctor scan --online
+version_command: dpkg-query -W -f='${Version}' libnss3
+published: false
+added_at: '2026-12-31'
+artifact_label: The Debian {version} NSS test image built by pq-doctor
+cause: NSS chooses TLS groups and signature schemes in its own library; the NSS version and its policy decide the ClientHello.
+  Check yours with `certutil -H` and `tstclnt -h`.
+tls_stack_kind: Uses NSS
+tls_library: NSS
+tls_probe: dpkg-query -W -f='${Version}' libnss3 2>/dev/null | sed 's/^[^:]*://; s/-.*//'
+cases:
+- version: '3.110'
+  platform: dockerfile:index/harness/clients/nss/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/nss/request.sh
+  client_command: sh /harness/clients/nss/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://firefox-source-docs.mozilla.org/security/nss/releases/index.html
+  checked: '2026-12-31'
+  versions:
+    '3.110':
+      eol: null
+      support: null
+      lts: false

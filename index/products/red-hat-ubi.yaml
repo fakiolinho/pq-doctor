@@ -1,0 +1,38 @@
+id: red-hat-ubi
+name: Red Hat UBI
+category: linux
+homepage: https://www.redhat.com/en/technologies/cloud-computing/ubi
+versions_source: https://catalog.redhat.com/software/containers/ubi10/ubi/
+security_contact: https://access.redhat.com/security/
+wave: 3
+line_depth: 1
+summary: Red Hat Universal Base Image 10 with system OpenSSL and its default crypto policy.
+check_command: pq-doctor scan
+version_command: . /etc/os-release && printf '%s' "$VERSION_ID"
+published: false
+added_at: '2026-12-31'
+artifact_label: The Red Hat UBI {version} test image built by pq-doctor
+cause: Red Hat UBI uses the system OpenSSL build and the RHEL crypto policy; the image OpenSSL package and policy decide the
+  offered groups. Check yours with `openssl version` and `update-crypto-policies --show`.
+tls_stack_kind: Uses system OpenSSL and RHEL crypto policy
+tls_library: OpenSSL
+tls_probe: openssl version | sed -n 's/OpenSSL \([0-9.]*\).*/\1/p'
+cases:
+- version: '10'
+  platform: dockerfile:e2e/Dockerfile.ubi10
+  role: server
+  harness: host
+  layer: System OpenSSL
+  config: default
+  variant: test-image
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://catalog.redhat.com/software/containers/ubi10/ubi/
+  checked: '2026-12-31'
+  versions:
+    '10':
+      eol: null
+      support: null
+      lts: false

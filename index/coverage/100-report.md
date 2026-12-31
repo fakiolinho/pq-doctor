@@ -3,7 +3,7 @@
 Source workbook: `Post-Quantum Index the 100 products.xlsx` (sheet `The 100`).
 List status: **working**; not frozen while source verification is open.
 
-Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **19** of **38** (unpublished, no results yet).
+Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **24** of **38** (unpublished, no results yet).
 
 Evidence rule: measured rows are the existing 30 Dec 2026 snapshot rows (methodology v1, mapped to profile checks); defined mobile rows have no published result yet; new products have **no verdict** and are marked `not_tested` until measured with the v2 B1-B12 evidence and all eleven profile checks.
 
@@ -104,10 +104,10 @@ Rows whose workbook popularity evidence is marked `To verify`: **37**.
 | 91 | OpenVPN | SSH and VPN | new | `openvpn` | not_defined | OpenSSL | 0 | open |
 | 92 | Dropbear | SSH and VPN | new | `dropbear` | defined | Own implementation | 0 | open |
 | 93 | Paramiko | SSH and VPN | new | `paramiko` | not_defined | Pure Python on the cryptography package | 0 | open |
-| 94 | NSS | Crypto library | new | `nss` | not_defined | NSS | 0 | open |
-| 95 | Bouncy Castle | Crypto library | new | `bouncy-castle` | not_defined | BCJSSE | 0 | open |
-| 96 | Mbed TLS | Crypto library | new | `mbedtls` | not_defined | Mbed TLS | 0 | open |
-| 97 | s2n-tls | Crypto library | new | `s2n-tls` | not_defined | s2n-tls | 0 | open |
-| 98 | Red Hat UBI | Operating system | new | `red-hat-ubi` | not_defined | OpenSSL with crypto policy | 0 | open |
+| 94 | NSS | Crypto library | new | `nss` | defined | NSS | 0 | open |
+| 95 | Bouncy Castle | Crypto library | new | `bouncy-castle` | defined | BCJSSE | 0 | open |
+| 96 | Mbed TLS | Crypto library | new | `mbedtls` | defined | Mbed TLS | 0 | open |
+| 97 | s2n-tls | Crypto library | new | `s2n-tls` | defined | s2n-tls | 0 | open |
+| 98 | Red Hat UBI | Operating system | new | `red-hat-ubi` | defined | OpenSSL with crypto policy | 0 | open |
 | 99 | Windows Server | Operating system | new | `windows-server` | not_defined | SChannel | 0 | open |
 | 100 | macOS | Operating system | new | `macos` | not_defined | Apple TLS; LibreSSL for system curl | 0 | open |

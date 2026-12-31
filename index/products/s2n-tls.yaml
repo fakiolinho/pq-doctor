@@ -1,0 +1,41 @@
+id: s2n-tls
+name: s2n-tls
+category: crypto-libraries
+homepage: https://aws.github.io/s2n-tls/
+versions_source: https://github.com/aws/s2n-tls/releases
+security_contact: https://aws.amazon.com/security/vulnerability-reporting/
+wave: 5
+line_depth: 2
+summary: s2n-tls TLS client built from the v1.7.17 release with the distribution OpenSSL libcrypto and default settings.
+check_command: pq-doctor scan --online
+version_command: echo 1.7.17
+published: false
+added_at: '2026-12-31'
+artifact_label: The s2n-tls {version} test image built by pq-doctor
+cause: s2n-tls chooses TLS groups and signature schemes in its own library code; the s2n-tls release and linked libcrypto
+  decide the ClientHello. Check yours with s2nc --help and its linked libcrypto version.
+tls_stack_kind: Uses s2n-tls
+tls_library: s2n-tls
+tls_probe: echo 1.7.17
+cases:
+- version: 1.7.17
+  platform: dockerfile:index/harness/clients/s2n-tls/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/s2n-tls/request.sh
+  client_command: sh /harness/clients/s2n-tls/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://github.com/aws/s2n-tls/releases
+  checked: '2026-12-31'
+  versions:
+    1.7.17:
+      eol: null
+      support: null
+      lts: false

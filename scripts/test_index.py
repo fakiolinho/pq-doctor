@@ -1037,7 +1037,7 @@ class IndexTests(unittest.TestCase):
         import check_coverage_100
         data = check_coverage_100.validate()
         self.assertEqual(data["counts"], {"measured": 54, "defined_not_measured": 8, "new": 38})
-        self.assertGreaterEqual(data.get("new_defined", 0), 19)
+        self.assertGreaterEqual(data.get("new_defined", 0), 24)
         self.assertEqual(len(data["products"]), 100)
         self.assertEqual([p["rank"] for p in sorted(data["products"], key=lambda x: x["rank"])], list(range(1, 101)))
         self.assertEqual(len(data["unverified"]), 37)
@@ -1130,6 +1130,23 @@ class IndexTests(unittest.TestCase):
             product = products[pid]
             self.assertIs(product.get("published"), False, pid)
             self.assertTrue((ROOT / "index" / required).exists(), pid)
+            for case in product["cases"]:
+                self.assertNotIn(lib.case_key(product, case), results, pid)
+
+    def test_new_product_batch_4_definitions_are_unpublished_and_wired(self):
+        batch = {
+            "nss": "harness/clients/nss/request.sh",
+            "mbedtls": "harness/clients/mbedtls/Dockerfile",
+            "bouncy-castle": "harness/clients/bouncy-castle/Dockerfile",
+            "s2n-tls": "harness/clients/s2n-tls/Dockerfile",
+            "red-hat-ubi": "e2e/Dockerfile.ubi10",
+        }
+        products = {p["id"]: p for p in lib.load_products()}
+        results = lib.result_map(lib.load_results()["results"])
+        for pid, required in batch.items():
+            product = products[pid]
+            self.assertIs(product.get("published"), False, pid)
+            self.assertTrue((ROOT / "index" / required).exists() or (ROOT / required).exists(), pid)
             for case in product["cases"]:
                 self.assertNotIn(lib.case_key(product, case), results, pid)
 

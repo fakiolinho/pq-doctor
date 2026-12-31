@@ -1,0 +1,41 @@
+id: bouncy-castle
+name: Bouncy Castle
+category: crypto-libraries
+homepage: https://www.bouncycastle.org/
+versions_source: https://github.com/bcgit/bc-java/releases
+security_contact: https://www.bouncycastle.org/security/
+wave: 5
+line_depth: 2
+summary: Bouncy Castle BCJSSE TLS client on the JDK 25 image with default provider settings.
+check_command: pq-doctor scan --online
+version_command: java -version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The Bouncy Castle {version} BCJSSE test image built by pq-doctor
+cause: Bouncy Castle BCJSSE chooses TLS groups in its own JSSE provider; the BCJSSE version and provider configuration decide
+  the ClientHello. Check yours with the BCJSSE provider version.
+tls_stack_kind: Uses Bouncy Castle BCJSSE
+tls_library: BCJSSE
+tls_probe: echo 1.87
+cases:
+- version: '1.87'
+  platform: dockerfile:index/harness/clients/bouncy-castle/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/bouncy-castle/BcClient.java
+  client_command: java -cp "/opt/bc:/opt/bc/*" BcClient https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: jdk25
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://github.com/bcgit/bc-java/releases
+  checked: '2026-12-31'
+  versions:
+    '1.87':
+      eol: null
+      support: null
+      lts: false
