@@ -20,11 +20,11 @@ connections.
   in CI.
 - **Control plane:** no accounts, no database, no admin HTTP interface.
   Deployment is either the owner-run `lab/deploy/deploy.sh` with the owner's
-  SSH key, or the manual `Deploy Lab` GitHub workflow. The workflow runs only
-  on `main`, uses the protected `lab-production` GitHub Environment, and reads
-  its SSH key and pinned host key from environment secrets; no secret is in
-  the repository and the release workflows hold no deploy key. Use a
-  dedicated deploy key and required reviewers on that environment.
+  SSH key, or the `Deploy Lab` GitHub workflow. The workflow runs only on
+  `main`, reads `HCLOUD_TOKEN`, `PQ_LAB_SSH_KEY` and `PQ_LAB_KNOWN_HOSTS`
+  from repository secrets, pins the host key, and restores the Hetzner SSH
+  allowlist after the job. No secret is in the repository. Use a dedicated
+  deploy key.
 
 ## Test CA name constraints
 

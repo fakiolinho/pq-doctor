@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Deploy pq-lab to the Hetzner VM. Run by the owner from the repository root:
 #   lab/deploy/deploy.sh <root@host> <pq-lab-binary> <SHA256SUMS>
-# No deploy keys exist in CI. The binary comes from the CI "Lab" workflow
-# artifact (lab-v<semver> tag or main) and its checksum file is verified here
-# and again on the server.
+# CI calls this from the Deploy Lab workflow after building the Linux
+# binary. The checksum file is verified here and again on the server.
 set -euo pipefail
 
 HOST="${1:?usage: deploy.sh <root@host> <binary> <SHA256SUMS>}"
