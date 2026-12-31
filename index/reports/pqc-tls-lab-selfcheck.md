@@ -1,5 +1,5 @@
 ---
-title: "pq-doctor self-check on the PQC TLS lab dataset: 144 of 144 after two revisions (88, then 131)"
+title: "pq-doctor self-check on the PQC TLS lab dataset: 144 of 144"
 description: "A developer self-check of pq-doctor 0.64.0 against the public sixteen-endpoint PQC TLS key-exchange lab dataset using --enumerate-groups. All 16 endpoints run nginx with OpenSSL 3.5.7; the score shows agreement on known endpoints, not expected accuracy elsewhere."
 published_at: "2026-12-28"
 status: self-check
