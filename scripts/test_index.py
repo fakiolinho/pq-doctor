@@ -1173,6 +1173,17 @@ class IndexTests(unittest.TestCase):
         css = (ROOT / "index" / "site" / "styles.css").read_text()
         self.assertIn(".notice-card .notice-head h2 { margin: 0; padding-top: 0;", css)
         self.assertIn(".notice-card {", css)
+        self.assertNotIn(".evidence-card > summary::after", css)
+        for selector in (
+            ".evidence-card > summary::before",
+            ".row-cite > summary::before",
+            ".verify-receipt > summary::before",
+            ".raw-json > summary::before",
+            ".notice-plain > summary::before",
+            ".endpoint-history > summary::before",
+        ):
+            self.assertIn(selector, css)
+        self.assertIn(".row-cite { margin-top: 0.5rem; border: 1px solid var(--border-soft);", css)
 
     def test_weekly_endpoint_report_is_generated_from_live_data(self):
         import build_weekly_endpoint_report as weekly

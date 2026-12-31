@@ -357,7 +357,7 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .glance-notes { margin: 0.65rem 0 0; padding-left: 1.25rem; color: var(--fg-muted); font-size: 0.76rem; line-height: 1.5; }
 .glance-notes li { margin: 0.15rem 0; }
 .glance-notes strong { color: var(--fg); font-weight: 600; }
-.evidence-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.evidence-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; }
 .evidence-card > summary::-webkit-details-marker { display: none; }
 .evidence-card > summary .evidence-head { margin: 0; }
 .fleet-slot { margin: 1rem 2rem 1.5rem; padding: 0.65rem 0.9rem; border: 1px dashed var(--border); border-radius: 0.65rem; background: var(--bg-subtle); color: var(--fg-muted); font-size: 0.78rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.65rem; }
@@ -395,13 +395,15 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .cite-this { margin-top: 2.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
 .cite-this h3 { margin: 0.9rem 0 0.35rem; font-size: 0.82rem; color: var(--fg-muted); }
 .cite-this .code-block { margin: 0.35rem 0 0.75rem; }
-.row-cite { margin-top: 0.35rem; font-size: 0.75rem; }
-.row-cite summary { cursor: pointer; color: var(--fg-muted); font-weight: 500; }
+.row-cite { margin-top: 0.5rem; border: 1px solid var(--border-soft); border-radius: 0.55rem; background: var(--surface); overflow: hidden; font-size: 0.75rem; }
+.row-cite > summary { padding: 0.4rem 0.55rem; color: var(--fg-muted); font-weight: 500; }
+.row-cite[open] > summary { border-bottom: 1px solid var(--border-soft); }
+.row-cite-body { padding: 0.5rem 0.55rem 0.55rem; }
 .row-cite .code-block { margin-top: 0.4rem; }
 .notice { border-left: 3px solid var(--accent); padding: 0.75rem 1rem; background: var(--bg-subtle); border-radius: 0 0.5rem 0.5rem 0; margin: 1.25rem 0; font-size: 0.86rem; }
 
 .verify-receipt { margin: 0.75rem 0; border: 1px solid var(--border-soft); border-radius: 0.6rem; padding: 0.55rem 0.75rem; }
-.verify-receipt > summary { cursor: pointer; font-weight: 600; font-size: 0.84rem; }
+.verify-receipt > summary { font-weight: 600; font-size: 0.84rem; }
 .verify-receipt > p { margin: 0.55rem 0 0.35rem; }
 .receipt-note { margin: 0.75rem 0 0; }
 .home-recent { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.25rem 0 1.75rem; }
@@ -434,7 +436,7 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .notice-card .notice-head h2 { margin: 0; padding-top: 0; font-size: 1.05rem; }
 .notice-contacts { margin: 0.5rem 0 0.75rem; padding-left: 1.1rem; font-size: 0.82rem; }
 .notice-plain { margin-top: 0.75rem; }
-.notice-plain > summary { cursor: pointer; color: var(--fg-muted); font-size: 0.82rem; }
+.notice-plain > summary { color: var(--fg-muted); font-size: 0.82rem; }
 .table-wrap { border: 1px solid var(--border); border-radius: 0.75rem; overflow-x: auto; margin: 1rem 0 1.5rem; background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 th { text-align: left; color: var(--fg-faint); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; padding: 0.7rem 0.85rem; background: var(--surface-hover); border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -537,12 +539,10 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .evidence-list { border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); overflow: hidden; margin: 1rem 0 1.5rem; }
 .evidence-list .evidence-card { border: 0; border-top: 1px solid var(--border-soft); border-radius: 0; background: transparent; margin: 0; padding: 0; box-shadow: none; }
 .evidence-list .evidence-card:first-child { border-top: 0; }
-.evidence-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.68rem 0.85rem; margin: 0; }
+.evidence-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; padding: 0.68rem 0.85rem; margin: 0; }
 .evidence-card > summary::-webkit-details-marker { display: none; }
-.evidence-card > summary::after { content: ""; width: 0.42rem; height: 0.42rem; border-right: 2px solid var(--fg-faint); border-bottom: 2px solid var(--fg-faint); transform: rotate(45deg); transition: transform 120ms ease; flex: 0 0 auto; margin-left: 0.15rem; }
 .evidence-card[open] > summary { border-bottom: 1px solid var(--border-soft); margin-bottom: 0; }
-.evidence-card[open] > summary::after { transform: rotate(-135deg); }
-.evidence-summary-main { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.55rem; min-width: 0; font-size: 0.8rem; }
+.evidence-summary-main { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.55rem; min-width: 0; font-size: 0.8rem; }
 .evidence-variant { color: var(--fg); font-weight: 600; }
 .evidence-config { color: var(--fg-muted); font-size: 0.74rem; }
 .evidence-layer { font-size: 0.7rem; color: var(--fg-faint); }
@@ -556,6 +556,46 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 
 .evidence-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.8rem; margin-bottom: 0.65rem; }
 .evidence-head code { font-size: 0.75rem; }
+/* Shared collapsible pattern: evidence-style summary with the caret on the left. */
+.evidence-card > summary,
+.row-cite > summary,
+.verify-receipt > summary,
+.raw-json > summary,
+.notice-plain > summary,
+.endpoint-history > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.evidence-card > summary::-webkit-details-marker,
+.row-cite > summary::-webkit-details-marker,
+.verify-receipt > summary::-webkit-details-marker,
+.raw-json > summary::-webkit-details-marker,
+.notice-plain > summary::-webkit-details-marker,
+.endpoint-history > summary::-webkit-details-marker { display: none; }
+.evidence-card > summary::before,
+.row-cite > summary::before,
+.verify-receipt > summary::before,
+.raw-json > summary::before,
+.notice-plain > summary::before,
+.endpoint-history > summary::before {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-right: 2px solid var(--fg-faint);
+  border-bottom: 2px solid var(--fg-faint);
+  transform: rotate(45deg);
+  transition: transform 120ms ease;
+  flex: 0 0 auto;
+}
+.evidence-card[open] > summary::before,
+.row-cite[open] > summary::before,
+.verify-receipt[open] > summary::before,
+.raw-json[open] > summary::before,
+.notice-plain[open] > summary::before,
+.endpoint-history[open] > summary::before { transform: rotate(-135deg); }
 .terminal { position: relative; border: 1px solid var(--code-border); border-radius: 0.65rem; overflow: hidden; background: var(--code-bg); margin: 0.65rem 0 1rem; }
 .terminal-bar { padding: 0.35rem 4.2rem 0.35rem 0.7rem; border-bottom: 1px solid var(--code-border); color: var(--fg-muted); font-family: var(--font-mono); font-size: 0.68rem; }
 .terminal pre { margin: 0; padding: 0.8rem 4.25rem 0.8rem 0.9rem; color: var(--code-fg); font-size: 0.76rem; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
@@ -619,8 +659,8 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .fix-block h4 { margin: 0 0 0.45rem; color: var(--fg); font-size: 0.86rem; }
 .fix-block p { margin: 0.4rem 0; font-size: 0.82rem; }
 .raw-json { border-top: 1px solid var(--border-soft); margin-top: 0.85rem; padding-top: 0.65rem; }
-.raw-json summary { cursor: pointer; color: var(--fg-muted); font-size: 0.78rem; font-weight: 500; }
-.raw-json summary:hover { color: var(--accent-strong); }
+.raw-json > summary { color: var(--fg-muted); font-size: 0.78rem; font-weight: 500; }
+.raw-json > summary:hover { color: var(--accent-strong); }
 .raw-json .code-block { margin: 0.65rem 0 0; }
 .raw-json .code-block pre { padding: 0.85rem 3rem 0.85rem 0.85rem; font-size: 0.72rem; line-height: 1.5; max-height: 24rem; }
 
