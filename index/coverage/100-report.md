@@ -3,7 +3,7 @@
 Source workbook: `Post-Quantum Index the 100 products.xlsx` (sheet `The 100`).
 List status: **working**; not frozen while source verification is open.
 
-Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **24** of **38** (unpublished, no results yet).
+Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **28** of **38** (unpublished, no results yet).
 
 Evidence rule: measured rows are the existing 30 Dec 2026 snapshot rows (methodology v1, mapped to profile checks); defined mobile rows have no published result yet; new products have **no verdict** and are marked `not_tested` until measured with the v2 B1-B12 evidence and all eleven profile checks.
 
@@ -73,10 +73,10 @@ Rows whose workbook popularity evidence is marked `To verify`: **37**.
 | 60 | iOS platform (URLSession) | Mobile | defined_not_measured | `ios-platform` | defined | Apple TLS | 0 | open |
 | 61 | iOS Network.framework | Mobile | defined_not_measured | `ios-network-fw` | defined | Apple TLS | 0 | open |
 | 62 | Flutter on iOS | Mobile | defined_not_measured | `flutter-ios` | defined | Dart TLS (BoringSSL) | 0 | checked |
-| 63 | Chromium | Browser | new | `chromium` | not_defined | BoringSSL | 0 | checked |
-| 64 | Firefox | Browser | new | `firefox` | not_defined | NSS | 0 | checked |
-| 65 | Swift | Language runtime | new | `swift` | not_defined | swift-nio-ssl (BoringSSL); FoundationNetworking via libcurl | 0 | checked |
-| 66 | Netty | Network library | new | `netty` | not_defined | netty-tcnative (BoringSSL) or JSSE | 0 | open |
+| 63 | Chromium | Browser | new | `chromium` | defined | BoringSSL | 0 | checked |
+| 64 | Firefox | Browser | new | `firefox` | defined | NSS | 0 | checked |
+| 65 | Swift | Language runtime | new | `swift` | defined | swift-nio-ssl (BoringSSL); FoundationNetworking via libcurl | 0 | checked |
+| 66 | Netty | Network library | new | `netty` | defined | netty-tcnative (BoringSSL) or JSSE | 0 | open |
 | 67 | gRPC | Network library | new | `grpc` | not_defined | BoringSSL in the C core | 0 | checked |
 | 68 | wget | HTTP client | new | `wget` | defined | GnuTLS on Debian and Ubuntu | 0 | open |
 | 69 | OpenLiteSpeed | Web server or proxy | new | `openlitespeed` | defined | BoringSSL based | 0 | checked |

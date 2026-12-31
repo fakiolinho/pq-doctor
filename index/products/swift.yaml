@@ -1,0 +1,44 @@
+id: swift
+name: Swift
+category: languages
+homepage: https://www.swift.org/
+versions_source: https://www.swift.org/download/
+security_contact: https://www.swift.org/security/
+wave: 4
+line_depth: 2
+summary: Swift FoundationNetworking URLSession client on the official Swift Linux image with default settings.
+check_command: pq-doctor scan --online
+version_command: swift --version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Swift {version} Linux image client test built by pq-doctor
+cause: FoundationNetworking on Linux uses libcurl with the image OpenSSL; the Swift image and its libcurl/OpenSSL build decide
+  the ClientHello. Check yours with `swift --version` and `curl --version`.
+tls_stack_kind: FoundationNetworking via libcurl on OpenSSL
+tls_library: OpenSSL
+tls_probe: rpm -q --qf '%{VERSION}' openssl-libs 2>/dev/null | head -1
+cases:
+- version: '6.4'
+  platform: dockerfile:index/harness/clients/swift/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/swift/request.sh
+  client_command: sh /harness/clients/swift/request.sh
+  client_env:
+    SSL_CERT_FILE: /harness/tls/tls.crt
+    CURL_CA_BUNDLE: /harness/tls/tls.crt
+  config: default
+  variant: ubi9
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://www.swift.org/download/
+  checked: '2026-12-31'
+  versions:
+    '6.4':
+      eol: null
+      support: null
+      lts: false

@@ -1,0 +1,41 @@
+id: netty
+name: Netty
+category: network-libraries
+homepage: https://netty.io/
+versions_source: https://github.com/netty/netty/releases
+security_contact: https://netty.io/support.html
+wave: 4
+line_depth: 2
+summary: Netty client with netty-tcnative BoringSSL on the JDK 25 image, using default provider settings.
+check_command: pq-doctor scan --online
+version_command: java -version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The Netty {version} BoringSSL test image built by pq-doctor
+cause: Netty uses netty-tcnative BoringSSL for its TLS handler when SslProvider.OPENSSL is selected; the Netty and tcnative
+  versions decide the ClientHello and groups. Check yours with the Netty version and netty-tcnative build.
+tls_stack_kind: Uses netty-tcnative BoringSSL
+tls_library: BoringSSL
+tls_probe: echo 4.2.22.Final / tcnative 2.0.87.Final
+cases:
+- version: '4.2'
+  platform: dockerfile:index/harness/clients/netty/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/netty/request.sh
+  client_command: sh /harness/clients/netty/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: jdk25
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://github.com/netty/netty/releases
+  checked: '2026-12-31'
+  versions:
+    '4.2':
+      eol: null
+      support: null
+      lts: false

@@ -1,0 +1,41 @@
+id: firefox
+name: Firefox
+category: browsers
+homepage: https://www.mozilla.org/firefox/
+versions_source: https://www.mozilla.org/firefox/releases/
+security_contact: https://www.mozilla.org/security/
+wave: 4
+line_depth: 1
+summary: Headless Firefox (firefox-esr) browser from the Debian package using its default NSS network stack.
+check_command: pq-doctor scan --online
+version_command: firefox --version
+published: false
+added_at: '2026-12-31'
+artifact_label: The Debian {version} Firefox ESR test image built by pq-doctor
+cause: Firefox uses its own NSS network stack; the Firefox ESR/NSS version in the Debian package decides the ClientHello and
+  groups. Check yours with `firefox --version`.
+tls_stack_kind: Uses Firefox NSS
+tls_library: NSS
+tls_probe: dpkg-query -W -f='${Version}' libnss3 2>/dev/null | sed 's/^[^:]*://; s/-.*//'
+cases:
+- version: '153'
+  platform: dockerfile:index/harness/clients/firefox/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/firefox/request.sh
+  client_command: sh /harness/clients/firefox/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian-esr
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://www.mozilla.org/firefox/releases/
+  checked: '2026-12-31'
+  versions:
+    '153':
+      eol: null
+      support: null
+      lts: false

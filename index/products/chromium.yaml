@@ -1,0 +1,41 @@
+id: chromium
+name: Chromium
+category: browsers
+homepage: https://www.chromium.org/
+versions_source: https://www.chromium.org/getting-involved/download-chromium/
+security_contact: https://www.chromium.org/Home/security/
+wave: 4
+line_depth: 1
+summary: Headless Chromium browser from the Debian package using its default BoringSSL network stack.
+check_command: pq-doctor scan --online
+version_command: chromium --version
+published: false
+added_at: '2026-12-31'
+artifact_label: The Debian {version} Chromium test image built by pq-doctor
+cause: Chromium uses its own BoringSSL network stack; the Chromium version in the Debian package decides the ClientHello and
+  groups. Check yours with `chromium --version`.
+tls_stack_kind: Uses Chromium BoringSSL
+tls_library: BoringSSL
+tls_probe: chromium --version 2>/dev/null | awk '{print $2}'
+cases:
+- version: '156'
+  platform: dockerfile:index/harness/clients/chromium/Dockerfile
+  role: client
+  harness: client-tls
+  target: https://subject:8443/cdn-cgi/trace
+  check: outbound-tls
+  client_file: harness/clients/chromium/request.sh
+  client_command: sh /harness/clients/chromium/request.sh https://subject:8443/cdn-cgi/trace
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://www.chromium.org/getting-involved/download-chromium/
+  checked: '2026-12-31'
+  versions:
+    '156':
+      eol: null
+      support: null
+      lts: false
