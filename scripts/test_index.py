@@ -1033,6 +1033,38 @@ class IndexTests(unittest.TestCase):
         self.assertEqual([r["product"] for r in payload["tables"]["nonmonotonic_lines"]["rows"]], ["java", "node"])
         self.assertEqual([r["product"] for r in payload["tables"]["mixed_defaults_by_base_image"]["rows"]][:1], ["dotnet"])
 
+    def test_100_product_coverage_is_complete_and_does_not_invent_results(self):
+        import check_coverage_100
+        data = check_coverage_100.validate()
+        self.assertEqual(data["counts"], {"measured": 54, "defined_not_measured": 8, "new": 38})
+        self.assertEqual(len(data["products"]), 100)
+        self.assertEqual([p["rank"] for p in sorted(data["products"], key=lambda x: x["rank"])], list(range(1, 101)))
+        self.assertEqual(len(data["unverified"]), 37)
+        manifest = data["manifest"]
+        self.assertFalse(manifest["list_frozen"])
+        self.assertEqual(manifest["list_status"], "working")
+        new_rows = [p for p in data["products"] if p["status"] == "new"]
+        self.assertEqual(len(new_rows), 38)
+        for row in new_rows:
+            self.assertEqual(row["measurement_status"], "not_tested")
+            self.assertNotIn("verdict", row)
+            self.assertEqual(row["required_profile_checks"],
+                             ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"])
+            self.assertEqual(row["required_evidence"], "measurement-rules-v2 B1-B12")
+            self.assertTrue(row["planned_harness"])
+        report = check_coverage_100.render_report(data)
+        self.assertEqual(report, (ROOT / "index/coverage/100-report.md").read_text(encoding="utf-8"))
+        self.assertIn("List status: **working**", report)
+        self.assertIn("no verdict", report)
+        site = build_index_site.SITE
+        self.assertTrue((site / "coverage" / "index.html").exists(), "run scripts/build_index_site.py before tests")
+        page = (site / "coverage" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("The 100-product coverage list", page)
+        self.assertIn("New — not tested", page)
+        self.assertIn("Chromium", page)
+        self.assertIn("macOS", page)
+        self.assertIn('class="cite-this"', page)
+
     def test_product_support_dates_have_source_links(self):
         for p in lib.load_products():
             self.assertIn("support_dates", p, p["id"])

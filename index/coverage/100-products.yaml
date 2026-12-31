@@ -1,0 +1,2261 @@
+format: postquantumindex-coverage-100/1
+source_workbook: Post-Quantum Index the 100 products.xlsx
+source_sheet: The 100
+list_status: working
+list_frozen: false
+frozen_at: null
+rule: 'Rule 8: verify every To verify row against its source before freezing; no verdict is claimed for an unmeasured product.'
+counts:
+  measured: 54
+  defined_not_measured: 8
+  new: 38
+products:
+- rank: 1
+  name: Python
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: python
+  existing_product: true
+  tls_stack_expected: OpenSSL, from the base image
+  why_selected: Most used general purpose language. Its ssl module sits under requests, urllib3 and pip.
+  popularity_evidence: 'SO 2026: 58.0%, 4th language. Docker Hub: 9.96B pulls, 8th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 8
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 2
+  name: Node.js
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: node
+  existing_product: true
+  tls_stack_expected: OpenSSL, bundled with the runtime
+  why_selected: Main runtime for JavaScript, the most used language. Bundles its own OpenSSL, so the base image does not decide.
+  popularity_evidence: 'SO 2026: Node.js 46.4%, 1st web technology; JavaScript 62.0%. Docker Hub: 7.78B pulls, 9th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 6
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 3
+  name: Java (OpenJDK)
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: java
+  existing_product: true
+  tls_stack_expected: SunJSSE
+  why_selected: Enterprise default with its own TLS stack. Base of Kafka, Cassandra and Elasticsearch.
+  popularity_evidence: 'SO 2026: 27.6%, 7th language. Docker Hub: openjdk 2.62B, eclipse-temurin 419M.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 4
+  name: Go
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: go
+  existing_product: true
+  tls_stack_expected: Go crypto/tls
+  why_selected: Language of cloud infrastructure with its own TLS stack. Base of Kubernetes, Caddy and Traefik.
+  popularity_evidence: 'SO 2026: 16.5%, 14th language. Docker Hub: golang 2.86B pulls, 18th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 5
+  name: PHP
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: php
+  existing_product: true
+  tls_stack_expected: OpenSSL, from the base image
+  why_selected: Runs a large share of server side web code. Shows the base image deciding (8.1).
+  popularity_evidence: 'SO 2026: 17.7%, 13th language. Docker Hub: 1.44B pulls, 24th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 7
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 6
+  name: Ruby
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: ruby
+  existing_product: true
+  tls_stack_expected: OpenSSL, from the base image
+  why_selected: Rails ecosystem. Third product in the base image class.
+  popularity_evidence: 'SO 2026: 5.8%. Docker Hub: 1.61B pulls, 22nd.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 7
+  name: .NET
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: dotnet
+  existing_product: true
+  tls_stack_expected: OpenSSL on Linux
+  why_selected: Runtime for C#. Uses the system library on Linux, so the distro decides.
+  popularity_evidence: 'SO 2026: C# 27.1%, 8th language; ASP.NET Core 19.9%.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 8
+  name: Perl
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: perl
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Still present in system tooling and long lived stacks.
+  popularity_evidence: 'SO 2026: 3.8%. Docker Hub: 257M pulls, 53rd. Low rank; kept because already measured.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 9
+  name: Elixir
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: elixir
+  existing_product: true
+  tls_stack_expected: Erlang ssl on OpenSSL
+  why_selected: Phoenix ecosystem. Inherits Erlang's TLS behaviour.
+  popularity_evidence: 'SO 2026: 2.6%. Docker Hub: 70M pulls, 79th. Low rank; kept because already measured.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 10
+  name: Erlang/OTP
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: erlang
+  existing_product: true
+  tls_stack_expected: Erlang ssl on OpenSSL
+  why_selected: Own TLS state machine over OpenSSL primitives. Base of RabbitMQ.
+  popularity_evidence: 'SO 2026: 1.5%. Docker Hub: 67M pulls, 80th. Low rank; kept as the base of RabbitMQ.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 11
+  name: Dart
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: dart
+  existing_product: true
+  tls_stack_expected: Dart SDK TLS (BoringSSL)
+  why_selected: Flutter's language with its own stack. No ML-DSA in any measured version.
+  popularity_evidence: 'SO 2026: 4.9%. Docker Hub: 5.5M pulls. Low rank; kept as Flutter''s language.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 12
+  name: Deno
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: deno
+  existing_product: true
+  tls_stack_expected: rustls
+  why_selected: 'JavaScript and TypeScript on rustls: a non OpenSSL path for the most used language.'
+  popularity_evidence: 'SO 2026: Deno 4.0% of web technologies; TypeScript 43.8%.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 7
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 13
+  name: Bun
+  category: Language runtime
+  workbook_status: Measured
+  status: measured
+  product_id: bun
+  existing_product: true
+  tls_stack_expected: BoringSSL
+  why_selected: JavaScript runtime on BoringSSL. Third stack for the same language.
+  popularity_evidence: 'SO 2026: Bun 8.7% of cloud and infrastructure tools.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 14
+  name: curl
+  category: HTTP client
+  workbook_status: Measured
+  status: measured
+  product_id: curl
+  existing_product: true
+  tls_stack_expected: OpenSSL (12 builds measured)
+  why_selected: Most installed HTTP client. libcurl sits under git, PHP and many SDKs.
+  popularity_evidence: No ranking fetched. Not a Docker official image (curlimages/curl). Use distro package popularity.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 12
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 15
+  name: nginx
+  category: Web server or proxy
+  workbook_status: Measured
+  status: measured
+  product_id: nginx
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Most used web server and reverse proxy.
+  popularity_evidence: 'W3Techs 31 Dec 2026: 29.2%, 2nd web server. Docker Hub: 13.75B pulls, 1st official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 16
+  name: Apache httpd
+  category: Web server or proxy
+  workbook_status: Measured
+  status: measured
+  product_id: apache-httpd
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Second most used web server.
+  popularity_evidence: 'W3Techs 31 Dec 2026: 19.8%, 3rd. Docker Hub: httpd 4.77B pulls, 12th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 17
+  name: HAProxy
+  category: Web server or proxy
+  workbook_status: Measured
+  status: measured
+  product_id: haproxy
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Most used open source load balancer. 18 cases across versions and builds.
+  popularity_evidence: 'Docker Hub: 1.15B pulls, 27th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 9
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 18
+  name: Caddy
+  category: Web server or proxy
+  workbook_status: Measured
+  status: measured
+  product_id: caddy
+  existing_product: true
+  tls_stack_expected: Go crypto/tls
+  why_selected: Automatic HTTPS server. A Go server case.
+  popularity_evidence: 'W3Techs 31 Dec 2026: 1.2%, 7th. Docker Hub: 810M pulls, 34th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 19
+  name: Envoy
+  category: Web server or proxy
+  workbook_status: Measured
+  status: measured
+  product_id: envoy
+  existing_product: true
+  tls_stack_expected: BoringSSL
+  why_selected: Data plane of Istio and most service meshes. The BoringSSL server case.
+  popularity_evidence: 'CNCF graduated. W3Techs 31 Dec 2026: 0.6%.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 4
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 20
+  name: Traefik
+  category: Web server or proxy
+  workbook_status: Measured
+  status: measured
+  product_id: traefik
+  existing_product: true
+  tls_stack_expected: Go crypto/tls
+  why_selected: Widely used ingress controller and edge router.
+  popularity_evidence: 'Docker Hub: 3.64B pulls, 15th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 6
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 21
+  name: PostgreSQL
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: postgresql
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Shows a product default overriding the library (ssl_groups).
+  popularity_evidence: 'DB-Engines Dec 2026: 4th. SO 2026: 57.9%, 1st database. Docker Hub: 13.38B pulls, 3rd.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 22
+  name: MySQL
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: mysql
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Product chooses its own groups in 8.4 and 9.7.
+  popularity_evidence: 'DB-Engines Dec 2026: 2nd. SO 2026: 35.1%, 3rd. Docker Hub: 5.38B pulls, 10th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 4
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 23
+  name: MariaDB
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: mariadb
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Mixed result across base images in 12.3.
+  popularity_evidence: 'DB-Engines Dec 2026: 13th. SO 2026: 20.3%, 6th. Docker Hub: 3.32B pulls, 17th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 6
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 24
+  name: MongoDB
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: mongodb
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Mixed result across base images in 8.3.
+  popularity_evidence: 'DB-Engines Dec 2026: 5th. SO 2026: 19.0%, 7th. Docker Hub: mongo 4.98B pulls, 11th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 4
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 25
+  name: Redis
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: redis
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Most used cache and key value store.
+  popularity_evidence: 'DB-Engines Dec 2026: 8th. SO 2026: 28.3%, 4th. Docker Hub: 12.0B pulls, 6th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 9
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 26
+  name: Valkey
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: valkey
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Linux Foundation fork of Redis, now the default in several distros.
+  popularity_evidence: 'DB-Engines Dec 2026: 79th. SO 2026: 5.0%. Low rank; kept because already measured.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 6
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 27
+  name: Apache Cassandra
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: cassandra
+  existing_product: true
+  tls_stack_expected: SunJSSE
+  why_selected: 'A JVM database: follows the JDK. Not ready in all three cases.'
+  popularity_evidence: 'DB-Engines Dec 2026: 10th. SO 2026: 2.5%. Docker Hub: 280M pulls, 48th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 28
+  name: ClickHouse
+  category: Database
+  workbook_status: Measured
+  status: measured
+  product_id: clickhouse
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Most used open source analytics database.
+  popularity_evidence: 'DB-Engines Dec 2026: 25th. SO 2026: 3.6%.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 29
+  name: Kafka
+  category: Messaging
+  workbook_status: Measured
+  status: measured
+  product_id: kafka
+  existing_product: true
+  tls_stack_expected: SunJSSE
+  why_selected: Most used event streaming platform. Follows the JDK.
+  popularity_evidence: No ranking fetched. Not a Docker official image (apache/kafka). Check pulls of the Apache image.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 30
+  name: RabbitMQ
+  category: Messaging
+  workbook_status: Measured
+  status: measured
+  product_id: rabbitmq
+  existing_product: true
+  tls_stack_expected: Erlang ssl on OpenSSL
+  why_selected: Most used message broker. Runtime plus system library decide.
+  popularity_evidence: 'Docker Hub: 3.96B pulls, 13th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 2
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 31
+  name: NATS
+  category: Messaging
+  workbook_status: Measured
+  status: measured
+  product_id: nats
+  existing_product: true
+  tls_stack_expected: Go crypto/tls
+  why_selected: Cloud native messaging.
+  popularity_evidence: 'CNCF graduated. Docker Hub: 277M pulls, 50th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 4
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 32
+  name: etcd
+  category: Infrastructure
+  workbook_status: Measured
+  status: measured
+  product_id: etcd
+  existing_product: true
+  tls_stack_expected: Go crypto/tls
+  why_selected: Kubernetes' datastore.
+  popularity_evidence: 'CNCF graduated. DB-Engines Dec 2026: 54th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 33
+  name: HashiCorp Consul
+  category: Infrastructure
+  workbook_status: Measured
+  status: measured
+  product_id: consul
+  existing_product: true
+  tls_stack_expected: Go crypto/tls
+  why_selected: Service discovery and mesh control plane.
+  popularity_evidence: 'Docker Hub: 1.06B pulls, 29th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 34
+  name: HashiCorp Vault
+  category: Infrastructure
+  workbook_status: Measured
+  status: measured
+  product_id: vault
+  existing_product: true
+  tls_stack_expected: Go crypto/tls
+  why_selected: Most used secrets manager.
+  popularity_evidence: 'Docker Hub: 556M pulls, 39th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 4
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 35
+  name: OpenSSH
+  category: SSH and VPN
+  workbook_status: Measured
+  status: measured
+  product_id: openssh
+  existing_product: true
+  tls_stack_expected: OpenSSH
+  why_selected: Default SSH implementation on almost every server.
+  popularity_evidence: No ranking fetched. Default SSH on Linux distros; find a citable survey.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 8
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 36
+  name: strongSwan
+  category: SSH and VPN
+  workbook_status: Measured
+  status: measured
+  product_id: strongswan
+  existing_product: true
+  tls_stack_expected: strongSwan (IKEv2)
+  why_selected: Reference open source IPsec implementation.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 37
+  name: WireGuard
+  category: SSH and VPN
+  workbook_status: Measured
+  status: measured
+  product_id: wireguard
+  existing_product: true
+  tls_stack_expected: Noise protocol
+  why_selected: In the Linux kernel. No post-quantum key exchange in the protocol.
+  popularity_evidence: No ranking fetched. In the mainline Linux kernel.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 38
+  name: OpenSSL
+  category: Crypto library
+  workbook_status: Measured
+  status: measured
+  product_id: openssl
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: The library under 213 of the 292 cases.
+  popularity_evidence: No ranking fetched. System library on every measured distro.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 9
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 39
+  name: BoringSSL
+  category: Crypto library
+  workbook_status: Measured
+  status: measured
+  product_id: boringssl
+  existing_product: true
+  tls_stack_expected: BoringSSL
+  why_selected: Library of Chrome, Android and Envoy.
+  popularity_evidence: 'No ranking fetched. Ships in Chrome (StatCounter Nov 2026: 69.63%).'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 40
+  name: AWS-LC
+  category: Crypto library
+  workbook_status: Measured
+  status: measured
+  product_id: aws-lc
+  existing_product: true
+  tls_stack_expected: AWS-LC
+  why_selected: AWS's library, FIPS validated with ML-KEM.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 41
+  name: GnuTLS
+  category: Crypto library
+  workbook_status: Measured
+  status: measured
+  product_id: gnutls
+  existing_product: true
+  tls_stack_expected: GnuTLS
+  why_selected: Default for wget, Exim and others on Debian.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 42
+  name: LibreSSL
+  category: Crypto library
+  workbook_status: Measured
+  status: measured
+  product_id: libressl
+  existing_product: true
+  tls_stack_expected: LibreSSL
+  why_selected: OpenBSD's library, and the one behind macOS system curl.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 43
+  name: wolfSSL
+  category: Crypto library
+  workbook_status: Measured
+  status: measured
+  product_id: wolfssl
+  existing_product: true
+  tls_stack_expected: wolfSSL
+  why_selected: Embedded and IoT library.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 44
+  name: rustls
+  category: Crypto library
+  workbook_status: Measured
+  status: measured
+  product_id: rust
+  existing_product: true
+  tls_stack_expected: rustls
+  why_selected: Rust's TLS library, under Deno and Linkerd.
+  popularity_evidence: 'crates.io: 1.34B downloads, more than the openssl crate (516M).'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 2
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 45
+  name: Ubuntu
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: ubuntu
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Most used server and container base distro.
+  popularity_evidence: 'Docker Hub: 10.27B pulls, 7th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 4
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 46
+  name: Debian
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: debian
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Base of most official images.
+  popularity_evidence: 'Docker Hub: 1.87B pulls, 20th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 2
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 47
+  name: Alpine Linux
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: alpine
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Smallest common base. Decides PHP 8.1's result.
+  popularity_evidence: 'Docker Hub: 12.74B pulls, 5th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 5
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 48
+  name: Fedora
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: fedora
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Upstream of RHEL. Ships crypto policies.
+  popularity_evidence: 'Docker Hub: 143M pulls, 64th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 4
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 49
+  name: CentOS Stream
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: centos-stream
+  existing_product: true
+  tls_stack_expected: OpenSSL with crypto policy
+  why_selected: 'Enterprise Linux 9: capable library, policy leaves ML-KEM off.'
+  popularity_evidence: 'Legacy centos image: 1.19B pulls, 26th. The Stream image is on quay.io; check its pulls.'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 2
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 50
+  name: Rocky Linux
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: rocky-linux
+  existing_product: true
+  tls_stack_expected: OpenSSL with crypto policy
+  why_selected: Most used RHEL rebuild. Same policy finding.
+  popularity_evidence: 'Docker Hub: 49M pulls, 86th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 51
+  name: Amazon Linux
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: amazon-linux
+  existing_product: true
+  tls_stack_expected: OpenSSL with crypto policy
+  why_selected: Default on AWS. Same policy finding.
+  popularity_evidence: 'Docker Hub: amazonlinux 996M pulls, 32nd official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 52
+  name: openSUSE Leap
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: opensuse-leap
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: SUSE family representative.
+  popularity_evidence: No ranking fetched. Image is opensuse/leap, outside the official library.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 3
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 53
+  name: Arch Linux
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: arch-linux
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: 'Rolling release: shows the newest library first.'
+  popularity_evidence: 'Docker Hub: 39M pulls, 94th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 54
+  name: Wolfi
+  category: Operating system
+  workbook_status: Measured
+  status: measured
+  product_id: wolfi
+  existing_product: true
+  tls_stack_expected: OpenSSL
+  why_selected: Base of Chainguard images, which advertise post-quantum by default.
+  popularity_evidence: No ranking fetched. Check Chainguard's published pull figures.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: measured_existing
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: true
+    published: true
+    measured_version_lines: 1
+    results_are_v1: rows retain methodology_version 1 until re-measured under v2
+- rank: 55
+  name: Android platform
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: android-platform
+  existing_product: true
+  tls_stack_expected: Conscrypt (BoringSSL)
+  why_selected: Default TLS for every Android app. The largest client population we have no data on.
+  popularity_evidence: 'StatCounter Aug 2026: Chrome 66.2% of mobile browsing (proxy for Android). Fetch mobile OS share directly.'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 56
+  name: Android WebView
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: android-webview
+  existing_product: true
+  tls_stack_expected: Chromium network stack
+  why_selected: Renders web content inside most Android apps.
+  popularity_evidence: Same proxy as Android platform. Fetch mobile OS share directly.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 57
+  name: OkHttp
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: okhttp
+  existing_product: true
+  tls_stack_expected: Platform TLS via Conscrypt
+  why_selected: Most used HTTP client on Android and common on the JVM.
+  popularity_evidence: 'No ranking fetched. SO 2026: Kotlin 10.8%. Check Maven Central downloads.'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 58
+  name: Cronet
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: cronet
+  existing_product: true
+  tls_stack_expected: Chromium network stack
+  why_selected: Google's network library for apps, with its own BoringSSL.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 59
+  name: Flutter on Android
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: flutter-android
+  existing_product: true
+  tls_stack_expected: Dart TLS (BoringSSL)
+  why_selected: Most used cross platform app framework. Does not use the platform stack.
+  popularity_evidence: 'SO 2026: Dart 4.9%. Flutter itself is not ranked in the survey tables we read.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 60
+  name: iOS platform (URLSession)
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: ios-platform
+  existing_product: true
+  tls_stack_expected: Apple TLS
+  why_selected: Default TLS for every iOS app.
+  popularity_evidence: 'StatCounter Aug 2026: Safari 25.9% of mobile browsing (proxy for iOS). Fetch mobile OS share directly.'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 61
+  name: iOS Network.framework
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: ios-network-fw
+  existing_product: true
+  tls_stack_expected: Apple TLS
+  why_selected: Apple's lower level API, where group and signature choices are visible.
+  popularity_evidence: 'Same proxy as iOS platform. SO 2026: Swift 5.9%.'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 62
+  name: Flutter on iOS
+  category: Mobile
+  workbook_status: Defined, not measured
+  status: defined_not_measured
+  product_id: flutter-ios
+  existing_product: true
+  tls_stack_expected: Dart TLS (BoringSSL)
+  why_selected: 'Same framework on Apple devices: tests whether it bypasses the platform there too.'
+  popularity_evidence: 'SO 2026: Dart 4.9%. Same basis as Flutter on Android.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: defined_not_measured
+  evidence:
+    snapshot_source: index/results/latest.json
+    measured_product: false
+    published: false
+    measured_version_lines: 0
+    note: defined in product catalogue; no published result rows yet
+- rank: 63
+  name: Chromium
+  category: Browser
+  workbook_status: New
+  status: new
+  product_id: chromium
+  existing_product: false
+  tls_stack_expected: BoringSSL
+  why_selected: Engine of Chrome and Edge, the most used browsers. Runs headless in CI.
+  popularity_evidence: 'StatCounter Nov 2026: Chrome 69.63%, 1st; Edge 5.0%, 3rd. Both are Chromium.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: Headless Chromium client against the harness trace server; capture BoringSSL ClientHello and negotiated
+    group.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 64
+  name: Firefox
+  category: Browser
+  workbook_status: New
+  status: new
+  product_id: firefox
+  existing_product: false
+  tls_stack_expected: NSS
+  why_selected: Only major browser on NSS, a stack with zero cases today.
+  popularity_evidence: 'StatCounter Nov 2026: 2.48%, 4th browser. Selected for NSS, not for share.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: Headless Firefox/NSS client against the harness trace server; NSS is a distinct TLS stack.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 65
+  name: Swift
+  category: Language runtime
+  workbook_status: New
+  status: new
+  product_id: swift
+  existing_product: false
+  tls_stack_expected: swift-nio-ssl (BoringSSL); FoundationNetworking via libcurl
+  why_selected: Server side Swift and the Apple toolchain. Two stacks under one language.
+  popularity_evidence: 'SO 2026: 5.9%. Docker Hub: 43M pulls, 91st.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: Swift URLSession/FoundationNetworking client on the official Swift Linux image; record libcurl/swift-nio-ssl
+    stack selection.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 66
+  name: Netty
+  category: Network library
+  workbook_status: New
+  status: new
+  product_id: netty
+  existing_product: false
+  tls_stack_expected: netty-tcnative (BoringSSL) or JSSE
+  why_selected: Network layer under most JVM servers and drivers. Can bypass the JDK's TLS.
+  popularity_evidence: No ranking fetched. Check Maven Central downloads.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: Netty client with netty-tcnative/BoringSSL and a second JSSE path; verify which TLS stack is active.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 67
+  name: gRPC
+  category: Network library
+  workbook_status: New
+  status: new
+  product_id: grpc
+  existing_product: false
+  tls_stack_expected: BoringSSL in the C core
+  why_selected: Default RPC between services. Ships its own TLS in several languages.
+  popularity_evidence: CNCF incubating.
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: gRPC C-core client using BoringSSL against the harness trace server.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 68
+  name: wget
+  category: HTTP client
+  workbook_status: New
+  status: new
+  product_id: wget
+  existing_product: false
+  tls_stack_expected: GnuTLS on Debian and Ubuntu
+  why_selected: Second most installed HTTP client. Gives a GnuTLS client case.
+  popularity_evidence: No ranking fetched. Use distro package popularity.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: wget HTTPS GET on Debian/Ubuntu with GnuTLS; existing client-tls harness with a new client command.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 69
+  name: OpenLiteSpeed
+  category: Web server or proxy
+  workbook_status: New
+  status: new
+  product_id: openlitespeed
+  existing_product: false
+  tls_stack_expected: BoringSSL based
+  why_selected: LiteSpeed is among the most used web servers. Not on OpenSSL.
+  popularity_evidence: 'W3Techs 31 Dec 2026: LiteSpeed 12.7%, 4th web server. Figure covers LiteSpeed and OpenLiteSpeed together.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: OpenLiteSpeed HTTPS listener with harness test certificate; verify its TLS stack under default settings.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 70
+  name: Apache Tomcat
+  category: Web server or proxy
+  workbook_status: New
+  status: new
+  product_id: tomcat
+  existing_product: false
+  tls_stack_expected: JSSE, or OpenSSL via tomcat-native
+  why_selected: Most used Java application server. Two TLS paths in one product.
+  popularity_evidence: 'Docker Hub: 838M pulls, 33rd official image. W3Techs: under 0.1% of sites.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Apache Tomcat HTTPS connector using JSSE (and optionally tomcat-native OpenSSL) with harness certificate.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 71
+  name: Microsoft IIS
+  category: Web server or proxy
+  workbook_status: New
+  status: new
+  product_id: iis
+  existing_product: false
+  tls_stack_expected: SChannel
+  why_selected: A top web server, and the only way to measure SChannel as a server. Needs a Windows runner.
+  popularity_evidence: 'W3Techs 31 Dec 2026: 2.7%, 6th web server.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: os-runner
+  measurement_plan: Windows Server/IIS runner; SChannel server handshake plus client probe. Requires Windows CI runner and
+    setup script.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 72
+  name: Linkerd proxy
+  category: Web server or proxy
+  workbook_status: New
+  status: new
+  product_id: linkerd
+  existing_product: false
+  tls_stack_expected: rustls
+  why_selected: Service mesh data plane. Gives a rustls server case.
+  popularity_evidence: CNCF graduated.
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Linkerd proxy TLS listener with harness certificate; rustls server path.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 73
+  name: Microsoft SQL Server
+  category: Database
+  workbook_status: New
+  status: new
+  product_id: sqlserver
+  existing_product: false
+  tls_stack_expected: OpenSSL on Linux
+  why_selected: Third most popular database. Linux container available.
+  popularity_evidence: 'DB-Engines Dec 2026: 3rd. SO 2026: 27.1%, 5th database.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: SQL Server Linux container with TLS enabled on 1433; TDS prelogin/TLS probe via pq-doctor mssql target.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 74
+  name: Oracle Database Free
+  category: Database
+  workbook_status: New
+  status: new
+  product_id: oracle-db
+  existing_product: false
+  tls_stack_expected: Oracle's own TLS stack
+  why_selected: Most popular database. Free edition image exists. A stack nobody has published on.
+  popularity_evidence: 'DB-Engines Dec 2026: 1st. SO 2026: 9.4%, 9th database.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Oracle Database Free container with TCPS listener on 2484; pq-doctor oracle target. Container size and
+    licence/startup must be verified.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 75
+  name: Elasticsearch
+  category: Database
+  workbook_status: New
+  status: new
+  product_id: elasticsearch
+  existing_product: false
+  tls_stack_expected: JSSE with Netty
+  why_selected: Most used search engine.
+  popularity_evidence: 'DB-Engines Dec 2026: 12th. SO 2026: 14.8%, 8th. Docker Hub: 997M pulls, 31st.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Elasticsearch HTTPS transport listener with harness certificate; JSSE with Netty.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 76
+  name: Neo4j
+  category: Database
+  workbook_status: New
+  status: new
+  product_id: neo4j
+  existing_product: false
+  tls_stack_expected: JSSE with Netty
+  why_selected: Most used graph database.
+  popularity_evidence: 'DB-Engines Dec 2026: 20th. SO 2026: 2.8%. Docker Hub: 339M pulls, 46th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Neo4j HTTPS/Bolt TLS listener with harness certificate; JSSE with Netty.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 77
+  name: OpenSearch
+  category: Database
+  workbook_status: New
+  status: new
+  product_id: opensearch
+  existing_product: false
+  tls_stack_expected: JSSE
+  why_selected: Open fork of Elasticsearch, default on AWS.
+  popularity_evidence: 'DB-Engines Dec 2026: 28th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: OpenSearch HTTPS listener with harness certificate; JSSE.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 78
+  name: Memcached
+  category: Database
+  workbook_status: New
+  status: new
+  product_id: memcached
+  existing_product: false
+  tls_stack_expected: OpenSSL
+  why_selected: Long standing cache with optional TLS.
+  popularity_evidence: 'Docker Hub: 13.48B pulls, 2nd official image. DB-Engines Dec 2026: 40th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Memcached TLS-enabled listener with harness certificate; OpenSSL build path.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 79
+  name: InfluxDB
+  category: Database
+  workbook_status: New
+  status: new
+  product_id: influxdb
+  existing_product: false
+  tls_stack_expected: Go crypto/tls (v2); Rust in v3
+  why_selected: Most used time series database. Outranks every other unmeasured database with an official image.
+  popularity_evidence: 'DB-Engines Dec 2026: 31st. SO 2026: 3.6%. Docker Hub: 1.13B pulls, 28th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: InfluxDB HTTPS listener with harness certificate; record Go (v2) vs Rust (v3) stack.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 80
+  name: Eclipse Mosquitto
+  category: Messaging
+  workbook_status: New
+  status: new
+  product_id: mosquitto
+  existing_product: false
+  tls_stack_expected: OpenSSL
+  why_selected: Most used MQTT broker. Brings in the IoT protocol.
+  popularity_evidence: 'Docker Hub: eclipse-mosquitto 707M pulls, 36th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Mosquitto MQTT over TLS listener on 8883 with harness certificate; pq-doctor mqtt target.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 81
+  name: Docker Registry (distribution)
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: docker-registry
+  existing_product: false
+  tls_stack_expected: Go crypto/tls
+  why_selected: The registry every image pull goes through. 21st most pulled official image.
+  popularity_evidence: 'Docker Hub: registry 1.81B pulls, 21st official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: distribution/registry HTTPS listener with harness certificate; Go crypto/tls.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 82
+  name: Kubernetes API server
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: kubernetes-apiserver
+  existing_product: false
+  tls_stack_expected: Go crypto/tls
+  why_selected: Front door of every cluster.
+  popularity_evidence: 'CNCF graduated. SO 2026: 26.0% of cloud and infrastructure tools, 7th.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: kube-apiserver HTTPS listener with harness certificate and minimal flags; Go crypto/tls.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 83
+  name: Keycloak
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: keycloak
+  existing_product: false
+  tls_stack_expected: JSSE (Quarkus)
+  why_selected: Most used open source identity provider.
+  popularity_evidence: CNCF incubating.
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Keycloak HTTPS listener with harness certificate; JSSE/Quarkus.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 84
+  name: Prometheus
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: prometheus
+  existing_product: false
+  tls_stack_expected: Go crypto/tls
+  why_selected: Default metrics system for cloud native stacks.
+  popularity_evidence: 'CNCF graduated. DB-Engines Dec 2026: 42nd.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Prometheus HTTPS web listener with harness certificate; Go crypto/tls.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 85
+  name: Grafana
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: grafana
+  existing_product: false
+  tls_stack_expected: Go crypto/tls
+  why_selected: Most used dashboard server.
+  popularity_evidence: No ranking fetched. Image is grafana/grafana, outside the official library.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Grafana HTTPS web listener with harness certificate; Go crypto/tls.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 86
+  name: MinIO
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: minio
+  existing_product: false
+  tls_stack_expected: Go crypto/tls
+  why_selected: Most used self hosted object store.
+  popularity_evidence: No ranking fetched. Image is minio/minio, outside the official library.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: MinIO HTTPS API listener with harness certificate; Go crypto/tls.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 87
+  name: Apache ZooKeeper
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: zookeeper
+  existing_product: false
+  tls_stack_expected: JSSE with Netty
+  why_selected: Coordination service under Kafka and Hadoop deployments.
+  popularity_evidence: 'Docker Hub: 364M pulls, 44th official image.'
+  workbook_evidence_checked: 'Yes'
+  verification_required: false
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Apache ZooKeeper secure client port with harness certificate; JSSE/Netty.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 88
+  name: OpenLDAP
+  category: Infrastructure
+  workbook_status: New
+  status: new
+  product_id: openldap
+  existing_product: false
+  tls_stack_expected: OpenSSL or GnuTLS, by distro
+  why_selected: Reference LDAP server. Adds LDAPS and STARTTLS.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: OpenLDAP LDAPS/StartTLS listener with harness certificate; pq-doctor ldap/ldaps target.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 89
+  name: Postfix
+  category: Mail
+  workbook_status: New
+  status: new
+  product_id: postfix
+  existing_product: false
+  tls_stack_expected: OpenSSL
+  why_selected: Most used mail server. SMTP with STARTTLS is a protocol path we have not measured.
+  popularity_evidence: No ranking fetched. Find a citable mail server survey.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Postfix SMTP listener with STARTTLS and harness certificate; pq-doctor smtp target.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 90
+  name: Exim
+  category: Mail
+  workbook_status: New
+  status: new
+  product_id: exim
+  existing_product: false
+  tls_stack_expected: GnuTLS on Debian
+  why_selected: Among the most installed mail servers. A GnuTLS server case.
+  popularity_evidence: No ranking fetched. Find a citable mail server survey.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: server-tls
+  measurement_plan: Exim SMTP listener with STARTTLS and harness certificate; GnuTLS on Debian; pq-doctor smtp target.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 91
+  name: OpenVPN
+  category: SSH and VPN
+  workbook_status: New
+  status: new
+  product_id: openvpn
+  existing_product: false
+  tls_stack_expected: OpenSSL
+  why_selected: Most used TLS based VPN.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: vpn
+  measurement_plan: OpenVPN TLS control-channel handshake requires a dedicated harness or documented blocker; do not assign
+    a handshake verdict until measured.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 92
+  name: Dropbear
+  category: SSH and VPN
+  workbook_status: New
+  status: new
+  product_id: dropbear
+  existing_product: false
+  tls_stack_expected: Own implementation
+  why_selected: SSH server of routers and embedded Linux.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: server-ssh
+  measurement_plan: Dropbear SSH server in a small container; server-ssh harness with harness host key and KEX probe.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 93
+  name: Paramiko
+  category: SSH and VPN
+  workbook_status: New
+  status: new
+  product_id: paramiko
+  existing_product: false
+  tls_stack_expected: Pure Python on the cryptography package
+  why_selected: Python SSH client under Ansible and Fabric.
+  popularity_evidence: No ranking fetched. Check PyPI download statistics.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: client-ssh
+  measurement_plan: Paramiko SSH client against the harness SSH server; needs a client-side SSH probe/capture path (not yet
+    in runner).
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 94
+  name: NSS
+  category: Crypto library
+  workbook_status: New
+  status: new
+  product_id: nss
+  existing_product: false
+  tls_stack_expected: NSS
+  why_selected: Library of Firefox and of RHEL system tools. Zero cases today.
+  popularity_evidence: 'No ranking fetched. Ships in Firefox (StatCounter Nov 2026: 2.48%).'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: NSS tstclnt/selfserv or equivalent against the harness trace server; distinct NSS stack.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 95
+  name: Bouncy Castle
+  category: Crypto library
+  workbook_status: New
+  status: new
+  product_id: bouncy-castle
+  existing_product: false
+  tls_stack_expected: BCJSSE
+  why_selected: Most used Java crypto provider outside the JDK. A second JVM TLS stack.
+  popularity_evidence: No ranking fetched. Check Maven Central downloads.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: Bouncy Castle BCJSSE Java client against the harness trace server; second JVM TLS stack.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 96
+  name: Mbed TLS
+  category: Crypto library
+  workbook_status: New
+  status: new
+  product_id: mbedtls
+  existing_product: false
+  tls_stack_expected: Mbed TLS
+  why_selected: Default TLS library in embedded and IoT firmware.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: Mbed TLS ssl_client2/ssl_server2 built from pinned source; capture ClientHello and chain evidence.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 97
+  name: s2n-tls
+  category: Crypto library
+  workbook_status: New
+  status: new
+  product_id: s2n-tls
+  existing_product: false
+  tls_stack_expected: s2n-tls
+  why_selected: Terminates TLS for AWS services.
+  popularity_evidence: No ranking fetched.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: client-tls
+  measurement_plan: s2n-tls s2nc/s2nd built from pinned source; capture ClientHello and chain evidence.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 98
+  name: Red Hat UBI
+  category: Operating system
+  workbook_status: New
+  status: new
+  product_id: red-hat-ubi
+  existing_product: false
+  tls_stack_expected: OpenSSL with crypto policy
+  why_selected: RHEL's redistributable image and the base of enterprise containers. Today only a variant row.
+  popularity_evidence: No ranking fetched. Check Red Hat catalogue figures.
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: host
+  measurement_plan: Red Hat UBI image with system OpenSSL and crypto-policy probe; host harness fixture.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 99
+  name: Windows Server
+  category: Operating system
+  workbook_status: New
+  status: new
+  product_id: windows-server
+  existing_product: false
+  tls_stack_expected: SChannel
+  why_selected: SChannel as client and server. Zero cases today. Needs a Windows runner.
+  popularity_evidence: 'Proxy only: W3Techs IIS 2.7%; SO 2026: PowerShell 24.6%. Fetch a server OS share.'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: os-runner
+  measurement_plan: Windows Server/SChannel runner; SChannel client and server handshake; needs Windows CI runner.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12
+- rank: 100
+  name: macOS
+  category: Operating system
+  workbook_status: New
+  status: new
+  product_id: macos
+  existing_product: false
+  tls_stack_expected: Apple TLS; LibreSSL for system curl
+  why_selected: Default developer desktop. Runs on a hosted macOS runner.
+  popularity_evidence: 'Proxy only: SO 2026: Homebrew 27.3% of cloud and infrastructure tools. Fetch the OS question.'
+  workbook_evidence_checked: To verify
+  verification_required: true
+  measurement_status: not_tested
+  planned_harness: os-runner
+  measurement_plan: macOS hosted runner; Apple TLS URLSession/Network.framework and LibreSSL system curl; needs os-runner
+    workflow.
+  required_profile_checks:
+  - K1
+  - K2
+  - K3
+  - K4
+  - A1
+  - A2
+  - A3
+  - A4
+  - A5
+  - A6
+  - R1
+  required_evidence: measurement-rules-v2 B1-B12

@@ -3502,6 +3502,86 @@ def level_summary_html(result: dict[str, Any]) -> str:
     return '<div class="level-summary" aria-label="Profile level summary">' + "".join(parts) + "</div>"
 
 
+def render_coverage_100_page(
+    manifest: dict[str, Any],
+    config: dict[str, Any],
+    site_base: str,
+    products: list[dict[str, Any]] | None = None,
+) -> str:
+    base = site_base if site_base.endswith("/") else site_base + "/"
+    rows_data = manifest.get("products") or []
+    try:
+        import check_coverage_100
+    except Exception:
+        check_coverage_100 = None
+    counts = {"measured": 0, "defined_not_measured": 0, "new": 0}
+    for item in rows_data:
+        counts[item.get("status")] = counts.get(item.get("status"), 0) + 1
+    table_rows = []
+    for item in rows_data:
+        status = str(item.get("status") or "")
+        status_label = {
+            "measured": "Measured",
+            "defined_not_measured": "Defined, not measured",
+            "new": "New — not tested",
+        }.get(status, status)
+        source = "open" if item.get("verification_required") else "checked"
+        table_rows.append(
+            f'<tr><td>{esc(item.get("rank"))}</td><td><strong>{esc(item.get("name"))}</strong></td>'
+            f'<td>{esc(item.get("category"))}</td><td>{esc(status_label)}</td>'
+            f'<td><code>{esc(item.get("product_id"))}</code></td>'
+            f'<td>{esc(item.get("tls_stack_expected") or "")}</td>'
+            f'<td>{esc(source)}</td></tr>'
+        )
+    snapshot_date, short_sha = citation_snapshot()
+    plain = (
+        f"Fakiolas, M. ({citation_year(snapshot_date)}). Post-Quantum Index: coverage of 100 products. "
+        f"Snapshot {snapshot_date}, sha256 {short_sha}. {base}coverage/"
+    )
+    bib = (
+        "@misc{pqindex_coverage_100,\n"
+        "  author = {Fakiolas, Marios},\n"
+        "  title = {Post-Quantum Index: coverage of 100 products},\n"
+        f"  year = {{{citation_year(snapshot_date)}}},\n"
+        "  publisher = {HelloWorld PC},\n"
+        f"  url = {{{base}coverage/}},\n"
+        f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
+        "}"
+    )
+    body = (
+        '<div class="eyebrow">Coverage</div>'
+        "<h1>The 100-product coverage list</h1>"
+        f'<p class="lede">{counts.get("measured", 0)} measured products, {counts.get("defined_not_measured", 0)} defined but not measured mobile products, '
+        f'and {counts.get("new", 0)} new products on the working list. New products have no verdict until a proper test and evidence exist.</p>'
+        '<div class="callout"><strong>Working list:</strong> the list is not frozen while workbook source checks marked <em>To verify</em> remain open. '
+        'New rows are shown as <strong>not tested</strong>, never as ready or not ready. Evidence rules and the eleven checks are on '
+        '<a href="/profile/">the profile page</a> and <a href="/methodology/">methodology</a>.</div>'
+        '<div class="table-wrap"><table><thead><tr><th>#</th><th>Product</th><th>Category</th><th>Status</th>'
+        '<th>Product id</th><th>Expected / measured TLS stack</th><th>Source check</th></tr></thead><tbody>'
+        + "".join(table_rows)
+        + "</tbody></table></div>"
+        + render_cite_section(
+            plain_text=plain,
+            bibtex=bib,
+            cff_href="/data/CITATION.cff",
+            dataset_doi=normalize_doi(config.get("dataset_doi")),
+            software_doi=config.get("software_doi"),
+            copy_prefix="cite-coverage",
+            include_software_link=True,
+        )
+    )
+    return shell(
+        title="Coverage of the 100 products | Post-Quantum Index",
+        description="The working 100-product coverage list behind the Post-Quantum Index paper, with measured, defined-not-measured and not-tested status.",
+        products=products or [],
+        active="coverage",
+        breadcrumbs=[("Overview", "/"), ("100 products", None)],
+        body=body,
+        canonical=f"{base}coverage/",
+        site_base=site_base,
+    )
+
+
 def render_profile_page(
     checks: list[dict[str, Any]],
     config: dict[str, Any],
@@ -5900,6 +5980,14 @@ def main() -> int:
         )
     except Exception:
         pass
+    try:
+        import check_coverage_100
+        write_file(
+            SITE / "coverage" / "index.html",
+            render_coverage_100_page(check_coverage_100.load_manifest(), config, base, products),
+        )
+    except Exception:
+        pass
     reports = load_reports()
     write_file(SITE / "reports" / "index.html", render_reports_index(products, reports, base))
     write_file(SITE / "endpoints" / "index.html", render_endpoints_page(products, base))
@@ -6071,7 +6159,7 @@ def main() -> int:
     write_file(SITE / "llms-full.txt", render_llms_full(products, results, reports, latest, base))
     latest_date = str(latest.get("generated_at") or now.isoformat())[:10]
     sitemap_entries: list[tuple[str, str]] = []
-    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/", "profile/"]
+    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/", "profile/", "coverage/"]
     if any(lib.is_mobile_product(p) for p in products):
         sitemap_paths.append("guides/which-users-negotiate-pq/")
     for path in sitemap_paths:
