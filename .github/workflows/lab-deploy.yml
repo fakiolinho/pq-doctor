@@ -1,123 +1,121 @@
-# Deploys PQ LAB from main through GitHub using a protected environment.
-# It takes the release binary + SHA256SUMS artifact from the latest successful
-# Lab workflow run on main (same commit), verifies the checksum, runs
-# lab/deploy/deploy.sh over SSH with a pinned host key, and verifies /readyz.
+# Builds pq-lab for Debian 13 / OpenSSL 3.5 and deploys it to the production
+# VM. GitHub-hosted runner IPs are not on the Hetzner SSH allowlist, so the
+# job adds this runner as a temporary /32, deploys over SSH with a pinned
+# host key, then restores the original firewall rules even on failure.
 #
-# Required GitHub Environment "lab-production":
-#   variables: PQ_LAB_HOST (IP or hostname), optional PQ_LAB_SSH_USER (default root)
-#   secrets:   PQ_LAB_SSH_PRIVATE_KEY, PQ_LAB_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>)
+# Required repository secrets:
+#   HCLOUD_TOKEN          Hetzner Cloud API token
+#   PQ_LAB_SSH_KEY        ed25519 private key for root on the VM
+#   PQ_LAB_KNOWN_HOSTS    pinned host key (ssh-keyscan -t ed25519 <host>)
+# Firewall id and host live in the env block below.
 # See lab/RUNBOOK.md.
 name: Deploy Lab
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "lab/**"
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/lab-deploy.yml"
   workflow_dispatch:
-    inputs:
-      run_id:
-        description: "Lab workflow run ID to deploy (empty = latest successful run on main)"
-        required: false
-        type: string
-      verify:
-        description: "Verify https://lab.postquantumindex.org/readyz after deploy"
-        required: false
-        type: boolean
-        default: true
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: deploy-lab
   cancel-in-progress: false
 
+env:
+  PQ_LAB_HOST: "46.62.168.183"
+  PQ_LAB_SSH_USER: root
+  HCLOUD_FIREWALL_ID: "12547155"
+  PQ_LAB_READYZ_URL: "https://lab.postquantumindex.org/readyz"
+
 jobs:
-  deploy:
-    name: Deploy pq-lab (lab-production)
+  build:
+    name: Release build (Linux x86_64, Debian 13)
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: lab-production
-      url: https://lab.postquantumindex.org
+    container: debian:13
+    steps:
+      - name: Install Debian 13 OpenSSL 3.5 and Rust
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev git curl ca-certificates
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: OpenSSL version
+        run: openssl version && openssl version | grep -Eq 'OpenSSL (3\.[5-9]|[4-9]\.)'
+      - name: Build release binary
+        run: |
+          cargo build --release -p pq-lab --locked
+          mkdir -p dist
+          cp target/release/pq-lab dist/pq-lab-linux-x86_64
+          strip dist/pq-lab-linux-x86_64 || true
+          (cd dist && sha256sum pq-lab-linux-x86_64 > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pq-lab-linux-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy pq-lab
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
-          fetch-depth: 0
           persist-credentials: false
-      - name: Locate the tested Lab release artifact on main
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.run_id }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pq-lab-linux-x86_64
+          path: dist
+      - name: Verify release checksum
         run: |
           set -euo pipefail
-          head_sha="$(git rev-parse HEAD)"
-          if [ -n "${RUN_ID:-}" ]; then
-            run_id="$RUN_ID"
-            info="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json workflowName,headBranch,headSha,conclusion --jq '"\(.workflowName)|\(.headBranch)|\(.headSha)|\(.conclusion)"')"
-            IFS='|' read -r wf_name branch sha conclusion <<<"$info"
-            if [ "$wf_name" != "Lab" ] || [ "$branch" != "main" ] || [ "$conclusion" != "success" ]; then
-              echo "::error::run $run_id is not a successful Lab workflow run on main"
-              exit 1
-            fi
-          else
-            line="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=lab.yml --branch=main --status=success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')"
-            run_id="${line%% *}"
-            sha="${line##* }"
-            if [ -z "$run_id" ] || [ -z "$sha" ] || [ "$run_id" = "$line" ]; then
-              echo "::error::no successful Lab workflow run on main; run Lab first"
-              exit 1
-            fi
-          fi
-          # lab/ is path-filtered, so unrelated commits may land on main without
-          # a new Lab run. The artifact is usable as long as nothing under lab/
-          # changed after the Lab run that produced it.
-          if [ "$sha" != "$head_sha" ]; then
-            if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
-              echo "::error::cannot resolve artifact commit $sha; fetch it or pass a newer run_id"
-              exit 1
-            fi
-            lab_changes="$(git diff --name-only "$sha" "$head_sha" -- lab/)"
-            if [ -n "$lab_changes" ]; then
-              echo "::error::lab/ changed since Lab run $run_id ($sha):"
-              echo "$lab_changes"
-              echo "::error::wait for Lab on main to pass before deploying"
-              exit 1
-            fi
-          fi
-          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
-          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
-      - name: Download release binary and checksum
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ steps.release.outputs.run_id }}
-        run: |
-          set -euo pipefail
-          rm -rf dist && mkdir -p dist
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name pq-lab-linux-x86_64 --dir dist
-          ls -l dist
           test -f dist/pq-lab-linux-x86_64
           test -f dist/SHA256SUMS
           (cd dist && sha256sum -c SHA256SUMS)
-      - name: Configure SSH deploy identity
+      - name: Check required secrets
+        shell: bash
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.PQ_LAB_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.PQ_LAB_KNOWN_HOSTS }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          PQ_LAB_SSH_KEY: ${{ secrets.PQ_LAB_SSH_KEY }}
+          PQ_LAB_KNOWN_HOSTS: ${{ secrets.PQ_LAB_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          if [ -z "${SSH_PRIVATE_KEY:-}" ]; then
-            echo "::error::set the lab-production environment secret PQ_LAB_SSH_PRIVATE_KEY"
-            exit 1
-          fi
-          if [ -z "${SSH_KNOWN_HOSTS:-}" ]; then
-            echo "::error::set the lab-production environment secret PQ_LAB_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>)"
-            exit 1
-          fi
+          missing=0
+          for name in HCLOUD_TOKEN PQ_LAB_SSH_KEY PQ_LAB_KNOWN_HOSTS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::set the repository secret $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Configure SSH deploy identity
+        env:
+          PQ_LAB_SSH_KEY: ${{ secrets.PQ_LAB_SSH_KEY }}
+          PQ_LAB_KNOWN_HOSTS: ${{ secrets.PQ_LAB_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
           install -d -m 0700 ~/.ssh
           umask 077
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/pq_lab_deploy
+          printf '%s\n' "$PQ_LAB_SSH_KEY" > ~/.ssh/pq_lab_deploy
           chmod 600 ~/.ssh/pq_lab_deploy
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$PQ_LAB_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
           cat > ~/.ssh/config <<'EOF'
           Host *
@@ -128,33 +126,39 @@ jobs:
             BatchMode yes
           EOF
           chmod 600 ~/.ssh/config
-      - name: Deploy with lab/deploy/deploy.sh
+      - name: Allow this runner on the SSH firewall
         env:
-          PQ_LAB_HOST: ${{ vars.PQ_LAB_HOST }}
-          PQ_LAB_SSH_USER: ${{ vars.PQ_LAB_SSH_USER }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: python3 lab/deploy/ci_hcloud_firewall.py open --state-file "$RUNNER_TEMP/pq-lab-firewall-original.json"
+      - name: Deploy with lab/deploy/deploy.sh
         run: |
           set -euo pipefail
-          if [ -z "${PQ_LAB_HOST:-}" ]; then
-            echo "::error::set the lab-production environment variable PQ_LAB_HOST"
-            exit 1
-          fi
-          user="${PQ_LAB_SSH_USER:-root}"
-          bash lab/deploy/deploy.sh "${user}@${PQ_LAB_HOST}" dist/pq-lab-linux-x86_64 dist/SHA256SUMS
-          echo "deployed ${user}@${PQ_LAB_HOST} from Lab run ${{ steps.release.outputs.run_id }} (${PQ_LAB_HOST})"
-      - name: Verify deployed service
-        if: ${{ inputs.verify }}
+          bash lab/deploy/deploy.sh \
+            "${PQ_LAB_SSH_USER}@${PQ_LAB_HOST}" \
+            dist/pq-lab-linux-x86_64 \
+            dist/SHA256SUMS
+      - name: Verify /readyz
         run: |
           set -euo pipefail
-          for i in $(seq 1 12); do
-            if curl -fsS --max-time 10 https://lab.postquantumindex.org/healthz | grep -qx ok; then
-              body="$(curl -fsS --max-time 10 https://lab.postquantumindex.org/readyz)" || body=""
-              if [ -n "$body" ] && printf '%s' "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ready") is True, d'; then
-                echo "verification passed: /healthz ok and /readyz ready=true"
-                exit 0
-              fi
+          for _ in $(seq 1 12); do
+            body="$(curl -fsS --max-time 10 "$PQ_LAB_READYZ_URL")" || body=""
+            if [ -n "$body" ] && printf '%s' "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ready") is True, d'; then
+              echo "verification passed: /readyz ready=true"
+              exit 0
             fi
             sleep 5
           done
-          echo "::error::https://lab.postquantumindex.org/readyz did not become ready"
-          curl -sS https://lab.postquantumindex.org/readyz || true
+          echo "::error::${PQ_LAB_READYZ_URL} did not report ready"
+          curl -sS --max-time 10 "$PQ_LAB_READYZ_URL" || true
           exit 1
+      - name: Restore Hetzner firewall
+        if: always()
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ ! -f lab/deploy/ci_hcloud_firewall.py ]; then
+            echo "checkout did not complete; firewall was not changed"
+            exit 0
+          fi
+          python3 lab/deploy/ci_hcloud_firewall.py restore --state-file "$RUNNER_TEMP/pq-lab-firewall-original.json"

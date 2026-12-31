@@ -79,37 +79,68 @@ created by `lab/testca/dev-ca.sh` is separate and is never the production CA.
 
 ## 5. First deploy
 
-### GitHub Action: Deploy Lab (recommended)
+### GitHub Action: Deploy Lab
 
-The `Deploy Lab` workflow (`.github/workflows/lab-deploy.yml`, manual
-`workflow_dispatch` on `main`) deploys through GitHub. It downloads the
-release binary and `SHA256SUMS` from the latest **successful Lab workflow run
-on the same main commit**, verifies the checksum, configures SSH with a pinned
-host key, runs `lab/deploy/deploy.sh`, and verifies `/readyz`.
+The `Deploy Lab` workflow (`.github/workflows/lab-deploy.yml`) deploys
+pq-lab to the production VM so routine releases do not need a manual SSH
+session. It runs on push to `main` when `lab/**` or the shared pq-doctor
+crate (`src/**`, `Cargo.toml`, `Cargo.lock`) changes, and on
+`workflow_dispatch`. It builds `pq-lab-linux-x86_64` and `SHA256SUMS` in a
+Debian 13 container (OpenSSL 3.5), temporarily adds the runner's public
+IPv4 as an extra `/32` on Hetzner firewall `12547155` port 22, runs
+`lab/deploy/deploy.sh` over SSH with a pinned host key, checks
+`https://lab.postquantumindex.org/readyz`, and always restores the original
+firewall rules. The owner SSH allowlist (`69.195.178.190/32` through
+`69.195.178.203/32`) and the public 443 rule stay in place. GitHub's
+published Actions IP ranges are not added to the firewall.
 
-Configure it once in GitHub:
+The workflow `env` block sets `PQ_LAB_HOST=46.62.168.183` and
+`HCLOUD_FIREWALL_ID=12547155`. Configure these repository secrets once
+(**Settings → Secrets and variables → Actions**):
 
-1. **Settings → Environments → New environment** `lab-production`.
-   Optionally require reviewers (recommended) and restrict deployment
-   branches to `main`.
-2. Add environment **variables**:
-   - `PQ_LAB_HOST` — server IPv4 or hostname;
-   - `PQ_LAB_SSH_USER` — optional, default `root`.
-3. Add environment **secrets**:
-   - `PQ_LAB_SSH_PRIVATE_KEY` — the deploy private key (whole file, including
-     newlines);
-   - `PQ_LAB_KNOWN_HOSTS` — the pinned host key, from
-     `ssh-keyscan -t ed25519 <host>` (verify the fingerprint out of band).
-4. On `main`, run **Actions → Deploy Lab → Run workflow** (or
-   `gh workflow run lab-deploy.yml -f verify=false` for the first bootstrap).
-   For the first deploy set `verify=false`: the service cannot be ready until
-   the certificates and leaves from the bootstrap steps below exist. After those steps,
-   run it again with `verify=true` (the default).
-5. The workflow refuses to deploy unless the latest successful `Lab` run on
-   `main` matches `main`'s commit. Push/merge to `main`, wait for `Lab` to
-   pass, then dispatch `Deploy Lab`. No secret is stored in the repository;
-   the SSH key exists only as a protected GitHub environment secret. The older
-   manual path (`lab/deploy/deploy.sh`, below) still works.
+- `HCLOUD_TOKEN` — Hetzner Cloud API token that can read firewall
+  `12547155` and call `set_rules`.
+- `PQ_LAB_SSH_KEY` — dedicated ed25519 private key for `root` on the VM
+  (whole file, including newlines).
+- `PQ_LAB_KNOWN_HOSTS` — pinned host key, from
+  `ssh-keyscan -t ed25519 46.62.168.183` (verify the fingerprint out of
+  band). Do not use `StrictHostKeyChecking=accept-new`.
+
+Generate the deploy key on a trusted machine and install only the public
+half on the server:
+
+```sh
+ssh-keygen -t ed25519 -f pq-lab-deploy -C "pq-lab-github-deploy" -N ""
+# paste pq-lab-deploy.pub as a new line in /root/.ssh/authorized_keys
+ssh-keyscan -t ed25519 46.62.168.183
+```
+
+Store `pq-lab-deploy` as `PQ_LAB_SSH_KEY` and the `ssh-keyscan` output as
+`PQ_LAB_KNOWN_HOSTS`. Keep the owner's personal SSH key off GitHub.
+
+A concurrency group serialises deploys so two jobs cannot race on the
+firewall. After the service is bootstrapped (certificates, leaves, systemd
+enabled), a merge to `main` is enough. `workflow_dispatch` is available
+from **Actions → Deploy Lab**. The job fails if `/readyz` does not report
+`"ready": true`. The first bootstrap of a new VM still uses the manual
+path below, because `/readyz` stays red until the certificates exist.
+
+If the restore step fails, SSH from GitHub may stay open to that runner
+`/32`. Recover immediately:
+
+1. In the Hetzner Cloud Console open firewall `12547155`, or use the API
+   `POST /v1/firewalls/12547155/actions/set_rules` with the full original
+   rule set.
+2. On the inbound TCP 22 rule, keep only
+   `69.195.178.190/32` … `69.195.178.203/32`. Remove any leftover runner
+   `/32`.
+3. Leave inbound TCP 443 open to `0.0.0.0/0` (and `::/0` if it was already
+   present). Do not add GitHub Actions IP ranges.
+4. Confirm the owner can still SSH from an allowlisted address, then re-run
+   **Deploy Lab** after the firewall matches the original rules.
+
+The older manual path (`lab/deploy/deploy.sh`, below) still works from an
+allowlisted address.
 
 ### What deploy.sh does (both paths)
 
@@ -134,8 +165,8 @@ lab/deploy/deploy.sh root@<server-ip> <path>/pq-lab-linux-x86_64 <path>/SHA256SU
 
 ### First-deploy bootstrap
 
-1. Run `Deploy Lab` with `verify=false` (or the manual command above) to
-   provision the server and install the binary/config/roots/units.
+1. Run the manual command above (or `Deploy Lab` after `/readyz` can
+   succeed) to provision the server and install the binary/config/roots/units.
 2. Copy only the intermediate bundle to the server:
 
    ```sh

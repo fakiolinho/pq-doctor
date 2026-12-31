@@ -154,7 +154,7 @@ a fresh `debian:13` container with system OpenSSL 3.5.10 and ended with
 ## Owner steps still required (not done here)
 
 Creating the Hetzner VM, DNS A/AAAA records (DNS-only), the scoped DNS API
-token, configuring the protected GitHub Environment `lab-production` (for the
-manual `Deploy Lab` workflow), copying intermediates, issuing the public
+token, configuring the `Deploy Lab` workflow secrets (`HCLOUD_TOKEN`,
+`PQ_LAB_SSH_KEY`, `PQ_LAB_KNOWN_HOSTS`), copying intermediates, issuing the public
 certificate, deploying and pushing a `lab-v0.1.0` tag are owner steps
 described in `lab/RUNBOOK.md`.
