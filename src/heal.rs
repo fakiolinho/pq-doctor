@@ -1404,7 +1404,7 @@ fn pcap_remedy(f: &Finding, os: &Os) -> Remedy {
     }
     if client_side {
         if ssh {
-            steps.push(step("The client side: it offered only classical key exchanges. Upgrade the SSH client (OpenSSH 9.9+ offers mlkem768x25519-sha256 by default; 9.0+ offers sntrup761x25519-sha512) and remove any `KexAlgorithms` line in its config that leaves them out."));
+            steps.push(step("The client side: it offered only classical key exchanges. Upgrade the SSH client (OpenSSH 9.9+ offers mlkem768x25519-sha256 by default; client prefers sntrup761 from 9.0; servers offer it from 8.9) and remove any `KexAlgorithms` line in its config that leaves them out."));
         } else {
             steps.push(step("The client side: the device offered only classical groups, so no server could have made this connection post-quantum. Update the device's OS and the app that made the connection. Chrome, Edge and other Chromium browsers 131+, Firefox 132+, and Apple's system networking (Safari and most iOS/macOS apps) from iOS/macOS 26 offer X25519MLKEM768; older OS versions and apps that bring their own TLS library often don't."));
             steps.push(step("Smart TVs, IoT devices, consoles and payment terminals: install the latest firmware, capture again, and if it still offers only classical groups, ask the vendor for their post-quantum TLS timeline."));
@@ -3239,7 +3239,7 @@ mod tests {
                 f(
                     "SSH server (:22)",
                     Status::NotPq,
-                    "SSH-2.0-OpenSSH_8.9p1: no PQ key exchange offered",
+                    "SSH-2.0-OpenSSH_8.8p1: no PQ key exchange offered",
                 ),
                 f(
                     "nginx config",
@@ -3659,12 +3659,12 @@ mod tests {
             &f(
                 "ssh h:22",
                 Status::NotPq,
-                "SSH-2.0-OpenSSH_8.9p1 Ubuntu: offers only classical kex",
+                "SSH-2.0-OpenSSH_8.8p1 Ubuntu: offers only classical kex",
             ),
             &Os::Remote,
         )
         .unwrap();
-        assert!(old.steps[0].text.contains("8.9"));
+        assert!(old.steps[0].text.contains("8.8"));
         let pinned = remedy(
             &f(
                 "ssh h:22",

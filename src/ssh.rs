@@ -162,6 +162,27 @@ mod tests {
     }
 
     #[test]
+    fn both_sntrup761_names_are_pq() {
+        let probe = SshProbe {
+            endpoint: String::new(),
+            banner: String::new(),
+            kex: vec![
+                "sntrup761x25519-sha512".into(),
+                "sntrup761x25519-sha512@openssh.com".into(),
+                "curve25519-sha256".into(),
+            ],
+            host_keys: Vec::new(),
+        };
+        assert_eq!(
+            probe.pq_kex(),
+            [
+                "sntrup761x25519-sha512",
+                "sntrup761x25519-sha512@openssh.com"
+            ]
+        );
+    }
+
+    #[test]
     fn rejects_garbage() {
         assert!(parse_kexinit_packet(&[]).is_err());
         assert!(parse_kexinit_packet(&[200, 20, 1, 2]).is_err());

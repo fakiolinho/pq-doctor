@@ -3109,14 +3109,14 @@ mod tests {
         let frames = ssh_frames(
             "mlkem768x25519-sha256,curve25519-sha256,ext-info-c",
             "curve25519-sha256,diffie-hellman-group14-sha256",
-            "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.10",
+            "SSH-2.0-OpenSSH_8.8p1 Ubuntu-3ubuntu0.10",
         );
         let a = scan_bytes(&pcap_le(&frames, 1)).unwrap();
         let c = one(&a);
         assert_eq!(c.status, Status::NotPq);
         assert_eq!(
             c.detail,
-            "client offered mlkem768x25519-sha256 but server OpenSSH_8.9p1 chose curve25519-sha256"
+            "client offered mlkem768x25519-sha256 but server OpenSSH_8.8p1 chose curve25519-sha256"
         );
         let (rows, footer) = findings(&a);
         assert_eq!(rows[0].layer, "ssh 104.16.1.1:22");
@@ -3124,6 +3124,24 @@ mod tests {
             footer.contains("1 SSH key exchange, 0 post-quantum"),
             "{footer}"
         );
+    }
+
+    #[test]
+    fn both_sntrup761_names_count_as_pq() {
+        for kex in [
+            "sntrup761x25519-sha512",
+            "sntrup761x25519-sha512@openssh.com",
+        ] {
+            assert!(ssh_kex_is_pq(kex), "{kex}");
+            let frames = ssh_frames(
+                &format!("{kex},curve25519-sha256"),
+                &format!("{kex},curve25519-sha256"),
+                "SSH-2.0-OpenSSH_8.9p1",
+            );
+            let a = scan_bytes(&pcap_le(&frames, 1)).unwrap();
+            let c = one(&a);
+            assert_eq!(c.status, Status::Pq, "{kex}: {}", c.detail);
+        }
     }
 
     #[test]
@@ -3295,12 +3313,12 @@ mod tests {
         let r = fix(ssh_frames(
             "mlkem768x25519-sha256,curve25519-sha256",
             "curve25519-sha256",
-            "SSH-2.0-OpenSSH_8.9p1",
+            "SSH-2.0-OpenSSH_8.8p1",
         ));
         assert!(r
             .steps
             .iter()
-            .any(|s| s.text.contains("OpenSSH 8.9 is too old")));
+            .any(|s| s.text.contains("OpenSSH 8.8 is too old")));
         // No verdict: how to capture better.
         let ch = client_hello("s.example", &[X25519MLKEM768], &[X25519MLKEM768]);
         let r = fix(conn_frames(C4, 43002, &ch, &[], 1));

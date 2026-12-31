@@ -634,10 +634,18 @@ pub fn ssh_client_finding(out: &str) -> Finding {
                 short
             ),
         ),
+        Some((maj, min, _)) if (maj, min) >= (8, 9) => Finding::new(
+            layer,
+            Status::NotPq,
+            format!(
+                "{}: has sntrup761x25519 but prefers ECDH, so it is not used by default. Upgrade to 9.0+ or put sntrup761x25519-sha512 first in KexAlgorithms",
+                short
+            ),
+        ),
         Some(_) => Finding::new(
             layer,
             Status::NotPq,
-            format!("{}: no PQ kex before OpenSSH 9.0", short),
+            format!("{}: no PQ key exchange in this version", short),
         ),
         None => Finding::new(layer, Status::Unknown, short.to_string()),
     }
@@ -1739,7 +1747,38 @@ mod tests {
             ssh_client_finding("OpenSSH_9.6p1 Ubuntu-3ubuntu13").status,
             Status::Pq
         );
-        assert_eq!(ssh_client_finding("OpenSSH_8.9p1").status, Status::NotPq);
+        let old = ssh_client_finding("OpenSSH_8.8p1");
+        assert_eq!(old.status, Status::NotPq);
+        assert!(
+            old.detail.contains("no PQ key exchange in this version"),
+            "{}",
+            old.detail
+        );
+        let sntrup = ssh_client_finding("OpenSSH_8.9p1");
+        assert_eq!(sntrup.status, Status::NotPq);
+        assert!(
+            sntrup.detail.contains(
+                "has sntrup761x25519 but prefers ECDH, so it is not used by default. Upgrade to 9.0+ or put sntrup761x25519-sha512 first in KexAlgorithms"
+            ),
+            "{}",
+            sntrup.detail
+        );
+        let nine = ssh_client_finding("OpenSSH_9.0p1");
+        assert_eq!(nine.status, Status::Pq);
+        assert!(
+            nine.detail.contains("offers sntrup761x25519 by default"),
+            "{}",
+            nine.detail
+        );
+        let nine_nine = ssh_client_finding("OpenSSH_9.9p1");
+        assert_eq!(nine_nine.status, Status::Pq);
+        assert!(
+            nine_nine
+                .detail
+                .contains("offers mlkem768x25519-sha256 by default"),
+            "{}",
+            nine_nine.detail
+        );
     }
 
     #[test]

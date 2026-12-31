@@ -42,7 +42,7 @@ It works the same way on Linux, macOS and Windows; what it finds differs. The pl
 | **nginx config** | `nginx` is installed | The OpenSSL nginx runs with, and any `ssl_ecdh_curve` that pins classical groups (needs root) |
 | **Apache config** | Apache is installed (`apachectl`, `apache2` or `httpd`) or its config exists | The OpenSSL mod_ssl links, and any `SSLOpenSSLConfCmd Curves`/`Groups` that pins classical groups or `SSLProtocol` that leaves out TLS 1.3 |
 | **SSH server (:22)** | Something listens on 22 | The key exchanges the server offers (from its KEXINIT) |
-| **SSH client (outbound)** | `ssh` is installed | `ssh -V`: 9.0+ offers sntrup761, 9.9+ offers ML-KEM |
+| **SSH client (outbound)** | `ssh` is installed | `ssh -V`: client prefers sntrup761 from 9.0; servers offer it from 8.9; ML-KEM from 9.9 |
 | **curl / HTTPie / wget / PHP / Ruby / Node.js / npm / Yarn / pnpm / Bun / Deno / Python outbound**, **Homebrew**, **git over HTTPS**, **nvm downloads** | The runtime is installed | A real HTTPS request, reading back the group the server saw; Node-based package managers use Node.js TLS, Bun and Deno report their own style (offline unknown until `--online`) |
 | **Java runtimes installed** | A JDK or bundled `jre`/`jbr` exists | Each runtime's version, `jdk.tls.namedGroups`, disabled algorithms/protocol pins, and a third-party provider ahead of SunJSSE; for a running JVM its command line, `@argfiles` and JVM environment variables; JDK 25.0.5+ or 27+ *(inferred; JDK 26 not ready)* |
 | **cloudflared tunnel** | `cloudflared` is installed | Version |

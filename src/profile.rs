@@ -563,6 +563,18 @@ mod tests {
     }
 
     #[test]
+    fn both_sntrup761_names_are_not_mlkem_in_profiles() {
+        for name in [
+            "sntrup761x25519-sha512",
+            "sntrup761x25519-sha512@openssh.com",
+        ] {
+            assert!(!is_final_mlkem(name), "{name}");
+            assert!(!is_mlkem1024(name), "{name}");
+            assert!(!is_pure_mlkem1024(name), "{name}");
+        }
+    }
+
+    #[test]
     fn default_profile_changes_nothing() {
         let mut fs = vec![Finding::new("x", Status::Pq, "X25519MLKEM768")];
         apply(&mut fs, Profile::Pq, &crate::heal::Os::Remote);

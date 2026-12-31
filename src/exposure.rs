@@ -793,11 +793,28 @@ pub(crate) mod tests {
         assert_eq!(kex_family("X448"), Some("X448"));
         assert_eq!(kex_family("X25519MLKEM768"), None);
         assert_eq!(kex_family("sntrup761x25519-sha512"), None);
+        assert_eq!(kex_family("sntrup761x25519-sha512@openssh.com"), None);
         assert_eq!(sig_family("ssh-dss"), Some("DSA"));
         assert_eq!(sig_family("ED25519"), Some("EdDSA"));
         assert_eq!(sig_family("RSA_PKCS1_SHA256"), Some("RSA"));
         assert_eq!(sig_family("ML-DSA-65"), None);
         assert_eq!(sig_family("EC P-384"), Some("ECDSA"));
+    }
+
+    #[test]
+    fn both_sntrup761_names_are_not_classical() {
+        for name in [
+            "sntrup761x25519-sha512",
+            "sntrup761x25519-sha512@openssh.com",
+        ] {
+            assert_eq!(kex_family(name), None, "{name}");
+            let ev = Evidence {
+                protocol: "ssh".into(),
+                ssh_kex: vec![name.into(), "curve25519-sha256".into()],
+                ..Default::default()
+            };
+            assert!(classical_kex(&ev).is_empty(), "{name}");
+        }
     }
 
     #[test]

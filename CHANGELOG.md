@@ -6,7 +6,7 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
-- **Docs: OpenSSH 8.9 already offers sntrup761**, after its ECDH methods. The SSH server finding named 9.8 or older as a typical cause of not PQ ready; it is 8.8 or older.
+- **Docs: OpenSSH 8.9 already offers sntrup761**, after its ECDH methods. The SSH server finding named 9.8 or older as a typical cause of not PQ ready; it is 8.8 or older. Contributed by @thedaemon-wizard in #391; follow-ups fix the SSH client finding and fixtures.
 
 ## 0.65.4 - 2026-12-31
 
