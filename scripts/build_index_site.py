@@ -2458,7 +2458,59 @@ def version_rolling_label(product: dict[str, Any], version: str, results: dict[s
     return str(version)
 
 
+VARIANT_VERDICT_PHRASES = {
+    "ready": "ready",
+    "not_ready": "not ready",
+    "partial": "partly ready",
+    "unknown": "could not test",
+    "interop_gap": "fails with some servers",
+}
+
+
+def mixed_default_variant_headline(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str | None:
+    rows: list[tuple[str, str]] = []
+    seen_variants: set[str] = set()
+    for case in lib.cases_for_version(product, version):
+        if str(case.get("config") or "default") != "default":
+            continue
+        result = results.get(lib.case_key(product, case))
+        if not result:
+            continue
+        variant = lib.case_variant(case)
+        if variant in seen_variants:
+            continue
+        seen_variants.add(variant)
+        rows.append((variant, str(result.get("verdict") or "unknown")))
+    if len(rows) < 2 or len({verdict for _, verdict in rows}) < 2:
+        return None
+    parts: list[str] = []
+    for index, (variant, verdict) in enumerate(rows):
+        phrase = VARIANT_VERDICT_PHRASES.get(verdict, verdict.replace("_", " "))
+        if index == 0:
+            phrase = phrase[:1].upper() + phrase[1:]
+        parts.append(f"{phrase} on {variant}")
+    return f"{product['name']} {version}: depends on the base image. {', '.join(parts)}."
+
+
+def version_headline_pill(
+    product: dict[str, Any],
+    version: str,
+    info: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+) -> str:
+    if mixed_default_variant_headline(product, version, results):
+        return '<span class="status status-unknown">Depends on the base image</span>'
+    return headline_pill(info["headline"])
+
+
 def version_sentence(product: dict[str, Any], version: str, results: dict[str, dict[str, Any]]) -> str:
+    mixed = mixed_default_variant_headline(product, version, results)
+    if mixed:
+        return mixed
     info = lib.headline_for_version(product, version, results)
     exact = version_exact_labels(product, version, results)
     label = lib.artifact_label(product, version, exact)
@@ -3151,7 +3203,9 @@ def render_version(
     ready_since = lib.ready_since_version(product, boundary, results)
     cases = lib.cases_for_version(product, version)
     exact = version_exact_labels(product, version, results)
+    mixed_headline = mixed_default_variant_headline(product, version, results)
     sentence = version_sentence(product, version, results)
+    headline_text = mixed_headline or f"Is {name} {version} post-quantum ready?"
     version_results = [
         result for result in (results.get(lib.case_key(product, c)) for c in cases) if result
     ]
@@ -3227,7 +3281,7 @@ def render_version(
             )
             + f'<div class="fact"><dt>Support</dt><dd>{esc(eol_status["label"] if eol_status["known"] else "not recorded")}</dd></div>'
             f'<div class="fact"><dt>{esc(stack_label)}</dt><dd>{esc(tls_display)}</dd></div>'
-            f'<div class="fact"><dt>Key exchange</dt><dd>{esc(info.get("key_exchange") or ("none offered" if info.get("headline") == lib.HEADLINE_NOT_READY else "n/a"))}</dd></div>'
+            f'<div class="fact"><dt>Key exchange</dt><dd>{esc(unique_result_values(version_results, lambda r: r.get("key_exchange") or "") if mixed_headline else (info.get("key_exchange") or ("none offered" if info.get("headline") == lib.HEADLINE_NOT_READY else "n/a")))}</dd></div>'
             f'<div class="fact"><dt>Signatures</dt><dd>{esc(verdict_label(lib.signature_state_for_version(product, version, results)))}</dd></div>'
             f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
             + (f'<div class="fact"><dt>Evidence level</dt><dd>{esc(evidence_levels_for(product, version, results))}</dd></div>' if lib.is_mobile_product(product) else "")
@@ -3254,7 +3308,7 @@ def render_version(
         + lts_badge_for(product, version, now)
         + eol_badge_for(product, version, now)
         + "</div>",
-        f"<h1>Is {esc(name)} {esc(latest_display)} post-quantum ready?</h1>",
+        f"<h1>{esc(headline_text if mixed_headline else f'Is {name} {latest_display} post-quantum ready?')}</h1>",
         f'<div class="answer-card"><p class="answer-sentence">{esc(sentence)}</p>'
         f'<p class="scope-line"><strong>Scope:</strong> {esc(scope_text)}</p>'
         f'<dl class="fact-grid">{fact_markup}</dl>'
@@ -3380,7 +3434,7 @@ def render_version(
             f'<tr{row_class}><td><div class="version-main">'
             f'<div class="version-head"><span class="version-number">{esc(version_rolling_label(product, listed, results))}</span>{lts_mark}{eol_mark}</div>'
             f'{ready_mark}{exact_line}</div></td>'
-            f'<td><div class="status-stack">{headline_pill(listed_info["headline"])}'
+            f'<td><div class="status-stack">{version_headline_pill(product, listed, listed_info, results)}'
             f'<span class="row-evidence">evidence: {esc(evidence)}</span>{effort}'
             f'{listed_cnsa_html}</div></td>'
             f'<td>{kex_markup}</td>'
@@ -3554,7 +3608,7 @@ def render_version(
         else f"{sentence} Scope: key exchange; presented signatures are measured separately."
     )
     return shell(
-        title=f"Is {name} {version} post-quantum ready?",
+        title=headline_text,
         description=description_text,
         products=products,
         active=product["id"],
@@ -3575,7 +3629,7 @@ def render_version(
         structured_data=[{
             "@type": "TechArticle",
             "@id": f"{site_base}{product['id']}/{version}/#article",
-            "headline": f"Is {name} {version} post-quantum ready?",
+            "headline": headline_text,
             "description": sentence,
             "dateModified": (last_tested.isoformat().replace("+00:00", "Z") if last_tested else ""),
             "inLanguage": "en",
@@ -3640,7 +3694,7 @@ def render_product_page(
             facts = (
                 f'<div class="fact"><dt>Latest measured</dt><dd><a href="{esc(version_url(product, latest_version))}">{esc(version_rolling_label(product, latest_version, results))}</a>'
                 + lts_badge_for(product, latest_version, now) + eol_badge_for(product, latest_version, now) + '</dd></div>'
-                f'<div class="fact"><dt>Verdict</dt><dd>{headline_pill(latest_info["headline"])}</dd></div>'
+                f'<div class="fact"><dt>Verdict</dt><dd>{version_headline_pill(product, latest_version, latest_info, results)}</dd></div>'
                 f'<div class="fact"><dt>Key exchange</dt><dd>{esc(kex)}</dd></div>'
                 f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
                 f'<div class="fact"><dt>Last tested</dt><dd>{esc(fmt_datetime(last_tested) if last_tested else "Untested")}</dd></div>'
@@ -3710,7 +3764,7 @@ def render_product_page(
             f'<a class="version-number" href="{esc(version_url(product, listed))}">{esc(version_rolling_label(product, listed, results))}</a>{lts_mark}{eol_mark}</div>'
             + (f'<span class="version-exact">tested {esc(exact)}</span>' if exact else "")
             + '</div></td>'
-            f'<td><div class="status-stack">{headline_pill(info["headline"])}'
+            f'<td><div class="status-stack">{version_headline_pill(product, listed, info, results)}'
             f'<span class="row-evidence">evidence: {esc(evidence_levels_for(product, listed, results))}</span></div></td>'
             f'<td>{kex_markup}</td>'
             f'<td><a class="table-action row-link" href="{esc(version_url(product, listed))}">Open →</a></td></tr>'
