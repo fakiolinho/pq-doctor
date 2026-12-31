@@ -3017,6 +3017,7 @@ class IndexTests(unittest.TestCase):
             self.assertIsNotNone(bib)
             bib_text = html_lib.unescape(re.sub(r"<[^>]+>", "", bib.group(1)))
             self.assertIn("25835401", bib_text)
+            self.assertIn("25835402", bib_text)
             self.assertNotIn("25815052", bib_text)
             self.assertNotIn("doi = {10.5281/zenodo.25815052}", bib_text)
         self.assertEqual(pages[4].count('name="citation_doi"'), 0)

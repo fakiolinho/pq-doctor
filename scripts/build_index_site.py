@@ -808,10 +808,21 @@ def dataset_publisher(dataset_doi: Any = "") -> str:
     return "Zenodo" if normalize_doi(dataset_doi) else "HelloWorld PC"
 
 
-def citation_note(snapshot_date: str, short_sha: str, dataset_doi: Any = "") -> str:
+def citation_note(
+    snapshot_date: str,
+    short_sha: str,
+    dataset_doi: Any = "",
+    dataset_version_doi: Any = "",
+    dataset_version: str = "",
+) -> str:
     doi = normalize_doi(dataset_doi)
+    version_doi = normalize_doi(dataset_version_doi)
     if doi:
-        return f"Part of the Post-Quantum Index dataset, doi:{doi}. Snapshot {snapshot_date}, sha256 {short_sha}"
+        note = f"Part of the Post-Quantum Index dataset, doi:{doi}."
+        if version_doi:
+            label = f"version {dataset_version} DOI" if dataset_version else "version DOI"
+            note += f" {label}: {version_doi}."
+        return f"{note} Snapshot {snapshot_date}, sha256 {short_sha}"
     return f"Snapshot {snapshot_date}, sha256 {short_sha}"
 
 
@@ -900,6 +911,8 @@ def row_bibtex(
     title: str,
     year: str = "",
     dataset_doi: Any = "",
+    dataset_version_doi: Any = "",
+    dataset_version: str = "",
 ) -> str:
     year = year or citation_year(snapshot_date)
     return (
@@ -909,7 +922,7 @@ def row_bibtex(
         f"  year = {{{year}}},\n"
         f"  publisher = {{HelloWorld PC}},\n"
         f"  url = {{{url}}},\n"
-        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi)}}}\n"
+        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi, dataset_version_doi, dataset_version)}}}\n"
         "}"
     )
 
@@ -977,6 +990,8 @@ def product_page_citation_values(
     site_base: str,
     *,
     dataset_doi: Any = "",
+    dataset_version_doi: Any = "",
+    dataset_version: str = "",
 ) -> tuple[str, str]:
     snapshot_date, short_sha = citation_snapshot()
     subject = f"{product['name']}, all measured versions"
@@ -992,6 +1007,8 @@ def product_page_citation_values(
         title=title,
         year=year,
         dataset_doi=dataset_doi,
+        dataset_version_doi=dataset_version_doi,
+        dataset_version=dataset_version,
     )
     return plain, bib
 
@@ -1004,6 +1021,8 @@ def version_citation_values(
     site_base: str,
     *,
     dataset_doi: Any = "",
+    dataset_version_doi: Any = "",
+    dataset_version: str = "",
 ) -> tuple[str, str]:
     snapshot_date, short_sha = citation_snapshot()
     variants = {lib.case_variant(case) for case in cases}
@@ -1031,6 +1050,8 @@ def version_citation_values(
         title=title,
         year=year,
         dataset_doi=dataset_doi,
+        dataset_version_doi=dataset_version_doi,
+        dataset_version=dataset_version,
     )
     return plain, bib
 
@@ -1042,6 +1063,8 @@ def row_citation_values(
     site_base: str,
     *,
     dataset_doi: Any = "",
+    dataset_version_doi: Any = "",
+    dataset_version: str = "",
     result: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
     snapshot_date, short_sha = citation_snapshot()
@@ -1063,6 +1086,8 @@ def row_citation_values(
         title=title,
         year=year,
         dataset_doi=dataset_doi,
+        dataset_version_doi=dataset_version_doi,
+        dataset_version=dataset_version,
     )
     return plain, bib
 
@@ -1104,12 +1129,25 @@ def build_citation_payload(
         version_doi=dataset_fields["version_doi"],
         version=dataset_fields["version"],
     )
-    product_plain, product_bib = product_page_citation_values(product, site_base, dataset_doi=dataset_doi)
+    product_plain, product_bib = product_page_citation_values(
+        product,
+        site_base,
+        dataset_doi=dataset_doi,
+        dataset_version_doi=dataset_fields["version_doi"],
+        dataset_version=dataset_fields["version"],
+    )
     target_version = version or lib.latest_version(product)
     if target_version:
         version_cases = lib.cases_for_version(product, target_version)
         version_plain, version_bib = version_citation_values(
-            product, target_version, version_cases, results, site_base, dataset_doi=dataset_doi
+            product,
+            target_version,
+            version_cases,
+            results,
+            site_base,
+            dataset_doi=dataset_doi,
+            dataset_version_doi=dataset_fields["version_doi"],
+            dataset_version=dataset_fields["version"],
         )
         version_label = f"{product['name']} {target_version}, all variants"
     else:
@@ -1124,7 +1162,14 @@ def build_citation_payload(
     if target_version:
         for case, result in row_cases or []:
             plain, bib = row_citation_values(
-                product, target_version, case, site_base, dataset_doi=dataset_doi, result=result
+                product,
+                target_version,
+                case,
+                site_base,
+                dataset_doi=dataset_doi,
+                dataset_version_doi=dataset_fields["version_doi"],
+                dataset_version=dataset_fields["version"],
+                result=result,
             )
             rows[case_row_id(product, case)] = {
                 **citation_item(plain, bib),
@@ -3622,7 +3667,7 @@ def render_coverage_100_page(
         f"  year = {{{citation_year(snapshot_date)}}},\n"
         f"  publisher = {{{dataset_publisher(dataset_doi)}}},\n"
         f"  url = {{{base}coverage/}},\n"
-        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi)}}}\n"
+        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi, dataset_fields['version_doi'], dataset_fields['version'])}}}\n"
         "}"
     )
     body = (
@@ -3693,7 +3738,7 @@ def render_profile_page(
         f"  year = {{{citation_year(snapshot_date)}}},\n"
         f"  publisher = {{{dataset_publisher(dataset_doi)}}},\n"
         f"  url = {{{base}profile/}},\n"
-        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi)}}}\n"
+        f"  note = {{{citation_note(snapshot_date, short_sha, dataset_doi, dataset_fields['version_doi'], dataset_fields['version'])}}}\n"
         "}"
     )
     body = (
@@ -4148,6 +4193,8 @@ def render_version(
         results,
         site_base,
         dataset_doi=version_dataset_doi,
+        dataset_version_doi=version_dataset_fields["version_doi"],
+        dataset_version=version_dataset_fields["version"],
     )
     citation_payload = build_citation_payload(
         product,
@@ -4374,7 +4421,13 @@ def render_product_page(
     )
     product_dataset_fields = dataset_citation_fields(config)
     product_dataset_doi = product_dataset_fields["doi"]
-    cite_plain, cite_bibtex = product_page_citation_values(product, site_base, dataset_doi=product_dataset_doi)
+    cite_plain, cite_bibtex = product_page_citation_values(
+        product,
+        site_base,
+        dataset_doi=product_dataset_doi,
+        dataset_version_doi=product_dataset_fields["version_doi"],
+        dataset_version=product_dataset_fields["version"],
+    )
     citation_payload = build_citation_payload(
         product,
         latest_version,
@@ -5310,6 +5363,8 @@ def render_report(
         title=report_title,
         year=report_year,
         dataset_doi=dataset_doi,
+        dataset_version_doi=dataset_fields["version_doi"],
+        dataset_version=dataset_fields["version"],
     )
     body = (
         f'<div class="eyebrow">{esc(status_label)} · {esc(report["published_at"])}</div>'
