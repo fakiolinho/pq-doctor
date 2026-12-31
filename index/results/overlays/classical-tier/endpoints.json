@@ -1,0 +1,2426 @@
+{
+  "format": "postquantumindex-classical-tier-overlay/1",
+  "catalog_version": "0.1.0",
+  "as_of": "2026-12-31",
+  "source": "index/endpoints/latest.json",
+  "endpoints": {
+    "github": {
+      "id": "github",
+      "name": "GitHub",
+      "target": "https://github.com",
+      "key_exchange": {
+        "identifier": "X25519",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+        "record_id": null,
+        "since": null,
+        "status": "not_in_nist_catalog"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "github-api": {
+      "id": "github-api",
+      "name": "GitHub API",
+      "target": "https://api.github.com",
+      "key_exchange": {
+        "identifier": "X25519",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+        "record_id": null,
+        "since": null,
+        "status": "not_in_nist_catalog"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "cloudflare": {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "target": "https://www.cloudflare.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "aws-kms": {
+      "id": "aws-kms",
+      "name": "AWS KMS",
+      "target": "https://kms.us-east-1.amazonaws.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "aws-s3": {
+      "id": "aws-s3",
+      "name": "AWS S3",
+      "target": "https://s3.us-east-1.amazonaws.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "pypi": {
+      "id": "pypi",
+      "name": "PyPI",
+      "target": "https://pypi.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "npm": {
+      "id": "npm",
+      "name": "npm registry",
+      "target": "https://registry.npmjs.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "crates-io": {
+      "id": "crates-io",
+      "name": "crates.io",
+      "target": "https://crates.io",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "docker-hub": {
+      "id": "docker-hub",
+      "name": "Docker Hub registry",
+      "target": "https://registry-1.docker.io",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "google": {
+      "id": "google",
+      "name": "Google",
+      "target": "https://www.google.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "microsoft": {
+      "id": "microsoft",
+      "name": "Microsoft",
+      "target": "https://www.microsoft.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha384WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "apple": {
+      "id": "apple",
+      "name": "Apple",
+      "target": "https://www.apple.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "mozilla": {
+      "id": "mozilla",
+      "name": "Mozilla",
+      "target": "https://www.mozilla.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "letsencrypt": {
+      "id": "letsencrypt",
+      "name": "Let's Encrypt ACME API",
+      "target": "https://acme-v02.api.letsencrypt.org",
+      "key_exchange": {
+        "identifier": "X25519",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+        "record_id": null,
+        "since": null,
+        "status": "not_in_nist_catalog"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP384_SHA384",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-384",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "stripe": {
+      "id": "stripe",
+      "name": "Stripe API",
+      "target": "https://api.stripe.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "slack": {
+      "id": "slack",
+      "name": "Slack",
+      "target": "https://slack.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "zoom": {
+      "id": "zoom",
+      "name": "Zoom",
+      "target": "https://zoom.us",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "atlassian": {
+      "id": "atlassian",
+      "name": "Atlassian",
+      "target": "https://www.atlassian.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "salesforce": {
+      "id": "salesforce",
+      "name": "Salesforce login",
+      "target": "https://login.salesforce.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "twilio": {
+      "id": "twilio",
+      "name": "Twilio API",
+      "target": "https://api.twilio.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "openai": {
+      "id": "openai",
+      "name": "OpenAI API",
+      "target": "https://api.openai.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA256",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "anthropic": {
+      "id": "anthropic",
+      "name": "Anthropic API",
+      "target": "https://api.anthropic.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA256",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "hacker-news": {
+      "id": "hacker-news",
+      "name": "Hacker News",
+      "target": "https://news.ycombinator.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "wikipedia": {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "target": "https://www.wikipedia.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "reddit": {
+      "id": "reddit",
+      "name": "Reddit",
+      "target": "https://www.reddit.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "linkedin": {
+      "id": "linkedin",
+      "name": "LinkedIn",
+      "target": "https://www.linkedin.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "hashicorp": {
+      "id": "hashicorp",
+      "name": "HashiCorp Developer",
+      "target": "https://developer.hashicorp.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP384_SHA384",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-384",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "ubuntu": {
+      "id": "ubuntu",
+      "name": "Ubuntu",
+      "target": "https://ubuntu.com",
+      "key_exchange": {
+        "identifier": "X25519",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+        "record_id": null,
+        "since": null,
+        "status": "not_in_nist_catalog"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "debian": {
+      "id": "debian",
+      "name": "Debian",
+      "target": "https://www.debian.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA512",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-512"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-4096",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "python": {
+      "id": "python",
+      "name": "Python",
+      "target": "https://www.python.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "nodejs": {
+      "id": "nodejs",
+      "name": "Node.js",
+      "target": "https://nodejs.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA256",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "apache": {
+      "id": "apache",
+      "name": "Apache Software Foundation",
+      "target": "https://www.apache.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "kubernetes": {
+      "id": "kubernetes",
+      "name": "Kubernetes",
+      "target": "https://kubernetes.io",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "postquantumindex": {
+      "id": "postquantumindex",
+      "name": "Post-Quantum Index",
+      "target": "https://postquantumindex.org",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP384_SHA384",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-384",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "infura": {
+      "id": "infura",
+      "name": "Infura",
+      "target": "https://mainnet.infura.io",
+      "key_exchange": {
+        "identifier": "X25519",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+        "record_id": null,
+        "since": null,
+        "status": "not_in_nist_catalog"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "alchemy": {
+      "id": "alchemy",
+      "name": "Alchemy",
+      "target": "https://eth-mainnet.g.alchemy.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    },
+    "quicknode": {
+      "id": "quicknode",
+      "name": "QuickNode (website)",
+      "target": "https://www.quicknode.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "coinbase": {
+      "id": "coinbase",
+      "name": "Coinbase API",
+      "target": "https://api.coinbase.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "kraken": {
+      "id": "kraken",
+      "name": "Kraken API",
+      "target": "https://api.kraken.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "ECDSA_NISTP256_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "EC P-256",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2028-01-01",
+        "changes_to": "disallowed",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "deprecated"
+      },
+      "certificate_signature": {
+        "identifier": "ecdsa-with-SHA384",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "ecdsa",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-384"
+        ]
+      }
+    },
+    "binance": {
+      "id": "binance",
+      "name": "Binance API",
+      "target": "https://api.binance.com",
+      "key_exchange": {
+        "identifier": "X25519MLKEM768",
+        "namespace": "tls_named_groups",
+        "catalog_version": "0.1.0",
+        "changes_on": null,
+        "changes_to": null,
+        "classical_component": {
+          "catalog_version": "0.1.0",
+          "changes_on": null,
+          "changes_to": null,
+          "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+          "record_id": null,
+          "since": null,
+          "status": "not_in_nist_catalog"
+        },
+        "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
+        "record_id": "ml-kem",
+        "since": null,
+        "status": "acceptable"
+      },
+      "handshake_signature": {
+        "identifier": "RSA_PSS_SHA256",
+        "namespace": "handshake_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      },
+      "leaf_key": {
+        "identifier": "RSA-2048",
+        "namespace": "certificate_key_types",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "note": "integer captured from RSA-<bits>; never assume 2048",
+        "record_id": "rsassa-pss",
+        "since": null,
+        "status": "acceptable"
+      },
+      "certificate_signature": {
+        "identifier": "sha256WithRSAEncryption",
+        "namespace": "certificate_signature_algorithms",
+        "catalog_version": "0.1.0",
+        "changes_on": "2029-01-01",
+        "changes_to": "deprecated",
+        "record_id": "rsassa-pkcs1-v1_5",
+        "since": null,
+        "status": "acceptable",
+        "with": [
+          "sha-256"
+        ]
+      }
+    }
+  }
+}
