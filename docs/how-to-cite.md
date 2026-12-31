@@ -64,7 +64,7 @@ configuration, then the snapshot date, the first 12 characters of its sha256
 and the version page:
 
 > Fakiolas, M. (2026). Post-Quantum Index: nginx 1.31, server, default.
-> Snapshot 2026-12-30, sha256 181cb8bef4d7.
+> Snapshot 2026-12-30, sha256 c903378a1db6.
 > https://postquantumindex.org/nginx/1.31/
 
 The same values are in `results/latest.json` (`id`, `version`, `role`,
