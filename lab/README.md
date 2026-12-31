@@ -181,6 +181,11 @@ workflow gains a tag trigger that could match `lab-v` or `data-v`.
 
 See [`lab/RUNBOOK.md`](RUNBOOK.md) for creating the Hetzner VM, DNS, first
 deploy, certificates, renewal, rotating intermediates and what to do when
-`/readyz` is red. Scripts and systemd units are in [`lab/deploy/`](deploy/).
-No cloud accounts, DNS records or payment methods are created by this
-repository; the owner runs those steps.
+`/readyz` is red. Deployment runs through the manual GitHub workflow
+`Deploy Lab` (`.github/workflows/lab-deploy.yml`), which takes the latest
+tested `Lab` artifact on `main`, verifies its checksum, uses the protected
+`lab-production` GitHub Environment SSH secrets and runs
+`lab/deploy/deploy.sh`; the script can also be run directly by the owner.
+Scripts and systemd units are in [`lab/deploy/`](deploy/). No cloud accounts,
+DNS records or payment methods are created by this repository; the owner runs
+those steps.

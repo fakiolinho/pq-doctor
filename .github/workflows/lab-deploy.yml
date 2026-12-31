@@ -1,0 +1,151 @@
+# Deploys PQ LAB from main through GitHub using a protected environment.
+# It takes the release binary + SHA256SUMS artifact from the latest successful
+# Lab workflow run on main (same commit), verifies the checksum, runs
+# lab/deploy/deploy.sh over SSH with a pinned host key, and verifies /readyz.
+#
+# Required GitHub Environment "lab-production":
+#   variables: PQ_LAB_HOST (IP or hostname), optional PQ_LAB_SSH_USER (default root)
+#   secrets:   PQ_LAB_SSH_PRIVATE_KEY, PQ_LAB_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>)
+# See lab/RUNBOOK.md.
+name: Deploy Lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Lab workflow run ID to deploy (empty = latest successful run on main)"
+        required: false
+        type: string
+      verify:
+        description: "Verify https://lab.postquantumindex.org/readyz after deploy"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-lab
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy pq-lab (lab-production)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: lab-production
+      url: https://lab.postquantumindex.org
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Locate the tested Lab release artifact on main
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          head_sha="$(git rev-parse HEAD)"
+          if [ -n "${RUN_ID:-}" ]; then
+            run_id="$RUN_ID"
+            info="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json workflowName,headBranch,headSha,conclusion --jq '"\(.workflowName)|\(.headBranch)|\(.headSha)|\(.conclusion)"')"
+            IFS='|' read -r wf_name branch sha conclusion <<<"$info"
+            if [ "$wf_name" != "Lab" ] || [ "$branch" != "main" ] || [ "$conclusion" != "success" ]; then
+              echo "::error::run $run_id is not a successful Lab workflow run on main"
+              exit 1
+            fi
+            if [ "$sha" != "$head_sha" ]; then
+              echo "::error::run $run_id is for $sha, but main is $head_sha"
+              exit 1
+            fi
+          else
+            line="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=lab.yml --branch=main --status=success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')"
+            run_id="${line%% *}"
+            sha="${line##* }"
+            if [ -z "$run_id" ] || [ -z "$sha" ] || [ "$run_id" = "$line" ]; then
+              echo "::error::no successful Lab workflow run on main; run Lab first"
+              exit 1
+            fi
+            if [ "$sha" != "$head_sha" ]; then
+              echo "::error::latest successful Lab run is $sha, but main is $head_sha; wait for Lab on main to pass or pass run_id"
+              exit 1
+            fi
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+      - name: Download release binary and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.release.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          rm -rf dist && mkdir -p dist
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name pq-lab-linux-x86_64 --dir dist
+          ls -l dist
+          test -f dist/pq-lab-linux-x86_64
+          test -f dist/SHA256SUMS
+          (cd dist && sha256sum -c SHA256SUMS)
+      - name: Configure SSH deploy identity
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.PQ_LAB_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PQ_LAB_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_PRIVATE_KEY:-}" ]; then
+            echo "::error::set the lab-production environment secret PQ_LAB_SSH_PRIVATE_KEY"
+            exit 1
+          fi
+          if [ -z "${SSH_KNOWN_HOSTS:-}" ]; then
+            echo "::error::set the lab-production environment secret PQ_LAB_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>)"
+            exit 1
+          fi
+          install -d -m 0700 ~/.ssh
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/pq_lab_deploy
+          chmod 600 ~/.ssh/pq_lab_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'EOF'
+          Host *
+            IdentityFile ~/.ssh/pq_lab_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            BatchMode yes
+          EOF
+          chmod 600 ~/.ssh/config
+      - name: Deploy with lab/deploy/deploy.sh
+        env:
+          PQ_LAB_HOST: ${{ vars.PQ_LAB_HOST }}
+          PQ_LAB_SSH_USER: ${{ vars.PQ_LAB_SSH_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PQ_LAB_HOST:-}" ]; then
+            echo "::error::set the lab-production environment variable PQ_LAB_HOST"
+            exit 1
+          fi
+          user="${PQ_LAB_SSH_USER:-root}"
+          bash lab/deploy/deploy.sh "${user}@${PQ_LAB_HOST}" dist/pq-lab-linux-x86_64 dist/SHA256SUMS
+          echo "deployed ${user}@${PQ_LAB_HOST} from Lab run ${{ steps.release.outputs.run_id }} (${PQ_LAB_HOST})"
+      - name: Verify deployed service
+        if: ${{ inputs.verify }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 https://lab.postquantumindex.org/healthz | grep -qx ok; then
+              body="$(curl -fsS --max-time 10 https://lab.postquantumindex.org/readyz)" || body=""
+              if [ -n "$body" ] && printf '%s' "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ready") is True, d'; then
+                echo "verification passed: /healthz ok and /readyz ready=true"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::https://lab.postquantumindex.org/readyz did not become ready"
+          curl -sS https://lab.postquantumindex.org/readyz || true
+          exit 1

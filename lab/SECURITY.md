@@ -19,7 +19,12 @@ connections.
   root-only in `/etc/pq-lab/cloudflare.ini` (0600). It is not in the repo or
   in CI.
 - **Control plane:** no accounts, no database, no admin HTTP interface.
-  Deployment uses the owner's SSH key; CI has no deploy keys or secrets.
+  Deployment is either the owner-run `lab/deploy/deploy.sh` with the owner's
+  SSH key, or the manual `Deploy Lab` GitHub workflow. The workflow runs only
+  on `main`, uses the protected `lab-production` GitHub Environment, and reads
+  its SSH key and pinned host key from environment secrets; no secret is in
+  the repository and the release workflows hold no deploy key. Use a
+  dedicated deploy key and required reviewers on that environment.
 
 ## Test CA name constraints
 

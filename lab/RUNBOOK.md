@@ -79,35 +79,71 @@ created by `lab/testca/dev-ca.sh` is separate and is never the production CA.
 
 ## 5. First deploy
 
-1. Get the Linux release artifact from the `Lab` workflow on `main` (or a
-   `lab-v<semver>` tag): `pq-lab-linux-x86_64` and `SHA256SUMS`. CI has no
-   deploy keys; the owner's SSH key does the deploy.
-2. From the repository root run:
+### GitHub Action: Deploy Lab (recommended)
 
-   ```sh
-   lab/deploy/deploy.sh root@<server-ip> <path>/pq-lab-linux-x86_64 <path>/SHA256SUMS
-   ```
+The `Deploy Lab` workflow (`.github/workflows/lab-deploy.yml`, manual
+`workflow_dispatch` on `main`) deploys through GitHub. It downloads the
+release binary and `SHA256SUMS` from the latest **successful Lab workflow run
+on the same main commit**, verifies the checksum, configures SSH with a pinned
+host key, runs `lab/deploy/deploy.sh`, and verifies `/readyz`.
 
-   `deploy.sh` verifies the checksum locally and on the server, uploads the
-   binary, `hostnames.json`, public roots, config example, systemd units and
-   scripts, then runs `provision.sh` on the server. `provision.sh`:
-   - fails if OpenSSL is below 3.5;
-   - installs unattended-upgrades (`20auto-upgrades`), openssl, certbot and
-     the Cloudflare DNS plugin;
-   - creates the dedicated `pq-lab` system user and `/etc/pq-lab`,
-     `/var/lib/pq-lab`;
-   - installs systemd units with `NoNewPrivileges`, `ProtectSystem=strict`,
-     `PrivateTmp`, `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` and
-     `Restart=always`;
-   - installs the self-probe and leaf-renewal timers.
-3. Copy only the intermediate bundle to the server:
+Configure it once in GitHub:
+
+1. **Settings → Environments → New environment** `lab-production`.
+   Optionally require reviewers (recommended) and restrict deployment
+   branches to `main`.
+2. Add environment **variables**:
+   - `PQ_LAB_HOST` — server IPv4 or hostname;
+   - `PQ_LAB_SSH_USER` — optional, default `root`.
+3. Add environment **secrets**:
+   - `PQ_LAB_SSH_PRIVATE_KEY` — the deploy private key (whole file, including
+     newlines);
+   - `PQ_LAB_KNOWN_HOSTS` — the pinned host key, from
+     `ssh-keyscan -t ed25519 <host>` (verify the fingerprint out of band).
+4. On `main`, run **Actions → Deploy Lab → Run workflow** (or
+   `gh workflow run lab-deploy.yml -f verify=false` for the first bootstrap).
+   For the first deploy set `verify=false`: the service cannot be ready until
+   the certificates and leaves from the bootstrap steps below exist. After those steps,
+   run it again with `verify=true` (the default).
+5. The workflow refuses to deploy unless the latest successful `Lab` run on
+   `main` matches `main`'s commit. Push/merge to `main`, wait for `Lab` to
+   pass, then dispatch `Deploy Lab`. No secret is stored in the repository;
+   the SSH key exists only as a protected GitHub environment secret. The older
+   manual path (`lab/deploy/deploy.sh`, below) still works.
+
+### What deploy.sh does (both paths)
+
+`deploy.sh` verifies the checksum locally and on the server, uploads the
+binary, `hostnames.json`, public roots, config example, systemd units and
+scripts, then runs `provision.sh` on the server. `provision.sh`:
+- fails if OpenSSL is below 3.5;
+- installs unattended-upgrades (`20auto-upgrades`), openssl, certbot and
+  the Cloudflare DNS plugin;
+- creates the dedicated `pq-lab` system user and `/etc/pq-lab`,
+  `/var/lib/pq-lab`;
+- installs systemd units with `NoNewPrivileges`, `ProtectSystem=strict`,
+  `PrivateTmp`, `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` and
+  `Restart=always`;
+- installs the self-probe and leaf-renewal timers.
+
+Manual fallback from the repository root:
+
+```sh
+lab/deploy/deploy.sh root@<server-ip> <path>/pq-lab-linux-x86_64 <path>/SHA256SUMS
+```
+
+### First-deploy bootstrap
+
+1. Run `Deploy Lab` with `verify=false` (or the manual command above) to
+   provision the server and install the binary/config/roots/units.
+2. Copy only the intermediate bundle to the server:
 
    ```sh
    scp lab/testca/.ca/server/intermediates/* root@<server>:/etc/pq-lab/testca/
    ssh root@<server> 'chown -R root:pq-lab /etc/pq-lab/testca && chmod 750 /etc/pq-lab/testca && chmod 640 /etc/pq-lab/testca/*'
    ```
 
-4. On the server, issue the public certificate and the first test leaves:
+3. On the server, issue the public certificate and the first test leaves:
 
    ```sh
    ssh root@<server>
@@ -120,7 +156,7 @@ created by `lab/testca/dev-ca.sh` is separate and is never the production CA.
    (root:pq-lab, 0644/0640). `/etc/pq-lab/config.toml` was installed from
    `config.example.toml` with the paths for these files, the leaves, roots
    and `/var/lib/pq-lab/{status,counters}.json`.
-5. Start and enable the service and timers:
+4. Start and enable the service and timers:
 
    ```sh
    systemctl enable --now pq-lab.service
@@ -128,7 +164,7 @@ created by `lab/testca/dev-ca.sh` is separate and is never the production CA.
    systemctl status pq-lab --no-pager
    ```
 
-6. Verify from outside:
+5. Verify from outside:
 
    ```sh
    curl -sS https://lab.postquantumindex.org/healthz
