@@ -3159,8 +3159,8 @@ class IndexTests(unittest.TestCase):
         css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
         self.assertIn("--code-copy-bg: #ffffff;", css)
         self.assertIn("--code-copy-bg: #1e293b;", css)
-        self.assertIn(".copy-btn { display: block; position: static;", css)
-        self.assertIn(".terminal .copy-btn { position: absolute; top: 0.35rem;", css)
+        self.assertIn(".copy-btn { display: inline-flex; align-items: center; justify-content: center; position: absolute; top: 0.65rem; right: 0.65rem;", css)
+        self.assertIn(".terminal .copy-btn { top: 2.5rem; right: 0.65rem; }", css)
 
     def test_sidebar_scroll_position_persists_across_navigation(self):
         js = (ROOT / "index" / "site" / "app.js").read_text(encoding="utf-8")
