@@ -1,0 +1,12 @@
+version: 0.1
+log:
+  level: error
+http:
+  addr: 0.0.0.0:8443
+  net: tcp
+  tls:
+    certificate: /harness/tls/tls.crt
+    key: /harness/tls/tls.key
+storage:
+  filesystem:
+    rootdirectory: /tmp/registry

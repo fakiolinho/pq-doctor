@@ -39,6 +39,11 @@ CATEGORY_LABELS = {
     "vpn": "VPN",
     "languages": "Languages and runtimes",
     "kubernetes": "Kubernetes",
+    "observability": "Observability",
+    "infrastructure": "Infrastructure",
+    "mail": "Mail",
+    "browsers": "Browsers",
+    "network-libraries": "Network libraries",
 }
 
 CATEGORY_ORDER = list(CATEGORY_LABELS)

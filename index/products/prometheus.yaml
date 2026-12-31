@@ -1,0 +1,51 @@
+id: prometheus
+name: Prometheus
+category: observability
+homepage: https://prometheus.io/
+versions_source: https://endoflife.date/api/prometheus.json
+security_contact: https://prometheus.io/community/
+wave: 6
+line_depth: 2
+summary: Prometheus server, tested from the official image with HTTPS enabled on 8443 and default Go TLS settings.
+check_command: pq-doctor probe https://your-prometheus:8443
+version_command: prometheus --version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Prometheus {version} Docker image
+cause: Prometheus uses Go crypto/tls; the Go release used to build the image decides default groups. Check yours with `prometheus
+  --version` and `pq-doctor probe https://your-prometheus:8443`.
+tls_stack_kind: Uses Go crypto/tls
+tls_library: Go crypto/tls
+tls_probe: prometheus --version 2>&1 | grep -oE 'go1\.[0-9]+(\.[0-9]+)?' | head -1
+cases:
+- version: '3.17'
+  platform: docker.io/prom/prometheus:v3.17.0
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '3.13'
+  platform: docker.io/prom/prometheus:v3.13.7
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/prometheus.json
+  checked: '2026-12-31'
+  versions:
+    '3.17':
+      eol: '2027-01-22'
+      support: null
+      lts: false
+    '3.13':
+      eol: '2027-07-31'
+      support: null
+      lts: true

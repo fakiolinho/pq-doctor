@@ -75,7 +75,17 @@ def validate(path: Path = MANIFEST) -> dict[str, Any]:
                 errors.append(f"{rank} {name}: defined-not-measured row has result rows ({by_product[pid]})")
         elif status == "new":
             if pid in catalogue:
-                errors.append(f"{rank} {name}: new row id {pid} already exists as a measured/defined product")
+                product = catalogue[pid]
+                if product.get("published", True) is not False:
+                    errors.append(f"{rank} {name}: defined new product {pid} must stay unpublished until measured")
+                if by_product.get(pid, 0) > 0:
+                    errors.append(f"{rank} {name}: new row has results; cannot invent a verdict")
+                if item.get("definition_status") != "defined":
+                    errors.append(f"{rank} {name}: product file exists but definition_status is not defined")
+                if not (ROOT / str(item.get("definition_file") or "")).exists():
+                    errors.append(f"{rank} {name}: definition_file is missing")
+            elif item.get("definition_status") == "defined":
+                errors.append(f"{rank} {name}: definition_status is defined but product {pid} is absent")
             if by_product.get(pid, 0) > 0:
                 errors.append(f"{rank} {name}: new row has results; cannot invent a verdict")
             if item.get("measurement_status") != "not_tested":
@@ -104,9 +114,11 @@ def validate(path: Path = MANIFEST) -> dict[str, Any]:
         errors.append("list_status is frozen but verification_required rows remain")
     if errors:
         raise SystemExit("100-product coverage validation failed:\n  - " + "\n  - ".join(errors))
+    new_defined = sum(1 for item in products if item.get("status") == "new" and item.get("definition_status") == "defined")
     return {
         "products": products,
         "counts": counts,
+        "new_defined": new_defined,
         "unverified": unverified,
         "by_product": by_product,
         "manifest": manifest,
@@ -126,7 +138,7 @@ def render_report(data: dict[str, Any] | None = None) -> str:
         "",
         "Counts: "
         + ", ".join(f"{key.replace('_', ' ')} **{value}**" for key, value in data["counts"].items())
-        + ".",
+        + f". New-product definitions started: **{data.get('new_defined', 0)}** of **38** (unpublished, no results yet).",
         "",
         "Evidence rule: measured rows are the existing 30 Dec 2026 snapshot rows (methodology v1, mapped to profile checks); "
         "defined mobile rows have no published result yet; new products have **no verdict** and are marked `not_tested` until measured "
@@ -134,8 +146,8 @@ def render_report(data: dict[str, Any] | None = None) -> str:
         "",
         f"Rows whose workbook popularity evidence is marked `To verify`: **{len(data['unverified'])}**.",
         "",
-        "| # | Product | Category | List status | Product id | Expected / measured TLS stack | Measured cases | Source check |",
-        "|---:|---|---|---|---|---|---:|---|",
+        "| # | Product | Category | List status | Product id | Definition | Expected / measured TLS stack | Measured cases | Source check |",
+        "|---:|---|---|---|---|---|---|---:|---|",
     ]
     for item in products:
         pid = str(item.get("product_id"))
@@ -143,7 +155,7 @@ def render_report(data: dict[str, Any] | None = None) -> str:
         source_check = "open" if item.get("verification_required") else "checked"
         lines.append(
             f"| {item['rank']} | {item['name']} | {item['category']} | {item['status']} | "
-            f"`{pid}` | {item.get('tls_stack_expected', '')} | {cases} | {source_check} |"
+            f"`{pid}` | {item.get('definition_status', '')} | {item.get('tls_stack_expected', '')} | {cases} | {source_check} |"
         )
     lines.append("")
     return "\n".join(lines)

@@ -1,0 +1,39 @@
+id: dropbear
+name: Dropbear
+category: ssh
+homepage: https://matt.ucc.asn.au/dropbear/dropbear.html
+versions_source: https://matt.ucc.asn.au/dropbear/dropbear.html
+security_contact: https://matt.ucc.asn.au/dropbear/dropbear.html
+wave: 5
+line_depth: 1
+summary: Dropbear SSH server from the Alpine package, tested through its SSH key-exchange offer with default configuration.
+check_command: pq-doctor probe ssh://your-dropbear:22
+version_command: dropbear -V 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The Alpine {version} Dropbear test image built by pq-doctor
+cause: Dropbear chooses SSH key-exchange algorithms in its own implementation; its build and default configuration decide
+  the offer. Check yours with `dropbear -V` and `dropbear -h`.
+tls_stack_kind: Uses Dropbear SSH implementation
+tls_library: Dropbear
+tls_probe: dropbear -V 2>&1 | sed -n 's/.*v\([^ ]*\).*/\1/p' | head -1
+cases:
+- version: '2026.95'
+  platform: dockerfile:index/harness/server-ssh/dropbear/Dockerfile
+  role: server
+  harness: server-ssh
+  target: ssh://subject:22
+  check: ssh
+  config: default
+  variant: alpine-test
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://matt.ucc.asn.au/dropbear/dropbear.html
+  checked: '2026-12-31'
+  versions:
+    '2026.95':
+      eol: null
+      support: null
+      lts: false

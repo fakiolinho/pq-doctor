@@ -884,7 +884,7 @@ class IndexTests(unittest.TestCase):
 
     def test_line_depth_is_declared_per_product(self):
         products = {p["id"]: p for p in lib.load_products()}
-        self.assertEqual(len(products), 65)
+        self.assertGreaterEqual(len(products), 65)
         for pid, p in products.items():
             self.assertIn(p.get("line_depth"), (1, 2), pid)
         for pid in ("python", "alpine", "go", "ruby", "erlang", "php"):
@@ -1037,6 +1037,7 @@ class IndexTests(unittest.TestCase):
         import check_coverage_100
         data = check_coverage_100.validate()
         self.assertEqual(data["counts"], {"measured": 54, "defined_not_measured": 8, "new": 38})
+        self.assertGreaterEqual(data.get("new_defined", 0), 9)
         self.assertEqual(len(data["products"]), 100)
         self.assertEqual([p["rank"] for p in sorted(data["products"], key=lambda x: x["rank"])], list(range(1, 101)))
         self.assertEqual(len(data["unverified"]), 37)
@@ -1060,6 +1061,7 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(report, (ROOT / "index/coverage/100-report.md").read_text(encoding="utf-8"))
         self.assertIn("List status: **working**", report)
         self.assertIn("no verdict", report)
+        self.assertIn("New-product definitions started", report)
         site = build_index_site.SITE
         self.assertTrue((site / "coverage" / "index.html").exists(), "run scripts/build_index_site.py before tests")
         page = (site / "coverage" / "index.html").read_text(encoding="utf-8")
@@ -1068,6 +1070,34 @@ class IndexTests(unittest.TestCase):
         self.assertIn("Chromium", page)
         self.assertIn("macOS", page)
         self.assertIn('class="cite-this"', page)
+
+    def test_new_product_batch_definitions_are_unpublished_and_wired(self):
+        batch = {
+            "wget": "harness/clients/wget/request.sh",
+            "grafana": "harness/server-tls/grafana/enable-tls.sh",
+            "prometheus": "harness/server-tls/prometheus/enable-tls.sh",
+            "docker-registry": "harness/server-tls/docker-registry/enable-tls.sh",
+            "keycloak": "harness/server-tls/keycloak/enable-tls.sh",
+            "tomcat": "harness/server-tls/tomcat/enable-tls.sh",
+            "memcached": "harness/server-tls/memcached/enable-tls.sh",
+            "mosquitto": "harness/server-tls/mosquitto/enable-tls.sh",
+            "dropbear": "harness/server-ssh/dropbear/enable-ssh.sh",
+        }
+        products = {p["id"]: p for p in lib.load_products()}
+        results = lib.result_map(lib.load_results()["results"])
+        for pid, required in batch.items():
+            product = products[pid]
+            self.assertIs(product.get("published"), False, pid)
+            self.assertTrue(product.get("cases"), pid)
+            self.assertTrue((ROOT / "index" / required).exists(), pid)
+            if required.startswith("harness/clients/"):
+                self.assertTrue((ROOT / "index" / "harness" / "clients" / pid / "Dockerfile").exists(), pid)
+            elif required.startswith("harness/server-ssh/"):
+                self.assertTrue((ROOT / "index" / "harness" / "server-ssh" / pid / "Dockerfile").exists(), pid)
+            for case in product["cases"]:
+                key = lib.case_key(product, case)
+                self.assertNotIn(key, results, f"unmeasured new product row must not have a result: {key}")
+                self.assertTrue(str(case.get("client_file") or required).endswith(required.split("/")[-1]), pid)
 
     def test_product_support_dates_have_source_links(self):
         for p in lib.load_products():

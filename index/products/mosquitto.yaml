@@ -1,0 +1,52 @@
+id: mosquitto
+name: Eclipse Mosquitto
+category: messaging
+homepage: https://mosquitto.org/
+versions_source: https://mosquitto.org/download/
+security_contact: https://mosquitto.org/security/
+wave: 5
+line_depth: 2
+summary: Eclipse Mosquitto MQTT broker, tested from the official image with an MQTT-over-TLS listener on 8883 and default
+  OpenSSL settings.
+check_command: pq-doctor probe mqtts://your-mosquitto:8883
+version_command: mosquitto -h 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Eclipse Mosquitto {version} Docker image
+cause: Mosquitto TLS uses its OpenSSL build; the OpenSSL version in the image decides default groups. Check yours with `mosquitto
+  -h` and `openssl version`.
+tls_stack_kind: Uses the OpenSSL build in the image
+tls_library: OpenSSL
+tls_probe: openssl version 2>/dev/null | awk '{print $2}'
+cases:
+- version: '2.1'
+  platform: docker.io/library/eclipse-mosquitto:2.1.4-alpine
+  role: server
+  harness: server-tls
+  target: mqtts://subject:8883
+  check: maybe-tls:mqtt
+  config: default
+  variant: alpine
+- version: '2.0'
+  platform: docker.io/library/eclipse-mosquitto:2.0.23-openssl
+  role: server
+  harness: server-tls
+  target: mqtts://subject:8883
+  check: maybe-tls:mqtt
+  config: default
+  variant: openssl
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://mosquitto.org/download/
+  checked: '2026-12-31'
+  versions:
+    '2.1':
+      eol: null
+      support: null
+      lts: false
+    '2.0':
+      eol: null
+      support: null
+      lts: false

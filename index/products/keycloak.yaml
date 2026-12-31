@@ -1,0 +1,39 @@
+id: keycloak
+name: Keycloak
+category: infrastructure
+homepage: https://www.keycloak.org/
+versions_source: https://endoflife.date/api/keycloak.json
+security_contact: https://www.keycloak.org/security
+wave: 5
+line_depth: 1
+summary: Keycloak identity server, tested from the official image with HTTPS enabled on 8443 and the Quarkus JSSE provider.
+check_command: pq-doctor probe https://your-keycloak:8443
+version_command: /opt/keycloak/bin/kc.sh --version
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Keycloak {version} Docker image
+cause: Keycloak runs on Quarkus and uses the JDK SunJSSE provider by default; the JDK version bundled in the image decides
+  the default groups. Check yours with `/opt/keycloak/bin/kc.sh --version` and `java -version`.
+tls_stack_kind: Uses the bundled JDK SunJSSE provider
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '26.8'
+  platform: quay.io/keycloak/keycloak:26.8.4
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: ubi
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/keycloak.json
+  checked: '2026-12-31'
+  versions:
+    '26.8':
+      eol: null
+      support: null
+      lts: false

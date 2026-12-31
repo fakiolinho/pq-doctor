@@ -1,0 +1,63 @@
+id: tomcat
+name: Apache Tomcat
+category: web
+homepage: https://tomcat.apache.org/
+versions_source: https://endoflife.date/api/tomcat.json
+security_contact: https://tomcat.apache.org/security.html
+wave: 3
+line_depth: 2
+summary: Apache Tomcat HTTPS connector, tested from the official JDK image with the default JSSE provider.
+check_command: pq-doctor probe https://your-tomcat:8443
+version_command: /usr/local/tomcat/bin/version.sh 2>&1 | grep 'Server version' | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Apache Tomcat {version} JDK Docker image
+cause: Tomcat uses the JDK SunJSSE provider for its default HTTPS connector; the bundled JDK decides the default groups unless
+  tomcat-native/OpenSSL is configured. Check yours with `version.sh` and `java -version`.
+tls_stack_kind: Uses the bundled JDK SunJSSE provider
+tls_library: SunJSSE
+tls_probe: java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -1
+cases:
+- version: '11.0'
+  platform: docker.io/library/tomcat:11.0.30-jdk25-temurin-noble
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: temurin-noble
+- version: '10.1'
+  platform: docker.io/library/tomcat:10.1.63-jdk21-temurin-noble
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: temurin-noble
+- version: '9.0'
+  platform: docker.io/library/tomcat:9.0.125-jdk21-temurin-noble
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: temurin-noble
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/tomcat.json
+  checked: '2026-12-31'
+  versions:
+    '11.0':
+      eol: false
+      support: null
+      lts: false
+    '10.1':
+      eol: false
+      support: null
+      lts: false
+    '9.0':
+      eol: '2027-03-31'
+      support: null
+      lts: false

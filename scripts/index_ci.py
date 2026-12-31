@@ -499,8 +499,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
     for pid in selected_ids:
         product = by_id[pid]
         # Mobile cases run in the weekly mobile workflow (Android emulator / iOS simulator),
-        # not in the container-based index matrix.
-        if lib.is_mobile_product(product):
+        # not in the container-based index matrix. Unpublished new-product definitions
+        # stay out of the matrix until their harness is ready to produce v2 evidence.
+        if lib.is_mobile_product(product) or product.get("published", True) is False:
             continue
         for index, case in enumerate(product.get("cases") or []):
             key = lib.case_key(product, case)

@@ -1,0 +1,99 @@
+id: grafana
+name: Grafana
+category: observability
+homepage: https://grafana.com/oss/grafana/
+versions_source: https://endoflife.date/api/grafana.json
+security_contact: https://grafana.com/security/
+wave: 6
+line_depth: 2
+summary: Grafana server, tested from the official image with HTTPS enabled on 8443 and default Go TLS settings.
+check_command: pq-doctor probe https://your-grafana:8443
+version_command: grafana --version
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Grafana {version} Docker image
+cause: Grafana uses Go crypto/tls; the Go release used to build the image decides the default groups, not the base image OpenSSL.
+  Check yours with `grafana --version` and `pq-doctor probe https://your-grafana:8443`.
+tls_stack_kind: Uses Go crypto/tls
+tls_library: Go crypto/tls
+tls_probe: v=$(command -v grafana); strings "$v" 2>/dev/null | grep -m1 -oE 'go1\.[0-9]+(\.[0-9]+)?' || true
+cases:
+- version: '13.4'
+  platform: docker.io/grafana/grafana:13.4.1
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '13.3'
+  platform: docker.io/grafana/grafana:13.3.4
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '13.2'
+  platform: docker.io/grafana/grafana:13.2.9
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '13.1'
+  platform: docker.io/grafana/grafana:13.1.13
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '13.0'
+  platform: docker.io/grafana/grafana:13.0.16
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '12.4'
+  platform: docker.io/grafana/grafana:12.4.18
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/grafana.json
+  checked: '2026-12-31'
+  versions:
+    '13.4':
+      eol: '2028-03-08'
+      support: null
+      lts: false
+    '13.3':
+      eol: '2027-07-20'
+      support: null
+      lts: false
+    '13.2':
+      eol: '2027-05-18'
+      support: null
+      lts: false
+    '13.1':
+      eol: '2027-03-20'
+      support: null
+      lts: false
+    '13.0':
+      eol: '2027-01-09'
+      support: null
+      lts: false
+    '12.4':
+      eol: '2027-05-24'
+      support: null
+      lts: false

@@ -1,0 +1,40 @@
+id: memcached
+name: Memcached
+category: databases
+homepage: https://memcached.org/
+versions_source: https://endoflife.date/api/memcached.json
+security_contact: https://memcached.org/
+wave: 5
+line_depth: 2
+summary: Memcached server, tested from the official image with its TLS listener enabled on 11211 and default OpenSSL settings.
+check_command: pq-doctor probe tls://your-memcached:11211
+version_command: memcached -V
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Memcached {version} Docker image
+cause: Memcached TLS uses the OpenSSL build in its image; the OpenSSL version decides the default groups. Check yours with
+  `memcached -V` and `openssl version`.
+tls_stack_kind: Uses the OpenSSL build in the image
+tls_library: OpenSSL
+tls_probe: (dpkg-query -W -f='${Version}' libssl3t64 2>/dev/null || dpkg-query -W -f='${Version}' libssl3 2>/dev/null) | cut
+  -d- -f1
+cases:
+- version: '1.6'
+  platform: docker.io/library/memcached:1.6.47-trixie
+  role: server
+  harness: server-tls
+  target: tls://subject:11211
+  check: tls
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/memcached.json
+  checked: '2026-12-31'
+  versions:
+    '1.6':
+      eol: false
+      support: null
+      lts: false

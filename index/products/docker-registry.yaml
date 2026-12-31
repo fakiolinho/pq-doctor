@@ -1,0 +1,64 @@
+id: docker-registry
+name: Docker Registry (distribution)
+category: infrastructure
+homepage: https://distribution.github.io/distribution/
+versions_source: https://github.com/distribution/distribution/releases
+security_contact: https://github.com/distribution/distribution/security/policy
+wave: 5
+line_depth: 2
+summary: Distribution registry server, tested from the official registry image with HTTPS enabled on 8443 and default Go TLS
+  settings.
+check_command: pq-doctor probe https://your-registry:8443
+version_command: registry --version
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Docker Registry {version} image
+cause: The registry uses Go crypto/tls; the Go release used to build the image decides default groups. Check yours with `registry
+  --version` and `pq-doctor probe https://your-registry:8443`.
+tls_stack_kind: Uses Go crypto/tls
+tls_library: Go crypto/tls
+tls_probe: v=$(command -v registry); strings "$v" 2>/dev/null | grep -m1 -oE 'go1\.[0-9]+(\.[0-9]+)?' || true
+cases:
+- version: '3.1'
+  platform: docker.io/library/registry:3.1.5
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '3.0'
+  platform: docker.io/library/registry:3.0.0
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+- version: '2.8'
+  platform: docker.io/library/registry:2.8.3
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: official
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://github.com/distribution/distribution/releases
+  checked: '2026-12-31'
+  versions:
+    '3.1':
+      eol: null
+      support: null
+      lts: false
+    '3.0':
+      eol: null
+      support: null
+      lts: false
+    '2.8':
+      eol: null
+      support: null
+      lts: false
