@@ -76,8 +76,8 @@ Measure a product's out-of-the-box readiness in the **[Post-Quantum Index](pq-in
         Certificates:
           localhost · RSA-2048 · expires 2036-12-15 (3647 days): https-local:https-on-this-box,
             postgres:postgresql
-      Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
-      classical almost everywhere.
+      Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are reported
+      on a separate classical-tier axis with --profile nist.
       Outbound rows are inferred from library versions; --online tests them (one HTTPS request each to
       pq.cloudflareresearch.com).
 

@@ -18,7 +18,7 @@ pq-doctor answers one question: **does this connection, or this layer, use post-
 
 Read this first, whoever you are. It saves surprises later.
 
-- **It checks key exchange.** That's the part that protects recorded traffic today. **Certificates and SSH host keys are still classical almost everywhere**, because post-quantum certificates aren't deployed yet. pq-doctor shows them, but they don't make a row red.
+- **It checks key exchange.** That's the part that protects recorded traffic today. **Certificates and SSH host keys are reported on a separate classical-tier axis** (`--profile nist`), with their NIST status and change dates; they don't change the key-exchange verdict.
 - **It reports what it measured, or says when it inferred.** Rows from a real handshake are measured. Rows judged from a library version are marked `*` (inferred). Without `--online`, outbound rows (curl, Python, Node and so on) are inferred.
 - **It is read-only.** It never changes a config, never logs in to a database, and never reads application data. `heal` prints the commands; you run them.
 - **It needs no root and no network by default.** Root, or two Linux capabilities, adds root-only configs and other users' processes, and the rows say when that would show more. `--online` adds real outbound tests. See [Security, network and privileges](../reference/security.md).

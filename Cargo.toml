@@ -30,6 +30,7 @@ x509-parser = { version = "0.18", features = ["verify-aws"] }
 aws-lc-rs = "1.18"
 serde_json = "1"
 serde_yaml = "0.9"
+jsonschema = { version = "0.67.0", default-features = false }
 # Inflate for `pq-doctor app` (APK/AAB/IPA are ZIP files), and flate2's backend for `verify`; pure Rust.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 # `pq-doctor completions` and `pq-doctor man`: generated from the clap definition.
@@ -48,9 +49,6 @@ base64 = "0.23"
 rcgen = "0.14"
 # `pq-doctor push`: the Mozilla root certificates its HTTPS client trusts (plus --ca).
 webpki-roots = "1"
-
-[dev-dependencies]
-jsonschema = { version = "0.67.0", default-features = false }
 
 [profile.release]
 lto = true

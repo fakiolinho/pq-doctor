@@ -3,7 +3,7 @@
 !!! info "Measured versions live in the Post-Quantum Index"
     This page is the curated version reference. For measured, dated verdicts with container digests, raw reports and configuration files, see the **[Post-Quantum Index](../pq-index/index.md)**. This page will be generated from the index once its product coverage is complete.
 
-**What “PQ ready” means here:** the transport key exchange offers hybrid ML-KEM by default, for example `X25519MLKEM768` in TLS 1.3, or `mlkem768x25519-sha256` / `sntrup761x25519` in SSH, and the configuration does not remove it. Certificates and signatures are still mostly classical; `pq-doctor code` inventories data-at-rest and key-custody references as source/config evidence, but deployed storage encryption and key custody are not verified. Verify the deployment with `pq-doctor scan`, `pq-doctor probe` or `pq-doctor code`, and grade live certificate/handshake signatures separately with `pq-doctor signatures`; a version number is only a starting point.
+**What “PQ ready” means here:** the transport key exchange offers hybrid ML-KEM by default, for example `X25519MLKEM768` in TLS 1.3, or `mlkem768x25519-sha256` / `sntrup761x25519` in SSH, and the configuration does not remove it. Certificates and signatures are reported on the separate classical-tier axis with `--profile nist`; `pq-doctor code` inventories data-at-rest and key-custody references as source/config evidence, but deployed storage encryption and key custody are not verified. Verify the deployment with `pq-doctor scan`, `pq-doctor probe` or `pq-doctor code`, and grade live certificate/handshake signatures separately with `pq-doctor signatures`; a version number is only a starting point.
 
 !!! warning "There is no blanket “from LTS onward, everything is PQ ready” rule"
     A clean version cutoff would be easy to publish and easy to get wrong:
@@ -11,7 +11,7 @@
     - **The first PQ-ready release is often not an LTS or a major version.** It can be a minor/patch (`OpenSSL 3.5`, `Node 22.20+`, `Python 3.14.6+` official builds, `rustls 0.23.27+`) or a non-LTS JDK (`JDK 25.0.5+` or `JDK 27+`; `JDK 26` is not ready).
     - **Many languages do not own their TLS stack.** Python, Ruby, PHP, JavaScript/TypeScript and .NET inherit OpenSSL, Schannel, SecureTransport or BoringSSL from the OS, runtime or browser. The same language version can be PQ ready on one platform and not on another.
     - **Configuration can disable it.** Crypto policies, `Groups`/`ssl_ecdh_curve`/`jdk.tls.namedGroups`, `GODEBUG=tlsmlkem=0`, protocol pins and old cipher lists override version defaults.
-    - **“PQ ready” on `scan`/`probe` is about key exchange; signatures and the application are separate checks.** Classical certificates/signatures (read `pq-doctor signatures`, `pq-doctor keys` and `pq-doctor code`), plaintext internal hops, unverified data at rest/key custody and an endpoint that does not offer ML-KEM still leave gaps.
+    - **“PQ ready” on `scan`/`probe` is about key exchange; signatures and the application are separate checks.** Certificates and signatures (read `pq-doctor signatures`, `pq-doctor keys`, `pq-doctor code` and the `--profile nist` classical tier), plaintext internal hops, unverified data at rest/key custody and an endpoint that does not offer ML-KEM still leave gaps.
 
     This page therefore gives an **exact first version plus conditions**, not an open-ended promise about every later release. Status reviewed December 2026; see the [Coverage guide](../concepts/coverage.md) for the per-system reasoning and sources.
 

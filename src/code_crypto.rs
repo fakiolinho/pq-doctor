@@ -18,6 +18,8 @@ pub(crate) struct CryptoUse {
     pub algorithm: &'static str,
     pub role: &'static str,
     pub api: &'static str,
+    pub jose_alg: Option<&'static str>,
+    pub cose_alg: Option<&'static str>,
 }
 
 /// Scan one source file for classical public-key cryptographic API use.
@@ -81,12 +83,20 @@ pub(crate) fn scan_file(rel: &str, text: &str, lower_path: &str, out: &mut Vec<C
             &window,
             has_tls_private_key && has_word(&l, "algorithm"),
         ) {
+            let jose_alg = (role == "JWT signing algorithm")
+                .then(|| jwt_alg_name(&l).map(|(_, name)| name))
+                .flatten();
+            let cose_alg = (role == "COSE signing algorithm")
+                .then(|| cose_alg_name(&l, &window).map(|(_, code)| code))
+                .flatten();
             out.push(CryptoUse {
                 path: rel.to_string(),
                 line: i + 1,
                 algorithm,
                 role,
                 api,
+                jose_alg,
+                cose_alg,
             });
         }
     }
@@ -174,7 +184,7 @@ fn quoted(s: &str, w: &str) -> bool {
         || s.contains(&format!("`{w}`"))
 }
 
-fn jwt_algorithm(l: &str) -> Option<&'static str> {
+fn jwt_alg_name(l: &str) -> Option<(&'static str, &'static str)> {
     let curve_context = l.contains("p-256")
         || l.contains("p-384")
         || l.contains("p-521")
@@ -193,25 +203,68 @@ fn jwt_algorithm(l: &str) -> Option<&'static str> {
         || l.contains("jwts.sig")
         || l.contains("jsonwebtoken::algorithm")
         || l.contains("jwa.")
+        || l.contains("cose")
         || curve_context;
     if !context {
         return None;
     }
-    for (tok, alg) in [
-        ("rs256", "RSA"),
-        ("rs384", "RSA"),
-        ("rs512", "RSA"),
-        ("ps256", "RSA"),
-        ("ps384", "RSA"),
-        ("ps512", "RSA"),
-        ("es256k", "ECDSA"),
-        ("es256", "ECDSA"),
-        ("es384", "ECDSA"),
-        ("es512", "ECDSA"),
-        ("eddsa", "EdDSA"),
+    for (tok, family, name) in [
+        ("rs256", "RSA", "RS256"),
+        ("rs384", "RSA", "RS384"),
+        ("rs512", "RSA", "RS512"),
+        ("ps256", "RSA", "PS256"),
+        ("ps384", "RSA", "PS384"),
+        ("ps512", "RSA", "PS512"),
+        ("es256k", "ECDSA", "ES256K"),
+        ("es256", "ECDSA", "ES256"),
+        ("es384", "ECDSA", "ES384"),
+        ("es512", "ECDSA", "ES512"),
+        ("eddsa", "EdDSA", "EdDSA"),
+        ("ml-dsa-65", "ML-DSA", "ML-DSA-65"),
+        ("ml-dsa-44", "ML-DSA", "ML-DSA-44"),
+        ("ml-dsa-87", "ML-DSA", "ML-DSA-87"),
     ] {
         if has_token_end(l, tok) {
-            return Some(alg);
+            return Some((family, name));
+        }
+    }
+    None
+}
+
+fn jwt_algorithm(l: &str) -> Option<&'static str> {
+    jwt_alg_name(l).map(|(family, _)| family)
+}
+
+fn cose_alg_name(l: &str, window: &str) -> Option<(&'static str, &'static str)> {
+    let context = l.contains("cose")
+        || window.contains("cose")
+        || has_word(l, "alg")
+        || has_word(l, "algorithm")
+        || has_word(l, "algorithms")
+        || l.contains("protected")
+        || l.contains("unprotected");
+    if !context {
+        return None;
+    }
+    for (code, family) in [
+        ("-257", "RSA"),
+        ("-258", "RSA"),
+        ("-259", "RSA"),
+        ("-53", "EdDSA"),
+        ("-50", "ML-DSA"),
+        ("-49", "ML-DSA"),
+        ("-48", "ML-DSA"),
+        ("-39", "RSA"),
+        ("-38", "RSA"),
+        ("-37", "RSA"),
+        ("-36", "ECDSA"),
+        ("-35", "ECDSA"),
+        ("-19", "EdDSA"),
+        ("-9", "ECDSA"),
+        ("-7", "ECDSA"),
+    ] {
+        if has_token_end(l, code) {
+            return Some((family, code));
         }
     }
     None
@@ -226,6 +279,9 @@ fn detect(
 ) -> Option<(&'static str, &'static str, &'static str)> {
     if let Some(alg) = jwt_algorithm(l) {
         return Some((alg, "JWT signing algorithm", "JWT/JOSE"));
+    }
+    if let Some((family, _)) = cose_alg_name(l, win) {
+        return Some((family, "COSE signing algorithm", "COSE"));
     }
     if algorithm_property {
         if quoted(l, "rsa") {
@@ -629,6 +685,7 @@ mod tests {
         assert_eq!(out.len(), 1, "{out:?}");
         assert_eq!(out[0].algorithm, "RSA");
         assert_eq!(out[0].role, "JWT signing algorithm");
+        assert_eq!(out[0].jose_alg, Some("RS256"));
     }
 
     #[test]
@@ -664,5 +721,16 @@ mod tests {
             "// crypto.generateKeyPairSync('rsa')\n// jwt.sign(x, y, { algorithm: 'RS256' })\n",
         );
         assert!(out.is_empty(), "{out:?}");
+    }
+    #[test]
+    fn finds_jose_and_cose_algorithm_identifiers() {
+        let out = scan(
+            "jose.ts",
+            "const token = jwt.sign(payload, key, { algorithm: 'ES256' });\nconst cose = { protected: { alg: -7 } };\n",
+        );
+        assert_eq!(out.len(), 2, "{out:?}");
+        assert_eq!(out[0].jose_alg, Some("ES256"));
+        assert_eq!(out[1].cose_alg, Some("-7"));
+        assert_eq!(out[1].role, "COSE signing algorithm");
     }
 }

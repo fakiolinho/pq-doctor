@@ -25,10 +25,12 @@ Every document is validated against the official CycloneDX 1.6 schema in CI. It 
 
 | Component | `assetType` | What it is |
 |---|---|---|
-| One per endpoint | `protocol` (`tls` or `ssh`) | Version, and `cryptoRefArray` pointing at its algorithms. pq-doctor's verdict is in `properties` (`pq-doctor:status`, `pq-doctor:check`, `pq-doctor:detail`). |
-| One per algorithm | `algorithm` | Key exchange groups, signature schemes, SSH algorithms. `primitive` is `kem`, `key-agree` or `signature`, with **`nistQuantumSecurityLevel`**: 0 for classical, 3 for ML-KEM-768. |
+| One per endpoint | `protocol` (`tls` or `ssh`) | Version, and `cryptoRefArray` pointing at its algorithms. pq-doctor's verdict is in `properties` (`pq-doctor:status`, `pq-doctor:check`, `pq-doctor:detail`), plus the worst NIST tier properties. |
+| One per algorithm | `algorithm` | Key exchange groups, signature schemes, SSH algorithms. `primitive` is `kem`, `key-agree` or `signature`, with **`nistQuantumSecurityLevel`**: 0 for classical, 3 for ML-KEM-768, and NIST tier properties. |
 | One per presented certificate (leaf and chain) | `certificate` | Subject, issuer, validity, `signatureAlgorithmRef`, `subjectPublicKeyRef` |
 | One per certificate key | `related-crypto-material` | `public-key`, its algorithm and size |
+
+Every algorithm, certificate, key and protocol component carries NIST catalog properties from the vendored catalog (`--as-of` selects the date; `--nist-catalog` can replace the catalog): `pq-doctor:nist-status` (`acceptable`, `deprecated`, `disallowed`, `legacy_use`, `not_in_nist_catalog`, `unknown_identifier` or `not_determined`), `pq-doctor:nist-changes-on` (`YYYY-MM-DD` of the next transition, or empty) and `pq-doctor:nist-catalog-version`. Lookups are by `(namespace, identifier)`; missing parameters are reported as `not_determined`, never assumed.
 
 `cloud aws|gcp|azure --cbom` adds the account's managed certificates (ACM, Certificate Manager and Compute SSL certificates, Key Vault) as `certificate` components, from what the cloud lists: subject (the domain), validity, the key's algorithm and size when the cloud says, and `properties` `pq-doctor:provider`, `pq-doctor:resource` (the ARN, resource name or URL), `pq-doctor:san` per alternative name, `pq-doctor:in-use` (ACM) and `pq-doctor:sha256` (when the public PEM was listed). They have no protocol component: nothing was negotiated. Metadata only; no private key or secret is ever read ([Cloud accounts](../guides/cloud.md)).
 
@@ -50,6 +52,12 @@ Every certificate and when it expires:
 ```bash
 jq -r '.components[] | select(.cryptoProperties.assetType=="certificate")
   | "\(.name)\t\(.cryptoProperties.certificateProperties.notValidAfter)"' host.cdx.json
+```
+
+Every component disallowed for new use in the NIST catalog (empty until the selected `--as-of` date):
+
+```bash
+jq -r '.components[] | select(any(.properties[]?; .name=="pq-doctor:nist-status" and .value=="disallowed")) | .name' host.cdx.json
 ```
 
 Every algorithm with no quantum security:

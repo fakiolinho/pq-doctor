@@ -229,6 +229,14 @@ struct Cli {
     #[arg(long, global = true, value_name = "FILE", requires = "sign_key")]
     sign_pq_key: Option<PathBuf>,
 
+    /// Judge NIST catalog tiers as of this date (YYYY-MM-DD); default today UTC. Used by --profile nist and available to every command.
+    #[arg(long, global = true, value_name = "YYYY-MM-DD")]
+    as_of: Option<String>,
+
+    /// Load a newer NIST catalog JSON instead of the vendored one; validated against the catalog schema and refused on failure.
+    #[arg(long, global = true, value_name = "FILE")]
+    nist_catalog: Option<PathBuf>,
+
     /// Enumerate TLS key-exchange groups with one independent handshake per group
     /// (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024) plus a
     /// separate TLS 1.2 handshake. Records group_probes evidence; slower than the default scan.
@@ -770,39 +778,12 @@ impl Cli {
                 self.strict_partial = judge.strict_partial;
                 (None, None, None, None)
             }
-            (Some(Cmd::Code { rows, judge, .. }), _) => {
-                self.cbom = rows.cbom;
-                self.brief = rows.brief;
-                self.fix = rows.fix;
-                self.strict = judge.strict;
-                self.min_coverage = judge.min_coverage;
-                self.allow_unreachable = judge.allow_unreachable;
-                self.strict_partial = judge.strict_partial;
-                (None, None, None, None)
-            }
-            (Some(Cmd::Keys { rows, judge, .. }), _) => {
-                self.cbom = rows.cbom;
-                self.brief = rows.brief;
-                self.fix = rows.fix;
-                self.strict = judge.strict;
-                self.min_coverage = judge.min_coverage;
-                self.allow_unreachable = judge.allow_unreachable;
-                self.strict_partial = judge.strict_partial;
-                (None, None, None, None)
-            }
-            (Some(Cmd::Blockchain { rows, judge, .. }), _) => {
-                self.cbom = rows.cbom;
-                self.brief = rows.brief;
-                self.fix = rows.fix;
-                self.strict = judge.strict;
-                self.min_coverage = judge.min_coverage;
-                self.allow_unreachable = judge.allow_unreachable;
-                self.strict_partial = judge.strict_partial;
-                (None, None, None, None)
-            }
             (
-                Some(Cmd::Signatures {
-                    rows, judge, wait, ..
+                Some(Cmd::Code {
+                    rows,
+                    judge,
+                    profile,
+                    ..
                 }),
                 _,
             ) => {
@@ -813,6 +794,65 @@ impl Cli {
                 self.min_coverage = judge.min_coverage;
                 self.allow_unreachable = judge.allow_unreachable;
                 self.strict_partial = judge.strict_partial;
+                self.profile = *profile;
+                (None, None, None, None)
+            }
+            (
+                Some(Cmd::Keys {
+                    rows,
+                    judge,
+                    profile,
+                    ..
+                }),
+                _,
+            ) => {
+                self.cbom = rows.cbom;
+                self.brief = rows.brief;
+                self.fix = rows.fix;
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
+                self.profile = *profile;
+                (None, None, None, None)
+            }
+            (
+                Some(Cmd::Blockchain {
+                    rows,
+                    judge,
+                    profile,
+                    ..
+                }),
+                _,
+            ) => {
+                self.cbom = rows.cbom;
+                self.brief = rows.brief;
+                self.fix = rows.fix;
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
+                self.profile = *profile;
+                (None, None, None, None)
+            }
+            (
+                Some(Cmd::Signatures {
+                    rows,
+                    judge,
+                    wait,
+                    profile,
+                    ..
+                }),
+                _,
+            ) => {
+                self.cbom = rows.cbom;
+                self.brief = rows.brief;
+                self.fix = rows.fix;
+                self.strict = judge.strict;
+                self.min_coverage = judge.min_coverage;
+                self.allow_unreachable = judge.allow_unreachable;
+                self.strict_partial = judge.strict_partial;
+                self.profile = *profile;
                 self.timeout = wait.timeout;
                 (None, None, None, None)
             }
@@ -881,14 +921,22 @@ impl Cli {
                 "`pq-doctor http` prints the response body or, with --json, a JSON result; --format html/markdown/sarif/prometheus is not available for it",
             ));
         }
-        if matches!(self.command, Some(Cmd::Keys { .. })) && self.profile != profile::Profile::Pq {
+        if matches!(self.command, Some(Cmd::Keys { .. }))
+            && matches!(
+                self.profile,
+                profile::Profile::Cnsa2 | profile::Profile::Fips
+            )
+        {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
                 "`pq-doctor keys` grades certificate and SSH key algorithms directly; --profile cnsa2 or fips is not applicable",
             ));
         }
         if matches!(self.command, Some(Cmd::Blockchain { .. }))
-            && self.profile != profile::Profile::Pq
+            && matches!(
+                self.profile,
+                profile::Profile::Cnsa2 | profile::Profile::Fips
+            )
         {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
@@ -896,11 +944,25 @@ impl Cli {
             ));
         }
         if matches!(self.command, Some(Cmd::Signatures { .. }))
-            && self.profile != profile::Profile::Pq
+            && matches!(
+                self.profile,
+                profile::Profile::Cnsa2 | profile::Profile::Fips
+            )
         {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
                 "`pq-doctor signatures` grades live certificate and handshake algorithms directly; --profile cnsa2 or fips is not applicable",
+            ));
+        }
+        if matches!(self.command, Some(Cmd::Code { .. }))
+            && matches!(
+                self.profile,
+                profile::Profile::Cnsa2 | profile::Profile::Fips
+            )
+        {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "`pq-doctor code` grades source crypto use directly; --profile cnsa2 or fips is not applicable (use --profile nist for the NIST classical tier)",
             ));
         }
         if matches!(self.command, Some(Cmd::Mcp))
@@ -1649,6 +1711,9 @@ enum Cmd {
         rows: Rows,
         #[command(flatten)]
         judge: MergeJudge,
+        /// NIST profile adds the classical-tier status and change dates.
+        #[arg(long, value_enum, value_name = "PROFILE", default_value = "pq")]
+        profile: profile::Profile,
     },
     /// Audit a project end to end: source code (all supported stacks), this host (unless --no-host) and optional targets, in one report and fix plan.
     #[command(display_order = 24)]
@@ -1764,6 +1829,9 @@ enum Cmd {
         rows: Rows,
         #[command(flatten)]
         judge: MergeJudge,
+        /// NIST profile adds the classical-tier status and change dates.
+        #[arg(long, value_enum, value_name = "PROFILE", default_value = "pq")]
+        profile: profile::Profile,
     },
     /// Grade blockchain public keys and signatures (Bitcoin/Ethereum secp256k1, Solana/Ed25519, DER ECDSA and explicit post-quantum scheme names) in JSON signing reports and text files, or run a local signing probe (--probe bitcoin|ethereum|solana). Offline and read-only; never reads private keys.
     #[command(display_order = 33)]
@@ -1778,6 +1846,9 @@ enum Cmd {
         rows: Rows,
         #[command(flatten)]
         judge: MergeJudge,
+        /// NIST profile adds the classical-tier status and change dates.
+        #[arg(long, value_enum, value_name = "PROFILE", default_value = "pq")]
+        profile: profile::Profile,
     },
     /// Grade live TLS certificate/handshake signatures and SSH host-key algorithms for post-quantum readiness. Read-only handshakes; no application data; checks the presented certificate chain without trust-anchor validation.
     #[command(display_order = 32)]
@@ -1801,6 +1872,9 @@ enum Cmd {
         judge: MergeJudge,
         #[command(flatten)]
         wait: Wait,
+        /// NIST profile adds the classical-tier status and change dates.
+        #[arg(long, value_enum, value_name = "PROFILE", default_value = "pq")]
+        profile: profile::Profile,
     },
     /// Print a shell completion script: bash, zsh, fish, powershell or elvish (see the install docs for where it goes).
     #[command(display_order = 19)]
@@ -2261,7 +2335,15 @@ fn evaluate_gate(
         .iter()
         .filter(|f| f.status == Status::Partial)
         .collect();
-    let strict_fail = strict_like && !not_ready.is_empty();
+    let nist_disallowed: Vec<&Finding> = if profile::current() == profile::Profile::Nist {
+        findings
+            .iter()
+            .filter(|f| nist::finding_disallowed(f))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let strict_fail = strict_like && (!not_ready.is_empty() || !nist_disallowed.is_empty());
     let strict_partial_fail = strict_partial && !partial.is_empty();
     let coverage_fail = min_coverage.is_some_and(|m| coverage.below(m));
     let fail = strict_fail || strict_partial_fail || coverage_fail;
@@ -2270,11 +2352,20 @@ fn evaluate_gate(
         if strict_partial && (strict_fail || strict_partial_fail) {
             failed_rows = findings
                 .iter()
-                .filter(|f| matches!(f.status, Status::NotPq | Status::Partial))
+                .filter(|f| {
+                    matches!(f.status, Status::NotPq | Status::Partial)
+                        || nist::finding_disallowed(f)
+                })
                 .map(|f| f.layer.clone())
                 .collect();
         } else if strict_fail {
-            failed_rows = not_ready.iter().map(|f| f.layer.clone()).collect();
+            let mut rows: Vec<String> = not_ready.iter().map(|f| f.layer.clone()).collect();
+            for f in &nist_disallowed {
+                if !rows.contains(&f.layer) {
+                    rows.push(f.layer.clone());
+                }
+            }
+            failed_rows = rows;
         } else if coverage_fail {
             failed_rows = findings
                 .iter()
@@ -2402,13 +2493,26 @@ fn gate_lines(
                     coverage.pq,
                     coverage.total
                 ));
-            } else if gate.flags.iter().any(|f| f == "strict") && not_ready > 0 {
-                lines.push(format!(
-                    "Not PQ ready (exit 2): {} row{}: {}. --strict fails on rows that are not PQ ready.",
-                    gate.failed_rows.len(),
-                    if gate.failed_rows.len() == 1 { "" } else { "s" },
-                    list_failed_rows(&gate.failed_rows)
-                ));
+            } else if gate.flags.iter().any(|f| f == "strict")
+                && (not_ready > 0 || !gate.failed_rows.is_empty())
+            {
+                let nist = profile::current() == profile::Profile::Nist
+                    && findings.iter().any(nist::finding_disallowed);
+                if nist {
+                    lines.push(format!(
+                        "NIST tier disallowed (exit 2): {} row{}: {}. --strict --profile nist fails on rows disallowed for new use on that date.",
+                        gate.failed_rows.len(),
+                        if gate.failed_rows.len() == 1 { "" } else { "s" },
+                        list_failed_rows(&gate.failed_rows)
+                    ));
+                } else {
+                    lines.push(format!(
+                        "Not PQ ready (exit 2): {} row{}: {}. --strict fails on rows that are not PQ ready.",
+                        gate.failed_rows.len(),
+                        if gate.failed_rows.len() == 1 { "" } else { "s" },
+                        list_failed_rows(&gate.failed_rows)
+                    ));
+                }
             } else if let Some(m) = gate.min_coverage.filter(|m| coverage.below(*m)) {
                 let p = coverage.percent.unwrap_or(0);
                 lines.push(format!(
@@ -3477,7 +3581,7 @@ fn fetch_code_index(cli: &Cli, timeout: Duration) -> Option<crate::code_deploy::
 }
 
 const FOOTER: &str = "Post-quantum = key exchange (protects recorded traffic). \
-Certificates and SSH host keys are still classical almost everywhere.";
+Certificates and SSH host keys are reported on a separate classical-tier axis with --profile nist.";
 
 fn real_main() -> Result<ExitCode> {
     // Inside a container, after `pq-doctor docker` ran us: remove this copy.
@@ -3511,6 +3615,7 @@ fn real_main() -> Result<ExitCode> {
     if let Err(e) = cli.resolve(&matches) {
         return Ok(usage_error(e));
     }
+    nist::configure(cli.as_of.as_deref(), cli.nist_catalog.as_deref())?;
     CONTACT_STDOUT.store(
         cli.format() == Format::Table && !cli.cbom && cli.output.is_none(),
         std::sync::atomic::Ordering::Relaxed,
@@ -4170,7 +4275,8 @@ fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
             Ok(ExitCode::from(if v.verified { 0 } else { 2 }))
         }
         Some(Cmd::Keys { paths, .. }) => {
-            let scan = keys::scan(paths)?;
+            let mut scan = keys::scan(paths)?;
+            nist::annotate_findings(&mut scan.findings);
             let footer = keys::footer(&scan);
             emit(&cli, "keys", scan.findings, &footer, &heal::Os::detect())
         }
@@ -4238,6 +4344,7 @@ fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
                 usize::from(*parallel),
             ));
             drop(spin);
+            nist::annotate_findings(&mut findings);
             emit(
                 &cli,
                 "signatures",

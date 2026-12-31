@@ -43,6 +43,8 @@ pub enum Profile {
     Cnsa2,
     /// FIPS 203 algorithm profile: final ML-KEM only, evidenced by handshake or config.
     Fips,
+    /// NIST catalog classical-tier status on every finding; verdicts unchanged.
+    Nist,
 }
 
 impl Profile {
@@ -52,6 +54,7 @@ impl Profile {
             Profile::Pq => "pq",
             Profile::Cnsa2 => "cnsa2",
             Profile::Fips => "fips",
+            Profile::Nist => "nist",
         }
     }
 
@@ -61,6 +64,7 @@ impl Profile {
             Profile::Pq => "PQ",
             Profile::Cnsa2 => "CNSA 2.0",
             Profile::Fips => "FIPS 203",
+            Profile::Nist => "NIST",
         }
     }
 }
@@ -77,6 +81,7 @@ pub fn current() -> Profile {
     match CURRENT.load(Ordering::Relaxed) {
         1 => Profile::Cnsa2,
         2 => Profile::Fips,
+        3 => Profile::Nist,
         _ => Profile::Pq,
     }
 }
@@ -118,6 +123,10 @@ pub fn apply(findings: &mut [Finding], p: Profile, os: &crate::heal::Os) {
         for f in findings.iter_mut() {
             judge_fips(f);
         }
+        return;
+    }
+    if p == Profile::Nist {
+        crate::nist::annotate_findings(findings);
         return;
     }
     for f in findings.iter_mut() {

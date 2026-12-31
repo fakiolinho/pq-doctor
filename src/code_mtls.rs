@@ -254,7 +254,7 @@ pub(crate) fn code_mtls_row(inv: &Inventory) -> Option<Finding> {
         })
         .collect();
     let fix = remedy(
-        "mTLS authenticates clients with certificate signatures and a CA trust chain; those keys/certificates are classical almost everywhere.",
+        "mTLS authenticates clients with certificate signatures and a CA trust chain; their NIST classical tier and change dates are reported separately with --profile nist.",
         vec![
             step("Inventory each CA bundle and client-certificate/key store referenced by the mTLS configuration; inspect certificate key and signature algorithms with `pq-doctor keys`."),
             step("Migrate client certificates and the issuing CA to ML-DSA/SLH-DSA where the TLS stack and clients support them; dual-certify during migration."),

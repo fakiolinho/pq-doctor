@@ -78,7 +78,7 @@ Your browser can fall back to classical key exchange such as X25519. `pq-doctor 
 
 **Is my certificate post-quantum?**
 
-No. `pq-doctor http` verifies certificates and signatures as usual; on almost every public server they are still classical. See the [signature guide](signatures.md).
+No. `pq-doctor http` verifies certificates and signatures as usual; their NIST classical tier is reported separately with `--profile nist`. See the [signature guide](signatures.md).
 
 **Why no `--insecure`?**
 

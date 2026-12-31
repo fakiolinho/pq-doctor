@@ -16,7 +16,7 @@ pq-doctor checks **key exchange**: whether a session key was agreed with a hybri
 - **TLS 1.3:** `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` (RFC 10024), pure `MLKEM768`/`MLKEM1024`, or the pre-standard `X25519Kyber768Draft00`.
 - **SSH:** `mlkem768x25519-sha256` (RFC 10042), `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512`.
 
-That is what protects recorded traffic from future decryption. **Authentication** (certificates, the server's handshake signature, SSH host keys) is a separate migration. It is still classical almost everywhere: browsers have no post-quantum certificates yet, and Chrome plans Merkle Tree Certificates for 2027. Every TLS row shows the handshake signature scheme so you can see it, and the status only turns on key exchange.
+That is what protects recorded traffic from future decryption. **Authentication** (certificates, the server's handshake signature, SSH host keys) is a separate migration, reported on its own classical-tier axis (`--profile nist`) with NIST status and change dates. Every TLS row shows the handshake signature scheme so you can see it, and the verdict only turns on key exchange.
 
 ## TLS probes
 
@@ -43,7 +43,7 @@ Protocol-specific openings, before the TLS handshake:
 
 ## SSH probe
 
-SSH servers send their list of key-exchange algorithms (`SSH_MSG_KEXINIT`) **in the clear**, before any authentication. pq-doctor sends a version banner, reads that packet, and closes the connection. If any PQ algorithm is offered, the row is post-quantum. The host-key algorithms are listed so you can see that they're classical.
+SSH servers send their list of key-exchange algorithms (`SSH_MSG_KEXINIT`) **in the clear**, before any authentication. pq-doctor sends a version banner, reads that packet, and closes the connection. If any PQ algorithm is offered, the row is post-quantum. The host-key algorithms are listed so you can see which are classical; `--profile nist` adds their NIST tier and change dates.
 
 In SSH the *client's* preference decides what's used. A server that offers ML-KEM gets it from any OpenSSH 9.9+ client (sntrup761 from 9.0+). The **SSH client** row checks your client side from `ssh -V`.
 

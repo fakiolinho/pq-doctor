@@ -110,6 +110,8 @@ tls_signature_schemes:
 certificate_key_types:
   default_use: sign
   entries:
+    # hand-written: generic EC key when the certificate omits a named curve; never assume a curve
+    ec-generic: {identifiers: [EC], record_id: ecdsa, requires: [curve], source: 'pq-doctor src/cert.rs key_label prints EC when the certificate has explicit or unknown EC parameters; NIST catalog record ecdsa requires curve'}
     # hand-written: catalog record dsa (no parameter); pq-doctor key label DSA
     dsa: {identifiers: [DSA], record_id: dsa, source: 'IANA SSH Public Key Algorithm Names: ssh-dss (RFC 4253); NIST catalog record dsa (no parameter); pq-doctor key label DSA'}
     # hand-written: catalog record ecdsa parameter curve=P-192; pq-doctor key label EC P-192
@@ -138,6 +140,8 @@ certificate_key_types:
     ml-kem-512: {identifiers: [ML-KEM-512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}, source: NIST catalog record ml-kem parameter parameter_set=ML-KEM-512; pq-doctor key label ML-KEM-512}
     # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; pq-doctor key label ML-KEM-768
     ml-kem-768: {identifiers: [ML-KEM-768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, source: NIST catalog record ml-kem parameter parameter_set=ML-KEM-768; pq-doctor key label ML-KEM-768}
+    # hand-written: generic RSA key when the key size is unknown; never assume a modulus
+    rsa-generic: {identifiers: [RSA], record_id: rsassa-pss, requires: [modulus_bits], source: 'pq-doctor src/cert.rs key_label prints RSA when the modulus size is unavailable; NIST catalog record rsassa-pss parameters modulus_bits (gte/lt 2048)'}
     # hand-written: catalog record slh-dsa (no parameter); pq-doctor key label SLH-DSA
     slh-dsa: {identifiers: [SLH-DSA], record_id: slh-dsa, source: IANA TLS SignatureScheme SLH-DSA range 0x0911-0x091c (RFC 9909); NIST catalog record slh-dsa (no parameter)}
   rules:
@@ -155,6 +159,8 @@ certificate_signature_algorithms:
     dsa: {identifiers: [DSA, id-dsa-with-sha256], record_id: dsa, source: IANA TLS SignatureScheme legacy DSA names; NIST catalog OID id-dsa-with-sha256}
     # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
     ecdsa-with-sha224: {identifiers: [ecdsa-with-SHA224], record_id: ecdsa, with: [sha-224], source: NIST catalog OID identifier ecdsa-with-SHA224 in record ecdsa, requires: [curve]}
+    # hand-written: DER ECDSA signature parser label in pq-doctor blockchain; curve not in the signature bytes
+    ecdsa-der: {identifiers: [ECDSA (DER)], record_id: ecdsa, requires: [curve], source: 'pq-doctor src/blockchain.rs infer_signature label ECDSA (DER); NIST catalog record ecdsa parameter curve supplied by the key'}
     # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
     ecdsa-with-sha256: {identifiers: [ecdsa-with-SHA256], record_id: ecdsa, with: [sha-256], source: NIST catalog OID identifier ecdsa-with-SHA256 in record ecdsa, requires: [curve]}
     # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key

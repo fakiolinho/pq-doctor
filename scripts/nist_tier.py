@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +58,15 @@ def tier_batch(
         check=True,
     )
     response = json.loads(proc.stdout)
-    return list(response.get("results") or [])
+    results = list(response.get("results") or [])
+    for query, result in zip(queries, results):
+        if result.get("status") == "unknown_identifier":
+            print(
+                "pq-doctor: unknown_identifier "
+                f"namespace={query.get('namespace')} identifier={query.get('identifier')}",
+                file=sys.stderr,
+            )
+    return results
 
 
 def tier(

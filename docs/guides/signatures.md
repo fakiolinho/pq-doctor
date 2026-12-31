@@ -53,6 +53,20 @@ its `KEXINIT`: classical `rsa-sha2-*`, `ssh-ed25519`, `ecdsa-sha2-*` and PQ
   on the client's preference. A server offering both PQ and classical host keys
   is `partial`.
 
+## NIST classical tier
+
+`--profile nist` leaves every verdict unchanged and adds the NIST catalog tier
+and change date to each row. For a TLS row it also lists every presented
+certificate leaf-first in the detail (`certificate 0 ...`, `certificate 1 ...`)
+with each key and signature tier, notes that the server does not send the root
+and names the issuer of the last presented certificate. When a CA certificate
+in the chain has an EC P-256 key, the detail adds that a P-256 CA key is
+present, that Chrome intends to stop trusting such chains to Chrome Root Store
+roots on 15 March 2027, and that private PKI is exempt. Rows with a P-256 CA
+also carry `nist.p256_ca_in_chain: true`. Use `--as-of YYYY-MM-DD` to judge a
+future date; `--strict --profile nist` exits 2 when any component is
+`disallowed` for new use on that date.
+
 ## Targets and options
 
 Targets use the same syntax as `probe`: `host[:port]`, `https://`, `ssh://`,
@@ -70,14 +84,17 @@ comments ignored).
 | `--timeout <s>` | Per-connection timeout (default 5) |
 | `--strict`, `--min-coverage <pct>` | Gate: exit 2 on a classical row or low coverage, 3 when nothing was judged |
 | `--cbom` | CycloneDX 1.6 CBOM with the certificates, signature schemes and algorithms |
+| `--profile nist` | Add the NIST classical tier, change dates and presented-chain tier listing; `cnsa2`/`fips` are not applicable |
+| `--as-of <YYYY-MM-DD>` | Date used for NIST tier lookups (default today UTC) |
 | `--fix`, `--brief`, `--json`, `--format ...`, `--redact` | As with other report commands |
 
 `--plan` lists every target, protocol and connection before anything is sent,
 and `--airgapped` refuses targets elsewhere before any lookup. On HTTPS 443
 `signatures` does **not** send the `HEAD /` appliance-fingerprint request that
-`probe` may send; it only performs the handshake. `--profile cnsa2` is not
+`probe` may send; it only performs the handshake. `--profile cnsa2`/`fips` is not
 applicable: this command grades signature algorithms directly, not CNSA 2.0
-key establishment.
+key establishment. `--profile nist` adds the NIST classical tier and change
+dates; see [NIST timelines](nist-timelines.md).
 
 ## Evidence and CBOM
 

@@ -24,7 +24,7 @@ These rows appear when the software is there:
 | **Browsers** | Chrome, Firefox, Brave, Edge, ...: their version against the first release with PQ by default. Safari: the macOS version, since it uses the system TLS |
 | **macOS system TLS** | macOS 26+: URLSession and Network.framework offer X25519MLKEM768 |
 | **VPN apps** | WARP, WireGuard, OpenVPN Connect, AnyConnect, FortiClient, Nord, Proton, Mullvad |
-| **SSH keys (~/.ssh)** | Key types and sizes (authentication: classical everywhere for now, so this is an **info** row); `-v` lists each key with type, size and comment |
+| **SSH keys (~/.ssh)** | Key types and sizes (an **info** row; `--profile nist` adds NIST tier status and change dates); `-v` lists each key with type, size and comment |
 | **Docker containers** | A pointer to `pq-doctor docker` when containers are running. Add `-v` for one line per container. |
 
 Add `-v` to see each version, key and container behind a summary row:

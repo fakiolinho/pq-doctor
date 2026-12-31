@@ -73,7 +73,7 @@ CloudFront, GCP and Azure load balancers, and the service meshes, don't document
 
 ## Signatures
 
-CNSA 2.0 names ML-DSA-87 for signatures. Certificates and SSH host keys are classical almost everywhere today, and changing them is a separate migration. So `--profile cnsa2` doesn't fail rows on signatures. Under it, the table notes ML-DSA-87. The [classical public-key exposure](../concepts/what-is-pq.md#ai-disclosures-and-your-inventory) summary lists every certificate key, certificate signature, handshake signature and SSH host key the rows show, with the rows that use each.
+CNSA 2.0 names ML-DSA-87 for signatures. Changing certificates and SSH host keys is a separate migration on the classical-tier axis (`--profile nist` shows NIST status and change dates), so `--profile cnsa2` doesn't fail rows on signatures. Under it, the table notes ML-DSA-87. The [classical public-key exposure](../concepts/what-is-pq.md#ai-disclosures-and-your-inventory) summary lists every certificate key, certificate signature, handshake signature and SSH host key the rows show, with the rows that use each.
 
 ## Output
 

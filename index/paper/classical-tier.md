@@ -4,7 +4,9 @@ _Generated from `index/results/latest.json` and `index/endpoints/latest.json` wi
 
 Rows: **296** total, **292** transport rows, **4** protocol-defined rows excluded from transport totals, **40** endpoints.
 
-All tiers come from pq-doctor's single tier implementation (`src/nist.rs`, `pq-doctor __nist_tier`). The overlay is written to `index/results/overlays/classical-tier/cases.json` (keyed by case id) and `index/results/overlays/classical-tier/endpoints.json` (keyed by endpoint id).
+All tiers come from pq-doctor's single tier implementation (`src/nist.rs`, `pq-doctor __nist_tier`). The overlays are written under `index/results/overlays/classical-tier/<as-of>/` (`cases.json` keyed by case id, `endpoints.json` keyed by endpoint id).
+
+Generated overlay dates: `2026-12-31`, `2028-01-01`, `2029-01-01`, `2033-01-01`.
 
 ## Expected-count comparison
 
@@ -15,6 +17,19 @@ All tiers come from pq-doctor's single tier implementation (`src/nist.rs`, `pq-d
 | post-quantum | 201 | 201 | 0 | — |
 | classical P-384 | 33 | 33 | 0 | — |
 | classical 256-bit curve | 46 | 46 | 0 | — |
+| nothing recorded | 12 | 12 | 0 | — |
+
+Differences: none.
+
+### Key exchange by tier over 292 transport rows
+
+| Category | Actual | Expected | Difference | Row ids explaining difference |
+|---|---|---|---|---|
+| ML-KEM hybrid or pure ML-KEM: acceptable | 195 | 195 | 0 | — |
+| sntrup761 with X25519: not in NIST catalog, post-quantum | 6 | 6 | 0 | — |
+| P-384 classical: acceptable, deprecated from 2029-01-01 | 33 | 33 | 0 | — |
+| P-256 classical: deprecated, disallowed from 2028-01-01 | 10 | 10 | 0 | — |
+| X25519 classical: not in NIST catalog | 36 | 36 | 0 | — |
 | nothing recorded | 12 | 12 | 0 | — |
 
 Differences: none.
@@ -49,6 +64,32 @@ Differences: none.
 | RSA-4096 | 1 | 1 | 0 | — |
 
 Differences: none.
+
+### Endpoints: P-256 CA key in the served chain
+
+Actual: **3 of 40**; expected: **3 of 40**; difference: **+0**. Status counts: false=37, true=3.
+
+| Endpoint | CA subject | Run date |
+|---|---|---|
+| openai | WE1 | 2026-12-31 |
+| anthropic | WE1 | 2026-12-31 |
+| nodejs | WE1 | 2026-12-31 |
+
+Differences: none.
+
+## Chain CA keys
+
+Endpoint overlay chains were read from the raw endpoint reports: **40** of **40** endpoints have a captured chain.
+
+Index rows whose raw reports hold a chain: **156** (of 296 rows; 140 have no captured chain).
+
+| p256_ca_in_chain | Index rows with served chain |
+|---|---|
+| true | 0 |
+| false | 153 |
+| not_determined | 3 |
+
+Index rows with a served chain and `p256_ca_in_chain = not_determined`: `cassandra/4.0/server/default/debian`, `cassandra/4.1/server/default/debian`, `cassandra/5.0/server/default/debian`.
 
 ## Tier tables
 
@@ -151,3 +192,12 @@ Differences: none.
 | ecdsa-with-SHA384 | acceptable | 2029-01-01 | 13 |
 | sha256WithRSAEncryption | acceptable | 2029-01-01 | 23 |
 | sha384WithRSAEncryption | acceptable | 2029-01-01 | 1 |
+
+## Overlay date comparison
+
+| As of | acceptable | deprecated | disallowed | not_in_nist_catalog | unknown_identifier | nothing recorded |
+|---|---|---|---|---|---|---|
+| 2026-12-31 | 228 | 10 | 0 | 42 | 0 | 12 |
+| 2028-01-01 | 228 | 0 | 10 | 42 | 0 | 12 |
+| 2029-01-01 | 195 | 33 | 10 | 42 | 0 | 12 |
+| 2033-01-01 | 195 | 0 | 43 | 42 | 0 | 12 |

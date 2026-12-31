@@ -2,7 +2,7 @@
 
 Send an HTTPS request that requires post-quantum key exchange.
 
-Requires post-quantum key exchange. Certificates and signatures are still classical on almost every public server and are verified as usual.
+Requires post-quantum key exchange. Certificates and signatures are verified as usual and reported on the classical-tier axis with --profile nist.
 
 ## What it guarantees
 
@@ -10,7 +10,7 @@ Requires post-quantum key exchange. Certificates and signatures are still classi
 
 What it does not guarantee:
 
-- **Post-quantum certificates.** Certificate keys and signatures are verified as usual with classical algorithms; authentication is not post-quantum. See the [signature guide](../guides/signatures.md).
+- **Post-quantum certificates.** With classical certificate keys and signatures, verification is unchanged; authentication is not made post-quantum by key exchange. `--profile nist` reports the certificate's NIST classical tier separately. See the [signature guide](../guides/signatures.md).
 - **Anonymity.** The TLS connection still exposes the server name and your network addresses.
 - **Protection after the server receives the data.** The guarantee is about what leaves this machine; once a verified server receives the request, its own logging and storage rules apply.
 

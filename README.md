@@ -94,8 +94,8 @@
     Certificates:
       localhost · RSA-2048 · expires 2036-12-15 (3647 days): https-local:https-on-this-box,
         postgres:postgresql
-  Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are still
-  classical almost everywhere.
+  Post-quantum = key exchange (protects recorded traffic). Certificates and SSH host keys are reported
+  on a separate classical-tier axis with --profile nist.
   Outbound rows are inferred from library versions; --online tests them (one HTTPS request each to
   pq.cloudflareresearch.com).
 
@@ -133,7 +133,7 @@ pq-doctor answers the practical question **layer by layer, from the inside**. It
 - **Beyond Docker and Kubernetes.** `docker --engine` covers Podman (rootless too), containerd (nerdctl) and Incus; `swarm` probes Swarm services' published ports; `nomad` probes Nomad's service catalog; `ecs` judges ECS/Fargate load balancers' TLS policies (PQ or not) and probes them; `mesh` judges Istio, Linkerd and Consul mesh mTLS between services, which no probe sees.
 - **Whole cloud accounts.** `pq-doctor cloud aws|gcp|azure` judges every load balancer, CloudFront distribution, API Gateway domain, Google Cloud SSL policy, Front Door domain, Application Gateway and App Service by its TLS settings, through the cloud's own CLI (read-only, `--online`) or its saved JSON, puts ACM, Certificate Manager and Key Vault certificates in the CBOM, and also inventories data-at-rest/key-custody metadata: AWS KMS key specs and S3/RDS/EFS/volume/default EBS encryption, GCP bucket/disk/Cloud SQL encryption and Cloud KMS keys (live or saved output), and Azure Key Vault key types plus Storage account and managed disk encryption.
 - **Heals.** `pq-doctor heal` turns every red row into exact steps for your OS: the upgrade, the config line, the reload, and the check. It changes nothing itself.
-- **Honest about authentication.** "Post-quantum" on `scan`/`probe` means key exchange. Every row also shows the signature scheme, and `pq-doctor keys` and `pq-doctor signatures` grade certificate/SSH key files and live endpoint signatures separately, because certificates and SSH host keys are still classical almost everywhere.
+- **Honest about authentication.** "Post-quantum" on `scan`/`probe` means key exchange. Every row also shows the signature scheme, and `pq-doctor keys` and `pq-doctor signatures` grade certificate/SSH key files and live endpoint signatures separately. `--profile nist` adds the classical-tier status and change dates from the vendored NIST catalog without changing verdicts.
 
 ## Install
 

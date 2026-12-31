@@ -16,7 +16,6 @@
         "changes_to": null,
         "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
         "record_id": null,
-        "since": null,
         "status": "not_in_nist_catalog"
       },
       "handshake_signature": {
@@ -26,7 +25,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -39,7 +37,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -49,12 +46,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "github.com",
+          "issuer": "YE2",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "YE2",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "github-api": {
       "id": "github-api",
@@ -68,7 +127,6 @@
         "changes_to": null,
         "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
         "record_id": null,
-        "since": null,
         "status": "not_in_nist_catalog"
       },
       "handshake_signature": {
@@ -78,7 +136,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -91,7 +148,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -101,12 +157,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.github.com",
+          "issuer": "YE2",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "YE2",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "cloudflare": {
       "id": "cloudflare",
@@ -124,12 +242,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -139,7 +255,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -152,7 +267,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -162,12 +276,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.cloudflare.com",
+          "issuer": "YE1",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "YE1",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "aws-kms": {
       "id": "aws-kms",
@@ -185,12 +361,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -200,7 +374,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -214,7 +387,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -224,12 +396,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "kms.us-east-1.amazonaws.com",
+          "issuer": "Amazon RSA 2048 M01",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon RSA 2048 M01",
+          "issuer": "Amazon Root CA 1",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon Root CA 1",
+          "issuer": "Starfield Services Root Certificate Authority - G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "aws-s3": {
       "id": "aws-s3",
@@ -247,12 +469,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -262,7 +482,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -276,7 +495,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -286,12 +504,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "s3.amazonaws.com",
+          "issuer": "Amazon RSA 2048 M01",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon RSA 2048 M01",
+          "issuer": "Amazon Root CA 1",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon Root CA 1",
+          "issuer": "Starfield Services Root Certificate Authority - G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "pypi": {
       "id": "pypi",
@@ -309,12 +577,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -324,7 +590,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -338,7 +603,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -348,12 +612,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "pypi.org",
+          "issuer": "GlobalSign Atlas R46 DV TLS CA 2026 Q4",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GlobalSign Atlas R46 DV TLS CA 2026 Q4",
+          "issuer": "GlobalSign Root R46",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GlobalSign Root R46",
+          "issuer": "GlobalSign",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "npm": {
       "id": "npm",
@@ -371,12 +685,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -386,7 +698,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -399,7 +710,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -409,12 +719,59 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "npmjs.org",
+          "issuer": "WE6",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "WE6",
+          "issuer": "GTS Root R4",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GTS Root R4",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "crates-io": {
       "id": "crates-io",
@@ -432,12 +789,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -447,7 +802,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -461,7 +815,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -471,12 +824,46 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "crates.io",
+          "issuer": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+          "issuer": "GlobalSign",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "docker-hub": {
       "id": "docker-hub",
@@ -494,12 +881,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -509,7 +894,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -523,7 +907,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -533,12 +916,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.docker.com",
+          "issuer": "Amazon RSA 2048 M01",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon RSA 2048 M01",
+          "issuer": "Amazon Root CA 1",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon Root CA 1",
+          "issuer": "Starfield Services Root Certificate Authority - G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "google": {
       "id": "google",
@@ -556,12 +989,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -571,7 +1002,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -584,7 +1014,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -594,12 +1023,61 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.google.com",
+          "issuer": "WR2",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "WR2",
+          "issuer": "GTS Root R1",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GTS Root R1",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "microsoft": {
       "id": "microsoft",
@@ -617,12 +1095,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -632,7 +1108,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -646,7 +1121,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -656,12 +1130,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.microsoft.com",
+          "issuer": "Microsoft TLS G2 RSA CA OCSP 04",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Microsoft TLS G2 RSA CA OCSP 04",
+          "issuer": "Microsoft TLS RSA Root G2",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Microsoft TLS RSA Root G2",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "apple": {
       "id": "apple",
@@ -679,12 +1203,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -694,7 +1216,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -708,7 +1229,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -718,12 +1238,46 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.apple.com",
+          "issuer": "Apple Public EV Server RSA CA 1 - G1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Apple Public EV Server RSA CA 1 - G1",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "mozilla": {
       "id": "mozilla",
@@ -741,12 +1295,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -756,7 +1308,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -770,7 +1321,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -780,12 +1330,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.mozilla.org",
+          "issuer": "YR1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YR1",
+          "issuer": "Root YR",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YR",
+          "issuer": "ISRG Root X1",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "letsencrypt": {
       "id": "letsencrypt",
@@ -799,7 +1399,6 @@
         "changes_to": null,
         "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
         "record_id": null,
-        "since": null,
         "status": "not_in_nist_catalog"
       },
       "handshake_signature": {
@@ -809,7 +1408,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
@@ -822,7 +1420,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -832,12 +1429,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "acme-v02.api.letsencrypt.org",
+          "issuer": "YE1",
+          "key_type": "EC P-384",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YE1",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "stripe": {
       "id": "stripe",
@@ -855,12 +1514,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -870,7 +1527,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -884,7 +1540,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -894,12 +1549,94 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "api.stripe.com",
+          "issuer": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+          "issuer": "DigiCert Assured ID Root G2",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Assured ID Root G2",
+          "issuer": "DigiCert High Assurance EV Root CA",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+          "issuer": "DigiCert TLS RSA4096 Root G5",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert TLS RSA4096 Root G5",
+          "issuer": "DigiCert High Assurance EV Root CA",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "slack": {
       "id": "slack",
@@ -917,12 +1654,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -932,7 +1667,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -946,7 +1680,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -956,12 +1689,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "slack.com",
+          "issuer": "YR2",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YR2",
+          "issuer": "Root YR",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YR",
+          "issuer": "ISRG Root X1",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "zoom": {
       "id": "zoom",
@@ -979,12 +1762,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -994,7 +1775,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1008,7 +1788,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1018,12 +1797,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.zoom.us",
+          "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global Root G2",
+          "issuer": "DigiCert Global Root CA",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "atlassian": {
       "id": "atlassian",
@@ -1041,12 +1870,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1056,7 +1883,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1070,7 +1896,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1080,12 +1905,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.atlassian.net",
+          "issuer": "Amazon RSA 2048 M01",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon RSA 2048 M01",
+          "issuer": "Amazon Root CA 1",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon Root CA 1",
+          "issuer": "Starfield Services Root Certificate Authority - G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "salesforce": {
       "id": "salesforce",
@@ -1103,12 +1978,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1118,7 +1991,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1132,7 +2004,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1142,12 +2013,46 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "login.salesforce.com",
+          "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "twilio": {
       "id": "twilio",
@@ -1165,12 +2070,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1180,7 +2083,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1194,7 +2096,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1204,12 +2105,46 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.twilio.com",
+          "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "openai": {
       "id": "openai",
@@ -1227,12 +2162,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1242,7 +2175,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -1255,7 +2187,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -1265,12 +2196,59 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "api.openai.com",
+          "issuer": "WE1",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "WE1",
+          "issuer": "GTS Root R4",
+          "key_type": "EC P-256",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "GTS Root R4",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "true"
     },
     "anthropic": {
       "id": "anthropic",
@@ -1288,12 +2266,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1303,7 +2279,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -1316,7 +2291,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -1326,12 +2300,59 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "api.anthropic.com",
+          "issuer": "WE1",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "WE1",
+          "issuer": "GTS Root R4",
+          "key_type": "EC P-256",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "GTS Root R4",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "true"
     },
     "hacker-news": {
       "id": "hacker-news",
@@ -1349,12 +2370,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1364,7 +2383,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -1377,7 +2395,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -1387,12 +2404,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "news.ycombinator.com",
+          "issuer": "YE1",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "YE1",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "wikipedia": {
       "id": "wikipedia",
@@ -1410,12 +2489,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1425,7 +2502,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -1438,7 +2514,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -1448,12 +2523,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.wikipedia.org",
+          "issuer": "YE1",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "YE1",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "reddit": {
       "id": "reddit",
@@ -1471,12 +2608,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1486,7 +2621,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1500,7 +2634,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1510,12 +2643,46 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.reddit.com",
+          "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "linkedin": {
       "id": "linkedin",
@@ -1533,12 +2700,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1548,7 +2713,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1562,7 +2726,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1572,12 +2735,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.linkedin.com",
+          "issuer": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global Root G2",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "hashicorp": {
       "id": "hashicorp",
@@ -1595,12 +2808,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1610,7 +2821,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
@@ -1623,7 +2833,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1633,12 +2842,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "developer.hashicorp.com",
+          "issuer": "YE1",
+          "key_type": "EC P-384",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YE1",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "ubuntu": {
       "id": "ubuntu",
@@ -1652,7 +2923,6 @@
         "changes_to": null,
         "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
         "record_id": null,
-        "since": null,
         "status": "not_in_nist_catalog"
       },
       "handshake_signature": {
@@ -1662,7 +2932,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1676,7 +2945,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1686,12 +2954,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "ubuntu.com",
+          "issuer": "YR1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YR1",
+          "issuer": "Root YR",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YR",
+          "issuer": "ISRG Root X1",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "debian": {
       "id": "debian",
@@ -1709,12 +3027,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1724,7 +3040,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-512"
@@ -1738,7 +3053,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1748,12 +3062,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.debian.org",
+          "issuer": "YR1",
+          "key_type": "RSA-4096",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YR1",
+          "issuer": "Root YR",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YR",
+          "issuer": "ISRG Root X1",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "python": {
       "id": "python",
@@ -1771,12 +3135,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1786,7 +3148,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1800,7 +3161,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1810,12 +3170,46 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "www.python.org",
+          "issuer": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+          "issuer": "GlobalSign",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "nodejs": {
       "id": "nodejs",
@@ -1833,12 +3227,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1848,7 +3240,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -1861,7 +3252,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -1871,12 +3261,59 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "nodejs.org",
+          "issuer": "WE1",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "WE1",
+          "issuer": "GTS Root R4",
+          "key_type": "EC P-256",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "GTS Root R4",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "true"
     },
     "apache": {
       "id": "apache",
@@ -1894,12 +3331,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1909,7 +3344,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -1923,7 +3357,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -1933,12 +3366,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.apache.org",
+          "issuer": "YR2",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YR2",
+          "issuer": "Root YR",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YR",
+          "issuer": "ISRG Root X1",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "kubernetes": {
       "id": "kubernetes",
@@ -1956,12 +3439,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -1971,7 +3452,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -1984,7 +3464,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -1994,12 +3473,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "kubernetes.io",
+          "issuer": "YE1",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "YE1",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "postquantumindex": {
       "id": "postquantumindex",
@@ -2017,12 +3558,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -2032,7 +3571,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
@@ -2045,7 +3583,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -2055,12 +3592,59 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "postquantumindex.org",
+          "issuer": "WE6",
+          "key_type": "EC P-384",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "WE6",
+          "issuer": "GTS Root R4",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GTS Root R4",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "infura": {
       "id": "infura",
@@ -2074,7 +3658,6 @@
         "changes_to": null,
         "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
         "record_id": null,
-        "since": null,
         "status": "not_in_nist_catalog"
       },
       "handshake_signature": {
@@ -2084,7 +3667,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -2098,7 +3680,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -2108,12 +3689,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "infura.io",
+          "issuer": "Amazon RSA 2048 S18",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon RSA 2048 S18",
+          "issuer": "Amazon Root CA 1",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Amazon Root CA 1",
+          "issuer": "Starfield Services Root Certificate Authority - G2",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "alchemy": {
       "id": "alchemy",
@@ -2131,12 +3762,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -2146,7 +3775,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -2160,7 +3788,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -2170,12 +3797,62 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.g.alchemy.com",
+          "issuer": "YR2",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "YR2",
+          "issuer": "Root YR",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YR",
+          "issuer": "ISRG Root X1",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "quicknode": {
       "id": "quicknode",
@@ -2193,12 +3870,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -2208,7 +3883,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -2221,7 +3895,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -2231,12 +3904,74 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "quicknode.com",
+          "issuer": "YE2",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "YE2",
+          "issuer": "Root YE",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "Root YE",
+          "issuer": "ISRG Root X2",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "ISRG Root X2",
+          "issuer": "ISRG Root X1",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "coinbase": {
       "id": "coinbase",
@@ -2254,12 +3989,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -2269,7 +4002,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -2282,7 +4014,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -2292,12 +4023,59 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "coinbase.com",
+          "issuer": "WE6",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "WE6",
+          "issuer": "GTS Root R4",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GTS Root R4",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "kraken": {
       "id": "kraken",
@@ -2315,12 +4093,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -2330,7 +4106,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated",
         "with": [
           "sha-256"
@@ -2343,7 +4118,6 @@
         "changes_on": "2028-01-01",
         "changes_to": "disallowed",
         "record_id": "ecdsa",
-        "since": null,
         "status": "deprecated"
       },
       "certificate_signature": {
@@ -2353,12 +4127,59 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "ecdsa",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-384"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "api.kraken.com",
+          "issuer": "WE6",
+          "key_type": "EC P-256",
+          "is_ca": false,
+          "tier": {
+            "identifier": "EC P-256",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "status": "deprecated"
+          }
+        },
+        {
+          "subject": "WE6",
+          "issuer": "GTS Root R4",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GTS Root R4",
+          "issuer": "GlobalSign Root CA",
+          "key_type": "EC P-384",
+          "is_ca": true,
+          "tier": {
+            "identifier": "EC P-384",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "record_id": "ecdsa",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     },
     "binance": {
       "id": "binance",
@@ -2376,12 +4197,10 @@
           "changes_to": null,
           "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
           "record_id": null,
-          "since": null,
           "status": "not_in_nist_catalog"
         },
         "note": "After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.",
         "record_id": "ml-kem",
-        "since": null,
         "status": "acceptable"
       },
       "handshake_signature": {
@@ -2391,7 +4210,6 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
@@ -2405,7 +4223,6 @@
         "changes_to": "deprecated",
         "note": "integer captured from RSA-<bits>; never assume 2048",
         "record_id": "rsassa-pss",
-        "since": null,
         "status": "acceptable"
       },
       "certificate_signature": {
@@ -2415,12 +4232,78 @@
         "changes_on": "2029-01-01",
         "changes_to": "deprecated",
         "record_id": "rsassa-pkcs1-v1_5",
-        "since": null,
         "status": "acceptable",
         "with": [
           "sha-256"
         ]
-      }
+      },
+      "chain": [
+        {
+          "subject": "*.binance.com",
+          "issuer": "GeoTrust G5 TLS RSA4096 SHA384 2022 CA1",
+          "key_type": "RSA-2048",
+          "is_ca": false,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "GeoTrust G5 TLS RSA4096 SHA384 2022 CA1",
+          "issuer": "DigiCert TLS RSA4096 Root G5",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert TLS RSA4096 Root G5",
+          "issuer": "DigiCert Global Root G2",
+          "key_type": "RSA-4096",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-4096",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        },
+        {
+          "subject": "DigiCert Global Root CA",
+          "issuer": "DigiCert Global Root CA",
+          "key_type": "RSA-2048",
+          "is_ca": true,
+          "tier": {
+            "identifier": "RSA-2048",
+            "namespace": "certificate_key_types",
+            "catalog_version": "0.1.0",
+            "changes_on": "2029-01-01",
+            "changes_to": "deprecated",
+            "note": "integer captured from RSA-<bits>; never assume 2048",
+            "record_id": "rsassa-pss",
+            "status": "acceptable"
+          }
+        }
+      ],
+      "p256_ca_in_chain": "false"
     }
   }
 }

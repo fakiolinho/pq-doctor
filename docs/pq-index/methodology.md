@@ -130,7 +130,7 @@ Mobile system images are identified by package and revision, not by a container 
 - Manufacturer builds (Samsung, Xiaomi and others) are not measured.
 - The iOS Simulator runs on macOS. Rows are confirmed against one physical device per major version where a `device` row exists, and are unconfirmed otherwise.
 - App level settings (pinned configurations, custom socket factories, minimum TLS versions) can change the result. Defaults only.
-- Certificates on the public web are classical. Signature rows describe client capability against a test certificate.
+- The main transport rows grade key exchange, not certificates; signature rows describe client capability against a test certificate.
 
 ### Second check before publishing mobile verdicts
 

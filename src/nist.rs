@@ -8,15 +8,20 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
+use std::path::Path;
 use std::process::ExitCode;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use serde_json::{json, Map, Value};
 
+use crate::report::{Finding, Status};
+
 const MAPPING_YAML: &str = include_str!("../data/nist/mapping.yaml");
 const CATALOG_JSON: &str = include_str!("../data/nist/0.1.0/crypto-status.json");
+const CATALOG_SCHEMA_JSON: &str = include_str!("../data/nist/0.1.0/crypto-status.schema.json");
+const SOURCE_JSON: &str = include_str!("../data/nist/0.1.0/SOURCE.json");
 
 #[derive(Debug)]
 struct Section {
@@ -29,93 +34,242 @@ struct Section {
 struct Catalog {
     version: String,
     schema_version: String,
+    sha256: String,
+    retrieved_at: String,
     records: BTreeMap<String, Value>,
     sections: BTreeMap<String, Section>,
     unmapped: BTreeMap<String, Value>,
 }
 
-fn embedded_catalog() -> &'static Catalog {
-    static CATALOG: OnceLock<Catalog> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        let catalog_value: Value =
-            serde_json::from_str(CATALOG_JSON).expect("vendored NIST catalog JSON parses");
-        let yaml: serde_yaml::Value =
-            serde_yaml::from_str(MAPPING_YAML).expect("vendored NIST mapping YAML parses");
-        let mapping: Value =
-            serde_json::to_value(yaml).expect("vendored NIST mapping converts to JSON values");
-
-        let mut records = BTreeMap::new();
-        for record in catalog_value["records"]
-            .as_array()
-            .expect("catalog records array")
-        {
-            let id = record["id"].as_str().expect("record id").to_string();
-            records.insert(id, record.clone());
+fn build_catalog(catalog_value: &Value, sha256: String, retrieved_at: String) -> Catalog {
+    let yaml: serde_yaml::Value =
+        serde_yaml::from_str(MAPPING_YAML).expect("vendored NIST mapping YAML parses");
+    let mapping: Value =
+        serde_json::to_value(yaml).expect("vendored NIST mapping converts to JSON values");
+    let mut records = BTreeMap::new();
+    for record in catalog_value["records"]
+        .as_array()
+        .expect("catalog records array")
+    {
+        let id = record["id"].as_str().expect("record id").to_string();
+        records.insert(id, record.clone());
+    }
+    let mut sections = BTreeMap::new();
+    for (name, section_value) in mapping.as_object().expect("mapping object") {
+        if matches!(
+            name.as_str(),
+            "format" | "catalog_version" | "catalog_schema_version" | "unmapped"
+        ) {
+            continue;
         }
-        let mut sections = BTreeMap::new();
-        for (name, section_value) in mapping.as_object().expect("mapping object") {
-            if matches!(
-                name.as_str(),
-                "format" | "catalog_version" | "catalog_schema_version" | "unmapped"
-            ) {
-                continue;
-            }
-            let default_use = section_value
-                .get("default_use")
-                .and_then(Value::as_str)
-                .map(str::to_string);
-            let mut by_identifier = BTreeMap::new();
-            if let Some(entries) = section_value.get("entries").and_then(Value::as_object) {
-                for entry in entries.values() {
-                    if let Some(identifiers) = entry.get("identifiers").and_then(Value::as_array) {
-                        for identifier in identifiers {
-                            if let Some(identifier) = identifier.as_str() {
-                                by_identifier.insert(identifier.to_string(), entry.clone());
-                            }
+        let default_use = section_value
+            .get("default_use")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let mut by_identifier = BTreeMap::new();
+        if let Some(entries) = section_value.get("entries").and_then(Value::as_object) {
+            for entry in entries.values() {
+                if let Some(identifiers) = entry.get("identifiers").and_then(Value::as_array) {
+                    for identifier in identifiers {
+                        if let Some(identifier) = identifier.as_str() {
+                            by_identifier.insert(identifier.to_string(), entry.clone());
                         }
                     }
                 }
             }
-            let rules = section_value
-                .get("rules")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
-            sections.insert(
-                name.clone(),
-                Section {
-                    default_use,
-                    by_identifier,
-                    rules,
-                },
+        }
+        let rules = section_value
+            .get("rules")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        sections.insert(
+            name.clone(),
+            Section {
+                default_use,
+                by_identifier,
+                rules,
+            },
+        );
+    }
+    let mut unmapped = BTreeMap::new();
+    for item in mapping["unmapped"].as_array().cloned().unwrap_or_default() {
+        if let Some(identifier) = item.get("identifier").and_then(Value::as_str) {
+            unmapped.insert(identifier.to_string(), item.clone());
+        }
+    }
+    Catalog {
+        version: catalog_value["dataset"]["version"]
+            .as_str()
+            .unwrap_or("0.1.0")
+            .to_string(),
+        schema_version: catalog_value["schema_version"]
+            .as_str()
+            .unwrap_or("0.3.0")
+            .to_string(),
+        sha256,
+        retrieved_at,
+        records,
+        sections,
+        unmapped,
+    }
+}
+
+fn embedded_catalog() -> Arc<Catalog> {
+    static CATALOG: OnceLock<Arc<Catalog>> = OnceLock::new();
+    CATALOG
+        .get_or_init(|| {
+            let catalog_value: Value =
+                serde_json::from_str(CATALOG_JSON).expect("vendored NIST catalog JSON parses");
+            let source: Value =
+                serde_json::from_str(SOURCE_JSON).expect("vendored NIST SOURCE.json parses");
+            let sha256 = source["files"]
+                .as_array()
+                .and_then(|files| files.iter().find(|f| f["name"] == "crypto-status.json"))
+                .and_then(|f| f["sha256"].as_str())
+                .unwrap_or("")
+                .to_string();
+            let retrieved_at = source["retrieved_at"].as_str().unwrap_or("").to_string();
+            Arc::new(build_catalog(&catalog_value, sha256, retrieved_at))
+        })
+        .clone()
+}
+
+fn override_slot() -> &'static Mutex<Option<Arc<Catalog>>> {
+    static OVERRIDE: OnceLock<Mutex<Option<Arc<Catalog>>>> = OnceLock::new();
+    OVERRIDE.get_or_init(|| Mutex::new(None))
+}
+
+fn active_catalog() -> Arc<Catalog> {
+    if let Ok(guard) = override_slot().lock() {
+        if let Some(catalog) = guard.as_ref() {
+            return catalog.clone();
+        }
+    }
+    embedded_catalog()
+}
+
+fn as_of_slot() -> &'static Mutex<Option<String>> {
+    static AS_OF: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+    AS_OF.get_or_init(|| Mutex::new(None))
+}
+
+fn valid_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return false;
+    }
+    if bytes
+        .iter()
+        .enumerate()
+        .any(|(i, b)| !(i == 4 || i == 7) && !b.is_ascii_digit())
+    {
+        return false;
+    }
+    let month: u32 = value[5..7].parse().unwrap_or(0);
+    let day: u32 = value[8..10].parse().unwrap_or(0);
+    let year: u32 = value[..4].parse().unwrap_or(0);
+    if year == 0 || !(1..=12).contains(&month) || day == 0 {
+        return false;
+    }
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    };
+    day <= days
+}
+
+/// Configure `--as-of` and `--nist-catalog` for this process.
+pub fn configure(as_of: Option<&str>, catalog_path: Option<&Path>) -> Result<()> {
+    if let Some(date) = as_of {
+        if !valid_date(date) {
+            anyhow::bail!("--as-of must be YYYY-MM-DD (got {date:?})");
+        }
+        if let Ok(mut guard) = as_of_slot().lock() {
+            *guard = Some(date.to_string());
+        }
+    } else if let Ok(mut guard) = as_of_slot().lock() {
+        *guard = None;
+    }
+    if let Some(path) = catalog_path {
+        let bytes = std::fs::read(path)
+            .with_context(|| format!("reading NIST catalog {}", path.display()))?;
+        let catalog_value: Value = serde_json::from_slice(&bytes)
+            .with_context(|| format!("parsing NIST catalog {}", path.display()))?;
+        let schema: Value =
+            serde_json::from_str(CATALOG_SCHEMA_JSON).expect("vendored NIST schema parses");
+        let validator = jsonschema::draft202012::new(&schema)
+            .context("compiling vendored NIST catalog schema")?;
+        if let Err(error) = validator.validate(&catalog_value) {
+            anyhow::bail!(
+                "NIST catalog {} does not validate against the schema: {error}",
+                path.display()
             );
         }
-        let mut unmapped = BTreeMap::new();
-        for item in mapping["unmapped"].as_array().cloned().unwrap_or_default() {
-            if let Some(identifier) = item.get("identifier").and_then(Value::as_str) {
-                unmapped.insert(identifier.to_string(), item.clone());
-            }
+        let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &bytes);
+        let sha256: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        let retrieved_at = now_utc_timestamp();
+        let catalog = Arc::new(build_catalog(&catalog_value, sha256, retrieved_at));
+        if let Ok(mut guard) = override_slot().lock() {
+            *guard = Some(catalog);
         }
-        Catalog {
-            version: catalog_value["dataset"]["version"]
-                .as_str()
-                .unwrap_or("0.1.0")
-                .to_string(),
-            schema_version: catalog_value["schema_version"]
-                .as_str()
-                .unwrap_or("0.3.0")
-                .to_string(),
-            records,
-            sections,
-            unmapped,
-        }
+    } else if let Ok(mut guard) = override_slot().lock() {
+        *guard = None;
+    }
+    Ok(())
+}
+
+/// The top-level `nist_catalog` object for `--profile nist` reports.
+pub fn catalog_metadata() -> Value {
+    let catalog = active_catalog();
+    json!({
+        "dataset_version": catalog.version,
+        "schema_version": catalog.schema_version,
+        "sha256": catalog.sha256,
+        "retrieved_at": catalog.retrieved_at,
     })
+}
+
+/// The active `--as-of` date (defaults to today UTC).
+pub fn current_as_of() -> String {
+    if let Ok(guard) = as_of_slot().lock() {
+        if let Some(date) = guard.as_ref() {
+            return date.clone();
+        }
+    }
+    today_utc()
+}
+
+/// Evaluate a tier using the process-wide `--as-of` date.
+pub fn tier_current(
+    namespace: &str,
+    identifier: &str,
+    use_: Option<&str>,
+    parameters: &Map<String, Value>,
+) -> Value {
+    let as_of = current_as_of();
+    tier(namespace, identifier, use_, &as_of, parameters)
+}
+
+/// One-line table cell: status and the date it changes.
+pub fn short_label(tier: &Value) -> String {
+    let status = tier
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown_identifier");
+    match tier.get("changes_on").and_then(Value::as_str) {
+        Some(date) => format!("{status} (changes {date})"),
+        None => status.to_string(),
+    }
 }
 
 fn base_result(catalog: &Catalog, status: &str, record_id: Option<&str>) -> Map<String, Value> {
     let mut map = Map::new();
     map.insert("status".into(), Value::String(status.to_string()));
-    map.insert("since".into(), Value::Null);
     map.insert("changes_on".into(), Value::Null);
     map.insert("changes_to".into(), Value::Null);
     map.insert(
@@ -338,15 +492,6 @@ fn missing_from_requires(entry: &Value, merged: &Map<String, Value>) -> Vec<Stri
         .unwrap_or_default()
 }
 
-fn current_step_from(row: &Value, index: usize) -> Option<String> {
-    row.get("timeline")?
-        .as_array()?
-        .get(index)?
-        .get("from")?
-        .as_str()
-        .map(str::to_string)
-}
-
 fn transition_dates(rows: &[&Value], as_of: &str) -> Vec<String> {
     let mut dates = BTreeSet::new();
     for row in rows {
@@ -447,7 +592,7 @@ fn evaluate_record(
         );
     }
     let row = matched[0];
-    let Some((active_index, active_step)) = timeline_step(row, as_of) else {
+    let Some((_active_index, active_step)) = timeline_step(row, as_of) else {
         return not_determined(
             catalog,
             Some(record_id),
@@ -485,12 +630,6 @@ fn evaluate_record(
 
     let status = worst_status(statuses).unwrap_or(algorithm_status);
     let mut result = base_result(catalog, status, Some(record_id));
-
-    // `since` is the start date of the algorithm branch that supplies the
-    // current status; null means the branch has no `from` bound in the catalog.
-    if let Some(since) = current_step_from(row, active_index) {
-        result.insert("since".into(), Value::String(since));
-    }
 
     // Find the next date on which the combined status changes.
     let mut all_rows: Vec<&Value> = Vec::with_capacity(1 + hash_rows.len());
@@ -571,7 +710,8 @@ pub fn tier(
     as_of: &str,
     parameters: &Map<String, Value>,
 ) -> Value {
-    let catalog = embedded_catalog();
+    let catalog = active_catalog();
+    let catalog = catalog.as_ref();
 
     let Some((default_use, entry)) = lookup(catalog, namespace, identifier) else {
         if let Some(item) = catalog.unmapped.get(identifier) {
@@ -587,7 +727,15 @@ pub fn tier(
             }
             return result;
         }
-        return static_not_in_catalog(catalog, Some("not in the NIST catalog"));
+        eprintln!("pq-doctor: unknown_identifier namespace={namespace} identifier={identifier}");
+        let mut map = base_result(catalog, "unknown_identifier", None);
+        map.insert("namespace".into(), Value::String(namespace.to_string()));
+        map.insert("identifier".into(), Value::String(identifier.to_string()));
+        map.insert(
+            "note".into(),
+            Value::String("identifier is in neither the mapping nor the unmapped list".into()),
+        );
+        return Value::Object(map);
     };
 
     if let Some(tier_value) = entry.get("tier").and_then(Value::as_str) {
@@ -595,12 +743,14 @@ pub fn tier(
             let note = entry.get("note").and_then(Value::as_str);
             let mut result = static_not_in_catalog(catalog, note);
             if let Some(classical) = entry.get("classical_component") {
-                if let Some(component) = evaluate_classical_component(
-                    catalog,
-                    classical,
-                    use_.unwrap_or("ke-initiate"),
-                    as_of,
-                ) {
+                let component_use = use_
+                    .map(str::to_string)
+                    .or_else(|| entry.get("use").and_then(Value::as_str).map(str::to_string))
+                    .or_else(|| default_use.clone());
+                let component_use = component_use.as_deref().unwrap_or("ke-initiate");
+                if let Some(component) =
+                    evaluate_classical_component(catalog, classical, component_use, as_of)
+                {
                     if let Some(obj) = result.as_object_mut() {
                         obj.insert("classical_component".into(), component);
                     }
@@ -611,6 +761,11 @@ pub fn tier(
     }
 
     let mut requested_use = use_.map(str::to_string);
+    if requested_use.is_none() {
+        if let Some(entry_use) = entry.get("use").and_then(Value::as_str) {
+            requested_use = Some(entry_use.to_string());
+        }
+    }
     if requested_use.is_none() {
         match default_use {
             Some(default) => requested_use = Some(default),
@@ -720,8 +875,34 @@ fn today_utc() -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+fn now_utc_timestamp() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0);
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    let year = year + if month <= 2 { 1 } else { 0 };
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
+}
+
 fn batch_query(request: &Value) -> Value {
-    let catalog = embedded_catalog();
+    let catalog = active_catalog();
+    let catalog = catalog.as_ref();
     let default_as_of = request
         .get("as_of")
         .and_then(Value::as_str)
@@ -776,6 +957,545 @@ pub fn cli_main() -> Result<ExitCode> {
         .write_all(b"\n")
         .context("writing tier results")?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn cert_key_label(cert: &crate::cert::CertInfo) -> String {
+    cert.key_label()
+}
+
+fn cert_params(cert: &crate::cert::CertInfo) -> Map<String, Value> {
+    let mut map = Map::new();
+    if cert.key_algorithm == "EC" {
+        if let Some(curve) = &cert.curve {
+            map.insert("curve".into(), json!(curve));
+        }
+    } else if cert.key_algorithm == "RSA" {
+        if let Some(bits) = cert.key_size {
+            map.insert("modulus_bits".into(), json!(bits));
+        }
+    }
+    map
+}
+
+fn add_component(
+    components: &mut Vec<Value>,
+    role: &str,
+    namespace: &str,
+    identifier: &str,
+    use_: &str,
+    parameters: Map<String, Value>,
+) -> Value {
+    let tier = tier_current(namespace, identifier, Some(use_), &parameters);
+    components.push(json!({
+        "role": role,
+        "namespace": namespace,
+        "identifier": identifier,
+        "tier": tier,
+    }));
+    tier
+}
+
+fn tier_response_rank(status: &str) -> i32 {
+    match status {
+        "disallowed" => 6,
+        "legacy_use" => 5,
+        "deprecated" => 4,
+        "not_determined" => 3,
+        "unknown_identifier" => 2,
+        "not_in_nist_catalog" => 1,
+        "acceptable" => 0,
+        _ => 0,
+    }
+}
+
+fn worst_component(components: &[Value]) -> Option<&Value> {
+    components
+        .iter()
+        .filter_map(|c| c.get("tier"))
+        .max_by_key(|tier| {
+            tier_response_rank(tier.get("status").and_then(Value::as_str).unwrap_or(""))
+        })
+}
+
+fn parse_openssh_version(text: &str) -> Option<(u32, u32)> {
+    let idx = text.find("OpenSSH_")?;
+    let rest = &text[idx + "OpenSSH_".len()..];
+    let mut parts = rest.split(|c: char| !c.is_ascii_digit());
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = parts.next().unwrap_or("0").parse().unwrap_or(0);
+    Some((major, minor))
+}
+
+fn installed_openssh_version(findings: &[Finding]) -> Option<(u32, u32)> {
+    for f in findings {
+        if (f.check == "ssh-client" || f.layer.contains("SSH client"))
+            && parse_openssh_version(&f.detail).is_some()
+        {
+            return parse_openssh_version(&f.detail);
+        }
+    }
+    let output = std::process::Command::new("ssh").arg("-V").output().ok()?;
+    let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
+    text.push_str(&String::from_utf8_lossy(&output.stdout));
+    parse_openssh_version(&text)
+}
+
+fn ssh_key_params(kind: &str, detail: &str) -> Map<String, Value> {
+    let mut map = Map::new();
+    if kind == "ssh-rsa" || kind.starts_with("ssh-rsa") {
+        if let Some(bits) = detail
+            .split_whitespace()
+            .skip(1)
+            .find_map(|token| token.parse::<u64>().ok())
+        {
+            map.insert("modulus_bits".into(), json!(bits));
+        }
+    }
+    map
+}
+
+/// Attach the `nist` tier object to every finding under `--profile nist`.
+pub fn annotate_findings(findings: &mut [Finding]) {
+    let openssh = installed_openssh_version(findings);
+    let openssh_support = match openssh {
+        Some((major, minor)) if (major, minor) >= (10, 6) => "yes",
+        Some(_) => "no",
+        None => "unknown",
+    };
+    let catalog_version = active_catalog().version.clone();
+    for f in findings.iter_mut() {
+        if f.nist.is_some() {
+            continue;
+        }
+        let mut components: Vec<Value> = Vec::new();
+        let mut chain_lines: Vec<String> = Vec::new();
+        let mut p256_ca = false;
+        let mut expected_cert_chain: Vec<&crate::cert::ChainCert> = Vec::new();
+        if let Some(e) = &f.evidence {
+            if e.protocol == "tls" {
+                if let Some(identifier) = &e.key_exchange {
+                    add_component(
+                        &mut components,
+                        "key_exchange",
+                        "tls_named_groups",
+                        identifier,
+                        "ke-initiate",
+                        Map::new(),
+                    );
+                }
+                if let Some(identifier) = &e.tls12_key_exchange {
+                    add_component(
+                        &mut components,
+                        "tls12_key_exchange",
+                        "tls_named_groups",
+                        identifier,
+                        "ke-initiate",
+                        Map::new(),
+                    );
+                }
+                let leaf_params = e.cert.as_ref().map(cert_params).unwrap_or_default();
+                if let Some(identifier) = &e.signature {
+                    add_component(
+                        &mut components,
+                        "handshake_signature",
+                        "handshake_signature_algorithms",
+                        identifier,
+                        "sign",
+                        leaf_params.clone(),
+                    );
+                }
+                for identifier in &e.client_auth_signatures {
+                    add_component(
+                        &mut components,
+                        "client_auth_signature",
+                        "handshake_signature_algorithms",
+                        identifier,
+                        "sign",
+                        Map::new(),
+                    );
+                }
+                if let Some(cert) = &e.cert {
+                    let label = cert_key_label(cert);
+                    add_component(
+                        &mut components,
+                        "certificate_key",
+                        "certificate_key_types",
+                        &label,
+                        "sign",
+                        Map::new(),
+                    );
+                    let issuer_params = e
+                        .chain
+                        .get(1)
+                        .map(|c| cert_params(&c.info))
+                        .or_else(|| {
+                            e.chain
+                                .first()
+                                .is_some_and(|c| c.self_signed)
+                                .then(|| cert_params(cert))
+                        })
+                        .unwrap_or_default();
+                    add_component(
+                        &mut components,
+                        "certificate_signature",
+                        "certificate_signature_algorithms",
+                        &cert.signature_algorithm,
+                        "sign",
+                        issuer_params,
+                    );
+                }
+                expected_cert_chain.extend(e.chain.iter());
+                for (index, cert) in e.chain.iter().enumerate() {
+                    let label = cert_key_label(&cert.info);
+                    let key_tier = add_component(
+                        &mut components,
+                        "chain_key",
+                        "certificate_key_types",
+                        &label,
+                        "sign",
+                        Map::new(),
+                    );
+                    let issuer_params = e
+                        .chain
+                        .get(index + 1)
+                        .map(|c| cert_params(&c.info))
+                        .or_else(|| cert.self_signed.then(|| cert_params(&cert.info)))
+                        .unwrap_or_default();
+                    let sig_tier = add_component(
+                        &mut components,
+                        "chain_signature",
+                        "certificate_signature_algorithms",
+                        &cert.info.signature_algorithm,
+                        "sign",
+                        issuer_params,
+                    );
+                    let is_ca = cert.ca || cert.info.is_ca == Some(true);
+                    if is_ca && label == "EC P-256" {
+                        p256_ca = true;
+                    }
+                    chain_lines.push(format!(
+                        "certificate {} {} (key {}: {}, signed with {}: {})",
+                        index,
+                        cert.info.subject,
+                        label,
+                        short_label(&key_tier),
+                        cert.info.signature_algorithm,
+                        short_label(&sig_tier),
+                    ));
+                }
+            } else if e.protocol == "ssh" {
+                for identifier in &e.ssh_kex {
+                    add_component(
+                        &mut components,
+                        "ssh_kex",
+                        "ssh_kex_methods",
+                        identifier,
+                        "ke-initiate",
+                        Map::new(),
+                    );
+                }
+                if let Some(identifier) = &e.key_exchange {
+                    add_component(
+                        &mut components,
+                        "key_exchange",
+                        "ssh_kex_methods",
+                        identifier,
+                        "ke-initiate",
+                        Map::new(),
+                    );
+                }
+                for identifier in &e.ssh_host_keys {
+                    add_component(
+                        &mut components,
+                        "ssh_host_key",
+                        "ssh_host_key_types",
+                        identifier,
+                        "sign",
+                        Map::new(),
+                    );
+                }
+            } else if e.protocol == "ike" {
+                for (role, identifier) in [
+                    ("key_exchange", e.key_exchange.as_deref()),
+                    ("pq_key_exchange", e.pq_key_exchange.as_deref()),
+                ] {
+                    if let Some(identifier) = identifier {
+                        add_component(
+                            &mut components,
+                            role,
+                            "ike_groups",
+                            identifier,
+                            "ke-initiate",
+                            Map::new(),
+                        );
+                    }
+                }
+            } else {
+                if let Some(cert) = &e.cert {
+                    let label = cert_key_label(cert);
+                    add_component(
+                        &mut components,
+                        "certificate_key",
+                        "certificate_key_types",
+                        &label,
+                        "sign",
+                        Map::new(),
+                    );
+                    let issuer_params = e
+                        .chain
+                        .get(1)
+                        .map(|c| cert_params(&c.info))
+                        .or_else(|| {
+                            (e.chain.first().is_some_and(|c| c.self_signed)
+                                || (e.chain.is_empty() && cert.subject == cert.issuer))
+                                .then(|| cert_params(cert))
+                        })
+                        .unwrap_or_default();
+                    add_component(
+                        &mut components,
+                        "certificate_signature",
+                        "certificate_signature_algorithms",
+                        &cert.signature_algorithm,
+                        "sign",
+                        issuer_params,
+                    );
+                }
+                if let Some(pk) = &e.public_key {
+                    let label = pk.key_label();
+                    add_component(
+                        &mut components,
+                        "public_key",
+                        "certificate_key_types",
+                        &label,
+                        "sign",
+                        Map::new(),
+                    );
+                }
+                if let Some(jwk) = &e.jwk {
+                    let label = jwk.algorithm_label();
+                    if !matches!(label.as_str(), "oct" | "OKP" | "RSA" | "EC" | "AKP") {
+                        add_component(
+                            &mut components,
+                            "jwk_key",
+                            "certificate_key_types",
+                            &label,
+                            "sign",
+                            Map::new(),
+                        );
+                    }
+                }
+                if let Some(crl) = &e.crl {
+                    add_component(
+                        &mut components,
+                        "crl_signature",
+                        "certificate_signature_algorithms",
+                        &crl.signature_algorithm,
+                        "sign",
+                        Map::new(),
+                    );
+                }
+                if e.protocol == "blockchain" {
+                    if let Some(identifier) = &e.signature {
+                        add_component(
+                            &mut components,
+                            "blockchain_signature",
+                            "certificate_signature_algorithms",
+                            identifier,
+                            "sign",
+                            Map::new(),
+                        );
+                    }
+                }
+                expected_cert_chain.extend(e.chain.iter());
+                for (index, cert) in e.chain.iter().enumerate() {
+                    let label = cert_key_label(&cert.info);
+                    let key_tier = add_component(
+                        &mut components,
+                        "chain_key",
+                        "certificate_key_types",
+                        &label,
+                        "sign",
+                        Map::new(),
+                    );
+                    let issuer_params = e
+                        .chain
+                        .get(index + 1)
+                        .map(|c| cert_params(&c.info))
+                        .or_else(|| cert.self_signed.then(|| cert_params(&cert.info)))
+                        .unwrap_or_default();
+                    let sig_tier = add_component(
+                        &mut components,
+                        "chain_signature",
+                        "certificate_signature_algorithms",
+                        &cert.info.signature_algorithm,
+                        "sign",
+                        issuer_params,
+                    );
+                    let is_ca = cert.ca || cert.info.is_ca == Some(true);
+                    if is_ca && label == "EC P-256" {
+                        p256_ca = true;
+                    }
+                    chain_lines.push(format!(
+                        "certificate {} {} (key {}: {}, signed with {}: {})",
+                        index,
+                        cert.info.subject,
+                        label,
+                        short_label(&key_tier),
+                        cert.info.signature_algorithm,
+                        short_label(&sig_tier),
+                    ));
+                }
+            }
+        }
+        if f.check == "ssh-keys" {
+            for item in &f.items {
+                let detail = item.detail.clone();
+                let kind = detail.split_whitespace().next().unwrap_or("");
+                if kind.starts_with("ssh-")
+                    || kind.starts_with("ecdsa-")
+                    || kind.starts_with("sk-ssh-")
+                    || kind.starts_with("sk-ecdsa-")
+                {
+                    add_component(
+                        &mut components,
+                        "user_ssh_key",
+                        "ssh_host_key_types",
+                        kind,
+                        "sign",
+                        ssh_key_params(kind, &detail),
+                    );
+                }
+            }
+            f.detail.push_str(&format!(
+                "; installed OpenSSH supports ssh-mldsa44-ed25519: {openssh_support}"
+            ));
+        }
+        if f.check == "tls-signature" && !chain_lines.is_empty() {
+            f.detail.push_str("; certificates presented, leaf first: ");
+            f.detail.push_str(&chain_lines.join("; "));
+            if let Some(last) = expected_cert_chain.last() {
+                f.detail.push_str(&format!(
+                    "; the server does not send the root; the last presented certificate is issued by {}",
+                    last.info.issuer
+                ));
+            }
+            if p256_ca {
+                f.detail.push_str(
+                    "; P-256 CA key. Chrome intends to stop trusting such chains to Chrome Root Store roots on 15 March 2027. Private PKI is exempt.",
+                );
+            }
+        }
+        if f.check == "code-crypto-inventory" {
+            for item in &f.items {
+                let is_jose = item.detail.contains("JWT signing algorithm (JWT/JOSE)");
+                let is_cose = item.detail.contains("COSE signing algorithm (COSE)");
+                if !is_jose && !is_cose {
+                    continue;
+                }
+                let first = item.detail.split_whitespace().next().unwrap_or("");
+                let (namespace, role) = if is_cose {
+                    ("cose_algorithms", "cose_algorithm")
+                } else {
+                    ("jose_algorithms", "jose_algorithm")
+                };
+                let tier = tier_current(namespace, first, None, &Map::new());
+                components.push(json!({
+                    "role": role,
+                    "namespace": namespace,
+                    "identifier": first,
+                    "tier": tier,
+                }));
+            }
+        }
+        let worst = worst_component(&components).cloned();
+        let (status, changes_on, changes_to, record_id) = match worst {
+            Some(tier) => (
+                tier.get("status").cloned().unwrap_or(Value::Null),
+                tier.get("changes_on").cloned().unwrap_or(Value::Null),
+                tier.get("changes_to").cloned().unwrap_or(Value::Null),
+                tier.get("record_id").cloned().unwrap_or(Value::Null),
+            ),
+            None => (
+                json!("not_in_nist_catalog"),
+                Value::Null,
+                Value::Null,
+                Value::Null,
+            ),
+        };
+        let mut obj = Map::new();
+        obj.insert("status".into(), status);
+        obj.insert("changes_on".into(), changes_on);
+        obj.insert("changes_to".into(), changes_to);
+        obj.insert("record_id".into(), record_id);
+        obj.insert("catalog_version".into(), json!(catalog_version));
+        obj.insert("components".into(), json!(components));
+        if f.check == "ssh-keys" {
+            obj.insert(
+                "ssh_mldsa44_ed25519_supported".into(),
+                json!(openssh_support),
+            );
+        }
+        if p256_ca {
+            obj.insert("p256_ca_in_chain".into(), json!(true));
+        }
+        f.nist = Some(Value::Object(obj));
+    }
+}
+
+/// Two-sentence closing line: one for the post-quantum axis, one for the classical tier.
+pub fn closing_line(findings: &[Finding]) -> String {
+    let judged: Vec<&Finding> = findings
+        .iter()
+        .filter(|f| matches!(f.status, Status::Pq | Status::Partial | Status::NotPq))
+        .collect();
+    let n = judged.len();
+    let pq = judged.iter().filter(|f| f.status == Status::Pq).count();
+    let mut counts = BTreeMap::<&str, usize>::new();
+    for f in &judged {
+        let status = f
+            .nist
+            .as_ref()
+            .and_then(|nist| nist.get("status"))
+            .and_then(Value::as_str)
+            .unwrap_or("not_in_nist_catalog");
+        *counts.entry(status).or_default() += 1;
+    }
+    let singular = n == 1;
+    let post_quantum = format!(
+        "Post-quantum axis: {pq} of {n} judged row{} {} PQ ready.",
+        if singular { "" } else { "s" },
+        if singular { "is" } else { "are" }
+    );
+    let classical = format!(
+        "Classical tier: {} disallowed, {} deprecated, {} legacy use, {} not determined, {} unknown, {} not in the NIST catalog, {} acceptable across {n} judged row{}.",
+        counts.get("disallowed").copied().unwrap_or(0),
+        counts.get("deprecated").copied().unwrap_or(0),
+        counts.get("legacy_use").copied().unwrap_or(0),
+        counts.get("not_determined").copied().unwrap_or(0),
+        counts.get("unknown_identifier").copied().unwrap_or(0),
+        counts.get("not_in_nist_catalog").copied().unwrap_or(0),
+        counts.get("acceptable").copied().unwrap_or(0),
+        if singular { "" } else { "s" }
+    );
+    format!("{post_quantum} {classical}")
+}
+
+/// True when any component of a finding's NIST tier is disallowed for new use.
+pub fn finding_disallowed(f: &Finding) -> bool {
+    f.nist
+        .as_ref()
+        .map(|nist| {
+            let component_disallowed = nist
+                .get("components")
+                .and_then(Value::as_array)
+                .is_some_and(|components| {
+                    components
+                        .iter()
+                        .any(|component| component["tier"]["status"].as_str() == Some("disallowed"))
+                });
+            component_disallowed || nist["status"].as_str() == Some("disallowed")
+        })
+        .unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -1056,6 +1776,39 @@ mod tests {
     }
 
     #[test]
+    fn unknown_identifier_is_distinct_from_explicit_and_unmapped_not_in_catalog() {
+        let unknown = query(
+            "tls_named_groups",
+            "nonsense",
+            Some("ke-initiate"),
+            "2026-12-31",
+        );
+        assert_eq!(unknown["status"], "unknown_identifier", "{unknown}");
+        assert_eq!(unknown["namespace"], "tls_named_groups");
+        assert_eq!(unknown["identifier"], "nonsense");
+
+        let explicit = query(
+            "tls_named_groups",
+            "X25519Kyber768Draft00",
+            Some("ke-initiate"),
+            "2026-12-31",
+        );
+        assert_eq!(explicit["status"], "not_in_nist_catalog", "{explicit}");
+
+        let unmapped = query(
+            "tls_named_groups",
+            "secp256k1",
+            Some("ke-initiate"),
+            "2026-12-31",
+        );
+        assert_eq!(unmapped["status"], "not_in_nist_catalog", "{unmapped}");
+        assert!(unmapped["note"]
+            .as_str()
+            .unwrap_or("")
+            .contains("secp256k1"));
+    }
+
+    #[test]
     fn rsa_rule_and_x931_requires() {
         for (identifier, expected) in [
             ("RSA-512", "disallowed"),
@@ -1075,5 +1828,268 @@ mod tests {
         let x931 = query("catalog_cyclonedx", "RSA-X9.31", Some("sign"), "2026-12-31");
         assert_eq!(x931["status"], "not_determined", "{x931}");
         assert_eq!(x931["missing"], json!(["modulus_bits"]));
+    }
+    fn cert_info_fixture(subject: &str, key_alg: &str, sig: &str) -> crate::cert::CertInfo {
+        crate::cert::CertInfo {
+            subject: subject.into(),
+            issuer: "Root".into(),
+            key_algorithm: key_alg.into(),
+            key_size: if key_alg == "RSA" { Some(2048) } else { None },
+            curve: match key_alg {
+                "EC" => Some("P-256".into()),
+                "Ed25519" => Some("edwards25519".into()),
+                _ => None,
+            },
+            signature_algorithm: sig.into(),
+            eku: Vec::new(),
+            sans: Vec::new(),
+            key_usage: Vec::new(),
+            is_ca: None,
+            path_len: None,
+            ski: None,
+            aki: None,
+            policies: Vec::new(),
+            crl_urls: Vec::new(),
+            ocsp_urls: Vec::new(),
+            ca_issuer_urls: Vec::new(),
+            not_before_unix: 0,
+            not_after_unix: 1,
+            sha256: "00".repeat(32),
+            pq: false,
+        }
+    }
+
+    fn chain_cert_fixture(
+        subject: &str,
+        key_alg: &str,
+        sig: &str,
+        ca: bool,
+    ) -> crate::cert::ChainCert {
+        let mut info = cert_info_fixture(subject, key_alg, sig);
+        info.is_ca = Some(ca);
+        info.issuer = if ca { "Root".into() } else { "CA".into() };
+        crate::cert::ChainCert {
+            info,
+            ca,
+            self_signed: false,
+            issuer_name_matches: Some(true),
+            signature_verified: Some(true),
+            expired: false,
+            not_yet_valid: false,
+        }
+    }
+
+    #[test]
+    fn annotate_findings_signatures_chain_p256_ca_note_and_keys_dates() {
+        configure(Some("2026-12-31"), None).unwrap();
+        let leaf = chain_cert_fixture("leaf.example", "EC", "ecdsa-with-SHA256", false);
+        let ca = chain_cert_fixture("Example CA", "EC", "ecdsa-with-SHA384", true);
+        let mut findings = vec![
+            Finding::new("tls leaf.example:443", crate::report::Status::NotPq, "x")
+                .with_check("tls-signature")
+                .with_evidence(crate::report::Evidence {
+                    protocol: "tls".into(),
+                    cert: Some(leaf.info.clone()),
+                    chain: vec![leaf.clone(), ca.clone()],
+                    signature: Some("ECDSA_NISTP256_SHA256".into()),
+                    ..Default::default()
+                }),
+            Finding::new("certificate example", crate::report::Status::NotPq, "x")
+                .with_check("x509-cert")
+                .with_evidence(crate::report::Evidence {
+                    protocol: "x509".into(),
+                    cert: Some(cert_info_fixture("example", "Ed25519", "Ed25519")),
+                    ..Default::default()
+                }),
+            Finding::new(
+                "SSH keys (~/.ssh)",
+                crate::report::Status::Info,
+                "ssh-ed25519",
+            )
+            .with_check("ssh-keys")
+            .with_items(vec![crate::report::Item {
+                name: "id_ed25519.pub".into(),
+                status: Some(crate::report::Status::Info),
+                detail: "ssh-ed25519 · test".into(),
+            }]),
+            Finding::new(
+                "SSH client (outbound)",
+                crate::report::Status::Pq,
+                "OpenSSH_10.6p1",
+            )
+            .with_check("ssh-client"),
+        ];
+        annotate_findings(&mut findings);
+        let sig = &findings[0];
+        assert!(
+            sig.detail.contains("P-256 CA key. Chrome intends to stop trusting such chains to Chrome Root Store roots on 15 March 2027. Private PKI is exempt."),
+            "{}",
+            sig.detail
+        );
+        assert!(sig.detail.contains("the server does not send the root"));
+        assert!(sig
+            .detail
+            .contains("the last presented certificate is issued by Root"));
+        assert!(sig.detail.contains("certificates presented, leaf first"));
+        let nist = sig.nist.as_ref().unwrap();
+        assert!(nist["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["tier"]["status"] == "deprecated"));
+
+        let key_nist = findings[1].nist.as_ref().unwrap();
+        assert_eq!(key_nist["changes_on"], "2028-01-01", "{key_nist}");
+        assert_eq!(key_nist["status"], "deprecated", "{key_nist}");
+
+        let ssh_nist = findings[2].nist.as_ref().unwrap();
+        assert_eq!(
+            ssh_nist["ssh_mldsa44_ed25519_supported"], "yes",
+            "{ssh_nist}"
+        );
+        assert_eq!(ssh_nist["changes_on"], "2028-01-01", "{ssh_nist}");
+        assert!(findings[2]
+            .detail
+            .contains("installed OpenSSH supports ssh-mldsa44-ed25519: yes"));
+        configure(None, None).unwrap();
+    }
+
+    #[test]
+    fn configure_validates_as_of_and_custom_catalog() {
+        assert!(configure(Some("not-a-date"), None).is_err());
+        configure(None, None).unwrap();
+        let dir = std::env::temp_dir();
+        let bad = dir.join(format!("pq-nist-bad-{}.json", std::process::id()));
+        std::fs::write(&bad, b"{\"bad\":1}").unwrap();
+        assert!(configure(None, Some(&bad)).is_err());
+        let _ = std::fs::remove_file(&bad);
+
+        let mut catalog: Value = serde_json::from_str(CATALOG_JSON).unwrap();
+        catalog["dataset"]["version"] = json!("0.1.99");
+        let good = dir.join(format!("pq-nist-good-{}.json", std::process::id()));
+        std::fs::write(&good, serde_json::to_vec(&catalog).unwrap()).unwrap();
+        configure(None, Some(&good)).unwrap();
+        let tiered = tier_current(
+            "tls_named_groups",
+            "X25519",
+            Some("ke-initiate"),
+            &Map::new(),
+        );
+        assert_eq!(tiered["catalog_version"], "0.1.99", "{tiered}");
+        configure(None, None).unwrap();
+        let _ = std::fs::remove_file(&good);
+    }
+    #[test]
+    fn annotate_findings_covers_ike_tls12_dhe_and_dsa() {
+        configure(Some("2026-12-31"), None).unwrap();
+        let mut findings = vec![
+            Finding::new("ike vpn.example", crate::report::Status::Pq, "x")
+                .with_check("ike")
+                .with_evidence(crate::report::Evidence {
+                    protocol: "ike".into(),
+                    key_exchange: Some("ecp384".into()),
+                    pq_key_exchange: Some("mlkem768".into()),
+                    ..Default::default()
+                }),
+            Finding::new("tls legacy", crate::report::Status::Pq, "x")
+                .with_check("tls")
+                .with_evidence(crate::report::Evidence {
+                    protocol: "tls".into(),
+                    key_exchange: Some("X25519MLKEM768".into()),
+                    tls12_key_exchange: Some("ffdhe2048".into()),
+                    signature: Some("ECDSA_NISTP256_SHA256".into()),
+                    ..Default::default()
+                }),
+            Finding::new("certificate dsa", crate::report::Status::NotPq, "x")
+                .with_check("x509-cert")
+                .with_evidence(crate::report::Evidence {
+                    protocol: "x509".into(),
+                    cert: Some(cert_info_fixture("dsa.example", "DSA", "DSA")),
+                    ..Default::default()
+                }),
+        ];
+        annotate_findings(&mut findings);
+
+        let ike = findings[0].nist.as_ref().unwrap();
+        let comps = ike["components"].as_array().unwrap();
+        let ecp = comps.iter().find(|c| c["role"] == "key_exchange").unwrap();
+        assert_eq!(ecp["namespace"], "ike_groups");
+        assert_eq!(ecp["tier"]["status"], "acceptable");
+        assert_eq!(ecp["tier"]["changes_on"], "2029-01-01");
+        let pq = comps
+            .iter()
+            .find(|c| c["role"] == "pq_key_exchange")
+            .unwrap();
+        assert_eq!(pq["identifier"], "mlkem768");
+        assert_eq!(pq["tier"]["status"], "acceptable");
+
+        let tls = findings[1].nist.as_ref().unwrap();
+        let tls12 = tls["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["role"] == "tls12_key_exchange")
+            .unwrap();
+        assert_eq!(tls12["identifier"], "ffdhe2048");
+        assert_eq!(tls12["tier"]["status"], "acceptable");
+        assert_eq!(tls12["tier"]["changes_on"], "2029-01-01");
+        assert_eq!(tls["status"], "deprecated");
+
+        let dsa = findings[2].nist.as_ref().unwrap();
+        assert_eq!(dsa["status"], "disallowed");
+        assert_eq!(dsa["changes_on"], Value::Null);
+        let components = dsa["components"].as_array().unwrap();
+        assert!(components
+            .iter()
+            .any(|c| c["identifier"] == "DSA" && c["tier"]["status"] == "disallowed"));
+        configure(None, None).unwrap();
+    }
+
+    #[test]
+    fn closing_line_has_pq_axis_and_classical_tier_counts() {
+        let mut a = Finding::new("a", Status::Pq, "x");
+        a.nist = Some(json!({ "status": "acceptable" }));
+        let mut b = Finding::new("b", Status::NotPq, "x");
+        b.nist = Some(json!({ "status": "deprecated" }));
+        let mut c = Finding::new("c", Status::Partial, "x");
+        c.nist = Some(json!({ "status": "disallowed" }));
+        let info = Finding::new("d", Status::Info, "x");
+        let line = closing_line(&[a, b, c, info]);
+        assert!(
+            line.contains("Post-quantum axis: 1 of 3 judged rows are PQ ready."),
+            "{line}"
+        );
+        assert!(line.contains("1 disallowed"), "{line}");
+        assert!(line.contains("1 deprecated"), "{line}");
+        assert!(line.contains("1 acceptable"), "{line}");
+        assert!(line.contains("across 3 judged rows."), "{line}");
+        assert!(!line.contains("info"), "{line}");
+    }
+
+    #[test]
+    fn finding_disallowed_checks_every_component() {
+        let mut f = Finding::new("tls example", Status::Pq, "x");
+        f.nist = Some(json!({
+            "status": "acceptable",
+            "components": [
+                {"role": "key_exchange", "tier": {"status": "acceptable"}},
+                {"role": "certificate_key", "tier": {"status": "disallowed"}}
+            ]
+        }));
+        assert!(finding_disallowed(&f));
+        f.nist = Some(json!({"status": "deprecated", "components": []}));
+        assert!(!finding_disallowed(&f));
+        f.nist = Some(json!({"status": "disallowed", "components": []}));
+        assert!(finding_disallowed(&f));
+    }
+
+    #[test]
+    fn valid_date_rejects_impossible_calendar_dates() {
+        assert!(valid_date("2028-01-01"));
+        assert!(valid_date("2028-02-29"));
+        assert!(!valid_date("2026-02-31"));
+        assert!(!valid_date("2027-02-29"));
+        assert!(!valid_date("2026-13-01"));
+        assert!(!valid_date("bad"));
     }
 }

@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "Version of this shape: \"1.15\" (1.15 added gate.failed_rows; 1.14 added the optional gate object and findings[].declared; 1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
+      "description": "Version of this shape: \"1.16\" (1.16 added --profile nist tier fields: findings[].nist and top-level nist_catalog; migration: additive fields, older parsers may ignore them and no existing field changed value; 1.15 added gate.failed_rows; 1.14 added the optional gate object and findings[].declared; 1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
       "type": "string",
       "pattern": "^1\\.[0-9]+$"
     },
@@ -31,8 +31,8 @@
       "enum": ["host", "probe", "signatures", "keys", "docker", "image", "k8s", "swarm", "nomad", "ecs", "mesh", "cloud-aws", "cloud-gcp", "cloud-azure", "pcap", "app", "code", "audit", "logs", "heal", "fleet"]
     },
     "profile": {
-      "description": "What PQ ready means in this report (--profile): pq, any ML-KEM key exchange (the default); cnsa2, CNSA 2.0 key establishment, only ML-KEM-1024. A fleet whose reports differ is mixed. Reports made before schema 1.1 have none: read it as pq.",
-      "enum": ["pq", "cnsa2", "mixed"]
+      "description": "What PQ ready means in this report (--profile): pq, any ML-KEM key exchange (the default); cnsa2, CNSA 2.0 key establishment, only ML-KEM-1024; fips, final FIPS 203 ML-KEM only; nist, verdicts unchanged with findings[].nist and nist_catalog classical-tier fields. A fleet whose reports differ is mixed. Reports made before schema 1.1 have none: read it as pq.",
+      "enum": ["pq", "cnsa2", "fips", "nist", "mixed"]
     },
     "asset": {
       "description": "--asset; else for k8s and mesh the kube-system namespace UID (in the cluster; the API server host:port if unreadable) or the kubectl context (from files), for swarm the cluster ID (or the probed address with --services-json), for nomad NOMAD_REGION or the API address (from files: the one datacenter), for ecs the cluster ARN when there is one, for cloud-aws the account id, for cloud-gcp the project id, for cloud-azure the subscription id, for probe with one target its host:port, for image the reference or the archive's tag or config digest; for fleet (merge) \"fleet\"; else the hostname. With --redact, a pseudonym.",
@@ -189,6 +189,17 @@
             "value": { "description": "Base64 ML-DSA-65 signature over the canonical report JSON.", "type": "string" }
           }
         }
+      }
+    },
+    "nist_catalog": {
+      "description": "--profile nist only: the NIST catalog used for the tier fields.",
+      "type": "object",
+      "required": ["dataset_version", "schema_version", "sha256", "retrieved_at"],
+      "properties": {
+        "dataset_version": { "type": "string" },
+        "schema_version": { "type": "string" },
+        "sha256": { "type": "string" },
+        "retrieved_at": { "type": "string" }
       }
     },
     "assets": {
@@ -436,6 +447,20 @@
           "description": "pcap only: every connection behind the row.",
           "type": "array",
           "items": { "type": "object" }
+        },
+        "nist": {
+          "description": "--profile nist: classical-tier status, change date, record id and components from the NIST catalog; additive and independent of the key-exchange verdict.",
+          "type": "object",
+          "required": ["status", "changes_on", "changes_to", "record_id", "catalog_version"],
+          "properties": {
+            "status": { "type": "string" },
+            "changes_on": { "type": ["string", "null"] },
+            "changes_to": { "type": ["string", "null"] },
+            "record_id": { "type": ["string", "null"] },
+            "catalog_version": { "type": "string" },
+            "components": { "type": "array", "items": { "type": "object" } },
+            "note": { "type": "string" }
+          }
         }
       }
     },
@@ -450,7 +475,7 @@
         "labels": { "type": "object", "additionalProperties": { "type": "string" } },
         "generated_at_unix": { "type": "integer", "minimum": 0 },
         "version": { "description": "The pq-doctor that made the report.", "type": "string" },
-        "profile": { "description": "The --profile its verdicts follow.", "enum": ["pq", "cnsa2"] },
+        "profile": { "description": "The --profile its verdicts follow.", "enum": ["pq", "cnsa2", "fips", "nist", "mixed"] },
         "signature": {
           "description": "Signature status of the report this asset came from.",
           "type": "object",

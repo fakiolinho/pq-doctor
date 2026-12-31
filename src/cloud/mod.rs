@@ -261,7 +261,7 @@ impl CloudCert {
             None => {}
         }
         let detail = format!(
-            "{}; a classical certificate key, like nearly every certificate today: key exchange, not the certificate, is what protects recorded traffic",
+            "{}; a classical certificate key: key exchange, not the certificate, is what protects recorded traffic; --profile nist reports its NIST classical tier",
             parts.join(", ")
         );
         let layer = format!("{what} certificate {}", self.domain);

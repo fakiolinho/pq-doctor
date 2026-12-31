@@ -77,6 +77,16 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 `codeSigning` EKU is labelled `code-signing EKU codeSigning` in the detail and
 `eku` in the JSON evidence.
 
+## NIST classical tier
+
+`--profile nist` adds the NIST catalog tier and change date for each
+certificate key, certificate signature, PEM public key, CRL signature and SSH
+key type without changing the PQ verdict. `--as-of YYYY-MM-DD` selects the
+date (for example `2028-01-01` turns P-256 and Ed25519 keys disallowed), and
+`--strict --profile nist` exits 2 when any component is disallowed for new use.
+`--profile cnsa2`/`fips` remains a usage error. See
+[NIST timelines](nist-timelines.md).
+
 ## Verdicts
 
 | Asset | `pq` | `partial` | `not_pq` | `unknown` |

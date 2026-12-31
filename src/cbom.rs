@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::cert::{rfc3339, CertInfo};
 use crate::cloud::CloudCert;
@@ -58,39 +58,128 @@ fn classify(name: &str) -> (&'static str, &'static [&'static str], u8) {
 struct Builder {
     components: BTreeMap<String, Value>,
     deps: BTreeMap<String, Vec<String>>,
+    tiers: BTreeMap<String, Value>,
+}
+
+fn nist_props_from_tier(tier: &Value) -> Vec<Value> {
+    let status = tier["status"].as_str().unwrap_or("not_determined");
+    let changes = tier["changes_on"].as_str().unwrap_or("");
+    let version = tier["catalog_version"].as_str().unwrap_or("");
+    vec![
+        json!({ "name": "pq-doctor:nist-status", "value": status }),
+        json!({ "name": "pq-doctor:nist-changes-on", "value": changes }),
+        json!({ "name": "pq-doctor:nist-catalog-version", "value": version }),
+    ]
+}
+
+fn tier_rank(status: &str) -> i32 {
+    match status {
+        "disallowed" => 6,
+        "legacy_use" => 5,
+        "deprecated" => 4,
+        "not_determined" => 3,
+        "unknown_identifier" => 2,
+        "not_in_nist_catalog" => 1,
+        "acceptable" => 0,
+        _ => 0,
+    }
+}
+
+fn worse_tier(current: Option<Value>, candidate: &Value) -> Option<Value> {
+    match current {
+        None => Some(candidate.clone()),
+        Some(old) => {
+            let old_rank = tier_rank(old["status"].as_str().unwrap_or(""));
+            let new_rank = tier_rank(candidate["status"].as_str().unwrap_or(""));
+            if new_rank > old_rank {
+                Some(candidate.clone())
+            } else {
+                Some(old)
+            }
+        }
+    }
+}
+
+fn key_params(
+    key_algorithm: &str,
+    curve: Option<&str>,
+    key_size: Option<u32>,
+) -> Map<String, Value> {
+    let mut map = Map::new();
+    if key_algorithm == "EC" {
+        if let Some(curve) = curve {
+            map.insert("curve".into(), json!(curve));
+        }
+    } else if key_algorithm == "RSA" {
+        if let Some(bits) = key_size {
+            map.insert("modulus_bits".into(), json!(bits));
+        }
+    }
+    map
+}
+
+fn add_alg(
+    b: &mut Builder,
+    refs: &mut Vec<String>,
+    name: &str,
+    namespace: &str,
+    use_: &str,
+    parameters: &Map<String, Value>,
+) {
+    refs.push(b.algorithm_in(name, namespace, use_, parameters));
 }
 
 impl Builder {
-    fn algorithm(&mut self, name: &str) -> String {
+    fn algorithm_in(
+        &mut self,
+        name: &str,
+        namespace: &str,
+        use_: &str,
+        parameters: &Map<String, Value>,
+    ) -> String {
         let r = format!("crypto/algorithm/{name}");
-        self.components.entry(r.clone()).or_insert_with(|| {
+        if !self.components.contains_key(&r) {
+            let tier = crate::nist::tier_current(namespace, name, Some(use_), parameters);
             let (primitive, functions, level) = classify(name);
-            json!({
-                "type": "cryptographic-asset",
-                "bom-ref": r,
-                "name": name,
-                "cryptoProperties": {
-                    "assetType": "algorithm",
-                    "algorithmProperties": {
-                        "primitive": primitive,
-                        "executionEnvironment": "unknown",
-                        "implementationPlatform": "unknown",
-                        "cryptoFunctions": functions,
-                        "nistQuantumSecurityLevel": level
-                    }
-                }
-            })
-        });
+            self.components.insert(
+                r.clone(),
+                json!({
+                    "type": "cryptographic-asset",
+                    "bom-ref": r,
+                    "name": name,
+                    "cryptoProperties": {
+                        "assetType": "algorithm",
+                        "algorithmProperties": {
+                            "primitive": primitive,
+                            "executionEnvironment": "unknown",
+                            "implementationPlatform": "unknown",
+                            "cryptoFunctions": functions,
+                            "nistQuantumSecurityLevel": level
+                        }
+                    },
+                    "properties": nist_props_from_tier(&tier)
+                }),
+            );
+            self.tiers.insert(r.clone(), tier);
+        }
         r
     }
 
-    fn certificate(&mut self, c: &CertInfo) -> String {
+    fn certificate(&mut self, c: &CertInfo, issuer_params: &Map<String, Value>) -> String {
         let r = format!("crypto/certificate/{}", c.sha256);
         if self.components.contains_key(&r) {
             return r;
         }
-        let key_alg = self.algorithm(&c.key_label());
-        let sig_alg = self.algorithm(&c.signature_algorithm);
+        let key_alg =
+            self.algorithm_in(&c.key_label(), "certificate_key_types", "sign", &Map::new());
+        let sig_alg = self.algorithm_in(
+            &c.signature_algorithm,
+            "certificate_signature_algorithms",
+            "sign",
+            issuer_params,
+        );
+        let key_tier = self.tiers.get(&key_alg).cloned();
+        let sig_tier = self.tiers.get(&sig_alg).cloned();
         let key_ref = format!("crypto/key/{}", c.sha256);
         let mut key_props = json!({
             "type": "public-key",
@@ -99,6 +188,10 @@ impl Builder {
         if let Some(bits) = c.key_size {
             key_props["size"] = json!(bits);
         }
+        let key_nist = key_tier
+            .as_ref()
+            .map(nist_props_from_tier)
+            .unwrap_or_default();
         self.components.insert(
             key_ref.clone(),
             json!({
@@ -108,9 +201,22 @@ impl Builder {
                 "cryptoProperties": {
                     "assetType": "related-crypto-material",
                     "relatedCryptoMaterialProperties": key_props
-                }
+                },
+                "properties": key_nist
             }),
         );
+        if let Some(tier) = &key_tier {
+            self.tiers.insert(key_ref.clone(), tier.clone());
+        }
+
+        let mut cert_tier = key_tier;
+        if let Some(tier) = &sig_tier {
+            cert_tier = worse_tier(cert_tier, tier);
+        }
+        let mut cert_props_list = vec![json!({ "name": "pq-doctor:sha256", "value": c.sha256 })];
+        if let Some(tier) = &cert_tier {
+            cert_props_list.extend(nist_props_from_tier(tier));
+        }
         self.components.insert(
             r.clone(),
             json!({
@@ -130,11 +236,12 @@ impl Builder {
                         "certificateExtension": "crt"
                     }
                 },
-                "properties": [
-                    { "name": "pq-doctor:sha256", "value": c.sha256 }
-                ]
+                "properties": cert_props_list
             }),
         );
+        if let Some(tier) = cert_tier {
+            self.tiers.insert(r.clone(), tier);
+        }
         self.deps.insert(r.clone(), vec![key_ref, sig_alg]);
         r
     }
@@ -157,13 +264,20 @@ impl Builder {
             "certificateFormat": "X.509",
         });
         let mut deps = vec![];
+        let mut key_tier = None;
         if !c.key_algorithm.is_empty() {
-            let alg = self.algorithm(&c.key_label());
+            let params = key_params(&c.key_algorithm, c.curve.as_deref(), c.key_size);
+            let alg = self.algorithm_in(&c.key_label(), "certificate_key_types", "sign", &params);
             let key_ref = format!("crypto/key/{id}");
             let mut key_props = json!({ "type": "public-key", "algorithmRef": alg });
             if let Some(bits) = c.key_size {
                 key_props["size"] = json!(bits);
             }
+            key_tier = self.tiers.get(&alg).cloned();
+            let key_nist = key_tier
+                .as_ref()
+                .map(nist_props_from_tier)
+                .unwrap_or_default();
             self.components.insert(
                 key_ref.clone(),
                 json!({
@@ -173,9 +287,13 @@ impl Builder {
                     "cryptoProperties": {
                         "assetType": "related-crypto-material",
                         "relatedCryptoMaterialProperties": key_props
-                    }
+                    },
+                    "properties": key_nist
                 }),
             );
+            if let Some(tier) = &key_tier {
+                self.tiers.insert(key_ref.clone(), tier.clone());
+            }
             cert_props["subjectPublicKeyRef"] = json!(key_ref);
             deps.push(key_ref);
         }
@@ -201,6 +319,9 @@ impl Builder {
         if let Some(u) = c.in_use {
             props.push(json!({ "name": "pq-doctor:in-use", "value": u.to_string() }));
         }
+        if let Some(tier) = &key_tier {
+            props.extend(nist_props_from_tier(tier));
+        }
         self.components.insert(
             r.clone(),
             json!({
@@ -214,11 +335,13 @@ impl Builder {
                 "properties": props
             }),
         );
+        if let Some(tier) = key_tier {
+            self.tiers.insert(r.clone(), tier);
+        }
         self.deps.insert(r.clone(), deps);
         r
     }
 }
-
 fn status_word(s: Status) -> &'static str {
     match s {
         Status::Pq => "pq",
@@ -239,35 +362,187 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
             continue;
         }
         let mut refs = Vec::new();
-        for alg in [
-            &e.key_exchange,
-            &e.pq_key_exchange,
-            &e.mlkem768_key_exchange,
-            &e.mlkem1024_key_exchange,
-            &e.signature,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            refs.push(b.algorithm(alg));
-        }
-        for alg in e.ssh_kex.iter().chain(e.ssh_host_keys.iter()) {
-            refs.push(b.algorithm(alg));
-        }
-        for alg in &e.client_auth_signatures {
-            refs.push(b.algorithm(alg));
+        let leaf_params = e
+            .cert
+            .as_ref()
+            .map(|c| key_params(&c.key_algorithm, c.curve.as_deref(), c.key_size))
+            .unwrap_or_default();
+        match e.protocol.as_str() {
+            "tls" => {
+                for name in [
+                    e.key_exchange.as_deref(),
+                    e.pq_key_exchange.as_deref(),
+                    e.mlkem768_key_exchange.as_deref(),
+                    e.mlkem1024_key_exchange.as_deref(),
+                    e.tls12_key_exchange.as_deref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "tls_named_groups",
+                        "ke-initiate",
+                        &Map::new(),
+                    );
+                }
+                if let Some(name) = &e.signature {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "handshake_signature_algorithms",
+                        "sign",
+                        &leaf_params,
+                    );
+                }
+                for name in &e.client_auth_signatures {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "handshake_signature_algorithms",
+                        "sign",
+                        &Map::new(),
+                    );
+                }
+            }
+            "ssh" => {
+                for name in &e.ssh_kex {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "ssh_kex_methods",
+                        "ke-initiate",
+                        &Map::new(),
+                    );
+                }
+                if let Some(name) = &e.key_exchange {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "ssh_kex_methods",
+                        "ke-initiate",
+                        &Map::new(),
+                    );
+                }
+                for name in &e.ssh_host_keys {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "ssh_host_key_types",
+                        "sign",
+                        &Map::new(),
+                    );
+                }
+            }
+            "ike" => {
+                for name in [e.key_exchange.as_deref(), e.pq_key_exchange.as_deref()]
+                    .into_iter()
+                    .flatten()
+                {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "ike_groups",
+                        "ke-initiate",
+                        &Map::new(),
+                    );
+                }
+            }
+            _ => {
+                if let Some(name) = &e.signature {
+                    add_alg(
+                        &mut b,
+                        &mut refs,
+                        name,
+                        "certificate_signature_algorithms",
+                        "sign",
+                        &Map::new(),
+                    );
+                }
+            }
         }
         if let Some(c) = &e.cert {
-            refs.push(b.certificate(c));
+            let issuer_params = e
+                .chain
+                .get(1)
+                .map(|x| {
+                    key_params(
+                        &x.info.key_algorithm,
+                        x.info.curve.as_deref(),
+                        x.info.key_size,
+                    )
+                })
+                .or_else(|| {
+                    (e.chain.is_empty() && c.subject == c.issuer)
+                        .then(|| key_params(&c.key_algorithm, c.curve.as_deref(), c.key_size))
+                })
+                .unwrap_or_default();
+            refs.push(b.certificate(c, &issuer_params));
         }
-        for c in &e.chain {
-            refs.push(b.certificate(&c.info));
+        for (idx, c) in e.chain.iter().enumerate() {
+            let issuer_params = e
+                .chain
+                .get(idx + 1)
+                .map(|x| {
+                    key_params(
+                        &x.info.key_algorithm,
+                        x.info.curve.as_deref(),
+                        x.info.key_size,
+                    )
+                })
+                .or_else(|| {
+                    c.self_signed.then(|| {
+                        key_params(
+                            &c.info.key_algorithm,
+                            c.info.curve.as_deref(),
+                            c.info.key_size,
+                        )
+                    })
+                })
+                .unwrap_or_default();
+            refs.push(b.certificate(&c.info, &issuer_params));
         }
         if let Some(j) = &e.jwk {
-            refs.push(b.algorithm(&j.algorithm_label()));
+            let label = j.algorithm_label();
+            if !label.is_empty() && label != "oct" {
+                add_alg(
+                    &mut b,
+                    &mut refs,
+                    &label,
+                    "certificate_key_types",
+                    "sign",
+                    &Map::new(),
+                );
+            }
         }
         if let Some(pk) = &e.public_key {
-            refs.push(b.algorithm(&pk.key_label()));
+            let params = key_params(&pk.key_algorithm, pk.curve.as_deref(), pk.key_size);
+            add_alg(
+                &mut b,
+                &mut refs,
+                &pk.key_label(),
+                "certificate_key_types",
+                "sign",
+                &params,
+            );
+        }
+        if let Some(crl) = &e.crl {
+            add_alg(
+                &mut b,
+                &mut refs,
+                &crl.signature_algorithm,
+                "certificate_signature_algorithms",
+                "sign",
+                &Map::new(),
+            );
         }
         refs.sort();
         refs.dedup();
@@ -281,6 +556,20 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
         if let Some(v) = &e.version {
             proto["version"] = json!(v);
         }
+        let mut protocol_tier: Option<Value> = None;
+        for reference in &refs {
+            if let Some(tier) = b.tiers.get(reference) {
+                protocol_tier = worse_tier(protocol_tier, tier);
+            }
+        }
+        let mut protocol_props = vec![
+            json!({ "name": "pq-doctor:status", "value": status_word(f.status) }),
+            json!({ "name": "pq-doctor:check", "value": f.check }),
+            json!({ "name": "pq-doctor:detail", "value": f.detail }),
+        ];
+        if let Some(tier) = &protocol_tier {
+            protocol_props.extend(nist_props_from_tier(tier));
+        }
         b.components.insert(
             r.clone(),
             json!({
@@ -292,13 +581,12 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
                     "assetType": "protocol",
                     "protocolProperties": proto
                 },
-                "properties": [
-                    { "name": "pq-doctor:status", "value": status_word(f.status) },
-                    { "name": "pq-doctor:check", "value": f.check },
-                    { "name": "pq-doctor:detail", "value": f.detail }
-                ]
+                "properties": protocol_props
             }),
         );
+        if let Some(tier) = protocol_tier {
+            b.tiers.insert(r.clone(), tier);
+        }
         b.deps.insert(r, refs);
     }
 
@@ -406,6 +694,17 @@ mod tests {
         assert_eq!(level("mlkem768x25519-sha256"), 3);
         assert_eq!(level("secp256r1"), 0);
         assert_eq!(level("EC P-384"), 0);
+        let algorithm = comps.iter().find(|c| c["name"] == "secp256r1").unwrap();
+        assert!(algorithm["properties"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["name"] == "pq-doctor:nist-status" && p["value"] == "deprecated"));
+        assert!(algorithm["properties"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["name"] == "pq-doctor:nist-changes-on" && p["value"] == "2028-01-01"));
         // Every reference points at a component.
         let refs: std::collections::HashSet<&str> = comps
             .iter()

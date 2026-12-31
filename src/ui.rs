@@ -498,6 +498,11 @@ pub fn verdict(findings: &[Finding], by_section: bool, st: &Style) -> String {
             t
         }
     };
+    let first = if crate::profile::current() == crate::profile::Profile::Nist {
+        format!("{first} {}", crate::nist::closing_line(findings))
+    } else {
+        first
+    };
     let mut out = String::new();
     for (i, line) in wrap(&first, st.width.saturating_sub(4)).iter().enumerate() {
         out.push_str(if i == 0 { "  " } else { "    " });
@@ -534,9 +539,17 @@ enum Line {
 struct Row {
     layer: String,
     status: Option<Status>,
+    nist: Option<String>,
     detail: String,
     sub: bool,
     inferred: bool,
+}
+
+fn nist_cell(f: &Finding) -> Option<String> {
+    if crate::profile::current() != crate::profile::Profile::Nist {
+        return None;
+    }
+    f.nist.as_ref().map(crate::nist::short_label)
 }
 
 /// The table's lines: grouped by section (headings, classical rows first),
@@ -577,6 +590,7 @@ fn expand(findings: &[&Finding], verbose: bool, with_detail: bool) -> Vec<Row> {
         rows.push(Row {
             layer: f.layer.clone(),
             status: Some(f.status),
+            nist: nist_cell(f),
             inferred: f.status != Status::Info && f.inferred(),
             detail,
             sub: false,
@@ -586,6 +600,7 @@ fn expand(findings: &[&Finding], verbose: bool, with_detail: bool) -> Vec<Row> {
                 rows.push(Row {
                     layer: format!("  └ {}", i.name),
                     status: i.status,
+                    nist: None,
                     inferred: i.status.is_some_and(|s| s != Status::Info)
                         && report::is_inferred(&i.detail),
                     detail: i.detail.clone(),
@@ -609,8 +624,17 @@ fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
         .max()
         .unwrap_or(0);
     let sw = STATUS_WIDTH + usize::from(marks);
-    // "  ● " + layer + "  " + status + "  "
-    let detail_col = 4 + lw + 2 + sw + 2;
+    let nw = lines
+        .iter()
+        .filter_map(|l| match l {
+            Line::Row(r) => r.nist.as_ref().map(|n| n.chars().count()),
+            Line::Heading(_) => None,
+        })
+        .max()
+        .unwrap_or(0);
+    let nist_col = if nw > 0 { 2 + nw } else { 0 };
+    // "  ● " + layer + "  " + status + "  " (+ nist + "  ")
+    let detail_col = 4 + lw + 2 + sw + nist_col + 2;
     let room = st.width.saturating_sub(detail_col);
     let mut have_row = false;
     for (k, line) in lines.iter().enumerate() {
@@ -661,6 +685,11 @@ fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
             f.layer.clone()
         };
         out.push_str(&format!("  {mark} {layer}{layer_pad}  {status}"));
+        if nw > 0 {
+            let cell = f.nist.as_deref().unwrap_or("");
+            let pad = " ".repeat(nw - cell.chars().count());
+            out.push_str(&format!("  {cell}{pad}"));
+        }
         if !with_detail || f.detail.is_empty() {
             out.push('\n');
             continue;
@@ -792,10 +821,14 @@ fn boxed(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
     } else {
         t.force_no_tty();
     }
+    let show_nist = crate::profile::current() == crate::profile::Profile::Nist;
     let mut header = vec![
         Cell::new("Layer").add_attribute(Attribute::Bold),
         Cell::new("Status").add_attribute(Attribute::Bold),
     ];
+    if show_nist {
+        header.push(Cell::new("NIST status (changes)").add_attribute(Attribute::Bold));
+    }
     if with_detail {
         header.push(Cell::new("Detail").add_attribute(Attribute::Bold));
     }
@@ -810,6 +843,9 @@ fn boxed(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
                         .add_attribute(Attribute::Underlined),
                     Cell::new(""),
                 ];
+                if show_nist {
+                    row.push(Cell::new(""));
+                }
                 if with_detail {
                     row.push(Cell::new(""));
                 }
@@ -847,6 +883,9 @@ fn boxed(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
             Cell::new(&f.layer)
         };
         let mut row = vec![layer, status];
+        if show_nist {
+            row.push(Cell::new(f.nist.as_deref().unwrap_or("")));
+        }
         if with_detail {
             row.push(Cell::new(&f.detail));
         }

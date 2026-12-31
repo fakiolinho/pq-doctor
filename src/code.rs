@@ -3888,7 +3888,12 @@ fn crypto_inventory_row(composer: &Composer, node: &NodeInfo, src: &Source) -> O
         .map(|u| Item {
             name: format!("{}:{}", u.path, u.line),
             status: None,
-            detail: format!("{} {} ({})", u.algorithm, u.role, u.api),
+            detail: match (u.jose_alg, u.cose_alg) {
+                (Some(alg), _) | (None, Some(alg)) => {
+                    format!("{alg} ({}) {} ({})", u.algorithm, u.role, u.api)
+                }
+                (None, None) => format!("{} {} ({})", u.algorithm, u.role, u.api),
+            },
         })
         .collect();
     let fix = remedy(

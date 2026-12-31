@@ -1179,7 +1179,7 @@ fn ssh_keys() -> Option<Finding> {
             Finding::new(
                 "SSH keys (~/.ssh)",
                 Status::Info,
-                format!("{list}: for authentication, not key exchange, and OpenSSH has no PQ keys yet; nothing to switch on"),
+                format!("{list}: for authentication, not key exchange; nothing to switch on for key exchange (OpenSSH 10.6+ supports ssh-mldsa44-ed25519)"),
             )
         }
         .with_check("ssh-keys")

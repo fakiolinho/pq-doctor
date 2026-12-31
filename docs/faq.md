@@ -13,7 +13,7 @@ Not by default. `scan` connects only to the machine's own ports, and outbound ro
 No. Without root it skips what it can't read (root-only nginx and Apache config, other users' processes) and ends with one line saying what root would add. Run it as root, or with the named Linux capabilities, to include those; there's no flag to set.
 
 **Everything's post-quantum. Am I quantum-safe?**
-Your *key exchange* is: recorded traffic can't be decrypted later. Authentication (certificates, SSH host keys) is still classical almost everywhere, and that migration hasn't started on the public web yet. See [What post-quantum means](concepts/what-is-pq.md).
+Your *key exchange* is: recorded traffic can't be decrypted later. Authentication (certificates, SSH host keys) is reported on a separate classical-tier axis with NIST status and change dates (`--profile nist`). See [What post-quantum means](concepts/what-is-pq.md).
 
 **My CDN says I'm post-quantum. Why is the origin red?**
 The CDN protects the visitor-to-edge leg. The edge-to-origin leg, your server's outbound calls and your databases are separate connections. pq-doctor checks those.

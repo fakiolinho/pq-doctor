@@ -98,6 +98,9 @@ pub struct Finding {
     /// Short human reason for gate messages and plan titles. Never serialized.
     #[serde(skip)]
     pub failure_text: Option<String>,
+    /// `--profile nist`: classical-tier status and dates from the vendored NIST catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nist: Option<serde_json::Value>,
 }
 
 fn is_false(v: &bool) -> bool {
@@ -331,6 +334,7 @@ impl Finding {
             row_detail: None,
             failure_reason: None,
             failure_text: None,
+            nist: None,
         }
     }
 
@@ -784,7 +788,7 @@ impl Coverage {
 
 /// The version of the report's JSON shape (`docs/reference/report.schema.json`).
 /// Additive changes bump the minor, breaking ones the major.
-pub const SCHEMA_VERSION: &str = "1.15";
+pub const SCHEMA_VERSION: &str = "1.16";
 
 /// Rows by status: every row, info included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -868,6 +872,9 @@ pub struct Report {
     /// out when nothing was).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub contacted: Vec<crate::net::Contact>,
+    /// `--profile nist`: the catalog used for the tier fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nist_catalog: Option<serde_json::Value>,
 }
 
 impl Report {
@@ -897,6 +904,8 @@ impl Report {
             exposure: crate::exposure::build(&findings),
             findings,
             contacted: Vec::new(),
+            nist_catalog: (crate::profile::current() == crate::profile::Profile::Nist)
+                .then(crate::nist::catalog_metadata),
         }
     }
 }
@@ -1174,7 +1183,7 @@ mod id_tests {
             }
         );
         assert!(r.findings.iter().all(|f| !f.id.is_empty()));
-        assert_eq!(r.schema_version, "1.15");
+        assert_eq!(r.schema_version, "1.16");
     }
 }
 

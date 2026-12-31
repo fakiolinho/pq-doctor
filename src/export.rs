@@ -110,19 +110,47 @@ pub fn markdown(r: &Report) -> String {
         o.push(gate_sentence(g));
     }
     o.push(String::new());
-    o.push("| section | layer | status | detail | check | fix |".into());
-    o.push(format!("|{}", " --- |".repeat(6)));
+    let show_nist = r.findings.iter().any(|f| f.nist.is_some());
+    if show_nist {
+        o.push("| section | layer | status | nist | detail | check | fix |".into());
+        o.push(format!("|{}", " --- |".repeat(7)));
+    } else {
+        o.push("| section | layer | status | detail | check | fix |".into());
+        o.push(format!("|{}", " --- |".repeat(6)));
+    }
     for f in &r.findings {
         let fix = f.fix.as_ref().map(|x| x.summary.as_str()).unwrap_or("");
-        o.push(format!(
-            "| {} | {} | {} | {} | {} | {} |",
-            cell(&f.section),
-            cell(&f.layer),
-            cell(f.status.word()),
-            cell(f.display_detail()),
-            cell(&f.check),
-            cell(fix)
-        ));
+        let nist = f
+            .nist
+            .as_ref()
+            .map(crate::nist::short_label)
+            .unwrap_or_default();
+        if show_nist {
+            o.push(format!(
+                "| {} | {} | {} | {} | {} | {} | {} |",
+                cell(&f.section),
+                cell(&f.layer),
+                cell(f.status.word()),
+                cell(&nist),
+                cell(f.display_detail()),
+                cell(&f.check),
+                cell(fix)
+            ));
+        } else {
+            o.push(format!(
+                "| {} | {} | {} | {} | {} | {} |",
+                cell(&f.section),
+                cell(&f.layer),
+                cell(f.status.word()),
+                cell(f.display_detail()),
+                cell(&f.check),
+                cell(fix)
+            ));
+        }
+    }
+    if r.profile == "nist" {
+        o.push(String::new());
+        o.push(crate::nist::closing_line(&r.findings));
     }
     if let Some(x) = &r.exposure {
         o.extend(crate::exposure::markdown(
@@ -467,6 +495,9 @@ pub fn sarif(r: &Report) -> Value {
                 text.push_str(&format!(". {}", fix.summary));
             }
             let mut props = json!({ "id": f.id, "status": f.status });
+            if let Some(nist) = &f.nist {
+                props["nist"] = nist.clone();
+            }
             if !f.section.is_empty() {
                 props["section"] = json!(f.section);
             }
@@ -747,6 +778,26 @@ mod tests {
             "{annotations}"
         );
         assert!(!annotations.contains("SSH keys"), "{annotations}");
+    }
+
+    #[test]
+    fn nist_tier_appears_in_markdown_and_sarif() {
+        let mut r = report();
+        r.findings[0].nist = Some(serde_json::json!({
+            "status": "deprecated",
+            "changes_on": "2028-01-01",
+            "changes_to": "disallowed",
+            "record_id": "ecdsa",
+            "catalog_version": "0.1.0",
+            "components": []
+        }));
+        let md = markdown(&r);
+        assert!(md.contains("| nist |"), "{md}");
+        assert!(md.contains("deprecated (changes 2028-01-01)"), "{md}");
+        let s = sarif(&r);
+        let result = &s["runs"][0]["results"][0];
+        assert_eq!(result["properties"]["nist"]["status"], "deprecated");
+        assert_eq!(result["properties"]["nist"]["changes_on"], "2028-01-01");
     }
 
     #[test]
