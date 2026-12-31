@@ -1052,6 +1052,10 @@ class IndexTests(unittest.TestCase):
                              ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"])
             self.assertEqual(row["required_evidence"], "measurement-rules-v2 B1-B12")
             self.assertTrue(row["planned_harness"])
+        roadmap = lib.load_roadmap()
+        roadmap_names = {str(e.get("name")) for items in roadmap.values() for e in items if isinstance(e, dict)}
+        for row in new_rows:
+            self.assertIn(row["name"], roadmap_names, row["product_id"])
         report = check_coverage_100.render_report(data)
         self.assertEqual(report, (ROOT / "index/coverage/100-report.md").read_text(encoding="utf-8"))
         self.assertIn("List status: **working**", report)
