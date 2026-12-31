@@ -13,7 +13,7 @@
 | GnuTLS, wolfSSL | Support exists in recent versions (GnuTLS 3.8.8-3.8.10+, depending on the build; wolfSSL built with `--enable-mlkem`), but not by default everywhere |
 | LibreSSL | **4.3 or newer** ([4.3.0 release notes](https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.3.0-relnotes.txt); libssl offers `X25519MLKEM768` first by default). OpenBSD 8.0 ships 4.4; macOS ships 3.3, which has none. See [FreeBSD and OpenBSD](../platforms/bsd.md#openbsd). |
 | macOS SecureTransport, mbedTLS | Treat as **not PQ ready** unless proven otherwise |
-| OpenSSH | **9.0+** offers sntrup761, **9.9+** offers ML-KEM, and 10.0 makes ML-KEM the default |
+| OpenSSH | **8.9** offers sntrup761 after its ECDH methods ([release notes](https://www.openssh.com/txt/release-8.9)), **9.0+** offers it first, **9.9+** offers ML-KEM, and 10.0 makes ML-KEM the default |
 | WireGuard (incl. Tailscale, Cilium/Calico encryption) | **Not PQ**, unless a pre-shared key is distributed over a PQ channel |
 
 So the method is the same everywhere: **find the library, check the version and config, then probe to confirm.** Status notes below are as of December 2026. "(verify)" marks things I couldn't confirm from a primary source.

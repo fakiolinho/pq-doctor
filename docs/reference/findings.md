@@ -147,7 +147,7 @@ Kubernetes mode: the TLS entry point of an Ingress (or Gateway) host. Whether it
 pq-doctor reads the server's `KEXINIT` on port 22 (or `--ssh-port`) and lists the key-exchange methods it offers.
 
 - **PQ ready**: it offers a PQ method: `mlkem768x25519-sha256` (OpenSSH 9.9+, default from 10.0), `sntrup761x25519-sha512`, or the NIST-curve ML-KEM hybrids.
-- **not PQ ready**: only classical methods. Typical causes are OpenSSH 9.8 or older, or a `KexAlgorithms` line that leaves PQ out.
+- **not PQ ready**: only classical methods. Typical causes are OpenSSH 8.8 or older, or a `KexAlgorithms` line that leaves PQ out.
 - **Fix**: upgrade OpenSSH, or put `mlkem768x25519-sha256` first in `KexAlgorithms` and reload `sshd`.
 
 ### SSH endpoint {#ssh}

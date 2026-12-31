@@ -63,7 +63,7 @@ These rows mostly decide **outbound** TLS (calling APIs, databases, queues). Inb
 | **Consul** | **2.1+** with `X25519MLKEM768` in mesh `ECDHCurves` | Built-in HTTPS/gRPC use Go defaults unless configured separately |
 | **NATS** | **2.12+** | 2.11 and earlier set a classical curve list even when built with Go 1.24+ |
 | **RabbitMQ** | OTP **29** default, with RabbitMQ **4.3.7+** able to restrict groups | Older OTP/app options can keep it classical; check Erlang/OTP below |
-| **OpenSSH** | **9.0+** offers `sntrup761x25519` (counted PQ ready by pq-doctor); **9.9+** offers ML-KEM; **10.0+** makes ML-KEM default | Check `KexAlgorithms` in `sshd_config`/client config: an explicit list can remove PQ algorithms |
+| **OpenSSH** | **8.9** offers `sntrup761x25519` after its ECDH methods, so its server uses it with a newer client and its client does not ([release notes](https://www.openssh.com/txt/release-8.9)); **9.0+** offers it first (counted PQ ready by pq-doctor); **9.9+** offers ML-KEM; **10.0+** makes ML-KEM default | Check `KexAlgorithms` in `sshd_config`/client config: an explicit list can remove PQ algorithms |
 | **PostgreSQL** | **18+** with `ssl_groups` including `X25519MLKEM768` on OpenSSL 3.5+ | PostgreSQL 17 on OpenSSL 3.5 was tested classical: it only sets one curve; PG 18's default list may not include ML-KEM, so configure it |
 | **MySQL** | **26.7+** on OpenSSL 3.5+ | MySQL 8.4 on OpenSSL 3.5 is still classical and has no group setting; use `tls_kex`/`force_pqc` |
 | **MariaDB** | Linked **OpenSSL 3.5+** | Official Docker images use OpenSSL 3.0 unless changed |
