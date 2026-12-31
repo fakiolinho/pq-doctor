@@ -1279,6 +1279,9 @@ class IndexTests(unittest.TestCase):
         self.assertIn("<th>Typical version</th>", sector)
         self.assertIn("<strong>Sector note:</strong> Demo deadline applies.", sector)
         self.assertNotIn("Sector note:</strong> Sector-specific rows:", sector)
+        # Sector pages are compiled views, not citable works: they intentionally have no citation block.
+        self.assertNotIn('class="cite-this"', sector)
+        self.assertNotIn("Cite this", sector)
 
     def test_package_sources_match_current_index_and_versions(self):
         npm_dir = ROOT / "packages" / "npm"
@@ -1777,11 +1780,13 @@ class IndexTests(unittest.TestCase):
         product_page = build_index_site.render_product_page(p, [p], results, config, now, base)
         product_block = block(product_page)
         product_plain = code_text(product_block, "plain")
-        self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo 1.0, server, default.", product_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/demo/1.0/", product_plain)
+        self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo, all measured versions.", product_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/demo/", product_plain)
         self.assertIn('href="/data/CITATION.cff"', product_block)
         self.assertNotIn("doi.org", product_block)
-        bibtex(product_block)
+        product_bib = code_text(product_block, "bibtex")
+        self.assertIn("@misc{pqindex_demo,", product_bib)
+        self.assertIn("title = {Post-Quantum Index: Demo, all measured versions}", product_bib)
 
         report = next(r for r in build_index_site.load_reports() if r["slug"] == "pqc-tls-lab-selfcheck")
         report_page = build_index_site.render_report([], report, {}, base, config)
@@ -1939,6 +1944,79 @@ class IndexTests(unittest.TestCase):
         self.assertIn("https://orcid.org/0009-0007-8176-5388", override)
         self.assertIn("https://github.com/fakiolinho/pq-doctor", override)
         self.assertIn('"identifier": "https://doi.org/10.5281/zenodo.25815052"', override)
+
+    def test_version_page_citation_all_variants_and_row_controls(self):
+        import datetime as dt
+        import html as html_lib
+        import re
+
+        p = product([
+            case(version="8.1", role="client", config="default", variant="alpine"),
+            case(version="8.1", role="client", config="default", variant="debian-cli"),
+        ], pid="php")
+        p["name"] = "PHP"
+        results = {
+            "php/8.1/client/default/alpine": {
+                "key": "php/8.1/client/default/alpine", "id": "php", "version": "8.1",
+                "role": "client", "config": "default", "verdict": "ready",
+                "tested_at": "2026-12-29T19:33:00Z",
+            },
+            "php/8.1/client/default/debian-cli": {
+                "key": "php/8.1/client/default/debian-cli", "id": "php", "version": "8.1",
+                "role": "client", "config": "default", "verdict": "not_ready",
+                "tested_at": "2026-12-29T19:33:00Z",
+            },
+        }
+        config = {"stale_days": 30, "pq_doctor_version": "0.65.4", "dataset_doi": "", "software_doi": ""}
+        now = dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc)
+        page = build_index_site.render_version(p, "8.1", [p], results, [], config, now, "https://postquantumindex.org/")
+        match = re.search(r'<section class="cite-this".*?</section>', page, re.S)
+        self.assertIsNotNone(match)
+        block = match.group(0)
+        plain_match = re.search(r'<code id="cite-php-8.1-plain"[^>]*>(.*?)</code>', block, re.S)
+        self.assertIsNotNone(plain_match)
+        plain = html_lib.unescape(re.sub(r"<[^>]+>", "", plain_match.group(1))).strip()
+        self.assertIn("Post-Quantum Index: PHP 8.1, all variants.", plain)
+        bib_match = re.search(r'<code id="cite-php-8.1-bibtex"[^>]*>(.*?)</code>', block, re.S)
+        self.assertIsNotNone(bib_match)
+        bib = html_lib.unescape(re.sub(r"<[^>]+>", "", bib_match.group(1))).strip()
+        self.assertIn("@misc{pqindex_php_8_1_all_variants,", bib)
+        self.assertIn("title = {Post-Quantum Index: PHP 8.1, all variants}", bib)
+
+        row_blocks = re.findall(r'<details class="row-cite">.*?</details>', page, re.S)
+        self.assertEqual(len(row_blocks), 2)
+        alpine = next(b for b in row_blocks if "alpine" in b)
+        self.assertIn("Cite this row", alpine)
+        row_plain_match = re.search(r'<code id="[^"]*-plain"[^>]*>(.*?)</code>', alpine, re.S)
+        self.assertIsNotNone(row_plain_match)
+        row_plain = html_lib.unescape(re.sub(r"<[^>]+>", "", row_plain_match.group(1))).strip()
+        self.assertIn("Post-Quantum Index: PHP 8.1, client, default, alpine.", row_plain)
+        self.assertIn("https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine", row_plain)
+        row_bib_match = re.search(r'<code id="[^"]*-bibtex"[^>]*>(.*?)</code>', alpine, re.S)
+        self.assertIsNotNone(row_bib_match)
+        row_bib = html_lib.unescape(re.sub(r"<[^>]+>", "", row_bib_match.group(1))).strip()
+        self.assertIn("@misc{pqindex_php_8_1_client_default_alpine,", row_bib)
+        self.assertIn("title = {Post-Quantum Index: PHP 8.1, client, default, alpine}", row_bib)
+        self.assertIn("url = {https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine}", row_bib)
+
+    def test_built_site_bibtex_keys_are_unique_except_dataset(self):
+        import html as html_lib
+        import re
+        from collections import Counter
+
+        site_dir = build_index_site.SITE
+        self.assertTrue(site_dir.exists(), "run scripts/build_index_site.py before tests")
+        keys: list[str] = []
+        for path in site_dir.rglob("*.html"):
+            page_text = path.read_text(encoding="utf-8")
+            for raw in re.findall(r'<code id="[^"]*-bibtex"[^>]*>(.*?)</code>', page_text, re.S):
+                bib = html_lib.unescape(re.sub(r"<[^>]+>", "", raw))
+                keys.extend(re.findall(r"@\w+\{([^,]+),", bib))
+        counts = Counter(keys)
+        self.assertGreater(len(counts), 100)
+        duplicates = {key: count for key, count in counts.items() if count > 1 and key != "pqindex_dataset"}
+        self.assertEqual(duplicates, {})
+        self.assertGreater(counts["pqindex_dataset"], 1)
 
     def test_software_doi_only_labels_software_citation(self):
         import datetime as dt

@@ -919,33 +919,25 @@ def render_cite_section(
     return "".join(parts)
 
 
-def product_citation_values(
+def _row_citation_plain(url: str, snapshot_date: str, short_sha: str, title: str) -> str:
+    year = citation_year(snapshot_date)
+    return f"{AUTHOR_CITE} ({year}). {title}. Snapshot {snapshot_date}, sha256 {short_sha}. {url}"
+
+
+def product_page_citation_values(
     product: dict[str, Any],
-    results: dict[str, dict[str, Any]],
     site_base: str,
     *,
     dataset_doi: Any = "",
-    version: str | None = None,
 ) -> tuple[str, str]:
     snapshot_date, short_sha = citation_snapshot()
-    target_version = version or lib.latest_version(product)
-    chosen_case: dict[str, Any] | None = None
-    if target_version:
-        version_cases = lib.cases_for_version(product, target_version)
-        chosen_case = next((c for c in version_cases if lib.case_key(product, c) in results), None)
-        if chosen_case is None and version_cases:
-            chosen_case = version_cases[0]
-    version_label = target_version or "unknown"
-    role = str((chosen_case or {}).get("role") or "default")
-    config_name = str((chosen_case or {}).get("config") or "default")
-    subject = f"{product['name']} {version_label}, {role}, {config_name}"
-    path = version_url(product, target_version) if target_version else product_latest_url(product)
-    url = f"{site_base.rstrip('/')}{path}"
+    subject = f"{product['name']}, all measured versions"
+    url = f"{site_base.rstrip('/')}{product_latest_url(product)}"
     title = f"Post-Quantum Index: {subject}"
     year = citation_year(snapshot_date)
-    plain = f"{AUTHOR_CITE} ({year}). {title}. Snapshot {snapshot_date}, sha256 {short_sha}. {url}"
+    plain = _row_citation_plain(url, snapshot_date, short_sha, title)
     bib = row_bibtex(
-        bibtex_key("pqindex", product["id"], version_label, role, config_name),
+        bibtex_key("pqindex", product["id"]),
         url,
         snapshot_date,
         short_sha,
@@ -954,6 +946,94 @@ def product_citation_values(
         dataset_doi=dataset_doi,
     )
     return plain, bib
+
+
+def version_citation_values(
+    product: dict[str, Any],
+    version: str,
+    cases: list[dict[str, Any]],
+    results: dict[str, dict[str, Any]],
+    site_base: str,
+    *,
+    dataset_doi: Any = "",
+) -> tuple[str, str]:
+    snapshot_date, short_sha = citation_snapshot()
+    variants = {lib.case_variant(case) for case in cases}
+    configs = {str(case.get("config") or "default") for case in cases}
+    if len(variants) > 1 or len(configs) > 1:
+        subject = f"{product['name']} {version}, all variants"
+        key = bibtex_key("pqindex", product["id"], version, "all_variants")
+    else:
+        chosen_case = next((case for case in cases if lib.case_key(product, case) in results), None)
+        if chosen_case is None and cases:
+            chosen_case = cases[0]
+        role = str((chosen_case or {}).get("role") or "default")
+        config_name = str((chosen_case or {}).get("config") or "default")
+        subject = f"{product['name']} {version}, {role}, {config_name}"
+        key = bibtex_key("pqindex", product["id"], version, role, config_name)
+    url = f"{site_base.rstrip('/')}{version_url(product, version)}"
+    title = f"Post-Quantum Index: {subject}"
+    year = citation_year(snapshot_date)
+    plain = _row_citation_plain(url, snapshot_date, short_sha, title)
+    bib = row_bibtex(
+        key,
+        url,
+        snapshot_date,
+        short_sha,
+        title=title,
+        year=year,
+        dataset_doi=dataset_doi,
+    )
+    return plain, bib
+
+
+def row_citation_values(
+    product: dict[str, Any],
+    version: str,
+    case: dict[str, Any],
+    site_base: str,
+    *,
+    dataset_doi: Any = "",
+) -> tuple[str, str]:
+    snapshot_date, short_sha = citation_snapshot()
+    role = str(case.get("role") or "case")
+    config_name = str(case.get("config") or "default")
+    variant = lib.case_variant(case)
+    subject = f"{product['name']} {version}, {role}, {config_name}, {variant}"
+    anchor = f"case-{lib.case_key(product, case).replace('/', '-')}"
+    url = f"{site_base.rstrip('/')}{version_url(product, version)}#{anchor}"
+    title = f"Post-Quantum Index: {subject}"
+    year = citation_year(snapshot_date)
+    plain = _row_citation_plain(url, snapshot_date, short_sha, title)
+    bib = row_bibtex(
+        bibtex_key("pqindex", product["id"], version, role, config_name, variant),
+        url,
+        snapshot_date,
+        short_sha,
+        title=title,
+        year=year,
+        dataset_doi=dataset_doi,
+    )
+    return plain, bib
+
+
+def render_row_cite_control(
+    product: dict[str, Any],
+    version: str,
+    case: dict[str, Any],
+    site_base: str,
+    *,
+    dataset_doi: Any = "",
+) -> str:
+    plain, bib = row_citation_values(product, version, case, site_base, dataset_doi=dataset_doi)
+    slug = lib.case_key(product, case).replace('/', '-')
+    return (
+        '<details class="row-cite"><summary>Cite this row</summary>'
+        '<div class="row-cite-body">'
+        + code_block(plain, copy_id=f"row-cite-{slug}-plain", language="text")
+        + code_block(bib, copy_id=f"row-cite-{slug}-bibtex", language="bibtex")
+        + '</div></details>'
+    )
 
 
 def json_ld_script(graph: dict[str, Any]) -> str:
@@ -3349,8 +3429,19 @@ def render_version(
             "" if signing_product
             else f'<span class="cnsa-tag {esc(case_cnsa["class"])}" title="{esc(case_cnsa["reason"])}">{esc(case_cnsa["label"])}</span>'
         )
+        row_cite_html = (
+            render_row_cite_control(
+                product,
+                version,
+                case,
+                site_base,
+                dataset_doi=normalize_doi(config.get("dataset_doi")),
+            )
+            if result
+            else ""
+        )
         parts.append(
-            f'<tr><td>{case_label}</td>'
+            f'<tr><td>{case_label}{row_cite_html}</td>'
             f'<td><div class="status-stack">{status_pill(verdict)}{evidence}'
             f'{case_cnsa_html}</div></td>'
             f'<td>{kex_markup}</td>'
@@ -3440,12 +3531,13 @@ def render_version(
     )
 
     version_dataset_doi = normalize_doi(config.get("dataset_doi"))
-    cite_plain, cite_bibtex = product_citation_values(
+    cite_plain, cite_bibtex = version_citation_values(
         product,
+        version,
+        cases,
         results,
         site_base,
         dataset_doi=version_dataset_doi,
-        version=version,
     )
     parts.append(render_cite_section(
         plain_text=cite_plain,
@@ -3637,7 +3729,7 @@ def render_product_page(
         '<a href="/data/latest.json">JSON API</a>.</p></div>'
     )
     product_dataset_doi = normalize_doi(config.get("dataset_doi"))
-    cite_plain, cite_bibtex = product_citation_values(product, results, site_base, dataset_doi=product_dataset_doi)
+    cite_plain, cite_bibtex = product_page_citation_values(product, site_base, dataset_doi=product_dataset_doi)
     parts.append(render_cite_section(
         plain_text=cite_plain,
         bibtex=cite_bibtex,
