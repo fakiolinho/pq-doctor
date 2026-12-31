@@ -1,623 +1,788 @@
-format: postquantumindex-nist-mapping/1
+format: postquantumindex-nist-mapping/2
 catalog_version: "0.1.0"
 catalog_schema_version: "0.3.0"
-# Identifiers are the exact strings stored or printed by pq-doctor and the index,
-# plus the catalog identifier blocks (IANA code points/names, OIDs, CycloneDX names).
-# Parameters select the matching catalog status row; where a record needs a parameter
-# from the observed key (curve or modulus_bits), the entry notes it instead of inventing one.
-# classical_component.tier: not_in_nist_catalog is fixed; from_record resolves the named
-# catalog record and its parameters at as_of_date using the step 3 tier logic.
+# Lookup is by (namespace, identifier). Each top-level mapping section is a namespace;
+# an identifier is never looked up alone. Identifiers may repeat across namespaces with
+# different meanings (e.g. TLS group 23 is P-256, IKE group 23 is FFDH FIPS 186-type).
+# Every section declares default_use. A client-offered signature scheme is reported against
+# the SIGN timeline with the note "a peer could not newly sign with this from <date>";
+# a handshake signature and a certificate signature are sign; a negotiated group is ke-initiate.
+# Hash rule: when an entry has `with` (catalog hash record IDs), the result for the same use
+# is the worse of the algorithm status and the hash status (disallowed > legacy_use >
+# deprecated > acceptable). `requires` names missing inputs; without them the result is
+# not_determined, never an assumed curve or modulus_bits.
+# Hand-written identifiers carry `source`; classical_component.tier is fixed or from_record.
+# `rules` resolve an identifier pattern into a record and parameter value.
 
 tls_named_groups:
-  ffdh-ffdhe2048: {identifiers: ['256', ffdhe2048], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}}
-  ffdh-ffdhe3072: {identifiers: ['257', ffdhe3072], record_id: ffdh, parameters: {p_bits: 3072, domain_parameters: safe-prime}}
-  ffdh-ffdhe4096: {identifiers: ['258', ffdhe4096], record_id: ffdh, parameters: {p_bits: 4096, domain_parameters: safe-prime}}
-  ffdh-ffdhe6144: {identifiers: ['259', ffdhe6144], record_id: ffdh, parameters: {p_bits: 6144, domain_parameters: safe-prime}}
-  ffdh-ffdhe8192: {identifiers: ['260', ffdhe8192], record_id: ffdh, parameters: {p_bits: 8192, domain_parameters: safe-prime}}
-  ecdh-secp192r1: {identifiers: ['19', secp192r1], record_id: ecdh, parameters: {curve: P-192}}
-  ecdh-sect163k1: {identifiers: ['1', sect163k1], record_id: ecdh, parameters: {curve: K-163}}
-  ecdh-sect163r2: {identifiers: ['3', sect163r2], record_id: ecdh, parameters: {curve: B-163}}
-  ecdh-secp224r1: {identifiers: ['21', secp224r1], record_id: ecdh, parameters: {curve: P-224}}
-  ecdh-secp256r1: {identifiers: ['23', secp256r1, SecP256r1], record_id: ecdh, parameters: {curve: P-256}}
-  ecdh-secp384r1: {identifiers: ['24', secp384r1, SecP384r1], record_id: ecdh, parameters: {curve: P-384}}
-  ecdh-secp521r1: {identifiers: ['25', secp521r1, SecP521r1], record_id: ecdh, parameters: {curve: P-521}}
-  ecdh-sect233k1: {identifiers: ['6', sect233k1], record_id: ecdh, parameters: {curve: K-233}}
-  ecdh-sect233r1: {identifiers: ['7', sect233r1], record_id: ecdh, parameters: {curve: B-233}}
-  ecdh-sect283k1: {identifiers: ['9', sect283k1], record_id: ecdh, parameters: {curve: K-283}}
-  ecdh-sect283r1: {identifiers: ['10', sect283r1], record_id: ecdh, parameters: {curve: B-283}}
-  ecdh-sect409k1: {identifiers: ['11', sect409k1], record_id: ecdh, parameters: {curve: K-409}}
-  ecdh-sect409r1: {identifiers: ['12', sect409r1], record_id: ecdh, parameters: {curve: B-409}}
-  ecdh-sect571k1: {identifiers: ['13', sect571k1], record_id: ecdh, parameters: {curve: K-571}}
-  ecdh-sect571r1: {identifiers: ['14', sect571r1], record_id: ecdh, parameters: {curve: B-571}}
-  ml-kem-mlkem512: {identifiers: ['512', MLKEM512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}}
-  ml-kem-mlkem768: {identifiers: ['513', MLKEM768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}}
-  ml-kem-mlkem1024: {identifiers: ['514', MLKEM1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
-  # hand-written: X25519/X448 alone special case; no catalog record; note text fixed by work order
-  x25519-alone: {identifiers: [X25519, x25519, '29'], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}
-  # hand-written: X25519/X448 alone special case; no catalog record; note text fixed by work order
-  x448-alone: {identifiers: [X448, x448, '30'], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component X25519 alone has no catalog record (special case); composite note from catalog ecdh condition
-  x25519mlkem768: {identifiers: [X25519MLKEM768, x25519mlkem768, '0x11ec', '0x11EC', '4588'], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: X25519, tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.'}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component catalog record ecdh parameter curve=P-256; composite note from catalog ecdh condition
-  secp256r1mlkem768: {identifiers: [SecP256r1MLKEM768, secp256r1MLKEM768, '0x11eb', '0x11EB', '4587'], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: secp256r1, record_id: ecdh, parameters: {curve: P-256}, tier: from_record}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.'}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-1024; classical component catalog record ecdh parameter curve=P-384; composite note from catalog ecdh condition
-  secp384r1mlkem1024: {identifiers: [SecP384r1MLKEM1024, secp384r1MLKEM1024, '0x11ed', '0x11ED', '4589'], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, classical_component: {identifier: secp384r1, record_id: ecdh, parameters: {curve: P-384}, tier: from_record}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.'}
+  default_use: ke-initiate
+  entries:
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component curveSM2 has no catalog record -> not_in_nist_catalog; composite note from catalog ecdh condition
+    curvesm2mlkem768: {identifiers: [curveSM2MLKEM768, '0x11ee', '0x11EE', '4590'], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: curveSM2, tier: not_in_nist_catalog, note: curveSM2 is not in the NIST catalog.}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.', source: IANA TLS Supported Groups 4590/0x11ee curveSM2MLKEM768; catalog record ml-kem parameter parameter_set=ML-KEM-768}
+    ecdh-secp192r1: {identifiers: ['19', secp192r1], record_id: ecdh, parameters: {curve: P-192}, source: IANA TLS Supported Groups 19 secp192r1}
+    ecdh-secp224r1: {identifiers: ['21', secp224r1], record_id: ecdh, parameters: {curve: P-224}, source: IANA TLS Supported Groups 21 secp224r1}
+    ecdh-secp256r1: {identifiers: ['23', secp256r1, SecP256r1], record_id: ecdh, parameters: {curve: P-256}, source: IANA TLS Supported Groups 23 secp256r1}
+    ecdh-secp384r1: {identifiers: ['24', secp384r1, SecP384r1], record_id: ecdh, parameters: {curve: P-384}, source: IANA TLS Supported Groups 24 secp384r1}
+    ecdh-secp521r1: {identifiers: ['25', secp521r1, SecP521r1], record_id: ecdh, parameters: {curve: P-521}, source: IANA TLS Supported Groups 25 secp521r1}
+    ecdh-sect163k1: {identifiers: ['1', sect163k1], record_id: ecdh, parameters: {curve: K-163}, source: IANA TLS Supported Groups 1 sect163k1}
+    ecdh-sect163r2: {identifiers: ['3', sect163r2], record_id: ecdh, parameters: {curve: B-163}, source: IANA TLS Supported Groups 3 sect163r2}
+    ecdh-sect233k1: {identifiers: ['6', sect233k1], record_id: ecdh, parameters: {curve: K-233}, source: IANA TLS Supported Groups 6 sect233k1}
+    ecdh-sect233r1: {identifiers: ['7', sect233r1], record_id: ecdh, parameters: {curve: B-233}, source: IANA TLS Supported Groups 7 sect233r1}
+    ecdh-sect283k1: {identifiers: ['9', sect283k1], record_id: ecdh, parameters: {curve: K-283}, source: IANA TLS Supported Groups 9 sect283k1}
+    ecdh-sect283r1: {identifiers: ['10', sect283r1], record_id: ecdh, parameters: {curve: B-283}, source: IANA TLS Supported Groups 10 sect283r1}
+    ecdh-sect409k1: {identifiers: ['11', sect409k1], record_id: ecdh, parameters: {curve: K-409}, source: IANA TLS Supported Groups 11 sect409k1}
+    ecdh-sect409r1: {identifiers: ['12', sect409r1], record_id: ecdh, parameters: {curve: B-409}, source: IANA TLS Supported Groups 12 sect409r1}
+    ecdh-sect571k1: {identifiers: ['13', sect571k1], record_id: ecdh, parameters: {curve: K-571}, source: IANA TLS Supported Groups 13 sect571k1}
+    ecdh-sect571r1: {identifiers: ['14', sect571r1], record_id: ecdh, parameters: {curve: B-571}, source: IANA TLS Supported Groups 14 sect571r1}
+    ffdh-ffdhe2048: {identifiers: ['256', ffdhe2048, FFDHE2048], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}, source: IANA TLS Supported Groups 256 ffdhe2048 (RFC 7919)}
+    ffdh-ffdhe3072: {identifiers: ['257', ffdhe3072, FFDHE3072], record_id: ffdh, parameters: {p_bits: 3072, domain_parameters: safe-prime}, source: IANA TLS Supported Groups 257 ffdhe3072 (RFC 7919)}
+    ffdh-ffdhe4096: {identifiers: ['258', ffdhe4096, FFDHE4096], record_id: ffdh, parameters: {p_bits: 4096, domain_parameters: safe-prime}, source: IANA TLS Supported Groups 258 ffdhe4096 (RFC 7919)}
+    ffdh-ffdhe6144: {identifiers: ['259', ffdhe6144, FFDHE6144], record_id: ffdh, parameters: {p_bits: 6144, domain_parameters: safe-prime}, source: IANA TLS Supported Groups 259 ffdhe6144 (RFC 7919)}
+    ffdh-ffdhe8192: {identifiers: ['260', ffdhe8192, FFDHE8192], record_id: ffdh, parameters: {p_bits: 8192, domain_parameters: safe-prime}, source: IANA TLS Supported Groups 260 ffdhe8192 (RFC 7919)}
+    ml-kem-mlkem1024: {identifiers: ['514', MLKEM1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, source: IANA TLS Supported Groups 514 MLKEM1024}
+    ml-kem-mlkem512: {identifiers: ['512', MLKEM512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}, source: IANA TLS Supported Groups 512 MLKEM512}
+    ml-kem-mlkem768: {identifiers: ['513', MLKEM768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, source: IANA TLS Supported Groups 513 MLKEM768}
+    # hand-written: pre-standard Kyber draft group; must never inherit the ml-kem record; tier not_in_nist_catalog
+    secp256r1kyber768draft00: {identifiers: [SecP256r1Kyber768Draft00, '0x639a', '25498'], tier: not_in_nist_catalog, note: 'pre-standard Kyber, not ML-KEM (FIPS 203)', source: IANA TLS Supported Groups 25498/0x639a SecP256r1Kyber768Draft00 (draft-ietf-tls-hybrid-design)}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component catalog record ecdh parameter curve=P-256; composite note from catalog ecdh condition
+    secp256r1mlkem768: {identifiers: [SecP256r1MLKEM768, secp256r1MLKEM768, '0x11eb', '0x11EB', '4587'], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: secp256r1, record_id: ecdh, parameters: {curve: P-256}, tier: from_record}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.', source: IANA TLS Supported Groups 4587/0x11eb SecP256r1MLKEM768 (RFC 10024)}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-1024; classical component catalog record ecdh parameter curve=P-384; composite note from catalog ecdh condition
+    secp384r1mlkem1024: {identifiers: [SecP384r1MLKEM1024, secp384r1MLKEM1024, '0x11ed', '0x11ED', '4589'], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, classical_component: {identifier: secp384r1, record_id: ecdh, parameters: {curve: P-384}, tier: from_record}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.', source: IANA TLS Supported Groups 4589/0x11ed SecP384r1MLKEM1024 (RFC 10024)}
+    # hand-written: X25519/X448 alone special case; no catalog record; note text fixed by work order
+    x25519-alone: {identifiers: [X25519, x25519, '29'], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521)., source: 'IANA TLS Supported Groups registry: 29 x25519 (RFC 8446/7748); X25519 alone special case'}
+    # hand-written: pre-standard Kyber draft group; must never inherit the ml-kem record; tier not_in_nist_catalog
+    x25519kyber768draft00: {identifiers: [X25519Kyber768Draft00, '0x6399', '25497'], tier: not_in_nist_catalog, note: 'pre-standard Kyber, not ML-KEM (FIPS 203)', source: IANA TLS Supported Groups 25497/0x6399 X25519Kyber768Draft00 (draft-ietf-tls-hybrid-design)}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component X25519 alone has no catalog record (special case); composite note from catalog ecdh condition
+    x25519mlkem768: {identifiers: [X25519MLKEM768, x25519mlkem768, '0x11ec', '0x11EC', '4588'], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: X25519, tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.', source: IANA TLS Supported Groups 4588/0x11ec X25519MLKEM768 (RFC 10024)}
+    # hand-written: X25519/X448 alone special case; no catalog record; note text fixed by work order
+    x448-alone: {identifiers: [X448, x448, '30'], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521)., source: 'IANA TLS Supported Groups registry: 30 x448 (RFC 8446/7748); X448 alone special case'}
 
 tls_signature_schemes:
-  ecdsa-0x0403: {identifiers: ['0x0403', ecdsa_secp256r1_sha256], record_id: ecdsa, parameters: {curve: P-256}, with: [sha-256]}
-  ecdsa-0x0503: {identifiers: ['0x0503', ecdsa_secp384r1_sha384], record_id: ecdsa, parameters: {curve: P-384}, with: [sha-384]}
-  ecdsa-0x0603: {identifiers: ['0x0603', ecdsa_secp521r1_sha512], record_id: ecdsa, parameters: {curve: P-521}, with: [sha-512]}
-  eddsa-0x0807: {identifiers: ['0x0807', ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
-  eddsa-0x0808: {identifiers: ['0x0808', ed448], record_id: eddsa, parameters: {curve: edwards448}}
-  rsassa-pkcs1-v1_5-0x0401: {identifiers: ['0x0401', rsa_pkcs1_sha256], record_id: rsassa-pkcs1-v1_5, with: [sha-256]}
-  rsassa-pkcs1-v1_5-0x0501: {identifiers: ['0x0501', rsa_pkcs1_sha384], record_id: rsassa-pkcs1-v1_5, with: [sha-384]}
-  rsassa-pkcs1-v1_5-0x0601: {identifiers: ['0x0601', rsa_pkcs1_sha512], record_id: rsassa-pkcs1-v1_5, with: [sha-512]}
-  rsassa-pss-0x0804: {identifiers: ['0x0804', rsa_pss_rsae_sha256], record_id: rsassa-pss, with: [sha-256]}
-  rsassa-pss-0x0805: {identifiers: ['0x0805', rsa_pss_rsae_sha384], record_id: rsassa-pss, with: [sha-384]}
-  rsassa-pss-0x0806: {identifiers: ['0x0806', rsa_pss_rsae_sha512], record_id: rsassa-pss, with: [sha-512]}
-  rsassa-pss-0x0809: {identifiers: ['0x0809', rsa_pss_pss_sha256], record_id: rsassa-pss, with: [sha-256]}
-  rsassa-pss-0x080a: {identifiers: ['0x080a', rsa_pss_pss_sha384], record_id: rsassa-pss, with: [sha-384]}
-  rsassa-pss-0x080b: {identifiers: ['0x080b', rsa_pss_pss_sha512], record_id: rsassa-pss, with: [sha-512]}
-  ml-dsa-0x0904: {identifiers: ['0x0904', mldsa44, ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  ml-dsa-0x0905: {identifiers: ['0x0905', mldsa65, ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  ml-dsa-0x0906: {identifiers: ['0x0906', mldsa87, ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  slh-dsa-0x0911: {identifiers: ['0x0911', slhdsa_sha2_128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128s}}
-  slh-dsa-0x0912: {identifiers: ['0x0912', slhdsa_sha2_128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128f}}
-  slh-dsa-0x0913: {identifiers: ['0x0913', slhdsa_sha2_192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192s}}
-  slh-dsa-0x0914: {identifiers: ['0x0914', slhdsa_sha2_192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192f}}
-  slh-dsa-0x0915: {identifiers: ['0x0915', slhdsa_sha2_256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256s}, with: [sha-256]}
-  slh-dsa-0x0916: {identifiers: ['0x0916', slhdsa_sha2_256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256f}, with: [sha-256]}
-  slh-dsa-0x0917: {identifiers: ['0x0917', slhdsa_shake_128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128s}}
-  slh-dsa-0x0918: {identifiers: ['0x0918', slhdsa_shake_128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128f}}
-  slh-dsa-0x0919: {identifiers: ['0x0919', slhdsa_shake_192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192s}}
-  slh-dsa-0x091a: {identifiers: ['0x091a', slhdsa_shake_192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192f}}
-  slh-dsa-0x091b: {identifiers: ['0x091b', slhdsa_shake_256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256s}}
-  slh-dsa-0x091c: {identifiers: ['0x091c', slhdsa_shake_256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256f}}
-  # hand-written: catalog record rsassa-pkcs1-v1_5 (OID sha1WithRSAEncryption), parameter modulus_bits supplied by the key; TLS scheme code point is not in the catalog identifier block
-  rsassa-pkcs1-sha1-tls: {identifiers: ['0x0201', rsa_pkcs1_sha1], record_id: rsassa-pkcs1-v1_5, with: [sha-1]}
-  # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the key; RSA-SHA224 variant has no catalog identifier
-  rsassa-pkcs1-sha224: {identifiers: [rsa_pkcs1_sha224], record_id: rsassa-pkcs1-v1_5, with: [sha-224]}
-  # hand-written: catalog record ecdsa (catalog OID ecdsa-with-SHA224), parameter curve supplied by the certificate key; no TLS identifier alias in catalog
-  ecdsa-sha224: {identifiers: [ecdsa_sha224], record_id: ecdsa, with: [sha-224]}
-  # hand-written: catalog record dsa (all security strengths; no parameter); catalog lists id-dsa-with-sha256 OID only, not these names
-  dsa-sha-family: {identifiers: [dsa_sha1, dsa_sha224, dsa_sha256, dsa_sha384, dsa_sha512], record_id: dsa}
+  default_use: sign
+  entries:
+    # hand-written: catalog record dsa (all security strengths; no parameter); catalog lists id-dsa-with-sha256 OID only, not these names
+    dsa-sha-family: {identifiers: [dsa_sha1, dsa_sha224, dsa_sha256, dsa_sha384, dsa_sha512], record_id: dsa, source: 'IANA TLS SignatureScheme legacy DSA names; NIST catalog record dsa (all security strengths, no parameter)'}
+    ecdsa-0x0403: {identifiers: ['0x0403', ecdsa_secp256r1_sha256], record_id: ecdsa, parameters: {curve: P-256}, with: [sha-256]}
+    ecdsa-0x0503: {identifiers: ['0x0503', ecdsa_secp384r1_sha384], record_id: ecdsa, parameters: {curve: P-384}, with: [sha-384]}
+    ecdsa-0x0603: {identifiers: ['0x0603', ecdsa_secp521r1_sha512], record_id: ecdsa, parameters: {curve: P-521}, with: [sha-512]}
+    # hand-written: catalog record ecdsa (same rule as 0x0201): algorithm record plus hash record sha-1; parameter curve supplied by the issuer/leaf key; IANA TLS SignatureScheme 0x0203
+    ecdsa-sha1-tls: {identifiers: ['0x0203', ecdsa_sha1], record_id: ecdsa, with: [sha-1], source: 'IANA TLS SignatureScheme registry: 0x0203 ecdsa_sha1', requires: [curve]}
+    # hand-written: catalog record ecdsa plus hash record sha-224; parameter curve supplied by the issuer/leaf key; catalog OID ecdsa-with-SHA224
+    ecdsa-sha224: {identifiers: [ecdsa_sha224], record_id: ecdsa, with: [sha-224], source: NIST catalog OID identifier ecdsa-with-SHA224 (1.2.840.10045.4.3.1); OpenSSL trace label ecdsa_sha224, requires: [curve]}
+    # hand-written: catalog record ecdsa plus hash record sha-256; parameter curve supplied by the issuer/leaf key; pq-doctor source label
+    ecdsa-sha256: {identifiers: [ecdsa_sha256], record_id: ecdsa, with: [sha-256], source: NIST catalog OID identifier ecdsa-with-SHA256 (1.2.840.10045.4.3.2); pq-doctor src/lib.rs signature_scheme_name, requires: [curve]}
+    # hand-written: catalog record ecdsa plus hash record sha-384; parameter curve supplied by the issuer/leaf key; pq-doctor source label
+    ecdsa-sha384: {identifiers: [ecdsa_sha384], record_id: ecdsa, with: [sha-384], source: NIST catalog OID identifier ecdsa-with-SHA384 (1.2.840.10045.4.3.3); pq-doctor src/lib.rs signature_scheme_name, requires: [curve]}
+    # hand-written: catalog record ecdsa plus hash record sha-512; parameter curve supplied by the issuer/leaf key; pq-doctor source label
+    ecdsa-sha512: {identifiers: [ecdsa_sha512], record_id: ecdsa, with: [sha-512], source: NIST catalog OID identifier ecdsa-with-SHA512 (1.2.840.10045.4.3.4); pq-doctor src/lib.rs signature_scheme_name, requires: [curve]}
+    eddsa-0x0807: {identifiers: ['0x0807', ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
+    eddsa-0x0808: {identifiers: ['0x0808', ed448], record_id: eddsa, parameters: {curve: edwards448}}
+    ml-dsa-0x0904: {identifiers: ['0x0904', mldsa44, ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}, source: IANA TLS SignatureScheme 0x0904 mldsa44; pq-doctor src/lib.rs signature_scheme_name prints ML-DSA-44}
+    ml-dsa-0x0905: {identifiers: ['0x0905', mldsa65, ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}, source: IANA TLS SignatureScheme 0x0905 mldsa65; pq-doctor src/lib.rs signature_scheme_name prints ML-DSA-65}
+    ml-dsa-0x0906: {identifiers: ['0x0906', mldsa87, ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}, source: IANA TLS SignatureScheme 0x0906 mldsa87; pq-doctor src/lib.rs signature_scheme_name prints ML-DSA-87}
+    # hand-written: catalog record rsassa-pkcs1-v1_5 (same rule as 0x0203): algorithm record plus hash record sha-1; parameter modulus_bits supplied by the key; IANA TLS SignatureScheme 0x0201
+    rsassa-pkcs1-sha1-tls: {identifiers: ['0x0201', rsa_pkcs1_sha1], record_id: rsassa-pkcs1-v1_5, with: [sha-1], source: 'IANA TLS SignatureScheme registry: 0x0201 rsa_pkcs1_sha1', requires: [modulus_bits]}
+    # hand-written: catalog record rsassa-pkcs1-v1_5 plus hash record sha-224; parameter modulus_bits supplied by the key; legacy OpenSSL name from archived ClientHello traces
+    rsassa-pkcs1-sha224: {identifiers: [rsa_pkcs1_sha224], record_id: rsassa-pkcs1-v1_5, with: [sha-224], source: OpenSSL 3 ClientHello trace name in index/results/raw/2026-12-29 (0x0301 legacy rsa_pkcs1_sha224); catalog record rsassa-pkcs1-v1_5, requires: [modulus_bits]}
+    rsassa-pkcs1-v1_5-0x0401: {identifiers: ['0x0401', rsa_pkcs1_sha256], record_id: rsassa-pkcs1-v1_5, with: [sha-256], requires: [modulus_bits]}
+    rsassa-pkcs1-v1_5-0x0501: {identifiers: ['0x0501', rsa_pkcs1_sha384], record_id: rsassa-pkcs1-v1_5, with: [sha-384], requires: [modulus_bits]}
+    rsassa-pkcs1-v1_5-0x0601: {identifiers: ['0x0601', rsa_pkcs1_sha512], record_id: rsassa-pkcs1-v1_5, with: [sha-512], requires: [modulus_bits]}
+    rsassa-pss-0x0804: {identifiers: ['0x0804', rsa_pss_rsae_sha256], record_id: rsassa-pss, with: [sha-256], requires: [modulus_bits]}
+    rsassa-pss-0x0805: {identifiers: ['0x0805', rsa_pss_rsae_sha384], record_id: rsassa-pss, with: [sha-384], requires: [modulus_bits]}
+    rsassa-pss-0x0806: {identifiers: ['0x0806', rsa_pss_rsae_sha512], record_id: rsassa-pss, with: [sha-512], requires: [modulus_bits]}
+    rsassa-pss-0x0809: {identifiers: ['0x0809', rsa_pss_pss_sha256], record_id: rsassa-pss, with: [sha-256], requires: [modulus_bits]}
+    rsassa-pss-0x080a: {identifiers: ['0x080a', rsa_pss_pss_sha384], record_id: rsassa-pss, with: [sha-384], requires: [modulus_bits]}
+    rsassa-pss-0x080b: {identifiers: ['0x080b', rsa_pss_pss_sha512], record_id: rsassa-pss, with: [sha-512], requires: [modulus_bits]}
+    slh-dsa-0x0911: {identifiers: ['0x0911', slhdsa_sha2_128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128s}}
+    slh-dsa-0x0912: {identifiers: ['0x0912', slhdsa_sha2_128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128f}}
+    slh-dsa-0x0913: {identifiers: ['0x0913', slhdsa_sha2_192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192s}}
+    slh-dsa-0x0914: {identifiers: ['0x0914', slhdsa_sha2_192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192f}}
+    slh-dsa-0x0915: {identifiers: ['0x0915', slhdsa_sha2_256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256s}, with: [sha-256]}
+    slh-dsa-0x0916: {identifiers: ['0x0916', slhdsa_sha2_256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256f}, with: [sha-256]}
+    slh-dsa-0x0917: {identifiers: ['0x0917', slhdsa_shake_128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128s}}
+    slh-dsa-0x0918: {identifiers: ['0x0918', slhdsa_shake_128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128f}}
+    slh-dsa-0x0919: {identifiers: ['0x0919', slhdsa_shake_192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192s}}
+    slh-dsa-0x091a: {identifiers: ['0x091a', slhdsa_shake_192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192f}}
+    slh-dsa-0x091b: {identifiers: ['0x091b', slhdsa_shake_256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256s}}
+    slh-dsa-0x091c: {identifiers: ['0x091c', slhdsa_shake_256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256f}}
 
 certificate_key_types:
-  # hand-written: catalog record ecdsa parameter curve=P-192; pq-doctor key label EC P-192
-  ec-p-192: {identifiers: [EC P-192, P-192], record_id: ecdsa, parameters: {curve: P-192}}
-  # hand-written: catalog record ecdsa parameter curve=P-224; pq-doctor key label EC P-224
-  ec-p-224: {identifiers: [EC P-224, P-224], record_id: ecdsa, parameters: {curve: P-224}}
-  # hand-written: catalog record ecdsa parameter curve=P-256; pq-doctor key label EC P-256
-  ec-p-256: {identifiers: [EC P-256, P-256], record_id: ecdsa, parameters: {curve: P-256}}
-  # hand-written: catalog record ecdsa parameter curve=P-384; pq-doctor key label EC P-384
-  ec-p-384: {identifiers: [EC P-384, P-384], record_id: ecdsa, parameters: {curve: P-384}}
-  # hand-written: catalog record ecdsa parameter curve=P-521; pq-doctor key label EC P-521
-  ec-p-521: {identifiers: [EC P-521, P-521], record_id: ecdsa, parameters: {curve: P-521}}
-  # hand-written: catalog record eddsa parameter curve=edwards25519; pq-doctor key label Ed25519
-  ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
-  # hand-written: catalog record eddsa parameter curve=edwards448; pq-doctor key label Ed448
-  ed448: {identifiers: [Ed448], record_id: eddsa, parameters: {curve: edwards448}}
-  # hand-written: catalog record rsassa-pss (same status as rsassa-pkcs1-v1_5), parameter modulus_bits branch for 1024-bit RSA; pq-doctor key label RSA-1024
-  rsa-1024: {identifiers: [RSA-1024], record_id: rsassa-pss, parameters: {modulus_bits: {lt: 2048}}}
-  # hand-written: catalog record rsassa-pss (same status as rsassa-pkcs1-v1_5), parameter modulus_bits branch for 1536-bit RSA; pq-doctor key label RSA-1536
-  rsa-1536: {identifiers: [RSA-1536], record_id: rsassa-pss, parameters: {modulus_bits: {lt: 2048}}}
-  # hand-written: catalog record rsassa-pss (same status as rsassa-pkcs1-v1_5), parameter modulus_bits branch for 2048-bit RSA; pq-doctor key label RSA-2048
-  rsa-2048: {identifiers: [RSA-2048], record_id: rsassa-pss, parameters: {modulus_bits: {gte: 2048}}}
-  # hand-written: catalog record rsassa-pss (same status as rsassa-pkcs1-v1_5), parameter modulus_bits branch for 3072-bit RSA; pq-doctor key label RSA-3072
-  rsa-3072: {identifiers: [RSA-3072], record_id: rsassa-pss, parameters: {modulus_bits: {gte: 2048}}}
-  # hand-written: catalog record rsassa-pss (same status as rsassa-pkcs1-v1_5), parameter modulus_bits branch for 4096-bit RSA; pq-doctor key label RSA-4096
-  rsa-4096: {identifiers: [RSA-4096], record_id: rsassa-pss, parameters: {modulus_bits: {gte: 2048}}}
-  # hand-written: catalog record rsassa-pss (same status as rsassa-pkcs1-v1_5), parameter modulus_bits branch for 8192-bit RSA; pq-doctor key label RSA-8192
-  rsa-8192: {identifiers: [RSA-8192], record_id: rsassa-pss, parameters: {modulus_bits: {gte: 2048}}}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-44; pq-doctor key label ML-DSA-44
-  ml-dsa-44: {identifiers: [ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-65; pq-doctor key label ML-DSA-65
-  ml-dsa-65: {identifiers: [ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-87; pq-doctor key label ML-DSA-87
-  ml-dsa-87: {identifiers: [ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-512; pq-doctor key label ML-KEM-512
-  ml-kem-512: {identifiers: [ML-KEM-512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; pq-doctor key label ML-KEM-768
-  ml-kem-768: {identifiers: [ML-KEM-768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-1024; pq-doctor key label ML-KEM-1024
-  ml-kem-1024: {identifiers: [ML-KEM-1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
-  # hand-written: catalog record dsa (no parameter); pq-doctor key label DSA
-  dsa: {identifiers: [DSA], record_id: dsa}
-  # hand-written: catalog record slh-dsa (no parameter); pq-doctor key label SLH-DSA
-  slh-dsa: {identifiers: [SLH-DSA], record_id: slh-dsa}
+  default_use: sign
+  entries:
+    # hand-written: catalog record dsa (no parameter); pq-doctor key label DSA
+    dsa: {identifiers: [DSA], record_id: dsa, source: 'IANA SSH Public Key Algorithm Names: ssh-dss (RFC 4253); NIST catalog record dsa (no parameter); pq-doctor key label DSA'}
+    # hand-written: catalog record ecdsa parameter curve=P-192; pq-doctor key label EC P-192
+    ec-p-192: {identifiers: [EC P-192, P-192], record_id: ecdsa, parameters: {curve: P-192}, source: IANA TLS Supported Groups 19 secp192r1; NIST catalog record ecdsa parameter curve=P-192; pq-doctor src/cert.rs key_label EC P-192}
+    # hand-written: catalog record ecdsa parameter curve=P-224; pq-doctor key label EC P-224
+    ec-p-224: {identifiers: [EC P-224, P-224], record_id: ecdsa, parameters: {curve: P-224}, source: IANA TLS Supported Groups 21 secp224r1; NIST catalog record ecdsa parameter curve=P-224; pq-doctor src/cert.rs key_label EC P-224}
+    # hand-written: catalog record ecdsa parameter curve=P-256; pq-doctor key label EC P-256
+    ec-p-256: {identifiers: [EC P-256, P-256], record_id: ecdsa, parameters: {curve: P-256}, source: IANA TLS Supported Groups 23 secp256r1; NIST catalog record ecdsa parameter curve=P-256; pq-doctor src/cert.rs key_label EC P-256}
+    # hand-written: catalog record ecdsa parameter curve=P-384; pq-doctor key label EC P-384
+    ec-p-384: {identifiers: [EC P-384, P-384], record_id: ecdsa, parameters: {curve: P-384}, source: IANA TLS Supported Groups 24 secp384r1; NIST catalog record ecdsa parameter curve=P-384; pq-doctor src/cert.rs key_label EC P-384}
+    # hand-written: catalog record ecdsa parameter curve=P-521; pq-doctor key label EC P-521
+    ec-p-521: {identifiers: [EC P-521, P-521], record_id: ecdsa, parameters: {curve: P-521}, source: IANA TLS Supported Groups 25 secp521r1; NIST catalog record ecdsa parameter curve=P-521; pq-doctor src/cert.rs key_label EC P-521}
+    # hand-written: catalog record eddsa parameter curve=edwards25519; pq-doctor key label Ed25519
+    ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}, source: IANA TLS SignatureScheme 0x0807 ed25519; NIST catalog record eddsa parameter curve=edwards25519; pq-doctor key label Ed25519}
+    # hand-written: catalog record eddsa parameter curve=edwards448; pq-doctor key label Ed448
+    ed448: {identifiers: [Ed448], record_id: eddsa, parameters: {curve: edwards448}, source: IANA TLS SignatureScheme 0x0808 ed448; NIST catalog record eddsa parameter curve=edwards448; pq-doctor key label Ed448}
+    # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-44; pq-doctor key label ML-DSA-44
+    ml-dsa-44: {identifiers: [ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}, source: IANA TLS SignatureScheme 0x0904 mldsa44; NIST catalog record ml-dsa parameter parameter_set=ML-DSA-44; pq-doctor key label ML-DSA-44}
+    # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-65; pq-doctor key label ML-DSA-65
+    ml-dsa-65: {identifiers: [ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}, source: IANA TLS SignatureScheme 0x0905 mldsa65; NIST catalog record ml-dsa parameter parameter_set=ML-DSA-65; pq-doctor key label ML-DSA-65}
+    # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-87; pq-doctor key label ML-DSA-87
+    ml-dsa-87: {identifiers: [ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}, source: IANA TLS SignatureScheme 0x0906 mldsa87; NIST catalog record ml-dsa parameter parameter_set=ML-DSA-87; pq-doctor key label ML-DSA-87}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-1024; pq-doctor key label ML-KEM-1024
+    ml-kem-1024: {identifiers: [ML-KEM-1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, source: NIST catalog record ml-kem parameter parameter_set=ML-KEM-1024; pq-doctor key label ML-KEM-1024}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-512; pq-doctor key label ML-KEM-512
+    ml-kem-512: {identifiers: [ML-KEM-512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}, source: NIST catalog record ml-kem parameter parameter_set=ML-KEM-512; pq-doctor key label ML-KEM-512}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; pq-doctor key label ML-KEM-768
+    ml-kem-768: {identifiers: [ML-KEM-768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, source: NIST catalog record ml-kem parameter parameter_set=ML-KEM-768; pq-doctor key label ML-KEM-768}
+    # hand-written: catalog record slh-dsa (no parameter); pq-doctor key label SLH-DSA
+    slh-dsa: {identifiers: [SLH-DSA], record_id: slh-dsa, source: IANA TLS SignatureScheme SLH-DSA range 0x0911-0x091c (RFC 9909); NIST catalog record slh-dsa (no parameter)}
+  rules:
+    - pattern: '^RSA-([0-9]+)$'
+      record_id: rsassa-pss
+      parameter: modulus_bits
+      value: '$1'
+      source: 'NIST catalog record rsassa-pss parameters modulus_bits (gte/lt 2048); pq-doctor src/cert.rs key_label prints RSA-<bits>'
+      note: 'integer captured from RSA-<bits>; never assume 2048'
 
 certificate_signature_algorithms:
-  # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
-  ecdsa-with-sha224: {identifiers: [ecdsa-with-SHA224], record_id: ecdsa, with: [sha-224]}
-  # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
-  ecdsa-with-sha256: {identifiers: [ecdsa-with-SHA256], record_id: ecdsa, with: [sha-256]}
-  # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
-  ecdsa-with-sha384: {identifiers: [ecdsa-with-SHA384], record_id: ecdsa, with: [sha-384]}
-  # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
-  ecdsa-with-sha512: {identifiers: [ecdsa-with-SHA512], record_id: ecdsa, with: [sha-512]}
-  # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
-  sha1withrsaencryption: {identifiers: [sha1WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-1]}
-  # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
-  sha256withrsaencryption: {identifiers: [sha256WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-256]}
-  # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
-  sha384withrsaencryption: {identifiers: [sha384WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-384]}
-  # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
-  sha512withrsaencryption: {identifiers: [sha512WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-512]}
-  # hand-written: catalog OID id-RSASSA-PSS (1.2.840.113549.1.1.10), record rsassa-pss, parameter modulus_bits supplied by the certificate key
-  rsassa-pss: {identifiers: [RSASSA-PSS], record_id: rsassa-pss}
-  # catalog identifier: oid name id-Ed25519 in record eddsa, parameter curve=edwards25519; pq-doctor prints Ed25519
-  ed25519: {identifiers: [Ed25519, id-Ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
-  # catalog identifier: oid name id-Ed448 in record eddsa, parameter curve=edwards448; pq-doctor prints Ed448
-  ed448: {identifiers: [Ed448, id-Ed448], record_id: eddsa, parameters: {curve: edwards448}}
-  # catalog identifier: oid name id-ml-dsa-44 in record ml-dsa, parameter parameter_set=ML-DSA-44; pq-doctor prints ML-DSA-44
-  ml-dsa-44: {identifiers: [ML-DSA-44, id-ml-dsa-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  # catalog identifier: oid name id-ml-dsa-65 in record ml-dsa, parameter parameter_set=ML-DSA-65; pq-doctor prints ML-DSA-65
-  ml-dsa-65: {identifiers: [ML-DSA-65, id-ml-dsa-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  # catalog identifier: oid name id-ml-dsa-87 in record ml-dsa, parameter parameter_set=ML-DSA-87; pq-doctor prints ML-DSA-87
-  ml-dsa-87: {identifiers: [ML-DSA-87, id-ml-dsa-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  # catalog identifier: oid name id-dsa-with-sha256 in record dsa; pq-doctor prints DSA
-  dsa: {identifiers: [DSA, id-dsa-with-sha256], record_id: dsa}
+  default_use: sign
+  entries:
+    # catalog identifier: oid name id-dsa-with-sha256 in record dsa; pq-doctor prints DSA
+    dsa: {identifiers: [DSA, id-dsa-with-sha256], record_id: dsa, source: IANA TLS SignatureScheme legacy DSA names; NIST catalog OID id-dsa-with-sha256}
+    # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
+    ecdsa-with-sha224: {identifiers: [ecdsa-with-SHA224], record_id: ecdsa, with: [sha-224], source: NIST catalog OID identifier ecdsa-with-SHA224 in record ecdsa, requires: [curve]}
+    # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
+    ecdsa-with-sha256: {identifiers: [ecdsa-with-SHA256], record_id: ecdsa, with: [sha-256], source: NIST catalog OID identifier ecdsa-with-SHA256 in record ecdsa, requires: [curve]}
+    # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
+    ecdsa-with-sha384: {identifiers: [ecdsa-with-SHA384], record_id: ecdsa, with: [sha-384], source: NIST catalog OID identifier ecdsa-with-SHA384 in record ecdsa, requires: [curve]}
+    # catalog identifier: oid name in record ecdsa; parameter curve supplied by the certificate key
+    ecdsa-with-sha512: {identifiers: [ecdsa-with-SHA512], record_id: ecdsa, with: [sha-512], source: NIST catalog OID identifier ecdsa-with-SHA512 in record ecdsa, requires: [curve]}
+    # catalog identifier: oid name id-Ed25519 in record eddsa, parameter curve=edwards25519; pq-doctor prints Ed25519
+    ed25519: {identifiers: [Ed25519, id-Ed25519], record_id: eddsa, parameters: {curve: edwards25519}, source: IANA TLS SignatureScheme 0x0807 ed25519; NIST catalog OID id-Ed25519 (1.3.101.112)}
+    # catalog identifier: oid name id-Ed448 in record eddsa, parameter curve=edwards448; pq-doctor prints Ed448
+    ed448: {identifiers: [Ed448, id-Ed448], record_id: eddsa, parameters: {curve: edwards448}, source: IANA TLS SignatureScheme 0x0808 ed448; NIST catalog OID id-Ed448 (1.3.101.113)}
+    # catalog identifier: oid name id-ml-dsa-44 in record ml-dsa, parameter parameter_set=ML-DSA-44; pq-doctor prints ML-DSA-44
+    ml-dsa-44: {identifiers: [ML-DSA-44, id-ml-dsa-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}, source: IANA TLS SignatureScheme 0x0904; NIST catalog OID id-ml-dsa-44}
+    # catalog identifier: oid name id-ml-dsa-65 in record ml-dsa, parameter parameter_set=ML-DSA-65; pq-doctor prints ML-DSA-65
+    ml-dsa-65: {identifiers: [ML-DSA-65, id-ml-dsa-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}, source: IANA TLS SignatureScheme 0x0905; NIST catalog OID id-ml-dsa-65}
+    # catalog identifier: oid name id-ml-dsa-87 in record ml-dsa, parameter parameter_set=ML-DSA-87; pq-doctor prints ML-DSA-87
+    ml-dsa-87: {identifiers: [ML-DSA-87, id-ml-dsa-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}, source: IANA TLS SignatureScheme 0x0906; NIST catalog OID id-ml-dsa-87}
+    # hand-written: catalog OID id-RSASSA-PSS (1.2.840.113549.1.1.10), record rsassa-pss, parameter modulus_bits supplied by the certificate key
+    rsassa-pss: {identifiers: [RSASSA-PSS], record_id: rsassa-pss, source: NIST catalog OID identifier id-RSASSA-PSS (1.2.840.113549.1.1.10); pq-doctor src/cert.rs signature_algorithm, requires: [modulus_bits]}
+    # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
+    sha1withrsaencryption: {identifiers: [sha1WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-1], source: NIST catalog OID identifier sha1WithRSAEncryption in record rsassa-pkcs1-v1_5, requires: [modulus_bits]}
+    # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
+    sha256withrsaencryption: {identifiers: [sha256WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-256], source: NIST catalog OID identifier sha256WithRSAEncryption in record rsassa-pkcs1-v1_5, requires: [modulus_bits]}
+    # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
+    sha384withrsaencryption: {identifiers: [sha384WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-384], source: NIST catalog OID identifier sha384WithRSAEncryption in record rsassa-pkcs1-v1_5, requires: [modulus_bits]}
+    # catalog identifier: oid name in record rsassa-pkcs1-v1_5; parameter modulus_bits supplied by the certificate key
+    sha512withrsaencryption: {identifiers: [sha512WithRSAEncryption], record_id: rsassa-pkcs1-v1_5, with: [sha-512], source: NIST catalog OID identifier sha512WithRSAEncryption in record rsassa-pkcs1-v1_5, requires: [modulus_bits]}
 
 handshake_signature_algorithms:
-  # hand-written: catalog record ecdsa parameter curve=P-256 and with=sha-256; pq-doctor handshake signature label ECDSA_NISTP256_SHA256
-  ecdsa-nistp256-sha256: {identifiers: [ECDSA_NISTP256_SHA256], record_id: ecdsa, parameters: {curve: P-256}, with: [sha-256]}
-  # hand-written: catalog record ecdsa parameter curve=P-384 and with=sha-384; pq-doctor handshake signature label ECDSA_NISTP384_SHA384
-  ecdsa-nistp384-sha384: {identifiers: [ECDSA_NISTP384_SHA384], record_id: ecdsa, parameters: {curve: P-384}, with: [sha-384]}
-  # hand-written: catalog record ecdsa parameter curve=P-521 and with=sha-512; pq-doctor handshake signature label ECDSA_NISTP521_SHA512
-  ecdsa-nistp521-sha512: {identifiers: [ECDSA_NISTP521_SHA512], record_id: ecdsa, parameters: {curve: P-521}, with: [sha-512]}
-  # hand-written: catalog record rsassa-pss, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PSS_SHA256
-  rsa-pss-sha256: {identifiers: [RSA_PSS_SHA256], record_id: rsassa-pss, with: [sha-256]}
-  # hand-written: catalog record rsassa-pss, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PSS_SHA384
-  rsa-pss-sha384: {identifiers: [RSA_PSS_SHA384], record_id: rsassa-pss, with: [sha-384]}
-  # hand-written: catalog record rsassa-pss, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PSS_SHA512
-  rsa-pss-sha512: {identifiers: [RSA_PSS_SHA512], record_id: rsassa-pss, with: [sha-512]}
-  # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PKCS1_SHA256
-  rsa-pkcs1-sha256: {identifiers: [RSA_PKCS1_SHA256], record_id: rsassa-pkcs1-v1_5, with: [sha-256]}
-  # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PKCS1_SHA384
-  rsa-pkcs1-sha384: {identifiers: [RSA_PKCS1_SHA384], record_id: rsassa-pkcs1-v1_5, with: [sha-384]}
-  # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PKCS1_SHA512
-  rsa-pkcs1-sha512: {identifiers: [RSA_PKCS1_SHA512], record_id: rsassa-pkcs1-v1_5, with: [sha-512]}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-44; pq-doctor handshake signature label
-  ml-dsa-44: {identifiers: [ML-DSA-44, ML_DSA_44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-65; pq-doctor handshake signature label
-  ml-dsa-65: {identifiers: [ML-DSA-65, ML_DSA_65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-87; pq-doctor handshake signature label
-  ml-dsa-87: {identifiers: [ML-DSA-87, ML_DSA_87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  # hand-written: catalog record eddsa parameter curve=edwards25519; pq-doctor handshake signature label Ed25519
-  ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
+  default_use: sign
+  entries:
+    # hand-written: catalog record ecdsa parameter curve=P-256 and with=sha-256; pq-doctor handshake signature label ECDSA_NISTP256_SHA256
+    ecdsa-nistp256-sha256: {identifiers: [ECDSA_NISTP256_SHA256], record_id: ecdsa, parameters: {curve: P-256}, with: [sha-256], source: IANA TLS SignatureScheme 0x0403 ecdsa_secp256r1_sha256; pq-doctor handshake signature label ECDSA_NISTP256_SHA256}
+    # hand-written: catalog record ecdsa parameter curve=P-384 and with=sha-384; pq-doctor handshake signature label ECDSA_NISTP384_SHA384
+    ecdsa-nistp384-sha384: {identifiers: [ECDSA_NISTP384_SHA384], record_id: ecdsa, parameters: {curve: P-384}, with: [sha-384], source: IANA TLS SignatureScheme 0x0503 ecdsa_secp384r1_sha384; pq-doctor handshake signature label ECDSA_NISTP384_SHA384}
+    # hand-written: catalog record ecdsa parameter curve=P-521 and with=sha-512; pq-doctor handshake signature label ECDSA_NISTP521_SHA512
+    ecdsa-nistp521-sha512: {identifiers: [ECDSA_NISTP521_SHA512], record_id: ecdsa, parameters: {curve: P-521}, with: [sha-512], source: IANA TLS SignatureScheme 0x0603 ecdsa_secp521r1_sha512; pq-doctor handshake signature label ECDSA_NISTP521_SHA512}
+    # hand-written: catalog record eddsa parameter curve=edwards25519; pq-doctor handshake signature label Ed25519
+    ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}, source: IANA TLS SignatureScheme 0x0807 ed25519; pq-doctor handshake signature label Ed25519}
+    # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-44; pq-doctor handshake signature label
+    ml-dsa-44: {identifiers: [ML-DSA-44, ML_DSA_44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}, source: IANA TLS SignatureScheme 0x0904; pq-doctor handshake signature label}
+    # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-65; pq-doctor handshake signature label
+    ml-dsa-65: {identifiers: [ML-DSA-65, ML_DSA_65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}, source: IANA TLS SignatureScheme 0x0905; pq-doctor handshake signature label}
+    # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-87; pq-doctor handshake signature label
+    ml-dsa-87: {identifiers: [ML-DSA-87, ML_DSA_87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}, source: IANA TLS SignatureScheme 0x0906; pq-doctor handshake signature label}
+    # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PKCS1_SHA256
+    rsa-pkcs1-sha256: {identifiers: [RSA_PKCS1_SHA256], record_id: rsassa-pkcs1-v1_5, with: [sha-256], source: IANA TLS SignatureScheme 0x0401 rsa_pkcs1_sha256; pq-doctor handshake signature label RSA_PKCS1_SHA256, requires: [modulus_bits]}
+    # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PKCS1_SHA384
+    rsa-pkcs1-sha384: {identifiers: [RSA_PKCS1_SHA384], record_id: rsassa-pkcs1-v1_5, with: [sha-384], source: IANA TLS SignatureScheme 0x0501 rsa_pkcs1_sha384; pq-doctor handshake signature label RSA_PKCS1_SHA384, requires: [modulus_bits]}
+    # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PKCS1_SHA512
+    rsa-pkcs1-sha512: {identifiers: [RSA_PKCS1_SHA512], record_id: rsassa-pkcs1-v1_5, with: [sha-512], source: IANA TLS SignatureScheme 0x0601 rsa_pkcs1_sha512; pq-doctor handshake signature label RSA_PKCS1_SHA512, requires: [modulus_bits]}
+    # hand-written: catalog record rsassa-pss, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PSS_SHA256
+    rsa-pss-sha256: {identifiers: [RSA_PSS_SHA256], record_id: rsassa-pss, with: [sha-256], source: IANA TLS SignatureScheme 0x0804 rsa_pss_rsae_sha256; pq-doctor handshake signature label RSA_PSS_SHA256, requires: [modulus_bits]}
+    # hand-written: catalog record rsassa-pss, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PSS_SHA384
+    rsa-pss-sha384: {identifiers: [RSA_PSS_SHA384], record_id: rsassa-pss, with: [sha-384], source: IANA TLS SignatureScheme 0x0805 rsa_pss_rsae_sha384; pq-doctor handshake signature label RSA_PSS_SHA384, requires: [modulus_bits]}
+    # hand-written: catalog record rsassa-pss, parameter modulus_bits supplied by the certificate key; pq-doctor handshake signature label RSA_PSS_SHA512
+    rsa-pss-sha512: {identifiers: [RSA_PSS_SHA512], record_id: rsassa-pss, with: [sha-512], source: IANA TLS SignatureScheme 0x0806 rsa_pss_rsae_sha512; pq-doctor handshake signature label RSA_PSS_SHA512, requires: [modulus_bits]}
 
 ssh_kex_methods:
-  # hand-written: X25519 alone has no catalog record (special case); note text fixed by work order
-  curve25519-sha256: {identifiers: [curve25519-sha256, curve25519-sha256@libssh.org], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component X25519 alone has no catalog record; composite note from catalog ecdh condition
-  mlkem768x25519-sha256: {identifiers: [mlkem768x25519-sha256], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: X25519, tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.'}
-  # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-1024; classical component catalog record ecdh parameter curve=P-384; composite note from catalog ecdh condition
-  mlkem1024nistp384-sha384: {identifiers: [mlkem1024nistp384-sha384], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, classical_component: {identifier: secp384r1, record_id: ecdh, parameters: {curve: P-384}, tier: from_record}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.'}
-  # hand-written: sntrup761 special case; no catalog record; note fixed by work order
-  sntrup761: {identifiers: [sntrup761x25519-sha512, sntrup761x25519-sha512@openssh.com], tier: not_in_nist_catalog, note: sntrup761 is not in the NIST catalog.}
-  # hand-written: catalog record ffdh parameters p_bits=768 and domain_parameters=safe-prime (SSH method diffie-hellman-group1-sha1)
-  diffie-hellman-group1-sha1: {identifiers: [diffie-hellman-group1-sha1], record_id: ffdh, parameters: {p_bits: 768, domain_parameters: safe-prime}}
-  # hand-written: catalog record ffdh parameters p_bits=2048 and domain_parameters=safe-prime (SSH method diffie-hellman-group14-sha1)
-  diffie-hellman-group14-sha1: {identifiers: [diffie-hellman-group14-sha1], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}}
-  # hand-written: catalog record ffdh parameters p_bits=2048 and domain_parameters=safe-prime (SSH method diffie-hellman-group14-sha256)
-  diffie-hellman-group14-sha256: {identifiers: [diffie-hellman-group14-sha256], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}}
-  # hand-written: catalog record ffdh parameters p_bits=4096 and domain_parameters=safe-prime (SSH method diffie-hellman-group16-sha512)
-  diffie-hellman-group16-sha512: {identifiers: [diffie-hellman-group16-sha512], record_id: ffdh, parameters: {p_bits: 4096, domain_parameters: safe-prime}}
-  # hand-written: catalog record ffdh parameters p_bits=8192 and domain_parameters=safe-prime (SSH method diffie-hellman-group18-sha512)
-  diffie-hellman-group18-sha512: {identifiers: [diffie-hellman-group18-sha512], record_id: ffdh, parameters: {p_bits: 8192, domain_parameters: safe-prime}}
-  # hand-written: catalog record ecdh parameter curve=P-256 (SSH method ecdh-sha2-nistp256)
-  ecdh-sha2-nistp256: {identifiers: [ecdh-sha2-nistp256], record_id: ecdh, parameters: {curve: P-256}}
-  # hand-written: catalog record ecdh parameter curve=P-384 (SSH method ecdh-sha2-nistp384)
-  ecdh-sha2-nistp384: {identifiers: [ecdh-sha2-nistp384], record_id: ecdh, parameters: {curve: P-384}}
-  # hand-written: catalog record ecdh parameter curve=P-521 (SSH method ecdh-sha2-nistp521)
-  ecdh-sha2-nistp521: {identifiers: [ecdh-sha2-nistp521], record_id: ecdh, parameters: {curve: P-521}}
+  default_use: ke-initiate
+  entries:
+    # hand-written: X25519 alone has no catalog record (special case); note text fixed by work order
+    curve25519-sha256: {identifiers: [curve25519-sha256, curve25519-sha256@libssh.org], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521)., source: 'IANA SSH Key Exchange Method Names registry: curve25519-sha256 (RFC 8731); @libssh.org spelling in OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: X448 alone has no catalog record (special case); note text fixed by work order
+    curve448-sha512: {identifiers: [curve448-sha512], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521)., source: 'IANA SSH Key Exchange Method Names registry: curve448-sha512 (RFC 8731)'}
+    # hand-written: catalog record ffdh parameter domain_parameters=safe-prime; p_bits is negotiated by GEX, so requires p_bits (RFC 4419)
+    diffie-hellman-group-exchange: {identifiers: [diffie-hellman-group-exchange-sha1, diffie-hellman-group-exchange-sha256], record_id: ffdh, parameters: {domain_parameters: safe-prime}, requires: [p_bits], source: 'IANA SSH Key Exchange Method Names registry: diffie-hellman-group-exchange-sha1/sha256 (RFC 4419)'}
+    # hand-written: catalog record ffdh parameters p_bits=1024 and domain_parameters=safe-prime (SSH method diffie-hellman-group1-sha1)
+    diffie-hellman-group1-sha1: {identifiers: [diffie-hellman-group1-sha1], record_id: ffdh, parameters: {p_bits: 1024, domain_parameters: safe-prime}, source: 'IANA SSH Key Exchange Method Names registry: diffie-hellman-group1-sha1 (RFC 4253/8268/8731); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ffdh parameters p_bits=2048 and domain_parameters=safe-prime (SSH method diffie-hellman-group14-sha1)
+    diffie-hellman-group14-sha1: {identifiers: [diffie-hellman-group14-sha1], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}, source: 'IANA SSH Key Exchange Method Names registry: diffie-hellman-group14-sha1 (RFC 4253/8268/8731); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ffdh parameters p_bits=2048 and domain_parameters=safe-prime (SSH method diffie-hellman-group14-sha256)
+    diffie-hellman-group14-sha256: {identifiers: [diffie-hellman-group14-sha256], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}, source: 'IANA SSH Key Exchange Method Names registry: diffie-hellman-group14-sha256 (RFC 4253/8268/8731); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ffdh parameters p_bits=4096 and domain_parameters=safe-prime (SSH method diffie-hellman-group16-sha512)
+    diffie-hellman-group16-sha512: {identifiers: [diffie-hellman-group16-sha512], record_id: ffdh, parameters: {p_bits: 4096, domain_parameters: safe-prime}, source: 'IANA SSH Key Exchange Method Names registry: diffie-hellman-group16-sha512 (RFC 4253/8268/8731); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ffdh parameters p_bits=8192 and domain_parameters=safe-prime (SSH method diffie-hellman-group18-sha512)
+    diffie-hellman-group18-sha512: {identifiers: [diffie-hellman-group18-sha512], record_id: ffdh, parameters: {p_bits: 8192, domain_parameters: safe-prime}, source: 'IANA SSH Key Exchange Method Names registry: diffie-hellman-group18-sha512 (RFC 4253/8268/8731); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ecdh parameter curve=P-256 (SSH method ecdh-sha2-nistp256)
+    ecdh-sha2-nistp256: {identifiers: [ecdh-sha2-nistp256], record_id: ecdh, parameters: {curve: P-256}, source: 'IANA SSH Key Exchange Method Names registry: ecdh-sha2-nistp256 (RFC 5656); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ecdh parameter curve=P-384 (SSH method ecdh-sha2-nistp384)
+    ecdh-sha2-nistp384: {identifiers: [ecdh-sha2-nistp384], record_id: ecdh, parameters: {curve: P-384}, source: 'IANA SSH Key Exchange Method Names registry: ecdh-sha2-nistp384 (RFC 5656); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ecdh parameter curve=P-521 (SSH method ecdh-sha2-nistp521)
+    ecdh-sha2-nistp521: {identifiers: [ecdh-sha2-nistp521], record_id: ecdh, parameters: {curve: P-521}, source: 'IANA SSH Key Exchange Method Names registry: ecdh-sha2-nistp521 (RFC 5656); OpenSSH 10.6p1 ssh -Q kex'}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-1024; pure ML-KEM, no classical component; named IANA draft-harrison-sshm-mlkem-04
+    mlkem1024-sha384: {identifiers: [mlkem1024-sha384], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, source: 'IANA SSH Key Exchange Method Names registry: mlkem1024-sha384 (draft-harrison-sshm-mlkem-04)'}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-1024; classical component catalog record ecdh parameter curve=P-384; composite note from catalog ecdh condition
+    mlkem1024nistp384-sha384: {identifiers: [mlkem1024nistp384-sha384], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, classical_component: {identifier: secp384r1, record_id: ecdh, parameters: {curve: P-384}, tier: from_record}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.', source: 'IANA SSH Key Exchange Method Names registry: mlkem1024nistp384-sha384 (RFC 10042)'}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component catalog record ecdh parameter curve=P-256; composite note from catalog ecdh condition
+    mlkem768nistp256-sha256: {identifiers: [mlkem768nistp256-sha256], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: secp256r1, record_id: ecdh, parameters: {curve: P-256}, tier: from_record}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.', source: 'IANA SSH Key Exchange Method Names registry: mlkem768nistp256-sha256 (RFC 10042)'}
+    # hand-written: catalog record ml-kem parameter parameter_set=ML-KEM-768; classical component X25519 alone has no catalog record; composite note from catalog ecdh condition
+    mlkem768x25519-sha256: {identifiers: [mlkem768x25519-sha256], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, classical_component: {identifier: X25519, tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}, note: 'After initiation is disallowed, the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme.', source: 'IANA SSH Key Exchange Method Names registry: mlkem768x25519-sha256 (RFC 10042)'}
+    # hand-written: sntrup761 special case; no catalog record; note fixed by work order
+    sntrup761: {identifiers: [sntrup761x25519-sha512, sntrup761x25519-sha512@openssh.com], tier: not_in_nist_catalog, note: sntrup761 is not in the NIST catalog., source: 'IANA SSH Key Exchange Method Names registry: sntrup761x25519-sha512 (RFC 9941); @openssh.com spelling in OpenSSH 10.6p1 ssh -Q kex'}
 
 ssh_host_key_types:
-  # hand-written: catalog record eddsa parameter curve=edwards25519 (SSH host key types)
-  ssh-ed25519: {identifiers: [ssh-ed25519, sk-ssh-ed25519@openssh.com], record_id: eddsa, parameters: {curve: edwards25519}}
-  # hand-written: catalog record eddsa parameter curve=edwards448
-  ssh-ed448: {identifiers: [ssh-ed448], record_id: eddsa, parameters: {curve: edwards448}}
-  # hand-written: catalog record ecdsa parameter curve=P-256 (SSH host key type)
-  ecdsa-nistp256: {identifiers: [ecdsa-sha2-nistp256, sk-ecdsa-sha2-nistp256@openssh.com], record_id: ecdsa, parameters: {curve: P-256}}
-  # hand-written: catalog record ecdsa parameter curve=P-384 (SSH host key type)
-  ecdsa-nistp384: {identifiers: [ecdsa-sha2-nistp384], record_id: ecdsa, parameters: {curve: P-384}}
-  # hand-written: catalog record ecdsa parameter curve=P-521 (SSH host key type)
-  ecdsa-nistp521: {identifiers: [ecdsa-sha2-nistp521], record_id: ecdsa, parameters: {curve: P-521}}
-  # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the SSH key; rsa-sha2-256 uses RSASSA-PKCS1-v1_5 with SHA-256
-  rsa-sha2-256: {identifiers: [rsa-sha2-256], record_id: rsassa-pkcs1-v1_5, with: [sha-256]}
-  # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the SSH key; rsa-sha2-512 uses RSASSA-PKCS1-v1_5 with SHA-512
-  rsa-sha2-512: {identifiers: [rsa-sha2-512], record_id: rsassa-pkcs1-v1_5, with: [sha-512]}
-  # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the SSH key; ssh-rsa uses RSASSA-PKCS1-v1_5 with SHA-1
-  ssh-rsa: {identifiers: [ssh-rsa], record_id: rsassa-pkcs1-v1_5, with: [sha-1]}
-  # hand-written: catalog record dsa all security strengths (no parameter)
-  ssh-dss: {identifiers: [ssh-dss], record_id: dsa}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-44; classical component catalog record eddsa parameter curve=edwards25519; dual signature note from catalog ecdsa condition
-  ssh-mldsa44-ed25519: {identifiers: [ssh-mldsa44-ed25519], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}, classical_component: {identifier: ed25519, record_id: eddsa, parameters: {curve: edwards25519}, tier: from_record}, note: 'After signature generation is disallowed, the algorithm can still be one component of a dual signature, as long as at least one other component algorithm is approved for signature generation.'}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-65 (SSH host key type)
-  ssh-mldsa65: {identifiers: [ssh-mldsa65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-87 (SSH host key type)
-  ssh-mldsa87: {identifiers: [ssh-mldsa87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
+  default_use: sign
+  entries:
+    # hand-written: catalog record ecdsa parameter curve=P-256 (SSH host key type and cert form)
+    ecdsa-nistp256: {identifiers: [ecdsa-sha2-nistp256, ecdsa-sha2-nistp256-cert-v01@openssh.com, sk-ecdsa-sha2-nistp256@openssh.com, sk-ecdsa-sha2-nistp256-cert-v01@openssh.com], record_id: ecdsa, parameters: {curve: P-256}, source: 'IANA SSH Public Key Algorithm Names registry: ecdsa-sha2-nistp256 (RFC 5656); OpenSSH 10.6p1 PROTOCOL 1.3 and ssh -Q key for cert forms'}
+    # hand-written: catalog record ecdsa parameter curve=P-384 (SSH host key type and cert form)
+    ecdsa-nistp384: {identifiers: [ecdsa-sha2-nistp384, ecdsa-sha2-nistp384-cert-v01@openssh.com], record_id: ecdsa, parameters: {curve: P-384}, source: 'IANA SSH Public Key Algorithm Names registry: ecdsa-sha2-nistp384 (RFC 5656); OpenSSH 10.6p1 PROTOCOL 1.3 and ssh -Q key for cert forms'}
+    # hand-written: catalog record ecdsa parameter curve=P-521 (SSH host key type and cert form)
+    ecdsa-nistp521: {identifiers: [ecdsa-sha2-nistp521, ecdsa-sha2-nistp521-cert-v01@openssh.com], record_id: ecdsa, parameters: {curve: P-521}, source: 'IANA SSH Public Key Algorithm Names registry: ecdsa-sha2-nistp521 (RFC 5656); OpenSSH 10.6p1 PROTOCOL 1.3 and ssh -Q key for cert forms'}
+    # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the SSH key; rsa-sha2-256 uses RSASSA-PKCS1-v1_5 with SHA-256
+    rsa-sha2-256: {identifiers: [rsa-sha2-256, rsa-sha2-256-cert-v01@openssh.com], record_id: rsassa-pkcs1-v1_5, with: [sha-256], source: 'IANA SSH Public Key Algorithm Names registry: rsa-sha2-256 (RFC 8332); OpenSSH 10.6p1 PROTOCOL 1.3 and ssh -Q key for cert form', requires: [modulus_bits]}
+    # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the SSH key; rsa-sha2-512 uses RSASSA-PKCS1-v1_5 with SHA-512
+    rsa-sha2-512: {identifiers: [rsa-sha2-512, rsa-sha2-512-cert-v01@openssh.com], record_id: rsassa-pkcs1-v1_5, with: [sha-512], source: 'IANA SSH Public Key Algorithm Names registry: rsa-sha2-512 (RFC 8332); OpenSSH 10.6p1 PROTOCOL 1.3 and ssh -Q key for cert form', requires: [modulus_bits]}
+    # hand-written: catalog record dsa all security strengths (no parameter); ssh-dss-cert-v01@openssh.com historical OpenSSH cert form
+    ssh-dss: {identifiers: [ssh-dss, ssh-dss-cert-v01@openssh.com], record_id: dsa, source: 'IANA SSH Public Key Algorithm Names registry: ssh-dss (RFC 4253); OpenSSH PROTOCOL 1.3 (draft-miller-ssh-cert) for cert form'}
+    # hand-written: catalog record eddsa parameter curve=edwards25519 (SSH host key types; OpenSSH 10.6p1 PROTOCOL 1.3 cert forms)
+    ssh-ed25519: {identifiers: [ssh-ed25519, sk-ssh-ed25519@openssh.com, ssh-ed25519-cert-v01@openssh.com, sk-ssh-ed25519-cert-v01@openssh.com], record_id: eddsa, parameters: {curve: edwards25519}, source: 'IANA SSH Public Key Algorithm Names registry: ssh-ed25519 (RFC 8709); OpenSSH 10.6p1 PROTOCOL 1.3 and ssh -Q key for cert forms'}
+    # hand-written: catalog record eddsa parameter curve=edwards448
+    ssh-ed448: {identifiers: [ssh-ed448, ssh-ed448-cert-v01@openssh.com], record_id: eddsa, parameters: {curve: edwards448}, source: 'IANA SSH Public Key Algorithm Names registry: ssh-ed448 (RFC 8709); OpenSSH 10.6p1 PROTOCOL 1.3 cert form; NIST catalog record eddsa parameter curve=edwards448'}
+    # hand-written: catalog record ml-dsa parameter parameter_set=ML-DSA-44; classical component catalog record eddsa parameter curve=edwards25519; dual signature note from catalog ecdsa condition
+    ssh-mldsa44-ed25519: {identifiers: [ssh-mldsa44-ed25519, ssh-mldsa44-ed25519-cert], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}, classical_component: {identifier: ed25519, record_id: eddsa, parameters: {curve: edwards25519}, tier: from_record}, note: 'After signature generation is disallowed, the algorithm can still be one component of a dual signature, as long as at least one other component algorithm is approved for signature generation.', source: 'IANA SSH Public Key Algorithm Names registry: ssh-mldsa44-ed25519 (draft-ietf-sshm-composite-sigs-00); OpenSSH 10.6p1 ssh-mldsa-eddsa.c and ssh -Q key (cert_spelling ssh-mldsa44-ed25519-cert)'}
+    # hand-written: catalog record rsassa-pkcs1-v1_5, parameter modulus_bits supplied by the SSH key; ssh-rsa uses RSASSA-PKCS1-v1_5 with SHA-1
+    ssh-rsa: {identifiers: [ssh-rsa, ssh-rsa-cert-v01@openssh.com], record_id: rsassa-pkcs1-v1_5, with: [sha-1], source: 'IANA SSH Public Key Algorithm Names registry: ssh-rsa (RFC 4253); OpenSSH 10.6p1 PROTOCOL 1.3 and ssh -Q key for cert form', requires: [modulus_bits]}
 
 ike_groups:
-  # hand-written label alias: catalog identifier iana/ikev2-ke 14, record ffdh, parameters {"p_bits": 2048, "domain_parameters": "safe-prime"}
-  ffdh-ike-14: {identifiers: ['14', modp2048], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 15, record ffdh, parameters {"p_bits": 3072, "domain_parameters": "safe-prime"}
-  ffdh-ike-15: {identifiers: ['15', modp3072], record_id: ffdh, parameters: {p_bits: 3072, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 16, record ffdh, parameters {"p_bits": 4096, "domain_parameters": "safe-prime"}
-  ffdh-ike-16: {identifiers: ['16', modp4096], record_id: ffdh, parameters: {p_bits: 4096, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 17, record ffdh, parameters {"p_bits": 6144, "domain_parameters": "safe-prime"}
-  ffdh-ike-17: {identifiers: ['17', modp6144], record_id: ffdh, parameters: {p_bits: 6144, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 18, record ffdh, parameters {"p_bits": 8192, "domain_parameters": "safe-prime"}
-  ffdh-ike-18: {identifiers: ['18', modp8192], record_id: ffdh, parameters: {p_bits: 8192, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 1, record ffdh, parameters {"p_bits": 768, "domain_parameters": "safe-prime"}
-  ffdh-ike-1: {identifiers: ['1', modp768], record_id: ffdh, parameters: {p_bits: 768, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 2, record ffdh, parameters {"p_bits": 1024, "domain_parameters": "safe-prime"}
-  ffdh-ike-2: {identifiers: ['2', modp1024], record_id: ffdh, parameters: {p_bits: 1024, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 5, record ffdh, parameters {"p_bits": 1536, "domain_parameters": "safe-prime"}
-  ffdh-ike-5: {identifiers: ['5', modp1536], record_id: ffdh, parameters: {p_bits: 1536, domain_parameters: safe-prime}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 22, record ffdh, parameters {"p_bits": 1024, "domain_parameters": "FIPS 186-type"}
-  ffdh-ike-22: {identifiers: ['22', group 22], record_id: ffdh, parameters: {p_bits: 1024, domain_parameters: FIPS 186-type}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 23, record ffdh, parameters {"p_bits": 2048, "domain_parameters": "FIPS 186-type"}
-  ffdh-ike-23: {identifiers: ['23', group 23], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: FIPS 186-type}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 24, record ffdh, parameters {"p_bits": 2048, "domain_parameters": "FIPS 186-type"}
-  ffdh-ike-24: {identifiers: ['24', group 24], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: FIPS 186-type}}
-  ecdh-ike-25: {identifiers: ['25'], record_id: ecdh, parameters: {curve: P-192}}
-  ecdh-ike-26: {identifiers: ['26'], record_id: ecdh, parameters: {curve: P-224}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 19, record ecdh, parameters {"curve": "P-256"}
-  ecdh-ike-19: {identifiers: ['19', ecp256], record_id: ecdh, parameters: {curve: P-256}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 20, record ecdh, parameters {"curve": "P-384"}
-  ecdh-ike-20: {identifiers: ['20', ecp384], record_id: ecdh, parameters: {curve: P-384}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 21, record ecdh, parameters {"curve": "P-521"}
-  ecdh-ike-21: {identifiers: ['21', ecp521], record_id: ecdh, parameters: {curve: P-521}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 35, record ml-kem, parameters {"parameter_set": "ML-KEM-512"}
-  ml-kem-ike-35: {identifiers: ['35', mlkem512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 36, record ml-kem, parameters {"parameter_set": "ML-KEM-768"}
-  ml-kem-ike-36: {identifiers: ['36', mlkem768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}}
-  # hand-written label alias: catalog identifier iana/ikev2-ke 37, record ml-kem, parameters {"parameter_set": "ML-KEM-1024"}
-  ml-kem-ike-37: {identifiers: ['37', mlkem1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
-  # hand-written: X25519 alone special case; no catalog record; note text fixed by work order
-  x25519-ike: {identifiers: ['31', x25519], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}
-  # hand-written: X448 alone special case; no catalog record; note text fixed by work order
-  x448-ike: {identifiers: ['32', x448], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).}
+  default_use: ke-initiate
+  entries:
+    # hand-written label alias: catalog identifier iana/ikev2-ke 19, record ecdh, parameters {"curve": "P-256"}
+    ecdh-ike-19: {identifiers: ['19', ecp256], record_id: ecdh, parameters: {curve: P-256}, source: IANA IKEv2 Key Exchange Method registry group 19 (256-bit random ECP group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 20, record ecdh, parameters {"curve": "P-384"}
+    ecdh-ike-20: {identifiers: ['20', ecp384], record_id: ecdh, parameters: {curve: P-384}, source: IANA IKEv2 Key Exchange Method registry group 20 (384-bit random ECP group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 21, record ecdh, parameters {"curve": "P-521"}
+    ecdh-ike-21: {identifiers: ['21', ecp521], record_id: ecdh, parameters: {curve: P-521}, source: IANA IKEv2 Key Exchange Method registry group 21 (521-bit random ECP group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    ecdh-ike-25: {identifiers: ['25'], record_id: ecdh, parameters: {curve: P-192}}
+    ecdh-ike-26: {identifiers: ['26'], record_id: ecdh, parameters: {curve: P-224}}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 1, record ffdh, parameters {"p_bits": 768, "domain_parameters": "safe-prime"}
+    ffdh-ike-1: {identifiers: ['1', modp768], record_id: ffdh, parameters: {p_bits: 768, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 1 (768-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 14, record ffdh, parameters {"p_bits": 2048, "domain_parameters": "safe-prime"}
+    ffdh-ike-14: {identifiers: ['14', modp2048], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 14 (2048-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 15, record ffdh, parameters {"p_bits": 3072, "domain_parameters": "safe-prime"}
+    ffdh-ike-15: {identifiers: ['15', modp3072], record_id: ffdh, parameters: {p_bits: 3072, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 15 (3072-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 16, record ffdh, parameters {"p_bits": 4096, "domain_parameters": "safe-prime"}
+    ffdh-ike-16: {identifiers: ['16', modp4096], record_id: ffdh, parameters: {p_bits: 4096, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 16 (4096-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 17, record ffdh, parameters {"p_bits": 6144, "domain_parameters": "safe-prime"}
+    ffdh-ike-17: {identifiers: ['17', modp6144], record_id: ffdh, parameters: {p_bits: 6144, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 17 (6144-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 18, record ffdh, parameters {"p_bits": 8192, "domain_parameters": "safe-prime"}
+    ffdh-ike-18: {identifiers: ['18', modp8192], record_id: ffdh, parameters: {p_bits: 8192, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 18 (8192-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 2, record ffdh, parameters {"p_bits": 1024, "domain_parameters": "safe-prime"}
+    ffdh-ike-2: {identifiers: ['2', modp1024], record_id: ffdh, parameters: {p_bits: 1024, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 2 (1024-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 22, record ffdh, parameters {"p_bits": 1024, "domain_parameters": "FIPS 186-type"}
+    ffdh-ike-22: {identifiers: ['22', group 22], record_id: ffdh, parameters: {p_bits: 1024, domain_parameters: FIPS 186-type}, source: IANA IKEv2 Key Exchange Method registry group 22 (1024-bit MODP Group with 160-bit Prime Order Subgroup); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 23, record ffdh, parameters {"p_bits": 2048, "domain_parameters": "FIPS 186-type"}
+    ffdh-ike-23: {identifiers: ['23', group 23], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: FIPS 186-type}, source: IANA IKEv2 Key Exchange Method registry group 23 (2048-bit MODP Group with 224-bit Prime Order Subgroup); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 24, record ffdh, parameters {"p_bits": 2048, "domain_parameters": "FIPS 186-type"}
+    ffdh-ike-24: {identifiers: ['24', group 24], record_id: ffdh, parameters: {p_bits: 2048, domain_parameters: FIPS 186-type}, source: IANA IKEv2 Key Exchange Method registry group 24 (2048-bit MODP Group with 256-bit Prime Order Subgroup); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 5, record ffdh, parameters {"p_bits": 1536, "domain_parameters": "safe-prime"}
+    ffdh-ike-5: {identifiers: ['5', modp1536], record_id: ffdh, parameters: {p_bits: 1536, domain_parameters: safe-prime}, source: IANA IKEv2 Key Exchange Method registry group 5 (1536-bit MODP Group); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 35, record ml-kem, parameters {"parameter_set": "ML-KEM-512"}
+    ml-kem-ike-35: {identifiers: ['35', mlkem512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}, source: IANA IKEv2 Key Exchange Method registry group 35 (ml-kem-512); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 36, record ml-kem, parameters {"parameter_set": "ML-KEM-768"}
+    ml-kem-ike-36: {identifiers: ['36', mlkem768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}, source: IANA IKEv2 Key Exchange Method registry group 36 (ml-kem-768); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written label alias: catalog identifier iana/ikev2-ke 37, record ml-kem, parameters {"parameter_set": "ML-KEM-1024"}
+    ml-kem-ike-37: {identifiers: ['37', mlkem1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}, source: IANA IKEv2 Key Exchange Method registry group 37 (ml-kem-1024); strongSwan label in pq-doctor src/ike.rs ke_name}
+    # hand-written: X25519 alone special case; no catalog record; note text fixed by work order
+    x25519-ike: {identifiers: ['31', x25519], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521)., source: IANA IKEv2 Key Exchange Method registry group 31 Curve25519 (RFC 8031); X25519 alone special case}
+    # hand-written: X448 alone special case; no catalog record; note text fixed by work order
+    x448-ike: {identifiers: ['32', x448], tier: not_in_nist_catalog, note: Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521)., source: IANA IKEv2 Key Exchange Method registry group 32 Curve448 (RFC 8031); X448 alone special case}
 
 jose_algorithms:
-  hmac-hs256: {identifiers: [HS256], record_id: hmac, parameters: {hash: SHA-256}}
-  hmac-hs384: {identifiers: [HS384], record_id: hmac, parameters: {hash: SHA-384}}
-  hmac-hs512: {identifiers: [HS512], record_id: hmac, parameters: {hash: SHA-512}}
-  rsa-oaep-rsa-oaep: {identifiers: [RSA-OAEP], record_id: rsa-oaep, with: [sha-1]}
-  rsa-oaep-rsa-oaep-256: {identifiers: [RSA-OAEP-256], record_id: rsa-oaep, with: [sha-256]}
-  rsa-oaep-rsa-oaep-384: {identifiers: [RSA-OAEP-384], record_id: rsa-oaep, with: [sha-384]}
-  rsa-oaep-rsa-oaep-512: {identifiers: [RSA-OAEP-512], record_id: rsa-oaep, with: [sha-512]}
-  rsa-ke-nonconforming-rsa1-5: {identifiers: [RSA1_5], record_id: rsa-ke-nonconforming}
-  aes-kw-a128kw: {identifiers: [A128KW], record_id: aes-kw, parameters: {key_bits: 128}}
-  aes-kw-a192kw: {identifiers: [A192KW], record_id: aes-kw, parameters: {key_bits: 192}}
-  aes-kw-a256kw: {identifiers: [A256KW], record_id: aes-kw, parameters: {key_bits: 256}}
-  ecdsa-es256: {identifiers: [ES256], record_id: ecdsa, parameters: {curve: P-256}, with: [sha-256]}
-  ecdsa-es384: {identifiers: [ES384], record_id: ecdsa, parameters: {curve: P-384}, with: [sha-384]}
-  ecdsa-es512: {identifiers: [ES512], record_id: ecdsa, parameters: {curve: P-521}, with: [sha-512]}
-  eddsa-ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
-  eddsa-ed448: {identifiers: [Ed448], record_id: eddsa, parameters: {curve: edwards448}}
-  rsassa-pkcs1-v1-5-rs256: {identifiers: [RS256], record_id: rsassa-pkcs1-v1_5, with: [sha-256]}
-  rsassa-pkcs1-v1-5-rs384: {identifiers: [RS384], record_id: rsassa-pkcs1-v1_5, with: [sha-384]}
-  rsassa-pkcs1-v1-5-rs512: {identifiers: [RS512], record_id: rsassa-pkcs1-v1_5, with: [sha-512]}
-  rsassa-pss-ps256: {identifiers: [PS256], record_id: rsassa-pss, with: [sha-256]}
-  rsassa-pss-ps384: {identifiers: [PS384], record_id: rsassa-pss, with: [sha-384]}
-  rsassa-pss-ps512: {identifiers: [PS512], record_id: rsassa-pss, with: [sha-512]}
-  ml-dsa-ml-dsa-44: {identifiers: [ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  ml-dsa-ml-dsa-65: {identifiers: [ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  ml-dsa-ml-dsa-87: {identifiers: [ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  gcm-a128gcm: {identifiers: [A128GCM], record_id: gcm, parameters: {key_bits: 128}}
-  gcm-a192gcm: {identifiers: [A192GCM], record_id: gcm, parameters: {key_bits: 192}}
-  gcm-a256gcm: {identifiers: [A256GCM], record_id: gcm, parameters: {key_bits: 256}}
-  gcm-a128gcmkw: {identifiers: [A128GCMKW], record_id: gcm, parameters: {key_bits: 128}}
-  gcm-a192gcmkw: {identifiers: [A192GCMKW], record_id: gcm, parameters: {key_bits: 192}}
-  gcm-a256gcmkw: {identifiers: [A256GCMKW], record_id: gcm, parameters: {key_bits: 256}}
+  default_use: sign
+  entries:
+    aes-kw-a128kw: {identifiers: [A128KW], record_id: aes-kw, parameters: {key_bits: 128}, use: wrap}
+    aes-kw-a192kw: {identifiers: [A192KW], record_id: aes-kw, parameters: {key_bits: 192}, use: wrap}
+    aes-kw-a256kw: {identifiers: [A256KW], record_id: aes-kw, parameters: {key_bits: 256}, use: wrap}
+    # hand-written: catalog record ecdh; curve from key (may be X25519 -> not_in_nist_catalog); IANA RFC 7518
+    ecdh-es: {identifiers: [ECDH-ES], record_id: ecdh, requires: [curve], use: ke-initiate, note: curve may be X25519; X25519 alone is not_in_nist_catalog by the special rule, source: 'IANA JOSE Algorithms registry: ECDH-ES family (RFC 7518); NIST catalog record ecdh parameter curve from the key'}
+    # hand-written: catalog record ecdh; curve from key (may be X25519 -> not_in_nist_catalog); IANA RFC 7518
+    ecdh-es-a128kw: {identifiers: [ECDH-ES+A128KW], record_id: ecdh, requires: [curve], use: ke-initiate, note: curve may be X25519; X25519 alone is not_in_nist_catalog by the special rule, source: 'IANA JOSE Algorithms registry: ECDH-ES family (RFC 7518); NIST catalog record ecdh parameter curve from the key'}
+    # hand-written: catalog record ecdh; curve from key (may be X25519 -> not_in_nist_catalog); IANA RFC 7518
+    ecdh-es-a192kw: {identifiers: [ECDH-ES+A192KW], record_id: ecdh, requires: [curve], use: ke-initiate, note: curve may be X25519; X25519 alone is not_in_nist_catalog by the special rule, source: 'IANA JOSE Algorithms registry: ECDH-ES family (RFC 7518); NIST catalog record ecdh parameter curve from the key'}
+    # hand-written: catalog record ecdh; curve from key (may be X25519 -> not_in_nist_catalog); IANA RFC 7518
+    ecdh-es-a256kw: {identifiers: [ECDH-ES+A256KW], record_id: ecdh, requires: [curve], use: ke-initiate, note: curve may be X25519; X25519 alone is not_in_nist_catalog by the special rule, source: 'IANA JOSE Algorithms registry: ECDH-ES family (RFC 7518); NIST catalog record ecdh parameter curve from the key'}
+    ecdsa-es256: {identifiers: [ES256], record_id: ecdsa, parameters: {curve: P-256}, with: [sha-256]}
+    ecdsa-es384: {identifiers: [ES384], record_id: ecdsa, parameters: {curve: P-384}, with: [sha-384]}
+    ecdsa-es512: {identifiers: [ES512], record_id: ecdsa, parameters: {curve: P-521}, with: [sha-512]}
+    # hand-written: catalog record eddsa; curve comes from the key crv (requires curve: Ed25519/Ed448); IANA RFC 8037
+    eddsa: {identifiers: [EdDSA], record_id: eddsa, requires: [curve], source: 'IANA JOSE Algorithms registry: EdDSA (RFC 8037); NIST catalog record eddsa parameter curve from the key crv'}
+    eddsa-ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
+    eddsa-ed448: {identifiers: [Ed448], record_id: eddsa, parameters: {curve: edwards448}}
+    gcm-a128gcm: {identifiers: [A128GCM], record_id: gcm, parameters: {key_bits: 128}, use: encrypt}
+    gcm-a128gcmkw: {identifiers: [A128GCMKW], record_id: gcm, parameters: {key_bits: 128}, use: encrypt}
+    gcm-a192gcm: {identifiers: [A192GCM], record_id: gcm, parameters: {key_bits: 192}, use: encrypt}
+    gcm-a192gcmkw: {identifiers: [A192GCMKW], record_id: gcm, parameters: {key_bits: 192}, use: encrypt}
+    gcm-a256gcm: {identifiers: [A256GCM], record_id: gcm, parameters: {key_bits: 256}, use: encrypt}
+    gcm-a256gcmkw: {identifiers: [A256GCMKW], record_id: gcm, parameters: {key_bits: 256}, use: encrypt}
+    hmac-hs256: {identifiers: [HS256], record_id: hmac, parameters: {hash: SHA-256}, use: mac-generate}
+    hmac-hs384: {identifiers: [HS384], record_id: hmac, parameters: {hash: SHA-384}, use: mac-generate}
+    hmac-hs512: {identifiers: [HS512], record_id: hmac, parameters: {hash: SHA-512}, use: mac-generate}
+    ml-dsa-ml-dsa-44: {identifiers: [ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
+    ml-dsa-ml-dsa-65: {identifiers: [ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
+    ml-dsa-ml-dsa-87: {identifiers: [ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
+    # hand-written: catalog record pbkdf parameter hash=SHA-256; IANA RFC 7518 PBES2 form
+    pbes2-hs256-a128kw: {identifiers: [PBES2-HS256+A128KW], record_id: pbkdf, parameters: {hash: SHA-256}, use: derive, source: 'IANA JOSE Algorithms registry: PBES2 forms (RFC 7518); NIST catalog record pbkdf parameter hash=SHA-256'}
+    # hand-written: catalog record pbkdf parameter hash=SHA-384; IANA RFC 7518 PBES2 form
+    pbes2-hs384-a192kw: {identifiers: [PBES2-HS384+A192KW], record_id: pbkdf, parameters: {hash: SHA-384}, use: derive, source: 'IANA JOSE Algorithms registry: PBES2 forms (RFC 7518); NIST catalog record pbkdf parameter hash=SHA-384'}
+    # hand-written: catalog record pbkdf parameter hash=SHA-512; IANA RFC 7518 PBES2 form
+    pbes2-hs512-a256kw: {identifiers: [PBES2-HS512+A256KW], record_id: pbkdf, parameters: {hash: SHA-512}, use: derive, source: 'IANA JOSE Algorithms registry: PBES2 forms (RFC 7518); NIST catalog record pbkdf parameter hash=SHA-512'}
+    rsa-ke-nonconforming-rsa1-5: {identifiers: [RSA1_5], record_id: rsa-ke-nonconforming, requires: [modulus_bits], use: ke-initiate}
+    rsa-oaep-rsa-oaep: {identifiers: [RSA-OAEP], record_id: rsa-oaep, with: [sha-1], requires: [modulus_bits], use: ke-initiate}
+    rsa-oaep-rsa-oaep-256: {identifiers: [RSA-OAEP-256], record_id: rsa-oaep, with: [sha-256], requires: [modulus_bits], use: ke-initiate}
+    rsa-oaep-rsa-oaep-384: {identifiers: [RSA-OAEP-384], record_id: rsa-oaep, with: [sha-384], requires: [modulus_bits], use: ke-initiate}
+    rsa-oaep-rsa-oaep-512: {identifiers: [RSA-OAEP-512], record_id: rsa-oaep, with: [sha-512], requires: [modulus_bits], use: ke-initiate}
+    rsassa-pkcs1-v1-5-rs256: {identifiers: [RS256], record_id: rsassa-pkcs1-v1_5, with: [sha-256], requires: [modulus_bits]}
+    rsassa-pkcs1-v1-5-rs384: {identifiers: [RS384], record_id: rsassa-pkcs1-v1_5, with: [sha-384], requires: [modulus_bits]}
+    rsassa-pkcs1-v1-5-rs512: {identifiers: [RS512], record_id: rsassa-pkcs1-v1_5, with: [sha-512], requires: [modulus_bits]}
+    rsassa-pss-ps256: {identifiers: [PS256], record_id: rsassa-pss, with: [sha-256], requires: [modulus_bits]}
+    rsassa-pss-ps384: {identifiers: [PS384], record_id: rsassa-pss, with: [sha-384], requires: [modulus_bits]}
+    rsassa-pss-ps512: {identifiers: [PS512], record_id: rsassa-pss, with: [sha-512], requires: [modulus_bits]}
 
 cose_algorithms:
-  sha-1-cose-14: {identifiers: ['-14'], record_id: sha-1}
-  sha-256-cose-16: {identifiers: ['-16'], record_id: sha-256}
-  sha-384-cose-43: {identifiers: ['-43'], record_id: sha-384}
-  sha-512-cose-44: {identifiers: ['-44'], record_id: sha-512}
-  sha-512-256-cose-17: {identifiers: ['-17'], record_id: sha-512-256}
-  shake128-cose-18: {identifiers: ['-18'], record_id: shake128}
-  shake256-cose-45: {identifiers: ['-45'], record_id: shake256}
-  hmac-cose-5: {identifiers: ['5'], record_id: hmac}
-  hmac-cose-6: {identifiers: ['6'], record_id: hmac}
-  hmac-cose-7: {identifiers: ['7'], record_id: hmac}
-  rsa-oaep-cose-40: {identifiers: ['-40'], record_id: rsa-oaep, with: [sha-1]}
-  rsa-oaep-cose-41: {identifiers: ['-41'], record_id: rsa-oaep, with: [sha-256]}
-  rsa-oaep-cose-42: {identifiers: ['-42'], record_id: rsa-oaep, with: [sha-512]}
-  aes-kw-cose-3: {identifiers: ['-3'], record_id: aes-kw, parameters: {key_bits: 128}}
-  aes-kw-cose-4: {identifiers: ['-4'], record_id: aes-kw, parameters: {key_bits: 192}}
-  aes-kw-cose-5: {identifiers: ['-5'], record_id: aes-kw, parameters: {key_bits: 256}}
-  ecdsa-cose-7: {identifiers: ['-7'], record_id: ecdsa}
-  ecdsa-cose-9: {identifiers: ['-9'], record_id: ecdsa, parameters: {curve: P-256}}
-  ecdsa-cose-35: {identifiers: ['-35'], record_id: ecdsa}
-  ecdsa-cose-51: {identifiers: ['-51'], record_id: ecdsa, parameters: {curve: P-384}}
-  ecdsa-cose-36: {identifiers: ['-36'], record_id: ecdsa}
-  ecdsa-cose-52: {identifiers: ['-52'], record_id: ecdsa, parameters: {curve: P-521}}
-  eddsa-cose-19: {identifiers: ['-19'], record_id: eddsa, parameters: {curve: edwards25519}}
-  eddsa-cose-53: {identifiers: ['-53'], record_id: eddsa, parameters: {curve: edwards448}}
-  rsassa-pkcs1-v1-5-cose-257: {identifiers: ['-257'], record_id: rsassa-pkcs1-v1_5}
-  rsassa-pkcs1-v1-5-cose-258: {identifiers: ['-258'], record_id: rsassa-pkcs1-v1_5}
-  rsassa-pkcs1-v1-5-cose-259: {identifiers: ['-259'], record_id: rsassa-pkcs1-v1_5}
-  rsassa-pss-cose-37: {identifiers: ['-37'], record_id: rsassa-pss}
-  rsassa-pss-cose-38: {identifiers: ['-38'], record_id: rsassa-pss}
-  rsassa-pss-cose-39: {identifiers: ['-39'], record_id: rsassa-pss}
-  ml-dsa-cose-48: {identifiers: ['-48'], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  ml-dsa-cose-49: {identifiers: ['-49'], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  ml-dsa-cose-50: {identifiers: ['-50'], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  cose-46: {identifiers: ['-46'], record_ids: [lms, hss], note: Catalog lists this identifier under multiple records; resolve by use/context.}
-  ccm-cose-10: {identifiers: ['10'], record_id: ccm}
-  ccm-cose-11: {identifiers: ['11'], record_id: ccm}
-  ccm-cose-12: {identifiers: ['12'], record_id: ccm}
-  ccm-cose-13: {identifiers: ['13'], record_id: ccm}
-  ccm-cose-30: {identifiers: ['30'], record_id: ccm}
-  ccm-cose-31: {identifiers: ['31'], record_id: ccm}
-  ccm-cose-32: {identifiers: ['32'], record_id: ccm}
-  ccm-cose-33: {identifiers: ['33'], record_id: ccm}
-  gcm-cose-1: {identifiers: ['1'], record_id: gcm, parameters: {key_bits: 128}}
-  gcm-cose-2: {identifiers: ['2'], record_id: gcm, parameters: {key_bits: 192}}
-  gcm-cose-3: {identifiers: ['3'], record_id: gcm, parameters: {key_bits: 256}}
+  default_use: sign
+  entries:
+    aes-kw-cose-3: {identifiers: ['-3'], record_id: aes-kw, parameters: {key_bits: 128}, use: wrap}
+    aes-kw-cose-4: {identifiers: ['-4'], record_id: aes-kw, parameters: {key_bits: 192}, use: wrap}
+    aes-kw-cose-5: {identifiers: ['-5'], record_id: aes-kw, parameters: {key_bits: 256}, use: wrap}
+    ccm-cose-10: {identifiers: ['10'], record_id: ccm, use: encrypt}
+    ccm-cose-11: {identifiers: ['11'], record_id: ccm, use: encrypt}
+    ccm-cose-12: {identifiers: ['12'], record_id: ccm, use: encrypt}
+    ccm-cose-13: {identifiers: ['13'], record_id: ccm, use: encrypt}
+    ccm-cose-30: {identifiers: ['30'], record_id: ccm, use: encrypt}
+    ccm-cose-31: {identifiers: ['31'], record_id: ccm, use: encrypt}
+    ccm-cose-32: {identifiers: ['32'], record_id: ccm, use: encrypt}
+    ccm-cose-33: {identifiers: ['33'], record_id: ccm, use: encrypt}
+    cose-46: {identifiers: ['-46'], record_ids: [lms, hss], note: Catalog lists this identifier under multiple records; resolve by use/context.}
+    ecdsa-cose-35: {identifiers: ['-35'], record_id: ecdsa, requires: [curve]}
+    ecdsa-cose-36: {identifiers: ['-36'], record_id: ecdsa, requires: [curve]}
+    ecdsa-cose-51: {identifiers: ['-51'], record_id: ecdsa, parameters: {curve: P-384}}
+    ecdsa-cose-52: {identifiers: ['-52'], record_id: ecdsa, parameters: {curve: P-521}}
+    ecdsa-cose-7: {identifiers: ['-7'], record_id: ecdsa, requires: [curve]}
+    ecdsa-cose-9: {identifiers: ['-9'], record_id: ecdsa, parameters: {curve: P-256}}
+    eddsa-cose-19: {identifiers: ['-19'], record_id: eddsa, parameters: {curve: edwards25519}}
+    eddsa-cose-53: {identifiers: ['-53'], record_id: eddsa, parameters: {curve: edwards448}}
+    gcm-cose-1: {identifiers: ['1'], record_id: gcm, parameters: {key_bits: 128}, use: encrypt}
+    gcm-cose-2: {identifiers: ['2'], record_id: gcm, parameters: {key_bits: 192}, use: encrypt}
+    gcm-cose-3: {identifiers: ['3'], record_id: gcm, parameters: {key_bits: 256}, use: encrypt}
+    hmac-cose-5: {identifiers: ['5'], record_id: hmac, use: mac-generate}
+    hmac-cose-6: {identifiers: ['6'], record_id: hmac, use: mac-generate}
+    hmac-cose-7: {identifiers: ['7'], record_id: hmac, use: mac-generate}
+    ml-dsa-cose-48: {identifiers: ['-48'], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
+    ml-dsa-cose-49: {identifiers: ['-49'], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
+    ml-dsa-cose-50: {identifiers: ['-50'], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
+    rsa-oaep-cose-40: {identifiers: ['-40'], record_id: rsa-oaep, with: [sha-1], requires: [modulus_bits], use: ke-initiate}
+    rsa-oaep-cose-41: {identifiers: ['-41'], record_id: rsa-oaep, with: [sha-256], requires: [modulus_bits], use: ke-initiate}
+    rsa-oaep-cose-42: {identifiers: ['-42'], record_id: rsa-oaep, with: [sha-512], requires: [modulus_bits], use: ke-initiate}
+    rsassa-pkcs1-v1-5-cose-257: {identifiers: ['-257'], record_id: rsassa-pkcs1-v1_5, requires: [modulus_bits]}
+    rsassa-pkcs1-v1-5-cose-258: {identifiers: ['-258'], record_id: rsassa-pkcs1-v1_5, requires: [modulus_bits]}
+    rsassa-pkcs1-v1-5-cose-259: {identifiers: ['-259'], record_id: rsassa-pkcs1-v1_5, requires: [modulus_bits]}
+    rsassa-pss-cose-37: {identifiers: ['-37'], record_id: rsassa-pss, requires: [modulus_bits]}
+    rsassa-pss-cose-38: {identifiers: ['-38'], record_id: rsassa-pss, requires: [modulus_bits]}
+    rsassa-pss-cose-39: {identifiers: ['-39'], record_id: rsassa-pss, requires: [modulus_bits]}
+    sha-1-cose-14: {identifiers: ['-14'], record_id: sha-1}
+    sha-256-cose-16: {identifiers: ['-16'], record_id: sha-256}
+    sha-384-cose-43: {identifiers: ['-43'], record_id: sha-384}
+    sha-512-256-cose-17: {identifiers: ['-17'], record_id: sha-512-256}
+    sha-512-cose-44: {identifiers: ['-44'], record_id: sha-512}
+    shake128-cose-18: {identifiers: ['-18'], record_id: shake128}
+    shake256-cose-45: {identifiers: ['-45'], record_id: shake256}
 
 catalog_oids:
-  1-3-14-3-2-26: {identifiers: [1.3.14.3.2.26], record_id: sha-1}
-  2-16-840-1-101-3-4-2-4: {identifiers: [2.16.840.1.101.3.4.2.4], record_id: sha-224}
-  2-16-840-1-101-3-4-2-5: {identifiers: [2.16.840.1.101.3.4.2.5], record_id: sha-512-224}
-  2-16-840-1-101-3-4-2-7: {identifiers: [2.16.840.1.101.3.4.2.7], record_id: sha3-224}
-  2-16-840-1-101-3-4-2-1: {identifiers: [2.16.840.1.101.3.4.2.1], record_id: sha-256}
-  2-16-840-1-101-3-4-2-2: {identifiers: [2.16.840.1.101.3.4.2.2], record_id: sha-384}
-  2-16-840-1-101-3-4-2-3: {identifiers: [2.16.840.1.101.3.4.2.3], record_id: sha-512}
-  2-16-840-1-101-3-4-2-6: {identifiers: [2.16.840.1.101.3.4.2.6], record_id: sha-512-256}
-  2-16-840-1-101-3-4-2-8: {identifiers: [2.16.840.1.101.3.4.2.8], record_id: sha3-256}
-  2-16-840-1-101-3-4-2-9: {identifiers: [2.16.840.1.101.3.4.2.9], record_id: sha3-384}
-  2-16-840-1-101-3-4-2-10: {identifiers: [2.16.840.1.101.3.4.2.10], record_id: sha3-512}
-  2-16-840-1-101-3-4-2-11: {identifiers: [2.16.840.1.101.3.4.2.11], record_id: shake128}
-  2-16-840-1-101-3-4-2-12: {identifiers: [2.16.840.1.101.3.4.2.12], record_id: shake256}
-  1-2-840-113549-2-7: {identifiers: [1.2.840.113549.2.7], record_id: hmac, parameters: {hash: SHA-1}}
-  1-2-840-113549-2-8: {identifiers: [1.2.840.113549.2.8], record_id: hmac, parameters: {hash: SHA-224}}
-  1-2-840-113549-2-12: {identifiers: [1.2.840.113549.2.12], record_id: hmac, parameters: {hash: SHA-512/224}}
-  2-16-840-1-101-3-4-2-13: {identifiers: [2.16.840.1.101.3.4.2.13], record_id: hmac, parameters: {hash: SHA3-224}}
-  1-2-840-113549-2-9: {identifiers: [1.2.840.113549.2.9], record_id: hmac, parameters: {hash: SHA-256}}
-  1-2-840-113549-2-10: {identifiers: [1.2.840.113549.2.10], record_id: hmac, parameters: {hash: SHA-384}}
-  1-2-840-113549-2-11: {identifiers: [1.2.840.113549.2.11], record_id: hmac, parameters: {hash: SHA-512}}
-  1-2-840-113549-2-13: {identifiers: [1.2.840.113549.2.13], record_id: hmac, parameters: {hash: SHA-512/256}}
-  2-16-840-1-101-3-4-2-14: {identifiers: [2.16.840.1.101.3.4.2.14], record_id: hmac, parameters: {hash: SHA3-256}}
-  2-16-840-1-101-3-4-2-15: {identifiers: [2.16.840.1.101.3.4.2.15], record_id: hmac, parameters: {hash: SHA3-384}}
-  2-16-840-1-101-3-4-2-16: {identifiers: [2.16.840.1.101.3.4.2.16], record_id: hmac, parameters: {hash: SHA3-512}}
-  2-16-840-1-101-3-4-1-9: {identifiers: [2.16.840.1.101.3.4.1.9], record_id: gmac, parameters: {key_bits: 128}}
-  2-16-840-1-101-3-4-1-29: {identifiers: [2.16.840.1.101.3.4.1.29], record_id: gmac, parameters: {key_bits: 192}}
-  2-16-840-1-101-3-4-1-49: {identifiers: [2.16.840.1.101.3.4.1.49], record_id: gmac, parameters: {key_bits: 256}}
-  2-16-840-1-101-3-4-2-19: {identifiers: [2.16.840.1.101.3.4.2.19], record_id: kmac}
-  2-16-840-1-101-3-4-2-20: {identifiers: [2.16.840.1.101.3.4.2.20], record_id: kmac}
-  1-2-840-113549-1-9-16-3-28: {identifiers: [1.2.840.113549.1.9.16.3.28], record_id: kda-twostep, parameters: {hash: SHA-256, mac: HMAC}}
-  1-2-840-113549-1-9-16-3-29: {identifiers: [1.2.840.113549.1.9.16.3.29], record_id: kda-twostep, parameters: {hash: SHA-384, mac: HMAC}}
-  1-2-840-113549-1-9-16-3-30: {identifiers: [1.2.840.113549.1.9.16.3.30], record_id: kda-twostep, parameters: {hash: SHA-512, mac: HMAC}}
-  1-2-840-113549-1-5-12: {identifiers: [1.2.840.113549.1.5.12], record_id: pbkdf}
-  1-2-840-10046-2-1: {identifiers: [1.2.840.10046.2.1], record_ids: [ffdh, ffmqv], note: 'Catalog lists this OID under multiple records: ffdh, ffmqv.'}
-  1-2-840-10045-2-1: {identifiers: [1.2.840.10045.2.1], record_ids: [ecdh, ecdsa, ecmqv], note: 'Catalog lists this OID under multiple records: ecdh, ecdsa, ecmqv.'}
-  1-3-132-1-12: {identifiers: [1.3.132.1.12], record_id: ecdh}
-  1-3-132-1-13: {identifiers: [1.3.132.1.13], record_id: ecmqv}
-  1-2-840-113549-1-1-1: {identifiers: [1.2.840.113549.1.1.1], record_ids: [rsa-kas, rsa-ke-nonconforming, rsa-oaep, rsa-x9-31, rsassa-pkcs1-v1_5, rsassa-pss], note: 'Catalog lists this OID under multiple records: rsa-kas, rsa-ke-nonconforming, rsa-oaep, rsa-x9-31, rsassa-pkcs1-v1_5, rsassa-pss.'}
-  1-2-840-113549-1-1-7: {identifiers: [1.2.840.113549.1.1.7], record_id: rsa-oaep}
-  2-16-840-1-101-3-4-4-1: {identifiers: [2.16.840.1.101.3.4.4.1], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}}
-  2-16-840-1-101-3-4-4-2: {identifiers: [2.16.840.1.101.3.4.4.2], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}}
-  2-16-840-1-101-3-4-4-3: {identifiers: [2.16.840.1.101.3.4.4.3], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
-  2-16-840-1-101-3-4-1-5: {identifiers: [2.16.840.1.101.3.4.1.5], record_id: aes-kw, parameters: {key_bits: 128}}
-  2-16-840-1-101-3-4-1-25: {identifiers: [2.16.840.1.101.3.4.1.25], record_id: aes-kw, parameters: {key_bits: 192}}
-  2-16-840-1-101-3-4-1-45: {identifiers: [2.16.840.1.101.3.4.1.45], record_id: aes-kw, parameters: {key_bits: 256}}
-  2-16-840-1-101-3-4-1-8: {identifiers: [2.16.840.1.101.3.4.1.8], record_id: aes-kwp, parameters: {key_bits: 128}}
-  2-16-840-1-101-3-4-1-28: {identifiers: [2.16.840.1.101.3.4.1.28], record_id: aes-kwp, parameters: {key_bits: 192}}
-  2-16-840-1-101-3-4-1-48: {identifiers: [2.16.840.1.101.3.4.1.48], record_id: aes-kwp, parameters: {key_bits: 256}}
-  1-2-840-10040-4-1: {identifiers: [1.2.840.10040.4.1], record_id: dsa}
-  2-16-840-1-101-3-4-3-2: {identifiers: [2.16.840.1.101.3.4.3.2], record_id: dsa, with: [sha-256]}
-  1-2-840-10045-4-3-1: {identifiers: [1.2.840.10045.4.3.1], record_id: ecdsa, with: [sha-224]}
-  1-2-840-10045-4-3-2: {identifiers: [1.2.840.10045.4.3.2], record_id: ecdsa, with: [sha-256]}
-  1-2-840-10045-4-3-3: {identifiers: [1.2.840.10045.4.3.3], record_id: ecdsa, with: [sha-384]}
-  1-2-840-10045-4-3-4: {identifiers: [1.2.840.10045.4.3.4], record_id: ecdsa, with: [sha-512]}
-  1-3-101-112: {identifiers: [1.3.101.112], record_id: eddsa, parameters: {curve: edwards25519}}
-  1-3-101-113: {identifiers: [1.3.101.113], record_id: eddsa, parameters: {curve: edwards448}}
-  1-2-840-113549-1-1-11: {identifiers: [1.2.840.113549.1.1.11], record_id: rsassa-pkcs1-v1_5, with: [sha-256]}
-  1-2-840-113549-1-1-12: {identifiers: [1.2.840.113549.1.1.12], record_id: rsassa-pkcs1-v1_5, with: [sha-384]}
-  1-2-840-113549-1-1-13: {identifiers: [1.2.840.113549.1.1.13], record_id: rsassa-pkcs1-v1_5, with: [sha-512]}
-  1-2-840-113549-1-1-5: {identifiers: [1.2.840.113549.1.1.5], record_id: rsassa-pkcs1-v1_5, with: [sha-1]}
-  1-2-840-113549-1-1-10: {identifiers: [1.2.840.113549.1.1.10], record_id: rsassa-pss}
-  2-16-840-1-101-3-4-3-17: {identifiers: [2.16.840.1.101.3.4.3.17], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  2-16-840-1-101-3-4-3-18: {identifiers: [2.16.840.1.101.3.4.3.18], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  2-16-840-1-101-3-4-3-19: {identifiers: [2.16.840.1.101.3.4.3.19], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  2-16-840-1-101-3-4-3-20: {identifiers: [2.16.840.1.101.3.4.3.20], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128s}}
-  2-16-840-1-101-3-4-3-21: {identifiers: [2.16.840.1.101.3.4.3.21], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128f}}
-  2-16-840-1-101-3-4-3-22: {identifiers: [2.16.840.1.101.3.4.3.22], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192s}}
-  2-16-840-1-101-3-4-3-23: {identifiers: [2.16.840.1.101.3.4.3.23], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192f}}
-  2-16-840-1-101-3-4-3-24: {identifiers: [2.16.840.1.101.3.4.3.24], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256s}, with: [sha-256]}
-  2-16-840-1-101-3-4-3-25: {identifiers: [2.16.840.1.101.3.4.3.25], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256f}, with: [sha-256]}
-  2-16-840-1-101-3-4-3-26: {identifiers: [2.16.840.1.101.3.4.3.26], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128s}}
-  2-16-840-1-101-3-4-3-27: {identifiers: [2.16.840.1.101.3.4.3.27], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128f}}
-  2-16-840-1-101-3-4-3-28: {identifiers: [2.16.840.1.101.3.4.3.28], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192s}}
-  2-16-840-1-101-3-4-3-29: {identifiers: [2.16.840.1.101.3.4.3.29], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192f}}
-  2-16-840-1-101-3-4-3-30: {identifiers: [2.16.840.1.101.3.4.3.30], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256s}}
-  2-16-840-1-101-3-4-3-31: {identifiers: [2.16.840.1.101.3.4.3.31], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256f}}
-  1-2-840-113549-1-9-16-3-17: {identifiers: [1.2.840.113549.1.9.16.3.17], record_ids: [hss, lms], note: 'Catalog lists this OID under multiple records: hss, lms.'}
-  1-3-6-1-5-5-7-6-34: {identifiers: [1.3.6.1.5.5.7.6.34], record_id: xmss}
-  1-3-6-1-5-5-7-6-35: {identifiers: [1.3.6.1.5.5.7.6.35], record_id: xmss-mt}
-  2-16-840-1-101-3-4-1-1: {identifiers: [2.16.840.1.101.3.4.1.1], record_id: ecb, parameters: {block_cipher: AES, key_bits: 128}}
-  2-16-840-1-101-3-4-1-21: {identifiers: [2.16.840.1.101.3.4.1.21], record_id: ecb, parameters: {block_cipher: AES, key_bits: 192}}
-  2-16-840-1-101-3-4-1-41: {identifiers: [2.16.840.1.101.3.4.1.41], record_id: ecb, parameters: {block_cipher: AES, key_bits: 256}}
-  2-16-840-1-101-3-4-1-2: {identifiers: [2.16.840.1.101.3.4.1.2], record_id: cbc, parameters: {block_cipher: AES, key_bits: 128}}
-  2-16-840-1-101-3-4-1-22: {identifiers: [2.16.840.1.101.3.4.1.22], record_id: cbc, parameters: {block_cipher: AES, key_bits: 192}}
-  2-16-840-1-101-3-4-1-42: {identifiers: [2.16.840.1.101.3.4.1.42], record_id: cbc, parameters: {block_cipher: AES, key_bits: 256}}
-  1-2-840-113549-3-7: {identifiers: [1.2.840.113549.3.7], record_id: cbc, parameters: {block_cipher: TDEA}}
-  2-16-840-1-101-3-4-1-4: {identifiers: [2.16.840.1.101.3.4.1.4], record_id: cfb, parameters: {block_cipher: AES, key_bits: 128}}
-  2-16-840-1-101-3-4-1-24: {identifiers: [2.16.840.1.101.3.4.1.24], record_id: cfb, parameters: {block_cipher: AES, key_bits: 192}}
-  2-16-840-1-101-3-4-1-44: {identifiers: [2.16.840.1.101.3.4.1.44], record_id: cfb, parameters: {block_cipher: AES, key_bits: 256}}
-  2-16-840-1-101-3-4-1-3: {identifiers: [2.16.840.1.101.3.4.1.3], record_id: ofb, parameters: {block_cipher: AES, key_bits: 128}}
-  2-16-840-1-101-3-4-1-23: {identifiers: [2.16.840.1.101.3.4.1.23], record_id: ofb, parameters: {block_cipher: AES, key_bits: 192}}
-  2-16-840-1-101-3-4-1-43: {identifiers: [2.16.840.1.101.3.4.1.43], record_id: ofb, parameters: {block_cipher: AES, key_bits: 256}}
-  2-16-840-1-101-3-4-1-7: {identifiers: [2.16.840.1.101.3.4.1.7], record_id: ccm, parameters: {key_bits: 128}}
-  2-16-840-1-101-3-4-1-27: {identifiers: [2.16.840.1.101.3.4.1.27], record_id: ccm, parameters: {key_bits: 192}}
-  2-16-840-1-101-3-4-1-47: {identifiers: [2.16.840.1.101.3.4.1.47], record_id: ccm, parameters: {key_bits: 256}}
-  2-16-840-1-101-3-4-1-6: {identifiers: [2.16.840.1.101.3.4.1.6], record_id: gcm, parameters: {key_bits: 128}}
-  2-16-840-1-101-3-4-1-26: {identifiers: [2.16.840.1.101.3.4.1.26], record_id: gcm, parameters: {key_bits: 192}}
-  2-16-840-1-101-3-4-1-46: {identifiers: [2.16.840.1.101.3.4.1.46], record_id: gcm, parameters: {key_bits: 256}}
+  default_use: sign
+  entries:
+    1-2-840-10040-4-1: {identifiers: [1.2.840.10040.4.1], record_id: dsa}
+    1-2-840-10045-2-1: {identifiers: [1.2.840.10045.2.1], record_ids: [ecdh, ecdsa, ecmqv], note: 'Catalog lists this OID under multiple records: ecdh, ecdsa, ecmqv.'}
+    1-2-840-10045-4-3-1: {identifiers: [1.2.840.10045.4.3.1], record_id: ecdsa, with: [sha-224], requires: [curve]}
+    1-2-840-10045-4-3-2: {identifiers: [1.2.840.10045.4.3.2], record_id: ecdsa, with: [sha-256], requires: [curve]}
+    1-2-840-10045-4-3-3: {identifiers: [1.2.840.10045.4.3.3], record_id: ecdsa, with: [sha-384], requires: [curve]}
+    1-2-840-10045-4-3-4: {identifiers: [1.2.840.10045.4.3.4], record_id: ecdsa, with: [sha-512], requires: [curve]}
+    1-2-840-10046-2-1: {identifiers: [1.2.840.10046.2.1], record_ids: [ffdh, ffmqv], note: 'Catalog lists this OID under multiple records: ffdh, ffmqv.'}
+    1-2-840-113549-1-1-1: {identifiers: [1.2.840.113549.1.1.1], record_ids: [rsa-kas, rsa-ke-nonconforming, rsa-oaep, rsa-x9-31, rsassa-pkcs1-v1_5, rsassa-pss], note: 'Catalog lists this OID under multiple records: rsa-kas, rsa-ke-nonconforming, rsa-oaep, rsa-x9-31, rsassa-pkcs1-v1_5, rsassa-pss.'}
+    1-2-840-113549-1-1-10: {identifiers: [1.2.840.113549.1.1.10], record_id: rsassa-pss, requires: [modulus_bits]}
+    1-2-840-113549-1-1-11: {identifiers: [1.2.840.113549.1.1.11], record_id: rsassa-pkcs1-v1_5, with: [sha-256], requires: [modulus_bits]}
+    1-2-840-113549-1-1-12: {identifiers: [1.2.840.113549.1.1.12], record_id: rsassa-pkcs1-v1_5, with: [sha-384], requires: [modulus_bits]}
+    1-2-840-113549-1-1-13: {identifiers: [1.2.840.113549.1.1.13], record_id: rsassa-pkcs1-v1_5, with: [sha-512], requires: [modulus_bits]}
+    1-2-840-113549-1-1-5: {identifiers: [1.2.840.113549.1.1.5], record_id: rsassa-pkcs1-v1_5, with: [sha-1], requires: [modulus_bits]}
+    1-2-840-113549-1-1-7: {identifiers: [1.2.840.113549.1.1.7], record_id: rsa-oaep, requires: [modulus_bits]}
+    1-2-840-113549-1-5-12: {identifiers: [1.2.840.113549.1.5.12], record_id: pbkdf}
+    1-2-840-113549-1-9-16-3-17: {identifiers: [1.2.840.113549.1.9.16.3.17], record_ids: [hss, lms], note: 'Catalog lists this OID under multiple records: hss, lms.'}
+    1-2-840-113549-1-9-16-3-28: {identifiers: [1.2.840.113549.1.9.16.3.28], record_id: kda-twostep, parameters: {hash: SHA-256, mac: HMAC}}
+    1-2-840-113549-1-9-16-3-29: {identifiers: [1.2.840.113549.1.9.16.3.29], record_id: kda-twostep, parameters: {hash: SHA-384, mac: HMAC}}
+    1-2-840-113549-1-9-16-3-30: {identifiers: [1.2.840.113549.1.9.16.3.30], record_id: kda-twostep, parameters: {hash: SHA-512, mac: HMAC}}
+    1-2-840-113549-2-10: {identifiers: [1.2.840.113549.2.10], record_id: hmac, parameters: {hash: SHA-384}}
+    1-2-840-113549-2-11: {identifiers: [1.2.840.113549.2.11], record_id: hmac, parameters: {hash: SHA-512}}
+    1-2-840-113549-2-12: {identifiers: [1.2.840.113549.2.12], record_id: hmac, parameters: {hash: SHA-512/224}}
+    1-2-840-113549-2-13: {identifiers: [1.2.840.113549.2.13], record_id: hmac, parameters: {hash: SHA-512/256}}
+    1-2-840-113549-2-7: {identifiers: [1.2.840.113549.2.7], record_id: hmac, parameters: {hash: SHA-1}}
+    1-2-840-113549-2-8: {identifiers: [1.2.840.113549.2.8], record_id: hmac, parameters: {hash: SHA-224}}
+    1-2-840-113549-2-9: {identifiers: [1.2.840.113549.2.9], record_id: hmac, parameters: {hash: SHA-256}}
+    1-2-840-113549-3-7: {identifiers: [1.2.840.113549.3.7], record_id: cbc, parameters: {block_cipher: TDEA}}
+    1-3-101-112: {identifiers: [1.3.101.112], record_id: eddsa, parameters: {curve: edwards25519}}
+    1-3-101-113: {identifiers: [1.3.101.113], record_id: eddsa, parameters: {curve: edwards448}}
+    1-3-132-1-12: {identifiers: [1.3.132.1.12], record_id: ecdh, requires: [curve]}
+    1-3-132-1-13: {identifiers: [1.3.132.1.13], record_id: ecmqv}
+    1-3-14-3-2-26: {identifiers: [1.3.14.3.2.26], record_id: sha-1}
+    1-3-6-1-5-5-7-6-34: {identifiers: [1.3.6.1.5.5.7.6.34], record_id: xmss}
+    1-3-6-1-5-5-7-6-35: {identifiers: [1.3.6.1.5.5.7.6.35], record_id: xmss-mt}
+    2-16-840-1-101-3-4-1-1: {identifiers: [2.16.840.1.101.3.4.1.1], record_id: ecb, parameters: {block_cipher: AES, key_bits: 128}}
+    2-16-840-1-101-3-4-1-2: {identifiers: [2.16.840.1.101.3.4.1.2], record_id: cbc, parameters: {block_cipher: AES, key_bits: 128}}
+    2-16-840-1-101-3-4-1-21: {identifiers: [2.16.840.1.101.3.4.1.21], record_id: ecb, parameters: {block_cipher: AES, key_bits: 192}}
+    2-16-840-1-101-3-4-1-22: {identifiers: [2.16.840.1.101.3.4.1.22], record_id: cbc, parameters: {block_cipher: AES, key_bits: 192}}
+    2-16-840-1-101-3-4-1-23: {identifiers: [2.16.840.1.101.3.4.1.23], record_id: ofb, parameters: {block_cipher: AES, key_bits: 192}}
+    2-16-840-1-101-3-4-1-24: {identifiers: [2.16.840.1.101.3.4.1.24], record_id: cfb, parameters: {block_cipher: AES, key_bits: 192}}
+    2-16-840-1-101-3-4-1-25: {identifiers: [2.16.840.1.101.3.4.1.25], record_id: aes-kw, parameters: {key_bits: 192}}
+    2-16-840-1-101-3-4-1-26: {identifiers: [2.16.840.1.101.3.4.1.26], record_id: gcm, parameters: {key_bits: 192}}
+    2-16-840-1-101-3-4-1-27: {identifiers: [2.16.840.1.101.3.4.1.27], record_id: ccm, parameters: {key_bits: 192}}
+    2-16-840-1-101-3-4-1-28: {identifiers: [2.16.840.1.101.3.4.1.28], record_id: aes-kwp, parameters: {key_bits: 192}}
+    2-16-840-1-101-3-4-1-29: {identifiers: [2.16.840.1.101.3.4.1.29], record_id: gmac, parameters: {key_bits: 192}}
+    2-16-840-1-101-3-4-1-3: {identifiers: [2.16.840.1.101.3.4.1.3], record_id: ofb, parameters: {block_cipher: AES, key_bits: 128}}
+    2-16-840-1-101-3-4-1-4: {identifiers: [2.16.840.1.101.3.4.1.4], record_id: cfb, parameters: {block_cipher: AES, key_bits: 128}}
+    2-16-840-1-101-3-4-1-41: {identifiers: [2.16.840.1.101.3.4.1.41], record_id: ecb, parameters: {block_cipher: AES, key_bits: 256}}
+    2-16-840-1-101-3-4-1-42: {identifiers: [2.16.840.1.101.3.4.1.42], record_id: cbc, parameters: {block_cipher: AES, key_bits: 256}}
+    2-16-840-1-101-3-4-1-43: {identifiers: [2.16.840.1.101.3.4.1.43], record_id: ofb, parameters: {block_cipher: AES, key_bits: 256}}
+    2-16-840-1-101-3-4-1-44: {identifiers: [2.16.840.1.101.3.4.1.44], record_id: cfb, parameters: {block_cipher: AES, key_bits: 256}}
+    2-16-840-1-101-3-4-1-45: {identifiers: [2.16.840.1.101.3.4.1.45], record_id: aes-kw, parameters: {key_bits: 256}}
+    2-16-840-1-101-3-4-1-46: {identifiers: [2.16.840.1.101.3.4.1.46], record_id: gcm, parameters: {key_bits: 256}}
+    2-16-840-1-101-3-4-1-47: {identifiers: [2.16.840.1.101.3.4.1.47], record_id: ccm, parameters: {key_bits: 256}}
+    2-16-840-1-101-3-4-1-48: {identifiers: [2.16.840.1.101.3.4.1.48], record_id: aes-kwp, parameters: {key_bits: 256}}
+    2-16-840-1-101-3-4-1-49: {identifiers: [2.16.840.1.101.3.4.1.49], record_id: gmac, parameters: {key_bits: 256}}
+    2-16-840-1-101-3-4-1-5: {identifiers: [2.16.840.1.101.3.4.1.5], record_id: aes-kw, parameters: {key_bits: 128}}
+    2-16-840-1-101-3-4-1-6: {identifiers: [2.16.840.1.101.3.4.1.6], record_id: gcm, parameters: {key_bits: 128}}
+    2-16-840-1-101-3-4-1-7: {identifiers: [2.16.840.1.101.3.4.1.7], record_id: ccm, parameters: {key_bits: 128}}
+    2-16-840-1-101-3-4-1-8: {identifiers: [2.16.840.1.101.3.4.1.8], record_id: aes-kwp, parameters: {key_bits: 128}}
+    2-16-840-1-101-3-4-1-9: {identifiers: [2.16.840.1.101.3.4.1.9], record_id: gmac, parameters: {key_bits: 128}}
+    2-16-840-1-101-3-4-2-1: {identifiers: [2.16.840.1.101.3.4.2.1], record_id: sha-256}
+    2-16-840-1-101-3-4-2-10: {identifiers: [2.16.840.1.101.3.4.2.10], record_id: sha3-512}
+    2-16-840-1-101-3-4-2-11: {identifiers: [2.16.840.1.101.3.4.2.11], record_id: shake128}
+    2-16-840-1-101-3-4-2-12: {identifiers: [2.16.840.1.101.3.4.2.12], record_id: shake256}
+    2-16-840-1-101-3-4-2-13: {identifiers: [2.16.840.1.101.3.4.2.13], record_id: hmac, parameters: {hash: SHA3-224}}
+    2-16-840-1-101-3-4-2-14: {identifiers: [2.16.840.1.101.3.4.2.14], record_id: hmac, parameters: {hash: SHA3-256}}
+    2-16-840-1-101-3-4-2-15: {identifiers: [2.16.840.1.101.3.4.2.15], record_id: hmac, parameters: {hash: SHA3-384}}
+    2-16-840-1-101-3-4-2-16: {identifiers: [2.16.840.1.101.3.4.2.16], record_id: hmac, parameters: {hash: SHA3-512}}
+    2-16-840-1-101-3-4-2-19: {identifiers: [2.16.840.1.101.3.4.2.19], record_id: kmac}
+    2-16-840-1-101-3-4-2-2: {identifiers: [2.16.840.1.101.3.4.2.2], record_id: sha-384}
+    2-16-840-1-101-3-4-2-20: {identifiers: [2.16.840.1.101.3.4.2.20], record_id: kmac}
+    2-16-840-1-101-3-4-2-3: {identifiers: [2.16.840.1.101.3.4.2.3], record_id: sha-512}
+    2-16-840-1-101-3-4-2-4: {identifiers: [2.16.840.1.101.3.4.2.4], record_id: sha-224}
+    2-16-840-1-101-3-4-2-5: {identifiers: [2.16.840.1.101.3.4.2.5], record_id: sha-512-224}
+    2-16-840-1-101-3-4-2-6: {identifiers: [2.16.840.1.101.3.4.2.6], record_id: sha-512-256}
+    2-16-840-1-101-3-4-2-7: {identifiers: [2.16.840.1.101.3.4.2.7], record_id: sha3-224}
+    2-16-840-1-101-3-4-2-8: {identifiers: [2.16.840.1.101.3.4.2.8], record_id: sha3-256}
+    2-16-840-1-101-3-4-2-9: {identifiers: [2.16.840.1.101.3.4.2.9], record_id: sha3-384}
+    2-16-840-1-101-3-4-3-17: {identifiers: [2.16.840.1.101.3.4.3.17], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
+    2-16-840-1-101-3-4-3-18: {identifiers: [2.16.840.1.101.3.4.3.18], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
+    2-16-840-1-101-3-4-3-19: {identifiers: [2.16.840.1.101.3.4.3.19], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
+    2-16-840-1-101-3-4-3-2: {identifiers: [2.16.840.1.101.3.4.3.2], record_id: dsa, with: [sha-256]}
+    2-16-840-1-101-3-4-3-20: {identifiers: [2.16.840.1.101.3.4.3.20], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128s}}
+    2-16-840-1-101-3-4-3-21: {identifiers: [2.16.840.1.101.3.4.3.21], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128f}}
+    2-16-840-1-101-3-4-3-22: {identifiers: [2.16.840.1.101.3.4.3.22], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192s}}
+    2-16-840-1-101-3-4-3-23: {identifiers: [2.16.840.1.101.3.4.3.23], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192f}}
+    2-16-840-1-101-3-4-3-24: {identifiers: [2.16.840.1.101.3.4.3.24], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256s}, with: [sha-256]}
+    2-16-840-1-101-3-4-3-25: {identifiers: [2.16.840.1.101.3.4.3.25], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256f}, with: [sha-256]}
+    2-16-840-1-101-3-4-3-26: {identifiers: [2.16.840.1.101.3.4.3.26], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128s}}
+    2-16-840-1-101-3-4-3-27: {identifiers: [2.16.840.1.101.3.4.3.27], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128f}}
+    2-16-840-1-101-3-4-3-28: {identifiers: [2.16.840.1.101.3.4.3.28], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192s}}
+    2-16-840-1-101-3-4-3-29: {identifiers: [2.16.840.1.101.3.4.3.29], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192f}}
+    2-16-840-1-101-3-4-3-30: {identifiers: [2.16.840.1.101.3.4.3.30], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256s}}
+    2-16-840-1-101-3-4-3-31: {identifiers: [2.16.840.1.101.3.4.3.31], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256f}}
+    2-16-840-1-101-3-4-4-1: {identifiers: [2.16.840.1.101.3.4.4.1], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}}
+    2-16-840-1-101-3-4-4-2: {identifiers: [2.16.840.1.101.3.4.4.2], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}}
+    2-16-840-1-101-3-4-4-3: {identifiers: [2.16.840.1.101.3.4.4.3], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
 
 catalog_cyclonedx:
-  sha-1: {identifiers: [SHA-1], record_id: sha-1}
-  sha-224: {identifiers: [SHA-224], record_id: sha-224}
-  sha-512-224: {identifiers: [SHA-512/224], record_id: sha-512-224}
-  sha3-224: {identifiers: [SHA3-224], record_id: sha3-224}
-  sha-256: {identifiers: [SHA-256], record_id: sha-256}
-  sha-384: {identifiers: [SHA-384], record_id: sha-384}
-  sha-512: {identifiers: [SHA-512], record_id: sha-512}
-  sha-512-256: {identifiers: [SHA-512/256], record_id: sha-512-256}
-  sha3-256: {identifiers: [SHA3-256], record_id: sha3-256}
-  sha3-384: {identifiers: [SHA3-384], record_id: sha3-384}
-  sha3-512: {identifiers: [SHA3-512], record_id: sha3-512}
-  ascon-hash256: {identifiers: [Ascon-Hash256], record_id: ascon-hash256}
-  tuplehash128: {identifiers: [TupleHash128], record_id: tuplehash128}
-  tuplehash256: {identifiers: [TupleHash256], record_id: tuplehash256}
-  parallelhash128: {identifiers: [ParallelHash128], record_id: parallelhash128}
-  parallelhash256: {identifiers: [ParallelHash256], record_id: parallelhash256}
-  shake128: {identifiers: [SHAKE128], record_id: shake128}
-  shake256: {identifiers: [SHAKE256], record_id: shake256}
-  cshake128: {identifiers: [cSHAKE128], record_id: cshake128}
-  cshake256: {identifiers: [cSHAKE256], record_id: cshake256}
-  ascon-xof128: {identifiers: [Ascon-XOF128], record_id: ascon-xof128}
-  ascon-cxof128: {identifiers: [Ascon-CXOF128], record_id: ascon-cxof128}
-  hmac-sha-1: {identifiers: [HMAC-SHA-1], record_id: hmac, parameters: {hash: SHA-1}}
-  hmac-sha-224: {identifiers: [HMAC-SHA-224], record_id: hmac, parameters: {hash: SHA-224}}
-  hmac-sha-256: {identifiers: [HMAC-SHA-256], record_id: hmac, parameters: {hash: SHA-256}}
-  hmac-sha-384: {identifiers: [HMAC-SHA-384], record_id: hmac, parameters: {hash: SHA-384}}
-  hmac-sha-512: {identifiers: [HMAC-SHA-512], record_id: hmac, parameters: {hash: SHA-512}}
-  cmac-3des: {identifiers: [CMAC-3DES], record_id: cmac, parameters: {block_cipher: TDEA}}
-  aes-cmac: {identifiers: [AES-CMAC], record_id: cmac, parameters: {block_cipher: AES}}
-  aes-gmac: {identifiers: [AES-GMAC], record_id: gmac}
-  kmac128: {identifiers: [KMAC128], record_id: kmac}
-  kmac256: {identifiers: [KMAC256], record_id: kmac}
-  sp800-108-counterkdf-hmac-sha-1: {identifiers: [SP800_108_CounterKDF-HMAC-SHA-1], record_id: kbkdf, parameters: {hash: SHA-1, prf: HMAC}}
-  sp800-108-counterkdf-hmac-sha-256: {identifiers: [SP800_108_CounterKDF-HMAC-SHA-256], record_id: kbkdf, parameters: {hash: SHA-256, prf: HMAC}}
-  sp800-108-counterkdf-cmac-aes: {identifiers: [SP800_108_CounterKDF-CMAC-AES], record_id: kbkdf, parameters: {block_cipher: AES, prf: CMAC}}
-  sp800-108-kmac: {identifiers: [SP800_108_KMAC], record_id: kbkdf, parameters: {prf: KMAC}}
-  sp800-56c-onestep-sha-1: {identifiers: [SP800_56C_OneStep-SHA-1], record_id: kda-onestep, parameters: {hash: SHA-1, aux_function: hash}}
-  sp800-56c-onestep-sha-256: {identifiers: [SP800_56C_OneStep-SHA-256], record_id: kda-onestep, parameters: {hash: SHA-256, aux_function: hash}}
-  sp800-56c-onestep-hmac-sha-256: {identifiers: [SP800_56C_OneStep-HMAC-SHA-256], record_id: kda-onestep, parameters: {hash: SHA-256, aux_function: HMAC}}
-  hkdf-sha-1: {identifiers: [HKDF-SHA-1], record_id: kda-twostep, parameters: {hash: SHA-1, mac: HMAC}}
-  sp800-56c-twostep-counterkdf-hmac-sha-1: {identifiers: [SP800_56C_TwoStep_CounterKDF-HMAC-SHA-1], record_id: kda-twostep, parameters: {hash: SHA-1, mac: HMAC}}
-  hkdf-sha-256: {identifiers: [HKDF-SHA-256], record_id: kda-twostep, parameters: {hash: SHA-256, mac: HMAC}}
-  sp800-56c-twostep-counterkdf-hmac-sha-256: {identifiers: [SP800_56C_TwoStep_CounterKDF-HMAC-SHA-256], record_id: kda-twostep, parameters: {hash: SHA-256, mac: HMAC}}
-  sp800-56c-twostep-counterkdf-cmac-aes: {identifiers: [SP800_56C_TwoStep_CounterKDF-CMAC-AES], record_id: kda-twostep, parameters: {block_cipher: AES, mac: CMAC}}
-  pbkdf2-sha-1: {identifiers: [PBKDF2-SHA-1], record_id: pbkdf, parameters: {hash: SHA-1}}
-  pbkdf2-sha-256: {identifiers: [PBKDF2-SHA-256], record_id: pbkdf, parameters: {hash: SHA-256}}
-  pbkdf2-sha-512: {identifiers: [PBKDF2-SHA-512], record_id: pbkdf, parameters: {hash: SHA-512}}
-  ffdh: {identifiers: [FFDH], record_id: ffdh}
-  ffmqv: {identifiers: [FFMQV], record_id: ffmqv}
-  ecdh-p-192: {identifiers: [ECDH-P-192], record_id: ecdh, parameters: {curve: P-192}}
-  ecdh-p-224: {identifiers: [ECDH-P-224], record_id: ecdh, parameters: {curve: P-224}}
-  ecdh-p-256: {identifiers: [ECDH-P-256], record_id: ecdh, parameters: {curve: P-256}}
-  ecdh-p-384: {identifiers: [ECDH-P-384], record_id: ecdh, parameters: {curve: P-384}}
-  ecdh-p-521: {identifiers: [ECDH-P-521], record_id: ecdh, parameters: {curve: P-521}}
-  ecdh-k-233-ecdh-b-571: {identifiers: [ECDH-K-233 … ECDH-B-571], record_id: ecdh, parameters: {curve: [K-233, K-283, K-409, K-571, B-233, B-283, B-409, B-571]}}
-  ecmqv-p-192: {identifiers: [ECMQV-P-192], record_id: ecmqv, parameters: {curve: P-192}}
-  ecmqv-p-224: {identifiers: [ECMQV-P-224], record_id: ecmqv, parameters: {curve: P-224}}
-  ecmqv-p-256: {identifiers: [ECMQV-P-256], record_id: ecmqv, parameters: {curve: P-256}}
-  ecmqv-p-384: {identifiers: [ECMQV-P-384], record_id: ecmqv, parameters: {curve: P-384}}
-  ecmqv-p-521: {identifiers: [ECMQV-P-521], record_id: ecmqv, parameters: {curve: P-521}}
-  ecmqv-k-233-ecmqv-b-571: {identifiers: [ECMQV-K-233 … ECMQV-B-571], record_id: ecmqv, parameters: {curve: [K-233, K-283, K-409, K-571, B-233, B-283, B-409, B-571]}}
-  rsa-oaep: {identifiers: [RSA-OAEP], record_id: rsa-oaep}
-  rsa-pkcs1-1-5: {identifiers: [RSA-PKCS1-1.5], record_ids: [rsa-ke-nonconforming, rsassa-pkcs1-v1_5], note: 'Catalog lists this CycloneDX name under multiple records: rsa-ke-nonconforming, rsassa-pkcs1-v1_5.'}
-  ml-kem-512: {identifiers: [ML-KEM-512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}}
-  ml-kem-768: {identifiers: [ML-KEM-768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}}
-  ml-kem-1024: {identifiers: [ML-KEM-1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
-  aes-kw: {identifiers: [AES-KW], record_id: aes-kw}
-  aes-kwp: {identifiers: [AES-KWP], record_id: aes-kwp}
-  hash-drbg-sha-1: {identifiers: [Hash_DRBG-SHA-1], record_id: hash-drbg, parameters: {hash: SHA-1}}
-  hash-drbg-sha-224: {identifiers: [Hash_DRBG-SHA-224], record_id: hash-drbg, parameters: {hash: SHA-224}}
-  hash-drbg-sha-256: {identifiers: [Hash_DRBG-SHA-256], record_id: hash-drbg, parameters: {hash: SHA-256}}
-  hash-drbg-sha-384: {identifiers: [Hash_DRBG-SHA-384], record_id: hash-drbg, parameters: {hash: SHA-384}}
-  hash-drbg-sha-512: {identifiers: [Hash_DRBG-SHA-512], record_id: hash-drbg, parameters: {hash: SHA-512}}
-  hmac-drbg-sha-1: {identifiers: [HMAC_DRBG-SHA-1], record_id: hmac-drbg, parameters: {hash: SHA-1}}
-  hmac-drbg-sha-224: {identifiers: [HMAC_DRBG-SHA-224], record_id: hmac-drbg, parameters: {hash: SHA-224}}
-  hmac-drbg-sha-256: {identifiers: [HMAC_DRBG-SHA-256], record_id: hmac-drbg, parameters: {hash: SHA-256}}
-  hmac-drbg-sha-384: {identifiers: [HMAC_DRBG-SHA-384], record_id: hmac-drbg, parameters: {hash: SHA-384}}
-  hmac-drbg-sha-512: {identifiers: [HMAC_DRBG-SHA-512], record_id: hmac-drbg, parameters: {hash: SHA-512}}
-  ctr-drbg-3des: {identifiers: [CTR_DRBG-3DES], record_id: ctr-drbg, parameters: {block_cipher: TDEA}}
-  ctr-drbg-aes-128: {identifiers: [CTR_DRBG-AES-128], record_id: ctr-drbg, parameters: {block_cipher: AES, key_bits: 128}}
-  ctr-drbg-aes-256: {identifiers: [CTR_DRBG-AES-256], record_id: ctr-drbg, parameters: {block_cipher: AES, key_bits: 256}}
-  dsa: {identifiers: [DSA], record_id: dsa}
-  ecdsa-p-192: {identifiers: [ECDSA-P-192], record_id: ecdsa, parameters: {curve: P-192}}
-  ecdsa-k-163: {identifiers: [ECDSA-K-163], record_id: ecdsa, parameters: {curve: K-163}}
-  ecdsa-b-163: {identifiers: [ECDSA-B-163], record_id: ecdsa, parameters: {curve: B-163}}
-  ecdsa-p-224: {identifiers: [ECDSA-P-224], record_id: ecdsa, parameters: {curve: P-224}}
-  ecdsa-p-256: {identifiers: [ECDSA-P-256], record_id: ecdsa, parameters: {curve: P-256}}
-  ecdsa-p-384: {identifiers: [ECDSA-P-384], record_id: ecdsa, parameters: {curve: P-384}}
-  ecdsa-p-521: {identifiers: [ECDSA-P-521], record_id: ecdsa, parameters: {curve: P-521}}
-  ecdsa-k-233-ecdsa-b-571: {identifiers: [ECDSA-K-233 … ECDSA-B-571], record_id: ecdsa, parameters: {curve: [K-233, K-283, K-409, K-571, B-233, B-283, B-409, B-571]}}
-  ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
-  ed448: {identifiers: [Ed448], record_id: eddsa, parameters: {curve: edwards448}}
-  rsa-pss: {identifiers: [RSA-PSS], record_id: rsassa-pss}
-  rsa-x9-31: {identifiers: [RSA-X9.31], record_id: rsa-x9-31}
-  ml-dsa-44: {identifiers: [ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
-  ml-dsa-65: {identifiers: [ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
-  ml-dsa-87: {identifiers: [ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
-  slh-dsa-sha2-128s: {identifiers: [SLH-DSA-SHA2-128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128s}}
-  slh-dsa-sha2-128f: {identifiers: [SLH-DSA-SHA2-128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128f}}
-  slh-dsa-sha2-192s: {identifiers: [SLH-DSA-SHA2-192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192s}}
-  slh-dsa-sha2-192f: {identifiers: [SLH-DSA-SHA2-192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192f}}
-  slh-dsa-sha2-256s: {identifiers: [SLH-DSA-SHA2-256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256s}}
-  slh-dsa-sha2-256f: {identifiers: [SLH-DSA-SHA2-256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256f}}
-  slh-dsa-shake-128s: {identifiers: [SLH-DSA-SHAKE-128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128s}}
-  slh-dsa-shake-128f: {identifiers: [SLH-DSA-SHAKE-128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128f}}
-  slh-dsa-shake-192s: {identifiers: [SLH-DSA-SHAKE-192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192s}}
-  slh-dsa-shake-192f: {identifiers: [SLH-DSA-SHAKE-192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192f}}
-  slh-dsa-shake-256s: {identifiers: [SLH-DSA-SHAKE-256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256s}}
-  slh-dsa-shake-256f: {identifiers: [SLH-DSA-SHAKE-256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256f}}
-  lms: {identifiers: [LMS], record_id: lms}
-  hss: {identifiers: [HSS], record_id: hss}
-  xmss: {identifiers: [XMSS], record_id: xmss}
-  xmssmt: {identifiers: [XMSSMT], record_id: xmss-mt}
-  aes-128: {identifiers: [AES-128], record_id: aes, parameters: {key_bits: 128}}
-  aes-192: {identifiers: [AES-192], record_id: aes, parameters: {key_bits: 192}}
-  aes-256: {identifiers: [AES-256], record_id: aes, parameters: {key_bits: 256}}
-  3des: {identifiers: [3DES], record_id: tdea}
-  ascon-aead128: {identifiers: [Ascon-AEAD128], record_id: ascon-aead128}
-  aes-ecb: {identifiers: [AES-ECB], record_id: ecb, parameters: {block_cipher: AES}}
-  3des-ecb: {identifiers: [3DES-ECB], record_id: ecb, parameters: {block_cipher: TDEA}}
-  aes-cbc: {identifiers: [AES-CBC], record_id: cbc, parameters: {block_cipher: AES}}
-  3des-cbc: {identifiers: [3DES-CBC], record_id: cbc, parameters: {block_cipher: TDEA}}
-  aes-cfb128: {identifiers: [AES-CFB128], record_id: cfb, parameters: {block_cipher: AES}}
-  3des-cfb: {identifiers: [3DES-CFB], record_id: cfb, parameters: {block_cipher: TDEA}}
-  aes-ofb: {identifiers: [AES-OFB], record_id: ofb, parameters: {block_cipher: AES}}
-  3des-ofb: {identifiers: [3DES-OFB], record_id: ofb, parameters: {block_cipher: TDEA}}
-  aes-ctr: {identifiers: [AES-CTR], record_id: ctr, parameters: {block_cipher: AES}}
-  3des-ctr: {identifiers: [3DES-CTR], record_id: ctr, parameters: {block_cipher: TDEA}}
-  aes-cts: {identifiers: [AES-CTS], record_ids: [cbc-cs1, cbc-cs2, cbc-cs3], note: 'Catalog lists this CycloneDX name under multiple records: cbc-cs1, cbc-cs2, cbc-cs3.'}
-  aes-ccm: {identifiers: [AES-CCM], record_id: ccm}
-  aes-gcm: {identifiers: [AES-GCM], record_id: gcm}
-  aes-xts: {identifiers: [AES-XTS], record_id: xts-aes}
+  default_use: sign
+  entries:
+    3des: {identifiers: [3DES], record_id: tdea}
+    3des-cbc: {identifiers: [3DES-CBC], record_id: cbc, parameters: {block_cipher: TDEA}}
+    3des-cfb: {identifiers: [3DES-CFB], record_id: cfb, parameters: {block_cipher: TDEA}}
+    3des-ctr: {identifiers: [3DES-CTR], record_id: ctr, parameters: {block_cipher: TDEA}}
+    3des-ecb: {identifiers: [3DES-ECB], record_id: ecb, parameters: {block_cipher: TDEA}}
+    3des-ofb: {identifiers: [3DES-OFB], record_id: ofb, parameters: {block_cipher: TDEA}}
+    aes-128: {identifiers: [AES-128], record_id: aes, parameters: {key_bits: 128}}
+    aes-192: {identifiers: [AES-192], record_id: aes, parameters: {key_bits: 192}}
+    aes-256: {identifiers: [AES-256], record_id: aes, parameters: {key_bits: 256}}
+    aes-cbc: {identifiers: [AES-CBC], record_id: cbc, parameters: {block_cipher: AES}}
+    aes-ccm: {identifiers: [AES-CCM], record_id: ccm}
+    aes-cfb128: {identifiers: [AES-CFB128], record_id: cfb, parameters: {block_cipher: AES}}
+    aes-cmac: {identifiers: [AES-CMAC], record_id: cmac, parameters: {block_cipher: AES}}
+    aes-ctr: {identifiers: [AES-CTR], record_id: ctr, parameters: {block_cipher: AES}}
+    aes-cts: {identifiers: [AES-CTS], record_ids: [cbc-cs1, cbc-cs2, cbc-cs3], note: 'Catalog lists this CycloneDX name under multiple records: cbc-cs1, cbc-cs2, cbc-cs3.'}
+    aes-ecb: {identifiers: [AES-ECB], record_id: ecb, parameters: {block_cipher: AES}}
+    aes-gcm: {identifiers: [AES-GCM], record_id: gcm}
+    aes-gmac: {identifiers: [AES-GMAC], record_id: gmac}
+    aes-kw: {identifiers: [AES-KW], record_id: aes-kw}
+    aes-kwp: {identifiers: [AES-KWP], record_id: aes-kwp}
+    aes-ofb: {identifiers: [AES-OFB], record_id: ofb, parameters: {block_cipher: AES}}
+    aes-xts: {identifiers: [AES-XTS], record_id: xts-aes}
+    ascon-aead128: {identifiers: [Ascon-AEAD128], record_id: ascon-aead128}
+    ascon-cxof128: {identifiers: [Ascon-CXOF128], record_id: ascon-cxof128}
+    ascon-hash256: {identifiers: [Ascon-Hash256], record_id: ascon-hash256}
+    ascon-xof128: {identifiers: [Ascon-XOF128], record_id: ascon-xof128}
+    cmac-3des: {identifiers: [CMAC-3DES], record_id: cmac, parameters: {block_cipher: TDEA}}
+    cshake128: {identifiers: [cSHAKE128], record_id: cshake128}
+    cshake256: {identifiers: [cSHAKE256], record_id: cshake256}
+    ctr-drbg-3des: {identifiers: [CTR_DRBG-3DES], record_id: ctr-drbg, parameters: {block_cipher: TDEA}}
+    ctr-drbg-aes-128: {identifiers: [CTR_DRBG-AES-128], record_id: ctr-drbg, parameters: {block_cipher: AES, key_bits: 128}}
+    ctr-drbg-aes-256: {identifiers: [CTR_DRBG-AES-256], record_id: ctr-drbg, parameters: {block_cipher: AES, key_bits: 256}}
+    dsa: {identifiers: [DSA], record_id: dsa}
+    ecdh-k-233-ecdh-b-571: {identifiers: [ECDH-K-233 … ECDH-B-571], record_id: ecdh, parameters: {curve: [K-233, K-283, K-409, K-571, B-233, B-283, B-409, B-571]}}
+    ecdh-p-192: {identifiers: [ECDH-P-192], record_id: ecdh, parameters: {curve: P-192}}
+    ecdh-p-224: {identifiers: [ECDH-P-224], record_id: ecdh, parameters: {curve: P-224}}
+    ecdh-p-256: {identifiers: [ECDH-P-256], record_id: ecdh, parameters: {curve: P-256}}
+    ecdh-p-384: {identifiers: [ECDH-P-384], record_id: ecdh, parameters: {curve: P-384}}
+    ecdh-p-521: {identifiers: [ECDH-P-521], record_id: ecdh, parameters: {curve: P-521}}
+    ecdsa-b-163: {identifiers: [ECDSA-B-163], record_id: ecdsa, parameters: {curve: B-163}}
+    ecdsa-k-163: {identifiers: [ECDSA-K-163], record_id: ecdsa, parameters: {curve: K-163}}
+    ecdsa-k-233-ecdsa-b-571: {identifiers: [ECDSA-K-233 … ECDSA-B-571], record_id: ecdsa, parameters: {curve: [K-233, K-283, K-409, K-571, B-233, B-283, B-409, B-571]}}
+    ecdsa-p-192: {identifiers: [ECDSA-P-192], record_id: ecdsa, parameters: {curve: P-192}}
+    ecdsa-p-224: {identifiers: [ECDSA-P-224], record_id: ecdsa, parameters: {curve: P-224}}
+    ecdsa-p-256: {identifiers: [ECDSA-P-256], record_id: ecdsa, parameters: {curve: P-256}}
+    ecdsa-p-384: {identifiers: [ECDSA-P-384], record_id: ecdsa, parameters: {curve: P-384}}
+    ecdsa-p-521: {identifiers: [ECDSA-P-521], record_id: ecdsa, parameters: {curve: P-521}}
+    ecmqv-k-233-ecmqv-b-571: {identifiers: [ECMQV-K-233 … ECMQV-B-571], record_id: ecmqv, parameters: {curve: [K-233, K-283, K-409, K-571, B-233, B-283, B-409, B-571]}}
+    ecmqv-p-192: {identifiers: [ECMQV-P-192], record_id: ecmqv, parameters: {curve: P-192}}
+    ecmqv-p-224: {identifiers: [ECMQV-P-224], record_id: ecmqv, parameters: {curve: P-224}}
+    ecmqv-p-256: {identifiers: [ECMQV-P-256], record_id: ecmqv, parameters: {curve: P-256}}
+    ecmqv-p-384: {identifiers: [ECMQV-P-384], record_id: ecmqv, parameters: {curve: P-384}}
+    ecmqv-p-521: {identifiers: [ECMQV-P-521], record_id: ecmqv, parameters: {curve: P-521}}
+    ed25519: {identifiers: [Ed25519], record_id: eddsa, parameters: {curve: edwards25519}}
+    ed448: {identifiers: [Ed448], record_id: eddsa, parameters: {curve: edwards448}}
+    ffdh: {identifiers: [FFDH], record_id: ffdh, requires: [p_bits]}
+    ffmqv: {identifiers: [FFMQV], record_id: ffmqv, requires: [p_bits]}
+    hash-drbg-sha-1: {identifiers: [Hash_DRBG-SHA-1], record_id: hash-drbg, parameters: {hash: SHA-1}}
+    hash-drbg-sha-224: {identifiers: [Hash_DRBG-SHA-224], record_id: hash-drbg, parameters: {hash: SHA-224}}
+    hash-drbg-sha-256: {identifiers: [Hash_DRBG-SHA-256], record_id: hash-drbg, parameters: {hash: SHA-256}}
+    hash-drbg-sha-384: {identifiers: [Hash_DRBG-SHA-384], record_id: hash-drbg, parameters: {hash: SHA-384}}
+    hash-drbg-sha-512: {identifiers: [Hash_DRBG-SHA-512], record_id: hash-drbg, parameters: {hash: SHA-512}}
+    hkdf-sha-1: {identifiers: [HKDF-SHA-1], record_id: kda-twostep, parameters: {hash: SHA-1, mac: HMAC}}
+    hkdf-sha-256: {identifiers: [HKDF-SHA-256], record_id: kda-twostep, parameters: {hash: SHA-256, mac: HMAC}}
+    hmac-drbg-sha-1: {identifiers: [HMAC_DRBG-SHA-1], record_id: hmac-drbg, parameters: {hash: SHA-1}}
+    hmac-drbg-sha-224: {identifiers: [HMAC_DRBG-SHA-224], record_id: hmac-drbg, parameters: {hash: SHA-224}}
+    hmac-drbg-sha-256: {identifiers: [HMAC_DRBG-SHA-256], record_id: hmac-drbg, parameters: {hash: SHA-256}}
+    hmac-drbg-sha-384: {identifiers: [HMAC_DRBG-SHA-384], record_id: hmac-drbg, parameters: {hash: SHA-384}}
+    hmac-drbg-sha-512: {identifiers: [HMAC_DRBG-SHA-512], record_id: hmac-drbg, parameters: {hash: SHA-512}}
+    hmac-sha-1: {identifiers: [HMAC-SHA-1], record_id: hmac, parameters: {hash: SHA-1}}
+    hmac-sha-224: {identifiers: [HMAC-SHA-224], record_id: hmac, parameters: {hash: SHA-224}}
+    hmac-sha-256: {identifiers: [HMAC-SHA-256], record_id: hmac, parameters: {hash: SHA-256}}
+    hmac-sha-384: {identifiers: [HMAC-SHA-384], record_id: hmac, parameters: {hash: SHA-384}}
+    hmac-sha-512: {identifiers: [HMAC-SHA-512], record_id: hmac, parameters: {hash: SHA-512}}
+    hss: {identifiers: [HSS], record_id: hss}
+    kmac128: {identifiers: [KMAC128], record_id: kmac}
+    kmac256: {identifiers: [KMAC256], record_id: kmac}
+    lms: {identifiers: [LMS], record_id: lms}
+    ml-dsa-44: {identifiers: [ML-DSA-44], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-44}}
+    ml-dsa-65: {identifiers: [ML-DSA-65], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-65}}
+    ml-dsa-87: {identifiers: [ML-DSA-87], record_id: ml-dsa, parameters: {parameter_set: ML-DSA-87}}
+    ml-kem-1024: {identifiers: [ML-KEM-1024], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
+    ml-kem-512: {identifiers: [ML-KEM-512], record_id: ml-kem, parameters: {parameter_set: ML-KEM-512}}
+    ml-kem-768: {identifiers: [ML-KEM-768], record_id: ml-kem, parameters: {parameter_set: ML-KEM-768}}
+    parallelhash128: {identifiers: [ParallelHash128], record_id: parallelhash128}
+    parallelhash256: {identifiers: [ParallelHash256], record_id: parallelhash256}
+    pbkdf2-sha-1: {identifiers: [PBKDF2-SHA-1], record_id: pbkdf, parameters: {hash: SHA-1}}
+    pbkdf2-sha-256: {identifiers: [PBKDF2-SHA-256], record_id: pbkdf, parameters: {hash: SHA-256}}
+    pbkdf2-sha-512: {identifiers: [PBKDF2-SHA-512], record_id: pbkdf, parameters: {hash: SHA-512}}
+    rsa-oaep: {identifiers: [RSA-OAEP], record_id: rsa-oaep, requires: [modulus_bits]}
+    rsa-pkcs1-1-5: {identifiers: [RSA-PKCS1-1.5], record_ids: [rsa-ke-nonconforming, rsassa-pkcs1-v1_5], note: 'Catalog lists this CycloneDX name under multiple records: rsa-ke-nonconforming, rsassa-pkcs1-v1_5.'}
+    rsa-pss: {identifiers: [RSA-PSS], record_id: rsassa-pss, requires: [modulus_bits]}
+    rsa-x9-31: {identifiers: [RSA-X9.31], record_id: rsa-x9-31}
+    sha-1: {identifiers: [SHA-1], record_id: sha-1}
+    sha-224: {identifiers: [SHA-224], record_id: sha-224}
+    sha-256: {identifiers: [SHA-256], record_id: sha-256}
+    sha-384: {identifiers: [SHA-384], record_id: sha-384}
+    sha-512: {identifiers: [SHA-512], record_id: sha-512}
+    sha-512-224: {identifiers: [SHA-512/224], record_id: sha-512-224}
+    sha-512-256: {identifiers: [SHA-512/256], record_id: sha-512-256}
+    sha3-224: {identifiers: [SHA3-224], record_id: sha3-224}
+    sha3-256: {identifiers: [SHA3-256], record_id: sha3-256}
+    sha3-384: {identifiers: [SHA3-384], record_id: sha3-384}
+    sha3-512: {identifiers: [SHA3-512], record_id: sha3-512}
+    shake128: {identifiers: [SHAKE128], record_id: shake128}
+    shake256: {identifiers: [SHAKE256], record_id: shake256}
+    slh-dsa-sha2-128f: {identifiers: [SLH-DSA-SHA2-128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128f}}
+    slh-dsa-sha2-128s: {identifiers: [SLH-DSA-SHA2-128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-128s}}
+    slh-dsa-sha2-192f: {identifiers: [SLH-DSA-SHA2-192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192f}}
+    slh-dsa-sha2-192s: {identifiers: [SLH-DSA-SHA2-192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-192s}}
+    slh-dsa-sha2-256f: {identifiers: [SLH-DSA-SHA2-256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256f}}
+    slh-dsa-sha2-256s: {identifiers: [SLH-DSA-SHA2-256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHA2-256s}}
+    slh-dsa-shake-128f: {identifiers: [SLH-DSA-SHAKE-128f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128f}}
+    slh-dsa-shake-128s: {identifiers: [SLH-DSA-SHAKE-128s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-128s}}
+    slh-dsa-shake-192f: {identifiers: [SLH-DSA-SHAKE-192f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192f}}
+    slh-dsa-shake-192s: {identifiers: [SLH-DSA-SHAKE-192s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-192s}}
+    slh-dsa-shake-256f: {identifiers: [SLH-DSA-SHAKE-256f], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256f}}
+    slh-dsa-shake-256s: {identifiers: [SLH-DSA-SHAKE-256s], record_id: slh-dsa, parameters: {parameter_set: SLH-DSA-SHAKE-256s}}
+    sp800-108-counterkdf-cmac-aes: {identifiers: [SP800_108_CounterKDF-CMAC-AES], record_id: kbkdf, parameters: {block_cipher: AES, prf: CMAC}}
+    sp800-108-counterkdf-hmac-sha-1: {identifiers: [SP800_108_CounterKDF-HMAC-SHA-1], record_id: kbkdf, parameters: {hash: SHA-1, prf: HMAC}}
+    sp800-108-counterkdf-hmac-sha-256: {identifiers: [SP800_108_CounterKDF-HMAC-SHA-256], record_id: kbkdf, parameters: {hash: SHA-256, prf: HMAC}}
+    sp800-108-kmac: {identifiers: [SP800_108_KMAC], record_id: kbkdf, parameters: {prf: KMAC}}
+    sp800-56c-onestep-hmac-sha-256: {identifiers: [SP800_56C_OneStep-HMAC-SHA-256], record_id: kda-onestep, parameters: {hash: SHA-256, aux_function: HMAC}}
+    sp800-56c-onestep-sha-1: {identifiers: [SP800_56C_OneStep-SHA-1], record_id: kda-onestep, parameters: {hash: SHA-1, aux_function: hash}}
+    sp800-56c-onestep-sha-256: {identifiers: [SP800_56C_OneStep-SHA-256], record_id: kda-onestep, parameters: {hash: SHA-256, aux_function: hash}}
+    sp800-56c-twostep-counterkdf-cmac-aes: {identifiers: [SP800_56C_TwoStep_CounterKDF-CMAC-AES], record_id: kda-twostep, parameters: {block_cipher: AES, mac: CMAC}}
+    sp800-56c-twostep-counterkdf-hmac-sha-1: {identifiers: [SP800_56C_TwoStep_CounterKDF-HMAC-SHA-1], record_id: kda-twostep, parameters: {hash: SHA-1, mac: HMAC}}
+    sp800-56c-twostep-counterkdf-hmac-sha-256: {identifiers: [SP800_56C_TwoStep_CounterKDF-HMAC-SHA-256], record_id: kda-twostep, parameters: {hash: SHA-256, mac: HMAC}}
+    tuplehash128: {identifiers: [TupleHash128], record_id: tuplehash128}
+    tuplehash256: {identifiers: [TupleHash256], record_id: tuplehash256}
+    xmss: {identifiers: [XMSS], record_id: xmss}
+    xmssmt: {identifiers: [XMSSMT], record_id: xmss-mt}
 
 unmapped:
   - identifier: "UNKNOWN"
     reason: "Literal placeholder emitted by the ClientHello parser; it does not name an algorithm."
+    source: "pq-doctor src/lib.rs ClientHello parser placeholder"
+  - identifier: "GREASE"
+    reason: "GREASE codepoints are anti-ossification padding, never a real algorithm."
+    source: "IANA TLS Supported Groups / RFC 8701 GREASE; pq-doctor src/lib.rs group_name"
   - identifier: "ECDSA secp256k1"
     reason: "secp256k1 is not a NIST-approved curve and has no record or identifier in the NIST catalog; blockchain signing is outside the catalog."
-  - identifier: "ecdsa_sha1"
-    reason: "The catalog ecdsa identifiers do not include ecdsa-with-SHA1, and TLS code point 0x0203 is not in the catalog identifier block; no status inferred."
+    source: "pq-doctor src/blockchain.rs scheme label; IANA TLS Supported Groups 0x0016 secp256k1 (RFC 8422)"
+  - identifier: "secp256k1"
+    reason: "secp256k1 is not a NIST-approved curve and has no record or identifier in the NIST catalog."
+    source: "IANA TLS Supported Groups registry: 22/0x0016 secp256k1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "secp160k1"
+    reason: "secp160k1 is not in the NIST catalog identifiers (deprecated binary/prime curves outside SP 800-186 approval)."
+    source: "IANA TLS Supported Groups registry: 15 secp160k1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "secp160r1"
+    reason: "secp160r1 is not in the NIST catalog identifiers (deprecated curve outside SP 800-186 approval)."
+    source: "IANA TLS Supported Groups registry: 16 secp160r1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "secp160r2"
+    reason: "secp160r2 is not in the NIST catalog identifiers (deprecated curve outside SP 800-186 approval)."
+    source: "IANA TLS Supported Groups registry: 17 secp160r2 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "secp192k1"
+    reason: "secp192k1 is not in the NIST catalog identifiers (deprecated curve outside SP 800-186 approval)."
+    source: "IANA TLS Supported Groups registry: 18 secp192k1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "secp224k1"
+    reason: "secp224k1 is not in the NIST catalog identifiers (deprecated curve outside SP 800-186 approval)."
+    source: "IANA TLS Supported Groups registry: 20 secp224k1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "sect163r1"
+    reason: "sect163r1 is not in the NIST catalog identifiers (deprecated binary curve)."
+    source: "IANA TLS Supported Groups registry: 2 sect163r1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "sect193r1"
+    reason: "sect193r1 is not in the NIST catalog identifiers (deprecated binary curve)."
+    source: "IANA TLS Supported Groups registry: 4 sect193r1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "sect193r2"
+    reason: "sect193r2 is not in the NIST catalog identifiers (deprecated binary curve)."
+    source: "IANA TLS Supported Groups registry: 5 sect193r2 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "sect239k1"
+    reason: "sect239k1 is not in the NIST catalog identifiers (deprecated binary curve)."
+    source: "IANA TLS Supported Groups registry: 8 sect239k1 (RFC 8422); pq-doctor src/lib.rs group_name"
+  - identifier: "brainpoolP256r1"
+    reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x001a brainpoolP256r1 (RFC 7027); pq-doctor src/lib.rs group_name"
+  - identifier: "brainpoolP384r1"
+    reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x001b brainpoolP384r1 (RFC 7027); pq-doctor src/lib.rs group_name"
+  - identifier: "brainpoolP512r1"
+    reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x001c brainpoolP512r1 (RFC 7027); pq-doctor src/lib.rs group_name"
+  - identifier: "brainpoolP256r1tls13"
+    reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x001f brainpoolP256r1tls13 (RFC 8734); pq-doctor src/lib.rs group_name"
+  - identifier: "brainpoolP384r1tls13"
+    reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0020 brainpoolP384r1tls13 (RFC 8734); pq-doctor src/lib.rs group_name"
+  - identifier: "brainpoolP512r1tls13"
+    reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0021 brainpoolP512r1tls13 (RFC 8734); pq-doctor src/lib.rs group_name"
+  - identifier: "GC256A"
+    reason: "GOST/SM2-family curve GC256A has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0022 GC256A (RFC 9189); pq-doctor src/lib.rs group_name"
+  - identifier: "GC256B"
+    reason: "GOST/SM2-family curve GC256B has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0023 GC256B (RFC 9189); pq-doctor src/lib.rs group_name"
+  - identifier: "GC256C"
+    reason: "GOST/SM2-family curve GC256C has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0024 GC256C (RFC 9189); pq-doctor src/lib.rs group_name"
+  - identifier: "GC256D"
+    reason: "GOST/SM2-family curve GC256D has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0025 GC256D (RFC 9189); pq-doctor src/lib.rs group_name"
+  - identifier: "GC512A"
+    reason: "GOST/SM2-family curve GC512A has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0026 GC512A (RFC 9189); pq-doctor src/lib.rs group_name"
+  - identifier: "GC512B"
+    reason: "GOST/SM2-family curve GC512B has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0027 GC512B (RFC 9189); pq-doctor src/lib.rs group_name"
+  - identifier: "GC512C"
+    reason: "GOST/SM2-family curve GC512C has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0028 GC512C (RFC 9189); pq-doctor src/lib.rs group_name"
+  - identifier: "curveSM2"
+    reason: "curveSM2 has no NIST catalog record or identifier."
+    source: "IANA TLS Supported Groups registry: 0x0029 curveSM2 (RFC 8998); pq-doctor src/lib.rs group_name"
+  - identifier: "arbitrary_explicit_prime_curves"
+    reason: "Explicit-prime parameter set is not an algorithm with a NIST catalog record."
+    source: "IANA TLS Supported Groups registry: 0xff01 arbitrary_explicit_prime_curves (RFC 8446); pq-doctor src/lib.rs group_name"
+  - identifier: "arbitrary_explicit_char2_curves"
+    reason: "Explicit-characteristic-2 parameter set is not an algorithm with a NIST catalog record."
+    source: "IANA TLS Supported Groups registry: 0xff02 arbitrary_explicit_char2_curves (RFC 8446); pq-doctor src/lib.rs group_name"
   - identifier: "ecdsa_brainpoolP256r1tls13_sha256"
     reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS SignatureScheme registry: 0x0704/0x081a ecdsa_brainpoolP256r1tls13_sha256 (RFC 8734); pq-doctor src/lib.rs"
   - identifier: "ecdsa_brainpoolP384r1tls13_sha384"
     reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS SignatureScheme registry: 0x0705/0x081b ecdsa_brainpoolP384r1tls13_sha384 (RFC 8734); pq-doctor src/lib.rs"
   - identifier: "ecdsa_brainpoolP512r1tls13_sha512"
     reason: "Brainpool curves have no NIST catalog record or identifier."
+    source: "IANA TLS SignatureScheme registry: 0x0706/0x081c ecdsa_brainpoolP512r1tls13_sha512 (RFC 8734); pq-doctor src/lib.rs"
   - identifier: "0x0202"
     reason: "Reserved in the current IANA TLS SignatureScheme registry and absent from the NIST catalog identifiers; no mapping inferred."
-  - identifier: "0x0203"
-    reason: "ecdsa_sha1 is absent from the NIST catalog identifiers; no mapping inferred."
+    source: "IANA TLS SignatureScheme registry: 0x0202 Reserved for backward compatibility (RFC 9846)"
+  - identifier: "0x0402"
+    reason: "Reserved in the current IANA TLS SignatureScheme registry and absent from the NIST catalog identifiers; no mapping inferred."
+    source: "IANA TLS SignatureScheme registry: 0x0402 Reserved for backward compatibility (RFC 9846)"
+  - identifier: "0x0502"
+    reason: "Reserved in the current IANA TLS SignatureScheme registry and absent from the NIST catalog identifiers; no mapping inferred."
+    source: "IANA TLS SignatureScheme registry: 0x0502 Reserved for backward compatibility (RFC 9846)"
+  - identifier: "0x0602"
+    reason: "Reserved in the current IANA TLS SignatureScheme registry and absent from the NIST catalog identifiers; no mapping inferred."
+    source: "IANA TLS SignatureScheme registry: 0x0602 Reserved for backward compatibility (RFC 9846)"
   - identifier: "0x0607"
     reason: "Reserved in the current IANA TLS SignatureScheme registry and absent from the NIST catalog identifiers."
+    source: "IANA TLS SignatureScheme registry: 0x0607 Reserved for backward compatibility (RFC 9846)"
   - identifier: "0x0815"
     reason: "Unassigned in the current IANA TLS SignatureScheme registry and absent from the NIST catalog identifiers."
+    source: "IANA TLS SignatureScheme registry: 0x0815 Unassigned (IANA tls-signaturescheme)"
   - identifier: "0x081a"
     reason: "Absent from the NIST catalog TLS signature scheme identifiers; IANA assigns 0x081a to ecdsa_brainpoolP256r1tls13_sha256, which has no NIST record."
+    source: "IANA TLS SignatureScheme registry: 0x081a ecdsa_brainpoolP256r1tls13_sha256 (RFC 8734)"
   - identifier: "0x081b"
     reason: "Absent from the NIST catalog TLS signature scheme identifiers; IANA assigns 0x081b to ecdsa_brainpoolP384r1tls13_sha384, which has no NIST record."
+    source: "IANA TLS SignatureScheme registry: 0x081b ecdsa_brainpoolP384r1tls13_sha384 (RFC 8734)"
   - identifier: "0x081c"
     reason: "Absent from the NIST catalog TLS signature scheme identifiers; IANA assigns 0x081c to ecdsa_brainpoolP512r1tls13_sha512, which has no NIST record."
+    source: "IANA TLS SignatureScheme registry: 0x081c ecdsa_brainpoolP512r1tls13_sha512 (RFC 8734)"
+  - identifier: "ES256K"
+    reason: "ES256K uses secp256k1, which has no NIST catalog record or identifier."
+    source: "IANA JOSE Algorithms registry: ES256K (RFC 8812)"
+  - identifier: "dir"
+    reason: "JWE direct-encryption key management mode; the content-encryption algorithm carries any algorithm status and dir itself has no catalog record."
+    source: "IANA JOSE Algorithms registry: dir (RFC 7518)"
+  - identifier: "none"
+    reason: "JOSE unsecured mode: no cryptography and no catalog record."
+    source: "IANA JOSE Algorithm registry: none (RFC 7518)"

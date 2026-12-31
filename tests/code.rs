@@ -1405,7 +1405,7 @@ fn code_inventories_ssh_configuration() {
     write(
         &pq_root,
         "etc/ssh/sshd_config.d/pq.conf",
-        "KexAlgorithms mlkem768x25519-sha256\nHostKeyAlgorithms ssh-mldsa65\nPubkeyAcceptedAlgorithms ssh-mldsa65\n",
+        "KexAlgorithms mlkem768x25519-sha256\nHostKeyAlgorithms ssh-mldsa44-ed25519\nPubkeyAcceptedAlgorithms ssh-mldsa44-ed25519\n",
     );
     let v = validate(&["code", pq_root.to_str().unwrap(), "--json"]);
     let row = v["findings"]

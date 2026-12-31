@@ -325,11 +325,11 @@ pub(crate) fn code_ssh_row(inv: &Inventory) -> Option<Finding> {
         })
         .collect();
     let fix = remedy(
-        "OpenSSH key exchange uses hybrid post-quantum groups (mlkem768x25519-sha256 or sntrup761x25519-sha512) and host/user authentication migrates to ML-DSA keys where supported.",
+        "OpenSSH key exchange uses hybrid post-quantum groups (mlkem768x25519-sha256 or sntrup761x25519-sha512) and host/user authentication migrates to post-quantum keys where supported.",
         vec![
             step("Put `mlkem768x25519-sha256` first in `KexAlgorithms` (or use an OpenSSH release that enables it by default); keep classical fallbacks temporarily for compatibility."),
-            step("Add ML-DSA host/user keys (`ssh-mldsa65` / ssh-mldsa44/87) alongside existing keys and move `HostKeyAlgorithms`/`PubkeyAcceptedAlgorithms` toward them where clients support it."),
-            step("Keep HostKey files protected and rotate keys regularly; remove legacy ssh-rsa/ssh-dss and small DH groups once clients migrate."),
+            step("Add post-quantum host/user keys (`ssh-mldsa44-ed25519`) alongside existing keys and move `HostKeyAlgorithms`/`PubkeyAcceptedAlgorithms` toward them where clients support it."),
+            step("Keep HostKey files protected and rotate keys regularly; remove legacy RSA/DSA host keys and small DH groups once clients migrate."),
             code("Verify the deployed endpoint:", "pq-doctor scan"),
         ],
         "pq-doctor code . --strict",
@@ -389,7 +389,7 @@ mod tests {
 
         let i = inv(
             "etc/ssh/sshd_config.d/pq.conf",
-            "KexAlgorithms mlkem768x25519-sha256\nHostKeyAlgorithms ssh-mldsa65\nPubkeyAcceptedAlgorithms ssh-mldsa65\n",
+            "KexAlgorithms mlkem768x25519-sha256\nHostKeyAlgorithms ssh-mldsa44-ed25519\nPubkeyAcceptedAlgorithms ssh-mldsa44-ed25519\n",
         );
         let row = code_ssh_row(&i).unwrap();
         assert_eq!(row.status, Status::Pq, "{row:?}");
@@ -414,7 +414,7 @@ mod tests {
     fn treats_openssh_list_modifiers_as_runtime_default_modifications() {
         let i = inv(
             "sshd_config",
-            "KexAlgorithms -diffie-hellman-group14-sha1\nHostKeyAlgorithms +ssh-mldsa65\n",
+            "KexAlgorithms -diffie-hellman-group14-sha1\nHostKeyAlgorithms +ssh-mldsa44-ed25519\n",
         );
         assert_eq!(i.uses.len(), 2, "{:?}", i.uses);
         assert_eq!(i.uses[0].status, Status::Info);
@@ -423,6 +423,89 @@ mod tests {
         assert!(i.uses[1].note.contains("appends to"));
         let row = code_ssh_row(&i).unwrap();
         assert_eq!(row.status, Status::Info);
+    }
+
+    const PINNED_SSH_Q_KEY: &str = include_str!("../tests/fixtures/openssh-10.6p1-ssh-q-key.txt");
+    const PINNED_SSH_Q_KEX: &str = include_str!("../tests/fixtures/openssh-10.6p1-ssh-q-kex.txt");
+
+    fn fix_plan_algorithm_tokens(text: &str) -> Vec<String> {
+        text.split(|c: char| {
+            c.is_whitespace() || matches!(c, '`' | ',' | ';' | ':' | '(' | ')' | '[' | ']' | '"')
+        })
+        .map(|token| {
+            token.trim_matches(|c: char| {
+                !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '@' | '.' | '+' | '^'))
+            })
+        })
+        .map(|token| token.trim_end_matches('.'))
+        .filter(|token| {
+            let lower = token.to_ascii_lowercase();
+            lower.contains("mlkem")
+                || lower.contains("sntrup")
+                || lower.starts_with("ssh-")
+                || lower.starts_with("rsa-sha2-")
+                || lower.starts_with("ecdsa-sha2-")
+                || lower.starts_with("sk-ssh-")
+                || lower.starts_with("sk-ecdsa-")
+                || lower.starts_with("diffie-hellman-")
+                || lower.starts_with("curve")
+                || lower.contains("mldsa")
+                || lower.contains("ml-dsa")
+                || lower.contains("slh-dsa")
+                || lower.contains("xmss")
+        })
+        .map(String::from)
+        .collect()
+    }
+
+    #[test]
+    fn fix_plan_algorithm_names_exist_in_pinned_openssh_10_6_q_output() {
+        use std::collections::BTreeSet;
+
+        let pinned: BTreeSet<&str> = PINNED_SSH_Q_KEY
+            .lines()
+            .chain(PINNED_SSH_Q_KEX.lines())
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect();
+        assert!(pinned.contains("ssh-mldsa44-ed25519"));
+        assert!(!pinned.contains("ssh-mldsa65"));
+
+        let i = inv(
+            "sshd_config",
+            "KexAlgorithms curve25519-sha256\nHostKeyAlgorithms ssh-ed25519\n",
+        );
+        let row = code_ssh_row(&i).unwrap();
+        let fix = row.fix.as_ref().unwrap();
+        let mut text = fix.summary.clone();
+        for step in &fix.steps {
+            text.push(' ');
+            text.push_str(&step.text);
+            if let Some(code) = &step.code {
+                text.push(' ');
+                text.push_str(code);
+            }
+        }
+        if let Some(verify) = &fix.verify {
+            text.push(' ');
+            text.push_str(verify);
+        }
+        let tokens = fix_plan_algorithm_tokens(&text);
+        assert!(
+            tokens.iter().any(|t| t == "mlkem768x25519-sha256"),
+            "{tokens:?}"
+        );
+        assert!(
+            tokens.iter().any(|t| t == "ssh-mldsa44-ed25519"),
+            "{tokens:?}"
+        );
+        for token in &tokens {
+            assert!(
+                pinned.contains(token.as_str()),
+                "fix plan names {token}, not in pinned OpenSSH 10.6p1 ssh -Q output"
+            );
+        }
+        assert!(!text.contains("ssh-mldsa65"));
     }
 
     #[test]
