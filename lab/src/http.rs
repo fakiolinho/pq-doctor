@@ -1,13 +1,18 @@
 use serde::Serialize;
 use tokio::io::AsyncReadExt;
 
-use crate::api::{ErrorJson, HandshakeJson};
+use crate::api::{ErrorJson, HandshakeJson, RootEntry};
 use crate::shared::{self, Host};
-use crate::state::{AppState, RateInfo};
+use crate::state::{
+    AppState, RateInfo, MAX_CONCURRENT_PER_SOURCE, PROFILE_RUN_CONNECTIONS, RATE_LIMIT,
+    RATE_WINDOW_SECS,
+};
 
 const REDOC_JS: &str = include_str!("../assets/redoc.standalone.js");
 const REDOC_INIT_JS: &str = include_str!("../assets/redoc-init.js");
 const DOCS_HTML: &str = include_str!("../assets/docs.html");
+const LANDING_CSS: &str = include_str!("../assets/landing.css");
+const LANDING_JS: &str = include_str!("../assets/landing.js");
 const CHANGELOG: &str = include_str!("../CHANGELOG.md");
 const POSTMAN_JSON: &str = include_str!("../postman.json");
 
@@ -28,8 +33,9 @@ The only file kept is one counters file, written atomically once an hour:
 - how many ClientHellos offered a hybrid group;
 - how many ClientHellos offered ML-DSA.
 
-The rate limiter keeps counts per source address in memory only, never on
-disk and never in logs. They are discarded when the 60 second window ends.
+The rate limiter keeps short-lived counts per source network in memory only
+(IPv4 address or IPv6 /64 prefix), never on disk and never in logs. /healthz
+and loopback are exempt. They are discarded when the 60 second window ends.
 ";
 
 pub const SECURITY_TXT: &str = "\
@@ -151,11 +157,6 @@ pub fn route(
     path: &str,
     rate: RateInfo,
 ) -> Response {
-    if rate.limited {
-        let retry = rate.reset_secs.max(1).to_string();
-        return Response::error(429, "rate_limited", "rate limit exceeded")
-            .header("Retry-After", retry);
-    }
     if method != "GET" && method != "HEAD" {
         return Response::error(
             405,
@@ -164,11 +165,17 @@ pub fn route(
         )
         .header("Allow", "GET, HEAD");
     }
-    let is_base = host.id == "base";
-
+    // /healthz is checked before the rate decision and never consumes budget.
     if path == "/healthz" {
         return Response::new(200, "text/plain; charset=utf-8", "ok");
     }
+    if rate.limited {
+        let retry = rate.reset_secs.max(1).to_string();
+        return Response::error(429, "rate_limited", "rate limit exceeded")
+            .header("Retry-After", retry);
+    }
+    let is_base = host.id == "base";
+
     if path == "/readyz" {
         let ready = state.ready();
         let status = if ready.ready { 200 } else { 503 };
@@ -185,7 +192,8 @@ pub fn route(
     }
     if path == "/" {
         if is_base {
-            return Response::new(200, "text/html; charset=utf-8", landing_html(host));
+            let roots = state.roots.read().unwrap().clone();
+            return Response::new(200, "text/html; charset=utf-8", landing_html(host, &roots));
         }
         if let Some(h) = handshake {
             return Response::json(200, h);
@@ -210,6 +218,9 @@ pub fn route(
             "/roots/" => {
                 return Response::json(200, &state.roots_json());
             }
+            "/llms.txt" => {
+                return Response::new(200, "text/plain; charset=utf-8", llms_txt());
+            }
             "/privacy.txt" => {
                 return Response::new(200, "text/plain; charset=utf-8", PRIVACY_TXT);
             }
@@ -228,7 +239,29 @@ pub fn route(
             "/assets/redoc-init.js" => {
                 return Response::new(200, "application/javascript; charset=utf-8", REDOC_INIT_JS);
             }
+            "/assets/landing.css" => {
+                return Response::new(200, "text/css; charset=utf-8", LANDING_CSS);
+            }
+            "/assets/landing.js" => {
+                return Response::new(200, "application/javascript; charset=utf-8", LANDING_JS);
+            }
             _ => {}
+        }
+        if let Some(file) = path.strip_prefix("/roots/") {
+            if !file.is_empty() && !file.contains('/') && !file.contains("..") {
+                let roots = state.roots.read().unwrap();
+                if let Some(root) = roots.iter().find(|r| r.file == file) {
+                    return Response::new(
+                        200,
+                        "application/x-pem-file; charset=utf-8",
+                        root.pem.clone(),
+                    )
+                    .header(
+                        "Content-Disposition",
+                        format!("attachment; filename=\"{}\"", root.file),
+                    );
+                }
+            }
         }
     }
 
@@ -242,9 +275,51 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
+fn root_name_for(host: &Host) -> Option<&str> {
+    match host.certificate.as_str() {
+        "public" => None,
+        "mixed" => Some("classical"),
+        other => Some(other),
+    }
+}
+
+fn groups_for(host: &Host) -> &'static str {
+    match host.id.as_str() {
+        "classical" => "X25519",
+        "mldsa87" => "SecP384r1MLKEM1024",
+        _ => "X25519MLKEM768",
+    }
+}
+
+pub fn commands_for(host: &Host) -> (String, String, String) {
+    let h = &host.hostname;
+    let group = groups_for(host);
+    let root_name = root_name_for(host);
+    let curl = match root_name {
+        None => format!("curl -sS https://{h}/hello.json"),
+        Some(r) if host.id == "mldsa87" => format!(
+            "curl -sS --curves SecP384r1MLKEM1024 --cacert lab/testca/roots/{r}.pem https://{h}/hello.json"
+        ),
+        Some(r) => format!("curl -sS --cacert lab/testca/roots/{r}.pem https://{h}/hello.json"),
+    };
+    let ca = match root_name {
+        None => "/etc/ssl/certs/ca-certificates.crt".to_string(),
+        Some(r) => format!("lab/testca/roots/{r}.pem"),
+    };
+    let openssl = format!(
+        "printf 'GET /hello.json HTTP/1.1\\r\\nHost: {h}\\r\\nConnection: close\\r\\n\\r\\n' | openssl s_client -connect {h}:443 -servername {h} -tls1_3 -groups {group} -CAfile {ca} -quiet"
+    );
+    let doctor = if host.id == "mldsa87" {
+        format!("pq-doctor probe https://{h} --profile cnsa2 --json")
+    } else {
+        format!("pq-doctor probe https://{h} --json")
+    };
+    (curl, openssl, doctor)
+}
+
 pub fn hostname_table_html() -> String {
     let mut out = String::from(
-        "<table><thead><tr><th>Hostname</th><th>Certificate</th><th>Groups</th><th>Purpose</th><th>Checks</th></tr></thead><tbody>",
+        "<div class=\"table-wrap\"><table><thead><tr><th>Hostname</th><th>Certificate</th><th>Groups</th><th>Purpose</th><th>Checks</th></tr></thead><tbody>",
     );
     for h in &shared::shared().hostnames {
         out.push_str(&format!(
@@ -256,46 +331,185 @@ pub fn hostname_table_html() -> String {
             esc(&h.checks.join(", ")),
         ));
     }
-    out.push_str("</tbody></table>");
+    out.push_str("</tbody></table></div>");
     out
 }
 
-pub fn landing_html(base: &Host) -> String {
+fn host_commands_html() -> String {
+    let mut out = String::from("<h2>Hostnames and copy-paste commands</h2>");
+    for h in &shared::shared().hostnames {
+        let (curl, openssl, doctor) = commands_for(h);
+        out.push_str(&format!(
+            "<div class=\"host\"><h3><code>{}</code></h3><div class=\"meta\">{} Certificate: {} · groups: <code>{}</code> · checks: {}</div>\
+             <div class=\"cmd-label\">curl</div><pre><code>{}</code></pre>\
+             <div class=\"cmd-label\">openssl s_client</div><pre><code>{}</code></pre>\
+             <div class=\"cmd-label\">pq-doctor</div><pre><code>{}</code></pre></div>",
+            esc(&h.hostname),
+            esc(&h.name),
+            esc(&h.certificate),
+            esc(&h.groups.join(", ")),
+            esc(&h.checks.join(", ")),
+            esc(&curl),
+            esc(&openssl),
+            esc(&doctor),
+        ));
+    }
+    out
+}
+
+fn check_guides_html() -> String {
+    let mut out = String::from(
+        "<div class=\"table-wrap\"><table><thead><tr><th>Check</th><th>What a pass means</th><th>Host and client behaviour that triggers it</th></tr></thead><tbody>",
+    );
+    for g in shared::CHECK_GUIDES {
+        out.push_str(&format!(
+            "<tr><td><strong>{}</strong></td><td>{}</td><td>{}</td></tr>",
+            esc(g.id),
+            esc(g.meaning),
+            esc(g.where_triggered)
+        ));
+    }
+    out.push_str("</tbody></table></div>");
+    out
+}
+
+fn roots_html(roots: &[RootEntry]) -> String {
+    let mut out = String::from(
+        "<div class=\"card\"><h2>Trust the test roots</h2>\
+         <p>Download a root PEM directly below (the same roots are listed as JSON at <a href=\"/roots/\">/roots/</a>). \
+         These roots can only sign names under <code>lab.postquantumindex.org</code> (critical nameConstraints); \
+         they cannot impersonate any other site. <strong>Never add them to a system trust store</strong> — \
+         trust a root only for one request or one process, and remove it afterwards.</p><ul>",
+    );
+    for r in roots {
+        out.push_str(&format!(
+            "<li><a href=\"/roots/{file}\"><code>{file}</code></a> — SHA-256 <code>{sha}</code> ({name})</li>",
+            file = esc(&r.file),
+            sha = esc(&r.sha256),
+            name = esc(&r.name)
+        ));
+    }
+    out.push_str("</ul></div>");
+    out
+}
+
+pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
     format!(
         r#"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PQ LAB — post-quantum TLS test endpoints</title>
-<style>
-body{{max-width:960px;margin:2rem auto;padding:0 1rem;font-family:system-ui,sans-serif;line-height:1.5;color:#111}}
-code{{font-family:ui-monospace,Menlo,Consolas,monospace}}
-table{{border-collapse:collapse;width:100%;font-size:.9rem}}
-th,td{{border:1px solid #ccc;padding:.4rem;text-align:left;vertical-align:top}}
-th{{background:#f3f3f3}}
-a{{color:#3949ab}}
-</style>
+<title>PQ LAB — Post-Quantum Index</title>
+<link rel="stylesheet" href="/assets/landing.css">
+<script src="/assets/landing.js" defer></script>
 </head>
 <body>
-<h1>PQ LAB</h1>
-<p>Public endpoints for testing post-quantum TLS handshakes. Run the profile's client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication) against this server. Mutual TLS (A5) is v2.</p>
-<p><strong>{hostname}</strong> is the front door. Every endpoint serves <code>GET /</code> (handshake JSON; this page on the front door), <code>GET /hello.json</code>, <code>GET /healthz</code>, <code>GET /readyz</code> and <code>GET /version</code>. This hostname also serves <a href="/docs">/docs</a> (Redoc), <a href="/openapi.json">/openapi.json</a>, <a href="/postman.json">/postman.json</a>, <a href="/status">/status</a>, <a href="/roots/">/roots/</a>, <a href="/privacy.txt">/privacy.txt</a>, <a href="/changelog">/changelog</a>, <a href="/.well-known/security.txt">/.well-known/security.txt</a> and <a href="/robots.txt">/robots.txt</a>.</p>
-<h2>Hostnames</h2>
-{table}
-<h2>Notes</h2>
-<ul>
-<li>TLS 1.3 only. Unknown or missing SNI receives a fatal <code>handshake_failure</code> alert; there is no default certificate.</li>
-<li>The JSON describes the handshake of the client that made the request. A browser or Postman sees its own handshake, not your application's.</li>
-<li>No request bodies are read. Nothing per visitor is stored; see <a href="/privacy.txt">/privacy.txt</a>.</li>
-<li>How to test your client, trust the test roots and read the JSON fields: see the <a href="https://postquantumindex.org/test-your-client/">Test your client</a> page on the index site.</li>
-</ul>
+<header class="top"><div class="inner">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><span>Post-Quantum Index <small>· PQ LAB v1</small></span></div>
+  <nav class="links">
+    <a href="https://postquantumindex.org/">Post-Quantum Index</a>
+    <a href="https://github.com/fakiolinho/pq-doctor">pq-doctor</a>
+    <a href="/docs">Docs</a>
+    <a href="/privacy.txt">Privacy</a>
+    <a href="/llms.txt">llms.txt</a>
+    <a href="/changelog">Changelog</a>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="eyebrow">PQ LAB v1</div>
+  <h1>Test post-quantum TLS from your client</h1>
+  <p class="lede">Public endpoints for the profile's client-side checks: K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication). Mutual TLS (A5) is v2. Front door: <strong>{hostname}</strong>. Port 80 is closed by design — use <code>https://</code>.</p>
+
+  <section class="card result" aria-live="polite">
+    <h2 style="margin-top:0">Your handshake</h2>
+    <div id="handshake-result">Checking this browser's TLS handshake…</div>
+    <p class="muted">This result is your own browser's handshake. The JSON returned by <code>/hello.json</code> (and <code>/</code> on the other hosts) always describes the caller's own handshake, not your application's.</p>
+  </section>
+
+  <h2>What each check means</h2>
+  <p class="lede">K1–K4 are not all answered by every host, and K3 needs a specific client behaviour. The <a href="https://postquantumindex.org/profile/">profile page</a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401">10.5281/zenodo.25835401</a>.</p>
+  {check_guides}
+
+  <h2>Hostname table</h2>
+  {table}
+
+  {host_commands}
+
+  {roots}
+
+  <h2>Limits, privacy and protocol</h2>
+  <ul>
+    <li><strong>Rate limit:</strong> {rate_limit} connections per {window} s per IPv4 address or IPv6 /64 prefix. One measured full pq-doctor profile run costs {profile_run} connections (8 hosts × checks × 3 repeats), so this allows at least three runs per minute. When exceeded, JSON responses return <code>429</code> with <code>code: "rate_limited"</code> and a <code>Retry-After</code> header with the seconds until the {window} s window resets. <code>/healthz</code> and loopback are exempt.</li>
+    <li>Per-source concurrent connections are capped at {per_source}; global cap {max_conn}; 2 s handshake timeout; {total_timeout} s total connection time.</li>
+    <li><strong>Protocol:</strong> TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); <code>ALPN</code> selects <code>http/1.1</code> when offered; every response uses <code>Connection: close</code>. Unknown or missing SNI receives a fatal <code>handshake_failure</code> alert; there is no default certificate.</li>
+    <li><strong>Privacy:</strong> nothing per visitor is stored — no IP addresses, no ClientHello contents, no user agents. Only aggregate counters are flushed hourly to one file. See <a href="/privacy.txt">/privacy.txt</a> and <a href="/.well-known/security.txt">security.txt</a>.</li>
+    <li>Every hostname serves <code>GET /</code> (handshake JSON; this page on the front door), <code>GET /hello.json</code>, <code>GET /healthz</code>, <code>GET /readyz</code> and <code>GET /version</code>. Base-only: <a href="/docs">/docs</a>, <a href="/openapi.json">/openapi.json</a>, <a href="/postman.json">/postman.json</a>, <a href="/status">/status</a>, <a href="/roots/">/roots/</a>, <a href="/llms.txt">/llms.txt</a>, <a href="/privacy.txt">/privacy.txt</a>, <a href="/changelog">/changelog</a>, <a href="/.well-known/security.txt">/.well-known/security.txt</a> and <a href="/robots.txt">/robots.txt</a>.</li>
+  </ul>
+
+  <footer>
+    <p><strong>Post-Quantum Index</strong> · <a href="https://postquantumindex.org/">postquantumindex.org</a> · <a href="https://github.com/fakiolinho/pq-doctor">pq-doctor</a> · <a href="/privacy.txt">Privacy</a> · <a href="/changelog">Changelog</a></p>
+    <p>How to test your client, trust the test roots and read the JSON fields: <a href="https://postquantumindex.org/test-your-client/">Test your client</a> on the index site.</p>
+  </footer>
+</main>
 </body>
 </html>
 "#,
         hostname = esc(&base.hostname),
-        table = hostname_table_html()
+        check_guides = check_guides_html(),
+        table = hostname_table_html(),
+        host_commands = host_commands_html(),
+        roots = roots_html(roots),
+        rate_limit = RATE_LIMIT,
+        window = RATE_WINDOW_SECS,
+        profile_run = PROFILE_RUN_CONNECTIONS,
+        per_source = MAX_CONCURRENT_PER_SOURCE,
+        max_conn = crate::state::MAX_CONNECTIONS,
+        total_timeout = crate::state::CONNECTION_TIMEOUT.as_secs(),
     )
+}
+
+pub fn llms_txt() -> String {
+    let mut out = String::new();
+    out.push_str("# PQ LAB v1\n\n");
+    out.push_str("Public endpoints for testing post-quantum TLS handshakes, owned by HelloWorld PC and part of the Post-Quantum Index. Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication); mutual TLS (A5) is v2. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design.\n\n");
+    out.push_str("## The eight hostnames and the checks they answer\n\n");
+    for h in &shared::shared().hostnames {
+        out.push_str(&format!(
+            "- `{}` ({}, certificate {}): checks {}. {}\n",
+            h.hostname,
+            h.name,
+            h.certificate,
+            h.checks.join(", "),
+            h.purpose
+        ));
+    }
+    out.push_str("\n## Checks: what a pass means and what triggers it\n\n");
+    for g in shared::CHECK_GUIDES {
+        out.push_str(&format!(
+            "- **{}** — {} Trigger: {}\n",
+            g.id, g.meaning, g.where_triggered
+        ));
+    }
+    out.push_str("\n## Handshake JSON fields\n\n");
+    out.push_str(
+        "- `service`, `version`, `commit`, `endpoint`, `time` — what answered and when (UTC).\n",
+    );
+    out.push_str("- `negotiated` — `tls_version` (1.3), `group`, `cipher_suite`, `hello_retry_request`, `server_signature_algorithm`.\n");
+    out.push_str("- `client_hello` — `supported_groups`, `key_share_groups`, `signature_algorithms`, `signature_algorithms_cert` (or null), `supported_versions`, `cipher_suites`, `alpn`; read from the first TLS record. Code points are written `Name (0xhex)`.\n");
+    out.push_str("- `checks` — pass, fail, not_applicable or not_triggered, plus `check_notes` with a one-line reason when a check is not_triggered (K3).\n");
+    out.push_str("- `chain` — `kind` (public, mldsa44, mldsa65, mldsa87, mixed) and SHA-256 fingerprints of the served chain, leaf first.\n");
+    out.push_str("\n## Test roots\n\n");
+    out.push_str("Roots and SHA-256 fingerprints: https://lab.postquantumindex.org/roots/ ; individual PEM files: /roots/mldsa44.pem, /roots/mldsa65.pem, /roots/mldsa87.pem, /roots/classical.pem. Critical nameConstraints permit only names under lab.postquantumindex.org. Never add a test root to a system trust store.\n\n");
+    out.push_str(&format!(
+        "## Rate limit and limits\n\n{} connections per {} s per IPv4 address or IPv6 /64 prefix (one measured full pq-doctor profile run is {} connections; three runs fit per minute). A 429 response has `code: \"rate_limited\"` and a `Retry-After` header with seconds until the window resets. `/healthz` and loopback are exempt. Per-source concurrent connections are capped at {}, {} s handshake timeout, {} s total connection time, {} global connections. HTTP/1.1 only; `Connection: close`.\n\n",
+        RATE_LIMIT, RATE_WINDOW_SECS, PROFILE_RUN_CONNECTIONS, MAX_CONCURRENT_PER_SOURCE,
+        crate::state::HANDSHAKE_TIMEOUT.as_secs(),
+        crate::state::CONNECTION_TIMEOUT.as_secs(),
+        crate::state::MAX_CONNECTIONS
+    ));
+    out.push_str("## Rule\n\nThe JSON describes the caller's own handshake, not your application's. A browser, curl or Postman sees its own handshake in the JSON. Use your client or application to make the request. Nothing per visitor is stored; see https://lab.postquantumindex.org/privacy.txt.\n");
+    out
 }
 
 pub fn response_bytes(

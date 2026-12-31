@@ -62,6 +62,8 @@ install -m 0755 -o root -g root "$STAGE/self-probe.py" /usr/local/sbin/pq-lab-se
 install -m 0755 -o root -g root "$STAGE/self-probe.sh" /usr/local/sbin/pq-lab-self-probe.sh
 install -m 0755 -o root -g root "$STAGE/renew-leaves.sh" /usr/local/sbin/pq-lab-renew-leaves.sh
 install -m 0755 -o root -g root "$STAGE/issue-leaves.sh" /usr/local/lib/pq-lab/issue-leaves.sh
+install -m 0755 -o root -g root "$STAGE/pq-lab-deploy" /usr/local/sbin/pq-lab-deploy
+install -m 0755 -o root -g root "$STAGE/setup-deploy-user.sh" /usr/local/sbin/pq-lab-setup-deploy-user.sh
 install -m 0755 -o root -g root "$STAGE/certbot-deploy.sh" /usr/local/sbin/pq-lab-certbot-deploy.sh
 install -m 0755 -o root -g root "$STAGE/issue-public-cert.sh" /usr/local/sbin/pq-lab-issue-public-cert.sh
 

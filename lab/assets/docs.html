@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PQ LAB v1 API</title>
-<style>body{margin:0;font-family:system-ui,sans-serif}</style>
+<style>body{margin:0;font-family:system-ui,sans-serif}header.docs-note{padding:.75rem 1rem;background:#030712;color:#e6edf7;font:14px/1.5 system-ui,sans-serif;border-bottom:1px solid #22304a}header.docs-note a{color:#a5b4fc}header.docs-note code{font-family:ui-monospace,Menlo,monospace}</style>
 </head>
 <body>
+<header class="docs-note">
+  <strong>PQ LAB v1</strong> · TLS 1.3 only · HTTP/1.1 only (HTTP/2 is not served) · port 80 is closed by design.
+  Rate limit: 360 connections per 60 seconds per IPv4 address or IPv6 /64; <code>/healthz</code> and loopback are exempt; a 429 carries <code>Retry-After</code> seconds until the 60 s window resets.
+  The JSON describes the caller's own handshake, not your application's. <a href="/">Home</a> · <a href="/privacy.txt">Privacy</a> · <a href="/llms.txt">llms.txt</a>
+</header>
 <div id="redoc"></div>
 <script src="/assets/redoc.standalone.js"></script>
 <script src="/assets/redoc-init.js"></script>

@@ -20,6 +20,10 @@ if ! diff -u "$ROOT/lab/postman.json" "$tmp/postman.json" >"$tmp/postman.diff"; 
   head -40 "$tmp/postman.diff" >&2
   exit 1
 fi
+if ! "$PYTHON" "$ROOT/lab/scripts/check_no_leaks.py"; then
+  echo "FAIL: public examples or generated specs contain developer/server paths" >&2
+  exit 1
+fi
 # Hostname table in the OpenAPI description must match the shared data file.
 "$PYTHON" - "$ROOT/lab/openapi.json" "$ROOT/lab/hostnames.json" <<'PY'
 import json, sys

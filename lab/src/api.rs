@@ -18,6 +18,7 @@ pub enum CheckStatus {
     Pass,
     Fail,
     NotApplicable,
+    NotTriggered,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -62,6 +63,8 @@ pub struct HandshakeJson {
     pub negotiated: Negotiated,
     pub client_hello: ClientHelloJson,
     pub checks: BTreeMap<String, CheckStatus>,
+    /// One-line reason for any check reported as not_triggered.
+    pub check_notes: BTreeMap<String, String>,
     pub chain: ChainJson,
 }
 
@@ -119,6 +122,7 @@ pub fn build_handshake(
     let negotiated_name = group_name(group_code);
 
     let mut checks = BTreeMap::new();
+    let mut check_notes = BTreeMap::new();
     for id in &host.checks {
         let status = match id.as_str() {
             "A1" => {
@@ -145,7 +149,15 @@ pub fn build_handshake(
                         CheckStatus::Fail
                     }
                 } else {
-                    CheckStatus::NotApplicable
+                    let reason = if !hybrid_offered {
+                        "client did not offer a hybrid group in supported_groups"
+                    } else if shares.is_empty() {
+                        "client sent no key_share entries"
+                    } else {
+                        "client sent a hybrid key share, so no HelloRetryRequest was needed"
+                    };
+                    check_notes.insert("K3".to_string(), reason.to_string());
+                    CheckStatus::NotTriggered
                 }
             }
             "K2" => CheckStatus::Pass,
@@ -171,6 +183,7 @@ pub fn build_handshake(
         negotiated,
         client_hello,
         checks,
+        check_notes,
         chain: ChainJson {
             kind: host.chain_kind.clone(),
             fingerprints: tls.fingerprints.clone(),
@@ -182,6 +195,8 @@ pub fn build_handshake(
 pub struct VersionJson {
     pub service: String,
     pub version: String,
+    /// Release tag this binary was built for, e.g. "lab-v0.1.0"; null if untagged.
+    pub tag: Option<String>,
     pub commit: String,
     pub build_time: String,
     pub tls_library: String,

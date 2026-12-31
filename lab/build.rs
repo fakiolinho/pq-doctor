@@ -24,6 +24,9 @@ fn main() {
         rem % 60
     );
     println!("cargo:rerun-if-changed=../.git/HEAD");
+    println!("cargo:rerun-if-env-changed=PQ_LAB_TAG");
+    let tag = std::env::var("PQ_LAB_TAG").unwrap_or_default();
+    println!("cargo:rustc-env=PQ_LAB_TAG={tag}");
     println!("cargo:rustc-env=PQ_LAB_COMMIT={commit}");
     println!("cargo:rustc-env=PQ_LAB_BUILD_TIME={build_time}");
     println!(

@@ -5746,7 +5746,11 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "<li><code>checks</code> — only the checks this endpoint can decide: K1/K3/A1 on hello and lab; "
         "K2/A1 on pq-only; A1 on classical; A1/A2/A6 on the ML-DSA hosts (A6 reports pass for the "
         "parameter set that host serves); A1/A3 on mixed; K4 on mldsa87. Values are "
-        "<code>pass</code>, <code>fail</code> or <code>not_applicable</code>.</li>"
+        "<code>pass</code>, <code>fail</code>, <code>not_applicable</code> or <code>not_triggered</code> "
+        "(K3 is <code>not_triggered</code> with a one-line reason in <code>check_notes</code> when the "
+        "client did not send a hybrid in supported_groups with only a classical key share). K4 exists "
+        'only on mldsa87; see the <a href="https://postquantumindex.org/profile/">profile page</a> and '
+        'dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401">10.5281/zenodo.25835401</a>.</li>'
         "<li><code>chain</code> — <code>kind</code> and SHA-256 fingerprints of the served chain, leaf first.</li>"
         "</ul>"
     )
@@ -5767,7 +5771,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         '<h2>Trusting the test roots</h2>'
         '<p>The ML-DSA and mixed hostnames use the PQ LAB test CA. Its public roots and SHA-256 fingerprints are '
         'committed under <code>lab/testca/roots/</code> and served at '
-        '<a href="https://lab.postquantumindex.org/roots/">https://lab.postquantumindex.org/roots/</a>. '
+        '<a href="https://lab.postquantumindex.org/roots/">https://lab.postquantumindex.org/roots/</a>; direct PEM downloads are mldsa44.pem, mldsa65.pem, mldsa87.pem and classical.pem at /roots/<name>.pem. '
         'Every root and intermediate carries a critical <code>nameConstraints</code> extension permitting only '
         '<code>lab.postquantumindex.org</code> and its subdomains, so trusting a test root cannot be used to '
         'impersonate any other site. Root private keys stay offline with the owner, intermediates sign 30-day '
@@ -5792,8 +5796,11 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         '<li>One location: one Hetzner Cloud VM in the EU.</li>'
         '<li>TLS 1.3 only. Unknown or missing SNI receives <code>handshake_failure</code>; there is no default '
         'certificate. No request bodies are read; GET and HEAD only.</li>'
-        '<li>Limits: 60 connections per minute per source address, 2 s handshake timeout, 5 s total connection, '
-        '2,000 concurrent connections.</li></ul>'
+        '<li>Limits: 360 connections per 60 s per IPv4 address or IPv6 /64 prefix (one measured full '
+        'pq-doctor profile run is 102 connections; three runs fit per minute); 429 carries Retry-After '
+        'seconds; /healthz and loopback are exempt; per-source concurrency cap 32; 2 s handshake timeout; '
+        '5 s total connection; 2,000 concurrent connections. HTTP/1.1 only (HTTP/2 is not served); port 80 '
+        'is closed by design.</li></ul>'
         '<h2>Privacy</h2><p>Nothing per visitor is stored: no IP addresses, no ClientHello contents, '
         'no fingerprints, no user agents. Only aggregate counters are kept in memory and flushed hourly to one '
         'file. Full text: <a href="https://lab.postquantumindex.org/privacy.txt">/privacy.txt</a>.</p>'

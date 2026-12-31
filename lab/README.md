@@ -8,7 +8,8 @@ Anyone can run the profile's client-side checks without building a server:
 **K1, K2, K3, K4** (key exchange) and **A1, A2, A3, A6** (authentication).
 Mutual TLS (A5) is v2.
 
-- Landing page and docs: <https://lab.postquantumindex.org/>
+- Landing page and docs: <https://lab.postquantumindex.org/> (the landing page shows your browser's own K1/A1 result first)
+- LLM guide: <https://lab.postquantumindex.org/llms.txt>
 - Redoc: <https://lab.postquantumindex.org/docs>
 - OpenAPI 3.1: <https://lab.postquantumindex.org/openapi.json>
 - Postman collection: <https://lab.postquantumindex.org/postman.json>
@@ -46,18 +47,24 @@ HelloRetryRequest and then the hybrid (K3).
 On ML-DSA and mixed hosts, receiving the handshake JSON at all is the A2 or
 A3 pass. A6 on each ML-DSA host reports `pass` for the parameter set that host
 serves; a client completes A6 by getting `pass` at `mldsa44`, `mldsa65` and
-`mldsa87`. Check IDs and pass conditions are defined in
-[`index/profile/checks.yaml`](../index/profile/checks.yaml).
+`mldsa87`. K3 is reported as `not_triggered` with a one-line reason in
+`check_notes` when the client did not put a hybrid in `supported_groups` with
+only a classical key share. Check IDs and pass conditions are defined in
+[`index/profile/checks.yaml`](../index/profile/checks.yaml); the landing page
+and `/llms.txt` state which host and client behaviour triggers each check.
+K1/K2/K3/K4 are not all answered by every host: K4 exists only on `mldsa87`,
+and K3 needs the classical-only key-share behaviour on `hello`/`lab`.
 
 ## HTTP surface
 
 On every hostname: `GET /` (handshake JSON; landing HTML on the base
 hostname), `GET /hello.json`, `GET /healthz`, `GET /readyz`, `GET /version`.
 On the base hostname also: `GET /docs`, `GET /openapi.json`,
-`GET /postman.json`, `GET /status`, `GET /roots/`, `GET /privacy.txt`,
+`GET /postman.json`, `GET /status`, `GET /roots/`, direct root PEM downloads
+at `GET /roots/<root>.pem`, `GET /llms.txt`, `GET /privacy.txt`,
 `GET /changelog`, `GET /.well-known/security.txt`, `GET /robots.txt`, and the
-two embedded docs assets `/assets/redoc.standalone.js` and
-`/assets/redoc-init.js`.
+embedded docs/landing assets under `/assets/`. Base-only paths return a JSON
+404 on the other seven hostnames.
 
 HEAD is allowed wherever GET is. No request bodies are read. Other methods:
 405 JSON; other paths: 404 JSON. Errors have stable `code` and plain
@@ -152,8 +159,12 @@ means a test root cannot be used to impersonate any other site.
 
 ## Hygiene, privacy and limits
 
-- 60 connections per minute per source address, in memory, never logged.
-  2 s handshake timeout, 5 s total connection, 2,000 concurrent connections.
+- 360 connections per 60 s per IPv4 address or IPv6 /64 prefix, in memory,
+  never logged (one measured full pq-doctor profile run is 102 connections, so
+  three runs fit per minute). `429` carries `Retry-After` seconds. `/healthz`
+  and loopback are exempt. Per-source concurrency cap 32; 2 s handshake
+  timeout, 5 s total connection, 2,000 concurrent connections. HTTP/1.1 only
+  over TLS 1.3 (HTTP/2 is not served); port 80 is closed by design.
 - Nothing per visitor is stored: no IP addresses, no ClientHello contents,
   no fingerprints, no user agents. Logs to journald are structured JSON with
   time, endpoint, status, duration and handshake outcome only. Only aggregate
@@ -165,7 +176,8 @@ means a test root cannot be used to impersonate any other site.
   and are never on the public listener.
 - One TOML config validated at start; unknown keys or a missing certificate
   refuse to start. No outbound connections, no redirects, no `unsafe` code in
-  `lab/` (`#![forbid(unsafe_code)]`).
+  `lab/` (`#![forbid(unsafe_code)]`). Test roots are only trusted for names
+  under `lab.postquantumindex.org`; never add them to a system trust store.
 
 ## Releases and tags
 
@@ -183,11 +195,15 @@ fails CI if a workflow gains a tag trigger that could match `lab-v` or
 
 See [`lab/RUNBOOK.md`](RUNBOOK.md) for creating the Hetzner VM, DNS, first
 deploy, certificates, renewal, rotating intermediates and what to do when
-`/readyz` is red. Deployment runs through the manual GitHub workflow
-`Deploy Lab` (`.github/workflows/lab-deploy.yml`), which takes the latest
-tested `Lab` artifact on `main`, verifies its checksum, uses the protected
-`lab-production` GitHub Environment SSH secrets and runs
-`lab/deploy/deploy.sh`; the script can also be run directly by the owner.
+`/readyz` is red. Deployment runs through the manual GitHub workflow `Deploy Lab`
+(`.github/workflows/lab-deploy.yml`) for a `lab-v<semver>` tag. It takes the
+`Lab` artifact built from that tag, verifies `TAG` and `SHA256SUMS`, uses the
+protected `lab-production` GitHub Environment SSH secrets as the restricted
+`pq-lab-deploy` user (forced command `/usr/local/sbin/pq-lab-deploy`, no
+shell, no forwarding) and streams one bundle to `lab/deploy/deploy.sh`; the
+script can also be run directly by the owner with the same key. The owner
+creates the deploy user and installs its key; no account or key is created by
+this repository. `lab/deploy/setup-deploy-user.sh` records the exact setup.
 Scripts and systemd units are in [`lab/deploy/`](deploy/). No cloud accounts,
 DNS records or payment methods are created by this repository; the owner runs
 those steps.

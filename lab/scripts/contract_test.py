@@ -37,12 +37,15 @@ BASE_PATHS = [
     "/postman.json",
     "/status",
     "/roots/",
+    "/llms.txt",
     "/privacy.txt",
     "/changelog",
     "/.well-known/security.txt",
     "/robots.txt",
     "/assets/redoc.standalone.js",
     "/assets/redoc-init.js",
+    "/assets/landing.css",
+    "/assets/landing.js",
 ]
 
 
@@ -240,6 +243,33 @@ def main() -> int:
                     checked += 1
                 except Exception as e:  # noqa: BLE001
                     failures.append(f"{host['id']} {path}: {e}")
+
+        # Direct root PEM downloads on the base hostname.
+        try:
+            base_root = root_for(roots_dir, next(h for h in hostnames if h["id"] == "base"))
+            for pem in sorted(roots_dir.glob("*.pem")):
+                path = f"/roots/{pem.name}"
+                status, headers, body = request(port, "lab.postquantumindex.org", base_root, "GET", path)
+                if status != 200:
+                    raise AssertionError(f"{path}: status {status}")
+                if not body.startswith(b"-----BEGIN CERTIFICATE-----"):
+                    raise AssertionError(f"{path}: not a PEM certificate")
+                if "application/x-pem-file" not in headers.get("content-type", ""):
+                    raise AssertionError(f"{path}: content-type {headers.get('content-type')}")
+                checked += 1
+        except Exception as e:  # noqa: BLE001
+            failures.append(f"roots/{'{file}'}: {e}")
+
+        # Base-only paths return a documented 404 on the other seven hosts.
+        try:
+            for path in BASE_PATHS:
+                status, _, body = request(port, "hello.lab.postquantumindex.org", roots_dir / "public.pem", "GET", path)
+                if status != 404:
+                    raise AssertionError(f"non-base {path}: expected 404 got {status}")
+                validate_json(openapi, path, "get", 404, body, "application/json")
+                checked += 1
+        except Exception as e:  # noqa: BLE001
+            failures.append(f"base-only 404: {e}")
 
         # Method and path errors on a non-base host, JSON schema ErrorJson.
         try:

@@ -23,7 +23,8 @@ use crate::config::Config;
 use crate::http::{ParsedRequest, Response};
 use crate::shared::Host;
 use crate::state::{
-    new_request_id, AppState, RateInfo, CONNECTION_TIMEOUT, HANDSHAKE_TIMEOUT, MAX_CONNECTIONS,
+    new_request_id, AppState, RateInfo, RateKey, CONNECTION_TIMEOUT, HANDSHAKE_TIMEOUT,
+    MAX_CONNECTIONS,
 };
 use crate::tls::TapStream;
 
@@ -64,10 +65,12 @@ impl ConnLog {
 struct ConnGuard {
     state: Arc<AppState>,
     _permit: tokio::sync::OwnedSemaphorePermit,
+    source_key: RateKey,
 }
 
 impl Drop for ConnGuard {
     fn drop(&mut self) {
+        self.state.release_source(self.source_key);
         self.state
             .open_connections
             .fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
@@ -161,22 +164,32 @@ async fn main() -> Result<()> {
                     Ok(x) => x,
                     Err(_) => continue,
                 };
+                let Some(source_key) = state.try_acquire_source(peer.ip()) else {
+                    drop(stream);
+                    continue;
+                };
                 let rate = state.rate_limit(peer.ip());
                 let permit = match semaphore.clone().try_acquire_owned() {
                     Ok(p) => p,
                     Err(_) => {
+                        state.release_source(source_key);
                         drop(stream);
                         continue;
                     }
                 };
                 state.open_connections.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let guard = ConnGuard { state: state.clone(), _permit: permit };
+                let guard = ConnGuard {
+                    state: state.clone(),
+                    _permit: permit,
+                    source_key,
+                };
                 let state2 = state.clone();
+                let peer_ip = peer.ip();
                 tokio::spawn(async move {
                     let started = Instant::now();
                     let log = match tokio::time::timeout(
                         CONNECTION_TIMEOUT,
-                        handle_connection(state2.clone(), stream, rate),
+                        handle_connection(state2.clone(), stream, rate, peer_ip),
                     )
                     .await
                     {
@@ -290,14 +303,20 @@ async fn reload_loop(state: Arc<AppState>) {
             }
             Err(e) => {
                 let msg = format!("{e:#}");
-                *state.reload_error.lock().unwrap() = Some(msg.clone());
+                *state.reload_error.lock().unwrap() =
+                    Some("certificate reload failed; see server logs".to_string());
                 eprintln!("certificate reload failed: {msg}");
             }
         }
     }
 }
 
-async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream, rate: RateInfo) -> ConnLog {
+async fn handle_connection(
+    state: Arc<AppState>,
+    mut stream: TcpStream,
+    mut rate: RateInfo,
+    peer_ip: std::net::IpAddr,
+) -> ConnLog {
     let _ = stream.set_nodelay(true);
 
     // 1. First TLS record: 2 s handshake limit shared with the TLS accept,
@@ -402,6 +421,11 @@ async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream, rate: Ra
         Ok(ParsedRequest::Request { method, path }) => (method, path),
     };
     let (method, path) = request;
+    if path == "/healthz" {
+        // Monitoring is exempt: /healthz never consumes or hits the budget.
+        state.refund_rate(peer_ip);
+        rate = AppState::exempt_rate_info();
+    }
     let resp = http::route(&state, host, Some(&handshake), &method, &path, rate);
     let status = resp.status;
     let head = method == "HEAD";

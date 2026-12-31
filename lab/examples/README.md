@@ -1,15 +1,21 @@
 # PQ LAB captured examples
 
-Everything here is a real capture from a local `pq-lab` running with the dev
-CA (`lab/testca/dev-ca.sh`), not hand-written.
+Everything here is a real capture from a `pq-lab` built and run in the
+Debian 13 / OpenSSL 3.5.10 x86_64 container (the same environment as
+production, with `PQ_LAB_TAG=lab-v0.1.0`), using the dev CA
+(`lab/testca/dev-ca.sh`), not hand-written. Regenerate with
+`lab/scripts/capture_examples_container.sh`.
 
 - `handshake/<endpoint>.json` — the JSON served by `GET /hello.json` on each
   hostname (base, hello, pq-only, classical, mldsa44, mldsa65, mldsa87,
   mixed). These are also attached to the OpenAPI document and Postman
   collection as example responses.
 - `responses/` — real response bodies for `/readyz` (200 and 503 with a
-  3-day leaf), `/version`, `/status` (after the host self-probe),
-  `/roots/`, `/healthz` and a 404 JSON error.
+  3-day leaf), `/version` (reports tag `lab-v0.1.0` on Debian x86_64),
+  `/status` (after the host self-probe), `/roots/`, `/healthz`, and the
+  status-specific JSON errors `error-404.json` (`not_found`),
+  `error-405.json` (`method_not_allowed`) and `error-429.json`
+  (`rate_limited`, captured from a non-loopback source).
 - `captures/openssl/` — OpenSSL 3.5.10 s_client from Debian 13 per hostname,
   plus `pq-only-classical.txt`: a classical-only client (`-groups X25519`)
   against `pq-only` fails with `handshake_failure` (alert 40).

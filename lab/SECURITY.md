@@ -20,11 +20,15 @@ connections.
   in CI.
 - **Control plane:** no accounts, no database, no admin HTTP interface.
   Deployment is either the owner-run `lab/deploy/deploy.sh` with the owner's
-  SSH key, or the manual `Deploy Lab` GitHub workflow. The workflow runs only
-  on `main`, uses the protected `lab-production` GitHub Environment, and reads
-  its SSH key and pinned host key from environment secrets; no secret is in
-  the repository and the release workflows hold no deploy key. Use a
-  dedicated deploy key and required reviewers on that environment.
+  SSH key, or the manual `Deploy Lab` GitHub workflow for a `lab-v<semver>`
+  tag. The workflow runs only on `main`, uses the protected `lab-production`
+  GitHub Environment, and reads its SSH key and pinned host key from
+  environment secrets; no secret is in the repository and the release
+  workflows hold no deploy key. The SSH key belongs to the restricted
+  `pq-lab-deploy` user (owner-created): `restrict` + a forced command runs
+  only `/usr/local/sbin/pq-lab-deploy` as root via a single sudoers rule; no
+  shell, pty, port/agent/X11 forwarding and no scp. Use required reviewers on
+  that environment.
 
 ## Test CA name constraints
 
@@ -46,10 +50,13 @@ production CA.
   `handshake_failure` and never a default certificate.
 - No outbound connections and no redirects. HTTP GET/HEAD only; request
   bodies are never read; other methods 405, other paths 404.
-- Limits: 60 connections per minute per source address (in-memory, never
-  logged), 2 s handshake timeout, 5 s total connection, 2,000 concurrent
-  connections. A first record over 16 KB, non-handshake first record, or
-  malformed ClientHello is closed without a reply.
+- Limits: 360 connections per 60 s per IPv4 address or IPv6 /64 prefix
+  (in-memory, never logged; bucket map hard-capped at 4096 entries with
+  oldest-first eviction), per-source concurrency cap 32, 2 s handshake
+  timeout, 5 s total connection, 2,000 concurrent connections. `/healthz` and
+  loopback are exempt from the rate budget. A first record over 16 KB,
+  non-handshake first record, or malformed ClientHello is closed without a
+  reply.
 - Prometheus metrics bind to 127.0.0.1 only, never the public listener.
 - The systemd unit runs as `pq-lab` with `NoNewPrivileges`, `ProtectSystem=
   strict`, `PrivateTmp`, and only `CAP_NET_BIND_SERVICE`.
@@ -57,6 +64,20 @@ production CA.
   are the memory-safe boundaries; certificates and private keys are loaded
   and validated at startup and on reload; a missing/bad certificate refuses
   to start or leaves the old context and makes `/readyz` red.
+
+## Deliberate HTTP choices
+
+- **HSTS on the base hostname only.** `Strict-Transport-Security` is sent only
+  by `lab.postquantumindex.org`, without `includeSubDomains`. This is
+  deliberate: the test endpoints are a lab, and the wildcard hostnames must
+  not pin a browser or a local client stack for a parent domain.
+- **HTTP/1.1 only over TLS 1.3.** The ALPN callback explicitly selects
+  `http/1.1` when offered and never selects `h2`; HTTP/2 is not served. Every
+  response uses `Connection: close`. Port 80 is closed by design; there is no
+  plaintext redirect.
+- **Test roots are never for system trust stores.** They carry critical name
+  constraints for `lab.postquantumindex.org`; the landing page and `/roots/`
+  say so in plain words and warn against adding them system-wide.
 
 ## Privacy and logging
 

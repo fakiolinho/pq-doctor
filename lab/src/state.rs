@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, HashMap};
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -19,8 +19,13 @@ use crate::config::Config;
 use crate::shared;
 use crate::tls::{self, TlsState};
 
-pub const RATE_LIMIT: u32 = 60;
+/// Measured one full pq-doctor profile run (8 hostnames x checks x 3 repeats):
+/// 102 connections. Three runs are 306 connections, so allow 360 per window.
+pub const PROFILE_RUN_CONNECTIONS: u32 = 102;
+pub const RATE_LIMIT: u32 = 360;
 pub const RATE_WINDOW_SECS: u64 = 60;
+pub const MAX_RATE_KEYS: usize = 4096;
+pub const MAX_CONCURRENT_PER_SOURCE: u32 = 32;
 pub const MAX_CONNECTIONS: usize = 2000;
 pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
 pub const CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
@@ -73,9 +78,44 @@ struct SelfProbeFile {
     results: BTreeMap<String, SelfProbeEntry>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RateKey {
+    V4(Ipv4Addr),
+    V6(u64),
+}
+
+impl RateKey {
+    pub fn from_ip(ip: IpAddr) -> Self {
+        match ip {
+            IpAddr::V4(v4) => RateKey::V4(v4),
+            IpAddr::V6(v6) => {
+                if let Some(v4) = v6.to_ipv4_mapped() {
+                    RateKey::V4(v4)
+                } else {
+                    let o = v6.octets();
+                    let mut prefix = [0u8; 8];
+                    prefix.copy_from_slice(&o[..8]);
+                    RateKey::V6(u64::from_be_bytes(prefix))
+                }
+            }
+        }
+    }
+}
+
 struct RateBucket {
     start: Instant,
+    last_seen: Instant,
     count: u32,
+}
+
+impl RateBucket {
+    fn new(now: Instant) -> Self {
+        Self {
+            start: now,
+            last_seen: now,
+            count: 0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -102,7 +142,8 @@ pub struct AppState {
     pub reload_error: Mutex<Option<String>>,
     pub roots: RwLock<Vec<RootEntry>>,
     pub counters: Mutex<Counters>,
-    rate: Mutex<HashMap<IpAddr, RateBucket>>,
+    rate: Mutex<HashMap<RateKey, RateBucket>>,
+    active_sources: Mutex<HashMap<RateKey, u32>>,
     pub metrics: Mutex<Metrics>,
     pub open_connections: AtomicU64,
 }
@@ -120,6 +161,7 @@ impl AppState {
             roots: RwLock::new(roots),
             counters: Mutex::new(counters),
             rate: Mutex::new(HashMap::new()),
+            active_sources: Mutex::new(HashMap::new()),
             metrics: Mutex::new(Metrics::default()),
             open_connections: AtomicU64::new(0),
         }))
@@ -129,21 +171,39 @@ impl AppState {
         self.tls.read().unwrap().clone()
     }
 
-    pub fn rate_limit(&self, ip: IpAddr) -> RateInfo {
-        let now = Instant::now();
-        let mut map = self.rate.lock().unwrap();
-        if map.len() > 4096 {
-            map.retain(|_, b| now.duration_since(b.start) < Duration::from_secs(120));
+    pub fn exempt_rate_info() -> RateInfo {
+        RateInfo {
+            limit: RATE_LIMIT,
+            remaining: RATE_LIMIT,
+            reset_secs: 0,
+            limited: false,
         }
-        let bucket = map.entry(ip).or_insert(RateBucket {
-            start: now,
-            count: 0,
-        });
+    }
+
+    pub fn rate_limit(&self, ip: IpAddr) -> RateInfo {
+        if ip.is_loopback() {
+            return Self::exempt_rate_info();
+        }
+        let now = Instant::now();
+        let key = RateKey::from_ip(ip);
+        let mut map = self.rate.lock().unwrap();
+        // Hard cap: evict the least recently seen source first. A spread of
+        // sources can never grow the map beyond MAX_RATE_KEYS, even inside a
+        // single 60 s window.
+        while map.len() >= MAX_RATE_KEYS && !map.contains_key(&key) {
+            if let Some(oldest) = map.iter().min_by_key(|(_, b)| b.last_seen).map(|(k, _)| *k) {
+                map.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+        let bucket = map.entry(key).or_insert_with(|| RateBucket::new(now));
         let elapsed = now.duration_since(bucket.start);
         if elapsed >= Duration::from_secs(RATE_WINDOW_SECS) {
             bucket.start = now;
             bucket.count = 0;
         }
+        bucket.last_seen = now;
         bucket.count = bucket.count.saturating_add(1);
         let elapsed = now.duration_since(bucket.start).as_secs_f64();
         let reset_secs = (RATE_WINDOW_SECS as f64 - elapsed).ceil().max(1.0) as u64;
@@ -154,6 +214,42 @@ impl AppState {
             remaining,
             reset_secs,
             limited,
+        }
+    }
+
+    /// /healthz does not consume the budget: give back the slot charged at accept.
+    pub fn refund_rate(&self, ip: IpAddr) {
+        if ip.is_loopback() {
+            return;
+        }
+        let key = RateKey::from_ip(ip);
+        let mut map = self.rate.lock().unwrap();
+        if let Some(b) = map.get_mut(&key) {
+            if b.count > 0 {
+                b.count -= 1;
+            }
+        }
+    }
+
+    /// Per-source concurrent connection cap (IPv4 /32, IPv6 /64).
+    pub fn try_acquire_source(&self, ip: IpAddr) -> Option<RateKey> {
+        let key = RateKey::from_ip(ip);
+        let mut map = self.active_sources.lock().unwrap();
+        let count = map.entry(key).or_insert(0);
+        if *count >= MAX_CONCURRENT_PER_SOURCE {
+            return None;
+        }
+        *count += 1;
+        Some(key)
+    }
+
+    pub fn release_source(&self, key: RateKey) {
+        let mut map = self.active_sources.lock().unwrap();
+        if let Some(c) = map.get_mut(&key) {
+            *c = c.saturating_sub(1);
+            if *c == 0 {
+                map.remove(&key);
+            }
         }
     }
 
@@ -273,11 +369,8 @@ impl AppState {
         });
 
         let (counters_ok, counters_detail) = match self.counters_writable() {
-            Ok(()) => (
-                true,
-                format!("{} is writable", self.cfg.counters_file.display()),
-            ),
-            Err(e) => (false, format!("{e:#}")),
+            Ok(()) => (true, "counters store is writable".to_string()),
+            Err(_) => (false, "counters store is not writable".to_string()),
         };
         checks.push(ReadyCheck {
             name: "counters".into(),
@@ -298,6 +391,14 @@ impl AppState {
             tls_library: "OpenSSL".to_string(),
             tls_library_version: tls::openssl_version_text(),
             tls_library_full: tls::openssl_version_string(),
+            tag: {
+                let t = env!("PQ_LAB_TAG");
+                if t.is_empty() {
+                    None
+                } else {
+                    Some(t.to_string())
+                }
+            },
             os: os_pretty_name(),
             arch: std::env::consts::ARCH.to_string(),
         }
@@ -507,4 +608,149 @@ pub fn new_request_id() -> String {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     format!("{nanos:032x}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::Ipv6Addr;
+
+    fn ip6(s: &str) -> IpAddr {
+        IpAddr::V6(s.parse::<Ipv6Addr>().unwrap())
+    }
+
+    fn test_state() -> AppState {
+        AppState {
+            cfg: Arc::new(crate::config::Config {
+                listen: "127.0.0.1:0".into(),
+                metrics_listen: "127.0.0.1:0".into(),
+                base_domain: "lab.postquantumindex.org".into(),
+                public_cert: "x".into(),
+                public_key: "x".into(),
+                mldsa44_cert: "x".into(),
+                mldsa44_key: "x".into(),
+                mldsa65_cert: "x".into(),
+                mldsa65_key: "x".into(),
+                mldsa87_cert: "x".into(),
+                mldsa87_key: "x".into(),
+                mixed_cert: "x".into(),
+                mixed_key: "x".into(),
+                roots_dir: "x".into(),
+                status_file: "x".into(),
+                counters_file: "x".into(),
+            }),
+            tls: RwLock::new(Arc::new(TlsState {
+                by_id: HashMap::new(),
+                stamp: Vec::new(),
+            })),
+            reload_error: Mutex::new(None),
+            roots: RwLock::new(Vec::new()),
+            counters: Mutex::new(Counters::default()),
+            rate: Mutex::new(HashMap::new()),
+            active_sources: Mutex::new(HashMap::new()),
+            metrics: Mutex::new(Metrics::default()),
+            open_connections: AtomicU64::new(0),
+        }
+    }
+
+    #[test]
+    fn rate_limit_has_room_for_three_profile_runs() {
+        const { assert!(RATE_LIMIT >= PROFILE_RUN_CONNECTIONS * 3) };
+    }
+
+    #[test]
+    fn ipv6_is_keyed_by_64() {
+        let a = ip6("2001:db8:1:2::1");
+        let b = ip6("2001:db8:1:2:ffff:ffff:ffff:ffff");
+        let c = ip6("2001:db8:1:3::1");
+        assert_eq!(RateKey::from_ip(a), RateKey::from_ip(b));
+        assert_ne!(RateKey::from_ip(a), RateKey::from_ip(c));
+        let st = test_state();
+        for _ in 0..RATE_LIMIT {
+            let info = st.rate_limit(a);
+            assert!(!info.limited);
+        }
+        let info = st.rate_limit(b);
+        assert!(info.limited, "same IPv6 /64 shares the bucket");
+        let info = st.rate_limit(c);
+        assert!(!info.limited, "another IPv6 /64 has its own bucket");
+    }
+
+    #[test]
+    fn ipv4_limit_and_retry_after() {
+        let st = test_state();
+        let ip: IpAddr = "203.0.113.9".parse().unwrap();
+        for _ in 0..RATE_LIMIT {
+            let info = st.rate_limit(ip);
+            assert!(!info.limited);
+        }
+        let info = st.rate_limit(ip);
+        assert!(info.limited);
+        assert_eq!(info.remaining, 0);
+        assert!(info.reset_secs >= 1 && info.reset_secs <= RATE_WINDOW_SECS);
+    }
+
+    #[test]
+    fn healthz_refund_does_not_consume_budget() {
+        let st = test_state();
+        let ip: IpAddr = "203.0.113.10".parse().unwrap();
+        for _ in 0..RATE_LIMIT {
+            let _ = st.rate_limit(ip);
+        }
+        // A charged connection then refunded for /healthz leaves the count at 360.
+        let info = st.rate_limit(ip);
+        assert!(info.limited);
+        st.refund_rate(ip);
+        let info = st.rate_limit(ip);
+        assert!(info.limited, "next non-healthz connection is still limited");
+        st.refund_rate(ip);
+    }
+
+    #[test]
+    fn loopback_is_exempt() {
+        let st = test_state();
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        for _ in 0..(RATE_LIMIT * 2) {
+            let info = st.rate_limit(ip);
+            assert!(!info.limited);
+            assert_eq!(info.remaining, RATE_LIMIT);
+        }
+        assert!(st.rate.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn bucket_map_has_a_hard_cap_and_evicts_oldest() {
+        let st = test_state();
+        let first: IpAddr = "198.51.100.1".parse().unwrap();
+        let _ = st.rate_limit(first);
+        for i in 2..=(MAX_RATE_KEYS as u32 + 100) {
+            let addr = IpAddr::V4(Ipv4Addr::from(0x0a000000u32 + i));
+            let _ = st.rate_limit(addr);
+        }
+        let map = st.rate.lock().unwrap();
+        assert_eq!(map.len(), MAX_RATE_KEYS);
+        assert!(
+            !map.contains_key(&RateKey::from_ip(first)),
+            "oldest entry evicted"
+        );
+    }
+
+    #[test]
+    fn per_source_concurrency_cap() {
+        let st = test_state();
+        let a = ip6("2001:db8:9:9::1");
+        let b = ip6("2001:db8:9:9::2");
+        let c = ip6("2001:db8:9:10::1");
+        let mut keys = Vec::new();
+        for _ in 0..MAX_CONCURRENT_PER_SOURCE {
+            keys.push(st.try_acquire_source(a).expect("under cap"));
+        }
+        assert!(st.try_acquire_source(b).is_none(), "same /64 shares cap");
+        assert!(
+            st.try_acquire_source(c).is_some(),
+            "another /64 is separate"
+        );
+        st.release_source(keys.pop().unwrap());
+        assert!(st.try_acquire_source(a).is_some());
+    }
 }

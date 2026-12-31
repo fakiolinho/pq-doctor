@@ -79,43 +79,72 @@ created by `lab/testca/dev-ca.sh` is separate and is never the production CA.
 
 ## 5. First deploy
 
-### GitHub Action: Deploy Lab (recommended)
+### Owner-created deploy user (forced command only)
+
+The deploy key must not be root and must not open a shell. The owner creates
+the user and installs the key; this repository does not create accounts or
+keys. Run this once on the server as root (for example through the Hetzner
+Cloud Console) with your deploy public key and the two files from
+`lab/deploy/`:
+
+```sh
+# on the server, as root (copy lab/deploy/pq-lab-deploy and
+# lab/deploy/setup-deploy-user.sh there first, e.g. to /root/)
+install -m 755 /root/pq-lab-deploy /usr/local/sbin/pq-lab-deploy
+install -m 755 /root/setup-deploy-user.sh /root/setup-deploy-user.sh
+/root/setup-deploy-user.sh /root/deploy_key.pub
+```
+
+`setup-deploy-user.sh` creates the `pq-lab-deploy` system user, installs the
+receiver `/usr/local/sbin/pq-lab-deploy`, installs the public key in
+`/var/lib/pq-lab-deploy/.ssh/authorized_keys` with
+`restrict,command="/usr/bin/sudo -n /usr/local/sbin/pq-lab-deploy"` (no shell,
+no pty, no port/agent/X11 forwarding), and adds one sudoers rule allowing
+only that root-owned receiver. The deploy user's shell entry is `/bin/sh`
+because sshd needs a shell to launch the forced command; the forced command
+replaces any client command, so the key can only run the receiver.
+
+### GitHub Action: Deploy Lab (tagged builds only)
 
 The `Deploy Lab` workflow (`.github/workflows/lab-deploy.yml`, manual
-`workflow_dispatch` on `main`) deploys through GitHub. It downloads the
-release binary and `SHA256SUMS` from the latest **successful Lab workflow run
-on the same main commit**, verifies the checksum, configures SSH with a pinned
-host key, runs `lab/deploy/deploy.sh`, and verifies `/readyz`.
+`workflow_dispatch` on `main`) deploys **only a `lab-v<semver>` tag**. It
+checks out the tag, finds the successful `Lab` workflow run for that exact
+commit whose `pq-lab-linux-x86_64` artifact carries a matching `TAG` file,
+verifies `SHA256SUMS`, streams one bundle to `lab/deploy/deploy.sh` over the
+forced-command SSH key, and verifies `/healthz`, `/readyz` and that
+`/version` reports the requested tag. A main-branch build without a tag is
+never deployed.
 
 Configure it once in GitHub:
 
 1. **Settings → Environments → New environment** `lab-production`.
-   Optionally require reviewers (recommended) and restrict deployment
-   branches to `main`.
+   Require reviewers (recommended) and restrict deployment branches to
+   `main`.
 2. Add environment **variables**:
    - `PQ_LAB_HOST` — server IPv4 or hostname;
-   - `PQ_LAB_SSH_USER` — optional, default `root`.
+   - `PQ_LAB_SSH_USER` — optional, default `pq-lab-deploy` (do not use root).
 3. Add environment **secrets**:
-   - `PQ_LAB_SSH_PRIVATE_KEY` — the deploy private key (whole file, including
-     newlines);
+   - `PQ_LAB_SSH_PRIVATE_KEY` — the private key matching the public key
+     installed for `pq-lab-deploy` (whole file, including newlines);
    - `PQ_LAB_KNOWN_HOSTS` — the pinned host key, from
      `ssh-keyscan -t ed25519 <host>` (verify the fingerprint out of band).
-4. On `main`, run **Actions → Deploy Lab → Run workflow** (or
-   `gh workflow run lab-deploy.yml -f verify=false` for the first bootstrap).
-   For the first deploy set `verify=false`: the service cannot be ready until
-   the certificates and leaves from the bootstrap steps below exist. After those steps,
-   run it again with `verify=true` (the default).
-5. The workflow refuses to deploy unless the latest successful `Lab` run on
-   `main` matches `main`'s commit. Push/merge to `main`, wait for `Lab` to
-   pass, then dispatch `Deploy Lab`. No secret is stored in the repository;
-   the SSH key exists only as a protected GitHub environment secret. The older
-   manual path (`lab/deploy/deploy.sh`, below) still works.
+4. Push a tag `lab-v<semver>` matching `lab/Cargo.toml`. The `Lab` workflow
+   builds the tagged artifact (`TAG` file included). Wait for `Lab` to pass.
+5. Run **Actions → Deploy Lab → Run workflow** with `tag = lab-v0.1.0` (or
+   `gh workflow run lab-deploy.yml -f tag=lab-v0.1.0 -f verify=false` for the
+   first bootstrap, because the service cannot be ready until the certificates
+   and leaves below exist). After those steps, run it again with `verify=true`.
+6. No secret is stored in the repository; the SSH key exists only as a
+   protected GitHub environment secret. The manual path
+   (`lab/deploy/deploy.sh pq-lab-deploy@...`) uses the same forced command.
 
 ### What deploy.sh does (both paths)
 
-`deploy.sh` verifies the checksum locally and on the server, uploads the
-binary, `hostnames.json`, public roots, config example, systemd units and
-scripts, then runs `provision.sh` on the server. `provision.sh`:
+`deploy.sh` verifies the checksum locally, packs the binary,
+`hostnames.json`, public roots, config example, systemd units and scripts into
+one tar bundle, and streams it over one SSH connection to the forced command
+`/usr/local/sbin/pq-lab-deploy`. That root receiver verifies `SHA256SUMS` on
+the server and runs `provision.sh`. `provision.sh`:
 - fails if OpenSSL is below 3.5;
 - installs unattended-upgrades (`20auto-upgrades`), openssl, certbot and
   the Cloudflare DNS plugin;
@@ -126,16 +155,17 @@ scripts, then runs `provision.sh` on the server. `provision.sh`:
   `Restart=always`;
 - installs the self-probe and leaf-renewal timers.
 
-Manual fallback from the repository root:
+Manual fallback from the repository root (same forced-command key):
 
 ```sh
-lab/deploy/deploy.sh root@<server-ip> <path>/pq-lab-linux-x86_64 <path>/SHA256SUMS
+lab/deploy/deploy.sh pq-lab-deploy@<server-ip> <path>/pq-lab-linux-x86_64 <path>/SHA256SUMS
 ```
 
 ### First-deploy bootstrap
 
-1. Run `Deploy Lab` with `verify=false` (or the manual command above) to
-   provision the server and install the binary/config/roots/units.
+1. Run `Deploy Lab` for a `lab-v<semver>` tag with `verify=false` (or the
+   manual command above) to provision the server and install the
+   binary/config/roots/units.
 2. Copy only the intermediate bundle to the server:
 
    ```sh
@@ -189,6 +219,41 @@ lab/deploy/deploy.sh root@<server-ip> <path>/pq-lab-linux-x86_64 <path>/SHA256SU
 - **Test CA leaves:** `pq-lab-leaves.timer` runs weekly and reissues 30-day
   leaves with the server's intermediate keys, then sends SIGHUP. No root key
   is needed on the server.
+
+### Alerting when leaf reissue fails
+
+- `/readyz` returns **503** as soon as any leaf in a served chain has **7 days
+  or fewer** remaining (detail names the host, e.g. `mldsa65 expires in 6
+  days`).
+- Where it is monitored: the nightly **Public endpoints** workflow
+  (`.github/workflows/endpoints.yml`, 04:00 UTC) runs `lab/scripts/nightly_probe.py`,
+  which probes every hostname with pq-doctor **and** fetches
+  `https://lab.postquantumindex.org/readyz`; a probe failure or non-ready
+  `/readyz` opens or comments on a GitHub issue labelled **`lab-endpoints`**.
+  Make sure GitHub notifications are enabled for issues on this repository so
+  the owner sees it (GitHub emails/notifications for `lab-endpoints`).
+- On the host, `journalctl -u pq-lab-leaves.service` and
+  `systemctl status pq-lab-leaves.timer` show the weekly run; the self-probe
+  timer writes `/status` every 5 minutes (last probe time and per-endpoint
+  results), which you can also check at
+  `https://lab.postquantumindex.org/status`.
+
+### Reissue leaves by hand
+
+```sh
+# on the server as root
+PQ_LAB_GROUP=pq-lab /usr/local/lib/pq-lab/issue-leaves.sh /etc/pq-lab/testca /etc/pq-lab/leaves
+systemctl kill -s HUP pq-lab.service
+# verify
+curl -sS https://lab.postquantumindex.org/readyz | jq .
+ls -l /etc/pq-lab/leaves/*/fullchain.pem
+journalctl -u pq-lab -n 20 --no-pager | grep -i reload || true
+```
+
+`systemctl start pq-lab-leaves.service` runs the same script via the timer
+unit. If the reissue script fails, fix permissions on `/etc/pq-lab/testca`,
+`/etc/pq-lab/leaves` or disk space, then run the commands above and re-check
+`/readyz`.
 
 ## 7. Rotating test intermediates
 

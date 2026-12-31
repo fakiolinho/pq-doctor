@@ -71,3 +71,53 @@ pub fn is_hybrid_group(name: &str) -> bool {
 pub fn is_pq_group(name: &str) -> bool {
     crate::shared::is_hybrid_group(name) || name.contains("MLKEM") || name.contains("Kyber")
 }
+
+pub struct CheckGuide {
+    pub id: &'static str,
+    pub meaning: &'static str,
+    pub where_triggered: &'static str,
+}
+
+/// One-line meanings and the host/client behaviour that triggers each check.
+pub const CHECK_GUIDES: &[CheckGuide] = &[
+    CheckGuide {
+        id: "K1",
+        meaning: "Default negotiation selects a hybrid or pure ML-KEM group.",
+        where_triggered: "hello or lab: a client completes its default TLS 1.3 handshake; pass when the negotiated group is hybrid or pure ML-KEM.",
+    },
+    CheckGuide {
+        id: "K2",
+        meaning: "A hello offering only post-quantum groups completes.",
+        where_triggered: "pq-only: a client offers only ML-KEM/hybrid groups and completes; a classical-only client gets handshake_failure.",
+    },
+    CheckGuide {
+        id: "K3",
+        meaning: "Hybrid in supported_groups with only a classical key share leads to HelloRetryRequest and then the hybrid.",
+        where_triggered: "hello or lab: the client puts a hybrid group in supported_groups but sends only a classical key_share; the server sends HRR, then the hybrid.",
+    },
+    CheckGuide {
+        id: "K4",
+        meaning: "MLKEM1024 or SecP384r1MLKEM1024 is negotiated when offered.",
+        where_triggered: "mldsa87 only: the client offers SecP384r1MLKEM1024 or MLKEM1024 (CNSA 2.0 shape); pass when one is negotiated.",
+    },
+    CheckGuide {
+        id: "A1",
+        meaning: "signature_algorithms lists an ML-DSA scheme (0x0904, 0x0905 or 0x0906).",
+        where_triggered: "every hostname (reported on hello, lab, pq-only, classical, mldsa44/65/87 and mixed): read from the caller's ClientHello.",
+    },
+    CheckGuide {
+        id: "A2",
+        meaning: "The client verifies an all ML-DSA certificate chain.",
+        where_triggered: "mldsa44, mldsa65, mldsa87: trust only that host's root from /roots/ and complete TLS 1.3; receiving the JSON is the pass.",
+    },
+    CheckGuide {
+        id: "A3",
+        meaning: "The client verifies an ML-DSA leaf under a classical CA.",
+        where_triggered: "mixed: trust the classical root from /roots/ and complete TLS 1.3; receiving the JSON is the pass.",
+    },
+    CheckGuide {
+        id: "A6",
+        meaning: "A2 holds at ML-DSA-44, ML-DSA-65 and ML-DSA-87.",
+        where_triggered: "mldsa44, mldsa65, mldsa87: complete A2 at all three parameter sets (three repeats); each host reports pass for its own parameter set.",
+    },
+];

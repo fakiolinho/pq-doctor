@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,6 +77,32 @@ def main() -> int:
                     "detail": f"probe error: {e}",
                 }
             )
+    # Monitor /readyz directly: it turns 503 when a leaf has <=7 days left or
+    # the TLS library/counters checks fail.
+    try:
+        with urllib.request.urlopen("https://lab.postquantumindex.org/readyz", timeout=15) as resp:
+            body = resp.read().decode("utf-8", "replace")
+            code = resp.status
+        data = json.loads(body)
+        ok = code == 200 and data.get("ready") is True
+        detail = "ready=true" if ok else json.dumps(data)[:400]
+    except Exception as e:  # noqa: BLE001
+        ok = False
+        detail = f"readyz error: {e}"
+    rows.append(
+        {
+            "id": "readyz",
+            "hostname": "lab.postquantumindex.org/readyz",
+            "ok": ok,
+            "group": "",
+            "signature": "",
+            "days": None,
+            "detail": detail,
+        }
+    )
+    if not ok:
+        failed += 1
+
     lines = [
         "# PQ LAB external probe",
         "",

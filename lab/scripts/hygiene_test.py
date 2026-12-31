@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Service hygiene acceptance tests: headers, errors, docs CSP, metrics
-isolation, readiness 503 on a short-lived leaf, timeouts, rate limit,
-1000-connection privacy check and configuration refusal."""
+isolation, readiness 503 on a short-lived leaf, timeouts, ALPN, rate-limit
+exemptions, 1000-connection privacy check and configuration refusal."""
 from __future__ import annotations
 
 import argparse
@@ -152,14 +152,43 @@ def main() -> int:
                 assert h.get(k) == v, (k, h.get(k))
             assert "strict-transport-security" not in h
             assert "x-request-id" in h and len(h["x-request-id"]) >= 16
-            assert "ratelimit-limit" in h and h["ratelimit-limit"] == "60"
+            assert "ratelimit-limit" in h and h["ratelimit-limit"] == "360"
             assert json.loads(body)["endpoint"] == "hello"
             # base HSTS without includeSubDomains
-            st, h, _ = openssl_request(port, "lab.postquantumindex.org", pub, "/", groups="X25519MLKEM768")
+            st, h, base_body = openssl_request(port, "lab.postquantumindex.org", pub, "/", groups="X25519MLKEM768")
             assert st == 200 and h.get("content-type", "").startswith("text/html")
             assert h.get("strict-transport-security") == "max-age=31536000"
             assert "includeSubDomains" not in h["strict-transport-security"]
-            assert "content-security-policy" in h and "default-src 'self'" in h["content-security-policy"]
+            csp = h.get("content-security-policy", "")
+            assert "default-src 'self'" in csp and "script-src 'self'" in csp
+            base_text = base_body.decode("utf-8", "replace")
+            assert "/assets/landing.js" in base_text
+            assert "handshake-result" in base_text
+            # readyz never leaks filesystem paths
+            st, _, rbody = openssl_request(port, "hello.lab.postquantumindex.org", pub, "/readyz")
+            assert st == 200
+            rtext = rbody.decode("utf-8")
+            assert "counters store is writable" in rtext
+            for bad in ("/var/lib", "/etc/pq-lab", "/Users/", "/home/", "macos"):
+                assert bad not in rtext, f"readyz leaks {bad}: {rtext}"
+            # landing page and llms.txt contain the check guide, roots and limits
+            st, h, body = openssl_request(port, "lab.postquantumindex.org", pub, "/", groups="X25519MLKEM768")
+            html = body.decode("utf-8")
+            assert "Trust the test roots" in html
+            assert "10.5281/zenodo.25835401" in html
+            assert "Port 80 is closed by design" in html
+            assert "not_triggered" in html or "K3" in html
+            assert "360 connections" in html and "Retry-After" in html
+            st, _, body = openssl_request(port, "lab.postquantumindex.org", pub, "/llms.txt", groups="X25519MLKEM768")
+            assert st == 200
+            llms = body.decode("utf-8")
+            for hn in ("hello.lab.postquantumindex.org", "mldsa87.lab.postquantumindex.org", "mixed.lab.postquantumindex.org"):
+                assert hn in llms
+            assert "own handshake" in llms and "360 connections" in llms
+            # direct root PEM download
+            st, h, body = openssl_request(port, "lab.postquantumindex.org", pub, "/roots/mldsa65.pem", groups="X25519MLKEM768")
+            assert st == 200 and body.startswith(b"-----BEGIN CERTIFICATE-----")
+            assert "application/x-pem-file" in h.get("content-type", "")
             # HEAD allowed, no body; POST 405; unknown path 404 JSON
             st, h, body = openssl_request(port, "hello.lab.postquantumindex.org", pub, "/hello.json", "HEAD")
             assert st == 200 and body == b"" and int(h["content-length"]) > 0
@@ -276,6 +305,25 @@ def main() -> int:
 
         check("2 s handshake timeout and 5 s connection cap", timeouts)
 
+        def alpn_and_http11() -> None:
+            req = b"GET /healthz HTTP/1.1\r\nHost: hello.lab.postquantumindex.org\r\nConnection: close\r\n\r\n"
+            cmd = [
+                OPENSSL, "s_client", "-connect", f"127.0.0.1:{port}",
+                "-servername", "hello.lab.postquantumindex.org", "-CAfile", str(pub),
+                "-groups", "X25519MLKEM768", "-tls1_3", "-alpn", "h2,http/1.1",
+            ]
+            proc = subprocess.run(cmd, input=req, capture_output=True, timeout=15)
+            text = (proc.stdout + proc.stderr).decode("latin1", "replace")
+            assert "ALPN protocol: http/1.1" in text, text[-800:]
+            assert "New, TLSv1.3" in text
+            cmd[cmd.index("h2,http/1.1")] = "h2"
+            proc = subprocess.run(cmd, input=req, capture_output=True, timeout=15)
+            text = (proc.stdout + proc.stderr).decode("latin1", "replace")
+            assert "ALPN protocol: h2" not in text, "server must not select h2"
+            assert "New, TLSv1.3" in text
+
+        check("ALPN selects http/1.1 explicitly and never h2", alpn_and_http11)
+
         def privacy_1000() -> None:
             # 1,000 test connections from the same loopback address. They are
             # counted by the in-memory rate limiter (no address on disk).
@@ -312,25 +360,28 @@ def main() -> int:
 
     check("privacy: no visitor address or hello contents on disk/in logs", no_visitor_address)
 
-    # Rate limit on a fresh service: 60 connections allowed, the 61st gets 429.
+    # Loopback and /healthz are exempt from the rate limit. External-IP bucket
+    # behaviour (IPv4 /32, IPv6 /64, 360/min, 429 Retry-After, hard cap) is
+    # covered by Rust unit tests in lab/src/state.rs.
     tmp2 = Path(tempfile.mkdtemp(prefix="pq-lab-rate-"))
     svc2 = Service(binary, config, tmp2)
     try:
         wait_port(port)
         pub = roots / "public.pem"
-        for _ in range(60):
+        for _ in range(400):
             s = socket.create_connection(("127.0.0.1", port), timeout=2)
             s.close()
         time.sleep(0.3)
 
-        def rate_limit() -> None:
+        def rate_exempt() -> None:
             st, h, body = openssl_request(port, "hello.lab.postquantumindex.org", pub, "/hello.json")
-            assert st == 429, f"expected 429, got {st}"
-            assert "retry-after" in h and int(h["retry-after"]) >= 1
-            assert h.get("ratelimit-remaining") == "0"
-            assert json.loads(body)["code"] == "rate_limited"
+            assert st == 200, f"loopback should be exempt, got {st}"
+            assert h.get("ratelimit-limit") == "360"
+            assert h.get("ratelimit-remaining") == "360", h
+            st, _, body = openssl_request(port, "hello.lab.postquantumindex.org", pub, "/healthz")
+            assert st == 200 and body == b"ok"
 
-        check("rate limit: 60 connections/minute, 61st is 429 with Retry-After", rate_limit)
+        check("rate limit: loopback and /healthz are exempt; limit 360/min headers", rate_exempt)
     finally:
         svc2.stop()
 

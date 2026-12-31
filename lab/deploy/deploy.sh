@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Deploy pq-lab to the Hetzner VM. Run by the owner from the repository root:
-#   lab/deploy/deploy.sh <root@host> <pq-lab-binary> <SHA256SUMS>
-# No deploy keys exist in CI. The binary comes from the CI "Lab" workflow
-# artifact (lab-v<semver> tag or main) and its checksum file is verified here
-# and again on the server.
+# Deploy pq-lab to the Hetzner VM. Run by the owner or by the Deploy Lab
+# GitHub workflow:
+#   lab/deploy/deploy.sh <pq-lab-deploy@host> <pq-lab-linux-x86_64> <SHA256SUMS>
+#
+# The SSH key on the server is a forced-command key: the only thing it can run
+# is /usr/local/sbin/pq-lab-deploy (as root via sudo). This script streams one
+# tar bundle over that single SSH connection; no scp and no shell are used.
 set -euo pipefail
 
-HOST="${1:?usage: deploy.sh <root@host> <binary> <SHA256SUMS>}"
+HOST="${1:?usage: deploy.sh <user@host> <binary> <SHA256SUMS>}"
 BINARY="${2:?missing binary}"
 SUMS="${3:?missing SHA256SUMS}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -31,24 +33,27 @@ if [ "$sha" != "$expected" ]; then
   exit 1
 fi
 
-STAGE="/tmp/pq-lab-stage"
-ssh "$HOST" "rm -rf $STAGE && mkdir -p $STAGE/roots"
-scp "$BINARY" "$HOST:$STAGE/pq-lab"
-scp "$ROOT/lab/hostnames.json" "$HOST:$STAGE/hostnames.json"
-scp "$ROOT/lab/testca/roots/"*.pem "$HOST:$STAGE/roots/"
-scp "$ROOT/lab/config.example.toml" "$HOST:$STAGE/config.example.toml"
-scp "$ROOT/lab/deploy/provision.sh" "$HOST:$STAGE/provision.sh"
-scp "$ROOT/lab/deploy/certbot-deploy.sh" "$HOST:$STAGE/certbot-deploy.sh"
-scp "$ROOT/lab/deploy/issue-public-cert.sh" "$HOST:$STAGE/issue-public-cert.sh"
-scp "$ROOT/lab/testca/issue-leaves.sh" "$HOST:$STAGE/issue-leaves.sh"
-scp "$ROOT/lab/scripts/self-probe.py" "$HOST:$STAGE/self-probe.py"
-scp "$ROOT/lab/scripts/self-probe.sh" "$HOST:$STAGE/self-probe.sh"
-scp "$ROOT/lab/scripts/renew-leaves.sh" "$HOST:$STAGE/renew-leaves.sh"
-scp "$ROOT/lab/deploy/"*.service "$ROOT/lab/deploy/"*.timer "$HOST:$STAGE/"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/pq-lab-deploy.XXXXXX")"
+BUNDLE="$(mktemp "${TMPDIR:-/tmp}/pq-lab-bundle.XXXXXX")"
+cleanup() { rm -rf "$STAGE" "$BUNDLE"; }
+trap cleanup EXIT
 
-ssh "$HOST" "\
-  echo '$sha  $STAGE/pq-lab' | sha256sum -c - && \
-  chmod +x $STAGE/provision.sh && \
-  $STAGE/provision.sh $STAGE && \
-  rm -rf $STAGE"
-echo "deployed to $HOST; if this was the first deploy, complete the steps in lab/RUNBOOK.md"
+install -m 0755 "$BINARY" "$STAGE/pq-lab"
+printf '%s  pq-lab\n' "$sha" > "$STAGE/SHA256SUMS"
+cp "$ROOT/lab/hostnames.json" "$STAGE/hostnames.json"
+cp "$ROOT/lab/config.example.toml" "$STAGE/config.example.toml"
+install -d "$STAGE/roots"
+cp "$ROOT/lab/testca/roots/"*.pem "$STAGE/roots/"
+cp "$ROOT/lab/deploy/provision.sh" "$ROOT/lab/deploy/certbot-deploy.sh" \
+   "$ROOT/lab/deploy/issue-public-cert.sh" "$ROOT/lab/deploy/pq-lab-deploy" \
+   "$ROOT/lab/deploy/setup-deploy-user.sh" "$STAGE/"
+cp "$ROOT/lab/testca/issue-leaves.sh" "$STAGE/issue-leaves.sh"
+cp "$ROOT/lab/scripts/self-probe.py" "$ROOT/lab/scripts/self-probe.sh" \
+   "$ROOT/lab/scripts/renew-leaves.sh" "$STAGE/"
+cp "$ROOT/lab/deploy/"*.service "$ROOT/lab/deploy/"*.timer "$STAGE/"
+COPYFILE_DISABLE=1 tar -czf "$BUNDLE" -C "$STAGE" .
+
+# Forced command overrides the requested command for pq-lab-deploy keys; a
+# root/manual run executes the same installed receiver directly.
+ssh -o BatchMode=yes "$HOST" '/usr/local/sbin/pq-lab-deploy' < "$BUNDLE"
+echo "deployed $asset ($sha) to $HOST"

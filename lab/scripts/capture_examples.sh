@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Capture real local handshake JSON and response examples under lab/examples/.
 # Uses the dev CA (lab/testca/dev-ca.sh) and a local pq-lab on 127.0.0.1:8443.
+# Canonical public examples are generated in the Debian 13 / OpenSSL 3.5 container
+# by lab/scripts/capture_examples_container.sh (429 needs a non-loopback source).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -49,8 +51,14 @@ fetch lab.postquantumindex.org public.pem X25519MLKEM768 /version "$OUT/response
 fetch lab.postquantumindex.org public.pem X25519MLKEM768 /status "$OUT/responses/status.json"
 fetch lab.postquantumindex.org public.pem X25519MLKEM768 /roots/ "$OUT/responses/roots.json"
 
-# 404 JSON example
-fetch hello.lab.postquantumindex.org public.pem X25519MLKEM768 /does-not-exist "$OUT/responses/error.json"
+# 404 and 405 JSON examples
+fetch hello.lab.postquantumindex.org public.pem X25519MLKEM768 /does-not-exist "$OUT/responses/error-404.json"
+{
+  printf 'POST /hello.json HTTP/1.1\r\nHost: hello.lab.postquantumindex.org\r\nConnection: close\r\n\r\n'
+} | "$OPENSSL" s_client -connect 127.0.0.1:"$PORT" -servername hello.lab.postquantumindex.org \
+  -CAfile "$CA/public.pem" -groups X25519MLKEM768 -tls1_3 -quiet 2>/dev/null \
+  | python3 -c 'import sys; d=sys.stdin.buffer.read(); i=d.find(b"\r\n\r\n"); sys.stdout.buffer.write(d[i+4:] if i>=0 else d)' \
+  >"$OUT/responses/error-405.json"
 
 # healthz text example
 {
