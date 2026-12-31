@@ -68,6 +68,29 @@
     }
   }
 
+  function writeClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      try {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(area);
+        if (ok) resolve();
+        else reject(new Error("copy failed"));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
   function ensureCodeCopyButtons() {
     Array.prototype.forEach.call(document.querySelectorAll("pre"), function (pre) {
       var codeBlock = pre.closest(".code-block");
@@ -114,6 +137,184 @@
     });
 
     ensureCodeCopyButtons();
+
+    var citeDialog = document.getElementById("cite-dialog");
+    var citeDataEl = document.getElementById("cite-data");
+    var citeData = null;
+    if (citeDialog && citeDataEl) {
+      try {
+        citeData = JSON.parse(citeDataEl.textContent || "{}");
+      } catch (e) {
+        citeData = null;
+      }
+    }
+    if (citeDialog && citeData) {
+      var citeTrigger = null;
+      var citeRowId = null;
+      var citeScope = "version";
+      var citeTab = "plain";
+      var citeTextEl = document.getElementById("cite-dialog-text");
+      var citeCopyBtn = document.getElementById("cite-copy");
+      var citeCopyStatus = document.getElementById("cite-copy-status");
+      var citePanel = document.getElementById("cite-panel");
+      var citeRowOption = document.getElementById("cite-scope-row-option");
+      var citeRowInput = document.getElementById("cite-scope-row");
+      var citeCloseBtn = document.getElementById("cite-dialog-close");
+      var citeCopyTimer = null;
+
+      function citeScopeItem(scope) {
+        if (scope === "row") {
+          return citeRowId && citeData.rows ? citeData.rows[citeRowId] : null;
+        }
+        return citeData.scopes ? citeData.scopes[scope] : null;
+      }
+
+      function updateCiteText() {
+        if (!citeTextEl) return;
+        var item = citeScopeItem(citeScope);
+        citeTextEl.textContent = item ? String(item[citeTab] || "") : "";
+      }
+
+      function setCiteScope(scope) {
+        citeScope = scope;
+        var radios = citeDialog.querySelectorAll('input[name="cite-scope"]');
+        Array.prototype.forEach.call(radios, function (radio) {
+          radio.checked = radio.value === scope;
+        });
+        updateCiteText();
+      }
+
+      function setCiteTab(tab) {
+        citeTab = tab;
+        var tabs = citeDialog.querySelectorAll("[data-cite-tab]");
+        Array.prototype.forEach.call(tabs, function (button) {
+          var selected = button.getAttribute("data-cite-tab") === tab;
+          button.setAttribute("aria-selected", selected ? "true" : "false");
+          button.setAttribute("tabindex", selected ? "0" : "-1");
+        });
+        if (citePanel) {
+          citePanel.setAttribute("aria-labelledby", "cite-tab-" + tab);
+        }
+        updateCiteText();
+      }
+
+      function resetCiteCopy() {
+        if (citeCopyTimer) window.clearTimeout(citeCopyTimer);
+        citeCopyTimer = null;
+        if (citeCopyBtn) citeCopyBtn.textContent = "Copy";
+        if (citeCopyStatus) citeCopyStatus.textContent = "";
+      }
+
+      function restoreCiteFocus() {
+        if (citeTrigger && typeof citeTrigger.focus === "function") citeTrigger.focus();
+        citeTrigger = null;
+      }
+
+      function closeCiteDialog() {
+        if (typeof citeDialog.close === "function") {
+          citeDialog.close();
+        } else {
+          citeDialog.removeAttribute("open");
+          restoreCiteFocus();
+        }
+      }
+
+      function openCiteDialog(trigger) {
+        citeTrigger = trigger;
+        var rowId = trigger.getAttribute("data-cite-row");
+        if (rowId && citeData.rows && citeData.rows[rowId]) {
+          citeRowId = rowId;
+          if (citeRowOption) citeRowOption.hidden = false;
+          if (citeRowInput) {
+            citeRowInput.disabled = false;
+            citeRowInput.checked = true;
+          }
+          setCiteScope("row");
+        } else {
+          citeRowId = null;
+          if (citeRowOption) citeRowOption.hidden = true;
+          if (citeRowInput) {
+            citeRowInput.disabled = true;
+            citeRowInput.checked = false;
+          }
+          var scope = trigger.getAttribute("data-cite-default-scope") || citeData.defaultScope || "version";
+          if (!citeData.scopes || !citeData.scopes[scope]) scope = "version";
+          setCiteScope(scope);
+        }
+        setCiteTab("plain");
+        resetCiteCopy();
+        if (typeof citeDialog.showModal === "function") {
+          if (!citeDialog.open) citeDialog.showModal();
+        } else {
+          citeDialog.setAttribute("open", "");
+        }
+        var focusTarget = citeDialog.querySelector('input[name="cite-scope"]:checked') || citeCloseBtn;
+        if (focusTarget) window.setTimeout(function () { focusTarget.focus(); }, 0);
+      }
+
+      citeDialog.addEventListener("close", restoreCiteFocus);
+      citeDialog.addEventListener("cancel", function (event) {
+        event.preventDefault();
+        closeCiteDialog();
+      });
+      if (citeCloseBtn) citeCloseBtn.addEventListener("click", closeCiteDialog);
+      citeDialog.addEventListener("click", function (event) {
+        if (event.target === citeDialog) closeCiteDialog();
+      });
+      Array.prototype.forEach.call(citeDialog.querySelectorAll('input[name="cite-scope"]'), function (radio) {
+        radio.addEventListener("change", function () {
+          if (radio.checked) setCiteScope(radio.value);
+        });
+      });
+      Array.prototype.forEach.call(citeDialog.querySelectorAll("[data-cite-tab]"), function (button) {
+        button.addEventListener("click", function () {
+          setCiteTab(button.getAttribute("data-cite-tab") || "plain");
+        });
+        button.addEventListener("keydown", function (event) {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          setCiteTab(button.getAttribute("data-cite-tab") === "plain" ? "bibtex" : "plain");
+          var next = citeDialog.querySelector('[data-cite-tab="' + citeTab + '"]');
+          if (next) next.focus();
+        });
+      });
+      if (citeCopyBtn) {
+        citeCopyBtn.addEventListener("click", function () {
+          var item = citeScopeItem(citeScope);
+          var text = item ? String(item[citeTab] || "") : "";
+          if (!text) return;
+          writeClipboard(text).then(function () {
+            citeCopyBtn.textContent = "Copied";
+            if (citeCopyStatus) citeCopyStatus.textContent = "Copied citation to clipboard";
+            if (citeCopyTimer) window.clearTimeout(citeCopyTimer);
+            citeCopyTimer = window.setTimeout(resetCiteCopy, 2000);
+          }).catch(function () {});
+        });
+      }
+      document.addEventListener("click", function (event) {
+        var trigger = event.target && event.target.closest ? event.target.closest("[data-cite-open]") : null;
+        if (!trigger) return;
+        event.preventDefault();
+        openCiteDialog(trigger);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-copy-row-link]"), function (button) {
+        button.addEventListener("click", function () {
+          var rowId = button.getAttribute("data-row-id") || "";
+          if (!rowId) return;
+          var url = window.location.origin + window.location.pathname + "#" + rowId;
+          var originalTooltip = button.getAttribute("data-tooltip") || "Copy link to this row";
+          var originalTitle = button.getAttribute("title") || originalTooltip;
+          writeClipboard(url).then(function () {
+            button.setAttribute("data-tooltip", "Link copied");
+            button.setAttribute("title", "Link copied");
+            window.setTimeout(function () {
+              button.setAttribute("data-tooltip", originalTooltip);
+              button.setAttribute("title", originalTitle);
+            }, 2000);
+          }).catch(function () {});
+        });
+      });
+    }
 
     Array.prototype.forEach.call(document.querySelectorAll("details.raw-json"), function (details) {
       details.addEventListener("toggle", function () {
@@ -390,13 +591,39 @@
     }
   });
 
-  function openHashEvidence() {
+  function handleCitationHash() {
     var id = decodeURIComponent((window.location.hash || "").slice(1));
     if (!id) return;
     var el = document.getElementById(id);
-    if (el && el.tagName === "DETAILS" && el.classList.contains("evidence-card")) el.open = true;
+    if (el && el.tagName === "DETAILS" && el.classList.contains("evidence-card")) {
+      el.open = true;
+      return;
+    }
+    var row = el && el.matches && el.matches("tr.case-row") ? el : (el && el.closest ? el.closest("tr.case-row") : null);
+    if (!row) {
+      var rows = document.querySelectorAll("tr.case-row[data-case-row]");
+      for (var i = 0; i < rows.length; i += 1) {
+        if (rows[i].getAttribute("data-case-row") === id) {
+          row = rows[i];
+          break;
+        }
+      }
+    }
+    if (!row) return;
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (row.scrollIntoView) {
+      row.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    }
+    row.classList.add("is-hash-highlight");
+    window.clearTimeout(row._pqHashTimer);
+    row._pqHashTimer = window.setTimeout(function () {
+      row.classList.remove("is-hash-highlight");
+    }, 2000);
   }
-  window.addEventListener("hashchange", openHashEvidence);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openHashEvidence);
-  else openHashEvidence();
+  window.addEventListener("hashchange", handleCitationHash);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { window.setTimeout(handleCitationHash, 0); });
+  } else {
+    window.setTimeout(handleCitationHash, 0);
+  }
 })();

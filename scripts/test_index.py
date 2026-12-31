@@ -939,7 +939,7 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(shares["ready"], 25.0)
         self.assertEqual(shares["not_ready"], 75.0)
         dataset = lib.build_data_v1([p], {"generated_at": "2027-01-04T05:00:00Z"}, results, {"products": {"demo": entry}})
-        self.assertEqual(dataset["schema_version"], "1.0")
+        self.assertEqual(dataset["schema_version"], "1.1")
         self.assertEqual(dataset["products"][0]["versions"][0]["state"], "ready")
 
     def test_stale_threshold(self):
@@ -1176,14 +1176,13 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn(".evidence-card > summary::after", css)
         for selector in (
             ".evidence-card > summary::before",
-            ".row-cite > summary::before",
             ".verify-receipt > summary::before",
             ".raw-json > summary::before",
             ".notice-plain > summary::before",
             ".endpoint-history > summary::before",
+            ".citation-details > summary::before",
         ):
             self.assertIn(selector, css)
-        self.assertIn(".row-cite { margin-top: 0.5rem; border: 1px solid var(--border-soft);", css)
 
     def test_weekly_endpoint_report_is_generated_from_live_data(self):
         import build_weekly_endpoint_report as weekly
@@ -1302,13 +1301,59 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.1.3")
+        self.assertEqual(npm_pkg["version"], "1.1.4")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.1.3"', pyproject)
+        self.assertIn('version = "1.1.4"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.1.3"', init)
+        self.assertIn('__version__ = "1.1.4"', init)
         self.assertIn("def get(", init)
+
+    def test_package_files_cannot_change_without_version_bump(self):
+        import hashlib
+        import io
+        import tarfile
+
+        npm_dir = ROOT / "packages" / "npm"
+        pypi_dir = ROOT / "packages" / "pypi"
+        npm_pkg = json.loads((npm_dir / "package.json").read_text(encoding="utf-8"))
+        published = json.loads((ROOT / "packages" / "published.json").read_text(encoding="utf-8"))
+        version = npm_pkg["version"]
+        self.assertEqual(published["latest"], version)
+        self.assertIn(version, published["versions"])
+
+        def tarball_sha(files: dict[str, bytes]) -> str:
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+                for name in sorted(files):
+                    data = files[name]
+                    info = tarfile.TarInfo(name)
+                    info.size = len(data)
+                    info.mtime = 0
+                    info.mode = 0o644
+                    info.uid = 0
+                    info.gid = 0
+                    info.uname = ""
+                    info.gname = ""
+                    tar.addfile(info, io.BytesIO(data))
+            return hashlib.sha256(buf.getvalue()).hexdigest()
+
+        npm_files = {
+            name: (npm_dir / name).read_bytes()
+            for name in ["package.json", *npm_pkg["files"]]
+            if (npm_dir / name).exists()
+        }
+        pypi_names = [
+            "pyproject.toml", "README.md", "CITATION.cff",
+            "pq_index_data/__init__.py", "pq_index_data/cli.py", "pq_index_data/data.json",
+            "pq_index_data/py.typed", "pq_index_data/CITATION.cff",
+        ]
+        pypi_files = {name: (pypi_dir / name).read_bytes() for name in pypi_names}
+        record = published["versions"][version]
+        self.assertEqual(tarball_sha(npm_files), record["npm_tarball_sha256"])
+        self.assertEqual(tarball_sha(pypi_files), record["pypi_tarball_sha256"])
+        self.assertRegex(published["versions"]["1.1.3"]["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
+        self.assertRegex(published["versions"]["1.1.3"]["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
 
     def test_plan_chunks_matrix_under_github_job_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1685,7 +1730,7 @@ class IndexTests(unittest.TestCase):
             zip2, meta2, digest2 = deposit.write_bundle(tmp / "two")
             self.assertEqual(digest1, digest2)
             self.assertEqual(hashlib.sha256(zip1.read_bytes()).hexdigest(), digest1)
-            self.assertEqual(zip1.name, "postquantumindex-data-1.1.3.zip")
+            self.assertEqual(zip1.name, "postquantumindex-data-1.1.4.zip")
             self.assertEqual(meta1.name, "zenodo-dataset-metadata.json")
             self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
             self.assertEqual(meta1.read_bytes(), meta2.read_bytes())
@@ -2014,6 +2059,91 @@ class IndexTests(unittest.TestCase):
             dotnet_page.index("not ready on Ubuntu 24.04 (OpenSSL 3.0.13)"),
         )
 
+    def test_data_v1_depends_on_base_variants_and_human_variant_names(self):
+        import html as html_lib
+        import re
+
+        v1 = lib.current_data_v1()
+        self.assertEqual(v1["schema_version"], "1.1")
+        by_id = {item["id"]: item for item in v1["products"]}
+        for pid, version in (("php", "8.1"), ("dotnet", "10"), ("mariadb", "12.3"), ("mongodb", "8.3")):
+            row = next(item for item in by_id[pid]["versions"] if item["version"] == version)
+            self.assertEqual(row["state"], "depends_on_base")
+            self.assertGreaterEqual(len(row["variants"]), 2)
+            for variant in row["variants"]:
+                self.assertIn("base_os", variant)
+                self.assertIn("tls_library_version", variant)
+                self.assertIn("state", variant)
+                self.assertTrue(variant["base_os"])
+                self.assertTrue(variant["tls_library_version"])
+                self.assertIn(variant["state"], ("ready", "after_config", "not_ready", "unknown"))
+        # An untested version keeps state "unknown".
+        p = product([case(version="9.9")], pid="untested")
+        dataset = lib.build_data_v1([p], {"generated_at": "2027-01-04T05:00:00Z"}, {}, {})
+        self.assertEqual(dataset["products"][0]["versions"][0]["state"], "unknown")
+        schema = json.loads((ROOT / "index" / "schema" / "data_v1.schema.json").read_text(encoding="utf-8"))
+        version_schema = schema["properties"]["products"]["items"]["properties"]["versions"]["items"]
+        self.assertIn("depends_on_base", version_schema["properties"]["state"]["enum"])
+        variant_schema = version_schema["properties"]["variants"]["items"]
+        self.assertEqual(set(variant_schema["required"]), {"base_os", "tls_library_version", "state"})
+
+        site_dir = build_index_site.SITE
+        self.assertTrue(site_dir.exists(), "run scripts/build_index_site.py before tests")
+        mariadb_headline = html_lib.unescape(
+            re.sub(
+                r"<[^>]+>",
+                "",
+                re.search(r"<h1>(.*?)</h1>", (site_dir / "mariadb" / "12.3" / "index.html").read_text(encoding="utf-8"), re.S).group(1),
+            )
+        )
+        self.assertIn("Red Hat UBI 10 (RHEL 10.3)", mariadb_headline)
+        for page_path in (site_dir / "php" / "index.html", site_dir / "embed" / "php" / "index.html"):
+            page = page_path.read_text(encoding="utf-8")
+            headers = re.findall(r"<th>(.*?)</th>", page, re.S)
+            header_text = [html_lib.unescape(re.sub(r"<[^>]+>", "", h)).strip() for h in headers]
+            self.assertIn("Debian 13 (OpenSSL 3.5.10)", header_text, page_path)
+            self.assertIn("Alpine 3.25 (OpenSSL 3.5.10)", header_text, page_path)
+            self.assertNotIn("debian-cli", header_text, page_path)
+            self.assertNotIn("alpine", header_text, page_path)
+        version_page = (site_dir / "php" / "8.1" / "index.html").read_text(encoding="utf-8")
+        labels = [
+            html_lib.unescape(re.sub(r"<[^>]+>", "", block)).strip()
+            for block in re.findall(r'<div class="test-main">(.*?)</div>', version_page, re.S)
+        ]
+        self.assertTrue(any("Debian 13 (OpenSSL 3.5.4)" in label for label in labels))
+        self.assertTrue(any("Alpine 3.21 (OpenSSL 3.3.5)" in label for label in labels))
+        self.assertFalse(any("debian-cli" in label or "alpine" in label.lower().split(" · ")[-1] == "alpine" for label in labels))
+
+    def test_mixed_variant_cause_only_named_when_tls_versions_differ(self):
+        p = product([
+            case(version="1.0", role="client", config="default", variant="alpine"),
+            case(version="1.0", role="client", config="default", variant="debian-cli"),
+        ], pid="mixsame")
+        p["name"] = "MixSame"
+        results = {
+            "mixsame/1.0/client/default/alpine": {
+                "key": "mixsame/1.0/client/default/alpine", "id": "mixsame", "version": "1.0",
+                "role": "client", "config": "default", "verdict": "not_ready",
+                "base_os": "Alpine Linux v3.21", "tls_library": "OpenSSL", "tls_library_version": "3.5.4",
+                "signature_verdict": "not_ready", "tested_at": "2026-12-29T19:33:00Z",
+            },
+            "mixsame/1.0/client/default/debian-cli": {
+                "key": "mixsame/1.0/client/default/debian-cli", "id": "mixsame", "version": "1.0",
+                "role": "client", "config": "default", "verdict": "ready",
+                "base_os": "Debian GNU/Linux 13 (trixie)", "tls_library": "OpenSSL", "tls_library_version": "3.5.4",
+                "signature_verdict": "ready", "tested_at": "2026-12-29T19:33:00Z",
+            },
+        }
+        headline = build_index_site.mixed_default_variant_headline(p, "1.0", results)
+        self.assertEqual(
+            headline,
+            "MixSame 1.0 post-quantum key exchange differs between images. "
+            "Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.5.4).",
+        )
+        self.assertNotIn("depends on the base image", headline.lower())
+        self.assertEqual(lib.version_rollup_headline(p, "1.0", results), "Differs between images")
+        self.assertEqual(lib.mixed_variant_rollup_message(p, "1.0", results), "Differs between images")
+
     def test_mixed_variant_rollups(self):
         import datetime as dt
         import html as html_lib
@@ -2049,14 +2179,20 @@ class IndexTests(unittest.TestCase):
             self.assertEqual(badge["color"], "lightgrey")
             embed = (site_dir / "embed" / prod["id"] / "index.html").read_text(encoding="utf-8")
             self.assertIn(
-                '<span class="rollup s-unknown" title="Depends on base image">Depends on base image</span>',
+                '<span class="rollup s-depends_on_base" title="Depends on base image">Depends on base image</span>',
                 embed,
             )
             version_row = next(
                 row for row in v1_by_id[prod["id"]]["versions"] if row["version"] == version
             )
             self.assertEqual(version_row["headline"], "Depends on base image")
-            self.assertEqual(version_row["state"], "unknown")
+            self.assertEqual(version_row["state"], "depends_on_base")
+            self.assertEqual(version_row["variants"][0]["base_os"], v1_by_id[prod["id"]]["versions"][
+                next(i for i, row in enumerate(v1_by_id[prod["id"]]["versions"]) if row["version"] == version)
+            ]["variants"][0]["base_os"])
+            self.assertTrue(version_row["variants"][0]["base_os"])
+            self.assertTrue(version_row["variants"][0]["tls_library_version"])
+            self.assertIn(version_row["variants"][0]["state"], ("ready", "after_config", "not_ready", "unknown"))
             version_link = f"- [{version}](https://postquantumindex.org/{prod['id']}/{version}/)"
             matching_line = next(
                 (line for line in llms_full.splitlines() if line.startswith(version_link)),
@@ -2090,7 +2226,7 @@ class IndexTests(unittest.TestCase):
             for prod, version in mixed:
                 row = next(v for v in package_by_id[prod["id"]]["versions"] if v["version"] == version)
                 self.assertEqual(row["headline"], "Depends on base image", package_path)
-                self.assertEqual(row["state"], "unknown", package_path)
+                self.assertEqual(row["state"], "depends_on_base", package_path)
 
         # Latest-version rollups: home row, product page, llms.txt and llms-full.txt.
         p = product([
@@ -2157,12 +2293,14 @@ class IndexTests(unittest.TestCase):
         results = {
             "php/8.1/client/default/alpine": {
                 "key": "php/8.1/client/default/alpine", "id": "php", "version": "8.1",
-                "role": "client", "config": "default", "verdict": "ready",
+                "role": "client", "config": "default", "verdict": "not_ready",
+                "base_os": "Alpine Linux v3.21", "tls_library": "OpenSSL", "tls_library_version": "3.3.5",
                 "tested_at": "2026-12-29T19:33:00Z",
             },
             "php/8.1/client/default/debian-cli": {
                 "key": "php/8.1/client/default/debian-cli", "id": "php", "version": "8.1",
-                "role": "client", "config": "default", "verdict": "not_ready",
+                "role": "client", "config": "default", "verdict": "ready",
+                "base_os": "Debian GNU/Linux 13 (trixie)", "tls_library": "OpenSSL", "tls_library_version": "3.5.4",
                 "tested_at": "2026-12-29T19:33:00Z",
             },
         }
@@ -2172,6 +2310,7 @@ class IndexTests(unittest.TestCase):
         match = re.search(r'<section class="cite-this".*?</section>', page, re.S)
         self.assertIsNotNone(match)
         block = match.group(0)
+        self.assertIn('<summary>Citation text</summary>', block)
         plain_match = re.search(r'<code id="cite-php-8.1-plain"[^>]*>(.*?)</code>', block, re.S)
         self.assertIsNotNone(plain_match)
         plain = html_lib.unescape(re.sub(r"<[^>]+>", "", plain_match.group(1))).strip()
@@ -2182,21 +2321,70 @@ class IndexTests(unittest.TestCase):
         self.assertIn("@misc{pqindex_php_8_1_all_variants,", bib)
         self.assertIn("title = {Post-Quantum Index: PHP 8.1, all variants}", bib)
 
-        row_blocks = re.findall(r'<details class="row-cite">.*?</details>', page, re.S)
-        self.assertEqual(len(row_blocks), 2)
-        alpine = next(b for b in row_blocks if "alpine" in b)
-        self.assertIn("Cite this row", alpine)
-        row_plain_match = re.search(r'<code id="[^"]*-plain"[^>]*>(.*?)</code>', alpine, re.S)
-        self.assertIsNotNone(row_plain_match)
-        row_plain = html_lib.unescape(re.sub(r"<[^>]+>", "", row_plain_match.group(1))).strip()
-        self.assertIn("Post-Quantum Index: PHP 8.1, client, default, alpine.", row_plain)
-        self.assertIn("https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine", row_plain)
-        row_bib_match = re.search(r'<code id="[^"]*-bibtex"[^>]*>(.*?)</code>', alpine, re.S)
-        self.assertIsNotNone(row_bib_match)
-        row_bib = html_lib.unescape(re.sub(r"<[^>]+>", "", row_bib_match.group(1))).strip()
-        self.assertIn("@misc{pqindex_php_8_1_client_default_alpine,", row_bib)
-        self.assertIn("title = {Post-Quantum Index: PHP 8.1, client, default, alpine}", row_bib)
-        self.assertIn("url = {https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine}", row_bib)
+        # No citation <details> in table cells; each result row uses the actions cell instead.
+        self.assertNotIn('<details class="row-cite"', page)
+        self.assertIn('<th class="row-actions-head">Actions</th>', page)
+        self.assertEqual(len(re.findall(r'<td class="row-actions">', page)), 2)
+        self.assertIn('id="case-php-8.1-client-default-alpine" class="case-row"', page)
+        self.assertIn('aria-label="Copy link to this row"', page)
+        self.assertIn('aria-label="Cite this row"', page)
+        self.assertIn('data-tooltip="Copy link to this row"', page)
+        self.assertIn('data-tooltip="Cite this row"', page)
+        self.assertIn('data-cite-row="case-php-8.1-client-default-alpine"', page)
+        self.assertIn('data-cite-default-scope="version"', page)
+        self.assertIn("<h2 id=\"cite-dialog-title\">Cite this measurement</h2>", page)
+        self.assertIn("PHP 8.1, all variants", page)
+        self.assertIn("PHP, all versions", page)
+        self.assertIn("The whole dataset", page)
+        self.assertIn('id="cite-tab-plain"', page)
+        self.assertIn('id="cite-tab-bibtex"', page)
+        self.assertIn('id="cite-copy"', page)
+        self.assertIn("Pinned to snapshot 2026-12-30, sha256 39c0c9e76c82, so the reference always points at the data you saw.", page)
+        self.assertIn("https://fakiolinho.github.io/pq-doctor/how-to-cite/", page)
+        data_match = re.search(r'<script type="application/json" id="cite-data">(.*?)</script>', page, re.S)
+        self.assertIsNotNone(data_match)
+        data = json.loads(data_match.group(1))
+        self.assertEqual(data["defaultScope"], "version")
+        self.assertEqual(set(data["rows"]), {
+            "case-php-8.1-client-default-alpine",
+            "case-php-8.1-client-default-debian-cli",
+        })
+        alpine_row = data["rows"]["case-php-8.1-client-default-alpine"]
+        self.assertEqual(alpine_row["plain"], (
+            "Fakiolas, M. (2026). Post-Quantum Index: PHP 8.1, client, default, "
+            "Alpine 3.21 (OpenSSL 3.3.5). Snapshot 2026-12-30, sha256 39c0c9e76c82. "
+            "https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine"
+        ))
+        self.assertIn("@misc{pqindex_php_8_1_client_default_alpine,", alpine_row["bibtex"])
+        self.assertIn("title = {Post-Quantum Index: PHP 8.1, client, default, Alpine 3.21 (OpenSSL 3.3.5)}", alpine_row["bibtex"])
+        self.assertIn("url = {https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine}", alpine_row["bibtex"])
+        self.assertEqual(data["scopes"]["version"]["bibtex"], bib)
+        self.assertIn("pinned", data)
+        self.assertIn("rows", data)
+
+        product_page = build_index_site.render_product_page(p, [p], results, config, now, "https://postquantumindex.org/")
+        self.assertIn('data-cite-default-scope="product"', product_page)
+        product_data = json.loads(re.search(r'<script type="application/json" id="cite-data">(.*?)</script>', product_page, re.S).group(1))
+        self.assertEqual(product_data["defaultScope"], "product")
+        self.assertIn("Citation text", product_page)
+        self.assertNotIn('class="row-cite"', product_page)
+
+        js = (ROOT / "index" / "site" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("showModal", js)
+        self.assertIn("data-cite-row", js)
+        self.assertIn("data-cite-default-scope", js)
+        self.assertIn("is-hash-highlight", js)
+        self.assertIn("prefers-reduced-motion", js)
+        self.assertIn("window.setTimeout(handleCitationHash, 0)", js)
+        self.assertIn("citeCopyBtn.textContent = \"Copied\"", js)
+        self.assertIn("citeCopyTimer = window.setTimeout(resetCiteCopy, 2000)", js)
+        self.assertIn("restoreCiteFocus", js)
+        self.assertIn("citeDialog.addEventListener(\"close\", restoreCiteFocus)", js)
+        self.assertIn('event.key === "Escape"', js)
+        self.assertIn("data-copy-row-link", js)
+        # Hash highlight uses the row id and the 2 s timeout in the browser script.
+        self.assertIn("tr.case-row[data-case-row]", js)
+        self.assertIn("window.setTimeout(function () {\n      row.classList.remove(\"is-hash-highlight\");\n    }, 2000)", js)
 
     def test_built_site_bibtex_keys_are_unique_except_dataset(self):
         import html as html_lib

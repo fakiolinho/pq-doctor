@@ -395,11 +395,6 @@ h1 .lts-badge { margin-left: 0.55rem; }
 .cite-this { margin-top: 2.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
 .cite-this h3 { margin: 0.9rem 0 0.35rem; font-size: 0.82rem; color: var(--fg-muted); }
 .cite-this .code-block { margin: 0.35rem 0 0.75rem; }
-.row-cite { margin-top: 0.5rem; border: 1px solid var(--border-soft); border-radius: 0.55rem; background: var(--surface); overflow: hidden; font-size: 0.75rem; }
-.row-cite > summary { padding: 0.4rem 0.55rem; color: var(--fg-muted); font-weight: 500; }
-.row-cite[open] > summary { border-bottom: 1px solid var(--border-soft); }
-.row-cite-body { padding: 0.5rem 0.55rem 0.55rem; }
-.row-cite .code-block { margin-top: 0.4rem; }
 .notice { border-left: 3px solid var(--accent); padding: 0.75rem 1rem; background: var(--bg-subtle); border-radius: 0 0.5rem 0.5rem 0; margin: 1.25rem 0; font-size: 0.86rem; }
 
 .verify-receipt { margin: 0.75rem 0; border: 1px solid var(--border-soft); border-radius: 0.6rem; padding: 0.55rem 0.75rem; }
@@ -558,11 +553,11 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .evidence-head code { font-size: 0.75rem; }
 /* Shared collapsible pattern: evidence-style summary with the caret on the left. */
 .evidence-card > summary,
-.row-cite > summary,
 .verify-receipt > summary,
 .raw-json > summary,
 .notice-plain > summary,
-.endpoint-history > summary {
+.endpoint-history > summary,
+.citation-details > summary {
   list-style: none;
   cursor: pointer;
   display: flex;
@@ -570,17 +565,17 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
   gap: 0.45rem;
 }
 .evidence-card > summary::-webkit-details-marker,
-.row-cite > summary::-webkit-details-marker,
 .verify-receipt > summary::-webkit-details-marker,
 .raw-json > summary::-webkit-details-marker,
 .notice-plain > summary::-webkit-details-marker,
-.endpoint-history > summary::-webkit-details-marker { display: none; }
+.endpoint-history > summary::-webkit-details-marker,
+.citation-details > summary::-webkit-details-marker { display: none; }
 .evidence-card > summary::before,
-.row-cite > summary::before,
 .verify-receipt > summary::before,
 .raw-json > summary::before,
 .notice-plain > summary::before,
-.endpoint-history > summary::before {
+.endpoint-history > summary::before,
+.citation-details > summary::before {
   content: "";
   width: 0.42rem;
   height: 0.42rem;
@@ -591,11 +586,11 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
   flex: 0 0 auto;
 }
 .evidence-card[open] > summary::before,
-.row-cite[open] > summary::before,
 .verify-receipt[open] > summary::before,
 .raw-json[open] > summary::before,
 .notice-plain[open] > summary::before,
-.endpoint-history[open] > summary::before { transform: rotate(-135deg); }
+.endpoint-history[open] > summary::before,
+.citation-details[open] > summary::before { transform: rotate(-135deg); }
 .terminal { position: relative; border: 1px solid var(--code-border); border-radius: 0.65rem; overflow: hidden; background: var(--code-bg); margin: 0.65rem 0 1rem; }
 .terminal-bar { padding: 0.35rem 4.2rem 0.35rem 0.7rem; border-bottom: 1px solid var(--code-border); color: var(--fg-muted); font-family: var(--font-mono); font-size: 0.68rem; }
 .terminal pre { margin: 0; padding: 0.8rem 4.25rem 0.8rem 0.9rem; color: var(--code-fg); font-size: 0.76rem; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
@@ -732,6 +727,48 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
   th { background: #f3f4f6 !important; }
 }
 
+.page-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.page-title-row h1 { min-width: 0; flex: 1 1 auto; margin: 0; }
+.cite-h1-button { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 44px; padding: 0.5rem 0.85rem; border: 1px solid var(--border); border-radius: 0.55rem; background: var(--surface); color: var(--fg); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cite-h1-button:hover, .cite-h1-button:focus-visible { background: var(--surface-hover); border-color: var(--accent); color: var(--accent-strong); }
+.citation-details > summary { color: var(--fg-muted); font-size: 0.82rem; font-weight: 600; padding: 0.25rem 0; }
+.citation-text-body { margin-top: 0.5rem; }
+.cite-dialog { border: 0; padding: 0; background: transparent; color: var(--fg); max-width: none; max-height: none; }
+.cite-dialog::backdrop { background: rgba(3, 7, 18, 0.45); }
+.cite-dialog-card { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; padding: 1rem 1.1rem 1.1rem; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22); }
+.cite-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.cite-dialog-head h2 { margin: 0; font-size: 1.05rem; }
+.cite-dialog-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border-soft); border-radius: 0.5rem; background: transparent; color: var(--fg-muted); font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.cite-dialog-close:hover, .cite-dialog-close:focus-visible { background: var(--surface-hover); color: var(--fg); }
+.cite-scopes { border: 0; padding: 0; margin: 0.75rem 0; min-width: 0; }
+.cite-scopes legend { padding: 0; margin-bottom: 0.35rem; color: var(--fg-muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.cite-scope-options { display: flex; flex-direction: column; gap: 0.3rem; }
+.cite-scope-option { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; padding: 0.35rem 0.55rem; border: 1px solid var(--border-soft); border-radius: 0.55rem; cursor: pointer; font-size: 0.82rem; }
+.cite-scope-option:hover { background: var(--surface-hover); }
+.cite-scope-option input { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
+.cite-scope-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.cite-dialog-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border-soft); margin: 0.75rem 0 0.5rem; }
+.cite-tab { min-height: 44px; padding: 0.4rem 0.75rem; border: 1px solid transparent; border-bottom: 0; background: transparent; color: var(--fg-muted); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.cite-tab[aria-selected="true"] { color: var(--fg); border-color: var(--border-soft); background: var(--surface-hover); border-radius: 0.4rem 0.4rem 0 0; }
+.cite-panel { background: var(--code-bg); border: 1px solid var(--code-border); border-radius: 0.55rem; padding: 0.75rem; min-height: 4.5rem; overflow: auto; }
+.cite-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cite-panel code { white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5; color: var(--code-fg); background: transparent; }
+.cite-dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; margin: 0.65rem 0; }
+#cite-copy { min-width: 92px; min-height: 44px; }
+.cite-pinned { color: var(--fg-muted); font-size: 0.78rem; line-height: 1.45; margin: 0.35rem 0; }
+.cite-dialog .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.row-actions-head { text-align: right; }
+.row-actions { text-align: right; white-space: nowrap; width: 1%; }
+.row-actions-inner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.2rem; position: relative; z-index: 2; }
+.icon-action { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid transparent; border-radius: 0.5rem; background: transparent; color: var(--fg-muted); cursor: pointer; }
+.icon-action:hover, .icon-action:focus-visible { color: var(--fg); background: var(--surface-hover); border-color: var(--border-soft); }
+.icon-action.has-tooltip::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 4px); right: 0; white-space: nowrap; background: #111827; color: #fff; font-size: 0.68rem; font-weight: 500; padding: 0.25rem 0.45rem; border-radius: 0.35rem; opacity: 0; pointer-events: none; transform: translateY(2px); transition: opacity 120ms ease, transform 120ms ease; z-index: 60; }
+.icon-action.has-tooltip:hover::after, .icon-action.has-tooltip:focus-visible::after { opacity: 1; transform: translateY(0); }
+.case-row.is-hash-highlight { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .cite-dialog { position: fixed; inset: auto 0 0 0; width: 100%; max-width: 100%; margin: 0; }
+  .cite-dialog-card { width: 100%; max-width: 100%; max-height: 88vh; border-radius: 1rem 1rem 0 0; border-bottom: 0; padding: 1rem 1rem 1.35rem; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
 
 .eol-badge { display: inline-block; margin-left: 0.25rem; border-radius: 9999px; padding: 0.05rem 0.4rem; background: var(--bad-bg); color: var(--bad-fg); font-family: var(--font-ui); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.02em; }

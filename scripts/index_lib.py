@@ -49,6 +49,7 @@ HEADLINE_NOT_READY = "Not PQ ready"
 HEADLINE_UNKNOWN = "Could not test"
 HEADLINE_UNTESTED = "Untested"
 HEADLINE_DEPENDS_ON_BASE_IMAGE = "Depends on base image"
+HEADLINE_DIFFERS_BETWEEN_IMAGES = "Differs between images"
 
 VERDICT_LABELS = {
     "ready": "PQ ready",
@@ -1532,14 +1533,88 @@ def default_variants_disagree(
     return len(rows) > 1 and len({str(result.get("verdict") or "unknown") for _, result in rows}) > 1
 
 
+def mixed_variant_cause_is_tls(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> bool:
+    rows = default_variant_results(product, version, results)
+    versions = {
+        str(result.get("tls_library_version") or tls_library_version(result) or "").strip()
+        for _, result in rows
+    }
+    return len(versions) > 1
+
+
+def mixed_variant_rollup_message(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str:
+    if mixed_variant_cause_is_tls(product, version, results):
+        return HEADLINE_DEPENDS_ON_BASE_IMAGE
+    return HEADLINE_DIFFERS_BETWEEN_IMAGES
+
+
 def version_rollup_headline(
     product: dict[str, Any],
     version: str,
     results: dict[str, dict[str, Any]],
 ) -> str:
     if default_variants_disagree(product, version, results):
-        return HEADLINE_DEPENDS_ON_BASE_IMAGE
+        return mixed_variant_rollup_message(product, version, results)
     return headline_for_version(product, version, results)["headline"]
+
+
+def version_rollup_state(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str:
+    if default_variants_disagree(product, version, results):
+        return "depends_on_base"
+    return version_state(headline_for_version(product, version, results)["headline"])
+
+
+def human_base_os_name(base_os: Any, *, variant: Any = "", platform: Any = "") -> str:
+    raw = str(base_os or "").strip()
+    variant_text = str(variant or "").lower()
+    platform_text = str(platform or "").lower()
+    combined = f"{variant_text} {platform_text}"
+    if "ubi" in combined:
+        ubi = re.search(r"ubi[-_ ]?(\d+)", combined)
+        rhel = re.search(r"Red Hat Enterprise Linux\s+([0-9]+(?:\.[0-9]+)*)", raw)
+        if ubi and rhel:
+            return f"Red Hat UBI {ubi.group(1)} (RHEL {rhel.group(1)})"
+    if not raw:
+        return str(variant or "").strip()
+    text = re.sub(r"\s*\([^)]*\)", "", raw).strip()
+    text = re.sub(r"^Debian GNU/Linux\b", "Debian", text)
+    text = re.sub(r"^Alpine Linux\b", "Alpine", text)
+    text = re.sub(r"^Red Hat Enterprise Linux\b", "RHEL", text)
+    text = re.sub(r"\s+v(?=\d)", " ", text)
+    text = re.sub(r"\s+LTS$", "", text)
+    ubuntu = re.match(r"^(Ubuntu)\s+(\d+\.\d+)(?:\.\d+)?$", text)
+    if ubuntu:
+        text = f"{ubuntu.group(1)} {ubuntu.group(2)}"
+    text = re.sub(r"\s+", " ", text).strip()
+    return text or str(variant or "").strip()
+
+
+def variant_display_from_result(result: dict[str, Any] | None, fallback: str = "") -> str:
+    if not result:
+        return fallback
+    name = human_base_os_name(
+        result.get("base_os"),
+        variant=fallback or result.get("variant") or "",
+        platform=result.get("platform"),
+    )
+    library = str(result.get("tls_library") or "").strip()
+    version = str(result.get("tls_library_version") or "").strip() or tls_library_version(result)
+    if version and version.lower() != "n/a":
+        label = f"{library} {version}".strip()
+        return f"{name} ({label})"
+    return name
 
 
 def headline_for_version(
@@ -1959,7 +2034,11 @@ def build_data_v1(
         for version in versions:
             info = headline_for_version(product, version, results)
             mixed_variants = default_variants_disagree(product, str(version), results)
-            rollup_headline = HEADLINE_DEPENDS_ON_BASE_IMAGE if mixed_variants else info["headline"]
+            rollup_headline = (
+                mixed_variant_rollup_message(product, str(version), results)
+                if mixed_variants
+                else info["headline"]
+            )
             variants = list(dict.fromkeys(case_variant(c) for c in product.get("cases") or [] if str(c["version"]) == str(version)))
             variant_rows = []
             for variant in variants:
@@ -1968,9 +2047,16 @@ def build_data_v1(
                     (c for c in cases_for_version(product, version) if case_variant(c) == variant and results.get(case_key(product, c))),
                     None,
                 )
+                case_result = results.get(case_key(product, case)) if case else None
                 case_key_value = case_key(product, case) if case else None
                 variant_rows.append({
                     "variant": variant,
+                    "base_os": (case_result or {}).get("base_os") or "",
+                    "tls_library": (case_result or {}).get("tls_library") or "",
+                    "tls_library_version": (
+                        (case_result or {}).get("tls_library_version")
+                        or tls_library_version(case_result)
+                    ),
                     "state": state,
                     "case_key": case_key_value,
                     "evidence_url": f"{base}{product['id']}/{version}/#case-{case_key_value.replace('/', '-')}" if case_key_value else None,
@@ -1978,7 +2064,7 @@ def build_data_v1(
             version_rows.append({
                 "version": str(version),
                 "lts": is_lts(product, version),
-                "state": "unknown" if mixed_variants else version_state(info["headline"]),
+                "state": "depends_on_base" if mixed_variants else version_state(info["headline"]),
                 "headline": rollup_headline,
                 "key_exchange": info.get("key_exchange") or "",
                 "signature_verdict": signature_state_for_version(product, str(version), results),
@@ -2054,7 +2140,7 @@ def build_data_v1(
         case_signature[state] = case_signature.get(state, 0) + 1
     return {
         "schema": "postquantumindex.verdicts",
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "generated_at": latest.get("generated_at", ""),
         "pq_doctor_version": latest.get("pq_doctor_version", ""),
         "signature_verdicts": latest_signature,

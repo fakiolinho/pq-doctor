@@ -890,6 +890,7 @@ def render_cite_section(
     software_doi: Any = "",
     copy_prefix: str = "cite",
     include_software_link: bool = False,
+    collapsible: bool = False,
 ) -> str:
     d_doi = normalize_doi(dataset_doi)
     s_doi = normalize_doi(software_doi)
@@ -898,7 +899,6 @@ def render_cite_section(
         links.append('<a href="/CITATION.cff">software CITATION.cff</a>')
     links.append('<a href="/data/#cite">how to cite</a>')
     parts = [
-        '<section class="cite-this" id="cite">',
         "<h2>Cite this</h2>",
         '<p class="section-lead">Use this citation when quoting a measured row or page. The snapshot manifest binds the data to its hash.</p>',
         "<h3>Plain text</h3>",
@@ -915,8 +915,15 @@ def render_cite_section(
         parts.append(
             f'<p class="small cite-doi">Measured with pq-doctor: <a href="https://doi.org/{esc(s_doi)}">https://doi.org/{esc(s_doi)}</a></p>'
         )
-    parts.append("</section>")
-    return "".join(parts)
+    inner = "".join(parts)
+    if collapsible:
+        return (
+            '<section class="cite-this" id="cite">'
+            '<details class="citation-details citation-text"><summary>Citation text</summary>'
+            f'<div class="citation-text-body">{inner}</div>'
+            '</details></section>'
+        )
+    return f'<section class="cite-this" id="cite">{inner}</section>'
 
 
 def _row_citation_plain(url: str, snapshot_date: str, short_sha: str, title: str) -> str:
@@ -994,12 +1001,14 @@ def row_citation_values(
     site_base: str,
     *,
     dataset_doi: Any = "",
+    result: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
     snapshot_date, short_sha = citation_snapshot()
     role = str(case.get("role") or "case")
     config_name = str(case.get("config") or "default")
     variant = lib.case_variant(case)
-    subject = f"{product['name']} {version}, {role}, {config_name}, {variant}"
+    variant_label = variant_display_with_tls(result or {}, variant)
+    subject = f"{product['name']} {version}, {role}, {config_name}, {variant_label}"
     anchor = f"case-{lib.case_key(product, case).replace('/', '-')}"
     url = f"{site_base.rstrip('/')}{version_url(product, version)}#{anchor}"
     title = f"Post-Quantum Index: {subject}"
@@ -1017,22 +1026,144 @@ def row_citation_values(
     return plain, bib
 
 
-def render_row_cite_control(
+
+
+def case_row_id(product: dict[str, Any], case: dict[str, Any]) -> str:
+    return f"case-{lib.case_key(product, case).replace('/', '-')}"
+
+
+def build_citation_payload(
     product: dict[str, Any],
-    version: str,
-    case: dict[str, Any],
+    version: str | None,
+    results: dict[str, dict[str, Any]],
     site_base: str,
+    config: dict[str, Any],
     *,
-    dataset_doi: Any = "",
-) -> str:
-    plain, bib = row_citation_values(product, version, case, site_base, dataset_doi=dataset_doi)
-    slug = lib.case_key(product, case).replace('/', '-')
+    row_cases: list[tuple[dict[str, Any], dict[str, Any]]] | None = None,
+    default_scope: str = "version",
+) -> dict[str, Any]:
+    snapshot_date, short_sha = citation_snapshot()
+    dataset_doi = normalize_doi(config.get("dataset_doi"))
+    dataset_url = f"{site_base.rstrip('/')}/data/"
+    dataset_plain = dataset_citation(dataset_url, snapshot_date, short_sha, doi=dataset_doi)
+    dataset_bib = dataset_bibtex("pqindex_dataset", dataset_url, snapshot_date, short_sha, doi=dataset_doi)
+    product_plain, product_bib = product_page_citation_values(product, site_base, dataset_doi=dataset_doi)
+    target_version = version or lib.latest_version(product)
+    if target_version:
+        version_cases = lib.cases_for_version(product, target_version)
+        version_plain, version_bib = version_citation_values(
+            product, target_version, version_cases, results, site_base, dataset_doi=dataset_doi
+        )
+        version_label = f"{product['name']} {target_version}, all variants"
+    else:
+        version_plain, version_bib = dataset_plain, dataset_bib
+        version_label = f"{product['name']}, all variants"
+    rows: dict[str, dict[str, str]] = {}
+    if target_version:
+        for case, result in row_cases or []:
+            plain, bib = row_citation_values(
+                product, target_version, case, site_base, dataset_doi=dataset_doi, result=result
+            )
+            rows[case_row_id(product, case)] = {
+                "plain": plain,
+                "bibtex": bib,
+                "label": variant_display_with_tls(result, lib.case_variant(case)),
+            }
+    return {
+        "defaultScope": default_scope,
+        "snapshotDate": snapshot_date,
+        "snapshotSha256": short_sha,
+        "pinned": (
+            f"Pinned to snapshot {snapshot_date}, sha256 {short_sha}, "
+            "so the reference always points at the data you saw."
+        ),
+        "howToCite": "https://fakiolinho.github.io/pq-doctor/how-to-cite/",
+        "versionLabel": version_label,
+        "productLabel": f"{product['name']}, all versions",
+        "scopes": {
+            "version": {"plain": version_plain, "bibtex": version_bib},
+            "product": {"plain": product_plain, "bibtex": product_bib},
+            "dataset": {"plain": dataset_plain, "bibtex": dataset_bib},
+        },
+        "rows": rows,
+    }
+
+
+def render_cite_dialog(payload: dict[str, Any]) -> str:
+    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    checked_product = " checked" if payload.get("defaultScope") == "product" else ""
+    checked_version = " checked" if payload.get("defaultScope") == "version" else ""
     return (
-        '<details class="row-cite"><summary>Cite this row</summary>'
-        '<div class="row-cite-body">'
-        + code_block(plain, copy_id=f"row-cite-{slug}-plain", language="text")
-        + code_block(bib, copy_id=f"row-cite-{slug}-bibtex", language="bibtex")
-        + '</div></details>'
+        '<dialog class="cite-dialog" id="cite-dialog" aria-labelledby="cite-dialog-title">'
+        '<div class="cite-dialog-card">'
+        '<div class="cite-dialog-head">'
+        '<h2 id="cite-dialog-title">Cite this measurement</h2>'
+        '<button type="button" class="cite-dialog-close" id="cite-dialog-close" aria-label="Close citation dialog">×</button>'
+        '</div>'
+        '<fieldset class="cite-scopes"><legend>Scope</legend>'
+        '<div class="cite-scope-options">'
+        '<label class="cite-scope-option cite-scope-row" id="cite-scope-row-option" hidden>'
+        '<input type="radio" name="cite-scope" value="row" id="cite-scope-row" disabled>'
+        '<span>This row</span></label>'
+        f'<label class="cite-scope-option"><input type="radio" name="cite-scope" value="version" id="cite-scope-version"{checked_version}>'
+        f'<span>{esc(payload["versionLabel"])}</span></label>'
+        f'<label class="cite-scope-option"><input type="radio" name="cite-scope" value="product" id="cite-scope-product"{checked_product}>'
+        f'<span>{esc(payload["productLabel"])}</span></label>'
+        '<label class="cite-scope-option"><input type="radio" name="cite-scope" value="dataset" id="cite-scope-dataset">'
+        '<span>The whole dataset</span></label>'
+        '</div></fieldset>'
+        '<div class="cite-dialog-tabs" role="tablist" aria-label="Citation format">'
+        '<button type="button" class="cite-tab" role="tab" id="cite-tab-plain" aria-controls="cite-panel" aria-selected="true" data-cite-tab="plain">Plain text</button>'
+        '<button type="button" class="cite-tab" role="tab" id="cite-tab-bibtex" aria-controls="cite-panel" aria-selected="false" data-cite-tab="bibtex">BibTeX</button>'
+        '</div>'
+        '<div class="cite-panel" id="cite-panel" role="tabpanel" aria-labelledby="cite-tab-plain" tabindex="0">'
+        '<code id="cite-dialog-text"></code></div>'
+        '<div class="cite-dialog-actions">'
+        '<button type="button" class="button" id="cite-copy">Copy</button>'
+        '<span class="visually-hidden" id="cite-copy-status" aria-live="polite"></span>'
+        '</div>'
+        f'<p class="cite-pinned">{esc(payload["pinned"])}</p>'
+        f'<p class="small"><a href="{esc(payload["howToCite"])}">How to cite</a></p>'
+        '</div></dialog>'
+        f'<script type="application/json" id="cite-data">{data}</script>'
+    )
+
+
+def cite_h1_button(default_scope: str) -> str:
+    return (
+        '<button type="button" class="cite-h1-button" data-cite-open '
+        f'data-cite-default-scope="{esc(default_scope)}" aria-haspopup="dialog" '
+        'aria-controls="cite-dialog" aria-label="Cite this measurement">'
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        '<path d="M4 20h16"/><path d="M6 16l9.5-9.5a2.1 2.1 0 0 1 3 3L9 19H6z"/><path d="M14 7l3 3"/></svg>'
+        '<span>Cite</span></button>'
+    )
+
+
+def render_row_actions(product: dict[str, Any], case: dict[str, Any], *, has_result: bool) -> str:
+    if not has_result:
+        return '<td class="row-actions"></td>'
+    row_id = case_row_id(product, case)
+    link_icon = (
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/>'
+        '<path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg>'
+    )
+    cite_icon = (
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        '<path d="M5 7h6v6H8a3 3 0 0 1-3-3z"/><path d="M13 7h6v6h-3a3 3 0 0 1-3-3z"/>'
+        '<path d="M5 13v2a2 2 0 0 0 2 2"/><path d="M13 13v2a2 2 0 0 0 2 2"/></svg>'
+    )
+    return (
+        f'<td class="row-actions"><div class="row-actions-inner">'
+        f'<button type="button" class="icon-action has-tooltip" data-tooltip="Copy link to this row" '
+        f'title="Copy link to this row" aria-label="Copy link to this row" data-copy-row-link data-row-id="{esc(row_id)}">{link_icon}</button>'
+        f'<button type="button" class="icon-action has-tooltip" data-tooltip="Cite this row" '
+        f'title="Cite this row" aria-label="Cite this row" data-cite-open data-cite-row="{esc(row_id)}">{cite_icon}</button>'
+        '</div></td>'
     )
 
 
@@ -1919,13 +2050,13 @@ def render_case_evidence(
             f"pq_doctor_version={result.get('pq_doctor_version', 'n/a')} tested_at={result.get('tested_at', 'n/a')}",
         ]
     terminal_id = f"term-{key.replace('/', '-')}"
-    variant_label = base_os or str(result.get("variant") or lib.case_variant(case)) or "artifact"
+    variant_label = variant_display_with_tls(result, lib.case_variant(case)) or base_os or "artifact"
     config_label = "default" if case.get("config") == "default" else str(case.get("config_label") or case.get("config"))
     role_label = str(case.get("role") or "case")
     summary_detail = " · ".join(part for part in [role_label, config_label] if part)
     summary_links = f'<span class="evidence-links">{" · ".join(links)}</span>' if links else ""
     parts = [
-        f'<details class="evidence-card" id="case-{esc(key.replace("/", "-"))}">',
+        f'<details class="evidence-card" id="evidence-case-{esc(key.replace("/", "-"))}">',
         f'<summary class="evidence-head"><div class="evidence-summary-main">'
         f'<span class="evidence-variant">{esc(variant_label)}</span>'
         f'<span class="evidence-config">{esc(summary_detail)}</span>'
@@ -1945,7 +2076,7 @@ def render_case_evidence(
             ("Signature verdict", verdict_label(signature_verdict)),
             *(([("Signature detail", signature_detail)]) if signature_detail else []),
             ("Platform", platform),
-            ("Image variant", str(result.get("variant") or lib.case_variant(case))),
+            ("Base image", variant_label),
             ("Upstream image", base_image_digest or "n/a"),
             ("Tested fixture", digest or "n/a"),
             ("Evidence level", str(result.get("evidence_level") or "n/a")),
@@ -2028,7 +2159,7 @@ def render_case_evidence(
                 f"{cnsa2_result_summary(result)['label']}: {cnsa2_result_summary(result)['reason']}",
             ),
             ("Platform", platform),
-            ("Image variant", str(result.get("variant") or lib.case_variant(case))),
+            ("Base image", variant_label),
             *(
                 [
                     ("Platform image ID", str(result.get("platform_image_id") or "n/a")),
@@ -2282,9 +2413,9 @@ def render_glance_grid(product, version, results, product_page: bool = False, to
             icon = grid_icon(cell["state"])
             if cell.get("key"):
                 href = (
-                    f"{version_url(product, listed)}#case-{cell['key'].replace('/', '-')}"
+                    f"{version_url(product, listed)}#evidence-case-{cell['key'].replace('/', '-')}"
                     if product_page
-                    else f"#case-{cell['key'].replace('/', '-')}"
+                    else f"#evidence-case-{cell['key'].replace('/', '-')}"
                 )
                 aria = label + ((": " + note) if note else "")
                 content = (
@@ -2303,7 +2434,10 @@ def render_glance_grid(product, version, results, product_page: bool = False, to
         else:
             version_cell = f'<th scope="row" class="glance-version"><a href="{esc(version_url(product, listed))}">{version_label}</a></th>'
         rows.append(f"<tr>{version_cell}{''.join(cells)}</tr>")
-    header = "".join(f"<th>{esc(v)}</th>" for v in variants)
+    header = "".join(
+        f"<th>{esc(variant_display_for_product(product, v, results))}</th>"
+        for v in variants
+    )
     legend = (
         '<div class="glance-legend" aria-label="Legend">'
         f'<span><span class="glance-dot grid-ready">{grid_icon("ready")}</span> Ready by default</span>'
@@ -2496,30 +2630,29 @@ VERDICT_ORDER = {
 
 
 def human_variant_name(result: dict[str, Any], fallback: str) -> str:
-    raw = str(result.get("base_os") or "").strip()
-    if not raw:
-        return fallback
-    text = re.sub(r"\s*\([^)]*\)", "", raw).strip()
-    text = re.sub(r"^Debian GNU/Linux\b", "Debian", text)
-    text = re.sub(r"^Alpine Linux\b", "Alpine", text)
-    text = re.sub(r"^Red Hat Enterprise Linux\b", "RHEL", text)
-    text = re.sub(r"\s+v(?=\d)", " ", text)
-    text = re.sub(r"\s+LTS$", "", text)
-    ubuntu = re.match(r"^(Ubuntu)\s+(\d+\.\d+)(?:\.\d+)?$", text)
-    if ubuntu:
-        text = f"{ubuntu.group(1)} {ubuntu.group(2)}"
-    text = re.sub(r"\s+", " ", text).strip()
-    return text or fallback
+    return lib.human_base_os_name(
+        result.get("base_os"),
+        variant=fallback or result.get("variant") or "",
+        platform=result.get("platform"),
+    )
 
 
 def variant_display_with_tls(result: dict[str, Any], fallback: str) -> str:
-    name = human_variant_name(result, fallback)
-    library = str(result.get("tls_library") or "").strip()
-    version = str(result.get("tls_library_version") or "").strip() or lib.tls_library_version(result)
-    if version:
-        tls_label = f"{library} {version}".strip()
-        return f"{name} ({tls_label})"
-    return name
+    return lib.variant_display_from_result(result, fallback)
+
+
+def variant_display_for_product(
+    product: dict[str, Any],
+    variant: str,
+    results: dict[str, dict[str, Any]],
+) -> str:
+    cases = [c for c in product.get("cases") or [] if lib.case_variant(c) == variant]
+    cases.sort(key=lambda c: lib.version_sort_key(str(c.get("version"))), reverse=True)
+    for case in cases:
+        result = results.get(lib.case_key(product, case))
+        if result:
+            return variant_display_with_tls(result, variant)
+    return variant
 
 
 def ordered_variant_status_parts(
@@ -2555,8 +2688,13 @@ def mixed_default_variant_headline(
     if len(rows) < 2 or len(verdicts) < 2:
         return None
     parts = ordered_variant_status_parts(rows, VARIANT_VERDICT_PHRASES, verdict_field="verdict")
+    cause = (
+        "depends on the base image"
+        if lib.mixed_variant_cause_is_tls(product, version, results)
+        else "differs between images"
+    )
     return (
-        f"{product['name']} {version} post-quantum key exchange depends on the base image. "
+        f"{product['name']} {version} post-quantum key exchange {cause}. "
         f"{', '.join(parts)}."
     )
 
@@ -2581,7 +2719,8 @@ def version_headline_pill(
     results: dict[str, dict[str, Any]],
 ) -> str:
     if lib.default_variants_disagree(product, version, results):
-        return f'<span class="status status-unknown">{esc(lib.HEADLINE_DEPENDS_ON_BASE_IMAGE)}</span>'
+        message = lib.mixed_variant_rollup_message(product, version, results)
+        return f'<span class="status status-unknown">{esc(message)}</span>'
     return headline_pill(info["headline"])
 
 
@@ -3386,7 +3525,10 @@ def render_version(
         + lts_badge_for(product, version, now)
         + eol_badge_for(product, version, now)
         + "</div>",
-        f"<h1>{esc(headline_text if mixed_headline else f'Is {name} {latest_display} post-quantum ready?')}</h1>",
+        '<div class="page-title-row">'
+        f"<h1>{esc(headline_text if mixed_headline else f'Is {name} {latest_display} post-quantum ready?')}</h1>"
+        + cite_h1_button("version")
+        + "</div>",
         f'<div class="answer-card"><p class="answer-sentence">{esc(sentence)}</p>'
         f'<p class="scope-line"><strong>Scope:</strong> {esc(scope_text)}</p>'
         f'<dl class="fact-grid">{fact_markup}</dl>'
@@ -3536,7 +3678,7 @@ def render_version(
     parts.append('<div class="table-wrap"><table><thead><tr>'
                  '<th>Test</th><th>Case verdict</th>'
                  + ('<th>Signature</th>' if signing_product else '<th>Key exchange</th>')
-                 + '<th>Evidence</th>'
+                 + '<th>Evidence</th><th class="row-actions-head">Actions</th>'
                  '</tr></thead><tbody>')
     for case in cases:
         key = lib.case_key(product, case)
@@ -3545,12 +3687,13 @@ def render_version(
         config_label = "default" if case.get("config") == "default" else str(case.get("config_label") or case.get("config"))
         variant = lib.case_variant(case)
         anchor = f"case-{key.replace('/', '-')}"
+        variant_text = variant_display_with_tls(result or {}, variant) if result else variant_display_for_product(product, variant, results)
         case_label = (
             f'<div class="test-main"><strong>{esc(case["role"])}</strong>'
-            f'<span class="test-meta">{esc(config_label)} · {esc(variant)}</span></div>'
+            f'<span class="test-meta">{esc(config_label)} · {esc(variant_text)}</span></div>'
         )
         details = (
-            f'<a class="table-action" href="#{esc(anchor)}">Jump to evidence ↓</a>'
+            f'<a class="table-action" href="#evidence-{esc(anchor)}">Jump to evidence ↓</a>'
             if result else '<span class="muted">Not run yet</span>'
         )
         evidence = f'<span class="row-evidence">evidence: {esc(result.get("evidence_level") if result else "n/a")}</span>'
@@ -3561,23 +3704,14 @@ def render_version(
             "" if signing_product
             else f'<span class="cnsa-tag {esc(case_cnsa["class"])}" title="{esc(case_cnsa["reason"])}">{esc(case_cnsa["label"])}</span>'
         )
-        row_cite_html = (
-            render_row_cite_control(
-                product,
-                version,
-                case,
-                site_base,
-                dataset_doi=normalize_doi(config.get("dataset_doi")),
-            )
-            if result
-            else ""
-        )
         parts.append(
-            f'<tr><td>{case_label}{row_cite_html}</td>'
+            f'<tr id="{esc(anchor)}" class="case-row" data-case-row="{esc(anchor)}"><td>{case_label}</td>'
             f'<td><div class="status-stack">{status_pill(verdict)}{evidence}'
             f'{case_cnsa_html}</div></td>'
             f'<td>{kex_markup}</td>'
-            f'<td>{details}</td></tr>'
+            f'<td>{details}</td>'
+            + render_row_actions(product, case, has_result=bool(result))
+            + '</tr>'
         )
     parts.append("</tbody></table></div>")
 
@@ -3604,9 +3738,10 @@ def render_version(
             'A different signature scheme requires protocol or implementation support in the product; no configuration switch is claimed here.</div>'
         )
     elif mixed_headline:
+        cause_message = lib.mixed_variant_rollup_message(product, version, results)
         parts.append(
-            '<div class="callout"><strong>Depends on the base image.</strong> '
-            'Use a variant whose base image ships a post-quantum TLS stack; see the measured rows above.</div>'
+            f'<div class="callout"><strong>{esc(cause_message)}.</strong> '
+            'See the measured rows above for which image is ready.</div>'
         )
     else:
         parts.append(render_make_ready(product, version, results))
@@ -3656,7 +3791,7 @@ def render_version(
         f'<a href="https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml&product={esc(product["id"])}&version={esc(version)}" target="_blank" rel="noopener">Open an Index dispute</a> with a reproduction.</div>'
     )
     badge_url = f"{site_base}badges/{product['id']}-{version}.json"
-    badge_message = lib.HEADLINE_DEPENDS_ON_BASE_IMAGE if mixed_headline else info["headline"]
+    badge_message = lib.mixed_variant_rollup_message(product, version, results) if mixed_headline else info["headline"]
     parts.append(
         '<h3 style="margin-top:2rem">Badge for this version</h3>'
         '<p class="small muted">Show the measured headline for this version on your own project page.</p>'
@@ -3677,6 +3812,16 @@ def render_version(
         site_base,
         dataset_doi=version_dataset_doi,
     )
+    citation_payload = build_citation_payload(
+        product,
+        version,
+        results,
+        site_base,
+        config,
+        row_cases=[(case, results.get(lib.case_key(product, case))) for case in cases if results.get(lib.case_key(product, case))],
+        default_scope="version",
+    )
+    parts.append(render_cite_dialog(citation_payload))
     parts.append(render_cite_section(
         plain_text=cite_plain,
         bibtex=cite_bibtex,
@@ -3685,6 +3830,7 @@ def render_version(
         software_doi=config.get("software_doi"),
         copy_prefix=f"cite-{product['id']}-{version}",
         include_software_link=True,
+        collapsible=True,
     ))
     description_text = (
         f"{sentence} Scope: transaction signatures; the probe signs a test message with a throwaway key."
@@ -3729,7 +3875,7 @@ def render_version(
             },
             "keywords": [
                 product["id"], str(version), "post-quantum", "ML-KEM", "X25519MLKEM768",
-                lib.HEADLINE_DEPENDS_ON_BASE_IMAGE if mixed_headline else info["headline"],
+                lib.mixed_variant_rollup_message(product, version, results) if mixed_headline else info["headline"],
             ],
         }],
     )
@@ -3758,7 +3904,10 @@ def render_product_page(
     latest_results = [r for r in latest_results if r]
     parts: list[str] = [
         f'<div class="eyebrow">{esc(lib.category_label(product["category"]))}</div>',
-        f"<h1>{esc(name)} post-quantum readiness</h1>",
+        '<div class="page-title-row">'
+        f"<h1>{esc(name)} post-quantum readiness</h1>"
+        + cite_h1_button("product")
+        + "</div>",
         f'<p class="lede">{esc(product.get("summary") or "")}</p>',
         '<div class="button-row">'
         + (f'<a class="button" href="{esc(version_url(product, latest_version))}">Latest measured version {esc(version_rolling_label(product, latest_version, results))}</a>' if latest_version else "")
@@ -3876,6 +4025,15 @@ def render_product_page(
     )
     product_dataset_doi = normalize_doi(config.get("dataset_doi"))
     cite_plain, cite_bibtex = product_page_citation_values(product, site_base, dataset_doi=product_dataset_doi)
+    citation_payload = build_citation_payload(
+        product,
+        latest_version,
+        results,
+        site_base,
+        config,
+        default_scope="product",
+    )
+    parts.append(render_cite_dialog(citation_payload))
     parts.append(render_cite_section(
         plain_text=cite_plain,
         bibtex=cite_bibtex,
@@ -3884,6 +4042,7 @@ def render_product_page(
         software_doi=config.get("software_doi"),
         copy_prefix=f"cite-{product['id']}",
         include_software_link=True,
+        collapsible=True,
     ))
     latest_dates = [str(r.get("tested_at") or "")[:10] for r in latest_results if r.get("tested_at")]
     description_text = (
@@ -4960,7 +5119,7 @@ def embed_state_css() -> str:
         "th:first-child,td:first-child{text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:12px}"
         ".cell{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;font-weight:800;text-decoration:none}"
         ".s-ready{background:#dcfce7;color:#166534}.s-config{background:#fef9c3;color:#854d0e}"
-        ".s-not_ready{background:#fee2e2;color:#991b1b}.s-unknown{background:#f3f4f6;color:#374151}"
+        ".s-not_ready{background:#fee2e2;color:#991b1b}.s-unknown,.s-depends_on_base{background:#f3f4f6;color:#374151}"
         ".meta{color:#6b7280;font-size:12px;margin:0 0 8px}"
         ".rollup{display:block;margin-top:2px;padding:1px 4px;border-radius:4px;font-size:10px;font-weight:600}"
         "</style>"
@@ -4968,19 +5127,30 @@ def embed_state_css() -> str:
 
 
 def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], base: str) -> str:
-    symbols = {"ready": "✓", "after_config": "◐", "not_ready": "✕", "unknown": "?"}
+    symbols = {"ready": "✓", "after_config": "◐", "not_ready": "✕", "unknown": "?", "depends_on_base": "~"}
     labels = {"ready": "PQ ready by default", "after_config": "PQ ready after configuration",
-              "not_ready": "Not PQ ready", "unknown": "Unknown / untested"}
+              "not_ready": "Not PQ ready", "unknown": "Unknown / untested",
+              "depends_on_base": lib.HEADLINE_DEPENDS_ON_BASE_IMAGE}
     versions = data_product.get("versions") or []
     variants = []
+    variant_labels: dict[str, str] = {}
     for version in versions:
         for cell in version.get("variants") or []:
-            if cell["variant"] not in variants:
-                variants.append(cell["variant"])
-    header = "".join(f"<th>{esc(v)}</th>" for v in variants)
+            slug = str(cell.get("variant") or "")
+            if slug not in variants:
+                variants.append(slug)
+            if slug and slug not in variant_labels:
+                base_os = str(cell.get("base_os") or "")
+                tls_library = str(cell.get("tls_library") or "")
+                tls_version = str(cell.get("tls_library_version") or "")
+                label = lib.human_base_os_name(base_os, variant=slug) if base_os else slug
+                if tls_version:
+                    label = f"{label} ({f'{tls_library} {tls_version}'.strip()})"
+                variant_labels[slug] = label
+    header = "".join(f"<th>{esc(variant_labels.get(v, v))}</th>" for v in variants)
     rows = []
     for version in versions:
-        by_variant = {c["variant"]: c for c in version.get("variants") or []}
+        by_variant = {str(c.get("variant") or ""): c for c in version.get("variants") or []}
         cells = []
         for variant in variants:
             cell = by_variant.get(variant) or {"state": "unknown", "evidence_url": None}
@@ -4993,10 +5163,11 @@ def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], bas
             cells.append(f"<td>{content}</td>")
         lts = " LTS" if version.get("lts") else ""
         rollup_note = ""
-        if version.get("headline") == lib.HEADLINE_DEPENDS_ON_BASE_IMAGE:
+        if version.get("state") == "depends_on_base":
+            message = str(version.get("headline") or lib.HEADLINE_DEPENDS_ON_BASE_IMAGE)
             rollup_note = (
-                f'<span class="rollup s-unknown" title="{esc(version["headline"])}">'
-                f'{esc(version["headline"])}</span>'
+                f'<span class="rollup s-depends_on_base" title="{esc(message)}">'
+                f'{esc(message)}</span>'
             )
         rows.append(
             f'<tr><td><a href="{esc(version.get("url", ""))}" target="_blank" rel="noopener">{esc(version["version"])}{lts}</a>{rollup_note}</td>'
@@ -5012,7 +5183,7 @@ def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], bas
         f'<span class="meta">{"usage-weighted share" if data_product.get("usage", {}).get("weighted") else "share of measured versions"}: {data_product.get("usage", {}).get("shares", {}).get("ready", 0)}% ready</span></p>'
         f'<table><thead><tr><th>Version</th>{header}</tr></thead><tbody>'
         + "".join(rows) + "</tbody></table>"
-        '<p class="meta">✓ ready · ◐ after configuration · ✕ not ready · ? unknown · '
+        '<p class="meta">✓ ready · ◐ after configuration · ✕ not ready · ~ depends on base image · ? unknown · '
         f'<a href="{esc(base)}" target="_blank" rel="noopener">Post-Quantum Index</a></p>'
         "</body></html>\n"
     )
@@ -5036,8 +5207,8 @@ def render_developers_page(products: list[dict[str, Any]], base: str) -> str:
         '<p class="lede">The compact verdict dataset is published at a stable, versioned URL and reshaped for an embed and a browser-only stack checker.</p>'
         '<h2>Versioned JSON API</h2>'
         '<p><a href="/data/v1/index.json"><code>https://postquantumindex.org/data/v1/index.json</code></a> '
-        '(<a href="/data/v1/schema.json">JSON Schema</a>). Schema <code>postquantumindex.verdicts</code> version <code>1.0</code>. '
-        'It contains compact verdicts, per-version states, variant grid cells, case keys and usage shares, without raw reports.</p>'
+        '(<a href="/data/v1/schema.json">JSON Schema</a>). Schema <code>postquantumindex.verdicts</code> version <code>1.1</code>. '
+        'It contains compact verdicts, per-version states (including <code>depends_on_base</code>), variant base images with TLS library versions, case keys and usage shares, without raw reports.</p>'
         + code_block(examples, copy_id="developers-examples", language="bash")
         + '<h2>Embed one product</h2>'
         '<p>Iframe any product grid, or link directly to the page. Nothing needs an API key.</p>'
@@ -5333,7 +5504,7 @@ def render_llms_full(
                 sig_verdict = result.get("signature_verdict") or "not_measured"
                 sig_detail = markdown_label(result.get("signature_detail") or "")
                 lines.append(
-                    f"  - {role}/{config}/{lib.case_variant(case)}: {verdict} ({kex}); "
+                    f"  - {role}/{config}/{variant_display_with_tls(result, lib.case_variant(case))}: {verdict} ({kex}); "
                     f"signature {sig_verdict}" + (f" ({sig_detail})" if sig_detail else "") +
                     f"; evidence {version_url}{case_anchor}"
                 )
@@ -5623,6 +5794,7 @@ def main() -> int:
             headline = lib.version_rollup_headline(product, version, results)
             colors = {
                 lib.HEADLINE_DEPENDS_ON_BASE_IMAGE: "lightgrey",
+                lib.HEADLINE_DIFFERS_BETWEEN_IMAGES: "lightgrey",
                 lib.HEADLINE_READY_DEFAULT: "brightgreen",
                 lib.HEADLINE_READY_CONFIG: "yellow",
                 lib.HEADLINE_NOT_READY: "red",

@@ -11,4 +11,4 @@ python -c "from pq_index_data import get; print(get('python', '3.15'))"
 pq-index-query python 3.15
 ```
 
-Schema: `postquantumindex.verdicts` version `1.0`. License: CC BY 4.0.
+Schema: `postquantumindex.verdicts` version `1.1`. License: CC BY 4.0.

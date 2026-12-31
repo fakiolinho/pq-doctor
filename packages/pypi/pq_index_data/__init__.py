@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-__version__ = "1.1.3"
+__version__ = "1.1.4"
 SignatureVerdict = Literal["ready", "partial", "not_ready", "unknown", "interop_gap", "not_measured"]
+VersionState = Literal["ready", "after_config", "not_ready", "depends_on_base", "unknown"]
 StopPoint = Literal["before_client_hello", "before_server_hello", "after_certificate", "after_certificate_verify", "completed", "unknown"]
 
 class SignatureChainResult(TypedDict, total=False):
@@ -35,14 +36,23 @@ class IndexCase(TypedDict, total=False):
     certificate_key: str
     certificate_signature: str
 
+class IndexVariant(TypedDict, total=False):
+    variant: str
+    base_os: str
+    tls_library: str
+    tls_library_version: str
+    state: str
+    case_key: str | None
+    evidence_url: str | None
+
 class IndexVersion(TypedDict, total=False):
     version: str
     lts: bool
-    state: str
+    state: VersionState
     headline: str
     key_exchange: str
     signature_verdict: SignatureVerdict
-    variants: list[Any]
+    variants: list[IndexVariant]
     url: str
     last_tested: str | None
 

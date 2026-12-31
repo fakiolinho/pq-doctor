@@ -73,6 +73,7 @@
                     "ready",
                     "after_config",
                     "not_ready",
+                    "depends_on_base",
                     "unknown"
                   ]
                 },
@@ -86,7 +87,49 @@
                   "type": "string"
                 },
                 "variants": {
-                  "type": "array"
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "base_os",
+                      "tls_library_version",
+                      "state"
+                    ],
+                    "properties": {
+                      "variant": {
+                        "type": "string"
+                      },
+                      "base_os": {
+                        "type": "string"
+                      },
+                      "tls_library": {
+                        "type": "string"
+                      },
+                      "tls_library_version": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "enum": [
+                          "ready",
+                          "after_config",
+                          "not_ready",
+                          "unknown"
+                        ]
+                      },
+                      "case_key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "evidence_url": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
                 },
                 "signature_verdict": {
                   "type": "string",

@@ -206,7 +206,7 @@ def make_product_page(
             if versions_exact:
                 version_cell += " (tested as " + ", ".join(sorted(versions_exact)) + ")"
             if lib.default_variants_disagree(product, str(version), results):
-                default_cell = lib.HEADLINE_DEPENDS_ON_BASE_IMAGE
+                default_cell = lib.version_rollup_headline(product, str(version), results)
             else:
                 default_cell = verdict_label(default_result.get("verdict")) if default_result else "Untested"
             config_parts: list[str] = []
@@ -903,6 +903,7 @@ def write_badges(
     badge_dir.mkdir(parents=True, exist_ok=True)
     colors = {
         lib.HEADLINE_DEPENDS_ON_BASE_IMAGE: "lightgrey",
+        lib.HEADLINE_DIFFERS_BETWEEN_IMAGES: "lightgrey",
         lib.HEADLINE_READY_DEFAULT: "brightgreen",
         lib.HEADLINE_READY_CONFIG: "yellow",
         lib.HEADLINE_NOT_READY: "red",
