@@ -125,16 +125,24 @@ Configure it once in GitHub:
    - `PQ_LAB_SSH_USER` — optional, default `pq-lab-deploy` (do not use root).
 3. Add environment **secrets**:
    - `PQ_LAB_SSH_PRIVATE_KEY` — the private key matching the public key
-     installed for `pq-lab-deploy` (whole file, including newlines);
+     installed for `pq-lab-deploy` (whole file, including newlines; repository
+     secret `PQ_LAB_SSH_KEY` is accepted as a fallback);
    - `PQ_LAB_KNOWN_HOSTS` — the pinned host key, from
      `ssh-keyscan -t ed25519 <host>` (verify the fingerprint out of band).
-4. Push a tag `lab-v<semver>` matching `lab/Cargo.toml`. The `Lab` workflow
+4. Optional but recommended for GitHub-hosted runners whose IPv4 changes:
+   add repository secret `HCLOUD_TOKEN` (Hetzner Cloud API token). The
+   workflow then adds only the runner's current IPv4 `/32` to the existing
+   tcp/22 firewall rule via `lab/deploy/ci_hcloud_firewall.py`, deploys, and
+   restores the exact original rule list in an `always()` step. It never
+   replaces the allowlist with GitHub's published CIDRs. Set the firewall ID
+   in repository variable `HCLOUD_FIREWALL_ID` (default `12547155`).
+5. Push a tag `lab-v<semver>` matching `lab/Cargo.toml`. The `Lab` workflow
    builds the tagged artifact (`TAG` file included). Wait for `Lab` to pass.
-5. Run **Actions → Deploy Lab → Run workflow** with `tag = lab-v0.1.0` (or
+6. Run **Actions → Deploy Lab → Run workflow** with `tag = lab-v0.1.0` (or
    `gh workflow run lab-deploy.yml -f tag=lab-v0.1.0 -f verify=false` for the
    first bootstrap, because the service cannot be ready until the certificates
    and leaves below exist). After those steps, run it again with `verify=true`.
-6. No secret is stored in the repository; the SSH key exists only as a
+7. No secret is stored in the repository; the SSH key exists only as a
    protected GitHub environment secret. The manual path
    (`lab/deploy/deploy.sh pq-lab-deploy@...`) uses the same forced command.
 

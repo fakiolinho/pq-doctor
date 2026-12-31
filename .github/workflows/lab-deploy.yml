@@ -6,7 +6,10 @@
 #
 # Required GitHub Environment "lab-production":
 #   variables: PQ_LAB_HOST (IP or hostname), optional PQ_LAB_SSH_USER (default pq-lab-deploy)
-#   secrets:   PQ_LAB_SSH_PRIVATE_KEY, PQ_LAB_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>)
+#   secrets:   PQ_LAB_SSH_PRIVATE_KEY (or repository secret PQ_LAB_SSH_KEY),
+#              PQ_LAB_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>)
+#   optional repository secret HCLOUD_TOKEN: adds this runner's IPv4 to the
+#              tcp/22 firewall rule for the duration of the deploy, then restores it.
 name: Deploy Lab
 
 on:
@@ -99,7 +102,7 @@ jobs:
           echo "run_id=$found" >> "$GITHUB_OUTPUT"
       - name: Configure SSH deploy identity
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.PQ_LAB_SSH_PRIVATE_KEY }}
+          SSH_PRIVATE_KEY: ${{ secrets.PQ_LAB_SSH_PRIVATE_KEY || secrets.PQ_LAB_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.PQ_LAB_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
@@ -126,9 +129,20 @@ jobs:
             BatchMode yes
           CFG
           chmod 600 ~/.ssh/config
+      - name: Allow this runner IPv4 on the SSH firewall temporarily
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          HCLOUD_FIREWALL_ID: ${{ vars.HCLOUD_FIREWALL_ID || '12547155' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HCLOUD_TOKEN:-}" ]; then
+            echo "HCLOUD_TOKEN secret not set; relying on the existing SSH allowlist"
+            exit 0
+          fi
+          python3 lab/deploy/ci_hcloud_firewall.py open --state-file "$RUNNER_TEMP/pq-lab-firewall-original.json"
       - name: Deploy tagged release with lab/deploy/deploy.sh
         env:
-          PQ_LAB_HOST: ${{ vars.PQ_LAB_HOST }}
+          PQ_LAB_HOST: ${{ vars.PQ_LAB_HOST || '46.62.168.183' }}
           PQ_LAB_SSH_USER: ${{ vars.PQ_LAB_SSH_USER }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
@@ -163,3 +177,18 @@ jobs:
           curl -sS https://lab.postquantumindex.org/readyz || true
           curl -sS https://lab.postquantumindex.org/version || true
           exit 1
+      - name: Restore Hetzner firewall
+        if: always()
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          HCLOUD_FIREWALL_ID: ${{ vars.HCLOUD_FIREWALL_ID || '12547155' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HCLOUD_TOKEN:-}" ]; then
+            exit 0
+          fi
+          if [ ! -f lab/deploy/ci_hcloud_firewall.py ]; then
+            echo "checkout did not complete; firewall was not changed"
+            exit 0
+          fi
+          python3 lab/deploy/ci_hcloud_firewall.py restore --state-file "$RUNNER_TEMP/pq-lab-firewall-original.json"
