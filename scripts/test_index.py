@@ -1025,6 +1025,126 @@ class IndexTests(unittest.TestCase):
         self.assertIn("Not tested", php_page)
         self.assertIn('class="level-summary"', php_page)
 
+    def test_staged_profile_checks_are_structured_and_complete(self):
+        import hashlib
+        import index_profile
+        import measure_profile_checks
+
+        key = "elixir/1.19/client/default/debian-slim"
+        staged = index_profile.load_staged_evidence()
+        self.assertIn(key, staged)
+        evidence_path = ROOT / "index/results/evidence/profile-checks-v2" / key.replace("/", "-") / "profile-checks.json"
+        data = json.loads(evidence_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["case_key"], key)
+        self.assertEqual(data["profile_checks_version"], "v2")
+        self.assertTrue(data["repetitions_stable"])
+        self.assertEqual(len(data["repetitions"]), 3)
+        self.assertTrue(all(item["verdict"] == "pass" for item in data["repetitions"]))
+        for name in ("pq_only_handshake", "retry_handshake", "mtls_handshake"):
+            payload = data[name]
+            self.assertEqual(payload["result"], "pass", name)
+            self.assertTrue(payload["controls_passed"], name)
+            self.assertEqual(payload["repeats"], 3, name)
+            self.assertEqual(len(payload["peers"]), 2, name)
+            self.assertEqual(set(payload["runs"]), {"openssl", "go"})
+            for peer_runs in payload["runs"].values():
+                self.assertEqual(len(peer_runs), 3)
+                self.assertTrue(all(run["passed"] for run in peer_runs))
+                for run in peer_runs:
+                    for ref in run["probe_output"].values():
+                        self.assertTrue((ROOT / ref).exists(), ref)
+                    self.assertTrue(run["server_command"])
+                    self.assertTrue(run["client_command"])
+        retry = data["retry_handshake"]["retry_evidence"]["openssl"]
+        self.assertTrue(retry["hello_retry_request"])
+        self.assertIn("X25519MLKEM768", retry["supported_groups"])
+        self.assertNotIn("X25519MLKEM768", retry["key_share_groups"])
+        self.assertEqual(retry["selected_group"], "X25519MLKEM768")
+        for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87", "mtls_peer_mldsa"):
+            payload = data["signature_cases"][name]
+            self.assertEqual(payload["result"], "pass", name)
+            self.assertEqual(payload["repeats"], 3, name)
+            self.assertEqual(len(payload["peers"]), 2, name)
+            self.assertTrue(payload["certificate"]["leaf_sha256"])
+            self.assertTrue(payload["certificate"]["ca_sha256"])
+        for control in ("positive_pq", "negative_classical", "mldsa"):
+            self.assertTrue(data["controls"][control]["passed"])
+            self.assertTrue((ROOT / data["controls"][control]["evidence"]).exists())
+        self.assertFalse(data["pq_only_handshake"]["peers"][0].get("result") == "")
+        for item in data["evidence_files"]:
+            path = ROOT / item["path"]
+            self.assertTrue(path.exists(), item["path"])
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), item["sha256"])
+        # The K3 server trace really contains the HRR and hybrid final ServerHello.
+        k3_log = (ROOT / data["retry_handshake"]["runs"]["openssl"][0]["probe_output"]["server_log"]).read_text(encoding="utf-8")
+        parsed = measure_profile_checks.parse_openssl_trace(k3_log)
+        self.assertTrue(parsed["hello_retry_request"])
+        self.assertEqual(parsed["selected_group"], "X25519MLKEM768")
+
+        products = {p["id"]: p for p in lib.load_products()}
+        latest = lib.load_results()
+        row = next(item for item in latest["results"] if item["key"] == key)
+        self.assertEqual(row["methodology_version"], "1")
+        self.assertNotIn("pq_only_handshake", row)
+        mapped = dict(row)
+        mapped.update(staged[key])
+        index_profile.map_row(mapped, products.get(row["id"]))
+        self.assertEqual(mapped["levels"], {"1": "pass", "2": "pass"})
+        validator = index_ci.load_validator(lib.INDEX_DIR / "schema" / "result.schema.json")
+        document = {"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [mapped]}
+        self.assertEqual(list(validator.iter_errors(document)), [])
+        for cid in ("K2", "K3", "A5", "A6"):
+            payload = mapped["checks"][cid]
+            self.assertEqual(payload["result"], "pass", cid)
+            self.assertEqual(payload["repeats"], 3, cid)
+            self.assertIs(payload["controls_passed"], True, cid)
+            self.assertEqual(len(payload["peers"]), 2, cid)
+            self.assertTrue(payload["evidence"], cid)
+
+    def test_structured_profile_checks_reject_incomplete_controls_or_repeats(self):
+        import index_profile
+
+        payload = {
+            "result": "pass",
+            "peers": [{"stack": "a", "result": "pass"}, {"stack": "b", "result": "pass"}],
+            "repeats": 3,
+            "controls_passed": True,
+            "evidence": ["evidence.log"],
+        }
+        row = {"pq_only_handshake": dict(payload)}
+        self.assertEqual(index_profile.check_result("K2", row, transport=True), "pass")
+        row["pq_only_handshake"]["controls_passed"] = False
+        self.assertEqual(index_profile.check_result("K2", row, transport=True), "could_not_test")
+        row["pq_only_handshake"]["controls_passed"] = True
+        row["pq_only_handshake"]["repeats"] = 2
+        self.assertEqual(index_profile.check_result("K2", row, transport=True), "could_not_test")
+        row["pq_only_handshake"]["repeats"] = 3
+        row["pq_only_handshake"]["result"] = "unstable"
+        self.assertEqual(index_profile.check_result("K2", row, transport=True), "could_not_test")
+        cases = {"all_mldsa_44": payload, "all_mldsa_65": payload}
+        self.assertEqual(index_profile.check_result("A6", {"signature_cases": cases}, transport=True), "could_not_test")
+        cases["all_mldsa_87"] = payload
+        self.assertEqual(index_profile.check_result("A6", {"signature_cases": cases}, transport=True), "pass")
+        cases["all_mldsa_87"] = {**payload, "result": "fail", "evidence": ["fail.log"]}
+        self.assertEqual(index_profile.check_result("A6", {"signature_cases": cases}, transport=True), "fail")
+
+    def test_gap_report_overlay_counts_staged_profile_checks(self):
+        import gap_report_v2
+
+        report, summary = gap_report_v2.build_report(lib.load_results())
+        key = "elixir/1.19/client/default/debian-slim"
+        self.assertIn(key, summary["staged_keys"])
+        lines = {line.split("|")[1].strip(): line for line in report.splitlines() if line.startswith("| K") or line.startswith("| A")}
+        for cid in ("K2", "K3", "A5", "A6"):
+            columns = [part.strip() for part in lines[cid].strip("|").split("|")]
+            self.assertEqual(columns[2], "1", cid)
+            self.assertEqual(columns[6], "1", cid)
+        detail = next(item for item in summary["details"] if item["key"] == key)
+        self.assertEqual(detail["methodology_version"], "1")
+        self.assertIn("B11 evidence files not in signed manifest", detail["missing"])
+        self.assertNotIn("B7 positive/negative/ML-DSA controls", detail["missing"])
+        self.assertNotIn("B9 three repetitions", detail["missing"])
+
     def test_paper_tables_rebuild_and_match_draft(self):
         import paper_tables
         payload = paper_tables.build_tables()

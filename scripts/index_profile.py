@@ -78,6 +78,171 @@ def _has_named_tls_alert(text: str) -> bool:
     ))
 
 
+STRUCTURED_FIELD_BY_CHECK = {
+    "K2": "pq_only_handshake",
+    "K3": "retry_handshake",
+    "A5": "mtls_handshake",
+}
+ALL_MLDSA_CASES = ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")
+STAGED_FIELDS = (
+    "pq_only_handshake",
+    "retry_handshake",
+    "mtls_handshake",
+    "signature_cases",
+    "controls",
+    "reference_peers",
+    "repetitions",
+    "repetitions_stable",
+    "evidence_files",
+)
+STAGED_EVIDENCE_DIR = ROOT / "index" / "results" / "evidence" / "profile-checks-v2"
+
+
+def _structured_valid(payload: dict[str, Any]) -> bool:
+    peers = payload.get("peers") if isinstance(payload.get("peers"), list) else []
+    evidence = payload.get("evidence") if isinstance(payload.get("evidence"), list) else []
+    return (
+        payload.get("controls_passed") is True
+        and int(payload.get("repeats") or 0) >= 3
+        and len(peers) >= 2
+        and bool(evidence)
+    )
+
+
+def _structured_check_result(check_id: str, row: dict[str, Any]) -> str:
+    if check_id in STRUCTURED_FIELD_BY_CHECK:
+        payload = row.get(STRUCTURED_FIELD_BY_CHECK[check_id])
+        if not isinstance(payload, dict):
+            return "not_tested"
+        status = str(payload.get("result") or "")
+        if status == "pass":
+            return "pass" if _structured_valid(payload) else "could_not_test"
+        if status == "fail":
+            return "fail" if payload.get("evidence") else "could_not_test"
+        if status == "unstable":
+            return "could_not_test"
+        return "not_tested"
+    if check_id == "A6":
+        cases = row.get("signature_cases")
+        if not isinstance(cases, dict):
+            return "not_tested"
+        entries = [cases.get(name) for name in ALL_MLDSA_CASES]
+        present = [entry for entry in entries if isinstance(entry, dict)]
+        if not present:
+            return "not_tested"
+        if len(present) != len(ALL_MLDSA_CASES):
+            return "could_not_test"
+        statuses = [str(entry.get("result") or "") for entry in present]
+        if "unstable" in statuses:
+            return "could_not_test"
+        if any(status == "fail" for status in statuses):
+            return "fail"
+        if all(status == "pass" for status in statuses):
+            return "pass" if all(_structured_valid(entry) for entry in present) else "could_not_test"
+        return "could_not_test"
+    return "not_tested"
+
+
+def _structured_peers(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    peers = payload.get("peers") if isinstance(payload.get("peers"), list) else []
+    out: list[dict[str, Any]] = []
+    for peer in peers:
+        if not isinstance(peer, dict):
+            continue
+        item: dict[str, Any] = {
+            "stack": str(peer.get("stack") or "unknown"),
+            "result": str(peer.get("result") or ""),
+        }
+        if isinstance(peer.get("evidence"), list):
+            item["evidence"] = peer["evidence"]
+        out.append(item)
+    return out
+
+
+def _a6_payload(row: dict[str, Any]) -> dict[str, Any] | None:
+    cases = row.get("signature_cases")
+    if not isinstance(cases, dict):
+        return None
+    entries = [cases.get(name) for name in ALL_MLDSA_CASES]
+    if not all(isinstance(entry, dict) for entry in entries):
+        return None
+    stacks: list[str] = []
+    for entry in entries:
+        for peer in entry.get("peers") or []:
+            if isinstance(peer, dict):
+                stack = str(peer.get("stack") or "unknown")
+                if stack not in stacks:
+                    stacks.append(stack)
+    peers: list[dict[str, Any]] = []
+    for stack in stacks:
+        statuses: list[str] = []
+        evidence: list[str] = []
+        for entry in entries:
+            match = next(
+                (peer for peer in entry.get("peers") or [] if isinstance(peer, dict) and str(peer.get("stack") or "") == stack),
+                None,
+            )
+            statuses.append(str(match.get("result") or "") if match else "not_tested")
+            if match and isinstance(match.get("evidence"), list):
+                evidence.extend(str(item) for item in match["evidence"])
+        if "unstable" in statuses:
+            result = "unstable"
+        elif any(status == "fail" for status in statuses):
+            result = "fail"
+        elif all(status == "pass" for status in statuses):
+            result = "pass"
+        else:
+            result = "could_not_test"
+        peers.append({"stack": stack, "result": result, "evidence": evidence})
+    evidence = [str(item) for entry in entries for item in (entry.get("evidence") or [])]
+    repeats = min(int(entry.get("repeats") or 0) for entry in entries)
+    controls = all(entry.get("controls_passed") is True for entry in entries)
+    return {
+        "result": _structured_check_result("A6", row),
+        "evidence": evidence,
+        "peers": peers,
+        "repeats": repeats,
+        "controls_passed": controls,
+        "signature_cases": {name: cases.get(name) for name in ALL_MLDSA_CASES},
+    }
+
+
+def _structured_payload(check_id: str, row: dict[str, Any]) -> dict[str, Any] | None:
+    if check_id in STRUCTURED_FIELD_BY_CHECK:
+        payload = row.get(STRUCTURED_FIELD_BY_CHECK[check_id])
+        if not isinstance(payload, dict):
+            return None
+        return {
+            "result": _structured_check_result(check_id, row),
+            "evidence": [str(item) for item in (payload.get("evidence") or [])],
+            "peers": _structured_peers(payload),
+            "repeats": int(payload.get("repeats") or 0),
+            "controls_passed": payload.get("controls_passed"),
+        }
+    if check_id == "A6":
+        return _a6_payload(row)
+    return None
+
+
+def load_staged_evidence(directory: Path = STAGED_EVIDENCE_DIR) -> dict[str, dict[str, Any]]:
+    """Load structured v2 profile-check evidence stored outside the frozen snapshot."""
+    out: dict[str, dict[str, Any]] = {}
+    if not directory.exists():
+        return out
+    for path in sorted(directory.glob("*/profile-checks.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        key = str(data.get("case_key") or "")
+        fields = {field: data[field] for field in STAGED_FIELDS if field in data}
+        if key and fields:
+            out[key] = fields
+    return out
+
+
 def check_result(check_id: str, row: dict[str, Any], *, transport: bool) -> str:
     if not transport:
         return "not_applicable"
@@ -92,7 +257,7 @@ def check_result(check_id: str, row: dict[str, Any], *, transport: bool) -> str:
             return "could_not_test"
         return "not_tested"
     if check_id in ("K2", "K3"):
-        return "not_tested"
+        return _structured_check_result(check_id, row)
     if check_id == "K4":
         if row.get("cnsa2_verdict") == "ready" and "MLKEM1024" in str(row.get("cnsa2_key_exchange") or "").upper().replace("-", "").replace("_", ""):
             return "pass"
@@ -150,10 +315,8 @@ def check_result(check_id: str, row: dict[str, Any], *, transport: bool) -> str:
         if sig in ("unknown", "not_measured"):
             return "could_not_test"
         return "not_tested"
-    if check_id == "A5":
-        return "not_tested"
-    if check_id == "A6":
-        return "not_tested"
+    if check_id in ("A5", "A6"):
+        return _structured_check_result(check_id, row)
     if check_id == "R1":
         return "not_applicable"  # filled after the other checks are computed
     return "not_tested"
@@ -207,13 +370,17 @@ def map_row(row: dict[str, Any], product: dict[str, Any] | None, checks_def: lis
     for item in checks_def:
         check_id = str(item["id"])
         value = results[check_id]
-        checks_payload[check_id] = {
-            "result": value,
-            "evidence": _evidence_keys(row) if value in ("pass", "fail", "interop_gap") else ([row.get("raw_report")] if row.get("raw_report") else []),
-            "peers": _peers(row, check_id, value),
-            "repeats": 1,
-            "controls_passed": None,
-        }
+        structured = _structured_payload(check_id, row)
+        if structured is not None:
+            checks_payload[check_id] = structured
+        else:
+            checks_payload[check_id] = {
+                "result": value,
+                "evidence": _evidence_keys(row) if value in ("pass", "fail", "interop_gap") else ([row.get("raw_report")] if row.get("raw_report") else []),
+                "peers": _peers(row, check_id, value),
+                "repeats": 1,
+                "controls_passed": None,
+            }
     role = str(row.get("role") or "")
     row["profile_version"] = PROFILE_VERSION
     row["checks"] = checks_payload
