@@ -1210,6 +1210,13 @@ class IndexTests(unittest.TestCase):
         self.assertIn("Chromium", page)
         self.assertIn("macOS", page)
         self.assertIn('class="cite-this"', page)
+        self.assertIn(
+            '<tr class="is-clickable"><td>1</td><td><a class="row-link" href="/python/"><strong>Python</strong></a></td>',
+            page,
+        )
+        self.assertIn('<tr class="is-clickable"><td>2</td><td><a class="row-link" href="/node/"><strong>Node.js</strong></a></td>', page)
+        self.assertGreaterEqual(page.count('<tr class="is-clickable">'), 54)
+        self.assertNotIn('href="/macos/"', page)
 
     def test_new_product_batch_definitions_are_unpublished_and_wired(self):
         batch = {
@@ -3123,10 +3130,11 @@ class IndexTests(unittest.TestCase):
         css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".mobile-brand { display: none;", css)
         self.assertIn(".sidebar-mobile-tools { display: none;", css)
-        self.assertIn("  .mobile-brand { display: inline-flex; }", css)
         self.assertIn("  .sidebar-mobile-tools { display: block; }", css)
         self.assertIn("  .topbar .top-actions { display: none; }", css)
-        self.assertIn("  .menu-btn { margin-left: auto; }", css)
+        self.assertIn("  .topbar .menu-btn { margin-left: auto; }", css)
+        self.assertIn("  .sidebar { left: auto; right: 0; transform: translateX(100%);", css)
+        self.assertIn("  .mobile-brand { display: inline-flex; margin-right: auto; }", css)
         self.assertIn("body.nav-open .menu-glyph span:nth-child(1)", css)
         self.assertIn("html[data-theme=\"dark\"] .cite-dialog-card { background: #0b1120;", css)
         self.assertIn("html[data-theme=\"dark\"] .cite-dialog-close {", css)
@@ -3140,6 +3148,8 @@ class IndexTests(unittest.TestCase):
         css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".table-wrap table.stack-mobile tbody tr td", css)
         self.assertIn("content: attr(data-label)", css)
+        self.assertIn(".table-wrap table.stack-mobile tbody tr td:first-child", css)
+        self.assertIn("justify-content: flex-start !important", css)
         lab_js = (ROOT / "lab" / "assets" / "landing.js").read_text(encoding="utf-8")
         self.assertIn("function prepareResponsiveTables()", lab_js)
         lab_css = (ROOT / "lab" / "assets" / "landing.css").read_text(encoding="utf-8")
@@ -3178,7 +3188,7 @@ class IndexTests(unittest.TestCase):
         self.assertIn('<a class="nav-item" href="/profile/" aria-current="page">Profile</a>', profile)
         client = build_index_site.render_test_your_client_page([], "https://postquantumindex.org/")
         self.assertIn(
-            '<a class="lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ <span aria-hidden="true">↗</span></a>',
+            '<a class="button lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ <span aria-hidden="true">↗</span></a>',
             client,
         )
         methodology = build_index_site.render_methodology([], "https://postquantumindex.org/")
@@ -3195,7 +3205,7 @@ class IndexTests(unittest.TestCase):
                 self.assertIn('rel="noopener"', tag, tag)
         self.assertIn('target="_blank"', methodology[methodology.index('href="https://github.com'):methodology.index('href="https://github.com') + 250])
         css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
-        self.assertIn(".lab-url-link {", css)
+        self.assertIn(".lab-url-link { margin: 0.1rem 0.15rem;", css)
 
     def test_selfcheck_evidence_is_latest_first_with_date_and_version(self):
         import build_index_site

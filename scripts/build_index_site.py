@@ -3688,6 +3688,7 @@ def render_coverage_100_page(
     for item in rows_data:
         counts[item.get("status")] = counts.get(item.get("status"), 0) + 1
     table_rows = []
+    product_ids = {str(p.get("id") or "") for p in (products or [])}
     for item in rows_data:
         status = str(item.get("status") or "")
         status_label = {
@@ -3696,10 +3697,19 @@ def render_coverage_100_page(
             "new": "New — not tested",
         }.get(status, status)
         source = "open" if item.get("verification_required") else "checked"
+        product_id = str(item.get("product_id") or "")
+        name = esc(item.get("name"))
+        if product_id and product_id in product_ids:
+            href = f"/{esc(product_id)}/"
+            row_open = '<tr class="is-clickable">'
+            product_cell = f'<td><a class="row-link" href="{href}"><strong>{name}</strong></a></td>'
+        else:
+            row_open = "<tr>"
+            product_cell = f'<td><strong>{name}</strong></td>'
         table_rows.append(
-            f'<tr><td>{esc(item.get("rank"))}</td><td><strong>{esc(item.get("name"))}</strong></td>'
+            f'{row_open}<td>{esc(item.get("rank"))}</td>{product_cell}'
             f'<td>{esc(item.get("category"))}</td><td>{esc(status_label)}</td>'
-            f'<td><code>{esc(item.get("product_id"))}</code></td>'
+            f'<td><code>{esc(product_id)}</code></td>'
             f'<td>{esc(item.get("tls_stack_expected") or "")}</td>'
             f'<td>{esc(source)}</td></tr>'
         )
@@ -5783,7 +5793,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         '<div class="eyebrow">PQ LAB v1</div>'
         '<h1>Test your client</h1>'
         '<p class="lede">Public post-quantum TLS endpoints at '
-        '<a class="lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ '
+        '<a class="button lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ '
         '<span aria-hidden="true">↗</span></a> '
         'Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 '
         '(authentication) without building a server. Mutual TLS (A5) is v2.</p>'
