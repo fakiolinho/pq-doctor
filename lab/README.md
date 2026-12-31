@@ -1,0 +1,186 @@
+# PQ LAB v1
+
+Public endpoints for testing post-quantum TLS handshakes. One Rust binary
+(`pq-lab`), one TOML config, no database, no accounts, no admin interface.
+Owner: HelloWorld PC.
+
+Anyone can run the profile's client-side checks without building a server:
+**K1, K2, K3, K4** (key exchange) and **A1, A2, A3, A6** (authentication).
+Mutual TLS (A5) is v2.
+
+- Landing page and docs: <https://lab.postquantumindex.org/>
+- Redoc: <https://lab.postquantumindex.org/docs>
+- OpenAPI 3.1: <https://lab.postquantumindex.org/openapi.json>
+- Postman collection: <https://lab.postquantumindex.org/postman.json>
+- Test roots and fingerprints: <https://lab.postquantumindex.org/roots/>
+- Status and certificate expiry: <https://lab.postquantumindex.org/status>
+- Privacy: <https://lab.postquantumindex.org/privacy.txt>
+- Changelog: <https://lab.postquantumindex.org/changelog>
+
+The index-site page is <https://postquantumindex.org/test-your-client/>.
+The hostname table on that page, on the landing page and in `/docs` comes
+from one shared data file: [`lab/hostnames.json`](hostnames.json).
+
+## Hostnames
+
+TLS 1.3 only on every hostname. Unknown or missing SNI receives a fatal
+`handshake_failure` (alert 40) and never a default certificate.
+
+| Hostname | Certificate | Groups | Purpose | Checks |
+|---|---|---|---|---|
+| `lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Front door: landing page, docs, API description. Same groups as hello. | K1, K3, A1 |
+| `hello.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Reads back what the client offered. Server prefers hybrids. | K1, K3, A1 |
+| `pq-only.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024 | Only PQ and hybrid groups; a classical-only client gets `handshake_failure`. | K2, A1 |
+| `classical.lab.postquantumindex.org` | public CA | X25519, secp256r1, secp384r1 | Classical-only negative control. | A1 |
+| `mldsa44.lab.postquantumindex.org` | test CA | hello groups | All ML-DSA-44 chain. | A1, A2, A6 |
+| `mldsa65.lab.postquantumindex.org` | test CA | hello groups | All ML-DSA-65 chain (CertificateVerify ML-DSA-65). | A1, A2, A6 |
+| `mldsa87.lab.postquantumindex.org` | test CA | SecP384r1MLKEM1024, MLKEM1024 | All ML-DSA-87 chain, CNSA 2.0 shape. | A1, A2, A6, K4 |
+| `mixed.lab.postquantumindex.org` | test CA | hello groups | ML-DSA-65 leaf under a classical intermediate and root. | A1, A3 |
+
+Server preference is enforced from the parsed ClientHello: the first group in
+the hostname's order that the client supports is used, so a client that puts
+`X25519` before `X25519MLKEM768` still negotiates the hybrid. A client with a
+hybrid in `supported_groups` but only a classical key share gets a
+HelloRetryRequest and then the hybrid (K3).
+
+On ML-DSA and mixed hosts, receiving the handshake JSON at all is the A2 or
+A3 pass. A6 on each ML-DSA host reports `pass` for the parameter set that host
+serves; a client completes A6 by getting `pass` at `mldsa44`, `mldsa65` and
+`mldsa87`. Check IDs and pass conditions are defined in
+[`index/profile/checks.yaml`](../index/profile/checks.yaml).
+
+## HTTP surface
+
+On every hostname: `GET /` (handshake JSON; landing HTML on the base
+hostname), `GET /hello.json`, `GET /healthz`, `GET /readyz`, `GET /version`.
+On the base hostname also: `GET /docs`, `GET /openapi.json`,
+`GET /postman.json`, `GET /status`, `GET /roots/`, `GET /privacy.txt`,
+`GET /changelog`, `GET /.well-known/security.txt`, `GET /robots.txt`, and the
+two embedded docs assets `/assets/redoc.standalone.js` and
+`/assets/redoc-init.js`.
+
+HEAD is allowed wherever GET is. No request bodies are read. Other methods:
+405 JSON; other paths: 404 JSON. Errors have stable `code` and plain
+`message`. JSON has `Cache-Control: no-store`,
+`Access-Control-Allow-Origin: *`, rate-limit headers, `X-Request-Id`
+(random, not stored), `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: no-referrer`. HTML has a CSP allowing only the service's
+own files. HSTS (without `includeSubDomains`) is sent on the base hostname
+only. No redirects.
+
+`/readyz` is 200 only if every certificate is loaded and valid for more than
+7 days, OpenSSL is 3.5+, and the counters file is writable; otherwise 503 with
+a JSON list of checks.
+
+## Handshake JSON
+
+`service`, `version`, `commit`, `endpoint`, `time`, `negotiated`
+(`tls_version`, `group`, `cipher_suite`, `hello_retry_request`,
+`server_signature_algorithm`), `client_hello` (`supported_groups`,
+`key_share_groups`, `signature_algorithms`, `signature_algorithms_cert`,
+`supported_versions`, `cipher_suites`, `alpn`), `checks`, `chain` (`kind`,
+`fingerprints`). Code points are given as `Name (0xhex)`. The ClientHello is
+read from the first TLS record before the TLS library sees it (2 s limit,
+16 KB cap) using pq-doctor's parser through the library dependency. A first
+record that is not a TLS handshake is closed without a reply. Unit tests for
+the parser and record handling are in `src/parser.rs` and `lab/src/tls.rs`.
+
+## Running locally with the dev CA
+
+One command generates a throwaway dev CA and certificates under `lab/.dev/`
+(gitignored; never the production CA):
+
+```sh
+OPENSSL_BIN=/path/to/openssl-3.5-or-newer lab/testca/dev-ca.sh
+cargo run -p pq-lab -- --config lab/.dev/config.toml
+```
+
+`dev-ca.sh` writes `lab/.dev/config.toml` on `127.0.0.1:8443` with metrics on
+`127.0.0.1:9101` and dev roots in `lab/.dev/state/roots/`. Try:
+
+```sh
+curl -sS --cacert lab/.dev/state/roots/public.pem \
+  --resolve hello.lab.postquantumindex.org:8443:127.0.0.1 \
+  https://hello.lab.postquantumindex.org:8443/hello.json | jq .
+
+curl -sS --cacert lab/.dev/state/roots/mldsa65.pem \
+  --resolve mldsa65.lab.postquantumindex.org:8443:127.0.0.1 \
+  https://mldsa65.lab.postquantumindex.org:8443/hello.json | jq .
+```
+
+Tests:
+
+```sh
+cargo build                                            # pq-doctor and pq-lab
+cargo test -p pq-lab
+cargo test -p pq-doctor --lib                          # parser tests
+cargo clippy -p pq-lab --all-targets -- -D warnings
+OPENSSL_BIN=/path/to/openssl lab/scripts/check_generated.sh
+python3 lab/scripts/contract_test.py --config lab/.dev/config.toml
+python3 lab/scripts/hygiene_test.py --config lab/.dev/config.toml
+python3 lab/scripts/check_tag_guards.py
+```
+
+`lab/scripts/capture_examples.sh` refreshes the real captured response
+examples under `lab/examples/`. `lab/scripts/capture_clients.sh` reproduces
+the per-hostname client captures (OpenSSL 3.5 s_client in Debian 13,
+pq-doctor, Go 1.27 and Java 21, plus the expected failures). See
+[`lab/examples/README.md`](examples/README.md).
+
+## Certificates
+
+Public hostnames use one Let's Encrypt certificate for
+`lab.postquantumindex.org` and `*.lab.postquantumindex.org`, issued by
+certbot with its DNS-01 Cloudflare plugin on the server and renewed by
+`certbot.timer`. A deploy hook copies the renewed files with group `pq-lab`
+readability and sends SIGHUP; the service also polls certificate/key mtimes
+every 15 seconds and swaps contexts without dropping open connections.
+
+Test CA hostnames use roots and intermediate keys from
+[`lab/testca/`](testca/). Root keys are generated on the owner's machine by
+`lab/testca/init-ca.sh` and stay offline in its `offline/` directory; they
+never go on the server or in the repo. Intermediate keys sign 30-day leaves
+on the server (`lab/testca/issue-leaves.sh`, weekly timer). Every root and
+intermediate carries a critical `nameConstraints` extension permitting only
+`lab.postquantumindex.org` (production roots use the stricter
+`.lab.postquantumindex.org` form; test leaves are subdomains). Committed
+public roots and fingerprints are in [`lab/testca/roots/`](testca/roots/) and
+[`lab/testca/roots.json`](testca/roots.json).
+
+Trust a test root only for a single request/process. The name constraint
+means a test root cannot be used to impersonate any other site.
+
+## Hygiene, privacy and limits
+
+- 60 connections per minute per source address, in memory, never logged.
+  2 s handshake timeout, 5 s total connection, 2,000 concurrent connections.
+- Nothing per visitor is stored: no IP addresses, no ClientHello contents,
+  no fingerprints, no user agents. Logs to journald are structured JSON with
+  time, endpoint, status, duration and handshake outcome only. Only aggregate
+  counters are kept in memory and flushed hourly to one file: per endpoint
+  completed/failed handshakes, how many hellos offered a hybrid group, how
+  many offered ML-DSA.
+- Prometheus metrics (handshakes by endpoint/outcome, latency, open
+  connections, certificate days remaining) listen on `127.0.0.1:9101` only
+  and are never on the public listener.
+- One TOML config validated at start; unknown keys or a missing certificate
+  refuse to start. No outbound connections, no redirects, no `unsafe` code in
+  `lab/` (`#![forbid(unsafe_code)]`).
+
+## Releases and tags
+
+`lab` is a workspace member of the pq-doctor repository with `publish =
+false`. It is not published to crates.io, has no Docker image, and creates no
+GitHub Release or Zenodo DOI. Service versions are `lab-v<semver>` tags only;
+the `Lab` workflow builds one Linux binary and `SHA256SUMS` artifact. Data
+packages use `data-v<semver>` tags. pq-doctor keeps `v<semver>` tags for its
+Release workflow and DOI. `lab/scripts/check_tag_guards.py` fails CI if a
+workflow gains a tag trigger that could match `lab-v` or `data-v`.
+
+## Deploying
+
+See [`lab/RUNBOOK.md`](RUNBOOK.md) for creating the Hetzner VM, DNS, first
+deploy, certificates, renewal, rotating intermediates and what to do when
+`/readyz` is red. Scripts and systemd units are in [`lab/deploy/`](deploy/).
+No cloud accounts, DNS records or payment methods are created by this
+repository; the owner runs those steps.

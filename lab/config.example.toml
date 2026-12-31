@@ -1,0 +1,26 @@
+# pq-lab v1 configuration. One TOML file; unknown keys refuse to start.
+listen = "[::]:443"
+metrics_listen = "127.0.0.1:9101"
+base_domain = "lab.postquantumindex.org"
+
+# Public CA certificate (Let's Encrypt base + wildcard), copied by the
+# certbot deploy hook to /etc/pq-lab/public with group pq-lab readable.
+public_cert = "/etc/pq-lab/public/fullchain.pem"
+public_key = "/etc/pq-lab/public/privkey.pem"
+
+# Test CA leaves, reissued weekly by pq-lab-leaves.timer (30 day validity).
+mldsa44_cert = "/etc/pq-lab/leaves/mldsa44/fullchain.pem"
+mldsa44_key = "/etc/pq-lab/leaves/mldsa44/privkey.pem"
+mldsa65_cert = "/etc/pq-lab/leaves/mldsa65/fullchain.pem"
+mldsa65_key = "/etc/pq-lab/leaves/mldsa65/privkey.pem"
+mldsa87_cert = "/etc/pq-lab/leaves/mldsa87/fullchain.pem"
+mldsa87_key = "/etc/pq-lab/leaves/mldsa87/privkey.pem"
+mixed_cert = "/etc/pq-lab/leaves/mixed/fullchain.pem"
+mixed_key = "/etc/pq-lab/leaves/mixed/privkey.pem"
+
+# Public test CA roots served at /roots/ (no private keys on the server).
+roots_dir = "/etc/pq-lab/roots"
+
+# Runtime state; no visitor data, only aggregate counters and self-probe status.
+status_file = "/var/lib/pq-lab/status.json"
+counters_file = "/var/lib/pq-lab/counters.json"

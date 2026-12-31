@@ -37,11 +37,11 @@ export CARGO_TARGET_X86_64_UNKNOWN_FREEBSD_LINKER="$wrapper_dir/freebsd-cc"
 profile=${PROFILE:-release}
 case "$profile" in
   release)
-    cargo build --release --locked --target "$target"
+    cargo build --release --locked -p pq-doctor --target "$target"
     binary="target/$target/release/pq-doctor"
     ;;
   debug)
-    cargo build --locked --target "$target"
+    cargo build --locked -p pq-doctor --target "$target"
     binary="target/$target/debug/pq-doctor"
     ;;
   *)

@@ -29,7 +29,7 @@ die() { echo "gcp-azure-playground: $*" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 if [ ! -x "$BIN" ]; then
   echo "gcp-azure-playground: building $BIN" >&2
-  cargo build --locked --manifest-path "$ROOT/Cargo.toml" --quiet
+  cargo build -p pq-doctor --locked --manifest-path "$ROOT/Cargo.toml" --quiet
 fi
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/pq-doctor-gcp-az-playground.XXXXXX")

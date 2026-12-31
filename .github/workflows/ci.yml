@@ -5,7 +5,11 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "lab/**"
   pull_request:
+    paths-ignore:
+      - "lab/**"
   workflow_call:
   workflow_dispatch:
   schedule:
@@ -40,14 +44,14 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
+      - run: cargo fmt -p pq-doctor --check
+      - run: cargo clippy -p pq-doctor --all-targets --locked -- -D warnings
+      - run: cargo test -p pq-doctor --locked
       # What the release puts in every archive and package (release.yml).
       - name: Completions and man page, release-style
         if: runner.os != 'Windows'
         run: |
-          cargo build --locked
+          cargo build -p pq-doctor --locked
           scripts/shell_files.sh target/debug/pq-doctor shell-files
           if command -v zsh >/dev/null; then zsh -n shell-files/completions/pq-doctor.zsh; fi
           if command -v mandoc >/dev/null; then mandoc -T lint -W error shell-files/man/pq-doctor.1; fi
@@ -80,7 +84,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y musl-tools
       # Debug on purpose: the e2e images only check behaviour, not speed, and
       # the release workflow builds and smoke-tests the optimized binaries.
-      - run: cargo build --locked --target x86_64-unknown-linux-musl
+      - run: cargo build -p pq-doctor --locked --target x86_64-unknown-linux-musl
       - run: mkdir -p dist && cp target/x86_64-unknown-linux-musl/debug/pq-doctor dist/pq-doctor
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -238,7 +242,7 @@ jobs:
           version: "0.13.1"
       - name: CBOM validates against CycloneDX 1.6.1
         run: |
-          cargo build --locked
+          cargo build -p pq-doctor --locked
           mkdir -p schema
           for f in bom-1.6.schema.json spdx.schema.json jsf-0.82.schema.json; do
             curl -sSfL --retry 8 --retry-all-errors --retry-delay 2               --connect-timeout 15 --max-time 60               -o "schema/$f" "https://raw.githubusercontent.com/CycloneDX/specification/1.6.1/schema/$f"
@@ -257,7 +261,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo build --locked
+      - run: cargo build -p pq-doctor --locked
       - name: Audit (Windows defaults)
         shell: pwsh
         run: |
@@ -381,7 +385,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-      - run: cargo publish --dry-run --locked
+      - run: cargo publish -p pq-doctor --dry-run --locked
 
   cloud-playground:
     name: Cloud playground (AWS)
@@ -392,7 +396,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo build --locked
+      - run: cargo build -p pq-doctor --locked
       - name: Ensure AWS CLI
         run: |
           if ! command -v aws >/dev/null 2>&1; then
@@ -412,7 +416,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo build --locked
+      - run: cargo build -p pq-doctor --locked
       - run: scripts/gcp-azure-playground.sh
         env:
           PQ_DOCTOR_BIN: target/debug/pq-doctor
@@ -430,7 +434,7 @@ jobs:
         with:
           toolchain: ${{ steps.msrv.outputs.v }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo check --locked --all-targets
+      - run: cargo check -p pq-doctor --locked --all-targets
 
   all-checks:
     name: All checks passed

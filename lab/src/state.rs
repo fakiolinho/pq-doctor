@@ -12,8 +12,8 @@ use openssl::x509::X509;
 use serde::{Deserialize, Serialize};
 
 use crate::api::{
-    CertificateStatus, EndpointState, ProbeResultJson, ReadyCheck, ReadyJson, RootEntry,
-    RootsJson, StatusJson, VersionJson,
+    CertificateStatus, EndpointState, ProbeResultJson, ReadyCheck, ReadyJson, RootEntry, RootsJson,
+    StatusJson, VersionJson,
 };
 use crate::config::Config;
 use crate::shared;
@@ -94,9 +94,7 @@ pub struct Metrics {
     pub latency_sum: BTreeMap<String, f64>,
 }
 
-pub const LATENCY_BUCKETS: [f64; 9] = [
-    0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0,
-];
+pub const LATENCY_BUCKETS: [f64; 9] = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0];
 
 pub struct AppState {
     pub cfg: Arc<Config>,
@@ -165,7 +163,10 @@ impl AppState {
             *m.handshakes
                 .entry((endpoint.to_string(), outcome.to_string()))
                 .or_insert(0) += 1;
-            let buckets = m.latency_buckets.entry(endpoint.to_string()).or_insert([0; 10]);
+            let buckets = m
+                .latency_buckets
+                .entry(endpoint.to_string())
+                .or_insert([0; 10]);
             let secs = duration.as_secs_f64();
             let mut idx = LATENCY_BUCKETS.len();
             for (i, le) in LATENCY_BUCKETS.iter().enumerate() {
@@ -182,7 +183,13 @@ impl AppState {
         }
     }
 
-    pub fn record_counters(&self, endpoint: &str, ok: bool, offered_hybrid: bool, offered_mldsa: bool) {
+    pub fn record_counters(
+        &self,
+        endpoint: &str,
+        ok: bool,
+        offered_hybrid: bool,
+        offered_mldsa: bool,
+    ) {
         let mut c = self.counters.lock().unwrap();
         c.record_handshake(endpoint, ok);
         c.record_hello(offered_hybrid, offered_mldsa);
@@ -202,8 +209,7 @@ impl AppState {
         // Probe a sibling temp file so a readiness check never replaces the
         // real counters file.
         let tmp = path.with_extension("json.readycheck.tmp");
-        std::fs::write(&tmp, b"{}\n")
-            .with_context(|| format!("writing {}", tmp.display()))?;
+        std::fs::write(&tmp, b"{}\n").with_context(|| format!("writing {}", tmp.display()))?;
         std::fs::remove_file(&tmp).with_context(|| format!("removing {}", tmp.display()))?;
         Ok(())
     }
@@ -267,7 +273,10 @@ impl AppState {
         });
 
         let (counters_ok, counters_detail) = match self.counters_writable() {
-            Ok(()) => (true, format!("{} is writable", self.cfg.counters_file.display())),
+            Ok(()) => (
+                true,
+                format!("{} is writable", self.cfg.counters_file.display()),
+            ),
             Err(e) => (false, format!("{e:#}")),
         };
         checks.push(ReadyCheck {
@@ -399,7 +408,9 @@ impl AppState {
             "pq_lab_open_connections {}\n",
             self.open_connections.load(Ordering::Relaxed)
         ));
-        out.push_str("# HELP pq_lab_certificate_days_remaining Days until leaf certificate expiry.\n");
+        out.push_str(
+            "# HELP pq_lab_certificate_days_remaining Days until leaf certificate expiry.\n",
+        );
         out.push_str("# TYPE pq_lab_certificate_days_remaining gauge\n");
         let tls = self.tls();
         for host in &shared::shared().hostnames {
@@ -441,7 +452,10 @@ pub fn load_roots(dir: &Path) -> Result<Vec<RootEntry>> {
         .collect();
     entries.sort();
     if entries.is_empty() {
-        anyhow::bail!("roots_dir holds no .pem root certificates: {}", dir.display());
+        anyhow::bail!(
+            "roots_dir holds no .pem root certificates: {}",
+            dir.display()
+        );
     }
     let mut roots = Vec::new();
     for path in entries {

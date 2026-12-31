@@ -3,8 +3,8 @@
 set -euo pipefail
 
 cargo fmt --all -- --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
+cargo clippy -p pq-doctor --all-targets --locked -- -D warnings
+cargo test -p pq-doctor --locked
 uvx --with-requirements docs/requirements.txt python scripts/build_index.py
 uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
 uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py

@@ -95,9 +95,7 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let config_path = if let Some(p) = args.iter().position(|a| a == "--config") {
-        args.get(p + 1)
-            .cloned()
-            .context("--config needs a path")?
+        args.get(p + 1).cloned().context("--config needs a path")?
     } else if let Some(a) = args.iter().skip(1).find(|a| a.starts_with("--config=")) {
         a["--config=".len()..].to_string()
     } else {
@@ -231,11 +229,7 @@ async fn metrics_loop(state: Arc<AppState>, listener: TcpListener) {
         let state = state.clone();
         tokio::spawn(async move {
             let mut buf = [0u8; 2048];
-            let n = match tokio::time::timeout(
-                Duration::from_secs(2),
-                stream.read(&mut buf),
-            )
-            .await
+            let n = match tokio::time::timeout(Duration::from_secs(2), stream.read(&mut buf)).await
             {
                 Ok(Ok(n)) => n,
                 _ => return,
@@ -309,8 +303,11 @@ async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream, rate: Ra
     // 1. First TLS record: 2 s handshake limit shared with the TLS accept,
     // 16 KB cap, parsed before OpenSSL sees it.
     let handshake_deadline = tokio::time::Instant::now() + HANDSHAKE_TIMEOUT;
-    let record = match tokio::time::timeout_at(handshake_deadline, tls::read_first_record(&mut stream))
-        .await
+    let record = match tokio::time::timeout_at(
+        handshake_deadline,
+        tls::read_first_record(&mut stream),
+    )
+    .await
     {
         Err(_) => return ConnLog::new("unknown", 0, "timeout"),
         Ok(None) => return ConnLog::new("unknown", 0, "not_tls"),
@@ -324,7 +321,11 @@ async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream, rate: Ra
     let host = sni.as_deref().and_then(|s| shared::shared().by_hostname(s));
     let Some(host) = host else {
         let _ = stream.write_all(tls::HANDSHAKE_FAILURE_ALERT).await;
-        let outcome = if sni.is_none() { "no_sni" } else { "unknown_sni" };
+        let outcome = if sni.is_none() {
+            "no_sni"
+        } else {
+            "unknown_sni"
+        };
         return ConnLog::new("unknown", 0, outcome);
     };
     let endpoint = host.id.clone();
@@ -404,8 +405,15 @@ async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream, rate: Ra
     let resp = http::route(&state, host, Some(&handshake), &method, &path, rate);
     let status = resp.status;
     let head = method == "HEAD";
-    if write_response(&mut tls_stream, &resp, host, rate, if head { "HEAD" } else { "GET" }).await
-        .is_err()
+    if write_response(
+        &mut tls_stream,
+        &resp,
+        host,
+        rate,
+        if head { "HEAD" } else { "GET" },
+    )
+    .await
+    .is_err()
     {
         return ConnLog::new(&endpoint, status, "ok");
     }
@@ -449,4 +457,3 @@ async fn write_response(
     .map_err(|e| anyhow::anyhow!(e))?;
     Ok(())
 }
-

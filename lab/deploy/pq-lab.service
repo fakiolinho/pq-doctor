@@ -1,0 +1,41 @@
+[Unit]
+Description=PQ LAB v1 post-quantum TLS test endpoints
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pq-lab
+Group=pq-lab
+ExecStart=/usr/local/bin/pq-lab --config /etc/pq-lab/config.toml
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+KillSignal=SIGTERM
+
+# Hardening: only the capability needed to bind 443.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+StateDirectory=pq-lab
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/pq-lab
+
+[Install]
+WantedBy=multi-user.target

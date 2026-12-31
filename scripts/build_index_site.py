@@ -655,6 +655,7 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         ("summary", "Summary", f"{root}/summary/"),
         ("reports", "Reports", f"{root}/reports/"),
         ("endpoints", "Public endpoints", f"{root}/endpoints/"),
+        ("client", "Test your client", f"{root}/test-your-client/"),
         ("deadlines", "Deadlines", f"{root}/deadlines/"),
         ("sectors", "By sector", f"{root}/sectors/"),
         ("appliances", "Appliances", f"{root}/appliances/"),
@@ -5453,6 +5454,185 @@ def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], bas
     )
 
 
+def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> str:
+    import json as _json
+    shared = _json.loads((ROOT / "lab" / "hostnames.json").read_text(encoding="utf-8"))
+    rows = []
+    for h in shared["hostnames"]:
+        rows.append(
+            "<tr>"
+            f"<td><code>{esc(h['hostname'])}</code></td>"
+            f"<td>{esc(h['certificate'])}</td>"
+            f"<td><code>{esc(', '.join(h['groups']))}</code></td>"
+            f"<td>{esc(h['purpose'])}</td>"
+            f"<td>{esc(', '.join(h['checks']))}</td>"
+            "</tr>"
+        )
+    table = (
+        "<div class=\"table-wrap\"><table><thead><tr>"
+        "<th>Hostname</th><th>Certificate</th><th>Groups</th><th>Purpose</th><th>Checks</th>"
+        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+    )
+    openssl = (
+        "# hello: read back your ClientHello and the negotiated handshake\n"
+        "printf 'GET /hello.json HTTP/1.1\\r\\nHost: hello.lab.postquantumindex.org\\r\\nConnection: close\\r\\n\\r\\n' | \\\n"
+        "  openssl s_client -connect hello.lab.postquantumindex.org:443 \\\n"
+        "    -servername hello.lab.postquantumindex.org -tls1_3 -groups X25519MLKEM768 -quiet\n\n"
+        "# K3 retry path: hybrid in supported_groups, classical key share only\n"
+        "openssl s_client -connect hello.lab.postquantumindex.org:443 \\\n"
+        "  -servername hello.lab.postquantumindex.org -tls1_3 -groups X25519:X25519MLKEM768\n\n"
+        "# K2: classical-only client against pq-only gets handshake_failure (alert 40)\n"
+        "openssl s_client -connect pq-only.lab.postquantumindex.org:443 \\\n"
+        "  -servername pq-only.lab.postquantumindex.org -tls1_3 -groups X25519\n\n"
+        "# A2/A6: all ML-DSA-65 chain from the test CA\n"
+        "openssl s_client -connect mldsa65.lab.postquantumindex.org:443 \\\n"
+        "  -servername mldsa65.lab.postquantumindex.org -tls1_3 \\\n"
+        "  -CAfile lab/testca/roots/mldsa65.pem -groups X25519MLKEM768"
+    )
+    curl = (
+        "# public hostnames use a public CA certificate\n"
+        "curl -sS --tlsv1.3 --tls-max 1.3 https://hello.lab.postquantumindex.org/hello.json | jq .\n\n"
+        "# ML-DSA host: trust that test root explicitly for this request only\n"
+        "curl -sS --tlsv1.3 --tls-max 1.3 \\\n"
+        "  --cacert lab/testca/roots/mldsa65.pem \\\n"
+        "  https://mldsa65.lab.postquantumindex.org/hello.json | jq .\n\n"
+        "# mldsa87 only accepts SecP384r1MLKEM1024 and MLKEM1024\n"
+        "curl -sS --tlsv1.3 --tls-max 1.3 --curves SecP384r1MLKEM1024 \\\n"
+        "  --cacert lab/testca/roots/mldsa87.pem \\\n"
+        "  https://mldsa87.lab.postquantumindex.org/hello.json | jq .\n\n"
+        "# front door docs, OpenAPI, roots and status\n"
+        "curl -sS https://lab.postquantumindex.org/status | jq .\n"
+        "curl -sS https://lab.postquantumindex.org/openapi.json | jq ."
+    )
+    go = (
+        "package main\n\nimport (\n\t\"crypto/tls\"\n\t\"crypto/x509\"\n\t\"fmt\"\n\t\"io\"\n\t\"net\"\n\t\"os\"\n)\n\n"
+        "func main() {\n"
+        "\troot, _ := os.ReadFile(\"lab/testca/roots/mldsa65.pem\")\n"
+        "\tpool := x509.NewCertPool(); pool.AppendCertsFromPEM(root)\n"
+        "\tconn, err := tls.DialWithDialer(&net.Dialer{}, \"tcp\", \"mldsa65.lab.postquantumindex.org:443\", &tls.Config{\n"
+        "\t\tServerName: \"mldsa65.lab.postquantumindex.org\", RootCAs: pool, MinVersion: tls.VersionTLS13,\n"
+        "\t})\n"
+        "\tif err != nil { panic(err) }\n\tdefer conn.Close()\n"
+        "\tfmt.Fprintf(conn, \"GET /hello.json HTTP/1.1\\r\\nHost: mldsa65.lab.postquantumindex.org\\r\\nConnection: close\\r\\n\\r\\n\")\n"
+        "\tbody, _ := io.ReadAll(conn); fmt.Println(string(body))\n}\n\n"
+        "// Go 1.27 omits ML-DSA from signature_algorithms_cert (go.dev/issue/82536), so\n"
+        "// it currently fails the ML-DSA hosts with handshake_failure; public hosts pass."
+    )
+    java = (
+        "// Minimal JDK client: trust a test root, SNI, TLS 1.3, GET /hello.json\n"
+        "CertificateFactory cf = CertificateFactory.getInstance(\"X.509\");\n"
+        "KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType()); ks.load(null, null);\n"
+        "try (InputStream in = Files.newInputStream(Path.of(\"lab/testca/roots/mldsa65.pem\"))) {\n"
+        "  int i = 0; for (Certificate c : cf.generateCertificates(in)) ks.setCertificateEntry(\"root\" + i++, c);\n"
+        "}\n"
+        "TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());\n"
+        "tmf.init(ks);\n"
+        "SSLContext ctx = SSLContext.getInstance(\"TLSv1.3\"); ctx.init(null, tmf.getTrustManagers(), null);\n"
+        "SSLSocket s = (SSLSocket) ctx.getSocketFactory().createSocket(\"mldsa65.lab.postquantumindex.org\", 443);\n"
+        "SSLParameters p = s.getSSLParameters();\n"
+        "p.setServerNames(Collections.singletonList(new SNIHostName(\"mldsa65.lab.postquantumindex.org\")));\n"
+        "p.setProtocols(new String[]{\"TLSv1.3\"}); s.setSSLParameters(p); s.startHandshake();\n\n"
+        "// JDK 21 has no ML-KEM groups and no ML-DSA certificate verification: the public\n"
+        "// hosts complete TLS 1.3, pq-only and the ML-DSA/mixed hosts return handshake_failure."
+    )
+    python = (
+        "import ssl, socket\n\n"
+        "ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)\n"
+        "ctx.minimum_version = ssl.TLSVersion.TLSv1_3\n"
+        "ctx.load_verify_locations(cafile=\"lab/testca/roots/mldsa65.pem\")\n"
+        "with socket.create_connection((\"mldsa65.lab.postquantumindex.org\", 443), timeout=5) as raw:\n"
+        "    with ctx.wrap_socket(raw, server_hostname=\"mldsa65.lab.postquantumindex.org\") as s:\n"
+        "        s.sendall(b\"GET /hello.json HTTP/1.1\\r\\nHost: mldsa65.lab.postquantumindex.org\\r\\nConnection: close\\r\\n\\r\\n\")\n"
+        "        data = b\"\"\n"
+        "        while chunk := s.recv(65536):\n"
+        "            data += chunk\n"
+        "print(data.split(b\"\\r\\n\\r\\n\", 1)[1].decode())\n\n"
+        "# Python uses the OpenSSL it is linked against; 3.13+ / OpenSSL 3.5+ is needed\n"
+        "# for ML-KEM groups and ML-DSA verification. With an older OpenSSL the ML-DSA\n"
+        "# hosts and pq-only fail with handshake_failure."
+    )
+    node = (
+        "const https = require('https');\n"
+        "const fs = require('fs');\n"
+        "https.get({\n"
+        "  host: 'mldsa65.lab.postquantumindex.org', servername: 'mldsa65.lab.postquantumindex.org',\n"
+        "  path: '/hello.json', minVersion: 'TLSv1.3', ca: fs.readFileSync('lab/testca/roots/mldsa65.pem')\n"
+        "}, (res) => { let b = ''; res.on('data', (c) => b += c); res.on('end', () => console.log(b)); });\n\n"
+        "// Node uses its bundled OpenSSL. Node 24+ built with OpenSSL 3.5 completes the\n"
+        "// ML-DSA hosts and can offer X25519MLKEM768; older Node fails pq-only/ML-DSA\n"
+        "// with handshake_failure."
+    )
+    fields = (
+        "<ul>"
+        "<li><code>service</code>, <code>version</code>, <code>commit</code> — what answered.</li>"
+        "<li><code>endpoint</code> — base, hello, pq-only, classical, mldsa44, mldsa65, mldsa87 or mixed.</li>"
+        "<li><code>time</code> — UTC time of the handshake.</li>"
+        "<li><code>negotiated</code> — <code>tls_version</code> (always 1.3), <code>group</code>, "
+        "<code>cipher_suite</code>, <code>hello_retry_request</code> and <code>server_signature_algorithm</code>.</li>"
+        "<li><code>client_hello</code> — <code>supported_groups</code>, <code>key_share_groups</code>, "
+        "<code>signature_algorithms</code>, <code>signature_algorithms_cert</code> (or null), "
+        "<code>supported_versions</code>, <code>cipher_suites</code> and <code>alpn</code>, read from the "
+        "first TLS record before OpenSSL sees it. Code points are given as <code>Name (0xhex)</code>.</li>"
+        "<li><code>checks</code> — only the checks this endpoint can decide: K1/K3/A1 on hello and lab; "
+        "K2/A1 on pq-only; A1 on classical; A1/A2/A6 on the ML-DSA hosts (A6 reports pass for the "
+        "parameter set that host serves); A1/A3 on mixed; K4 on mldsa87. Values are "
+        "<code>pass</code>, <code>fail</code> or <code>not_applicable</code>.</li>"
+        "<li><code>chain</code> — <code>kind</code> and SHA-256 fingerprints of the served chain, leaf first.</li>"
+        "</ul>"
+    )
+    return (
+        '<div class="eyebrow">PQ LAB v1</div>'
+        '<h1>Test your client</h1>'
+        '<p class="lede">Public post-quantum TLS endpoints at <code>lab.postquantumindex.org</code>. '
+        'Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 '
+        '(authentication) without building a server. Mutual TLS (A5) is v2.</p>'
+        '<p><strong>The JSON describes the handshake of the client that requested it.</strong> A browser, '
+        'curl or Postman sees its own handshake in the JSON, not your application\'s. Use your client or '
+        'application to make the request, or point it at an endpoint.</p>'
+        '<h2>Hostnames</h2>'
+        + table
+        + '<p class="small muted">This table is generated from the same shared data file '
+        '(<code>lab/hostnames.json</code>) that generates the OpenAPI description and <code>/docs</code> on '
+        '<a href="https://lab.postquantumindex.org/docs">lab.postquantumindex.org/docs</a>.</p>'
+        '<h2>Trusting the test roots</h2>'
+        '<p>The ML-DSA and mixed hostnames use the PQ LAB test CA. Its public roots and SHA-256 fingerprints are '
+        'committed under <code>lab/testca/roots/</code> and served at '
+        '<a href="https://lab.postquantumindex.org/roots/">https://lab.postquantumindex.org/roots/</a>. '
+        'Every root and intermediate carries a critical <code>nameConstraints</code> extension permitting only '
+        '<code>lab.postquantumindex.org</code> and its subdomains, so trusting a test root cannot be used to '
+        'impersonate any other site. Root private keys stay offline with the owner, intermediates sign 30-day '
+        'leaves on the server, and the dev CA is never the production CA.</p>'
+        '<p>Prefer trusting a root for one request or one process (for example '
+        '<code>--cacert lab/testca/roots/mldsa65.pem</code>) and remove it afterwards. Do not add a test root '
+        'to your system trust store for general browsing.</p>'
+        '<h2>Copy-paste commands</h2>'
+        '<h3>curl</h3>' + code_block(curl, language="bash")
+        + '<h3>openssl s_client</h3>' + code_block(openssl, language="bash")
+        + '<h3>Go</h3>' + code_block(go, language="go")
+        + '<h3>Java</h3>' + code_block(java, language="java")
+        + '<h3>Python</h3>' + code_block(python, language="python")
+        + '<h3>Node.js</h3>' + code_block(node, language="javascript")
+        + '<h2>The handshake JSON</h2>' + fields
+        + '<p>Machine-readable description: <a href="https://lab.postquantumindex.org/openapi.json">OpenAPI 3.1</a>, '
+        'rendered at <a href="https://lab.postquantumindex.org/docs">/docs</a>; Postman collection at '
+        '<a href="https://lab.postquantumindex.org/postman.json">/postman.json</a>.</p>'
+        '<h2>Limits</h2><ul>'
+        '<li>One TLS stack: the endpoints run OpenSSL 3.5+ on Debian 13 with one configuration. A pass here is '
+        'a pass against this server, not proof about another server, CDN, proxy or path.</li>'
+        '<li>One location: one Hetzner Cloud VM in the EU.</li>'
+        '<li>TLS 1.3 only. Unknown or missing SNI receives <code>handshake_failure</code>; there is no default '
+        'certificate. No request bodies are read; GET and HEAD only.</li>'
+        '<li>Limits: 60 connections per minute per source address, 2 s handshake timeout, 5 s total connection, '
+        '2,000 concurrent connections.</li></ul>'
+        '<h2>Privacy</h2><p>Nothing per visitor is stored: no IP addresses, no ClientHello contents, '
+        'no fingerprints, no user agents. Only aggregate counters are kept in memory and flushed hourly to one '
+        'file. Full text: <a href="https://lab.postquantumindex.org/privacy.txt">/privacy.txt</a>.</p>'
+        '<h2>Changelog</h2><p>Behaviour changes, newest first: '
+        '<a href="https://lab.postquantumindex.org/changelog">https://lab.postquantumindex.org/changelog</a>. '
+        'A behaviour change is a new hostname or a changelog entry, never silent.</p>'
+    )
+
+
 def render_developers_page(products: list[dict[str, Any]], base: str) -> str:
     examples = (
         "# JSON API\n"
@@ -5991,6 +6171,14 @@ def main() -> int:
     reports = load_reports()
     write_file(SITE / "reports" / "index.html", render_reports_index(products, reports, base))
     write_file(SITE / "endpoints" / "index.html", render_endpoints_page(products, base))
+    write_file(SITE / "test-your-client" / "index.html", shell(
+        title="Test your client: post-quantum TLS endpoints",
+        description="PQ LAB v1 public post-quantum TLS endpoints: hostnames, checks K1-K4 and A1/A2/A3/A6, copy-paste commands for curl, OpenSSL, Go, Java, Python and Node, test roots, JSON fields, limits and privacy.",
+        products=products, active="client",
+        breadcrumbs=[("Overview", "/"), ("Test your client", None)],
+        body=render_test_your_client_page(products, base),
+        canonical=f"{base}test-your-client/", site_base=base,
+    ))
     write_file(SITE / "deadlines" / "index.html", render_deadlines(products, base))
     write_file(SITE / "sectors" / "index.html", render_sectors_index(products, base))
     sectors_data = (load_sectors_data().get("sectors") or {})
@@ -6159,7 +6347,7 @@ def main() -> int:
     write_file(SITE / "llms-full.txt", render_llms_full(products, results, reports, latest, base))
     latest_date = str(latest.get("generated_at") or now.isoformat())[:10]
     sitemap_entries: list[tuple[str, str]] = []
-    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/", "profile/", "coverage/"]
+    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "test-your-client/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/", "profile/", "coverage/"]
     if any(lib.is_mobile_product(p) for p in products):
         sitemap_paths.append("guides/which-users-negotiate-pq/")
     for path in sitemap_paths:

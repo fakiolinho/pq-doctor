@@ -1,0 +1,11 @@
+[Unit]
+Description=Reissue PQ LAB test CA leaves weekly
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+Unit=pq-lab-leaves.service
+
+[Install]
+WantedBy=timers.target

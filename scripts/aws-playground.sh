@@ -21,7 +21,7 @@ REAL_AWS=$(command -v aws || true)
 [ -n "$REAL_AWS" ] || die "the AWS CLI (aws) is required"
 if [ ! -x "$BIN" ]; then
   echo "aws-playground: building $BIN" >&2
-  cargo build --locked --manifest-path "$ROOT/Cargo.toml" --quiet
+  cargo build -p pq-doctor --locked --manifest-path "$ROOT/Cargo.toml" --quiet
 fi
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/pq-doctor-aws-playground.XXXXXX")

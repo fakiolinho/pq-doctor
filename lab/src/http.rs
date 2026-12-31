@@ -63,11 +63,7 @@ impl Response {
         Self::new(status, "application/json; charset=utf-8", body)
     }
     fn json_raw(status: u16, body: String) -> Self {
-        Self::new(
-            status,
-            "application/json; charset=utf-8",
-            body.into_bytes(),
-        )
+        Self::new(status, "application/json; charset=utf-8", body.into_bytes())
     }
     fn error(status: u16, code: &str, message: &str) -> Self {
         let e = ErrorJson {
@@ -94,10 +90,7 @@ pub enum ParsedRequest {
     Empty,
 }
 
-pub async fn read_request<S: AsyncReadExt + Unpin>(
-    stream: &mut S,
-    max: usize,
-) -> ParsedRequest {
+pub async fn read_request<S: AsyncReadExt + Unpin>(stream: &mut S, max: usize) -> ParsedRequest {
     let mut buf = Vec::with_capacity(1024);
     let mut tmp = [0u8; 1024];
     loop {

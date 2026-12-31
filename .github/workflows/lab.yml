@@ -1,0 +1,118 @@
+# PQ LAB v1: changes under lab/ run lab jobs only. A lab-v<semver> tag builds
+# a release binary + checksum artifact; it never creates a GitHub Release,
+# publishes a crate/image or mints a DOI. The parser tests also run here.
+name: Lab
+
+on:
+  push:
+    branches: [main]
+    paths: ["lab/**"]
+    tags: ["lab-v*"]
+  pull_request:
+    paths: ["lab/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  guard:
+    name: Tag guard and generated files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Tag namespace guard
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          uvx --with pyyaml python lab/scripts/check_tag_guards.py
+          if [ "$REF_TYPE" = "tag" ]; then
+            case "$REF_NAME" in
+              lab-v[0-9]*) ;;
+              *) echo "::error::Lab workflow tags must be lab-v<semver>"; exit 1 ;;
+            esac
+            declared="$(python3 -c "import tomllib; print(tomllib.load(open('lab/Cargo.toml','rb'))['package']['version'])")"
+            if [ "lab-v$declared" != "$REF_NAME" ]; then
+              echo "::error::Tag $REF_NAME does not match lab/Cargo.toml version $declared"
+              exit 1
+            fi
+          fi
+
+  test:
+    name: Lab tests (Debian 13, OpenSSL 3.5)
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - name: Install Debian 13 OpenSSL 3.5 and Rust
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev git curl ca-certificates \
+            python3 python3-venv python3-yaml
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --component clippy --component rustfmt
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: OpenSSL version
+        run: openssl version && openssl version | grep -Eq 'OpenSSL (3\.[5-9]|[4-9]\.)'
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p pq-lab --all-targets --locked -- -D warnings
+      - run: cargo test -p pq-lab --locked
+      - name: Parser tests (shared pq-doctor library)
+        run: cargo test -p pq-doctor --lib --locked
+      - run: cargo build -p pq-lab --locked
+      - name: Generate local dev CA
+        run: OPENSSL_BIN=/usr/bin/openssl lab/testca/dev-ca.sh
+      - name: Generated-file test
+        run: PQ_LAB_BIN=target/debug/pq-lab bash lab/scripts/check_generated.sh
+      - name: Contract test (every documented path vs OpenAPI 3.1)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip -q install jsonschema
+          OPENSSL_BIN=/usr/bin/openssl .venv/bin/python lab/scripts/contract_test.py \
+            --binary target/debug/pq-lab --config lab/.dev/config.toml
+      - name: Service hygiene, limits, privacy and readiness tests
+        run: |
+          OPENSSL_BIN=/usr/bin/openssl .venv/bin/python lab/scripts/hygiene_test.py \
+            --binary target/debug/pq-lab --config lab/.dev/config.toml
+
+  release:
+    name: Release build (Linux x86_64, Debian 13)
+    needs: [guard, test]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/lab-v'))
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - name: Install Debian 13 OpenSSL 3.5 and Rust
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev git curl ca-certificates
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Build release binary
+        run: |
+          cargo build --release -p pq-lab --locked
+          mkdir -p dist
+          cp target/release/pq-lab dist/pq-lab-linux-x86_64
+          strip dist/pq-lab-linux-x86_64 || true
+          (cd dist && sha256sum pq-lab-linux-x86_64 > SHA256SUMS)
+          file dist/pq-lab-linux-x86_64
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pq-lab-linux-x86_64
+          path: dist/*
+          if-no-files-found: error

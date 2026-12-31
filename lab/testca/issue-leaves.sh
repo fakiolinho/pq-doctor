@@ -56,10 +56,17 @@ subjectKeyIdentifier=hash
 authorityKeyIdentifier=keyid,issuer
 EOF
   "$OPENSSL" x509 -req -in "$dir/leaf.csr" \
-    -CA "$INT_DIR/$ca-int.pem" -CAkey "$INT_DIR/$ca-int.key" -CAcreateserial \
+    -CA "$INT_DIR/$ca-int.pem" -CAkey "$INT_DIR/$ca-int.key" \
+    -CAserial "$dir/ca.srl" -CAcreateserial \
     -out "$dir/leaf.pem" -days 30 -extfile "$dir/leaf.ext" >/dev/null 2>&1
   cat "$dir/leaf.pem" "$INT_DIR/$ca-int.pem" >"$dir/fullchain.pem"
   rm -f "$dir/leaf.csr" "$dir/leaf.ext"
+  if [ -n "${PQ_LAB_GROUP:-}" ] && getent group "$PQ_LAB_GROUP" >/dev/null 2>&1; then
+    chgrp "$PQ_LAB_GROUP" "$dir" "$dir/privkey.pem" "$dir/leaf.pem" "$dir/fullchain.pem"
+    chmod 0750 "$dir"
+    chmod 0640 "$dir/privkey.pem"
+    chmod 0644 "$dir/leaf.pem" "$dir/fullchain.pem"
+  fi
 }
 
 issue mldsa44 mldsa44 ML-DSA-44 "mldsa44.$DOMAIN"

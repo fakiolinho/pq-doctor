@@ -1,0 +1,12 @@
+[Unit]
+Description=Probe PQ LAB endpoints every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=pq-lab-selfprobe.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,5 +1,15 @@
 # Releasing pq-doctor
 
+## Tag namespaces
+
+The repository uses three tag namespaces:
+
+- `v<semver>` — pq-doctor releases: the Release workflow, crates.io, Docker images, GitHub Release and the Zenodo DOI all depend on these.
+- `lab-v<semver>` — pq-lab service versions only (for example `lab-v0.1.0`). They never create a GitHub Release, publish a crate or image, or mint a DOI. The `Lab` workflow builds the Linux binary and checksum artifact; the Release workflow refuses any tag that does not match `v[0-9]*`. See [lab/README.md](lab/README.md) and [lab/RUNBOOK.md](lab/RUNBOOK.md).
+- `data-v<semver>` — data package versions from now on; they also trigger no release, publish or DOI.
+
+`lab` is not published to crates.io (`publish = false`), and CI has a tag guard (`lab/scripts/check_tag_guards.py`) that fails if any other workflow gains a tag trigger that could match `lab-v` or `data-v`.
+
 Releases are cut by pushing a version tag. Everything after that is automated by [.github/workflows/release.yml](.github/workflows/release.yml).
 
 ## Cadence

@@ -72,3 +72,46 @@ jobs:
           else
             gh pr create --base main --head "$branch" --title "$title" --body-file endpoints-summary.md
           fi
+
+  lab-probe:
+    name: Probe PQ LAB endpoints
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Download and verify released pq-doctor binary
+        id: binary
+        run: |
+          version="$(uvx --with-requirements docs/requirements.txt python -c 'import yaml; print(yaml.safe_load(open("index/config.yaml"))["pq_doctor_version"])')"
+          mkdir -p dist
+          asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/${asset}"
+          curl -fsSL -o dist/SHA256SUMS "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/SHA256SUMS"
+          (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
+          tar -xzf "dist/$asset" -C dist pq-doctor
+          chmod +x dist/pq-doctor
+      - name: Probe every PQ LAB hostname from outside
+        run: python3 lab/scripts/nightly_probe.py --binary dist/pq-doctor --report lab-probe-report.md
+      - name: Open or update issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The nightly external probe of the PQ LAB endpoints failed."
+            echo "Run: $RUN_URL"
+            echo
+            cat lab-probe-report.md 2>/dev/null || true
+          } > issue-body.md
+          gh label create lab-endpoints --color B60205 --description "PQ LAB external probe failures" >/dev/null 2>&1 || true
+          existing="$(gh issue list --label lab-endpoints --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file issue-body.md
+          else
+            gh issue create --title "PQ LAB endpoint probe failed $(date -u +%F)" --body-file issue-body.md --label lab-endpoints
+          fi

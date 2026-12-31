@@ -12,19 +12,11 @@ BIN="${PQ_LAB_BIN:-$ROOT/target/debug/pq-lab}"
 
 mkdir -p "$OUT/handshake" "$OUT/responses"
 
-python3 - "$CONFIG" <<'PY'
-import re, sys
-from pathlib import Path
-text = Path(sys.argv[1]).read_text()
-port = re.search(r'listen\s*=\s*"[^"]*:(\d+)"', text).group(1)
-print(port)
-PY
 PORT="$(python3 - "$CONFIG" <<'PY'
 import re, sys
 from pathlib import Path
 text = Path(sys.argv[1]).read_text()
-m = re.search(r'listen\s*=\s*"[^"]*:(\d+)"', text)
-print(m.group(1))
+print(re.search(r'listen\s*=\s*"[^"]*:(\d+)"', text).group(1))
 PY
 )"
 

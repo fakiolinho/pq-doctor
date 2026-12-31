@@ -15,7 +15,7 @@ use openssl::pkey::{KeyType, PKey};
 use openssl::sha::sha256;
 use openssl::ssl::{
     AlpnError, Ssl, SslAlert, SslContext, SslContextBuilder, SslFiletype, SslMethod, SslOptions,
-    SslVersion, SslVerifyMode,
+    SslVerifyMode, SslVersion,
 };
 use openssl::x509::X509;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -129,9 +129,7 @@ fn days_until(s: &str) -> i64 {
     }
 }
 
-fn sigalg_for_key(
-    key: &PKey<openssl::pkey::Public>,
-) -> Result<(&'static str, u16, &'static str)> {
+fn sigalg_for_key(key: &PKey<openssl::pkey::Public>) -> Result<(&'static str, u16, &'static str)> {
     if key.is_a(KeyType::ML_DSA_44) {
         return Ok(("ML-DSA-44", 0x0904, "ML-DSA-44"));
     }
@@ -145,21 +143,15 @@ fn sigalg_for_key(
         let ec = key.ec_key().context("reading EC public key")?;
         let curve = ec.group().curve_name();
         return match curve {
-            Some(Nid::X9_62_PRIME256V1) => Ok((
-                "ecdsa_secp256r1_sha256",
-                0x0403,
-                "ecdsa_secp256r1_sha256",
-            )),
-            Some(Nid::SECP384R1) => Ok((
-                "ecdsa_secp384r1_sha384",
-                0x0503,
-                "ecdsa_secp384r1_sha384",
-            )),
-            Some(Nid::SECP521R1) => Ok((
-                "ecdsa_secp521r1_sha512",
-                0x0603,
-                "ecdsa_secp521r1_sha512",
-            )),
+            Some(Nid::X9_62_PRIME256V1) => {
+                Ok(("ecdsa_secp256r1_sha256", 0x0403, "ecdsa_secp256r1_sha256"))
+            }
+            Some(Nid::SECP384R1) => {
+                Ok(("ecdsa_secp384r1_sha384", 0x0503, "ecdsa_secp384r1_sha384"))
+            }
+            Some(Nid::SECP521R1) => {
+                Ok(("ecdsa_secp521r1_sha512", 0x0603, "ecdsa_secp521r1_sha512"))
+            }
             _ => bail!("unsupported EC curve for a TLS server certificate"),
         };
     }
@@ -183,8 +175,10 @@ fn make_context(
         .context("setting minimum TLS version")?;
     b.set_max_proto_version(Some(SslVersion::TLS1_3))
         .context("setting maximum TLS version")?;
-    b.set_ciphersuites("TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256")
-        .context("setting TLS 1.3 cipher suites")?;
+    b.set_ciphersuites(
+        "TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256",
+    )
+    .context("setting TLS 1.3 cipher suites")?;
     b.set_groups_list(groups)
         .with_context(|| format!("setting groups {groups}"))?;
     b.set_sigalgs_list(sigalg_list)
@@ -351,10 +345,7 @@ pub struct TapStream {
 }
 
 impl TapStream {
-    pub fn new(
-        inner: TcpStream,
-        prefix: Vec<u8>,
-    ) -> (Self, TapSeen, TapSeen) {
+    pub fn new(inner: TcpStream, prefix: Vec<u8>) -> (Self, TapSeen, TapSeen) {
         let client_seen = Arc::new(Mutex::new(Vec::new()));
         let server_seen = Arc::new(Mutex::new(Vec::new()));
         (
@@ -423,16 +414,10 @@ impl AsyncWrite for TapStream {
         }
         res
     }
-    fn poll_flush(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<io::Result<()>> {
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.inner).poll_flush(cx)
     }
-    fn poll_shutdown(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<io::Result<()>> {
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.inner).poll_shutdown(cx)
     }
 }
@@ -456,9 +441,8 @@ fn handshake_messages(payload: &[u8]) -> Vec<(u8, Vec<u8>)> {
     let mut pos = 0;
     while pos + 4 <= hs.len() {
         let typ = hs[pos];
-        let len = ((hs[pos + 1] as usize) << 16)
-            | ((hs[pos + 2] as usize) << 8)
-            | hs[pos + 3] as usize;
+        let len =
+            ((hs[pos + 1] as usize) << 16) | ((hs[pos + 2] as usize) << 8) | hs[pos + 3] as usize;
         if pos + 4 + len > hs.len() {
             break;
         }
@@ -595,7 +579,7 @@ pub fn make_ssl(ctx: &SslContext) -> Result<Ssl, openssl::error::ErrorStack> {
 /// Read the first TLS record from a fresh connection: 5-byte header, then
 /// its payload. Returns None when it is not a TLS handshake record, is over
 /// the 16 KB cap, or closes early. The bytes are returned untouched.
-pub async fn read_first_record(stream: &mut TcpStream) -> Option<Vec<u8>> {
+pub async fn read_first_record<R: tokio::io::AsyncRead + Unpin>(stream: &mut R) -> Option<Vec<u8>> {
     use tokio::io::AsyncReadExt;
     let mut header = [0u8; 5];
     stream.read_exact(&mut header).await.ok()?;
@@ -644,10 +628,133 @@ fn _assert_alert_type(_: SslAlert) {}
 mod tests {
     use super::*;
 
+    const HELLOS: &[(&str, &[u8])] = &[
+        ("openssl", include_bytes!("../testdata/hellos/openssl.bin")),
+        ("go", include_bytes!("../testdata/hellos/go.bin")),
+        ("rustls", include_bytes!("../testdata/hellos/rustls.bin")),
+        (
+            "boringssl",
+            include_bytes!("../testdata/hellos/boringssl.bin"),
+        ),
+        ("browser", include_bytes!("../testdata/hellos/browser.bin")),
+    ];
+
     #[test]
     fn version_number_parsing() {
         let (maj, min, _) = openssl_version_number();
         assert!(maj >= 3, "OpenSSL 3+ expected, got {maj}.{min}");
         assert!(openssl_version_ok(), "OpenSSL 3.5+ required for tests");
+    }
+
+    #[test]
+    fn parses_captured_client_hellos() {
+        for (name, raw) in HELLOS {
+            assert_eq!(raw[0], 0x16, "{name}: handshake record");
+            let ch = client_hello_from_record(raw).unwrap_or_else(|| panic!("{name}: parse"));
+            assert_eq!(
+                ch.sni.as_deref(),
+                Some("hello.lab.postquantumindex.org"),
+                "{name}: SNI"
+            );
+            assert!(
+                ch.groups.contains(&0x11ec),
+                "{name}: X25519MLKEM768 in supported_groups"
+            );
+            assert!(
+                ch.versions.contains(&0x0304),
+                "{name}: TLS 1.3 in supported_versions"
+            );
+            assert!(!ch.ciphers.is_empty(), "{name}: cipher suites");
+            assert!(!ch.sig_algs.is_empty(), "{name}: signature algorithms");
+        }
+    }
+
+    #[test]
+    fn captured_hellos_have_expected_shapes() {
+        let openssl = client_hello_from_record(HELLOS[0].1).unwrap();
+        assert!(openssl
+            .sig_algs
+            .iter()
+            .any(|s| matches!(s, 0x0904..=0x0906)));
+        let go = client_hello_from_record(HELLOS[1].1).unwrap();
+        assert!(go.sig_algs_cert.is_some());
+        let bog = client_hello_from_record(HELLOS[3].1).unwrap();
+        assert!(
+            bog.ciphers
+                .iter()
+                .chain(&bog.exts)
+                .chain(&bog.raw_groups)
+                .any(|v| pq_doctor::parser::is_grease(*v)),
+            "BoringSSL sends GREASE"
+        );
+    }
+
+    #[tokio::test]
+    async fn hello_spanning_two_tcp_segments() {
+        let raw = HELLOS[0].1;
+        let (mut client, mut server) = tokio::io::duplex(64 * 1024);
+        let split = 100;
+        let first = raw[..split].to_vec();
+        let rest = raw[split..].to_vec();
+        let writer = tokio::spawn(async move {
+            use tokio::io::AsyncWriteExt;
+            client.write_all(&first).await.unwrap();
+            tokio::task::yield_now().await;
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            client.write_all(&rest).await.unwrap();
+            // Keep the writer open until the reader finishes.
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        });
+        let record = read_first_record(&mut server).await.expect("record");
+        assert_eq!(record, raw);
+        assert!(client_hello_from_record(&record).is_some());
+        writer.abort();
+    }
+
+    #[tokio::test]
+    async fn record_above_16k_is_rejected() {
+        let (mut client, mut server) = tokio::io::duplex(64 * 1024);
+        let writer = tokio::spawn(async move {
+            use tokio::io::AsyncWriteExt;
+            // TLS handshake header claiming 16 KB + 1 byte.
+            let mut header = vec![0x16, 0x03, 0x03, 0x40, 0x01];
+            header.extend(std::iter::repeat_n(0u8, 16 * 1024 + 1));
+            let _ = client.write_all(&header).await;
+        });
+        assert!(read_first_record(&mut server).await.is_none());
+        writer.abort();
+    }
+
+    #[tokio::test]
+    async fn non_handshake_first_record_is_rejected_without_reply() {
+        let (mut client, mut server) = tokio::io::duplex(4096);
+        let writer = tokio::spawn(async move {
+            use tokio::io::AsyncWriteExt;
+            // Application data record, not a TLS handshake.
+            let _ = client
+                .write_all(&[0x17, 0x03, 0x03, 0x00, 0x02, 0xaa, 0xbb])
+                .await;
+        });
+        assert!(read_first_record(&mut server).await.is_none());
+        writer.abort();
+    }
+
+    #[test]
+    fn hrr_wire_analysis() {
+        // Minimal ServerHello with HRR random, then no final ServerHello yet.
+        let mut hrr = Vec::new();
+        hrr.extend_from_slice(&[0x03, 0x03]);
+        hrr.extend_from_slice(&HRR_RANDOM);
+        hrr.push(0); // session id length
+        hrr.extend_from_slice(&[0x13, 0x02]); // cipher
+        hrr.push(0); // compression
+        hrr.extend_from_slice(&[0x00, 0x00]); // extensions
+        let mut hs = vec![0x02, 0, 0, hrr.len() as u8];
+        hs.extend_from_slice(&hrr);
+        let mut rec = vec![0x16, 0x03, 0x03, 0x00, hs.len() as u8];
+        rec.extend_from_slice(&hs);
+        let w = analyze_wire(&[], &rec);
+        assert!(w.hrr);
+        assert!(w.version.is_none());
     }
 }

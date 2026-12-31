@@ -72,7 +72,8 @@ pub fn build_handshake(
     tls: &EndpointTls,
 ) -> HandshakeJson {
     use pq_doctor::parser::{
-        cipher_suite_name, codepoint_label, group_name, protocol_version_name, signature_scheme_name,
+        cipher_suite_name, codepoint_label, group_name, protocol_version_name,
+        signature_scheme_name,
     };
 
     let group_code = wire.group.unwrap_or(0);
@@ -112,16 +113,9 @@ pub fn build_handshake(
         alpn: ch.alpn_protocols(),
     };
 
-    let groups: Vec<String> = ch
-        .groups
-        .iter()
-        .map(|g| group_name(*g))
-        .collect();
+    let groups: Vec<String> = ch.groups.iter().map(|g| group_name(*g)).collect();
     let shares: Vec<String> = ch.shares.iter().map(|g| group_name(*g)).collect();
-    let mldsa_offered = ch
-        .sig_algs
-        .iter()
-        .any(|s| matches!(s, 0x0904..=0x0906));
+    let mldsa_offered = ch.sig_algs.iter().any(|s| matches!(s, 0x0904..=0x0906));
     let negotiated_name = group_name(group_code);
 
     let mut checks = BTreeMap::new();

@@ -1,0 +1,8 @@
+# OpenSSL verify: leaf for evil.example signed by the test intermediate
+O=TEST, CN=evil.example
+error 47 at 0 depth lookup: permitted subtree violation
+error /var/folders/t7/l99vc0ds0y76v58240qpl08w0000gn/T/tmp.9NtGo47R9d/evil.pem: verification failed
+# OpenSSL verify: leaf for mixed.lab.postquantumindex.org (same intermediate)
+/var/folders/t7/l99vc0ds0y76v58240qpl08w0000gn/T/tmp.9NtGo47R9d/good.pem: OK
+Go verify evil.example: REJECTED: x509: a root or intermediate certificate is not authorized to sign for this name: DNS name "evil.example" is not permitted by any constraint
+Go verify mixed.lab.postquantumindex.org: OK

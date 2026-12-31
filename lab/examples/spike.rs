@@ -26,8 +26,10 @@ fn build_ctx(cert: &str, key: &str, groups: &str, sigalgs: &str) -> Arc<SslConte
     let mut b = SslContextBuilder::new(SslMethod::tls_server()).expect("tls_server");
     b.set_min_proto_version(Some(SslVersion::TLS1_3)).unwrap();
     b.set_max_proto_version(Some(SslVersion::TLS1_3)).unwrap();
-    b.set_ciphersuites("TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256")
-        .unwrap();
+    b.set_ciphersuites(
+        "TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256",
+    )
+    .unwrap();
     b.set_groups_list(groups).unwrap();
     b.set_sigalgs_list(sigalgs).unwrap();
     b.set_certificate_chain_file(cert).unwrap();

@@ -3438,9 +3438,9 @@ mod tests {
         assert!(j.starts_with("t13d1515h2_8daaf6152771_"), "{j}");
         // ALPN that isn't alphanumeric, and none at all.
         let mut ch = ch;
-        ch.alpn = Some(vec![0x30, 0xab]);
+        ch.alpn = vec![vec![0x30, 0xab]];
         assert!(ja4(&ch).starts_with("t13d15153b_"));
-        ch.alpn = None;
+        ch.alpn.clear();
         assert!(ja4(&ch).starts_with("t13d151500_"));
         ch.ciphers.clear();
         assert!(ja4(&ch).contains("_000000000000_"));

@@ -1,0 +1,14 @@
+[Unit]
+Description=Reissue PQ LAB test CA leaves (30 day validity)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/sbin/pq-lab-renew-leaves.sh
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/etc/pq-lab/leaves

@@ -15,7 +15,7 @@ COPY . .
 RUN if [ -n "$PQ_DOCTOR_BINARY" ]; then cp "$PQ_DOCTOR_BINARY" /pq-doctor; else \
       target="$(uname -m)-unknown-linux-musl" \
       && rustup target add "$target" \
-      && cargo build --release --locked --target "$target" \
+      && cargo build --release --locked -p pq-doctor --target "$target" \
       && cp "target/$target/release/pq-doctor" /pq-doctor; \
     fi \
     && /pq-doctor --version

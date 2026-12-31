@@ -42,10 +42,12 @@ impl Config {
             .parse()
             .with_context(|| format!("listen is not an IP:port socket address: {}", self.listen))?;
         let _ = listen;
-        let metrics: SocketAddr = self
-            .metrics_listen
-            .parse()
-            .with_context(|| format!("metrics_listen is not an IP:port socket address: {}", self.metrics_listen))?;
+        let metrics: SocketAddr = self.metrics_listen.parse().with_context(|| {
+            format!(
+                "metrics_listen is not an IP:port socket address: {}",
+                self.metrics_listen
+            )
+        })?;
         if !metrics.ip().is_loopback() {
             bail!("metrics_listen must be loopback only, got {}", metrics.ip());
         }
@@ -73,7 +75,10 @@ impl Config {
             .filter_map(Result::ok)
             .any(|e| e.path().extension().is_some_and(|x| x == "pem"));
         if !has_root {
-            bail!("roots_dir holds no .pem root certificates: {}", self.roots_dir.display());
+            bail!(
+                "roots_dir holds no .pem root certificates: {}",
+                self.roots_dir.display()
+            );
         }
         for (label, path) in [
             ("status_file", &self.status_file),
@@ -84,7 +89,10 @@ impl Config {
                 .filter(|p| !p.as_os_str().is_empty())
                 .unwrap_or_else(|| Path::new("."));
             if !parent.is_dir() {
-                bail!("{label} parent directory does not exist: {}", parent.display());
+                bail!(
+                    "{label} parent directory does not exist: {}",
+                    parent.display()
+                );
             }
         }
         Ok(())

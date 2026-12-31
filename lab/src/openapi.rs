@@ -343,13 +343,55 @@ pub fn build_openapi() -> Value {
                 }
             };
         set_media_example("/", "get", "200", "application/json", ex_hello.clone());
-        set_media_example("/hello.json", "get", "200", "application/json", ex_hello.clone());
-        set_media_example("/healthz", "get", "200", "text/plain", json!(EX_HEALTHZ.trim()));
-        set_media_example("/readyz", "get", "200", "application/json", ex_ready.clone());
-        set_media_example("/readyz", "get", "503", "application/json", ex_ready503.clone());
-        set_media_example("/version", "get", "200", "application/json", ex_version.clone());
-        set_media_example("/status", "get", "200", "application/json", ex_status.clone());
-        set_media_example("/roots/", "get", "200", "application/json", ex_roots.clone());
+        set_media_example(
+            "/hello.json",
+            "get",
+            "200",
+            "application/json",
+            ex_hello.clone(),
+        );
+        set_media_example(
+            "/healthz",
+            "get",
+            "200",
+            "text/plain",
+            json!(EX_HEALTHZ.trim()),
+        );
+        set_media_example(
+            "/readyz",
+            "get",
+            "200",
+            "application/json",
+            ex_ready.clone(),
+        );
+        set_media_example(
+            "/readyz",
+            "get",
+            "503",
+            "application/json",
+            ex_ready503.clone(),
+        );
+        set_media_example(
+            "/version",
+            "get",
+            "200",
+            "application/json",
+            ex_version.clone(),
+        );
+        set_media_example(
+            "/status",
+            "get",
+            "200",
+            "application/json",
+            ex_status.clone(),
+        );
+        set_media_example(
+            "/roots/",
+            "get",
+            "200",
+            "application/json",
+            ex_roots.clone(),
+        );
         for (path, method) in [
             ("/", "get"),
             ("/hello.json", "get"),
