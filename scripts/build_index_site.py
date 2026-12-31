@@ -6193,7 +6193,7 @@ def render_llms_full(
 def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str, Any], latest: dict[str, Any]) -> str:
     attribution = config.get("attribution", "Post-Quantum Index, pq-doctor and HelloWorld PC")
     license_name = config.get("data_license", "CC BY 4.0")
-    history = sorted((lib.RESULTS_DIR / "history").glob("*.json")) if (lib.RESULTS_DIR / "history").exists() else []
+    history = sorted((lib.RESULTS_DIR / "history").glob("*.json"), reverse=True) if (lib.RESULTS_DIR / "history").exists() else []
     parts = [
         '<div class="eyebrow">Open data</div>',
         "<h1>Download and cite the index</h1>",

@@ -3183,6 +3183,16 @@ class IndexTests(unittest.TestCase):
         css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".lab-url-link {", css)
 
+    def test_data_page_history_is_latest_first(self):
+        import re
+        import build_index_site
+
+        latest = lib.load_results()
+        page = build_index_site.render_data([], "https://postquantumindex.org/", lib.load_config(), latest)
+        files = re.findall(r'href="/data/history/(\d{4}-\d{2}-\d{2}\.json)"', page)
+        self.assertGreater(len(files), 1)
+        self.assertEqual(files, sorted(files, reverse=True))
+
     def test_built_site_bibtex_keys_are_unique_except_dataset(self):
         import html as html_lib
         import re
