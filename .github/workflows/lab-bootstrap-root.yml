@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           STAGE="$(mktemp -d)"
           install -m 0755 dist/pq-lab-linux-x86_64 "$STAGE/pq-lab"
-          cp dist/SHA256SUMS "$STAGE/SHA256SUMS"
+          printf '%s  pq-lab\n' "$(awk '{print $1}' dist/SHA256SUMS)" > "$STAGE/SHA256SUMS"
           cp lab/hostnames.json lab/config.example.toml "$STAGE/"
           mkdir -p "$STAGE/roots"; cp lab/testca/roots/*.pem "$STAGE/roots/"
           cp lab/deploy/provision.sh lab/deploy/certbot-deploy.sh lab/deploy/issue-public-cert.sh \
