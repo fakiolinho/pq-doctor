@@ -1835,6 +1835,18 @@ class IndexTests(unittest.TestCase):
             "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
             software_product_block,
         )
+        software_version = build_index_site.render_version(p, "1.0", [p], results, [], software_only, now, base)
+        software_version_block = block(software_version)
+        software_version_plain = code_text(software_version_block, "plain")
+        self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo 1.0, server, default.", software_version_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/demo/1.0/", software_version_plain)
+        software_version_bib = code_text(software_version_block, "bibtex")
+        self.assertNotIn("doi = {", software_version_bib)
+        self.assertNotIn("25815052", software_version_bib)
+        self.assertIn(
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            software_version_block,
+        )
         software_report = build_index_site.render_report([], report, {}, base, software_only)
         software_report_block = block(software_report)
         self.assertIn(
@@ -1863,10 +1875,19 @@ class IndexTests(unittest.TestCase):
         self.assertIn("https://doi.org/10.1234/example.software", doi_data_block)
         doi_data_bib = code_text(doi_data_block, "bibtex")
         self.assertIn("doi = {10.1234/example.dataset}", doi_data_bib)
+        self.assertIn("publisher = {Zenodo}", doi_data_bib)
+        self.assertNotIn("publisher = {HelloWorld PC}", doi_data_bib)
         self.assertNotIn("10.1234/example.software", doi_data_bib)
         doi_data_plain = code_text(doi_data_block, "plain")
         self.assertIn("https://doi.org/10.1234/example.dataset", doi_data_plain)
         self.assertNotIn("10.1234/example.software", doi_data_plain)
+        doi_version = build_index_site.render_version(p, "1.0", [p], results, [], doi_config, now, base)
+        doi_version_bib = code_text(block(doi_version), "bibtex")
+        self.assertNotIn("doi = {", doi_version_bib)
+        self.assertIn(
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 39c0c9e76c82}",
+            doi_version_bib,
+        )
 
         software_data = build_index_site.render_data([p], base, software_only, latest)
         software_data_block = block(software_data)
@@ -1875,6 +1896,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("25815052", software_data_plain)
         self.assertNotIn("doi = {", software_data_bib)
         self.assertNotIn("25815052", software_data_bib)
+        self.assertIn("publisher = {HelloWorld PC}", software_data_bib)
 
         scripts = re.findall(r'<script type="application/ld\+json">(.*?)</script>', data_page, re.S)
         self.assertTrue(scripts)
@@ -1886,6 +1908,7 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(dataset["creator"]["@type"], "Person")
         self.assertEqual(dataset["creator"]["@id"], "https://orcid.org/0009-0007-8176-5388")
         self.assertEqual(dataset["creator"]["name"], "Marios Fakiolas")
+        self.assertEqual(dataset["creator"]["affiliation"]["name"], "HelloWorld PC")
         self.assertEqual(dataset["dateModified"], "2026-12-30T13:36:47Z")
         self.assertNotIn("identifier", dataset)
         self.assertGreaterEqual(len(dataset["distribution"]), 2)
@@ -1902,6 +1925,8 @@ class IndexTests(unittest.TestCase):
             item for item in json.loads(doi_scripts[-1])["@graph"] if item.get("@type") == "Dataset"
         )
         self.assertEqual(doi_dataset["identifier"], "https://doi.org/10.1234/example.dataset")
+        self.assertEqual(doi_dataset["publisher"]["name"], "Zenodo")
+        self.assertEqual(doi_dataset["creator"]["affiliation"]["name"], "HelloWorld PC")
         self.assertNotIn("10.1234/example.software", json.dumps(doi_dataset))
         software_scripts = re.findall(r'<script type="application/ld\+json">(.*?)</script>', software_data, re.S)
         software_dataset = next(
@@ -1948,6 +1973,7 @@ class IndexTests(unittest.TestCase):
             build_index_site.render_overview([p], latest, results, config, now, base),
             build_index_site.render_data([p], base, config, latest),
             build_index_site.render_product_page(p, [p], results, config, now, base),
+            build_index_site.render_version(p, "1.0", [p], results, [], config, now, base),
             build_index_site.render_report([], report, {}, base, config),
         ]
         for page in pages:
@@ -1960,7 +1986,7 @@ class IndexTests(unittest.TestCase):
             bib_text = html_lib.unescape(re.sub(r"<[^>]+>", "", bib.group(1)))
             self.assertNotIn("25815052", bib_text)
             self.assertNotIn("doi = {", bib_text)
-        self.assertEqual(pages[3].count('name="citation_doi"'), 0)
+        self.assertEqual(pages[4].count('name="citation_doi"'), 0)
         how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
         software_bib = how.split("```bibtex", 1)[1].split("```", 1)[0]
         self.assertIn("doi = {10.5281/zenodo.25815052}", software_bib)

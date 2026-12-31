@@ -794,6 +794,10 @@ def normalize_doi(value: Any) -> str:
     return text.strip()
 
 
+def dataset_publisher(dataset_doi: Any = "") -> str:
+    return "Zenodo" if normalize_doi(dataset_doi) else "HelloWorld PC"
+
+
 def citation_note(snapshot_date: str, short_sha: str, dataset_doi: Any = "") -> str:
     doi = normalize_doi(dataset_doi)
     if doi:
@@ -846,7 +850,7 @@ def dataset_bibtex(
         f"  author = {{{AUTHOR_BIBTEX}}},\n"
         f"  title = {{{bibtex_value(title)}}},\n"
         f"  year = {{{year}}},\n"
-        f"  publisher = {{HelloWorld PC}},\n"
+        f"  publisher = {{{dataset_publisher(doi_value)}}},\n"
         f"  url = {{{url}}},\n"
         + (f"  doi = {{{doi_value}}},\n" if doi_value else "")
         + f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
@@ -915,26 +919,33 @@ def render_cite_section(
     return "".join(parts)
 
 
-def product_citation_values(product: dict[str, Any], results: dict[str, dict[str, Any]], site_base: str, *, dataset_doi: Any = "") -> tuple[str, str]:
+def product_citation_values(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+    site_base: str,
+    *,
+    dataset_doi: Any = "",
+    version: str | None = None,
+) -> tuple[str, str]:
     snapshot_date, short_sha = citation_snapshot()
-    latest_version = lib.latest_version(product)
+    target_version = version or lib.latest_version(product)
     chosen_case: dict[str, Any] | None = None
-    if latest_version:
-        version_cases = lib.cases_for_version(product, latest_version)
+    if target_version:
+        version_cases = lib.cases_for_version(product, target_version)
         chosen_case = next((c for c in version_cases if lib.case_key(product, c) in results), None)
         if chosen_case is None and version_cases:
             chosen_case = version_cases[0]
-    version = latest_version or "unknown"
+    version_label = target_version or "unknown"
     role = str((chosen_case or {}).get("role") or "default")
     config_name = str((chosen_case or {}).get("config") or "default")
-    subject = f"{product['name']} {version}, {role}, {config_name}"
-    path = version_url(product, latest_version) if latest_version else product_latest_url(product)
+    subject = f"{product['name']} {version_label}, {role}, {config_name}"
+    path = version_url(product, target_version) if target_version else product_latest_url(product)
     url = f"{site_base.rstrip('/')}{path}"
     title = f"Post-Quantum Index: {subject}"
     year = citation_year(snapshot_date)
     plain = f"{AUTHOR_CITE} ({year}). {title}. Snapshot {snapshot_date}, sha256 {short_sha}. {url}"
     bib = row_bibtex(
-        bibtex_key("pqindex", product["id"], version, role, config_name),
+        bibtex_key("pqindex", product["id"], version_label, role, config_name),
         url,
         snapshot_date,
         short_sha,
@@ -3428,6 +3439,23 @@ def render_version(
         )
     )
 
+    version_dataset_doi = normalize_doi(config.get("dataset_doi"))
+    cite_plain, cite_bibtex = product_citation_values(
+        product,
+        results,
+        site_base,
+        dataset_doi=version_dataset_doi,
+        version=version,
+    )
+    parts.append(render_cite_section(
+        plain_text=cite_plain,
+        bibtex=cite_bibtex,
+        cff_href="/data/CITATION.cff",
+        dataset_doi=version_dataset_doi,
+        software_doi=config.get("software_doi"),
+        copy_prefix=f"cite-{product['id']}-{version}",
+        include_software_link=True,
+    ))
     description_text = (
         f"{sentence} Scope: transaction signatures; the probe signs a test message with a throwaway key."
         if signing_product
@@ -5167,7 +5195,11 @@ def render_data(products: list[dict[str, Any]], site_base: str, config: dict[str
             "url": ORCID_URL,
             "affiliation": {"@type": "Organization", "name": "HelloWorld PC", "url": "https://helloworldpc.com/"},
         },
-        "publisher": {"@id": f"{site_base.rstrip('/')}/#organization"},
+        "publisher": (
+            {"@type": "Organization", "name": "Zenodo", "url": "https://zenodo.org/"}
+            if dataset_doi
+            else {"@id": f"{site_base.rstrip('/')}/#organization"}
+        ),
         "isAccessibleForFree": True,
         "dateModified": str(latest.get("generated_at") or snapshot_date),
         "keywords": ["post-quantum cryptography", "ML-KEM", "ML-DSA", "TLS", "SSH", "cryptographic inventory"],
