@@ -47,9 +47,19 @@ pub fn gate_sentence(g: &crate::report::Gate) -> String {
             .collect::<Vec<_>>()
             .join("; ")
     };
+    let reasons = if g.reasons.is_empty() {
+        "none".to_string()
+    } else {
+        g.reasons.join(", ")
+    };
+    let nist_rows = if g.nist_disallowed_rows.is_empty() {
+        "none".to_string()
+    } else {
+        g.nist_disallowed_rows.join("; ")
+    };
     format!(
-        "Gate: result {}; exit_code {}; flags [{}]; min_coverage {}; unreachable [{}]; allowed_unreachable {}; partly_ready_rows {}.",
-        g.result, g.exit_code, flags, min, unreachable, g.allowed_unreachable, g.partly_ready_rows
+        "Gate: result {}; exit_code {}; flags [{}]; min_coverage {}; unreachable [{}]; allowed_unreachable {}; partly_ready_rows {}; reasons [{}]; nist_disallowed_rows [{}].",
+        g.result, g.exit_code, flags, min, unreachable, g.allowed_unreachable, g.partly_ready_rows, reasons, nist_rows
     )
 }
 
@@ -64,10 +74,28 @@ pub fn markdown(r: &Report) -> String {
     match r.profile.as_str() {
         "cnsa2" => o.push("Profile: CNSA 2.0 (only ML-KEM-1024 key exchange is PQ ready)  ".into()),
         "fips" => o.push("Profile: FIPS 203 (final ML-KEM with handshake/config evidence; not a CMVP certification)  ".into()),
+        "nist" => {
+            let as_of = r
+                .nist
+                .as_ref()
+                .and_then(|n| n.get("as_of"))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(crate::nist::current_as_of);
+            o.push(format!("Profile: NIST · as of {as_of}  "));
+        }
         "mixed" => {
             o.push("Profile: mixed (the reports were judged under different profiles)  ".into())
         }
         _ => {}
+    }
+    if let Some(warning) = r
+        .nist_catalog
+        .as_ref()
+        .and_then(|c| c.get("warning"))
+        .and_then(Value::as_str)
+    {
+        o.push(format!("{warning}  "));
     }
     let c = &r.counts;
     if let Some(p) = r.coverage.percent {
@@ -153,10 +181,19 @@ pub fn markdown(r: &Report) -> String {
         o.push(crate::nist::closing_line(&r.findings));
     }
     if let Some(x) = &r.exposure {
-        o.extend(crate::exposure::markdown(
+        let nist = (r.profile == "nist").then(|| {
+            r.nist_catalog
+                .as_ref()
+                .and_then(|c| c.get("dataset_version"))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(crate::nist::catalog_version)
+        });
+        o.extend(crate::exposure::markdown_for(
             x,
             r.generated_at_unix as i64,
             &|s| cell(s),
+            nist.as_deref(),
         ));
     }
     o.join("\n") + "\n"
@@ -230,6 +267,26 @@ fn action_text(f: &Finding) -> String {
 /// state, then the rows that need attention with their concrete next step.
 pub fn github_summary(r: &Report) -> String {
     let mut o = vec![format!("## pq-doctor · {}", cell(&r.scope)), String::new()];
+    if r.profile == "nist" {
+        let as_of = r
+            .nist
+            .as_ref()
+            .and_then(|n| n.get("as_of"))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(crate::nist::current_as_of);
+        o.push(format!("_NIST profile · as of {as_of}_"));
+        o.push(String::new());
+    }
+    if let Some(warning) = r
+        .nist_catalog
+        .as_ref()
+        .and_then(|c| c.get("warning"))
+        .and_then(Value::as_str)
+    {
+        o.push(format!("**{warning}**"));
+        o.push(String::new());
+    }
     let c = &r.counts;
     if let Some(p) = r.coverage.percent {
         let mut parts = Vec::new();
@@ -565,10 +622,21 @@ pub fn sarif(r: &Report) -> Value {
         "asset": asset,
         "hostname": r.identity.hostname,
         "os": r.identity.os,
+        "profile": r.profile,
         "coverage": r.coverage
     });
     if let Some(g) = &r.gate {
         run_props["gate"] = json!(g);
+    }
+    if let Some(nist) = &r.nist {
+        let mut nist = nist.clone();
+        if let Some(as_of) = nist.get("as_of").and_then(Value::as_str) {
+            nist["label"] = json!(format!("as of {as_of}"));
+        }
+        run_props["nist"] = nist;
+    }
+    if let Some(catalog) = &r.nist_catalog {
+        run_props["nist_catalog"] = catalog.clone();
     }
     json!({
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",

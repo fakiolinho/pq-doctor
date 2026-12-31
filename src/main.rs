@@ -41,6 +41,7 @@ mod logs;
 mod mcp;
 mod mesh;
 mod net;
+#[path = "nist_cli.rs"]
 mod nist;
 mod nomad;
 mod openssl;
@@ -963,6 +964,17 @@ impl Cli {
             return Err(top.clone().error(
                 ErrorKind::ArgumentConflict,
                 "`pq-doctor code` grades source crypto use directly; --profile cnsa2 or fips is not applicable (use --profile nist for the NIST classical tier)",
+            ));
+        }
+        if self.as_of.is_some() && self.profile != profile::Profile::Nist {
+            return Err(top
+                .clone()
+                .error(ErrorKind::ArgumentConflict, "--as-of needs --profile nist"));
+        }
+        if self.nist_catalog.is_some() && self.profile != profile::Profile::Nist {
+            return Err(top.clone().error(
+                ErrorKind::ArgumentConflict,
+                "--nist-catalog needs --profile nist",
             ));
         }
         if matches!(self.command, Some(Cmd::Mcp))
@@ -2037,6 +2049,7 @@ fn emit_with_opts(
         }
         None => (footer, summary),
     };
+    report::assign_ids(&mut findings);
     let coverage = coverage.unwrap_or_else(|| Coverage::of(&findings));
     let gate = evaluate_gate(
         cli.strict,
@@ -2301,6 +2314,20 @@ fn gate_flags(strict: bool, strict_partial: bool, min_coverage: Option<u8>) -> V
     flags
 }
 
+fn gate_nist_row_label(f: &Finding) -> String {
+    if !f.id.is_empty() {
+        return f.id.clone();
+    }
+    if let Some(at) = f.detail.find(" at ") {
+        let rest = &f.detail[at + 4..];
+        let path = rest.split(':').next().unwrap_or("").trim();
+        if !path.is_empty() {
+            return format!("{} ({path})", f.layer);
+        }
+    }
+    f.layer.clone()
+}
+
 fn evaluate_gate(
     strict: bool,
     strict_partial: bool,
@@ -2325,6 +2352,8 @@ fn evaluate_gate(
             allowed_unreachable: allow_unreachable,
             partly_ready_rows,
             failed_rows: Vec::new(),
+            nist_disallowed_rows: Vec::new(),
+            reasons: Vec::new(),
         };
     }
     let not_ready: Vec<&Finding> = findings
@@ -2343,29 +2372,35 @@ fn evaluate_gate(
     } else {
         Vec::new()
     };
+    let nist_disallowed_rows: Vec<String> = nist_disallowed
+        .iter()
+        .map(|f| gate_nist_row_label(f))
+        .collect();
     let strict_fail = strict_like && (!not_ready.is_empty() || !nist_disallowed.is_empty());
     let strict_partial_fail = strict_partial && !partial.is_empty();
     let coverage_fail = min_coverage.is_some_and(|m| coverage.below(m));
     let fail = strict_fail || strict_partial_fail || coverage_fail;
+    let pq_reason = (strict_like && !not_ready.is_empty())
+        || (strict_partial && !partial.is_empty())
+        || coverage_fail;
+    let nist_reason = strict_like && !nist_disallowed.is_empty();
+    let mut reasons: Vec<String> = Vec::new();
+    if pq_reason {
+        reasons.push("post_quantum".into());
+    }
+    if nist_reason {
+        reasons.push("nist_disallowed".into());
+    }
     let mut failed_rows: Vec<String> = Vec::new();
     if fail {
         if strict_partial && (strict_fail || strict_partial_fail) {
             failed_rows = findings
                 .iter()
-                .filter(|f| {
-                    matches!(f.status, Status::NotPq | Status::Partial)
-                        || nist::finding_disallowed(f)
-                })
+                .filter(|f| matches!(f.status, Status::NotPq | Status::Partial))
                 .map(|f| f.layer.clone())
                 .collect();
         } else if strict_fail {
-            let mut rows: Vec<String> = not_ready.iter().map(|f| f.layer.clone()).collect();
-            for f in &nist_disallowed {
-                if !rows.contains(&f.layer) {
-                    rows.push(f.layer.clone());
-                }
-            }
-            failed_rows = rows;
+            failed_rows = not_ready.iter().map(|f| f.layer.clone()).collect();
         } else if coverage_fail {
             failed_rows = findings
                 .iter()
@@ -2403,9 +2438,10 @@ fn evaluate_gate(
         allowed_unreachable: allow_unreachable,
         partly_ready_rows,
         failed_rows,
+        nist_disallowed_rows,
+        reasons,
     }
 }
-
 fn gate_for_cli(cli: &Cli, findings: &[Finding], coverage: &Coverage) -> crate::report::Gate {
     let unreachable = unreachable_targets(&cli.declared_targets, findings);
     evaluate_gate(
@@ -2470,7 +2506,21 @@ fn gate_lines(
                 .iter()
                 .filter(|f| f.status == Status::Partial)
                 .count();
-            if gate.flags.iter().any(|f| f == "strict-partial") && (not_ready > 0 || partial > 0) {
+            if gate.reasons.iter().any(|r| r == "nist_disallowed")
+                && gate
+                    .flags
+                    .iter()
+                    .any(|f| f == "strict" || f == "strict-partial")
+            {
+                lines.push(format!(
+                    "NIST tier disallowed (exit 2): {} row{}: {}. --strict --profile nist fails on rows disallowed for new use on that date.",
+                    gate.nist_disallowed_rows.len(),
+                    if gate.nist_disallowed_rows.len() == 1 { "" } else { "s" },
+                    list_failed_rows(&gate.nist_disallowed_rows)
+                ));
+            } else if gate.flags.iter().any(|f| f == "strict-partial")
+                && (not_ready > 0 || partial > 0)
+            {
                 let mut counts = Vec::new();
                 if not_ready > 0 {
                     counts.push(format!("{not_ready} not ready"));
@@ -2496,23 +2546,12 @@ fn gate_lines(
             } else if gate.flags.iter().any(|f| f == "strict")
                 && (not_ready > 0 || !gate.failed_rows.is_empty())
             {
-                let nist = profile::current() == profile::Profile::Nist
-                    && findings.iter().any(nist::finding_disallowed);
-                if nist {
-                    lines.push(format!(
-                        "NIST tier disallowed (exit 2): {} row{}: {}. --strict --profile nist fails on rows disallowed for new use on that date.",
-                        gate.failed_rows.len(),
-                        if gate.failed_rows.len() == 1 { "" } else { "s" },
-                        list_failed_rows(&gate.failed_rows)
-                    ));
-                } else {
-                    lines.push(format!(
-                        "Not PQ ready (exit 2): {} row{}: {}. --strict fails on rows that are not PQ ready.",
-                        gate.failed_rows.len(),
-                        if gate.failed_rows.len() == 1 { "" } else { "s" },
-                        list_failed_rows(&gate.failed_rows)
-                    ));
-                }
+                lines.push(format!(
+                    "Not PQ ready (exit 2): {} row{}: {}. --strict fails on rows that are not PQ ready.",
+                    gate.failed_rows.len(),
+                    if gate.failed_rows.len() == 1 { "" } else { "s" },
+                    list_failed_rows(&gate.failed_rows)
+                ));
             } else if let Some(m) = gate.min_coverage.filter(|m| coverage.below(*m)) {
                 let p = coverage.percent.unwrap_or(0);
                 lines.push(format!(
@@ -5183,6 +5222,7 @@ fn run(mut cli: Cli, timeout: Duration) -> Result<ExitCode> {
             }
             let coverage = Coverage::of(&findings);
             mark_declared(&mut findings, &cli.declared_targets);
+            report::assign_ids(&mut findings);
             let unreachable = unreachable_targets(&cli.declared_targets, &findings);
             let gate = evaluate_gate(
                 cli.strict,

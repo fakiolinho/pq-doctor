@@ -88,6 +88,14 @@ const STATUSES: [&str; 5] = ["pq", "partial", "not_pq", "unknown", "info"];
 /// alongside the fleet totals.
 pub fn report_with_assets(r: &Report, assets: &[Asset]) -> String {
     let mut out = String::new();
+    if let Some(warning) = r
+        .nist_catalog
+        .as_ref()
+        .and_then(|c| c.get("warning"))
+        .and_then(serde_json::Value::as_str)
+    {
+        let _ = writeln!(out, "# WARNING: {warning}");
+    }
     let scope = r.scope.as_str();
     let asset = r.identity.asset.as_str();
     let profile = r.profile.as_str();

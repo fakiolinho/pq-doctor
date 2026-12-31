@@ -1040,7 +1040,19 @@ pub fn render(report: &Value, meta: &Meta) -> String {
         meta,
         report.get("labels"),
         str_at(report, "profile"),
+        report.get("nist"),
     ));
+    if let Some(warning) = report
+        .get("nist_catalog")
+        .and_then(|c| c.get("warning"))
+        .and_then(Value::as_str)
+    {
+        let _ = write!(
+            out,
+            "<div class=\"mx-auto max-w-6xl px-4 pt-4 sm:px-6 lg:px-8\"><p role=\"alert\" class=\"rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-500/30\">{}</p></div>",
+            escape(warning)
+        );
+    }
     out.push_str(&summary_card(report, scope, &rows, &c));
     if let Some(fm) = &meta.fleet {
         out.push_str(&assets_table(report, fm));
@@ -1077,19 +1089,33 @@ fn header(
     meta: &Meta,
     labels: Option<&Value>,
     profile: &str,
+    nist: Option<&Value>,
 ) -> String {
     let (when, iso) = utc(generated);
     let mut facts = Vec::new();
     // `--profile cnsa2` (or a fleet of mixed ones): say what PQ ready means.
-    let profile = match profile {
+    let profile_label = match profile {
         "cnsa2" => Some("CNSA 2.0"),
+        "nist" => Some("NIST"),
         "mixed" => Some("mixed"),
         _ => None,
     };
-    if let Some(p) = profile {
+    if let Some(p) = profile_label {
         facts.push(format!(
             "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">Profile</dt><dd class=\"font-medium\">{p}</dd></div>"
         ));
+    }
+    if profile == "nist" {
+        let as_of = nist
+            .and_then(|n| n.get("as_of"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if !as_of.is_empty() {
+            facts.push(format!(
+                "<div><dt class=\"text-zinc-500 dark:text-zinc-400\">NIST</dt><dd class=\"font-medium\">as of {}</dd></div>",
+                escape(as_of)
+            ));
+        }
     }
     if let Some(h) = &meta.host {
         facts.push(format!(
@@ -1205,6 +1231,18 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
     };
     let eyebrow = match str_at(report, "profile") {
         "cnsa2" => format!("{eyebrow} · CNSA 2.0 profile"),
+        "nist" => {
+            let as_of = report
+                .get("nist")
+                .and_then(|n| n.get("as_of"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if as_of.is_empty() {
+                format!("{eyebrow} · NIST profile")
+            } else {
+                format!("{eyebrow} · NIST profile · as of {as_of}")
+            }
+        }
         "mixed" => format!("{eyebrow} · mixed profiles"),
         _ => eyebrow,
     };
@@ -1318,7 +1356,7 @@ fn summary_card(report: &Value, scope: &str, rows: &[Row], c: &[usize; 5]) -> St
         );
     }
     if let Some(x) = report.get("exposure").filter(|x| x.is_object()) {
-        out.push_str(&exposure_html(x));
+        out.push_str(&exposure_html(x, nist_context(report).as_deref()));
     }
     out.push_str("</div></section>\n");
     out
@@ -1453,7 +1491,7 @@ fn fleet_card(report: &Value, rows: &[Row], c: &[usize; 5], eyebrow: &str, cov: 
         let _ = write!(
             out,
             "<details class=\"mt-6 border-t border-zinc-200/80 pt-4 dark:border-white/10\"><summary class=\"cursor-pointer text-sm font-semibold text-zinc-900 dark:text-zinc-100\">Classical public-key exposure <span class=\"font-normal text-zinc-500 dark:text-zinc-400\">(an inventory)</span></summary>{}</details>",
-            exposure_html(x)
+            exposure_html(x, nist_context(report).as_deref())
         );
     }
     out.push_str("</div></section>\n");
@@ -1550,9 +1588,23 @@ fn cause_html(n: usize, x: &Value, rows: &[Row]) -> String {
     out
 }
 
+fn nist_context(report: &Value) -> Option<String> {
+    if str_at(report, "profile") != "nist" {
+        return None;
+    }
+    Some(
+        report
+            .get("nist_catalog")
+            .and_then(|c| c.get("dataset_version"))
+            .and_then(Value::as_str)
+            .unwrap_or(crate::nist::VENDORED_DATASET_VERSION)
+            .to_string(),
+    )
+}
+
 /// The classical public-key exposure: per algorithm, the rows using it;
 /// the certificates with key and expiry. Neutral: what is in use.
-fn exposure_html(x: &Value) -> String {
+fn exposure_html(x: &Value, nist: Option<&str>) -> String {
     let empty = Vec::new();
     let list = |k: &str| x.get(k).and_then(Value::as_array).unwrap_or(&empty);
     let rows = |u: &Value| -> String {
@@ -1590,12 +1642,26 @@ fn exposure_html(x: &Value) -> String {
     };
     let mut out = String::from("<div class=\"mt-6 border-t border-zinc-200/80 pt-5 dark:border-white/10\"><h2 id=\"exposure\" class=\"mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100\">Classical public-key exposure</h2>");
     let statement = str_at(x, "statement");
-    let _ = write!(
-        out,
-        "<p class=\"text-sm text-zinc-600 dark:text-zinc-400\">{} <a class=\"inline-flex items-center gap-1 font-medium text-violet-700 underline decoration-violet-300 underline-offset-2 hover:decoration-violet-600 dark:text-violet-300 dark:decoration-violet-500/50\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">Joint statement, 2 December 2026{EXTERNAL}</a></p>",
-        escape(str_at(x, "note")),
-        escape(statement)
-    );
+    let note = escape(str_at(x, "note"));
+    match nist {
+        Some(version) => {
+            let _ = write!(
+                out,
+                "<p class=\"text-sm text-zinc-600 dark:text-zinc-400\">{} Context: <a class=\"inline-flex items-center gap-1 font-medium text-violet-700 underline decoration-violet-300 underline-offset-2 hover:decoration-violet-600 dark:text-violet-300 dark:decoration-violet-500/50\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">NIST timelines{EXTERNAL}</a>. NIST catalog <code>{}</code>.</p>",
+                note,
+                escape(crate::exposure::NIST_TIMELINES_URL),
+                escape(version)
+            );
+        }
+        None => {
+            let _ = write!(
+                out,
+                "<p class=\"text-sm text-zinc-600 dark:text-zinc-400\">{} <a class=\"inline-flex items-center gap-1 font-medium text-violet-700 underline decoration-violet-300 underline-offset-2 hover:decoration-violet-600 dark:text-violet-300 dark:decoration-violet-500/50\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">Joint statement, 2 December 2026{EXTERNAL}</a></p>",
+                note,
+                escape(statement)
+            );
+        }
+    }
     let kex = uses("key_exchange");
     if !kex.is_empty() {
         out.push_str(&h("Key exchange, classical only (no ML-KEM)"));

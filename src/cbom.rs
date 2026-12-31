@@ -374,7 +374,6 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
                     e.pq_key_exchange.as_deref(),
                     e.mlkem768_key_exchange.as_deref(),
                     e.mlkem1024_key_exchange.as_deref(),
-                    e.tls12_key_exchange.as_deref(),
                 ]
                 .into_iter()
                 .flatten()
@@ -387,6 +386,20 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
                         "ke-initiate",
                         &Map::new(),
                     );
+                }
+                if let Some(name) = e.tls12_key_exchange.as_deref() {
+                    let duplicate = e.key_exchange.as_deref() == Some(name);
+                    let only_tls13 = e.version.as_deref() == Some("1.3");
+                    if !duplicate && !only_tls13 {
+                        add_alg(
+                            &mut b,
+                            &mut refs,
+                            name,
+                            "tls_named_groups",
+                            "ke-initiate",
+                            &Map::new(),
+                        );
+                    }
                 }
                 if let Some(name) = &e.signature {
                     add_alg(
@@ -590,6 +603,10 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
         b.deps.insert(r, refs);
     }
 
+    let mut metadata_props = vec![json!({ "name": "pq-doctor:scope", "value": scope })];
+    if let Some(warning) = crate::nist::catalog_warning() {
+        metadata_props.push(json!({ "name": "pq-doctor:nist-catalog-warning", "value": warning }));
+    }
     json!({
         "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
         "bomFormat": "CycloneDX",
@@ -608,9 +625,7 @@ pub fn build(findings: &[Finding], scope: &str, generated_at: i64, serial: &str)
                     ]
                 }]
             },
-            "properties": [
-                { "name": "pq-doctor:scope", "value": scope }
-            ]
+            "properties": metadata_props
         },
         "components": b.components.into_values().collect::<Vec<_>>(),
         "dependencies": b.deps.into_iter().map(|(r, d)| json!({"ref": r, "dependsOn": d})).collect::<Vec<_>>()

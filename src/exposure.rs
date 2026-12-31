@@ -17,6 +17,10 @@ use crate::report::{Evidence, Finding};
 /// 2 December 2026).
 pub const STATEMENT_URL: &str = "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/";
 
+/// The NIST timelines guide linked from the exposure section under --profile nist.
+pub const NIST_TIMELINES_URL: &str =
+    "https://fakiolinho.github.io/pq-doctor/guides/nist-timelines/";
+
 /// The note the summary carries: what it is and what it is not.
 pub const NOTE: &str = "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.";
 
@@ -37,6 +41,12 @@ pub struct Exposure {
     /// The certificates behind those, with key and expiry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub certificates: Vec<Cert>,
+    /// `--profile nist`: the NIST timelines guide for context.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nist_timelines: Option<String>,
+    /// `--profile nist`: the catalog dataset version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nist_catalog_version: Option<String>,
 }
 
 /// One algorithm and the rows that use it.
@@ -61,7 +71,7 @@ pub struct Cert {
     pub subject: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub issuer: String,
-    /// leaf, intermediate, root or root/cross-signed.
+    /// leaf, intermediate or root (by position and basicConstraints).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub role: String,
     /// "RSA-2048", "EC P-256", "Ed25519".
@@ -250,7 +260,6 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 entry.rows.push(row.to_string());
             }
         }
-        let chain_len = e.chain.len();
         for (ci, c) in e.chain.iter().enumerate() {
             let key = c.info.key_label();
             let Some(fam) = sig_family(&key).or_else(|| sig_family(&c.info.key_algorithm)) else {
@@ -269,8 +278,6 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
                 "leaf"
             } else if c.self_signed || c.info.issuer == c.info.subject {
                 "root"
-            } else if ci + 1 == chain_len {
-                "root/cross-signed"
             } else {
                 "intermediate"
             };
@@ -339,12 +346,15 @@ pub fn build(findings: &[Finding]) -> Option<Exposure> {
     let mut certificates: Vec<Cert> = certs.into_values().collect();
     // Soonest to expire first.
     certificates.sort_by_key(|c| (c.not_after_unix.unwrap_or(i64::MAX), c.subject.clone()));
+    let nist_profile = crate::profile::current() == crate::profile::Profile::Nist;
     let x = Exposure {
         note: NOTE.into(),
         statement: STATEMENT_URL.into(),
         key_exchange: kex.uses(),
         signatures: sig.uses(),
         certificates,
+        nist_timelines: nist_profile.then(|| NIST_TIMELINES_URL.to_string()),
+        nist_catalog_version: nist_profile.then(crate::nist::catalog_version),
     };
     (!x.key_exchange.is_empty() || !x.signatures.is_empty() || !x.certificates.is_empty())
         .then_some(x)
@@ -439,8 +449,22 @@ fn cert_signature_lines(x: &Exposure) -> Vec<String> {
 /// The summary as plain lines (heading first), for the table and Markdown.
 /// `now` is Unix seconds, for days to expiry.
 pub fn lines(x: &Exposure, now: i64) -> Vec<(u8, String)> {
+    lines_for(x, now, None)
+}
+
+/// Like [`lines`], with an optional NIST catalog version for `--profile nist`.
+pub fn lines_for(x: &Exposure, now: i64, nist: Option<&str>) -> Vec<(u8, String)> {
     let mut out = vec![(0, "Classical public-key exposure".to_string())];
-    out.push((1, format!("{} Context: {}", x.note, x.statement)));
+    out.push((
+        1,
+        match nist {
+            Some(version) => format!(
+                "{} Context: NIST timelines {}. NIST catalog {version}.",
+                x.note, NIST_TIMELINES_URL
+            ),
+            None => format!("{} Context: {}", x.note, x.statement),
+        },
+    ));
     if !x.key_exchange.is_empty() {
         out.push((1, "Key exchange, classical only (no ML-KEM):".into()));
         out.extend(x.key_exchange.iter().map(|u| (2, use_line(u, 3))));
@@ -469,14 +493,30 @@ pub fn lines(x: &Exposure, now: i64) -> Vec<(u8, String)> {
 /// The summary as Markdown: a heading, the note, then lists. `cell`
 /// escapes text for Markdown.
 pub fn markdown(x: &Exposure, now: i64, cell: &dyn Fn(&str) -> String) -> Vec<String> {
+    markdown_for(x, now, cell, None)
+}
+
+/// Like [`markdown`], with an optional NIST catalog version for `--profile nist`.
+pub fn markdown_for(
+    x: &Exposure,
+    now: i64,
+    cell: &dyn Fn(&str) -> String,
+    nist: Option<&str>,
+) -> Vec<String> {
     let mut o = vec![
         String::new(),
         "## Classical public-key exposure".to_string(),
         String::new(),
-        format!(
-            "{} Context: [joint statement, 2 December 2026]({}).",
-            x.note, x.statement
-        ),
+        match nist {
+            Some(version) => format!(
+                "{} Context: [NIST timelines]({}). NIST catalog `{version}`.",
+                x.note, NIST_TIMELINES_URL
+            ),
+            None => format!(
+                "{} Context: [joint statement, 2 December 2026]({}).",
+                x.note, x.statement
+            ),
+        },
     ];
     if !x.key_exchange.is_empty() {
         o.push(String::new());
@@ -670,10 +710,12 @@ pub(crate) mod tests {
         );
         let rsa_cert = x.certificates.iter().find(|c| c.id == "cc").unwrap();
         assert_eq!(rsa_cert.issuer, "CA");
-        assert_eq!(rsa_cert.role, "root/cross-signed");
+        assert_eq!(rsa_cert.role, "intermediate");
         let text: String = lines(&x, 0).into_iter().map(|(_, l)| l + "\n").collect();
         assert!(
-            text.contains("sha256WithRSAEncryption: on cc.example (root/cross-signed), signed by CA: tls:a-443"),
+            text.contains(
+                "sha256WithRSAEncryption: on cc.example (intermediate), signed by CA: tls:a-443"
+            ),
             "{text}"
         );
     }

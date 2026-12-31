@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "Version of this shape: \"1.16\" (1.16 added --profile nist tier fields: findings[].nist and top-level nist_catalog; migration: additive fields, older parsers may ignore them and no existing field changed value; 1.15 added gate.failed_rows; 1.14 added the optional gate object and findings[].declared; 1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
+      "description": "Version of this shape: \"1.16\" (1.16 added --profile nist tier fields: findings[].nist, top-level nist and nist_catalog, gate.nist_disallowed_rows and gate.reasons, and exposure NIST context; migration: additive fields, older parsers may ignore them and no existing field changed value; 1.15 added gate.failed_rows; 1.14 added the optional gate object and findings[].declared; 1.2 added the optional signature field and fleet assets' signature status; 1.1 added profile, exposure, the mlkem1024_* evidence fields and the fleet assets' profile). Additive changes bump the minor.",
       "type": "string",
       "pattern": "^1\\.[0-9]+$"
     },
@@ -85,7 +85,7 @@
     "gate": {
       "description": "Present when --strict, --strict-partial or --min-coverage was used: the gate decision and why.",
       "type": "object",
-      "required": ["flags", "result", "exit_code", "min_coverage", "unreachable", "allowed_unreachable", "partly_ready_rows", "failed_rows"],
+      "required": ["flags", "result", "exit_code", "min_coverage", "unreachable", "allowed_unreachable", "partly_ready_rows", "failed_rows", "nist_disallowed_rows", "reasons"],
       "properties": {
         "flags": {
           "type": "array",
@@ -109,7 +109,9 @@
         },
         "allowed_unreachable": { "type": "boolean" },
         "partly_ready_rows": { "$ref": "#/$defs/count" },
-        "failed_rows": { "description": "Rows that made the gate fail with exit 2 (empty otherwise).", "type": "array", "items": { "type": "string" } }
+        "failed_rows": { "description": "Post-quantum gate rows that made the gate fail with exit 2 (empty otherwise).", "type": "array", "items": { "type": "string" } },
+        "nist_disallowed_rows": { "description": "--profile nist: rows with a component disallowed for new use (finding ids, or layers when ids are not assigned).", "type": "array", "items": { "type": "string" } },
+        "reasons": { "description": "Why the gate failed: post_quantum and/or nist_disallowed.", "type": "array", "items": { "enum": ["post_quantum", "nist_disallowed"] } }
       }
     },
     "findings": {
@@ -123,6 +125,8 @@
       "properties": {
         "note": { "type": "string" },
         "statement": { "description": "The ONCD/NSA/CISA joint statement of 2 December 2026.", "type": "string" },
+        "nist_timelines": { "description": "--profile nist: link to the NIST timelines guide.", "type": "string" },
+        "nist_catalog_version": { "description": "--profile nist: catalog dataset version.", "type": "string" },
         "key_exchange": {
           "description": "Rows whose key exchange is classical only (no ML-KEM accepted): the TLS group negotiated, or every method an SSH server offers.",
           "type": "array",
@@ -142,7 +146,7 @@
             "properties": {
               "subject": { "type": "string" },
               "issuer": { "type": "string" },
-              "role": { "description": "leaf, intermediate, root or root/cross-signed", "type": "string" },
+              "role": { "description": "leaf, intermediate or root (by position and basicConstraints)", "type": "string" },
               "key": { "description": "RSA-2048, EC P-256, Ed25519, ...", "type": "string" },
               "family": { "enum": ["RSA", "ECDSA", "EdDSA", "DSA"] },
               "signature_algorithm": { "type": "string" },
@@ -194,12 +198,24 @@
     "nist_catalog": {
       "description": "--profile nist only: the NIST catalog used for the tier fields.",
       "type": "object",
-      "required": ["dataset_version", "schema_version", "sha256", "retrieved_at"],
+      "required": ["dataset_version", "schema_version", "sha256", "retrieved_at", "source", "path", "matches_vendored"],
       "properties": {
         "dataset_version": { "type": "string" },
         "schema_version": { "type": "string" },
         "sha256": { "type": "string" },
-        "retrieved_at": { "type": "string" }
+        "retrieved_at": { "type": ["string", "null"], "description": "From the vendored or sibling SOURCE.json; null when unknown." },
+        "source": { "enum": ["vendored", "user_supplied"] },
+        "path": { "type": ["string", "null"] },
+        "matches_vendored": { "type": "boolean" },
+        "warning": { "type": "string" }
+      }
+    },
+    "nist": {
+      "description": "--profile nist only: the date the NIST tiers were judged for (UTC today when --as-of is not given).",
+      "type": "object",
+      "required": ["as_of"],
+      "properties": {
+        "as_of": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
       }
     },
     "assets": {
@@ -458,6 +474,7 @@
             "changes_to": { "type": ["string", "null"] },
             "record_id": { "type": ["string", "null"] },
             "catalog_version": { "type": "string" },
+            "as_of": { "type": "string" },
             "components": { "type": "array", "items": { "type": "object" } },
             "note": { "type": "string" }
           }

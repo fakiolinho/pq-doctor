@@ -834,6 +834,12 @@ pub struct Gate {
     pub allowed_unreachable: bool,
     pub partly_ready_rows: u64,
     pub failed_rows: Vec<String>,
+    /// `--profile nist`: rows with a component disallowed for new use.
+    #[serde(default)]
+    pub nist_disallowed_rows: Vec<String>,
+    /// Why the gate failed: "post_quantum" and/or "nist_disallowed".
+    #[serde(default)]
+    pub reasons: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -875,6 +881,9 @@ pub struct Report {
     /// `--profile nist`: the catalog used for the tier fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nist_catalog: Option<serde_json::Value>,
+    /// `--profile nist`: the date the tiers were judged for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nist: Option<serde_json::Value>,
 }
 
 impl Report {
@@ -906,6 +915,8 @@ impl Report {
             contacted: Vec::new(),
             nist_catalog: (crate::profile::current() == crate::profile::Profile::Nist)
                 .then(crate::nist::catalog_metadata),
+            nist: (crate::profile::current() == crate::profile::Profile::Nist)
+                .then(|| serde_json::json!({ "as_of": crate::nist::current_as_of() })),
         }
     }
 }

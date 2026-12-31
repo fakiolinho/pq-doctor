@@ -14,6 +14,7 @@ import argparse
 import json
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -77,12 +78,14 @@ class QuerySet:
         *,
         use: str,
         parameters: dict[str, Any] | None = None,
+        not_before: str | None = None,
     ) -> int:
         key = (
             namespace,
             identifier,
             use,
             json.dumps(parameters or {}, sort_keys=True),
+            not_before or "",
         )
         if key in self._index:
             return self._index[key]
@@ -93,6 +96,8 @@ class QuerySet:
         }
         if parameters:
             query["parameters"] = parameters
+        if not_before:
+            query["not_before"] = not_before
         self._index[key] = len(self.queries)
         self.queries.append(query)
         return self._index[key]
@@ -216,6 +221,32 @@ def raw_chain(raw: str | None, finding_id: str | None = None) -> list[dict[str, 
         chain = (finding.get("evidence") or {}).get("chain")
         if isinstance(chain, list) and chain:
             return [item for item in chain if isinstance(item, dict)]
+    return None
+
+
+def raw_leaf_not_before(raw: str | None, finding_id: str | None = None) -> str | None:
+    if not raw:
+        return None
+    path = raw_path(str(raw))
+    if path is None:
+        return None
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    findings = report.get("findings") or []
+    ordered = findings
+    if finding_id:
+        ordered = [f for f in findings if f.get("id") == finding_id] + findings
+    for finding in ordered:
+        evidence = finding.get("evidence") or {}
+        cert = evidence.get("cert") or {}
+        chain = evidence.get("chain") or []
+        unix = cert.get("not_before_unix")
+        if unix is None and chain and isinstance(chain[0], dict):
+            unix = chain[0].get("not_before_unix")
+        if isinstance(unix, (int, float)):
+            return datetime.fromtimestamp(unix, tz=timezone.utc).strftime("%Y-%m-%d")
     return None
 
 
@@ -374,6 +405,7 @@ def build(as_of: str, binary: str | None = None) -> dict[str, Any]:
                 cert_signature,
                 use="sign",
                 parameters=endpoint_issuer_parameters(endpoint),
+                not_before=raw_leaf_not_before(endpoint.get("raw_report")),
             )
         chain = raw_chain(endpoint.get("raw_report"))
         plan["chain_present"] = chain is not None

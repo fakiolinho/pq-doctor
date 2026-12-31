@@ -283,6 +283,9 @@ pub fn subtitle(scope: &str, n: usize) -> String {
     if p != crate::profile::Profile::Pq {
         sub.push_str(&format!(" · {} profile", p.title()));
     }
+    if p == crate::profile::Profile::Nist {
+        sub.push_str(&format!(" · as of {}", crate::nist::current_as_of()));
+    }
     sub
 }
 
@@ -325,6 +328,9 @@ fn render_with(
     let n = findings.len();
     if show_header {
         out.push_str(&header(&subtitle(scope, n), st));
+    }
+    if let Some(warning) = crate::nist::catalog_warning() {
+        out.push_str(&format!("  {}\n\n", st.bold(&warning)));
     }
     let grouping = with_detail && scope == "host";
     if with_detail && has_verdict(scope) {
@@ -624,6 +630,11 @@ fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
         .max()
         .unwrap_or(0);
     let sw = STATUS_WIDTH + usize::from(marks);
+    let nist_width = if crate::profile::current() == crate::profile::Profile::Nist {
+        40
+    } else {
+        0
+    };
     let nw = lines
         .iter()
         .filter_map(|l| match l {
@@ -631,7 +642,8 @@ fn plain(lines: &[Line], with_detail: bool, marks: bool, st: &Style) -> String {
             Line::Heading(_) => None,
         })
         .max()
-        .unwrap_or(0);
+        .unwrap_or(0)
+        .max(nist_width);
     let nist_col = if nw > 0 { 2 + nw } else { 0 };
     // "  ● " + layer + "  " + status + "  " (+ nist + "  ")
     let detail_col = 4 + lw + 2 + sw + nist_col + 2;
@@ -755,6 +767,9 @@ pub fn heal_header(findings: &[Finding], coverage: &Coverage, st: &Style) -> Str
     let n = findings.len();
     let sub = format!("heal · {n} row{} checked", if n == 1 { "" } else { "s" });
     let mut out = format!("{}\n", st.banner(&sub));
+    if let Some(warning) = crate::nist::catalog_warning() {
+        out.push_str(&format!("  {}\n\n", st.bold(&warning)));
+    }
     // Where the plan starts from.
     let info = findings.iter().filter(|f| f.status == Status::Info).count() as u64;
     let unknown = findings
@@ -771,7 +786,13 @@ pub fn heal_header(findings: &[Finding], coverage: &Coverage, st: &Style) -> Str
 /// then indented, wrapped lines. `now` is Unix seconds.
 pub fn exposure(x: &crate::exposure::Exposure, now: i64, st: &Style) -> String {
     let mut out = String::from("\n");
-    for (level, line) in crate::exposure::lines(x, now) {
+    let nist = (crate::profile::current() == crate::profile::Profile::Nist)
+        .then(crate::nist::catalog_version);
+    let content = match nist.as_deref() {
+        Some(version) => crate::exposure::lines_for(x, now, Some(version)),
+        None => crate::exposure::lines(x, now),
+    };
+    for (level, line) in content {
         let indent = 2 + 2 * level as usize;
         let lines = wrap(&line, st.width.saturating_sub(indent + 2));
         for (i, l) in lines.iter().enumerate() {
