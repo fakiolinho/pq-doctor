@@ -1354,10 +1354,9 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(tarball_sha(pypi_files), record["pypi_tarball_sha256"])
         self.assertRegex(published["versions"]["1.1.3"]["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
         self.assertRegex(published["versions"]["1.1.3"]["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
-        if record.get("npm_tarball_shasum"):
-            self.assertRegex(record["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
-            self.assertRegex(record["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
-            self.assertRegex(record["pypi_wheel_sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(record["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
+        self.assertRegex(record["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(record["pypi_wheel_sha256"], r"^[0-9a-f]{64}$")
 
     def test_plan_chunks_matrix_under_github_job_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
