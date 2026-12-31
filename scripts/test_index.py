@@ -3094,6 +3094,43 @@ class IndexTests(unittest.TestCase):
         self.assertIn("tr.case-row[data-case-row]", js)
         self.assertIn("window.setTimeout(function () {\n      row.classList.remove(\"is-hash-highlight\");\n    }, 2000)", js)
 
+    def test_mobile_header_theme_menu_and_cite_close_are_accessible(self):
+        import build_index_site
+
+        page = build_index_site.render_overview(
+            [], {"results": []}, {}, {"pq_doctor_version": "0.64.0"}, datetime(2026, 12, 31, tzinfo=timezone.utc),
+            "https://postquantumindex.org/",
+        )
+        self.assertIn('<a class="mobile-brand" href="/" aria-label="Post-Quantum Index home">', page)
+        self.assertIn('<img class="mobile-brand-logo" src="/assets/mark.svg"', page)
+        self.assertIn('<span class="menu-glyph" aria-hidden="true"><span></span><span></span><span></span></span>', page)
+        self.assertNotIn("☰", page)
+        self.assertIn('<div class="sidebar-mobile-tools">', page)
+        self.assertIn('<div class="sidebar-mobile-label">Appearance</div>', page)
+        self.assertEqual(page.count('class="theme-switcher"'), 2)
+        self.assertIn('id="menu-btn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"', page)
+        cite_html = build_index_site.render_cite_dialog({
+            "defaultScope": "version",
+            "versionLabel": "Demo 1.0, all variants",
+            "productLabel": "Demo, all versions",
+            "pinned": "Pinned",
+            "howToCite": "https://postquantumindex.org/how-to-cite/",
+            "scopes": {},
+            "rows": {},
+        })
+        self.assertIn('class="cite-dialog-close" id="cite-dialog-close" aria-label="Close citation dialog"><svg', cite_html)
+        self.assertNotIn(">×</button>", cite_html)
+        css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".mobile-brand { display: none;", css)
+        self.assertIn(".sidebar-mobile-tools { display: none;", css)
+        self.assertIn("  .mobile-brand { display: inline-flex; }", css)
+        self.assertIn("  .sidebar-mobile-tools { display: block; }", css)
+        self.assertIn("  .topbar .top-actions { display: none; }", css)
+        self.assertIn("  .menu-btn { margin-left: auto; }", css)
+        self.assertIn("body.nav-open .menu-glyph span:nth-child(1)", css)
+        self.assertIn("html[data-theme=\"dark\"] .cite-dialog-card { background: #0b1120;", css)
+        self.assertIn("html[data-theme=\"dark\"] .cite-dialog-close {", css)
+
     def test_built_site_bibtex_keys_are_unique_except_dataset(self):
         import html as html_lib
         import re

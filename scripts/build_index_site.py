@@ -649,6 +649,24 @@ def product_latest_url(product: dict[str, Any]) -> str:
     return f"/{product['id']}/"
 
 
+def theme_switcher_html() -> str:
+    return (
+        '<div class="theme-switcher" role="group" aria-label="Theme">'
+        '<button class="theme-option" type="button" data-theme-choice="system" aria-pressed="true" title="System theme" aria-label="System theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button>'
+        '<button class="theme-option" type="button" data-theme-choice="light" aria-pressed="false" title="Light theme" aria-label="Light theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>'
+        '<path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>'
+        '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>'
+        '<button class="theme-option" type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme" aria-label="Dark theme">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>'
+        '</div>'
+    )
+
+
 def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") -> str:
     nav_items = [
         ("overview", "Overview", f"{root}/"),
@@ -673,7 +691,14 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         '<div class="brand">'
         f'<a href="{root}/"><img class="brand-logo" src="{root}/assets/mark.svg" alt="" width="34" height="34">'
         'Post-Quantum Index</a>'
-        '<button class="icon-btn" id="sidebar-close" type="button" aria-label="Close navigation">✕</button>'
+        '<button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">'
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" '
+        'stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>'
+        "</button>"
+        "</div>"
+        '<div class="sidebar-mobile-tools">'
+        '<div class="sidebar-mobile-label">Appearance</div>'
+        + theme_switcher_html() +
         "</div>"
     )
     parts.append('<nav class="nav">')
@@ -1204,7 +1229,10 @@ def render_cite_dialog(payload: dict[str, Any]) -> str:
         '<div class="cite-dialog-card">'
         '<div class="cite-dialog-head">'
         '<h2 id="cite-dialog-title">Cite this measurement</h2>'
-        '<button type="button" class="cite-dialog-close" id="cite-dialog-close" aria-label="Close citation dialog">×</button>'
+        '<button type="button" class="cite-dialog-close" id="cite-dialog-close" aria-label="Close citation dialog">'
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" '
+        'stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>'
+        '</button>'
         '</div>'
         '<fieldset class="cite-scopes"><legend>Scope</legend>'
         '<div class="cite-scope-options">'
@@ -1418,24 +1446,17 @@ def shell(
         + sidebar_html(products, active)
         + '<div class="main-wrap">\n'
         '<header class="topbar">'
-        '<button class="icon-btn" id="menu-btn" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>'
+        '<a class="mobile-brand" href="/" aria-label="Post-Quantum Index home">'
+        '<img class="mobile-brand-logo" src="/assets/mark.svg" alt="" width="28" height="28">'
+        '<span class="mobile-brand-name">Post-Quantum Index</span></a>'
         f'<nav class="breadcrumbs" aria-label="Breadcrumbs">{"".join(crumbs)}</nav>'
         '<div class="top-actions">'
-        '<div class="theme-switcher" role="group" aria-label="Theme">'
-        '<button class="theme-option" type="button" data-theme-choice="system" aria-pressed="true" title="System theme" aria-label="System theme">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button>'
-        '<button class="theme-option" type="button" data-theme-choice="light" aria-pressed="false" title="Light theme" aria-label="Light theme">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>'
-        '<path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>'
-        '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>'
-        '<button class="theme-option" type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme" aria-label="Dark theme">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>'
-        "</div>"
+        + theme_switcher_html() +
         '<a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">Source</a>'
         '<a href="/methodology/">Method</a></div>'
+        '<button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">'
+        '<span class="menu-glyph" aria-hidden="true"><span></span><span></span><span></span></span>'
+        '</button>'
         "</header>\n"
         f'<main class="content" id="main">{content}</main>\n'
         '<div class="fleet-slot" role="complementary" aria-label="Sponsor">'
