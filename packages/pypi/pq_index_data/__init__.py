@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-__version__ = "1.1.5"
+__version__ = "1.1.6"
 SignatureVerdict = Literal["ready", "partial", "not_ready", "unknown", "interop_gap", "not_measured"]
-VersionState = Literal["ready", "after_config", "not_ready", "depends_on_base", "unknown"]
+VersionState = Literal["ready", "after_config", "not_ready", "depends_on_base", "unknown", "not_measured_below_floor"]
 StopPoint = Literal["before_client_hello", "before_server_hello", "after_certificate", "after_certificate_verify", "completed", "unknown"]
 
 class SignatureChainResult(TypedDict, total=False):
@@ -64,6 +64,7 @@ class IndexProduct(TypedDict, total=False):
     deciding_component: str
     url: str
     usage: dict[str, Any]
+    floor: dict[str, Any]
     versions: list[IndexVersion]
     cases: list[IndexCase]
 

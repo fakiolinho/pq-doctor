@@ -3719,6 +3719,7 @@ def render_version(
             f'<td>{link}</td></tr>'
         )
     parts.append("</tbody></table></div>")
+    parts.append(f'<p class="small muted floor-remark">{esc(lib.floor_remark_text(product, results))}</p>')
     if not signing_product:
         parts.append(
             '<p class="small muted cnsa-note">CNSA 2.0 uses pq-doctor&rsquo;s strict '
@@ -4077,6 +4078,7 @@ def render_product_page(
             f'<td><a class="table-action row-link" href="{esc(version_url(product, listed))}">Open →</a></td></tr>'
         )
     parts.append("</tbody></table></div>")
+    parts.append(f'<p class="small muted floor-remark">{esc(lib.floor_remark_text(product, results))}</p>')
     command = product.get("check_command")
     if not command:
         cases = product.get("cases") or []

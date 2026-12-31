@@ -1,4 +1,5 @@
 import XCTest
+import Security
 import Network
 final class NetworkFrameworkTests: XCTestCase {
     func testNWConnectionDefault() {

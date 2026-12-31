@@ -1,4 +1,5 @@
 import XCTest
+import Security
 final class PlatformTests: XCTestCase, URLSessionDelegate {
     var expectedCA: SecCertificate?
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
@@ -24,6 +25,7 @@ final class PlatformTests: XCTestCase, URLSessionDelegate {
             sem.signal()
         }.resume()
         _ = sem.wait(timeout: .now() + 30)
-        print("PQ_INDEX_RESULT={\\"client\\":\\"URLSession\\",\\"completed\\":\\(completed),\\"error\\":\\"\\(errorText.replacingOccurrences(of: "\\"", with: "'"))\\",\\"library_version\\":\\"iOS\\"}")
+        let safeError = errorText.replacingOccurrences(of: "\"", with: "'")
+        print("PQ_INDEX_RESULT={\"client\":\"URLSession\",\"completed\":\(completed),\"error\":\"\(safeError)\",\"library_version\":\"iOS\"}")
     }
 }

@@ -75,6 +75,35 @@ def validate_products(
     return products
 
 
+def validate_v2_rows(data: dict[str, Any]) -> list[str]:
+    """Measurement-rules v2 gate for every row marked methodology_version 2.
+
+    Existing v1 rows keep methodology_version 1 and are tracked in
+    index/results/evidence/gap-report-v2.md instead of being relabelled.
+    """
+    import gap_report_v2
+
+    errors: list[str] = []
+    for row in data.get("results", []):
+        key = str(row.get("key") or "?")
+        version = str(row.get("methodology_version") or "")
+        if version not in ("1", "2"):
+            errors.append(f"{key}: missing methodology_version (expected 1 or 2)")
+            continue
+        if version != "2":
+            continue
+        json.dumps(row)  # keep row serialisable before evidence helpers
+        latest_row = dict(row)
+        raw = gap_report_v2._raw_report(latest_row)
+        receipt = gap_report_v2._receipt(latest_row)
+        missing = gap_report_v2._missing_for(latest_row, raw, receipt)
+        for item in missing:
+            if item.startswith("B12 "):
+                continue
+            errors.append(f"{key}: v2 evidence missing {item}")
+    return errors
+
+
 def validate_results(
     results_path: Path = lib.LATEST_PATH,
     schema_path: Path = lib.INDEX_DIR / "schema" / "result.schema.json",
@@ -87,6 +116,7 @@ def validate_results(
     ]
     mobile_errors = validate_mobile_results(data)
     errors.extend(mobile_errors)
+    errors.extend(validate_v2_rows(data))
     if errors:
         raise SystemExit("result validation failed:\n  - " + "\n  - ".join(errors))
 

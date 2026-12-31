@@ -43,3 +43,15 @@ usage:
   source: dockerhub
   repository: library/rabbitmq
 runtime_probe: erl -noshell -eval 'io:format("OTP ~s~n", [erlang:system_info(otp_release)]), halt().'
+support_dates:
+  source: "https://endoflife.date/api/rabbitmq.json"
+  checked: '2026-12-31'
+  versions:
+    "4.3":
+      eol: "2027-01-31"
+      support: null
+      lts: false
+    "4.4":
+      eol: "2027-07-31"
+      support: null
+      lts: false

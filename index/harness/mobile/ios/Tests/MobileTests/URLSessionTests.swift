@@ -1,4 +1,5 @@
 import XCTest
+import Security
 final class URLSessionTests: XCTestCase, URLSessionDelegate {
     var expectedCA: SecCertificate?
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,

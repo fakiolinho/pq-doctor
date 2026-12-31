@@ -64,3 +64,19 @@ tls_probe: erl -noshell -eval 'io:format("~s (OTP ~s)~n", [element(3, hd(crypto:
 usage:
   source: dockerhub
   repository: library/erlang
+support_dates:
+  source: "https://endoflife.date/api/erlang.json"
+  checked: '2026-12-31'
+  versions:
+    "27":
+      eol: "2027-05-20"
+      support: "2025-05-20"
+      lts: false
+    "28":
+      eol: "2028-05-20"
+      support: "2026-05-11"
+      lts: false
+    "29":
+      eol: "2029-05-11"
+      support: true
+      lts: false

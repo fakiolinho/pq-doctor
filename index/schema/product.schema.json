@@ -82,7 +82,10 @@
     "protocol": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["scheme", "proposals"],
+      "required": [
+        "scheme",
+        "proposals"
+      ],
       "properties": {
         "scheme": {
           "type": "string",
@@ -95,7 +98,12 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["title", "status", "source", "checked"],
+            "required": [
+              "title",
+              "status",
+              "source",
+              "checked"
+            ],
             "properties": {
               "title": {
                 "type": "string",
@@ -127,7 +135,10 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["label", "url"],
+        "required": [
+          "label",
+          "url"
+        ],
         "properties": {
           "label": {
             "type": "string",
@@ -150,16 +161,51 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["transport", "scheme", "proposal", "proposal_status", "checked", "source", "evidence", "note"],
+        "required": [
+          "transport",
+          "scheme",
+          "proposal",
+          "proposal_status",
+          "checked",
+          "source",
+          "evidence",
+          "note"
+        ],
         "properties": {
-          "transport": {"type": "string", "minLength": 1},
-          "scheme": {"type": "string", "minLength": 1},
-          "proposal": {"type": "string", "minLength": 1},
-          "proposal_status": {"type": "string", "minLength": 1},
-          "checked": {"type": "string", "format": "date"},
-          "source": {"type": "string", "format": "uri"},
-          "evidence": {"type": "string", "enum": ["protocol-defined"]},
-          "note": {"type": "string", "minLength": 1}
+          "transport": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scheme": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proposal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proposal_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "checked": {
+            "type": "string",
+            "format": "date"
+          },
+          "source": {
+            "type": "string",
+            "format": "uri"
+          },
+          "evidence": {
+            "type": "string",
+            "enum": [
+              "protocol-defined"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "description": "Protocol-defined node transport rows shown in the blockchain category; not handshake measurements."
@@ -258,6 +304,33 @@
       ],
       "default": "key-exchange",
       "description": "Primary dimension measured for this product. Transaction-signatures is used by blockchain signing probes that do not measure TLS key exchange."
+    },
+    "support_dates": {
+      "type": "object",
+      "description": "Support and end-of-life dates used for the mandatory measurement range (rules A1), with source link.",
+      "required": [
+        "source",
+        "versions"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "format": "uri"
+        },
+        "checked": {
+          "type": "string",
+          "format": "date"
+        },
+        "versions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -390,12 +463,42 @@
           ],
           "description": "Local signing probe for the signing harness, run through `pq-doctor blockchain --probe <name>` inside the pinned image."
         },
-        "api_level": { "type": "integer", "minimum": 1, "description": "Android API level for a mobile case." },
-        "ios_version": { "type": "string", "minLength": 1, "description": "iOS major version for a mobile case." },
-        "image_flavor": { "enum": ["aosp", "google_apis", "google_play"], "description": "Android system image flavor." },
-        "library_version": { "type": "string", "minLength": 1, "description": "Pinned networking library version for OkHttp, Cronet or Flutter." },
-        "evidence_level": { "enum": ["emulator", "simulator", "device"], "description": "Expected mobile execution environment; results record the actual level." },
-        "device_model": { "type": "string", "minLength": 1, "description": "Optional physical device model for a device run." }
+        "api_level": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Android API level for a mobile case."
+        },
+        "ios_version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "iOS major version for a mobile case."
+        },
+        "image_flavor": {
+          "enum": [
+            "aosp",
+            "google_apis",
+            "google_play"
+          ],
+          "description": "Android system image flavor."
+        },
+        "library_version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Pinned networking library version for OkHttp, Cronet or Flutter."
+        },
+        "evidence_level": {
+          "enum": [
+            "emulator",
+            "simulator",
+            "device"
+          ],
+          "description": "Expected mobile execution environment; results record the actual level."
+        },
+        "device_model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional physical device model for a device run."
+        }
       },
       "allOf": [
         {

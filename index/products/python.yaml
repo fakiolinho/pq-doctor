@@ -182,3 +182,39 @@ tls_probe: python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"
 usage:
   source: none
   note: PyPI download counts cover all Python installs, not the measured official Docker images; equal weights are used for measured versions.
+support_dates:
+  source: "https://endoflife.date/api/python.json"
+  checked: '2026-12-31'
+  versions:
+    "3.8":
+      eol: "2024-10-07"
+      support: "2021-05-03"
+      lts: false
+    "3.9":
+      eol: "2025-10-31"
+      support: "2022-05-17"
+      lts: false
+    "3.10":
+      eol: "2026-10-01"
+      support: "2023-04-05"
+      lts: false
+    "3.11":
+      eol: "2027-10-31"
+      support: "2024-04-01"
+      lts: false
+    "3.12":
+      eol: "2028-10-31"
+      support: "2025-04-02"
+      lts: false
+    "3.13":
+      eol: "2029-10-31"
+      support: "2026-10-01"
+      lts: false
+    "3.14":
+      eol: "2030-10-31"
+      support: "2027-10-01"
+      lts: false
+    "3.15":
+      eol: "2031-10-31"
+      support: "2028-10-09"
+      lts: false

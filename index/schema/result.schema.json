@@ -81,7 +81,8 @@
         "pq_doctor_version",
         "tested_at",
         "run_url",
-        "raw_report"
+        "raw_report",
+        "methodology_version"
       ],
       "properties": {
         "key": {
@@ -118,45 +119,127 @@
           "minLength": 1,
           "description": "Mobile only: identifier for the measured emulator or simulator image, built from API level/iOS version, runtime build, image flavor, ABI, security patch, Conscrypt module, webview or Xcode version."
         },
-        "api_level": { "type": "integer", "minimum": 1 },
-        "android_release": { "type": "string" },
-        "system_image": { "type": "string" },
-        "image_flavor": { "enum": ["aosp", "google_apis", "google_play"] },
-        "security_patch": { "type": "string" },
-        "conscrypt_module_version": { "type": "string" },
-        "webview_package": { "type": "string" },
-        "webview_version": { "type": "string" },
-        "emulator_version": { "type": "string" },
-        "abi": { "type": "string" },
-        "ios_version": { "type": "string" },
-        "runtime_build": { "type": "string" },
-        "xcode_version": { "type": "string" },
-        "simulator_device_type": { "type": "string" },
-        "host_macos_version": { "type": "string" },
-        "library_version": { "type": "string" },
-        "tls_stack_kind": { "enum": ["platform", "bundled"] },
+        "api_level": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "android_release": {
+          "type": "string"
+        },
+        "system_image": {
+          "type": "string"
+        },
+        "image_flavor": {
+          "enum": [
+            "aosp",
+            "google_apis",
+            "google_play"
+          ]
+        },
+        "security_patch": {
+          "type": "string"
+        },
+        "conscrypt_module_version": {
+          "type": "string"
+        },
+        "webview_package": {
+          "type": "string"
+        },
+        "webview_version": {
+          "type": "string"
+        },
+        "emulator_version": {
+          "type": "string"
+        },
+        "abi": {
+          "type": "string"
+        },
+        "ios_version": {
+          "type": "string"
+        },
+        "runtime_build": {
+          "type": "string"
+        },
+        "xcode_version": {
+          "type": "string"
+        },
+        "simulator_device_type": {
+          "type": "string"
+        },
+        "host_macos_version": {
+          "type": "string"
+        },
+        "library_version": {
+          "type": "string"
+        },
+        "tls_stack_kind": {
+          "enum": [
+            "platform",
+            "bundled"
+          ]
+        },
         "clienthello": {
           "type": "object",
           "description": "Captured ClientHello fields for this connection: supported_groups, key_share_groups, signature_algorithms, signature_algorithms_cert and alpn.",
           "properties": {
-            "supported_groups": { "type": "array", "items": { "type": "string" } },
-            "key_share_groups": { "type": "array", "items": { "type": "string" } },
-            "signature_algorithms": { "type": "array", "items": { "type": "string" } },
-            "signature_algorithms_cert": { "type": ["array", "null"], "items": { "type": "string" } },
-            "alpn": { "type": "array", "items": { "type": "string" } },
-            "source": { "type": "string" }
+            "supported_groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "key_share_groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "signature_algorithms": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "signature_algorithms_cert": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "alpn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "source": {
+              "type": "string"
+            }
           }
         },
         "tls_stack_evidence": {
           "type": "object",
           "description": "Two captured ClientHellos (oldest and newest OS version for the same library) that decide tls_stack_kind.",
-          "required": ["oldest", "newest"],
+          "required": [
+            "oldest",
+            "newest"
+          ],
           "properties": {
-            "oldest": { "type": "object" },
-            "newest": { "type": "object" }
+            "oldest": {
+              "type": "object"
+            },
+            "newest": {
+              "type": "object"
+            }
           }
         },
-        "boot_log": { "type": "string", "description": "Attached boot log when an emulator or simulator matrix entry fails to boot." },
+        "boot_log": {
+          "type": "string",
+          "description": "Attached boot log when an emulator or simulator matrix entry fails to boot."
+        },
         "variant": {
           "type": "string",
           "minLength": 1
@@ -461,6 +544,97 @@
             }
           },
           "description": "Captured completed and failed handshakes against different server implementations for an interop_gap verdict."
+        },
+        "methodology_version": {
+          "enum": [
+            "1",
+            "2"
+          ],
+          "description": "Measurement rules version. Existing rows keep 1 until re-measured; new v2 rows must satisfy B1-B12."
+        },
+        "provenance": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "handshake_capture": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "kex_cases": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "signature_cases": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "reference_peers": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "controls": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "second_tool": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "refusal_evidence": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "pcap": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "harness_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runner_image": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repetitions": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "evidence_files": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "v2": {
+          "type": [
+            "object",
+            "null"
+          ]
         }
       }
     },

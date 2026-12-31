@@ -93,6 +93,19 @@ jobs:
           (cd dist && grep " ${asset}$" SHA256SUMS | sha256sum -c -)
           tar -xzf "dist/$asset" -C dist pq-doctor
           chmod +x dist/pq-doctor
+      - name: Install Gradle 8.10.2 and capture tooling
+        run: |
+          set -euo pipefail
+          if ! command -v tcpdump >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq tcpdump
+          fi
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.10.2-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.10.2/bin" >> "$GITHUB_PATH"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
+      - name: List available Android system images
+        run: sdkmanager --list_installed | head -80 || true
       - name: Boot Android emulator
         id: boot
         continue-on-error: true
@@ -171,6 +184,8 @@ jobs:
             out/*/boot.log
             out/*/service.log
             out/*/server-trace*.log
+            out/*/pcap-*.pcap
+            out/*/gradle-build.log
             out/boot/boot.log
           if-no-files-found: warn
           retention-days: 30
@@ -218,6 +233,12 @@ jobs:
           (cd dist && grep " ${asset}$" SHA256SUMS | if command -v sha256sum >/dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi)
           tar -xzf "dist/$asset" -C dist pq-doctor
           chmod +x dist/pq-doctor
+      - name: Confirm simulator runtime names
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes
+          xcodebuild -version
+          command -v tcpdump
       - name: Boot iOS Simulator
         id: boot
         continue-on-error: true
@@ -290,6 +311,7 @@ jobs:
             out/*/boot.log
             out/*/service.log
             out/*/server-trace*.log
+            out/*/pcap-*.pcap
             out/boot/boot.log
           if-no-files-found: warn
           retention-days: 30

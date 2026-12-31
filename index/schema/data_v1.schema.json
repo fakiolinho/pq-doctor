@@ -22,9 +22,18 @@
     "pq_doctor_version": {
       "type": "string"
     },
-    "signature_verdicts": { "type": "object", "description": "Latest-version signature verdicts for non-mobile transport products." },
-    "mobile_signature_verdicts": { "type": "object", "description": "Latest-version signature verdicts for mobile products, counted separately." },
-    "signature_case_verdicts": { "type": "object", "description": "All measured non-mobile case signature verdicts." },
+    "signature_verdicts": {
+      "type": "object",
+      "description": "Latest-version signature verdicts for non-mobile transport products."
+    },
+    "mobile_signature_verdicts": {
+      "type": "object",
+      "description": "Latest-version signature verdicts for mobile products, counted separately."
+    },
+    "signature_case_verdicts": {
+      "type": "object",
+      "description": "All measured non-mobile case signature verdicts."
+    },
     "products": {
       "type": "array",
       "items": {
@@ -74,7 +83,8 @@
                     "after_config",
                     "not_ready",
                     "depends_on_base",
-                    "unknown"
+                    "unknown",
+                    "not_measured_below_floor"
                   ]
                 },
                 "headline": {
@@ -160,6 +170,48 @@
             ],
             "default": 1,
             "description": "Number of version components that define a breaking release line."
+          },
+          "floor": {
+            "type": "object",
+            "description": "Measurement floor computed from measured lines (rules A2-A5).",
+            "required": [
+              "line",
+              "cause",
+              "evidence_keys",
+              "backport_check"
+            ],
+            "properties": {
+              "line": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cause": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "evidence_keys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "backport_check": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "established",
+                  "not_established"
+                ]
+              },
+              "base_images": {
+                "type": "object"
+              }
+            }
           }
         }
       }

@@ -53,3 +53,23 @@ usage:
   source: dockerhub
   repository: library/nats
 tls_probe: v=$(command -v nats-server); strings "$v" 2>/dev/null | grep -m1 -oE 'go1\.[0-9]+(\.[0-9]+)?' || true
+support_dates:
+  source: "https://github.com/nats-io/nats-server/releases"
+  checked: '2026-12-31'
+  versions:
+    "2.11":
+      eol: null
+      support: null
+      lts: null
+    "2.12":
+      eol: null
+      support: null
+      lts: null
+    "2.14":
+      eol: null
+      support: null
+      lts: null
+    "2.15":
+      eol: null
+      support: null
+      lts: null

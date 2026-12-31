@@ -101,3 +101,27 @@ tls_probe: if command -v openssl >/dev/null 2>&1; then openssl version; else ngi
 usage:
   source: dockerhub
   repository: library/nginx
+support_dates:
+  source: "https://endoflife.date/api/nginx.json"
+  checked: '2026-12-31'
+  versions:
+    "1.27":
+      eol: "2025-06-24"
+      support: null
+      lts: false
+    "1.28":
+      eol: "2026-04-14"
+      support: null
+      lts: false
+    "1.29":
+      eol: "2026-05-13"
+      support: null
+      lts: false
+    "1.30":
+      eol: false
+      support: null
+      lts: false
+    "1.31":
+      eol: false
+      support: null
+      lts: false

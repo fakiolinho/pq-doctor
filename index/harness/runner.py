@@ -1457,8 +1457,9 @@ def harness_client_tls(
         docker("network", "rm", "-f", network, check=False)
 
 
-def parse_mobile_result(output: str) -> dict[str, Any] | None:
-    """Read the small JSON result emitted by a mobile instrumented test."""
+def parse_mobile_results(output: str) -> list[dict[str, Any]]:
+    """Read every small JSON result emitted by a mobile instrumented test."""
+    results: list[dict[str, Any]] = []
     for line in str(output or "").splitlines():
         if "PQ_INDEX_RESULT=" not in line:
             continue
@@ -1466,10 +1467,16 @@ def parse_mobile_result(output: str) -> dict[str, Any] | None:
         try:
             data = json.loads(payload)
             if isinstance(data, dict):
-                return data
+                results.append(data)
         except json.JSONDecodeError:
             continue
-    return None
+    return results
+
+
+def parse_mobile_result(output: str) -> dict[str, Any] | None:
+    """Read the first JSON result emitted by a mobile instrumented test."""
+    results = parse_mobile_results(output)
+    return results[0] if results else None
 
 
 def _mobile_boot_log(out_dir: Path, text: str) -> None:
@@ -1500,11 +1507,27 @@ def _ios_metadata(case: dict[str, Any]) -> dict[str, Any]:
     def cmd(args: list[str]) -> str:
         proc = run(args, timeout=30, check=False)
         return (proc.stdout or "").strip()
+    wanted = str(case.get("ios_version") or case.get("version") or "")
+    runtime_build = ""
+    runtime_name = ""
+    proc = run(["xcrun", "simctl", "list", "runtimes", "-j"], timeout=30, check=False)
+    try:
+        payload = json.loads(proc.stdout or "{}")
+        for item in payload.get("runtimes", []):
+            version = str(item.get("version") or "")
+            if wanted and (version == wanted or version.startswith(wanted + ".")):
+                runtime_name = str(item.get("name") or "")
+                runtime_build = f"{runtime_name} {version} ({item.get('buildversion', '')})".strip()
+                break
+    except (json.JSONDecodeError, TypeError, AttributeError):
+        runtime_build = ""
+    if not runtime_build:
+        runtime_build = cmd(["xcrun", "simctl", "list", "runtimes"])[:240]
     return {
-        "ios_version": case.get("ios_version") or case.get("version"),
-        "runtime_build": cmd(["xcrun", "simctl", "list", "runtimes", "-j"])[:240],
+        "ios_version": wanted,
+        "runtime_build": runtime_build[:240],
         "xcode_version": cmd(["xcodebuild", "-version"]).replace("\n", " ")[:120],
-        "simulator_device_type": cmd(["xcrun", "simctl", "list", "devicetypes"])[:160],
+        "simulator_device_type": cmd(["xcrun", "simctl", "list", "devicetypes"])[:240],
         "host_macos_version": cmd(["sw_vers", "-productVersion"]),
         "openssl_version": cmd(["openssl", "version"]),
         "server_address": "127.0.0.1:8443",
@@ -1512,39 +1535,133 @@ def _ios_metadata(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_ANDROID_READY = False
+
+
+def _ensure_android_app(ca_path: Path, out_dir: Path) -> None:
+    global _ANDROID_READY
+    if _ANDROID_READY:
+        return
+    project = ROOT / "index" / "harness" / "mobile" / "android"
+    ca_dest = project / "app" / "src" / "main" / "res" / "raw" / "harness_ca.pem"
+    ca_dest.parent.mkdir(parents=True, exist_ok=True)
+    ca_dest.write_bytes(ca_path.read_bytes())
+    gradle = shutil.which("gradle") or "gradle"
+    proc = run(
+        [gradle, "--no-daemon", ":app:assembleDebug", ":app:assembleDebugAndroidTest"],
+        timeout=900, check=False, cwd=project,
+    )
+    (out_dir / "gradle-build.log").write_text(proc.stdout + "\n" + proc.stderr, encoding="utf-8")
+    if proc.returncode != 0:
+        raise RuntimeError("Android harness build failed: " + (proc.stderr or proc.stdout)[-1500:])
+    test_apk = next(iter(sorted((project / "app" / "build" / "outputs" / "apk" / "androidTest" / "debug").glob("*.apk"))), None)
+    app_apk = project / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+    if app_apk and app_apk.exists():
+        apk = run(["adb", "install", "-r", str(app_apk)], timeout=120, check=False)
+        if apk.returncode != 0:
+            raise RuntimeError("adb install app failed: " + (apk.stdout + apk.stderr)[-1000:])
+    if test_apk and test_apk.exists():
+        apk = run(["adb", "install", "-r", str(test_apk)], timeout=120, check=False)
+        if apk.returncode != 0:
+            raise RuntimeError("adb install test APK failed: " + (apk.stdout + apk.stderr)[-1000:])
+    adb_ca = run(["adb", "push", str(ca_path), "/sdcard/harness_ca.pem"], timeout=30, check=False)
+    if adb_ca.returncode != 0:
+        raise RuntimeError("adb push CA failed: " + (adb_ca.stdout + adb_ca.stderr)[-1000:])
+    _ANDROID_READY = True
+
+
+def _android_test_class(case: dict[str, Any]) -> str:
+    stem = Path(str(case.get("client_file") or "PlatformTest.java")).stem
+    if stem.endswith("Test"):
+        return f"org.postquantumindex.mobile.{stem}"
+    return "org.postquantumindex.mobile.PlatformTest"
+
+
 def _run_mobile_client(case: dict[str, Any], url: str, ca_path: Path, out_dir: Path) -> tuple[dict[str, Any] | None, str]:
     harness = str(case.get("harness") or "")
     if harness == "mobile-android":
         if not shutil.which("adb"):
             raise RuntimeError("could not test: adb is not installed")
+        _ensure_android_app(ca_path, out_dir)
+        test_class = _android_test_class(case)
         proc = run(
-            ["adb", "shell", "am", "instrument", "-w", "-e", "url", url, "-e", "ca", "/sdcard/harness_ca.pem",
+            ["adb", "shell", "am", "instrument", "-w", "-e", "class", test_class,
+             "-e", "url", url, "-e", "ca", "/sdcard/harness_ca.pem",
              "org.postquantumindex.mobile.test/androidx.test.runner.AndroidJUnitRunner"],
-            timeout=240, check=False,
+            timeout=300, check=False,
         )
         output = proc.stdout + "\n" + proc.stderr
+        parsed = parse_mobile_results(output)
+        client_result = parsed[0] if parsed else None
     elif harness == "mobile-ios":
         if not shutil.which("xcodebuild"):
             raise RuntimeError("could not test: xcodebuild is not installed")
         ios = str(case.get("ios_version") or case.get("version") or "26")
+        stem = Path(str(case.get("client_file") or "PlatformTests.swift")).stem
+        test_class = stem if stem in ("PlatformTests", "NetworkFrameworkTests", "URLSessionTests") else "PlatformTests"
         env = {"PQ_INDEX_URL": url, "PQ_INDEX_CA_PATH": str(ca_path)}
         proc = run(
-            ["xcodebuild", "test", "-project", "index/harness/mobile/ios/MobileTests.xcodeproj",
-             "-scheme", "MobileTests", "-destination", f"platform=iOS Simulator,OS={ios}"],
-            timeout=600, check=False, env=env,
+            ["xcodebuild", "test", "-scheme", "MobileTests-Package",
+             "-destination", f"platform=iOS Simulator,OS={ios}",
+             "-only-testing:MobileTests/{test_class}"],
+            timeout=900, check=False, env=env, cwd=ROOT / "index/harness/mobile/ios",
         )
         output = proc.stdout + "\n" + proc.stderr
+        parsed = parse_mobile_results(output)
+        client_result = parsed[0] if parsed else None
     else:
         if not shutil.which("flutter"):
             raise RuntimeError("could not test: flutter is not installed")
         env = {"PQ_INDEX_URL": url, "PQ_INDEX_CA_PATH": str(ca_path)}
         proc = run(["flutter", "test", "integration_test/client_test.dart"], timeout=600, check=False, env=env, cwd=ROOT / "index/harness/mobile/flutter")
         output = proc.stdout + "\n" + proc.stderr
+        parsed = parse_mobile_results(output)
+        client_result = parsed[0] if parsed else None
     _mobile_boot_log(out_dir, output)
-    return parse_mobile_result(output), output
+    return client_result, output
 
 
 _NATIVE_MOBILE_SERVERS: dict[str, tuple[subprocess.Popen, Path]] = {}
+
+
+def _start_mobile_pcap(out_dir: Path, label: str) -> tuple[Path | None, subprocess.Popen | None]:
+    """Start a server-side packet capture for the mobile handshake (rule C3)."""
+    if not shutil.which("tcpdump"):
+        return None, None
+    path = out_dir / f"pcap-{label}.pcap"
+    if path.exists():
+        path.unlink()
+    prefix: list[str] = []
+    if hasattr(os, "geteuid") and os.geteuid() != 0:
+        if shutil.which("sudo") and run(["sudo", "-n", "true"], timeout=10, check=False).returncode == 0:
+            prefix = ["sudo", "-n"]
+        else:
+            return None, None
+    iface = "lo0" if sys.platform == "darwin" else "any"
+    cmd = [*prefix, "tcpdump", "-i", iface, "-s", "0", "-w", str(path), "tcp", "port", "8443"]
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None, None
+    time.sleep(0.5)
+    if proc.poll() is not None:
+        return None, None
+    return path, proc
+
+
+def _stop_mobile_pcap(handle: tuple[Path | None, subprocess.Popen | None] | None) -> Path | None:
+    if not handle:
+        return None
+    path, proc = handle
+    if proc is not None and proc.poll() is None:
+        proc.send_signal(2)  # SIGINT lets tcpdump flush the pcap
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    if path is not None and path.exists() and path.stat().st_size > 24:
+        return path
+    return None
 
 
 def _mobile_server_logs(handle: str) -> str:
@@ -1576,6 +1693,11 @@ def _run_mobile_tls_server(chain_dir: Path, out_dir: Path, port: int = 8443) -> 
         # Simulators share the host loopback. Run OpenSSL natively (no Docker,
         # no stdbuf) and record the exact version for the evidence file.
         openssl = shutil.which("openssl") or "openssl"
+        version_text = run([openssl, "version"], timeout=20, check=False).stdout.strip()
+        import re as _re
+        match = _re.search(r"OpenSSL\s+(\d+)\.(\d+)", version_text)
+        if not match or (int(match.group(1)), int(match.group(2))) < (3, 5):
+            raise RuntimeError(f"could not test: native OpenSSL 3.5+ is required on macOS for mobile trace server, got {version_text or 'unknown'}")
         log_path = out_dir / f"server-trace-{unique_name('native')}.log"
         logf = log_path.open("w", encoding="utf-8")
         cmd = [
@@ -1657,6 +1779,7 @@ def harness_mobile(
     try:
         for cid, label, d, sig, ready in chain_dirs:
             name, _ = _run_mobile_tls_server(d, out_dir)
+            pcap_handle = _start_mobile_pcap(out_dir, cid)
             try:
                 client_result, output = _run_mobile_client(case, url, ca_path, out_dir)
                 time.sleep(0.5)
@@ -1666,6 +1789,10 @@ def harness_mobile(
                 hello = lib.parse_client_hello_from_trace(trace)
                 selected = lib.parse_server_hello_group(trace)
                 if cid == "default":
+                    pcap_path = _stop_mobile_pcap(pcap_handle)
+                    pcap_handle = None
+                    if pcap_path is not None:
+                        fields["pcap"] = pcap_path.name
                     fields["clienthello"] = hello
                     if completed and selected:
                         verdict = "ready" if ("mlkem" in selected.lower() or "mlkem" in selected.lower()) else "not_ready"
@@ -1701,6 +1828,8 @@ def harness_mobile(
                         "trace": trace,
                     }
             finally:
+                if pcap_handle is not None:
+                    _stop_mobile_pcap(pcap_handle)
                 _mobile_server_stop(name)
     finally:
         pass

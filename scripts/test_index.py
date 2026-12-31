@@ -892,6 +892,81 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(products["nginx"]["line_depth"], 1)
         self.assertEqual(products["node"]["line_depth"], 1)
 
+    def test_v2_validator_fails_missing_b_item(self):
+        row = {
+            "key": "demo/1.0/server/default/docker",
+            "id": "demo", "version": "1.0", "version_exact": "1.0.1",
+            "role": "server", "config": "default", "variant": "docker",
+            "platform": "docker.io/library/demo:1.0", "platform_digest": "sha256:abc",
+            "base_image_digest": "sha256:abc", "base_os": "Demo", "tls_library": "OpenSSL",
+            "tls_library_version": "3.5.10", "command": "pq-doctor probe ...",
+            "pq_doctor_version": "0.65.1", "tested_at": "2027-01-04T00:00:00Z",
+            "run_url": "https://example.invalid/run", "raw_report": None,
+            "methodology_version": "2",
+        }
+        errors = index_ci.validate_v2_rows({"results": [row]})
+        joined = "\n".join(errors)
+        self.assertIn("B1 read-command provenance", joined)
+        self.assertIn("B2 harness commit / runner image", joined)
+        self.assertIn("B3 handshake pcap", joined)
+        self.assertIn("B4 default/PQ-only/classical-only/hybrid-keyshare cases", joined)
+        self.assertIn("B5 default/all-ML-DSA-44-65-87/mixed/mTLS cases", joined)
+        self.assertIn("B7 positive/negative/ML-DSA controls", joined)
+        self.assertIn("B9 three repetitions", joined)
+        self.assertIn("B11 evidence file SHA-256 list", joined)
+        # Existing v1 rows are tracked in the gap report, not silently rejected.
+        row["methodology_version"] = "1"
+        self.assertEqual(index_ci.validate_v2_rows({"results": [row]}), [])
+
+    def test_gap_report_covers_every_existing_row(self):
+        import gap_report_v2
+        latest = lib.load_results()
+        report, summary = gap_report_v2.build_report(latest)
+        self.assertEqual(summary["rows"], len(latest["results"]))
+        self.assertGreaterEqual(summary["rows"], 296)
+        for code in ("B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12"):
+            self.assertIn(code, summary["counts"])
+            self.assertIn(f"| {code} |", report)
+        gap = (ROOT / "index/results/evidence/gap-report-v2.md").read_text()
+        self.assertIn(f"Rows audited: **{summary['rows']}**", gap)
+        self.assertTrue(all(d["methodology_version"] == "1" for d in summary["details"]))
+
+    def test_floor_objects_and_generated_remarks(self):
+        products = lib.load_products()
+        results = lib.result_map(lib.load_results()["results"])
+        for p in products:
+            floor = lib.product_floor(p, results)
+            self.assertIn("line", floor, p["id"])
+            self.assertIn("cause", floor, p["id"])
+            self.assertIn("evidence_keys", floor, p["id"])
+            self.assertIn("backport_check", floor, p["id"])
+            self.assertIn("base_images", floor, p["id"])
+            self.assertTrue((ROOT / "index/results/evidence" / p["id"] / "floor-check.md").exists(), p["id"])
+            self.assertIn(p["name"], lib.floor_remark_text(p, results))
+        java = next(p for p in products if p["id"] == "java")
+        node = next(p for p in products if p["id"] == "node")
+        java_text = lib.floor_remark_text(java, results)
+        node_text = lib.floor_remark_text(node, results)
+        self.assertIn("We measured down to Java (OpenJDK) 17.", java_text)
+        self.assertIn("21 and 17 are not ready because", java_text)
+        self.assertIn("Readiness is not in version order here: 25 is ready and 26, which is newer, is not.", java_text)
+        self.assertIn("Readiness is not in version order here: 22 is ready and 23, which is newer, is not.", node_text)
+        data_v1 = lib.current_data_v1()
+        self.assertTrue(all("floor" in product for product in data_v1["products"]))
+        self.assertTrue(any(product["floor"]["status"] == "established" for product in data_v1["products"]))
+        # Every generated product page carries the remark.
+        site = build_index_site.SITE
+        self.assertTrue((site / "java/index.html").exists(), "run scripts/build_index_site.py before tests")
+        page = (site / "java/index.html").read_text()
+        self.assertIn("floor-remark", page)
+        self.assertIn("Readiness is not in version order here", page)
+
+    def test_product_support_dates_have_source_links(self):
+        for p in lib.load_products():
+            self.assertIn("support_dates", p, p["id"])
+            self.assertTrue(p["support_dates"].get("source"), p["id"])
+            self.assertIn("versions", p["support_dates"], p["id"])
+
     def test_lts_versions_are_flagged_only_when_listed(self):
         p = product([case(version="1.0"), case(version="2.0")])
         p["lts_versions"] = ["2.0"]
@@ -994,6 +1069,7 @@ class IndexTests(unittest.TestCase):
                         "tested_at": "2027-01-04T05:12:44Z",
                         "run_url": "https://example.invalid/run/1",
                         "raw_report": "index/results/raw/2027-01-04/demo.json",
+                        "methodology_version": "1",
                     },
                     {
                         "key": "demo/2.0/server/hybrid/docker",
@@ -1015,6 +1091,7 @@ class IndexTests(unittest.TestCase):
                         "tested_at": "2027-01-04T05:12:44Z",
                         "run_url": "https://example.invalid/run/1",
                         "raw_report": "index/results/raw/2027-01-04/demo.json",
+                        "methodology_version": "1",
                     },
                 ],
             }
@@ -1301,12 +1378,12 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.1.5")
+        self.assertEqual(npm_pkg["version"], "1.1.6")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.1.5"', pyproject)
+        self.assertIn('version = "1.1.6"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.1.5"', init)
+        self.assertIn('__version__ = "1.1.6"', init)
         self.assertIn("def get(", init)
 
     def test_package_files_cannot_change_without_version_bump(self):
@@ -1465,6 +1542,7 @@ class IndexTests(unittest.TestCase):
                         "tested_at": "2027-01-04T00:00:00Z",
                         "run_url": "https://example.invalid/run/old",
                         "raw_report": "index/results/raw/2027-01-04/demo.json",
+                        "methodology_version": "1",
                     },
                     {
                         "key": "demo/1.0/client/default/docker",
@@ -1486,6 +1564,7 @@ class IndexTests(unittest.TestCase):
                         "tested_at": "2027-01-04T00:00:00Z",
                         "run_url": "https://example.invalid/run/old",
                         "raw_report": "index/results/raw/2027-01-04/demo.json",
+                        "methodology_version": "1",
                     },
                 ],
             }
@@ -1519,6 +1598,7 @@ class IndexTests(unittest.TestCase):
                     "run_url": "https://example.invalid/run/new",
                     "raw_report": None if error else f"index/results/raw/2027-01-11/{name}.json",
                     "error": error,
+                    "methodology_version": "1",
                 }
                 (out / "result.json").write_text(json.dumps(record))
                 if not error:
@@ -1733,7 +1813,7 @@ class IndexTests(unittest.TestCase):
             zip2, meta2, digest2 = deposit.write_bundle(tmp / "two")
             self.assertEqual(digest1, digest2)
             self.assertEqual(hashlib.sha256(zip1.read_bytes()).hexdigest(), digest1)
-            self.assertEqual(zip1.name, "postquantumindex-data-1.1.5.zip")
+            self.assertEqual(zip1.name, "postquantumindex-data-1.1.6.zip")
             self.assertEqual(meta1.name, "zenodo-dataset-metadata.json")
             self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
             self.assertEqual(meta1.read_bytes(), meta2.read_bytes())
@@ -1821,7 +1901,7 @@ class IndexTests(unittest.TestCase):
             text = code_text(citation_block, "bibtex")
             self.assertTrue(text.startswith("@misc{"), text)
             self.assertEqual(text.count("{"), text.count("}"), text)
-            for field in ("author = {Fakiolas, Marios}", "title = {", "year = {2026}", "url = {", "note = {Snapshot 2026-12-30, sha256 39c0c9e76c82}"):
+            for field in ("author = {Fakiolas, Marios}", "title = {", "year = {2026}", "url = {", "note = {Snapshot 2026-12-30, sha256 cd2162a2bde0}"):
                 self.assertIn(field, text)
             return text
 
@@ -1832,7 +1912,9 @@ class IndexTests(unittest.TestCase):
         self.assertIn("copy-btn", home_block)
         home_plain = code_text(home_block, "plain")
         self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: measured post-quantum readiness of software versions.", home_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/", home_plain)
+        snapshot_manifest = json.loads((ROOT / "index/results/signed/snapshot.json").read_text(encoding="utf-8"))
+        snapshot_hash = str(snapshot_manifest["tree_sha256"])[:12]
+        self.assertIn(f"Snapshot 2026-12-30, sha256 {snapshot_hash}. https://postquantumindex.org/", home_plain)
         self.assertNotIn("doi.org", home_block)
         bibtex(home_block)
 
@@ -1840,7 +1922,7 @@ class IndexTests(unittest.TestCase):
         product_block = block(product_page)
         product_plain = code_text(product_block, "plain")
         self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo, all measured versions.", product_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/demo/", product_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 cd2162a2bde0. https://postquantumindex.org/demo/", product_plain)
         self.assertIn('href="/data/CITATION.cff"', product_block)
         self.assertNotIn("doi.org", product_block)
         product_bib = code_text(product_block, "bibtex")
@@ -1871,7 +1953,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("doi = {", doi_report_bib)
         self.assertNotIn("10.1234/example.software", doi_report_bib)
         self.assertIn(
-            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 39c0c9e76c82}",
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 cd2162a2bde0}",
             doi_report_bib,
         )
         self.assertNotIn('name="citation_doi"', doi_report)
@@ -1903,7 +1985,7 @@ class IndexTests(unittest.TestCase):
         software_version_block = block(software_version)
         software_version_plain = code_text(software_version_block, "plain")
         self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo 1.0, server, default.", software_version_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82. https://postquantumindex.org/demo/1.0/", software_version_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 cd2162a2bde0. https://postquantumindex.org/demo/1.0/", software_version_plain)
         software_version_bib = code_text(software_version_block, "bibtex")
         self.assertNotIn("doi = {", software_version_bib)
         self.assertNotIn("25815052", software_version_bib)
@@ -1949,7 +2031,7 @@ class IndexTests(unittest.TestCase):
         doi_version_bib = code_text(block(doi_version), "bibtex")
         self.assertNotIn("doi = {", doi_version_bib)
         self.assertIn(
-            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 39c0c9e76c82}",
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 cd2162a2bde0}",
             doi_version_bib,
         )
 
@@ -2382,7 +2464,9 @@ class IndexTests(unittest.TestCase):
         self.assertIn('id="cite-tab-plain"', page)
         self.assertIn('id="cite-tab-bibtex"', page)
         self.assertIn('id="cite-copy"', page)
-        self.assertIn("Pinned to snapshot 2026-12-30, sha256 39c0c9e76c82, so the reference always points at the data you saw.", page)
+        snapshot_manifest = json.loads((ROOT / "index/results/signed/snapshot.json").read_text(encoding="utf-8"))
+        snapshot_hash = str(snapshot_manifest["tree_sha256"])[:12]
+        self.assertIn(f"Pinned to snapshot 2026-12-30, sha256 {snapshot_hash}, so the reference always points at the data you saw.", page)
         self.assertIn("https://fakiolinho.github.io/pq-doctor/how-to-cite/", page)
         data_match = re.search(r'<script type="application/json" id="cite-data">(.*?)</script>', page, re.S)
         self.assertIsNotNone(data_match)
@@ -2395,7 +2479,7 @@ class IndexTests(unittest.TestCase):
         alpine_row = data["rows"]["case-php-8.1-client-default-alpine"]
         self.assertEqual(alpine_row["plain"], (
             "Fakiolas, M. (2026). Post-Quantum Index: PHP 8.1, client, default, "
-            "Alpine 3.21 (OpenSSL 3.3.5). Snapshot 2026-12-30, sha256 39c0c9e76c82. "
+            "Alpine 3.21 (OpenSSL 3.3.5). Snapshot 2026-12-30, sha256 cd2162a2bde0. "
             "https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine"
         ))
         self.assertIn("@misc{pqindex_php_8_1_client_default_alpine,", alpine_row["bibtex"])
@@ -2544,7 +2628,7 @@ class IndexTests(unittest.TestCase):
         how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
         self.assertIn("Cite one measured row", how)
         self.assertIn("nginx 1.31, server, default", how)
-        self.assertIn("Snapshot 2026-12-30, sha256 39c0c9e76c82", how)
+        self.assertIn("Snapshot 2026-12-30, sha256 cd2162a2bde0", how)
         self.assertIn("https://doi.org/10.5281/zenodo.25815052", how)
         self.assertIn("doi = {10.5281/zenodo.25815052}", how)
         self.assertNotIn("10.5281/zenodo.25815053", how)

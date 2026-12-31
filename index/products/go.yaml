@@ -152,3 +152,27 @@ tls_probe: go version | cut -d' ' -f3
 usage:
   source: dockerhub
   repository: library/golang
+support_dates:
+  source: "https://endoflife.date/api/go.json"
+  checked: '2026-12-31'
+  versions:
+    "1.23":
+      eol: "2025-08-12"
+      support: null
+      lts: false
+    "1.24":
+      eol: "2026-02-10"
+      support: null
+      lts: false
+    "1.25":
+      eol: "2026-08-19"
+      support: null
+      lts: false
+    "1.26":
+      eol: false
+      support: null
+      lts: false
+    "1.27":
+      eol: false
+      support: null
+      lts: false

@@ -1231,6 +1231,7 @@ def build_result(
         "fips_verdict": "not_measured",
         "fips_detail": "",
         "fips_key_exchange": "",
+        "methodology_version": "2",
     }
     if runtime_version:
         result["runtime_version"] = runtime_version[:120]
@@ -1846,6 +1847,239 @@ def readiness_boundary(
     return None
 
 
+
+FLOOR_BACKPORT_CHECK = "index/results/evidence/{product_id}/floor-check.md"
+
+
+def _parse_major_minor(version: str) -> tuple[int, int] | None:
+    import re as _re
+
+    match = _re.search(r"(\d+)\.(\d+)", str(version or ""))
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def capability_cause_for_result(product: dict[str, Any], result: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Return a capability cause when a not-ready row predates ML-KEM support.
+
+    Policy/configuration causes do not count toward the A2 floor. The cause is
+    read from the measured row's library/runtime version and detail, never
+    inferred from the version number of the product itself.
+    """
+    if not result or str(result.get("verdict") or "") != "not_ready":
+        return None
+    detail = str(result.get("detail") or "").lower()
+    cause_text = str(product.get("cause") or "").lower()
+    policy_markers = (
+        "crypto policy", "crypto-policies", "policy default", "default policy",
+        "doesn't offer", "does not offer", "not offered by default",
+        "configuration disables", "disabled by default", "opt-in",
+    )
+    if any(marker in detail for marker in policy_markers):
+        return None
+    if "crypto policy" in cause_text and not any(
+        marker in cause_text for marker in ("predates", "built without ml-kem", "does not include ml-kem")
+    ):
+        return None
+    library = str(result.get("tls_library") or "").strip()
+    version = str(result.get("tls_library_version") or "").strip()
+    if library == "OpenSSL":
+        parsed = _parse_major_minor(version)
+        if parsed and parsed < (3, 5):
+            return {
+                "library": "OpenSSL",
+                "version": version,
+                "cause": f"OpenSSL {version} predates ML-KEM support (OpenSSL 3.5)",
+            }
+        return None
+    if library == "Go crypto/tls":
+        import re as _re
+
+        match = _re.search(r"go(\d+)\.(\d+)", version)
+        if match:
+            parsed = (int(match.group(1)), int(match.group(2)))
+            if parsed < (1, 24):
+                return {
+                    "library": "Go",
+                    "version": version,
+                    "cause": f"Go {version} predates default ML-KEM support (Go 1.24)",
+                }
+        return None
+    if library == "SunJSSE" or "jdk sunjsse" in str(product.get("tls_stack_kind") or "").lower():
+        if "negotiated secp384r1" in detail or str(result.get("key_exchange") or "").lower() == "secp384r1":
+            return {
+                "library": "SunJSSE",
+                "version": version,
+                "cause": f"SunJSSE {version} does not include ML-KEM support (JDK 527 hybrid key exchange)",
+            }
+        return None
+    capability_markers = (
+        "doesn't support", "does not support", "lacks", "no ml-kem",
+        "without ml-kem", "classical only", "offers no post-quantum",
+        "doesn't include", "does not include", "built without",
+    )
+    if any(marker in detail for marker in capability_markers) or any(
+        marker in cause_text for marker in ("built without ml-kem", "without ml-kem", "does not support ml-kem")
+    ):
+        return {
+            "library": library or "TLS library",
+            "version": version or "unknown",
+            "cause": f"{library or 'TLS library'} {version or 'version not recorded'} does not include ML-KEM support",
+        }
+    return None
+
+
+def product_floor(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Compute the measurement floor from measured lines (rules A2/A4/A5).
+
+    Floor per base image/variant: walk newest to oldest and stop at the second
+    of two consecutive not-ready lines whose evidence has a capability cause.
+    A policy/configuration failure does not count.
+    """
+    versions = product_versions(product)
+    variants: list[str] = []
+    for version in versions:
+        for case in cases_for_version(product, version):
+            variant = case_variant(case)
+            if variant not in variants:
+                variants.append(variant)
+    by_variant: dict[str, Any] = {}
+    for variant in variants:
+        measured: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+        for version in reversed(versions):
+            candidates = [
+                case for case in cases_for_version(product, version)
+                if case_variant(case) == variant and str(case.get("config") or "default") == "default"
+            ]
+            rows = [results.get(case_key(product, case)) for case in candidates]
+            rows = [row for row in rows if row]
+            if not rows:
+                continue
+            measured.append((version, candidates[0], rows))
+        # Walk newest to oldest tracking consecutive not-ready capability lines.
+        previous_not_ready: dict[str, Any] | None = None
+        floor_line: str | None = None
+        cause: str | None = None
+        evidence_keys: list[str] = []
+        for version, case, rows in measured:
+            causes = [c for row in rows if (c := capability_cause_for_result(product, row))]
+            # A version is capability-not-ready only when all of its default
+            # rows are not ready and each has a capability cause.
+            is_capability_not_ready = bool(rows) and all(
+                str(row.get("verdict") or "") == "not_ready" for row in rows
+            ) and len(causes) == len(rows)
+            if is_capability_not_ready:
+                key = case_key(product, case)
+                if previous_not_ready is not None:
+                    floor_line = version
+                    cause = causes[0]["cause"]
+                    evidence_keys = [case_key(product, previous_not_ready["case"]), key]
+                    break
+                previous_not_ready = {"case": case, "version": version, "cause": causes[0]["cause"]}
+            else:
+                previous_not_ready = None
+        by_variant[variant] = {
+            "line": floor_line,
+            "cause": cause,
+            "evidence_keys": evidence_keys,
+            "established": floor_line is not None,
+        }
+    established = [item for item in by_variant.values() if item["established"]]
+    if established:
+        chosen = max(established, key=lambda item: version_sort_key(str(item["line"])))
+        # Prefer a line common to all established base images only when they
+        # agree; otherwise expose the top-level line and the per-base map.
+        top_line = chosen["line"]
+        top_cause = chosen["cause"]
+        evidence_keys: list[str] = []
+        for item in established:
+            for key in item["evidence_keys"]:
+                if key not in evidence_keys:
+                    evidence_keys.append(key)
+    else:
+        top_line = None
+        top_cause = None
+        evidence_keys = []
+    backport_rel = FLOOR_BACKPORT_CHECK.format(product_id=product["id"])
+    backport_path = ROOT / backport_rel
+    return {
+        "line": top_line,
+        "cause": top_cause,
+        "evidence_keys": evidence_keys,
+        "backport_check": backport_rel if backport_path.exists() else "not recorded",
+        "status": "established" if top_line else "not_established",
+        "base_images": by_variant,
+    }
+
+
+def floor_remark_text(
+    product: dict[str, Any],
+    results: dict[str, dict[str, Any]],
+) -> str:
+    """Generate the A6 remark for the version table from measured data."""
+    name = str(product.get("name") or product.get("id") or "")
+    floor = product_floor(product, results)
+    versions = product_versions(product)
+    parts: list[str] = []
+    if floor["line"]:
+        line = str(floor["line"])
+        cause = str(floor["cause"] or "the measured library predates ML-KEM support")
+        # Name the two consecutive not-ready lines that establish the floor.
+        floor_keys = [key for key in floor["evidence_keys"]]
+        lines_in_pair: list[str] = []
+        for key in floor_keys:
+            match = next(
+                (
+                    str(case["version"]) for case in product.get("cases") or []
+                    if case_key(product, case) == key
+                ),
+                None,
+            )
+            if match and match not in lines_in_pair:
+                lines_in_pair.append(match)
+        pair_text = " and ".join(lines_in_pair) if lines_in_pair else line
+        base_note = ""
+        base_images = floor.get("base_images") or {}
+        distinct_floors = {
+            (str(item.get("line")), str(item.get("cause")))
+            for item in base_images.values() if item.get("established")
+        }
+        if len(distinct_floors) > 1:
+            base_note = " The floor is tracked per base image; the lines above are the oldest measured per-base floors."
+        parts.append(
+            f"We measured down to {name} {line}. {pair_text} are not ready because {cause}. "
+            f"Older versions were not measured. They ship an older {cause.split()[0]} and we do not expect them "
+            f"to be ready; that is an expectation, not a measurement.{base_note}"
+        )
+    else:
+        parts.append(
+            f"We have not reached the measurement floor for {name}. "
+            "Older versions were not measured and no verdict is implied for them."
+        )
+    # A6 second sentence: a newer line fails while an older line passes.
+    non_monotonic_pair: tuple[str, str] | None = None
+    for older_index, older in enumerate(versions):
+        older_headline = headline_for_version(product, older, results)["headline"]
+        if older_headline != HEADLINE_READY_DEFAULT:
+            continue
+        for newer in versions[older_index + 1 :]:
+            newer_headline = headline_for_version(product, newer, results)["headline"]
+            if newer_headline == HEADLINE_NOT_READY:
+                non_monotonic_pair = (older, newer)
+                break
+        if non_monotonic_pair:
+            break
+    if non_monotonic_pair:
+        older, newer = non_monotonic_pair
+        parts.append(
+            f"Readiness is not in version order here: {older} is ready and {newer}, which is newer, is not."
+        )
+    return " ".join(parts)
+
 def product_status_summary(
     product: dict[str, Any],
     results: dict[str, dict[str, Any]],
@@ -2129,6 +2363,7 @@ def build_data_v1(
             "deciding_component": deciding_component_for(product),
             "url": f"{base}{product['id']}/",
             "usage": usage_info,
+            "floor": product_floor(product, results),
             "versions": version_rows,
             "cases": case_rows,
         })

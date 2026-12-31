@@ -162,3 +162,35 @@ tls_probe: php -r "echo OPENSSL_VERSION_TEXT;"
 usage:
   source: dockerhub
   repository: library/php
+support_dates:
+  source: "https://endoflife.date/api/php.json"
+  checked: '2026-12-31'
+  versions:
+    "8.0":
+      eol: "2023-11-26"
+      support: "2022-11-26"
+      lts: false
+    "8.1":
+      eol: "2025-12-31"
+      support: "2023-11-25"
+      lts: false
+    "8.2":
+      eol: "2026-12-31"
+      support: "2024-12-31"
+      lts: false
+    "8.3":
+      eol: "2027-12-31"
+      support: "2025-12-31"
+      lts: false
+    "8.4":
+      eol: "2028-12-31"
+      support: "2026-12-31"
+      lts: false
+    "8.5":
+      eol: "2029-12-31"
+      support: "2027-12-31"
+      lts: false
+    "8.6":
+      eol: "2030-12-31"
+      support: "2028-12-31"
+      lts: false
