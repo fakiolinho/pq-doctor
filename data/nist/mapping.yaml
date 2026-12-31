@@ -4,7 +4,8 @@ catalog_schema_version: "0.3.0"
 # Lookup is by (namespace, identifier). Each top-level mapping section is a namespace;
 # an identifier is never looked up alone. Identifiers may repeat across namespaces with
 # different meanings (e.g. TLS group 23 is P-256, IKE group 23 is FFDH FIPS 186-type).
-# Every section declares default_use. A client-offered signature scheme is reported against
+# Every section declares default_use; catalog_oids and catalog_cyclonedx have no default (null):
+# caller must pass use or the result is not_determined. A client-offered signature scheme is reported against
 # the SIGN timeline with the note "a peer could not newly sign with this from <date>";
 # a handshake signature and a certificate signature are sign; a negotiated group is ke-initiate.
 # Hash rule: when an entry has `with` (catalog hash record IDs), the result for the same use
@@ -416,7 +417,7 @@ cose_algorithms:
     shake256-cose-45: {identifiers: ['-45'], record_id: shake256}
 
 catalog_oids:
-  default_use: sign
+  default_use: null
   entries:
     1-2-840-10040-4-1: {identifiers: [1.2.840.10040.4.1], record_id: dsa}
     1-2-840-10045-2-1: {identifiers: [1.2.840.10045.2.1], record_ids: [ecdh, ecdsa, ecmqv], note: 'Catalog lists this OID under multiple records: ecdh, ecdsa, ecmqv.'}
@@ -518,7 +519,7 @@ catalog_oids:
     2-16-840-1-101-3-4-4-3: {identifiers: [2.16.840.1.101.3.4.4.3], record_id: ml-kem, parameters: {parameter_set: ML-KEM-1024}}
 
 catalog_cyclonedx:
-  default_use: sign
+  default_use: null
   entries:
     3des: {identifiers: [3DES], record_id: tdea}
     3des-cbc: {identifiers: [3DES-CBC], record_id: cbc, parameters: {block_cipher: TDEA}}
@@ -612,7 +613,7 @@ catalog_cyclonedx:
     rsa-oaep: {identifiers: [RSA-OAEP], record_id: rsa-oaep, requires: [modulus_bits]}
     rsa-pkcs1-1-5: {identifiers: [RSA-PKCS1-1.5], record_ids: [rsa-ke-nonconforming, rsassa-pkcs1-v1_5], note: 'Catalog lists this CycloneDX name under multiple records: rsa-ke-nonconforming, rsassa-pkcs1-v1_5.'}
     rsa-pss: {identifiers: [RSA-PSS], record_id: rsassa-pss, requires: [modulus_bits]}
-    rsa-x9-31: {identifiers: [RSA-X9.31], record_id: rsa-x9-31}
+    rsa-x9-31: {identifiers: [RSA-X9.31], record_id: rsa-x9-31, requires: [modulus_bits]}
     sha-1: {identifiers: [SHA-1], record_id: sha-1}
     sha-224: {identifiers: [SHA-224], record_id: sha-224}
     sha-256: {identifiers: [SHA-256], record_id: sha-256}

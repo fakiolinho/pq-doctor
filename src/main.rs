@@ -41,6 +41,7 @@ mod logs;
 mod mcp;
 mod mesh;
 mod net;
+mod nist;
 mod nomad;
 mod openssl;
 mod otlp;
@@ -3378,6 +3379,15 @@ static CONTACT_STDOUT: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 static REPORT_DELIVERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("__nist_tier") {
+        return match nist::cli_main() {
+            Ok(code) => code,
+            Err(error) => {
+                eprintln!("pq-doctor: {error:#}");
+                ExitCode::from(1)
+            }
+        };
+    }
     let code = match real_main() {
         Ok(c) => c,
         Err(e) => {

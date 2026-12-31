@@ -39,7 +39,7 @@ pq-doctor keys ./certs --cbom
   material, usage or trust verification). EC, RSA and EdDSA are classical;
   ML-DSA/ML-KEM/SLH-DSA are PQ.
 - **SSH public keys**: `known_hosts`, `authorized_keys`, `*.pub` lines with
-  `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa`, `slh-dsa`/`slhdsa` types.
+  `ssh-*`, `ecdsa-*`, `sk-ssh-*`, `ml-dsa`/`mldsa` types (OpenSSH 10.6 ships `ssh-mldsa44-ed25519`; other PQ names are recognised only when an implementation reports them).
   OpenSSH certificates (`*-cert-v01@openssh.com`) are parsed for the leaf key
   type, user/host type, key id, principals, validity, signing CA public-key
   algorithm and CA signature (`ssh-cert` rows; Ed25519, RSA and ECDSA CA
@@ -82,7 +82,7 @@ X.509 Extended Key Usage is parsed for certificate rows; a certificate with
 | Asset | `pq` | `partial` | `not_pq` | `unknown` |
 |---|---|---|---|---|
 | Certificate | Public key and certificate signature both ML-DSA/SLH-DSA | One of key or signature is PQ | Both classical (RSA, ECDSA, Ed25519, ...) | Unrecognised OID/algorithm |
-| SSH public key | PQ key type (`ssh-mldsa44-ed25519`, `slh-dsa`, ...) | n/a | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
+| SSH public key | PQ key type (`ssh-mldsa44-ed25519`, the only PQ key type OpenSSH 10.6 lists) | n/a | Classical key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-*`, ...) | Unrecognised type |
 | PEM public key (`pem-key`) | ML-DSA/ML-KEM/SLH-DSA key | n/a | RSA, EC, Ed25519/Ed448 key | Unrecognised SPKI algorithm |
 | X.509 CRL (`x509-crl`) | CRL signed with ML-DSA/SLH-DSA | n/a | CRL signed with RSA/ECDSA/Ed25519/... | Unrecognised CRL signature algorithm |
 | SSH certificate (`ssh-cert`) | Leaf key and signing CA key are PQ | One of leaf key or CA key is PQ | Leaf and CA keys are classical | Leaf or CA key algorithm unrecognised |

@@ -311,7 +311,8 @@ fn heal_from_a_saved_report_judges_by_its_evidence() {
     // No ML-KEM-1024 evidence anywhere: none is CNSA 2.0 ready.
     assert_eq!(statuses(&v), ["not_pq", "not_pq", "not_pq"]);
     let ssh_fix = v["findings"][0]["fix"].to_string();
-    assert!(ssh_fix.contains("mlkem1024-sha384"), "{ssh_fix}");
+    assert!(ssh_fix.contains("mlkem768x25519-sha256"), "{ssh_fix}");
+    assert!(!ssh_fix.contains("mlkem1024-sha384"), "{ssh_fix}");
     // The summary lists what the evidence shows, with the rows' ids.
     let x = &v["exposure"];
     assert_eq!(x["key_exchange"][0]["algorithm"], "secp256r1");

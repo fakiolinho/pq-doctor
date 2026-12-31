@@ -14,7 +14,7 @@
 //!   first among other groups ([`crate::tls::probe`]; evidence
 //!   `mlkem1024_key_exchange`, `mlkem1024_refused`, `mlkem1024_preferred`).
 //! - SSH: `mlkem1024-sha384` first in the server's KEXINIT list
-//!   (draft-becker-cnsa2-ssh-profile, 5.2).
+//!   (draft-becker-cnsa2-ssh-profile-08, 5.2). OpenSSH 10.6p1 does not list it.
 //! - IKEv2: ECP-384 plus an ML-KEM-1024 additional key exchange (RFC 9370).
 //! - Rows inferred from versions are never ready: a library that can do
 //!   ML-KEM-1024 doesn't show that it's configured to.

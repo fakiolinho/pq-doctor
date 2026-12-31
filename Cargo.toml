@@ -15,7 +15,7 @@ documentation = "https://fakiolinho.github.io/pq-doctor/"
 authors = ["Marios Fakiolas <marios@helloworldpc.com>"]
 keywords = ["post-quantum", "tls", "ssh", "ml-kem", "kubernetes"]
 categories = ["command-line-utilities", "cryptography", "network-programming"]
-include = ["/src/**/*.rs", "/src/http_messages.json", "/assets/report/report.css", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src/**/*.rs", "/src/http_messages.json", "/assets/report/report.css", "/data/nist/**/*", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [dependencies]
 anyhow = "1"
@@ -29,6 +29,7 @@ x509-parser = { version = "0.18", features = ["verify-aws"] }
 # 1.18+: ML-DSA-65 verification (`pq-doctor verify`) is in the stable API.
 aws-lc-rs = "1.18"
 serde_json = "1"
+serde_yaml = "0.9"
 # Inflate for `pq-doctor app` (APK/AAB/IPA are ZIP files), and flate2's backend for `verify`; pure Rust.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 # `pq-doctor completions` and `pq-doctor man`: generated from the clap definition.

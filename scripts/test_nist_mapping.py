@@ -237,7 +237,10 @@ class NistMappingTests(unittest.TestCase):
             if item.get("kind") == "named"
         }
         for section_name, section in mapping_sections(self.mapping).items():
-            self.assertIn(section.get("default_use"), allowed_uses, section_name)
+            if section_name in {"catalog_oids", "catalog_cyclonedx"}:
+                self.assertIsNone(section.get("default_use"), section_name)
+            else:
+                self.assertIn(section.get("default_use"), allowed_uses, section_name)
             entries = section.get("entries")
             self.assertIsInstance(entries, dict, section_name)
             self.assertTrue(entries, section_name)
@@ -360,6 +363,19 @@ class NistMappingTests(unittest.TestCase):
         }
         for section, expected in defaults.items():
             self.assertEqual(self.mapping[section]["default_use"], expected, section)
+
+    def test_review_followup_multi_record_and_cyclonedx_x931(self) -> None:
+        multi = [
+            (section_name, key, entry)
+            for section_name, section in mapping_sections(self.mapping).items()
+            for key, entry in section["entries"].items()
+            if entry.get("record_ids")
+        ]
+        self.assertEqual(len(multi), 7, [(s, k) for s, k, _ in multi])
+        x931 = self.lookup("catalog_cyclonedx", "RSA-X9.31")
+        self.assertIsNotNone(x931)
+        self.assertEqual(x931["record_id"], "rsa-x9-31")
+        self.assertIn("modulus_bits", x931.get("requires") or [])
 
     def test_hash_combination_rule_examples(self) -> None:
         today = date(2026, 12, 31)

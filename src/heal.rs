@@ -4562,10 +4562,10 @@ pub fn cnsa2_remedy(f: &Finding, os: &Os) -> Option<Remedy> {
     let ike = check == "ike" || f.layer.starts_with("ike ");
     let r = if ssh {
         Remedy {
-            summary: "CNSA 2.0 asks SSH servers to list mlkem1024-sha384 first in their key exchange methods.".into(),
+            summary: "CNSA 2.0 asks SSH servers for pure ML-KEM-1024 first; OpenSSH 10.6 lists ML-KEM-768 only.".into(),
             steps: vec![
-                step("The CNSA 2.0 SSH profile (draft-becker-cnsa2-ssh-profile) requires pure mlkem1024-sha384 as the first (most preferred) key exchange method; the hybrids mlkem768x25519-sha256 and mlkem1024nistp384-sha384 don't count. OpenSSH's release notes, through 10.x, don't list mlkem1024-sha384: keep mlkem768x25519-sha256 for now and watch for support."),
-                step("When your SSH server or a CNSA 2.0 product offers it, put it first in `KexAlgorithms` (OpenSSH syntax: `KexAlgorithms ^mlkem1024-sha384`)."),
+                step("The CNSA 2.0 SSH profile (draft-becker-cnsa2-ssh-profile-08, section 5.2) requires pure ML-KEM-1024 as the first key exchange method; hybrids do not count. OpenSSH 10.6p1's own `ssh -Q kex` lists `mlkem768x25519-sha256` and `mlkem768nistp256-sha256` (ML-KEM-768), not pure ML-KEM-1024, so it cannot meet the profile yet; keep `mlkem768x25519-sha256` and check `ssh -Q kex` after an upgrade."),
+                step("Advice must name only a method the target's own `ssh -Q kex` lists. When your OpenSSH or SSH product reports a pure ML-KEM-1024 method, put that listed method first in its `KexAlgorithms`."),
                 step(guide),
             ],
             verify: Some(cnsa2_verify(f)),
@@ -4667,7 +4667,9 @@ mod cnsa2_tests {
             "doesn't offer mlkem1024-sha384 [CNSA 2.0]",
         );
         let r = cnsa2_remedy(&ssh, &Os::Remote).unwrap();
-        assert!(r.steps[0].text.contains("mlkem1024-sha384"));
+        assert!(r.steps[0].text.contains("mlkem768x25519-sha256"));
+        assert!(!r.steps[0].text.contains("mlkem1024-sha384"));
+        assert!(!r.steps[1].text.contains("mlkem1024-sha384"));
 
         let mut ike = Finding::new("ike vpn:500", Status::NotPq, "selected ecp256 [CNSA 2.0]");
         ike.check = "ike".into();
@@ -4690,5 +4692,68 @@ mod cnsa2_tests {
         assert!(
             cnsa2_remedy(&Finding::new("x", Status::NotPq, "classical"), &Os::Remote).is_none()
         );
+    }
+
+    #[test]
+    fn ssh_cnsa2_fix_plan_only_names_methods_in_pinned_ssh_q_kex() {
+        use std::collections::BTreeSet;
+
+        const PINNED_KEX: &str = include_str!("../tests/fixtures/openssh-10.6p1-ssh-q-kex.txt");
+        let pinned: BTreeSet<&str> = PINNED_KEX
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect();
+        assert_eq!(pinned.len(), 16);
+        assert!(!pinned.contains("mlkem1024-sha384"));
+        assert!(!pinned.contains("mlkem1024nistp384-sha384"));
+
+        let ssh = Finding::new(
+            "ssh b:22",
+            Status::NotPq,
+            "doesn't offer mlkem1024-sha384 [CNSA 2.0]",
+        );
+        let r = cnsa2_remedy(&ssh, &Os::Remote).unwrap();
+        let mut text = r.summary.clone();
+        for s in &r.steps {
+            text.push(' ');
+            text.push_str(&s.text);
+            if let Some(c) = &s.code {
+                text.push(' ');
+                text.push_str(c);
+            }
+        }
+        let mut tokens = Vec::new();
+        for raw in text.split(|c: char| {
+            c.is_whitespace() || matches!(c, '`' | ',' | ';' | ':' | '(' | ')' | '[' | ']' | '"')
+        }) {
+            let token = raw
+                .trim_matches(|c: char| {
+                    !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '@' | '.' | '+' | '^'))
+                })
+                .trim_end_matches('.');
+            let lower = token.to_ascii_lowercase();
+            if lower.contains("mlkem")
+                || lower.contains("sntrup")
+                || lower.starts_with("ssh-")
+                || lower.starts_with("diffie-hellman-")
+                || lower.starts_with("ecdh-sha2-")
+                || lower.starts_with("curve")
+            {
+                tokens.push(token.to_string());
+            }
+        }
+        assert!(
+            tokens.iter().any(|t| t == "mlkem768x25519-sha256"),
+            "{tokens:?}"
+        );
+        for token in &tokens {
+            assert!(
+                pinned.contains(token.as_str()),
+                "CNSA 2.0 SSH fix plan names {token}, not in pinned OpenSSH 10.6p1 ssh -Q kex"
+            );
+        }
+        assert!(!text.contains("mlkem1024-sha384"));
+        assert!(!text.contains("mlkem1024nistp384-sha384"));
     }
 }
