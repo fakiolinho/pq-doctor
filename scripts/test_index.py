@@ -2507,8 +2507,8 @@ class IndexTests(unittest.TestCase):
         doi_config = {**config, "dataset_doi": "10.1234/example.dataset", "software_doi": "10.1234/example.software"}
         doi_report = build_index_site.render_report([], report, {}, base, doi_config)
         doi_block = block(doi_report)
-        self.assertIn("Dataset DOI: <a href=\"https://doi.org/10.1234/example.dataset\">", doi_block)
-        self.assertIn("Measured with pq-doctor: <a href=\"https://doi.org/10.1234/example.software\">", doi_block)
+        self.assertIn("Dataset DOI: <a href=\"https://doi.org/10.1234/example.dataset\" target=\"_blank\" rel=\"noopener\">", doi_block)
+        self.assertIn("Measured with pq-doctor: <a href=\"https://doi.org/10.1234/example.software\" target=\"_blank\" rel=\"noopener\">", doi_block)
         self.assertNotIn("Software DOI:", doi_block)
         doi_report_bib = code_text(doi_block, "bibtex")
         self.assertNotIn("doi = {", doi_report_bib)
@@ -2523,7 +2523,7 @@ class IndexTests(unittest.TestCase):
         software_home = build_index_site.render_overview([p], latest, results, software_only, now, base)
         software_home_block = block(software_home)
         self.assertIn(
-            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\" target=\"_blank\" rel=\"noopener\">",
             software_home_block,
         )
         self.assertNotIn("Dataset DOI:", software_home_block)
@@ -2539,7 +2539,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("doi = {", software_product_bib)
         self.assertNotIn("25815052", software_product_bib)
         self.assertIn(
-            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\" target=\"_blank\" rel=\"noopener\">",
             software_product_block,
         )
         software_version = build_index_site.render_version(p, "1.0", [p], results, [], software_only, now, base)
@@ -2551,13 +2551,13 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("doi = {", software_version_bib)
         self.assertNotIn("25815052", software_version_bib)
         self.assertIn(
-            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\" target=\"_blank\" rel=\"noopener\">",
             software_version_block,
         )
         software_report = build_index_site.render_report([], report, {}, base, software_only)
         software_report_block = block(software_report)
         self.assertIn(
-            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\" target=\"_blank\" rel=\"noopener\">",
             software_report_block,
         )
         software_report_bib = code_text(software_report_block, "bibtex")
@@ -3145,6 +3145,44 @@ class IndexTests(unittest.TestCase):
         self.assertIn("initSidebarScrollPersistence();", js)
         self.assertIn("restoreSidebarScroll();", js)
 
+    def test_profile_and_coverage_are_linked_in_sidebar(self):
+        import build_index_site
+        import index_profile
+
+        page = build_index_site.render_overview(
+            [], {"results": []}, {}, {"pq_doctor_version": "0.65.4"}, datetime(2026, 12, 31, tzinfo=timezone.utc),
+            "https://postquantumindex.org/",
+        )
+        self.assertIn('<a class="nav-item" href="/profile/">Profile</a>', page)
+        self.assertIn('<a class="nav-item" href="/coverage/">100 products</a>', page)
+        profile = build_index_site.render_profile_page(
+            index_profile.load_checks(),
+            {"pq_doctor_version": "0.65.4"},
+            "https://postquantumindex.org/",
+            [],
+        )
+        self.assertIn('<a class="nav-item" href="/profile/" aria-current="page">Profile</a>', profile)
+        client = build_index_site.render_test_your_client_page([], "https://postquantumindex.org/")
+        self.assertIn(
+            '<a class="lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ <span aria-hidden="true">↗</span></a>',
+            client,
+        )
+        methodology = build_index_site.render_methodology([], "https://postquantumindex.org/")
+        import re as _re
+        from urllib.parse import urlparse as _urlparse
+        for tag in _re.findall(r"<a\b[^>]*>", methodology):
+            href = _re.search(r'href="([^"]+)"', tag)
+            if not href:
+                continue
+            url = href.group(1)
+            parsed = _urlparse(url)
+            if parsed.scheme in ("http", "https") and parsed.hostname not in (None, "postquantumindex.org"):
+                self.assertIn('target="_blank"', tag, tag)
+                self.assertIn('rel="noopener"', tag, tag)
+        self.assertIn('target="_blank"', methodology[methodology.index('href="https://github.com'):methodology.index('href="https://github.com') + 250])
+        css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".lab-url-link {", css)
+
     def test_built_site_bibtex_keys_are_unique_except_dataset(self):
         import html as html_lib
         import re
@@ -3205,13 +3243,13 @@ class IndexTests(unittest.TestCase):
             match = re.search(r'<section class="cite-this".*?</section>', page, re.S)
             self.assertIsNotNone(match)
             block = match.group(0)
-            self.assertIn("Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">", block)
+            self.assertIn("Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\" target=\"_blank\" rel=\"noopener\">", block)
             self.assertIn(
-                "Dataset DOI: <a href=\"https://doi.org/10.5281/zenodo.25835401\">https://doi.org/10.5281/zenodo.25835401</a> (concept DOI, all versions)",
+                "Dataset DOI: <a href=\"https://doi.org/10.5281/zenodo.25835401\" target=\"_blank\" rel=\"noopener\">https://doi.org/10.5281/zenodo.25835401</a> (concept DOI, all versions)",
                 block,
             )
             self.assertIn(
-                "Dataset version DOI (1.1.7): <a href=\"https://doi.org/10.5281/zenodo.25835402\">https://doi.org/10.5281/zenodo.25835402</a>",
+                "Dataset version DOI (1.1.7): <a href=\"https://doi.org/10.5281/zenodo.25835402\" target=\"_blank\" rel=\"noopener\">https://doi.org/10.5281/zenodo.25835402</a>",
                 block,
             )
             bib = re.search(r'<code id="[^"]*-bibtex"[^>]*>(.*?)</code>', block, re.S)

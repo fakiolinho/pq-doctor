@@ -432,8 +432,8 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
       <span class="brand-text">Post-Quantum Index <small>· PQ LAB v1</small></span>
     </a>
     <nav class="links" aria-label="Primary">
-      <a href="https://postquantumindex.org/">Post-Quantum Index</a>
-      <a href="https://github.com/fakiolinho/pq-doctor">pq-doctor</a>
+      <a href="https://postquantumindex.org/" target="_blank" rel="noopener">Post-Quantum Index</a>
+      <a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor</a>
       <a href="/docs">Docs</a>
       <a href="#commands">Hostnames</a>
       <a href="#sponsor" class="nav-sponsor">Sponsor</a>
@@ -454,7 +454,7 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
   </section>
 
   <h2 id="checks">What each check means</h2>
-  <p class="lede">K1–K4 are not all answered by every host, and K3 needs a specific client behaviour. The <a href="https://postquantumindex.org/profile/">profile page</a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401">10.5281/zenodo.25835401</a>.</p>
+  <p class="lede">K1–K4 are not all answered by every host, and K3 needs a specific client behaviour. The <a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">profile page</a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401" target="_blank" rel="noopener">10.5281/zenodo.25835401</a>.</p>
   {check_guides}
 
   <h2 id="hosts">Hostname table</h2>
@@ -498,10 +498,10 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
       <div>
         <h2>Explore</h2>
         <ul>
-          <li><a href="https://postquantumindex.org/">Post-Quantum Index</a></li>
-          <li><a href="https://postquantumindex.org/profile/">Profile checks</a></li>
-          <li><a href="https://postquantumindex.org/test-your-client/">Test your client</a></li>
-          <li><a href="https://github.com/fakiolinho/pq-doctor">pq-doctor on GitHub</a></li>
+          <li><a href="https://postquantumindex.org/" target="_blank" rel="noopener">Post-Quantum Index</a></li>
+          <li><a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">Profile checks</a></li>
+          <li><a href="https://postquantumindex.org/test-your-client/" target="_blank" rel="noopener">Test your client</a></li>
+          <li><a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor on GitHub</a></li>
         </ul>
       </div>
       <div>

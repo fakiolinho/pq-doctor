@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import markdown
 import yaml
@@ -116,6 +116,28 @@ def signature_counts_text(products: list[dict[str, Any]], results: dict[str, dic
             f"{cases['unknown']} unknown, {cases['not_measured']} not measured."
         )
     return text
+
+
+def external_links_open_new_tab(page: str, site_base: str) -> str:
+    """Open links whose host differs from the current site in a new tab."""
+    site_host = (urlparse(site_base).hostname or "").lower()
+
+    def annotate(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        href_match = re.search(r'\bhref="([^"]*)"', tag)
+        if not href_match:
+            return tag
+        href = html.unescape(href_match.group(1)).strip()
+        parsed = urlparse(href)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return tag
+        if parsed.hostname.lower() == site_host:
+            return tag
+        tag = re.sub(r'\s+target="[^"]*"', '', tag)
+        tag = re.sub(r'\s+rel="[^"]*"', '', tag)
+        return tag[:-1] + ' target="_blank" rel="noopener">'
+
+    return re.sub(r'<a\b[^>]*>', annotate, page)
 
 
 def esc(value: Any) -> str:
@@ -683,6 +705,8 @@ def sidebar_html(products: list[dict[str, Any]], active: str, root: str = "") ->
         ("stack", "Check my stack", f"{root}/stack/"),
         ("changelog", "Changelog", f"{root}/changelog/"),
         ("methodology", "Methodology", f"{root}/methodology/"),
+        ("profile", "Profile", f"{root}/profile/"),
+        ("coverage", "100 products", f"{root}/coverage/"),
         *(([("mobile-guide", "Which users negotiate PQ", f"{root}/guides/which-users-negotiate-pq/")] if any(lib.is_mobile_product(p) for p in products) else [])),
         ("data", "Data", f"{root}/data/"),
     ]
@@ -1379,7 +1403,7 @@ def shell(
             else ""
         )
     )
-    return (
+    page = (
         "<!doctype html>\n"
         '<html lang="en" data-theme="light">\n<head>\n'
         '<meta charset="utf-8">\n'
@@ -1478,6 +1502,7 @@ def shell(
         '<script src="/assets/app.js" defer></script>\n'
         "</body>\n</html>\n"
     )
+    return external_links_open_new_tab(page, site_base)
 
 
 def check_endpoint_history_freshness(
@@ -5757,7 +5782,9 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
     return (
         '<div class="eyebrow">PQ LAB v1</div>'
         '<h1>Test your client</h1>'
-        '<p class="lede">Public post-quantum TLS endpoints at <code>lab.postquantumindex.org</code>. '
+        '<p class="lede">Public post-quantum TLS endpoints at '
+        '<a class="lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ '
+        '<span aria-hidden="true">↗</span></a> '
         'Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 '
         '(authentication) without building a server. Mutual TLS (A5) is v2.</p>'
         '<p><strong>The JSON describes the handshake of the client that requested it.</strong> A browser, '

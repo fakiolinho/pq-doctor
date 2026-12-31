@@ -14,6 +14,7 @@ import json
 import sys
 import urllib.request
 from datetime import datetime, timezone
+from functools import cmp_to_key
 from pathlib import Path
 from typing import Any
 
@@ -152,6 +153,27 @@ def classify_pqstatus(row: dict[str, Any], capability: str) -> tuple[str, str]:
     return "unknown", status or "unknown"
 
 
+def sort_cases(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sort by product group, newest version first, then by full case key."""
+    def compare(left: dict[str, Any], right: dict[str, Any]) -> int:
+        left_key = str(left.get("key") or "")
+        right_key = str(right.get("key") or "")
+        left_parts = left_key.split("/")
+        right_parts = right_key.split("/")
+        left_product = left_parts[0] if left_parts else ""
+        right_product = right_parts[0] if right_parts else ""
+        if left_product != right_product:
+            return -1 if left_product < right_product else 1
+        left_version = lib.version_sort_key(left_parts[1] if len(left_parts) > 1 else "")
+        right_version = lib.version_sort_key(right_parts[1] if len(right_parts) > 1 else "")
+        if left_version != right_version:
+            return -1 if left_version > right_version else 1
+        if left_key != right_key:
+            return -1 if left_key < right_key else 1
+        return 0
+    return sorted(cases, key=cmp_to_key(compare))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "index" / "results" / "crosscheck" / "pqstatus.json")
@@ -221,6 +243,7 @@ def main() -> int:
             "pqstatus_image": details.get("image"),
         })
 
+    compared = sort_cases(compared)
     disagreements = [c for c in compared if not c["agree"]]
     input_times = [
         dt for dt in (
