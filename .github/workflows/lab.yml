@@ -109,7 +109,6 @@ jobs:
           cp target/release/pq-lab dist/pq-lab-linux-x86_64
           strip dist/pq-lab-linux-x86_64 || true
           (cd dist && sha256sum pq-lab-linux-x86_64 > SHA256SUMS)
-          file dist/pq-lab-linux-x86_64
           cat dist/SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
