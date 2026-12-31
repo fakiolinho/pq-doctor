@@ -322,6 +322,34 @@ fn op_landing_css() {}
 #[allow(dead_code)]
 fn op_landing_js() {}
 
+#[utoipa::path(
+    get,
+    path = "/assets/mark.svg",
+    summary = "Embedded Post-Quantum Index mark used by the landing page and docs (base hostname only)",
+    responses(
+        (status = 200, description = "SVG image", body = String, content_type = "image/svg+xml"),
+        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 405, description = "Method not allowed", body = ErrorJson),
+        (status = 429, description = "Rate limit exceeded", body = ErrorJson)
+    )
+)]
+#[allow(dead_code)]
+fn op_mark_svg() {}
+
+#[utoipa::path(
+    get,
+    path = "/assets/hammer-control.svg",
+    summary = "Embedded sponsor mark used by the landing page and docs (base hostname only)",
+    responses(
+        (status = 200, description = "SVG image", body = String, content_type = "image/svg+xml"),
+        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 405, description = "Method not allowed", body = ErrorJson),
+        (status = 429, description = "Rate limit exceeded", body = ErrorJson)
+    )
+)]
+#[allow(dead_code)]
+fn op_hammer_control_svg() {}
+
 #[derive(OpenApi)]
 #[openapi(
     info(
@@ -333,7 +361,8 @@ fn op_landing_js() {}
         op_root, op_hello_json, op_healthz, op_readyz, op_version, op_docs,
         op_openapi, op_postman, op_status, op_roots, op_root_file, op_llms,
         op_privacy, op_changelog, op_security_txt, op_robots, op_redoc_js,
-        op_redoc_init_js, op_landing_css, op_landing_js
+        op_redoc_init_js, op_landing_css, op_landing_js, op_mark_svg,
+        op_hammer_control_svg
     ),
     components(schemas(
         HandshakeJson, Negotiated, ClientHelloJson, ChainJson, CheckStatus,
@@ -707,6 +736,8 @@ mod tests {
             "/assets/redoc-init.js",
             "/assets/landing.css",
             "/assets/landing.js",
+            "/assets/mark.svg",
+            "/assets/hammer-control.svg",
         ] {
             assert!(
                 doc["paths"][path]["get"]["responses"]["404"].is_object(),

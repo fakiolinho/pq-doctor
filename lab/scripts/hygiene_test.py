@@ -163,7 +163,22 @@ def main() -> int:
             assert "default-src 'self'" in csp and "script-src 'self'" in csp
             base_text = base_body.decode("utf-8", "replace")
             assert "/assets/landing.js" in base_text
+            assert "/assets/mark.svg" in base_text
+            assert "/assets/hammer-control.svg" in base_text
+            assert 'class="brand"' in base_text
+            assert 'class="site-footer"' in base_text
+            assert "Hammer Control" in base_text
+            assert "https://hammercontrol.com/?utm_source=pq-index" in base_text
             assert "handshake-result" in base_text
+            st, h, svg = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/mark.svg")
+            assert st == 200 and svg.startswith(b"<svg") and "image/svg+xml" in h.get("content-type", "")
+            st, h, svg = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/hammer-control.svg")
+            assert st == 200 and svg.startswith(b"<svg") and "image/svg+xml" in h.get("content-type", "")
+            st, h, css_body = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/landing.css")
+            assert st == 200 and "text/css" in h.get("content-type", "")
+            css_text = css_body.decode("utf-8")
+            assert "@media (max-width: 720px)" in css_text
+            assert ".sponsor-card" in css_text and ".footer-grid" in css_text
             # readyz never leaks filesystem paths
             st, _, rbody = openssl_request(port, "hello.lab.postquantumindex.org", pub, "/readyz")
             assert st == 200
@@ -208,9 +223,21 @@ def main() -> int:
             st, h, body = openssl_request(port, "lab.postquantumindex.org", pub, "/docs")
             assert st == 200 and b"/assets/redoc.standalone.js" in body
             html = body.decode("utf-8")
-            for attr in re.findall(r'(?:src|href)="([^"]+)"', html):
+            for attr in re.findall(r'src="([^"]+)"', html):
                 assert attr.startswith("/") or attr.startswith("#"), f"external docs asset {attr}"
+            for attr in re.findall(r'href="([^"]+)"', html):
+                if attr.startswith("http"):
+                    assert attr.startswith((
+                        "https://postquantumindex.org/",
+                        "https://github.com/fakiolinho/",
+                        "https://helloworldpc.com/",
+                        "https://hammercontrol.com/",
+                    )), f"unexpected external docs link {attr}"
+                else:
+                    assert attr.startswith(("/", "#")), f"unexpected docs link {attr}"
             assert "default-src 'self'" in h.get("content-security-policy", "")
+            assert "/assets/mark.svg" in html and "Sponsor: Hammer Control" in html
+            assert 'class="docs-footer"' in html
 
         check("headers, errors, HEAD, CSP, metrics isolation", headers_and_errors)
 

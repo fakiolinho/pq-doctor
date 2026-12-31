@@ -46,6 +46,8 @@ BASE_PATHS = [
     "/assets/redoc-init.js",
     "/assets/landing.css",
     "/assets/landing.js",
+    "/assets/mark.svg",
+    "/assets/hammer-control.svg",
 ]
 
 

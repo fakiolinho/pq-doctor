@@ -63,8 +63,9 @@ On the base hostname also: `GET /docs`, `GET /openapi.json`,
 `GET /postman.json`, `GET /status`, `GET /roots/`, direct root PEM downloads
 at `GET /roots/<root>.pem`, `GET /llms.txt`, `GET /privacy.txt`,
 `GET /changelog`, `GET /.well-known/security.txt`, `GET /robots.txt`, and the
-embedded docs/landing assets under `/assets/`. Base-only paths return a JSON
-404 on the other seven hostnames.
+embedded docs/landing assets under `/assets/` (including `/assets/mark.svg`
+and `/assets/hammer-control.svg`). Base-only paths return a JSON 404 on the
+other seven hostnames.
 
 HEAD is allowed wherever GET is. No request bodies are read. Other methods:
 405 JSON; other paths: 404 JSON. Errors have stable `code` and plain

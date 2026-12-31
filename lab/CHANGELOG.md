@@ -24,7 +24,11 @@ entry here, never silent.
   share.
 - Landing page: live "Your handshake" result, per-hostname copy-paste
   commands, root trust block with PEM downloads and name constraints, check
-  explanations, Post-Quantum Index branding, port 80/HTTP2 notes.
+  explanations, Post-Quantum Index branding, port 80/HTTP2 notes. Added the
+  Post-Quantum Index mark/favicon, sponsor links/card, full footer and
+  responsive mobile layout; `/assets/mark.svg` and
+  `/assets/hammer-control.svg` are served on the base hostname. The API docs
+  page carries the same branding, sponsor link and footer.
 
 - First public endpoint set: `lab`, `hello`, `pq-only`, `classical`, `mldsa44`,
   `mldsa65`, `mldsa87` and `mixed` under `lab.postquantumindex.org`.
